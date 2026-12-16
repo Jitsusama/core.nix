@@ -5,8 +5,8 @@
 //! November two teams' work went on Joel's key that way and nothing said
 //! so. Every budget asked for should be drawn on, so the target is none.
 
-use super::unbilled::told;
-use super::{Class, Measure, count};
+use super::Measure;
+use super::unbilled::{of_watch, told};
 
 /// The measure's key, from one hour to the next.
 pub const KEY: &str = "budgets-left-unresolved";
@@ -40,26 +40,8 @@ pub fn unresolved(
     now: i64,
     owner: &str,
 ) -> Measure {
-    let Some(behind) = told(collection, status, now, FINDING, &UNJUDGED) else {
-        return Measure {
-            key: KEY.to_owned(),
-            class: Class::Functional,
-            says: format!("{SAYS}{UNREAD}"),
-            now: 0.0,
-            target: None,
-            owner: owner.to_owned(),
-            behind: Vec::new(),
-        };
-    };
-    Measure {
-        key: KEY.to_owned(),
-        class: Class::Functional,
-        says: SAYS.to_owned(),
-        now: count(behind.len()),
-        target: Some(0.0),
-        owner: owner.to_owned(),
-        behind,
-    }
+    let told = told(collection, status, now, FINDING, &UNJUDGED);
+    of_watch(KEY, (SAYS, UNREAD), owner, told)
 }
 
 #[cfg(test)]

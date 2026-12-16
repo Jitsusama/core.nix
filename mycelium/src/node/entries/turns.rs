@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use super::refused::Refused;
 use super::{AFAR_AT_ONCE, FOLLOWS_AFAR_AT_ONCE, FOLLOWS_HERE_AT_ONCE, HERE_AT_ONCE};
 
 /// How many asks for entries made as sessions over links this node
@@ -168,6 +169,10 @@ pub(in crate::node) struct Turns {
     pub(super) follows_sessions_here: Arc<Semaphore>,
     /// Those each session that asks here has of its own.
     pub(super) ones: Ones,
+    /// The asks a worker socket refused, counted for the log by
+    /// the hold that asked: no turn, and kept here as the one
+    /// memory of these asks every connection's copy shares.
+    pub(in crate::node) refused: Refused,
 }
 
 impl Default for Turns {
@@ -183,6 +188,7 @@ impl Default for Turns {
             sessions_here: of(SESSIONS_HERE_AT_ONCE),
             follows_sessions_here: of(FOLLOWS_SESSIONS_HERE_AT_ONCE),
             ones: Ones::default(),
+            refused: Refused::default(),
         }
     }
 }

@@ -1,10 +1,17 @@
 /**
  * How what a carry says reaches who it is said to: the session, in
  * its own conversation before that is carried, and the peer that
- * ordered the carry, in one message sent in the session's name.
+ * ordered the carry, in one message sent in the session's name; and
+ * what a carry reads and leaves of the session's background jobs, with
+ * which of them its presence says a carry loses nothing of.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { findJobHost } from "../../../lib/jobs/host.ts";
+import { leaveEnds } from "../../../lib/jobs/leaving.ts";
+import { type JobWait, waitsOf } from "../../../lib/jobs/waits.ts";
+import type { Peer } from "../../../lib/mesh/peer.ts";
+import type { OrderedCarryHost } from "../ordered-carry.ts";
 import { type OrderedBy, tellOrderer } from "../tells.ts";
 import type { MeshState } from "./mesh.ts";
 
@@ -19,6 +26,69 @@ export const carryNoteBy =
 			{ customType: CARRY_NOTE, content: text, display: true },
 			{ triggerTurn: false },
 		);
+
+/**
+ * A carry's side of the session's background jobs. `stopping` is every
+ * job still running: the carry names only those that read as waits,
+ * since a fleet or a round is carried rather than stopped, so only a
+ * shell job's label is read when its command wasn't kept among
+ * `waiting`, the calls judged waits as they were handed off. `leave`
+ * asks the jobs' keeper to write the ends of those it stops; a session
+ * that can't be named is asked of nobody.
+ */
+export function carryJobs(
+	bus: EventBus,
+	waiting: ReadonlyMap<string, string>,
+	session: () => string | undefined,
+): Required<Pick<OrderedCarryHost, "stopping" | "leave">> {
+	return {
+		stopping: () => {
+			const waits = new Set(waiting.values());
+			return (findJobHost(bus)?.running?.() ?? []).map((job) => ({
+				id: job.id,
+				label: job.label,
+				waits: job.kind === "shell" ? waits.has(job.id) || undefined : false,
+			}));
+		},
+		leave: (ends) => {
+			const id = session();
+			return id === undefined ? undefined : leaveEnds(bus, id, ends);
+		},
+	};
+}
+
+/**
+ * Says in `peer`'s presence the jobs its session waits on: `waits`, or
+ * else those its job host holds now. `laidAgain` stays only on a job
+ * among the calls judged waits whole as they were handed off, which
+ * claim no lease (leases/heavy-calls.ts): any other command may hold a
+ * lease by its kind, which refuses a carry whatever its label reads
+ * as. A job is noted before its hand-off is answered, so its waits are
+ * said again once its call is judged. It stays too on a job its job
+ * host runs under a wait for word's kind, which claims no lease: a
+ * watch's word runs under that kind too, and the job workflow never
+ * says `laidAgain` of one.
+ */
+export function waitsInPresence(
+	m: Pick<MeshState, "pi" | "waitingCalls">,
+	peer: Pick<Peer, "session" | "setWaits">,
+	waits?: readonly JobWait[],
+): void {
+	const said =
+		waits ?? (m.pi.events ? waitsOf(m.pi.events, peer.session) : undefined);
+	if (!said) return;
+	const claimsNone = new Set(m.waitingCalls.values());
+	const running = m.pi.events ? findJobHost(m.pi.events)?.running?.() : [];
+	for (const { id, kind } of running ?? [])
+		if (kind === "sense") claimsNone.add(id);
+	peer.setWaits(
+		said.map(({ laidAgain, ...wait }) =>
+			laidAgain === true && claimsNone.has(wait.job)
+				? { ...wait, laidAgain }
+				: wait,
+		),
+	);
+}
 
 /** What telling of an ordered carry needs of the session's place on the mesh. */
 type Telling = Pick<MeshState, "peer" | "transport" | "presences" | "seen">;

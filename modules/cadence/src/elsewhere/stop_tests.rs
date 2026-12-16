@@ -8,21 +8,23 @@ use super::*;
 /// word, last said at `7`.
 const STOP: &str = r#""holds":0,"state":"stopped","stopped":{"since":1,"said":7,"by":"X"},"#;
 
-/// A stop that says no time that reads is named only where its own
-/// row crowds, as before every stop was named: the measure lets such
-/// a stop stand over every carry, so one left of a machine idle as it
-/// was stopped, by a build from before a stop said its time, read the
-/// machine off each hour though another realm's link carried it
-/// crowded, with no way out but the stop said again (round 000475,
-/// F22).
+/// Every stop is named, one that says no time that reads too, and
+/// says whether its own row crowds: which stop stands over which
+/// carry is the measure's to say, which reads every realm and knows
+/// the hour. Named only where its own row crowds, a stop with no
+/// time said nothing beside a carry that says no time either, and
+/// the machine was counted each hour where every doubt goes to the
+/// stop; and one counted past such a stop said nothing of it (round
+/// 000484, F1, F2, F14). The first of them took builds as it was
+/// stopped, and is no room for the one over its room (F8, F16).
 #[test]
-fn a_stop_that_says_no_time_is_named_only_where_its_own_row_crowds() {
+fn a_stop_that_says_no_time_is_named_as_every_stop_is_and_says_whether_it_crowds() {
     let untimed = STOP.replace(r#""said":7,"#, "");
     let at_the_epoch = STOP.replace(r#""said":7,"#, r#""said":0,"#);
     let rows = |mac: &str| {
         format!(
             r#"{{"Ok":{{"Machines":[{},{},{},{}{mac}]}}}}"#,
-            holding(&machine("untimed-idle", "", 0), &untimed),
+            holding(&machine("untimed-idle", "", 8), &untimed),
             holding(&machine("epoch-idle", "", 0), &at_the_epoch),
             holding(&machine("untimed-over", r#""cpu""#, 0), &untimed),
             holding(&machine("timed-idle", "", 0), STOP),
@@ -36,16 +38,25 @@ fn a_stop_that_says_no_time_is_named_only_where_its_own_row_crowds() {
     assert_eq!(
         read(&rows(&format!(",{}", machine("mac", "", 10)))),
         [
+            ("untimed-idle".to_owned(), false, None),
+            ("epoch-idle".to_owned(), false, None),
             ("untimed-over".to_owned(), true, None),
             ("timed-idle".to_owned(), false, Some(7)),
         ],
-        "a stop that says no time was named where its own row is over nothing, or \
-         one over its room beside a machine with room wasn't"
+        "a stop that says no time wasn't named where its own row is over nothing, or \
+         one over its room beside a machine with room wasn't said to crowd"
     );
     assert_eq!(
         read(&rows("")),
-        [("timed-idle".to_owned(), false, Some(7))],
-        "with no machine having room, a stop that says no time was named"
+        [
+            ("untimed-idle".to_owned(), false, None),
+            ("epoch-idle".to_owned(), false, None),
+            ("untimed-over".to_owned(), false, None),
+            ("timed-idle".to_owned(), false, Some(7)),
+        ],
+        "with no machine having room, a stop that says no time wasn't named, or one \
+         was said to crowd: beside one that took builds as it stopped too, which is \
+         off and no room"
     );
 }
 
@@ -54,10 +65,20 @@ fn a_stop_that_says_no_time_is_named_only_where_its_own_row_crowds() {
 /// stopped that took builds read as having room: a machine over its
 /// room beside it alone was counted each hour, and its owner sent to
 /// a machine that is off (round 000475, F21, F3, F17). One said
-/// stopped by words it runs still under is room as before.
+/// stopped by words it runs still under is room as before. A stop
+/// that says no time is off as one that says its time is: a node
+/// places nothing on a stopped machine whatever its record says of
+/// when (round 000484, F8, F16). The machine over its room is named
+/// all the same, as one that doesn't crowd, for what its node holds
+/// (F20).
 #[test]
 fn a_machine_said_off_is_no_room_for_another() {
     let resting = STOP.replace(r#""X""#, r#""its link is let rest""#);
+    let untimed = STOP.replace(r#""said":7,"#, "");
+    assert!(
+        !untimed.contains("said"),
+        "the stop's record no longer says its time as this case takes it out"
+    );
     let rows = |beside: &str| {
         format!(
             r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
@@ -70,11 +91,15 @@ fn a_machine_said_off_is_no_room_for_another() {
         let said = |c: &Crowded| (c.machine.clone(), c.crowds(), c.roomy.clone());
         named.iter().map(said).collect::<Vec<_>>()
     };
+    let no_room = [
+        ("laptop".to_owned(), false, Vec::new()),
+        ("cloud".to_owned(), false, Vec::new()),
+    ];
     assert_eq!(
-        read(&rows(STOP)),
-        [("cloud".to_owned(), false, Vec::new())],
+        [STOP, &untimed].map(|stop| read(&rows(stop))),
+        [no_room.clone(), no_room],
         "a machine said off, over nothing and taking builds as it stopped, was read \
-         as room for a machine over its room"
+         as room for a machine over its room, its stop saying its time or none"
     );
     assert_eq!(
         read(&rows(&resting)),

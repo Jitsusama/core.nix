@@ -176,8 +176,16 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Asks what the clipboard here holds for the cell shown, its
-    /// words `times` over, by the program that reads it.
+    /// words `times` over, by the program that reads it. A session
+    /// that ended is put nothing, which is said as of a key typed
+    /// to it (rejoined.rs), and no clipboard is read for it; one
+    /// whose wait keeps what he types is read for, as its wait
+    /// keeps what is put too (rejoined/kept.rs).
     fn asks(&mut self, with: &'static str, times: u32) {
+        if self.joins_nothing() && !self.keeps_typed() {
+            self.says_it_ended();
+            return;
+        }
         let address = self.cell.address.clone();
         let ask = clipboard::Ask {
             with,
@@ -250,14 +258,31 @@ impl<Out: Write> Window<Out> {
     /// bar, and so is a read that came back once another cell was
     /// shown, or this one's record, which is pasted nowhere: it was
     /// meant for the cell he pressed over, and what he can't see
-    /// isn't typed into. Each is said after «nothing pasted».
+    /// isn't typed into. Each is said after «nothing pasted». What
+    /// was read for a session that has ended since goes nowhere
+    /// either, a picture to no machine, and is said as a key is.
+    /// Words read for a session whose wait keeps what he types are
+    /// kept with it, as the paste its screen last asked for, behind
+    /// what he typed before they came; a picture then goes nowhere.
     pub(super) fn pasted(&mut self, read: Read) {
         let moved = read.address != self.cell.address || self.reads_a_record();
+        let keeps = !moved && self.keeps_typed();
+        let picture = matches!(read.held, Ok(Held::Picture { .. }));
+        let nowhere = if keeps { picture } else { self.joins_nothing() };
+        if !moved && nowhere {
+            self.says_it_ended();
+            return;
+        }
         let why = match read.held {
             _ if moved => format!("{} is no longer the cell shown", read.address),
             Ok(Held::Words(words)) => {
                 let typed = keys::typed(&Event::Paste(words), self.joined.mode());
-                self.joined.write(typed.unwrap_or_default());
+                let typed = typed.unwrap_or_default();
+                if keeps {
+                    self.keeps(typed);
+                    return;
+                }
+                self.joined.write(typed);
                 // A picture's path has come: it is on its way no more.
                 let note = self.modes.note.as_deref();
                 if matches!(note, Some([said]) if said.starts_with(SENDING)) {

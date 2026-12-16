@@ -10,9 +10,8 @@
 //! it had, while nothing of it reaches the record of carries.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -21,9 +20,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::chain::Orchestrations;
-use super::ease::{self, Busy, Cell, Choice, Here, History, Moved};
-use super::kept;
-use super::kept::Kept;
+use super::ease::{self, Busy, Cell, Choice, Here, History, Moved, empties};
+use super::kept::{self, Kept};
 use crate::balance::{Reading, Watch};
 use crate::declared::Kind;
 use crate::facts::Machine;
@@ -31,6 +29,8 @@ use crate::record::{Session, State};
 use crate::room::Room;
 
 mod refused;
+mod unkept;
+pub use unkept::{Unkept, keep};
 
 /// How often a node looks, as a reading of the balance is taken.
 pub const EVERY: Duration = Duration::from_secs(60);
@@ -106,18 +106,15 @@ pub struct Looked<'a> {
     pub now: Timestamp,
 }
 
-/// `here`'s sessions that run or are parked, with what `looked` tells of
-/// each; what it can't tell is none.
+/// `here`'s sessions, with what `looked` tells of each; what it can't
+/// tell is none. A look sets apart one that neither runs nor is parked
+/// this boot ([`empties::apart`]).
 #[must_use]
 pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
     looked
         .sessions
         .iter()
         .filter(|session| session.machine == here)
-        .filter(|session| {
-            matches!(session.state, State::Idle | State::Busy)
-                || super::parked(session, looked.boot)
-        })
         .map(|session| {
             let recorded = looked
                 .orchestrators
@@ -253,7 +250,7 @@ pub fn records(
         .map_err(|error| format!("the node's record of orchestrations can't be read ({error})"));
     let read = kept::read_failed(carries, now - ease::DAY).map_err(|error| {
         format!(
-            "the carries kept here can't be read ({error}), so how many {here} carried \
+            "the carries kept on {here} can't be read ({error}), so how many it carried \
              within the day can't be told"
         )
     });
@@ -864,8 +861,8 @@ pub struct Easing {
     /// couldn't, as [`Easing::on_way`] was last told.
     on_way_unread: Option<String>,
     /// The reason of the last line kept for doing nothing, with the doubt
-    /// it said.
-    said: Option<(String, Option<String>)>,
+    /// it said and whether it said its machine is told to empty.
+    said: Option<(String, Option<String>, bool)>,
     /// Why who orchestrates can't be told, while it can't.
     doubt: Option<String>,
     /// Whether who orchestrates is told by [`BY_CLAIMS`].
@@ -1129,7 +1126,7 @@ impl Easing {
     /// carries on their way couldn't be read, as [`Easing::on_way`] was
     /// told, that is why it can't be told, though the record can't say
     /// the day's count either, as a carry is held first for one on its
-    /// way; so the look carries none.
+    /// way; so the look carries none. Told to empty, each look gives a line.
     pub fn look(
         &mut self,
         here: &Here,
@@ -1141,11 +1138,8 @@ impl Easing {
     ) -> Option<Value> {
         reading.held = Some(self.watch.take(&reading));
         self.history.read(here.name, &reading);
-        let kept_eases = match &self.on_way_unread {
-            Some(why) => Err(why.clone()),
-            None => kept_eases,
-        };
-        self.history.kept_eases(kept_eases);
+        self.history
+            .kept_eases(self.on_way_unread.clone().map_or(kept_eases, Err));
         // A session in a turn is awake, whatever it would have been put
         // to sleep for.
         for cell in &cells {
@@ -1160,21 +1154,20 @@ impl Easing {
         // was kept is let back as the node says so (`after_act`).
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
+        let (mut cells, rest) = empties::apart(cells);
         let handed = cells.len();
+        for cell in &mut cells {
+            cell.asleep |= self.asleep.contains(&cell.session.id);
+        }
+        // Said of each session still here, one this look passes over too.
+        let still = (&*cells, &*rest);
+        let (mut line, emptying) = empties::begun(here, still, &reading, &mut self.history, now);
         // Where its node makes carries, one chosen has a carry on its
         // way or is gone, and is handed to no look. Where it makes none
         // the session never left: it is handed on as chosen, to be put
         // to sleep as any waiting session, where the look puts any to
         // sleep, and chosen to carry by none.
-        let carries = self.carries;
-        let cells: Vec<Cell> = cells
-            .into_iter()
-            .filter(|cell| !carries || !self.gone.contains_key(&cell.session.id))
-            .map(|mut cell| {
-                cell.asleep |= self.asleep.contains(&cell.session.id);
-                cell
-            })
-            .collect();
+        cells.retain(|cell| !self.carries || !self.gone.contains_key(&cell.session.id));
         // Told so a look with none left to choose never says that none
         // runs here.
         self.history.passed_over(handed - cells.len());
@@ -1187,19 +1180,18 @@ impl Easing {
                 .collect(),
         );
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
-        let mut line = json!({"at": now.to_string(), "would": true});
         match &choice {
             Choice::Nothing { why } => {
-                let said = (why.clone(), self.doubt.clone());
+                let said = (why.clone(), self.doubt.clone(), emptying);
                 if self.said.as_ref() == Some(&said) {
-                    return None;
+                    return emptying.then_some(line);
                 }
                 self.said = Some(said);
             }
             Choice::Sleep { sessions, why } => {
                 // A sleep that says why no carry went has said it, as a
                 // line doing nothing for that reason would have.
-                self.said = why.clone().map(|why| (why, self.doubt.clone()));
+                self.said = why.clone().map(|why| (why, self.doubt.clone(), emptying));
                 self.asleep.extend(sessions.iter().cloned());
                 if !self.acts_on_sleep {
                     self.history.slept(sessions.len(), now);
@@ -1289,50 +1281,6 @@ pub fn said_kept(line: &mut Value, kept: bool) {
     line["kept"] = json!(kept);
 }
 
-/// Keeps `line`, said `at`, in `folder`'s file for its day, the folder
-/// and file each its owner's alone; let go, answering false, where the
-/// day's file would hold more than `holds` bytes with it, unless the line
-/// carries a session, which a restart counts by ([`eased_lately`]): a
-/// carry, but one refused before it was kept, which counts for none. A
-/// line kept after one cut short starts a line of its own. A new day's
-/// file lets go of the days a fortnight before it.
-///
-/// # Errors
-///
-/// Where the folder can't be made or the line can't be written.
-pub fn keep(folder: &Path, at: Timestamp, line: &Value, holds: u64) -> io::Result<bool> {
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(folder)?;
-    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
-    let day = at.to_zoned(jiff::tz::TimeZone::UTC).date();
-    let file = folder.join(format!("{day}.jsonl"));
-    if !file.exists() {
-        crate::placements::let_go_before(folder, day);
-    }
-    let mut text = serde_json::to_string(line)?;
-    text.push('\n');
-    let had = fs::metadata(&file).map_or(0, |meta| meta.len());
-    // A carry refused before it was kept was no carry, and a restart
-    // that never reads its line only asks its session sooner.
-    let counted = line["choice"] == "carry" && !unkept(line);
-    if !counted && had.saturating_add(text.len() as u64) > holds {
-        return Ok(false);
-    }
-    let mut kept = OpenOptions::new()
-        .create(true)
-        .read(true)
-        .append(true)
-        .mode(0o600)
-        .open(&file)?;
-    if kept::cut_short(&mut kept)? {
-        text.insert(0, '\n');
-    }
-    kept.write_all(text.as_bytes())?;
-    Ok(true)
-}
-
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::MetadataExt;
@@ -1347,7 +1295,10 @@ mod tests {
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
+    mod empties;
     mod refused;
+    mod unkept;
+    mod unread;
 
     /// A room its node felt, at processor pressure `cpu`.
     fn felt(cpu: f64) -> Room {
@@ -1555,6 +1506,7 @@ mod tests {
                     None
                 ),
                 ("s2", None, Some(false), None, None, false, None, Some(512)),
+                ("s4", None, None, None, None, false, None, None),
                 // Parked in no host, so off the person's screen unsaid.
                 ("s5", None, None, Some(false), None, true, None, None),
                 (
@@ -1568,8 +1520,8 @@ mod tests {
                     None
                 ),
             ],
-            "only this machine's running or parked sessions, each unknown left none: \
-             busy only once its harness marks background runs, an expired lease let go"
+            "each of this machine's sessions, s4 that neither runs nor is parked too, each unknown \
+             left none: busy only once its harness marks background runs, an expired lease let go"
         );
     }
 
@@ -2879,8 +2831,6 @@ mod tests {
             Err("unserved".to_owned())
         );
         fs::write(&orchestrations, "{").expect("kept");
-        fs::remove_file(&carries).expect("gone");
-        fs::create_dir(&carries).expect("a folder where the record was");
         let unread = records(&orchestrations, Ok(&[]), &carries, "skiff", now());
         assert!(
             unread.orchestrators.as_ref().is_err_and(
@@ -2888,14 +2838,6 @@ mod tests {
             ),
             "a record half kept tells nothing, saying why: {:?}",
             unread.orchestrators
-        );
-        assert!(
-            unread.kept_eases.as_ref().is_err_and(|why| {
-                why.starts_with("the carries kept here can't be read (")
-                    && why.ends_with("so how many skiff carried within the day can't be told")
-            }),
-            "{:?}",
-            unread.kept_eases
         );
     }
 

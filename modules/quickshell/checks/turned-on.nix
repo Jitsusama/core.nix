@@ -4,10 +4,13 @@
 {
   account,
   bareNixos,
+  copied,
   holds,
   lib,
+  noFonts,
   pkgs,
   self,
+  shellFolderLint,
   ...
 }:
 let
@@ -16,7 +19,11 @@ let
     self.nixosModules.workstation
     self.nixosModules.graphical
     {
-      home-manager.sharedModules = [ self.homeModules.eero ];
+      # Cadence brings Spec and Asked For, the second a collection Agents hears.
+      home-manager.sharedModules = [
+        self.homeModules.eero
+        self.homeModules.cadence
+      ];
       services.fwupd.enable = true;
       environment.systemPackages = [
         (pkgs.writeShellApplication {
@@ -56,4 +63,34 @@ in
       wrong = "places-on.json says ${builtins.toJSON said}, not ${builtins.toJSON on}.";
     in
     holds "the-places-on-file-names-each-place-on" wrong (said == { inherit on; });
+
+  # Agents hears each collection a place of the launcher's own is held by, so
+  # a row it stood in for is made again as that collection's things change,
+  # and finds each among the launcher's sources by the name it's turned on
+  # under. One named otherwise is never heard, and the row stands a line
+  # with no case the wiser: the case of the seam stands in for the
+  # collection under a name it gives itself. So each name launcher/Mycelium.js
+  # says is held to the places a machine holding every module has on
+  # (modules/quickshell/tests/lenders-on.qml), in Qt's own engine, since the
+  # names are that file's to say.
+  each-place-agents-hears-is-on =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "each-place-agents-hears-is-on"
+      {
+        on = builtins.toJSON { inherit on; };
+        passAsFile = [ "on" ];
+      }
+      ''
+        cp ${../tests/lenders-on.qml} lenders-on.qml
+        cp ${../../../tests/lib/Expect.js} Expect.js
+        cp "$onPath" places-on.json
+        ${copied [ "launcher/Mycelium.js" ]}
+        export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+        export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+        ${shellFolderLint}
+        QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml lenders-on.qml
+        touch $out
+      '';
 }

@@ -16,6 +16,7 @@ For VM tests:
 | `driver_names.pyi`           | what the driver gives a test's script, for type checkers only  |
 | `qemu-after-its-sockets.nix` | the qemu tests run, which waits for the sockets it connects to |
 | `qemu-after-its-sockets.sh`  | the wait itself, run before each qemu-system program           |
+| `kernel-series.nix`          | nixpkgs's kernel of the series modules/kernel builds           |
 | `*-test.py`                  | the tests of the files above, by the name of what they test    |
 
 For other checks:

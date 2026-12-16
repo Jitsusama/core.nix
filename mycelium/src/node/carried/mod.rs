@@ -21,16 +21,25 @@
 //! - `back.rs`: a session brought back here after its carry failed.
 //! - `paced.rs`: the count of failed carries each session ran here
 //!   again after, which paces an agent's next carry of it.
+//! - `whys.rs`: why a session whose carry failed isn't started again,
+//!   as `back.rs` and `failed.rs` both say it.
+//! - `looked_at.rs`: the carries the node ordered as far back as
+//!   settling looks, and those of the last day, read off its record.
+//! - `counted.rs`: how long that record is, said in the node's log
+//!   once as it starts.
 
 mod back;
+pub(super) mod counted;
 mod dated_before;
 mod failed;
 mod kept;
+mod looked_at;
 mod on;
 mod ordered;
 mod own_failed;
 pub(super) mod paced;
 mod stopped;
 mod told;
+mod whys;
 
 pub(super) use own_failed::OwnFailed;

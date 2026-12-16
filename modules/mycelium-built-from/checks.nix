@@ -5,7 +5,8 @@
 # runs the one command the module's step runs, and the step itself
 # where its folder can't be made. Neither boots a machine: that the
 # step runs as a machine starts, after /etc is laid and with /var/lib
-# there, is read on the first machine that takes it.
+# there, and what the clock reads as the unit runs, is read on the
+# first machine that takes it.
 {
   bareNixos,
   holds,
@@ -29,12 +30,23 @@ let
       })
     ];
   whole = handed one;
+  # The same machine handed the commit whole and a floor of another kind.
+  floored =
+    floor:
+    bareNixos [
+      (import ./nixos.nix {
+        commit = one;
+        inherit floor;
+      })
+    ];
   # What the node reads the commit from and what keeps the moment.
   file = "mycelium/system.json";
   moment = "/var/lib/mycelium-system/since";
   says = machine: machine.config.environment.etc ? ${file};
   keeps = machine: machine.config.system.activationScripts ? mycelium-system-since;
-  silent = machine: !says machine && !keeps machine;
+  beats = machine: machine.config.systemd.services ? mycelium-system-since;
+  silent = machine: !says machine && !keeps machine && !beats machine;
+  unit = machine: machine.config.systemd.services.mycelium-system-since;
   said = machine: builtins.fromJSON machine.config.environment.etc.${file}.text;
   step = machine: machine.config.system.activationScripts.mycelium-system-since;
   since = import ./since.nix pkgs;
@@ -53,11 +65,16 @@ onLinux {
   # whole, says that commit and no more in the file a node reads it
   # from, and keeps the moment by a step that waits for /etc and is
   # handed the same commit, the file the node reads and the second the
-  # commit was made. Handed none, as a core taken by a path is, or
-  # anything that isn't forty of 0-9 and a-f, as a dirty tree's word,
-  # it lays neither. The module core gives is handed the commit and the
-  # moment the flake is, where it is one, and lays neither where it is
-  # none. The two paths are the ones the node's reader holds. That no
+  # commit was made. A unit runs the same command with the same words
+  # once more in each boot, after the time target. A switch starts again
+  # what its targets want that isn't running and ends as failed where a
+  # unit stands failed, so the unit stays as run and ends well whatever
+  # the command says. Handed none, as a core taken by a path is, or anything
+  # that isn't forty of 0-9 and a-f, as a dirty tree's word, it lays
+  # none of the three; nor does it handed a floor that is no count of
+  # seconds above nought. The module core gives is handed the commit
+  # and the moment the flake is, where it is one, and lays nothing
+  # where it is none. The two paths are the ones the node's reader holds. That no
   # role or example takes it is every-module-meets-the-others' to hold,
   # by the tree's own words.
   mycelium-a-system-says-the-commit-it-was-built-from =
@@ -65,9 +82,12 @@ onLinux {
       (
         "A NixOS machine handed a whole commit doesn't say it alone in /etc/mycelium/system.json "
         + "and keep when it first met it by a step after /etc handed that commit, the node's file "
-        + "and the commit's moment; or one handed none, a short one, one in capitals or one with "
-        + "more after it lays something; or the module core gives isn't handed the flake's own "
-        + "commit and moment; or the node's reader names other paths."
+        + "and the commit's moment; or no unit runs those same words once in a boot after the "
+        + "time target, staying as run so no switch starts it again and ending well whatever "
+        + "they say so it fails none; or one handed none, a short one, one in capitals "
+        + "or one with more after it lays something, or one handed no floor, nought, one below "
+        + "nought, a fraction or one in text does; or the module core gives isn't handed the "
+        + "flake's own commit and moment; or the node's reader names other paths."
       )
       (
         says whole
@@ -75,12 +95,28 @@ onLinux {
         && said whole == { commit = one; }
         && (step whole).deps == [ "etc" ]
         && runs whole "${one} ${moment} ${toString made}"
+        &&
+          plain (unit whole).serviceConfig.ExecStart
+          == plain "-${lib.getExe since} ${one} ${moment} ${toString made}"
+        && (unit whole).serviceConfig.Type == "oneshot"
+        && (unit whole).serviceConfig.RemainAfterExit == true
+        && (unit whole).wantedBy == [ "multi-user.target" ]
+        && (unit whole).wants == [ "time-sync.target" ]
+        && (unit whole).after == [ "time-sync.target" ]
+        && !(unit whole).restartIfChanged
         && lib.all (commit: silent (handed commit)) [
           null
           (lib.substring 0 39 one)
           (lib.toUpper one)
           "${one}-dirty"
           "${one}0"
+        ]
+        && lib.all (floor: silent (floored floor)) [
+          null
+          0
+          (-1)
+          1.5
+          (toString made)
         ]
         && (
           if self ? rev then
@@ -100,7 +136,8 @@ onLinux {
   # run of the same commit, writes another commit's by a rename that
   # leaves the old line whole for whoever holds it, writes again a line
   # the node wouldn't take, leaves nothing beside the line, writes
-  # nothing while the clock reads before the commit was made, and fails
+  # nothing while the clock reads before the commit was made, refuses a
+  # folder that isn't its own and a line that is a link, and fails
   # where its folder can't be made or a folder stands where the line
   # should. The step ends well where the line can't be kept, and says
   # so.

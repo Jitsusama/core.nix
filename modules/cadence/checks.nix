@@ -26,6 +26,8 @@ let
     "${../spend-watch/src/config.rs}"
     "${../spend-watch/src/daemon.rs}"
     "${./src/main.rs}"
+    "${./src/hour/measures/listed.rs}"
+    "${../spend-watch/src/rent_kept.rs}"
   ];
   runs = import ../home-manager/timed.nix { inherit lib; };
   # cadence's options, read from its module evaluated alone, since a
@@ -1021,7 +1023,9 @@ onLinux {
   # cadence's budget measures match spend-watch's findings by keys copied
   # from it, and its budget alarm reads budgets.json by spend-watch's field
   # names, so one renamed there would read as no budget unbilled, missed or
-  # near its allowance rather than as an error: reads-the-keys.sh finds
+  # near its allowance rather than as an error, and its measure of the
+  # machines' list reads rent's keys, so one renamed would read as no rent
+  # kept: reads-the-keys.sh finds
   # each copy on both sides. It passes only by finding each line, so one
   # whose parser broke would pass while proving nothing:
   # reads-the-keys-catches.sh runs it on the files as they are, then on
@@ -1212,7 +1216,9 @@ onLinux {
   # as off here, which no check of one tree can see (round 000446, F17).
   # It holds as well the two keys a stop's last time is read by, which
   # speak of a machine that is off: renamed in mycelium, every stop
-  # would stand over every link, or none would read as off.
+  # would read as saying no time, one whose own row crowds standing
+  # over every link and any other under each link whose time reads,
+  # or none would read as off.
   cadence-knows-a-machine-that-runs-still =
     pkgs.runCommand "cadence-knows-a-machine-that-runs-still" { }
       ''

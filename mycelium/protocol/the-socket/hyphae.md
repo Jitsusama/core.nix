@@ -523,8 +523,8 @@ is not told which. It answers `{"ReadsAsHere": "Yes"}` or
   machine and say `carried`, `resumes` or `reopens` of it, or keep
   it as a `session` that named their hold. A start that failed or
   was refused began no hold, so it is none of them.
-- Where none is found the answer is `No` with `MACHINE's book holds
-  no start of that hold`, MACHINE being this node's own.
+- Where none is found the answer is `Yes`: the machine is the
+  person's whichever book began the hold, and the ask opens a read.
 - Each start found says a fence: its asker's own, which is none
   where the person asked it, or the one the start declared where
   that is stricter, which is what the machine that took the start
@@ -559,10 +559,10 @@ under a session's id, naming a hold started strict, makes that
 session strict in no other hold, and a session begun again by hand
 in a hold started strict is strict while it is asked of in that
 hold and no longer once it has left it.
-And a session's id is its presence's own word, which no
-node proves: a session in a hold this book has no start of, that
-says the id of a session the book brought in or back, or keeps for
-a hold, is answered `Yes`. Where the
+Known wrong: a session found by no start is answered `Yes`, so
+one a start of this book began strict reads here once it runs in
+a hold the book holds no start of and is found by none, where
+its own machine's node doesn't hold it strict. Where the
 hold is in the book the strictest of the hold's starts and the
 session's stands, so no id loosens a hold started strict, and a
 session strict by its own machine's node is refused there before

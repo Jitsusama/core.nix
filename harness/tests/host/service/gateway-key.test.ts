@@ -149,6 +149,47 @@ describe("gatewayKey", () => {
 			expect(await key.current()).toBe("key-2");
 		});
 
+		// A refusal that lands while a resolve runs is of the key held
+		// before it: the key that run brings is held for no later
+		// request, though its far-off stamp would hold it.
+		it("resolves again after a refusal that came while a resolve ran", async () => {
+			await stamp("2026-11-10T07:00:00-05:00");
+			let begun = () => {};
+			const running = new Promise<void>((done) => {
+				begun = done;
+			});
+			let open = () => {};
+			const gate = new Promise<void>((done) => {
+				open = done;
+			});
+			const key = gatewayKey({
+				env: {},
+				stampFile,
+				now: () => NOON,
+				resolve: async () => {
+					const mine = await resolve();
+					if (mine !== "key-2") return mine;
+					begun();
+					await gate;
+					return mine;
+				},
+			});
+			await key.current();
+			key.refused();
+			const under = key.current();
+			await running;
+
+			key.refused();
+			open();
+
+			expect(await under, "the run under way ends as it would").toBe("key-2");
+			expect(
+				await key.current(),
+				"the refusal that came meanwhile is not lost with that run's end",
+			).toBe("key-3");
+			expect(await key.current()).toBe("key-3");
+		});
+
 		it("trusts no key when nothing dates it", async () => {
 			const key = renewing();
 			expect(await key.current()).toBe("key-1");

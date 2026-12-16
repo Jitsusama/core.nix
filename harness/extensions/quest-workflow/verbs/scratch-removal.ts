@@ -20,6 +20,7 @@ import {
 	scratchElsewhereSaid,
 	sharedScratchMachines,
 } from "../../../lib/internal/quest/workspace/scratch-elsewhere.ts";
+import { cacheWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
 import { dropTempLink } from "../scratch.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
@@ -73,7 +74,7 @@ export async function scratchRemoved(
 	const removal = await removeQuestWorkspace(root, questId, users);
 	const held = size ? `, which held ${formatSize(size)}` : "";
 	if (removal.removed) {
-		dropTempLink(questId);
+		dropTempLink(questId, undefined, cacheWorkspacesRoot());
 		return `Removed its scratch folder${held}.`;
 	}
 	if (removal.why === "in use") {

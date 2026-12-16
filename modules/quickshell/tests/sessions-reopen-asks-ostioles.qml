@@ -8,7 +8,11 @@ pragma ComponentBehavior: Bound
 // whether the shell had found that out by the press or does after it; an
 // address that drops an ask and stays is asked again once it greets, and
 // one that goes for good while asked is nothing at the address, as is a
-// name left there that takes no connection.
+// name left there that takes no connection, read back as the plain file
+// it is. While nothing answers there the window taken for the one opened
+// is raised for as long as the desk has it, however long after, and none
+// more is opened; and a press made as the address is back at its name,
+// before the shell has tried it again, tries it and lists those open.
 // Else the one raised is the one used last among those the address lists,
 // never the terminal a dead one's file still names, though it was used
 // after them all. With none listed one is opened, once, however often he
@@ -16,7 +20,8 @@ pragma ComponentBehavior: Bound
 // or another program's window being none of its own; once its window is
 // listed a press raises that, and once he has closed it a press asks
 // afresh, as one does once the wait for an opened one's window is over,
-// saying then that its window never came. A
+// saying then that its window never came, a terminal of his opened past
+// that wait being taken for none. A
 // press again while the address is asked is the press his keys are judged
 // by. An answer that comes after his keys moved raises none and opens
 // none, and nor does one that never comes, one to an ask that had ended
@@ -53,6 +58,10 @@ ShellRoot {
     // window over.
     readonly property string gaveUp: `gave up on the ostiole opened ${of}: `
         + "its window never came"
+    // Why one is opened, or the one opened raised, with the address away.
+    readonly property string away: "nothing answers at the one address"
+    readonly property string openedAway: `opened an ostiole ${of}: ${away}`
+    readonly property string raisedAway: `raised the ostiole opened in window 64 ${of}: ${away}`
     // How long an ask of the address was waited for as the case began.
     property int fullPatience: 0
     // How often the address had been greeted as it last went.
@@ -76,6 +85,14 @@ ShellRoot {
     readonly property var terminals: [[50, 500, 5], [51, 600, 9], [52, 700, 20], [53, 650, 30]]
     function stands(given) {
         GoToCases.desk(Sessions, Niri, given);
+    }
+    // A window of `program`'s the desk gains, as niri tells of it.
+    function gains(id, pid, program) {
+        const gained = { id, pid, workspace_id: 40, opened: program,
+            layout: { pos_in_scrolling_layout: [id, 1] } };
+        Niri.windows = Object.assign({}, Niri.windows, { [id]: gained });
+        Niri.revision += 1;
+        Niri.windowOpenedOrChanged(gained);
     }
     // A window as the one address lists it (go-to-cases.js).
     function window(process, terminal, address) {
@@ -114,7 +131,7 @@ ShellRoot {
         { path: "pressed before the shell has tried the one address, nothing there",
             sets: () => root.stands(root.terminals),
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [root.waits, `opened an ostiole ${root.of}`], lists: 0,
+                said: [root.waits, root.openedAway], lists: 0,
                 coming: "opened true, came null" }),
             clears: () => {
                 root.aged();
@@ -193,12 +210,12 @@ ShellRoot {
                 at.active = false;
             },
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [root.waits, `opened an ostiole ${root.of}`], lists: 6,
+                said: [root.waits, root.openedAway], lists: 6,
                 coming: "opened true, came null" }),
             clears: () => root.aged() },
         { path: "pressed with nothing at the one address, as the shell has found",
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [root.gaveUp, `opened an ostiole ${root.of}`], lists: 6,
+                said: [root.gaveUp, root.openedAway], lists: 6,
                 coming: "opened true, came null" }),
             clears: () => {
                 root.aged();
@@ -208,8 +225,13 @@ ShellRoot {
             ended: () => at.greeted > root.greetings,
             saw: () => ({ greeted: at.greeted > root.greetings }),
             meant: () => ({ greeted: true }) },
-        { path: "pressed with none open, the address slow and the ask ended meanwhile",
+        // The one opened two presses back is past its wait by now: a
+        // terminal he opens then is his own, and the press still says the
+        // opened one's window never came.
+        { path: "pressed with none open, a terminal of his opened past the wait, the address "
+                + "slow and the ask ended meanwhile",
             sets: () => {
+                root.gains(60, 940, "kitty");
                 at.windows = [];
                 at.keeps = true;
             },
@@ -248,11 +270,7 @@ ShellRoot {
         { path: "its answer, that none is open, a terminal of his opened since the press",
             unpressed: true,
             sets: () => {
-                const his = { id: 63, pid: 950, workspace_id: 40, opened: "kitty",
-                    layout: { pos_in_scrolling_layout: [63, 1] } };
-                Niri.windows = Object.assign({}, Niri.windows, { "63": his });
-                Niri.revision += 1;
-                Niri.windowOpenedOrChanged(his);
+                root.gains(63, 950, "kitty");
                 // The ask as old as a slow answer could make it: the wait
                 // for the opened one's window is counted from its opening.
                 Sessions.ostioleComing.at = Date.now() - Sessions.viewPatience - 1;
@@ -268,24 +286,14 @@ ShellRoot {
         { path: "pressed again as a terminal he had changes and another program opens",
             atOnce: true,
             sets: () => {
-                const other = { id: 62, pid: 900, workspace_id: 40, opened: "firefox",
-                    layout: { pos_in_scrolling_layout: [62, 1] } };
                 Niri.windowOpenedOrChanged(Niri.windows["50"]);
                 Niri.windowOpenedOrChanged(Niri.windows["63"]);
-                Niri.windows = Object.assign({}, Niri.windows, { "62": other });
-                Niri.revision += 1;
-                Niri.windowOpenedOrChanged(other);
+                root.gains(62, 900, "firefox");
             },
             meant: () => ({ raised: [], begun: [], said: [root.onItsWay], lists: 9,
                 coming: "opened true, came null" }) },
         { path: "pressed once the one opened has its window", atOnce: true,
-            sets: () => {
-                const opened = { id: 61, pid: 800, workspace_id: 40, opened: "kitty",
-                    layout: { pos_in_scrolling_layout: [61, 1] } };
-                Niri.windows = Object.assign({}, Niri.windows, { "61": opened });
-                Niri.revision += 1;
-                Niri.windowOpenedOrChanged(opened);
-            },
+            sets: () => root.gains(61, 800, "kitty"),
             meant: () => ({ raised: [61], begun: [],
                 said: [`raised the ostiole opened in window 61 ${root.of}`], lists: 9,
                 coming: "opened true, came 61" }) },
@@ -392,14 +400,40 @@ ShellRoot {
                 at.active = false;
                 left.setText("nothing listens here\n");
             },
+            // The name is read back: left a socket, or left nothing, the
+            // steps from here on would be the nothing-there steps again.
+            saw: () => Object.assign(root.came(), { name: GoToCases.nameRead(name) }),
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [root.waits, `opened an ostiole ${root.of}`], lists: 15,
-                coming: "opened true, came null" }),
+                said: [root.waits, root.openedAway], lists: 15,
+                coming: "opened true, came null", name: "nothing listens here" }),
             clears: () => root.aged() },
         { path: "pressed with the name still taking no connection",
             meant: () => ({ raised: [], begun: [root.opens],
-                said: [root.gaveUp, `opened an ostiole ${root.of}`], lists: 15,
-                coming: "opened true, came null" }) }
+                said: [root.gaveUp, root.openedAway], lists: 15,
+                coming: "opened true, came null" }) },
+        { path: "the one opened has its window, the name taking none still", unpressed: true,
+            sets: () => root.gains(64, 810, "kitty"),
+            saw: () => ({ coming: root.came().coming, name: GoToCases.nameRead(name) }),
+            meant: () => ({ coming: "opened true, came 64", name: "nothing listens here" }) },
+        // Past the wait for its window the one opened was let go, and
+        // with nothing to list those open each press opened one more.
+        { path: "pressed past the wait for the one opened, the name taking none still",
+            sets: () => root.aged(),
+            meant: () => ({ raised: [64], begun: [], said: [root.raisedAway], lists: 15,
+                coming: "none" }) },
+        { path: "pressed again, the name taking none still",
+            meant: () => ({ raised: [64], begun: [], said: [root.raisedAway], lists: 15,
+                coming: "none" }) },
+        // The address is at its name again in the turn of the press, the
+        // shell's own next try seconds off: read by its last try the press
+        // took it for away and opened one beside the two that run.
+        { path: "pressed as the address is back at its name, before the shell tried it again",
+            sets: () => {
+                at.active = true;
+            },
+            meant: () => ({ raised: [51], begun: [],
+                said: [`raised the ostiole in window 51 ${root.of}`], lists: 16,
+                coming: "none" }) }
     ]
     property int step: -1
 
@@ -490,6 +524,16 @@ ShellRoot {
         path: at.path
         preload: false
         blockWrites: true
+        printErrors: false
+    }
+    // Reads the name back, apart from the view that laid it, which holds
+    // the words it was given whether or not they reached the name.
+    FileView {
+        id: name
+
+        path: at.path
+        preload: false
+        blockLoading: true
         printErrors: false
     }
 

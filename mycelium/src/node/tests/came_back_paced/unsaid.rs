@@ -53,7 +53,7 @@ pub(super) async fn is_seen_on_tern(skiff: &Shared<Memory>) {
 /// carry, says it started nothing since the session is seen on
 /// tern: what tells that road from each other that starts nothing.
 pub(super) fn told_seen_on_tern(skiff: &Shared<Memory>) -> bool {
-    let words = "it is seen on tern by now, so nothing is started here";
+    let words = "it is seen on tern by now, so nothing is started on skiff";
     (said_to(skiff, "KESTRL").last()).is_some_and(|told| told.text.contains(words))
 }
 

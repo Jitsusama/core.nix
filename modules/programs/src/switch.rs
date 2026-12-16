@@ -147,6 +147,9 @@ pub struct Branch {
     pub here: bool,
     /// The other tree that has it checked out, as shown from home.
     pub elsewhere: Option<String>,
+    /// That tree's folder as git names it, which is matched and never
+    /// shown: said from home it no longer says which home it lay under.
+    pub tree: Option<String>,
 }
 
 /// The branches of the checkout at `folder`, the one it's on first and
@@ -177,15 +180,15 @@ fn listed(printed: &str, folder: &Path, home: Option<&Path>) -> Vec<Branch> {
             let here = fields.next()? == "*";
             let name = fields.next()?.strip_prefix("refs/heads/")?.to_owned();
             let at_s = fields.next().and_then(|at| at.parse().ok());
-            let elsewhere = fields
+            let tree = fields
                 .next()
-                .filter(|tree| !tree.is_empty() && !same(Path::new(tree), folder))
-                .map(|tree| from_home(Path::new(tree), home));
+                .filter(|tree| !here && !tree.is_empty() && !same(Path::new(tree), folder));
             Some(Branch {
                 name,
                 at_s,
                 here,
-                elsewhere: elsewhere.filter(|_| !here),
+                elsewhere: tree.map(|tree| from_home(Path::new(tree), home)),
+                tree: tree.map(str::to_owned),
             })
         })
         .collect();
@@ -365,18 +368,21 @@ mod tests {
                     at_s: Some(100),
                     here: true,
                     elsewhere: None,
+                    tree: None,
                 },
                 Branch {
                     name: "fix".to_owned(),
                     at_s: Some(200),
                     here: false,
                     elsewhere: Some("~/trees/fix".to_owned()),
+                    tree: Some("/home/joel/trees/fix".to_owned()),
                 },
                 Branch {
                     name: "old".to_owned(),
                     at_s: None,
                     here: false,
                     elsewhere: None,
+                    tree: None,
                 },
             ]
         );

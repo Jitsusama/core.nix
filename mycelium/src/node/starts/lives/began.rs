@@ -38,9 +38,11 @@ pub enum Began {
 
 /// The session `start` says asked it, with the machine whose node
 /// counted the start where it was relayed here; none where its
-/// line says no asking session.
+/// line says no asking session, and none of a relay taken as an
+/// agent's, whose word of that is the relaying node's alone
+/// ([`Kept::asked_to_tell`]).
 fn asked_as(start: &Kept) -> Option<(Option<&str>, &str)> {
-    let asked = start.asked.as_ref()?;
+    let asked = start.asked_to_tell()?;
     let session = asked.asking_session.as_deref()?;
     Some((start.relayed_from.as_deref(), session))
 }

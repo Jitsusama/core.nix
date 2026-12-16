@@ -1,28 +1,32 @@
 //! Spend-watch's collection, held back from the places once its watch
-//! has stopped. The collection bears no stamp of its pass, since it is
-//! written only when its text differs, so one a stopped watch left
-//! behind read as today for as long as the file lay there. What says
+//! has stopped. The collection is no word of whether its watch runs:
+//! it is written only when its text differs, so one a stopped watch
+//! left behind read as today for as long as the file lay there. What says
 //! the watch runs is the status it writes beside the collection, whose
-//! heartbeat moves at each write: at the end of each pass, and every
-//! half minute between passes (spend-watch's guide, Rent).
+//! heartbeat moves at each write: as a pass begins, as each of its
+//! steps ends half a minute after the last beat, and every half minute
+//! between passes (spend-watch's guide, Rent). The status says too when
+//! the watch last read every log (`logsReadAt`), which a collection of
+//! 15 December said instead and so was written again at every pass:
+//! where the status says it, that is the one read (`logs_read_at`).
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
 //! the read that heard it: a suspend stops that clock as it stops the
 //! watch, so waking gives the watch as long again, and a step of the
 //! wall's clock moves nothing. The shell's piece weighs every stamp
-//! against the wall's clock instead, so after a long pass, whose
-//! status is stamped as it began, the two can say otherwise until the
-//! next heartbeat. Here the stamp is weighed against the wall's clock
-//! only while no heartbeat is held and no look has found the status
-//! absent: such a status may have lain there since before this daemon
-//! started. One that lands after a look found none was written since,
-//! and counts from its read whatever its stamp says. A pass writes no
-//! status until it ends, and the heartbeat before it may be most of a
-//! minute old as it begins, so a pass of much over a minute can read
-//! as a stop until it ends; so does a watch that is starting, which
-//! writes none until its first pass. A watch whose passes fail goes on
-//! beating, and is vouched for as long as it does.
+//! against the wall's clock instead, so after a step of that clock
+//! the two can say otherwise until the next heartbeat. Here the stamp
+//! is weighed against the wall's clock only while no heartbeat is held
+//! and no look has found the status absent: such a status may have
+//! lain there since before this daemon started. One that lands after
+//! a look found none was written since, and counts from its read
+//! whatever its stamp says. Nothing beats
+//! inside a step of a pass, so one step of over two minutes reads as
+//! a stop until it ends; so does a watch that is starting, until its
+//! first status. A watch whose passes fail, or whose pass is still at
+//! work eleven minutes after the last that worked, beats no more, and
+//! is vouched for as long as it does.
 //!
 //! The journal is told as the watch is judged stopped and as it is
 //! judged running again, once each.
@@ -83,6 +87,10 @@ enum Found {
     /// A status at the first look: it may have lain there since before
     /// this daemon started.
     Lain,
+    /// One found at the first look and gone at a later one: nothing
+    /// vouches for the collection, and the next to land was written
+    /// since.
+    Gone,
     /// A status after a look that found none: it was written since this
     /// daemon began to watch.
     Landed,
@@ -106,6 +114,10 @@ pub struct Watch {
     /// running time: the read that heard another heartbeat, or the
     /// first read less the age its stamp then had.
     ran: Option<Instant>,
+    /// When the watch last read every log, as the status last read
+    /// says it in text: none from a watch that says it in its
+    /// collection alone, or that has read no day whole yet.
+    logs_read_at: Option<Value>,
     /// Whether the collection was read again since it was last shown.
     read: bool,
     /// Whether the watch had stopped as the collection was last shown
@@ -136,12 +148,18 @@ impl Watch {
         self.found = match (self.found, there) {
             (Found::Unlooked, false) => Found::Absent,
             (Found::Unlooked, true) => Found::Lain,
-            (Found::Absent, true) => Found::Landed,
+            (Found::Lain, false) => Found::Gone,
+            (Found::Absent | Found::Gone, true) => Found::Landed,
             (found, _) => found,
         };
         if !there {
             self.ran = None;
             return;
+        }
+        // Carried by each beat between passes, so read at every one.
+        if let Some(status) = status {
+            let read = status.get("logsReadAt").filter(|read| read.is_string());
+            self.logs_read_at = read.cloned();
         }
         let Some(beat) = stamp(status).filter(|beat| self.beat != Some(*beat)) else {
             return;
@@ -162,7 +180,7 @@ impl Watch {
     /// moved neither costs nothing.
     pub fn show(&mut self, shown: &mut Option<Value>, now: Instant) -> bool {
         let silent = |ran: Instant| now.saturating_duration_since(ran) > SILENT;
-        let known = matches!(self.found, Found::Lain | Found::Landed);
+        let known = !matches!(self.found, Found::Unlooked | Found::Absent);
         let stopped = known && self.ran.is_none_or(silent);
         let read = std::mem::take(&mut self.read);
         if !read && stopped == self.stopped {
@@ -170,7 +188,8 @@ impl Watch {
         }
         if stopped != self.stopped {
             let judged = if stopped {
-                "has landed no heartbeat in two minutes, so its figures are held back"
+                "has no heartbeat of the last two minutes to vouch for it, so its figures \
+                 are held back"
             } else {
                 "has landed a heartbeat again, so its figures are shown"
             };
@@ -183,6 +202,21 @@ impl Watch {
         }
         *shown = now.cloned();
         true
+    }
+
+    /// Whether a heartbeat vouches for the collection, as `show` last
+    /// judged it: one beside which no status was ever read is shown
+    /// and vouched for by nothing.
+    #[must_use]
+    pub fn vouched(&self) -> bool {
+        matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
+    }
+
+    /// When the watch last read every log, where its status says so:
+    /// what a reader of the collection's own `logsReadAt` takes first.
+    #[must_use]
+    pub fn logs_read_at(&self) -> Option<&Value> {
+        self.logs_read_at.as_ref()
     }
 
     /// The collection a stopped watch left, held back from `show`:
@@ -241,6 +275,49 @@ mod tests {
         );
     }
 
+    // A collection shown may still be vouched for by nothing: one no
+    // status was ever read beside. A reader that trusts what the watch
+    // left out needs to tell the two.
+    #[test]
+    fn a_heartbeat_vouches_only_where_a_status_was_read_and_the_watch_runs() {
+        let started = Instant::now() + Duration::from_hours(1);
+        let vouched = |status: Option<Value>, there: bool, later: u64| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(status.as_ref(), there, (started, NOON));
+            let _ = watch.show(&mut shown, started + Duration::from_secs(later));
+            (shown.is_some(), watch.vouched())
+        };
+        assert_eq!(
+            [
+                (Watch::default().vouched(), false),
+                vouched(None, false, 0),
+                vouched(Some(status(0.0)), true, 0),
+                vouched(Some(status(0.0)), true, 121),
+            ],
+            [(false, false), (true, false), (true, true), (false, false)],
+            "none before a look; a look that found no status shows the collection and \
+             vouches for nothing; a heartbeat of now vouches, and one gone silent doesn't"
+        );
+        let later = |first: Option<Value>, second: Option<Value>| {
+            let (mut watch, mut shown) = (Watch::default(), None);
+            watch.collected(Some(json!({"agentsToday": "$4"})));
+            watch.beat(first.as_ref(), first.is_some(), (started, NOON));
+            watch.beat(second.as_ref(), second.is_some(), (started, NOON));
+            let _ = watch.show(&mut shown, started);
+            watch.vouched()
+        };
+        assert_eq!(
+            [
+                later(None, Some(status(0.0))),
+                later(Some(status(0.0)), None),
+            ],
+            [true, false],
+            "a status that lands after a look found none vouches, and one gone since \
+             the first look vouches for nothing"
+        );
+    }
+
     #[test]
     fn a_status_written_again_says_the_watch_runs_as_of_its_read() {
         let started = Instant::now() + Duration::from_hours(1);
@@ -270,8 +347,8 @@ mod tests {
             !watch.show(&mut shown, after(1)) && shown.is_none(),
             "a status read again as it lay is no word that the watch runs"
         );
-        // A pass's status is stamped as the pass began: this one took
-        // four minutes, and the wall's clock was stepped an hour on.
+        // A status stamped four minutes back, as a build that stamped a
+        // pass as it began wrote one, the wall's clock stepped an hour on.
         watch.beat(Some(&status(-240.0)), true, (after(2), NOON + 3_600_000));
         let moved = watch.show(&mut shown, after(2));
         assert_eq!(
@@ -338,6 +415,18 @@ mod tests {
         assert!(
             !watch.show(&mut shown, started) && shown.is_none(),
             "so the first heartbeat read after it is still as old as its stamp says"
+        );
+        // Found at the first look with no heartbeat, then gone at a look.
+        let (mut watch, mut shown) = (Watch::default(), None);
+        watch.collected(Some(day.clone()));
+        watch.beat(None, true, (started, NOON));
+        watch.beat(None, false, (started, NOON));
+        let gone = watch.show(&mut shown, started) || shown.is_some();
+        watch.beat(Some(&status(-130.0)), true, (started, NOON));
+        assert!(
+            !gone && watch.show(&mut shown, started) && shown.is_some(),
+            "one found and then gone vouches for nothing, and the next to land was \
+             written since that look, so it too counts from its read"
         );
         // A look that found no status, then a slow first pass's.
         let (mut watch, mut shown) = (Watch::default(), None);

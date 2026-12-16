@@ -92,7 +92,7 @@ impl Tray {
     /// of a unit the person's table opens to every cell, once the node
     /// has read it.
     pub(super) fn every_cell_may(&self, record: &Record) -> bool {
-        match (&record.stands, self.open.get()) {
+        match (&record.stands, self.open().as_deref()) {
             (Stands::Taken(sense), Some(open)) => open.opens(sense.unit(), Kind::Strict),
             (Stands::Taken(_), None) => false,
             (Stands::Refused(_), _) => true,

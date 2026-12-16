@@ -19,7 +19,7 @@ use super::*;
 /// at `began`.
 pub(super) fn waits(address: &str, began: jiff::Timestamp) -> String {
     format!(
-        "{address} was closed and run again here by 3 failed carries begun within the hour, \
+        "{address} was closed and run again on skiff by 3 failed carries begun within the hour, \
          so an agent's order to carry it waits until {}: order it again then. Nothing an \
          agent asks lifts that wait: where it must move sooner, a session that meets this \
          tells its orchestrator, as a finding",
@@ -32,9 +32,9 @@ pub(super) fn waits(address: &str, began: jiff::Timestamp) -> String {
 /// earliest of the three failed carries counted began at `began`.
 fn own_waits(address: &str, began: jiff::Timestamp) -> String {
     format!(
-        "{address} was closed and run again here by 3 failed carries begun within the hour, \
-         so an agent's carry of it waits until {}: ask it again then. Nothing asked from \
-         here lifts that wait: where it must move sooner, tell your orchestrator, as a \
+        "{address} was closed and run again on skiff by 3 failed carries begun within the hour, \
+         so an agent's carry of it waits until {}: ask it again then. Nothing you ask \
+         lifts that wait: where it must move sooner, tell your orchestrator, as a \
          finding",
         lifts(began)
     )

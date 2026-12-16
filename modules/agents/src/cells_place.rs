@@ -313,9 +313,9 @@ mod tests {
             (json!(ms + 61_000), true),
             "the stamp moves though no row of the place does"
         );
-        // A search wakes the loop as word that no file landed. Were that
-        // to stamp, the shell's asking again would itself move the stamp,
-        // and the two would ask each other without end.
+        // A watch beginning or ending wakes the loop as word that no file
+        // landed. Were that to stamp, the shell would ask a standing
+        // search again for a step that changed nothing it found.
         let _ = turn(&mut inputs, vec![Heard::Files(Vec::new())], ms + 61_500);
         assert_eq!(
             moved(&inputs),

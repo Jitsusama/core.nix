@@ -1,0 +1,559 @@
+#!/usr/bin/env bash
+# Holds empties/a-machine.sh to whom it asks and where it lands them: a
+# session at work or one a terminal is joined to is passed over with
+# its reason and never asked, a command out keeps a session unless its
+# harness says it lays that command again where the session arrives,
+# one the person spoke to is asked after the others, one with
+# something standing to them is asked only onto a machine that says it
+# lays that again, a machine that isn't fit is refused at 77 before
+# anything is asked, and a landing machine at work on over half its
+# cores is landed on no more for now. How a session asked is moved is
+# held in empties-a-machine.sh.
+#
+# Usage: tests/empties-a-machine-asks.sh EMPTIES [NODE [KIT]]
+#
+# NODE is the stand-in mycelium, a-node-an-emptying-asks.sh beside this
+# unless said, and KIT what the cases stand on, empties-a-machine-kit.sh
+# beside this unless said.
+set -euo pipefail
+
+# The kit may be handed in by its store path; shellcheck reads it from here.
+# shellcheck source=SCRIPTDIR/empties-a-machine-kit.sh
+. "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
+	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
+
+one=$(session skiff kestrel Q-ONE)
+long_ago=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%S.123Z)
+
+# Each session at work, or that the person is at, is passed over with
+# its reason, and nothing is asked of it.
+lately=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.123Z)
+beside=$(session tern kestrel Q-ONE)
+elsewhere=$(session tern heron Q-ONE)
+# CASE and REASON, then what is laid over skiff, its quest where not
+# Q-ONE, and any session listed with it.
+passed_over() {
+	local it
+	fresh
+	it=$(session skiff kestrel "${4:-Q-ONE}" "$3")
+	listing "$it" "${@:5}"
+	run --only skiff
+	ends 0 "$1"
+	says "passes over skiff: $2" "$1"
+	says "left: skiff" "$1"
+	asked_nothing "$1"
+}
+passed_over "in a turn" "it is in a turn" '{"state":"busy"}'
+passed_over "busy by its presence" "it is in a turn" '{"presence":{"busy":true}}'
+passed_over "a terminal joined" "a terminal is joined to it" '{"window":"w1"}'
+passed_over "a command out" "it has a command out: a long build" \
+	'{"presence":{"waits":[{"label":"a long build"}]}}'
+# A command its harness lays again where the session arrives keeps no
+# session: the one beside it that isn't laid again does, and is the one
+# said. Only `true` says so, in a list: an entry that is no object says
+# nothing, and what is no list is read as one command not laid again.
+passed_over "a command out beside one laid again" "it has a command out: a long build" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":true},{"label":"a long build"}]}}'
+passed_over "a command out said laid again in a word" "it has a command out: a watch" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":"true"}]}}'
+passed_over "a command out said not laid again" "it has a command out: a watch" \
+	'{"presence":{"waits":[{"label":"a watch","laidAgain":false}]}}'
+passed_over "a command out that is no object" "it has a command out: " \
+	'{"presence":{"waits":["a watch"]}}'
+passed_over "commands out that are no list" "it has a command out: " \
+	'{"presence":{"waits":"a watch"}}'
+passed_over "commands out that are one object" "it has a command out: a watch" \
+	'{"presence":{"waits":{"label":"a watch","laidAgain":true}}}'
+passed_over "commands out said to be false" "it has a command out: " \
+	'{"presence":{"waits":false}}'
+passed_over "no presence listed" \
+	"its presence isn't in the list, so what it is at can't be read" '{"presence":null}'
+# What a session says of its own command reaches no terminal as it is.
+passed_over "a command out whose words hold an escape" "it has a command out: a [31mbuild" \
+	'{"presence":{"waits":[{"label":"a\u001b[31mbuild\u0007"}]}}'
+if grep -q $'[\x1b\x07]' "$WORK/out"; then
+	fail "a command out whose words hold an escape: the escape is said as it came"
+fi
+# One with a question, an approval or a block standing to the person
+# is passed over, named or not, where the landing machine doesn't say
+# a carry onto it lays that again: such a carry doesn't bring it
+# across as the one it was, and the person would be rung for it a
+# second time. No word of this program asks past it. What is standing
+# to nobody, or to another than the person, keeps no session.
+lays_not="which osprey doesn't say it lays again"
+for kind in question:"a question" approval:"an approval" blocked:"a block"; do
+	passed_over "${kind#*:} standing" "it has ${kind#*:} standing to the person, $lays_not" \
+		"{\"presence\":{\"wanting\":[{\"kind\":\"note\",\"forPerson\":true},
+			{\"kind\":\"${kind%%:*}\",\"forPerson\":true,\"said\":\"which?\"}]}}"
+done
+passed_over "what stands that is no list" \
+	"what it has standing to the person can't be read" \
+	'{"presence":{"wanting":{"kind":"question","forPerson":true}}}'
+passed_over "what stands that holds no object" \
+	"what it has standing to the person can't be read" '{"presence":{"wanting":["question"]}}'
+fresh
+asking=$(session skiff kestrel Q-ONE \
+	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
+listing "$asking"
+run --all --with-waits
+ends 0 "a question standing, with waits asked for"
+closes "passes over skiff: it has a question standing to the person, $lays_not" \
+	"a question standing, with waits asked for"
+asked_nothing "a question standing, with waits asked for"
+# Where the landing machine's line says a carry onto it lays again
+# what stands to the person (`wants` is `true`), such a session is
+# asked, whether or not what stands can be read. A line that says so
+# in a word, by a number or not at all is one that lays none again.
+# What is laid over a machine whose line says WANTS of it.
+keeps() {
+	jq -nc --argjson wants "$1" \
+		'{declared: {carry_takes: ({takes: 1, roomTrees: true, wants: $wants} | tojson)}}'
+}
+# CASE, what osprey's line says of it and what stands on skiff; the
+# list holds any session named after.
+standing_onto() {
+	local line landing it
+	fresh
+	line=$(keeps "$2")
+	landing=$(machine osprey "$line")
+	made "$kestrel" "$landing"
+	it=$(session skiff kestrel Q-ONE "{\"presence\":{\"wanting\":$3}}")
+	listing "$it" "${@:4}"
+	run --all
+	ends 0 "$1"
+}
+for stands in '[{"kind":"question","forPerson":true}]' '{"kind":"question"}' '["question"]'; do
+	standing_onto "onto a machine that lays again what stands: $stands" true "$stands"
+	says "moved skiff to osprey" "onto a machine that lays again what stands: $stands"
+done
+for wants in '"true"' 1 false null; do
+	standing_onto "onto a machine whose line says $wants of what stands" "$wants" \
+		'[{"kind":"approval","forPerson":true}]'
+	closes "passes over skiff: it has an approval standing to the person, $lays_not" \
+		"onto a machine whose line says $wants of what stands"
+	asked_nothing "onto a machine whose line says $wants of what stands"
+done
+# What the landing machine says of it is read again before each
+# session: one that says so no more by a session's own asking is
+# landed on by none with something standing.
+other=$(session tern kestrel Q-TWO)
+fresh
+line=$(keeps true)
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+asking=$(session skiff kestrel Q-ONE \
+	'{"presence":{"driven":true,"wanting":[{"kind":"blocked","forPerson":true}]}}')
+listing "$asking" "$other"
+echo '.Ok.Machines |= map(.declared.carry_takes = ({takes: 1, roomTrees: true} | tojson))' \
+	>"$WORK/machines-after-carry"
+run --all
+ends 0 "a machine that says so no more"
+ordered "share Q-TWO carry Q-TWO" "a machine that says so no more"
+no_more="passes over skiff: it has a block standing to the person, $lays_not"
+closes "$no_more, read again before its asking" \
+	"a machine that says so no more"
+
+# One the person spoke to is passed over for that never: it is asked
+# after the others, said with why, as one they spoke to inside a day
+# and as one whose word of when can't be read, and after one they
+# drive and didn't speak to. Named alone, it is asked all the same.
+# CASE and why it is asked after the others, then what its presence
+# says of when.
+asked_last() {
+	local it
+	fresh
+	it=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$3\"}}")
+	listing "$it" "$4"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-TWO carry Q-TWO share Q-ONE carry Q-ONE" "$1"
+	closes "asks skiff after the others: $2" "$1"
+	never_says "asks tern after the others" "$1"
+	says "moved skiff to osprey" "$1"
+}
+driven=$(session tern kestrel Q-TWO "{\"presence\":{\"driven\":true,\"spoken_at\":\"$long_ago\"}}")
+asked_last "spoken to lately" "the person spoke to it inside a day" "$lately" "$driven"
+asked_last "spoken to at no time that reads" "when the person spoke to it can't be read" \
+	lately "$driven"
+fresh
+spoken=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$lately\"}}")
+listing "$spoken"
+run --only skiff
+ends 0 "spoken to lately and named"
+says "moved skiff to osprey" "spoken to lately and named"
+fresh
+listing "$spoken"
+run --all --dry
+ends 0 "dry, one spoken to lately"
+after="after the others: the person spoke to it inside a day"
+closes "then carry skiff there (driven: false), $after" \
+	"dry, one spoken to lately"
+asked_nothing "dry, one spoken to lately"
+fresh
+wants='[{"kind":"question","forPerson":false},{"kind":"question"},
+	{"kind":"note","forPerson":true}]'
+free=$(session skiff kestrel Q-ONE "{\"presence\":{\"wanting\":$wants}}")
+listing "$free"
+run --all
+ends 0 "nothing standing to the person"
+says "moved skiff to osprey" "nothing standing to the person"
+fresh
+free=$(session skiff kestrel Q-ONE '{"presence":{"wanting":[]}}')
+listing "$free"
+run --all
+ends 0 "an empty list of what stands"
+says "moved skiff to osprey" "an empty list of what stands"
+passed_over "no quest" "it has no quest" '{}' -
+passed_over "a second of its quest beside it" \
+	"its quest has another session on this machine" '{}' Q-ONE "$beside"
+passed_over "a second of its quest elsewhere" \
+	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
+
+# One of its quest that ended is no session a carry would find, on
+# this machine or a second: a helper that ended on another machine
+# would else keep its quest's one session from every carry. So the
+# one that runs is asked, and the ended one is
+# passed over as itself and asked nothing. One that ended and waits
+# parked for its holder to start it again is still there to carry,
+# and keeps the other from a carry as one that runs does.
+# CASE, then the ended session listed beside skiff.
+asked_beside() {
+	fresh
+	listing "$one" "$2"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-ONE carry Q-ONE" "$1"
+	says "moved skiff to osprey" "$1"
+	never_says "passes over skiff" "$1"
+}
+gone='{"state":"ended","presence":{"state":"listening"}}'
+gone_beside=$(session tern kestrel Q-ONE "$gone")
+gone_elsewhere=$(session tern heron Q-ONE "$gone")
+unsaid_elsewhere=$(session tern heron Q-ONE '{"state":"ended","presence":null}')
+case="an ended one of its quest beside it"
+asked_beside "$case" "$gone_beside"
+says "passes over tern: it ended and waits for no start, so a carry would find none of it" \
+	"$case"
+case="an ended one of its quest elsewhere"
+asked_beside "$case" "$gone_elsewhere"
+never_says "tern" "$case"
+asked_beside "an ended one of its quest that says no presence" "$unsaid_elsewhere"
+parked='{"state":"ended","presence":{"state":"parked"}}'
+parked_beside=$(session tern kestrel Q-ONE "$parked")
+parked_elsewhere=$(session tern heron Q-ONE "$parked")
+passed_over "a parked one of its quest beside it" \
+	"its quest has another session on this machine" '{}' Q-ONE "$parked_beside"
+passed_over "a parked one of its quest elsewhere" \
+	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
+
+# One spoken to more than a day ago, one whose every command out is
+# laid again where it arrives and, with --with-waits, one with any
+# command out are asked. So is one whose harness says what it leases:
+# that is its word that each command it has out holds a lease, so the
+# commands it lists are all it is at, and no lease held.
+fresh
+free=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$long_ago\"}}")
+listing "$free"
+run --all
+ends 0 "spoken to long ago"
+says "moved skiff to osprey" "spoken to long ago"
+fresh
+leasing=$(session skiff kestrel Q-ONE '{"presence":{"leases":{"background":true}}}')
+listing "$leasing"
+run --all
+ends 0 "a harness that says what it leases"
+says "moved skiff to osprey" "a harness that says what it leases"
+fresh
+watches='[{"label":"a watch","laidAgain":true},{"label":"a poll","laidAgain":true}]'
+watching=$(session skiff kestrel Q-ONE "{\"presence\":{\"waits\":$watches}}")
+listing "$watching"
+run --all
+ends 0 "each command out laid again"
+says "moved skiff to osprey" "each command out laid again"
+fresh
+waiting=$(session skiff kestrel Q-ONE '{"presence":{"waits":[{"label":"a long build"}]}}')
+listing "$waiting"
+run --all --with-waits
+ends 0 "with waits asked for"
+says "moved skiff to osprey" "with waits asked for"
+
+# The machine a person works at says no `arrives_fenced`, and its
+# sessions are moved off it all the same where it declares the unit
+# they leave by: its own node carries each on at that unit's asking.
+fresh
+worked_at=$(machine kestrel '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}')
+made "$worked_at" "$osprey"
+listing "$one"
+run --all
+ends 0 "a machine left that declares the unit its sessions leave by"
+says "moved skiff to osprey" "a machine left that declares the unit its sessions leave by"
+
+# A machine that isn't fit is refused at 77 before anything is asked:
+# the one left not ready or older than this carry, the landing one not
+# listed, not ready, older, carrying a taint whose effect is `never`,
+# not saying that a carry onto it lays a session's trees, lacking
+# something, over or saturated.
+# CASE and what it says, then which machine is other than fit and what
+# is laid over it, or `gone` where it isn't listed.
+unfit() {
+	local other
+	fresh
+	if [[ "$3" == kestrel && "$4" == gone ]]; then
+		made "$osprey"
+	elif [[ "$4" == gone ]]; then
+		made "$kestrel"
+	elif [[ "$3" == kestrel ]]; then
+		other=$(machine kestrel "$4")
+		made "$other" "$osprey"
+	else
+		other=$(machine osprey "$4")
+		made "$kestrel" "$other"
+	fi
+	listing "$one"
+	run --all
+	ends 77 "$1"
+	closes "$2" "$1"
+	asked_nothing "$1"
+}
+left_be="nothing is moved, and kestrel is left as it is:"
+takes_none="nothing is moved: osprey takes no arrival now:"
+older="its system doesn't declare \`arrives_fenced\`; switch it to a system that does first"
+unfit "the machine left stopping" \
+	"$left_be it is stopping, not ready; ask again once \`mycelium machines\` says it is" \
+	kestrel '{"state":"stopping"}'
+unfit "the machine left older" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":false}}'
+unfit "the machine left naming no unit its sessions leave by" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":""}}'
+unfit "the machine left saying the unit as no name" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":true}}'
+unfit "the machine left not listed" \
+	"$left_be no machine of that name is listed; \`mycelium machines\` names each" \
+	kestrel gone
+unfit "the landing machine not listed" \
+	"$takes_none no machine of that name is listed; \`mycelium machines\` names each" \
+	osprey gone
+unfit "the landing machine starting" \
+	"$takes_none it is starting, not ready; ask again once it is, or name another" \
+	osprey '{"state":"starting"}'
+unfit "the landing machine older" "$takes_none $older, or name another" \
+	osprey '{"declared":{"arrives_fenced":null}}'
+unfit "the landing machine saying only the unit its sessions leave by" \
+	"$takes_none $older, or name another" \
+	osprey '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}'
+never='{"key":"stepping","effect":"never","why":"kept for trials"}'
+trial='{"key":"a trial","effect":"never","why":"lent to one"}'
+rather='{"key":"dear","effect":"prefer_not","why":"costs more"}'
+tainted="$takes_none it carries a taint whose effect is never"
+unfit "the landing machine tainted never" \
+	"$tainted (stepping); name a machine that carries none" \
+	osprey "{\"declared\":{\"taints\":[$rather,$never]}}"
+unfit "the landing machine tainted never twice" \
+	"$tainted (stepping, a trial); name a machine that carries none" \
+	osprey "{\"declared\":{\"taints\":[$never,$trial]}}"
+# What a carry onto a machine takes is that machine's own line, a word
+# the list hands on as it was said. A session's carry reads it as
+# laying its trees only where it is an object of 400 characters or
+# fewer whose `takes` is the number 1 and whose `roomTrees` is `true`,
+# so the program holds a landing machine to the same.
+says_none="$takes_none it doesn't say what a carry onto it takes,"
+lays_none="$takes_none it doesn't say a carry onto it lays a session's trees,"
+would_refuse="so a session holding a tree would refuse to land there; name a machine that says it"
+# What is laid over a machine that says SAID of what a carry takes.
+takes() {
+	jq -nc --arg said "$1" '{declared: {carry_takes: $said}}'
+}
+# CASE and what it says, where the landing machine's line is SAID.
+taking() {
+	local line
+	line=$(takes "$3")
+	unfit "$1" "$2" osprey "$line"
+}
+unfit "the landing machine saying nothing of what a carry takes" \
+	"$says_none $would_refuse" osprey '{"declared":{"carry_takes":null}}'
+taking "the landing machine saying it in an empty word" "$says_none $would_refuse" ""
+taking "the landing machine saying it is unsaid" "$says_none $would_refuse" unsaid
+taking "the landing machine saying a carry lays no tree" \
+	"$lays_none $would_refuse" '{"takes":1,"roomTrees":false}'
+taking "the landing machine saying it lays trees in a word" \
+	"$lays_none $would_refuse" '{"takes":1,"roomTrees":"true"}'
+taking "the landing machine saying it by another count" \
+	"$lays_none $would_refuse" '{"takes":2,"roomTrees":true}'
+taking "the landing machine saying its count in a word" \
+	"$lays_none $would_refuse" '{"takes":"1","roomTrees":true}'
+taking "the landing machine saying what is no object" "$lays_none $would_refuse" '[1,true]'
+taking "the landing machine saying what doesn't read" \
+	"$lays_none $would_refuse" 'takes 1, roomTrees true'
+unfit "the landing machine saying only that it does" \
+	"$lays_none $would_refuse" osprey '{"declared":{"carry_takes":true}}'
+unfit "the landing machine saying only that it doesn't" \
+	"$says_none $would_refuse" osprey '{"declared":{"carry_takes":false}}'
+long=$(jq -nc '{takes: 1, roomTrees: true, more: ("a" * 363)}')
+taking "the landing machine saying it past 400 characters" "$lays_none $would_refuse" "$long"
+unfit "the landing machine lacking" \
+	"$takes_none a session there would lack a fence; name a machine that lacks nothing" \
+	osprey '{"room":{"lacks":["a fence"]}}'
+unfit "the landing machine over" \
+	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
+	osprey '{"room":{"over":["memory"]}}'
+unfit "the landing machine saturated" \
+	"$takes_none it is over or saturated; name another, or ask again once it isn't" \
+	osprey '{"room":{"saturated":true}}'
+
+# A taint of any other effect on the landing machine refuses nothing.
+fresh
+dear=$(machine osprey "{\"declared\":{\"taints\":[$rather]}}")
+made "$kestrel" "$dear"
+listing "$one"
+run --all
+ends 0 "the landing machine tainted prefer_not"
+says "moved skiff to osprey" "the landing machine tainted prefer_not"
+
+# What a carry takes is asked of the landing machine alone, at 400
+# characters as under them, and whatever else its line says.
+fresh
+silent=$(machine kestrel '{"declared":{"carry_takes":null}}')
+made "$silent" "$osprey"
+listing "$one"
+run --all
+ends 0 "the machine left saying nothing of what a carry takes"
+says "moved skiff to osprey" "the machine left saying nothing of what a carry takes"
+
+fresh
+full=$(jq -nc '{takes: 1, roomTrees: true, more: ("a" * 362)}')
+((${#full} == 400)) || fail "the line meant to be 400 characters is ${#full}"
+line=$(takes "$full")
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+listing "$one"
+run --all
+ends 0 "the landing machine saying it in 400 characters"
+says "moved skiff to osprey" "the landing machine saying it in 400 characters"
+
+# Asked dry, a landing machine is held to the same, so no dry run says
+# it would carry a session onto a machine its carry would refuse.
+fresh
+line=$(takes '{"takes":1,"roomTrees":false}')
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+listing "$one"
+run --all --dry
+ends 77 "dry onto a machine saying a carry lays no tree"
+closes "$lays_none $would_refuse" "dry onto a machine saying a carry lays no tree"
+asked_nothing "dry onto a machine saying a carry lays no tree"
+
+# A landing machine at work on over half its cores takes no landing
+# for now: nothing is asked, each session is passed over with how
+# busy it is, and the run ends 75 saying when to ask again. At a half, or
+# saying how busy it is in a word or not at all, it is landed on.
+# What is laid over a machine that is BUSY.
+at_work() {
+	jq -nc --argjson busy "$1" '{cpu: {cores: 16, busy: $busy}}'
+}
+fresh
+line=$(at_work 0.63)
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+listing "$one" "$other"
+run --all
+ends 75 "a landing machine at work"
+at_it="osprey is at work on 0.63 of its cores, and nothing lands past a half"
+closes "passes over skiff: $at_it" "a landing machine at work"
+closes "passes over tern: $at_it" "a landing machine at work"
+closes "left: skiff (Q-ONE): $at_it" "a landing machine at work"
+closes "left: tern (Q-TWO): $at_it" "a landing machine at work"
+short="ask again once osprey is at work on half its cores or fewer"
+closes "stopped short for a landing machine at work: $short" \
+	"a landing machine at work"
+asked_nothing "a landing machine at work"
+for busy in 0.5 '"0.9"' null; do
+	fresh
+	line=$(at_work "$busy")
+	landing=$(machine osprey "$line")
+	made "$kestrel" "$landing"
+	listing "$one"
+	run --all
+	ends 0 "a landing machine that says $busy of its work"
+	says "moved skiff to osprey" "a landing machine that says $busy of its work"
+done
+
+# Named a file of whom the person typed to inside the day, the program
+# reads that from the file alone: a session it names is asked after
+# the others whatever its presence says, in any case of its letters,
+# and one it doesn't name is asked in its turn though its presence
+# says it was spoken to lately, at no time that reads, or never.
+# The file holds these lines: the time it was read, then an address each.
+typed() {
+	printf '%s\n' "$@" >"$WORK/typed"
+}
+read_now=$(date -u +%Y-%m-%dT%H:%M:%S.250Z)
+fresh
+typed "$read_now" tern Skiff
+listing "$free"
+run --only skiff --typed-to "$WORK/typed"
+ends 0 "named in the list of whom the person typed to"
+closes "asks skiff after the others: the person spoke to it inside a day" \
+	"named in the list of whom the person typed to"
+says "by $WORK/typed of $read_now the person typed in a day to: TERN SKIFF" \
+	"named in the list of whom the person typed to"
+says "moved skiff to osprey" "named in the list of whom the person typed to"
+# CASE, then what skiff's presence says, and the words asked with.
+unnamed() {
+	local it
+	fresh
+	typed "$read_now" "${@:4}"
+	it=$(session skiff kestrel Q-ONE "{\"presence\":$2}")
+	listing "$it"
+	run "$3" --typed-to "$WORK/typed"
+	ends 0 "$1"
+	says "moved skiff to osprey" "$1"
+	never_says "after the others" "$1"
+}
+unnamed "spoken to lately by its presence, and not in the list" \
+	"{\"spoken_at\":\"$lately\"}" --all tern
+unnamed "spoken to at no time that reads, and not in the list" '{"spoken_at":"lately"}' --all tern
+unnamed "driven and saying no time, with a list of nobody" '{"driven":true}' --all
+says "the person typed in a day to: nobody" "driven and saying no time, with a list of nobody"
+
+# A file that can't be read, opens with no time in UTC, was read in a
+# time to come or over six hours ago, or holds a line that is no
+# address, is asked wrongly: the run ends 64 and asks the node
+# nothing, dry or not, so a broken file never reads as nobody.
+opens="empties-a-machine: --typed-to wants the time it was read, then an address a line;"
+# CASE and what it says of the file, then the file's lines; none for no file.
+mistyped() {
+	fresh
+	if (($# > 2)); then
+		typed "${@:3}"
+	fi
+	listing "$free"
+	run --all --dry --typed-to "$WORK/typed"
+	ends 64 "$1"
+	grep -qxF "$opens $WORK/typed $2" "$WORK/err" || fail "$1: it isn't told «$2»"
+	[[ ! -e "$WORK/calls" ]] || fail "$1: the node was asked"
+}
+ahead=$(date -u -d '1 hour' +%Y-%m-%dT%H:%M:%SZ)
+old=$(date -u -d '6 hours ago 1 minute ago' +%Y-%m-%dT%H:%M:%SZ)
+no_time="opens with no time in UTC, as 2026-01-02T03:04:05Z"
+mistyped "a list that is no file" "is no file that can be read"
+mistyped "a list opening with an empty line" "$no_time" ""
+mistyped "a list opening with an address" "$no_time" skiff
+mistyped "a list read at a time not in UTC" "$no_time" "${read_now%Z}+00:00"
+mistyped "a list read at no day there is" "$no_time" "2026-02-31T03:04:05Z"
+mistyped "a list read in a time to come" "says it was read at $ahead, which is yet to come" \
+	"$ahead"
+mistyped "a list read over six hours ago" \
+	"was read at $old, over six hours ago; read it again" "$old" skiff
+mistyped "a list holding two addresses on a line" "holds a line that is no address" \
+	"$read_now" "skiff tern"
+mistyped "a list holding an empty line" "holds a line that is no address" "$read_now" "" skiff
+# One read inside six hours is taken.
+inside=$(date -u -d '5 hours ago 59 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+fresh
+typed "$inside" tern
+listing "$free"
+run --all --typed-to "$WORK/typed"
+ends 0 "a list read inside six hours"
+says "moved skiff to osprey" "a list read inside six hours"
+
+echo "empties-a-machine-asks: every case held"

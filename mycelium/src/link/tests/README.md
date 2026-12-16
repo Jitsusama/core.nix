@@ -20,7 +20,17 @@ module:
   And a line of a session left untold alone, which goes once, but
   for one said while the other end has yet to say its machine: that
   word may have the session told, and its line goes again behind
-  its presence then.
+  its presence then. And an answer a session gave before it came to
+  live on a worker this machine reached: it goes to that worker once
+  a session there says the name that signed it, noted as held there.
+  It goes so for the two hours a node counts a question as waiting,
+  and on to the turn of the ten minutes after: through the link's
+  keeps, named in the record kept for the next link, and once the
+  row its session left is let go.
+  Over a link an answer follows no sender over, one is held an
+  hour, as any line is.
+  It goes to no worker whose lane only shares that address with the
+  session that gave it, which lives here.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that
@@ -62,21 +72,41 @@ module:
 - `have_living.rs`: the sessions a Have names as living, held to
   its most. Which it names where their ids are long, which it leaves
   and says so of, and that those left are told of first.
-- `held_a_minute.rs`: how long a machine's sessions are held for
-  their return. A session a worker's Have left unnamed is held a
-  minute at the machine that made the worker, stands where it says
-  its presence again inside that, having never ended there, and is
-  let go at the look after; a return past the hold is said against
-  that minute, with how far past it. A stub told of a session out of
-  reach stands two minutes and two looks from its mark. A word that
-  a session held so ended, said inside its minute, moves nothing of
-  it. Another worker's word of a session held so, as one carried to
-  it says, waits that minute out and is kept, and waits out an end
-  said 24 seconds after it and held again by a link made anew. And
-  word that the other end's node is away or back, which this end's
-  hello says it reads none of, is let go and said once a link; and
-  a presence that says what its node holds its session stuck on is
-  kept as one that says none, with no word of it in the store.
+- `held_a_minute/`: how long a machine's sessions are held for
+  their return. In `unnamed.rs`, a session a worker's Have left
+  unnamed is held a minute at the machine that made the worker,
+  stands where it says its presence again inside that, having never
+  ended there, and is let go at the look after; a return past the
+  hold is said against that minute, with how far past it. A stub
+  told of a session out of reach stands two minutes and two looks
+  from its mark. A word that a session held so ended, said inside
+  its minute, moves nothing of it. Another worker's word of a
+  session held so, as one carried to it says, waits that minute out
+  and is kept, and waits out an end said 24 seconds after it and
+  held again by a link made anew. And a presence that says what its
+  node holds its session stuck on is kept as one that says none,
+  with no word of it in the store. In `away.rs`, word that the
+  other end's node is away holds the sessions it names that the
+  link keeps out of reach, from when the node went, and ends none;
+  it takes back each end held for a session's presence, one a Have
+  left unnamed among them, and a Have that leaves such a session
+  out lets nothing of it go. From word that the node answers each
+  has a minute to say its presence and is let go at the look after
+  where it says none, at a home node and at any other end. An away
+  inside that minute takes each such hold back, but for an end the
+  other end said; a link ended inside it leaves the hold to its
+  machine's watch at a home node alone; the log says the going and
+  the answer once a minute, a going after an answer it said among
+  them, and how the sessions fared; and such a word that can't be
+  read is let go, its link standing. In
+  `said_since.rs`, what the other end says of such a session after:
+  an end said is held or carried out as any is and settles what was
+  held, an away names no session whose end was said, and a Have
+  that names one living keeps it, marked still, where one that
+  leaves it out moves nothing of it; a link ended inside the
+  minute says how they fared till then, the line of it counts a
+  hold taken back and held anew once, and a presence held back of
+  a session an away names owes no proof of a carry.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
@@ -107,6 +137,8 @@ module:
   its machine. It is kept only of the machine that made this one, over
   a link a key proved, with when this end heard it. A word its node
   did not answer takes none back, and one said again moves only that.
+  A mark this build doesn't read is none kept, and the log is told
+  once, by the machine's name, which key its record was read without.
 - `holds_before.rs`: the holds a far session stood in before, and how
   bringing it back stands, as its end says them beside its presence.
   They are kept as the frame says them and never as the body does:
@@ -200,8 +232,9 @@ module:
   label alone, and the count said by the clock while the link stands.
 - `lent_machine_starter.rs`: who a lent machine's node may name as the
   starter of a hold of its own. Its word is kept of an address this machine's
-  rows show on that machine alone or nowhere, and what isn't kept is
-  said once a link.
+  rows show on that machine alone or nowhere, or that the row kept of
+  that lane through that machine names already, and what isn't kept
+  is said once a link.
 - `weighed.rs`: an arrival weighed before its carry. A room's end
   answers the room beside whether it would let a carried session's
   arrival, by the judging the arrival itself meets, makes no mark,
@@ -271,7 +304,15 @@ module:
 - `catch_up_week.rs`: that a catch-up reads no line sent over a week
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
-  that has stood an hour of the runtime's clock.
+  that has stood an hour of the runtime's clock. And that the first
+  catch-up to a machine linked at no time before that is no worker
+  takes nothing said before the link, a line for a peer neither.
+  One to a worker takes, of what was said before the link, an
+  answer of the two hours before and any other line of the hour
+  before that name peers alone, by address or by a peer's own
+  group, each going once a session there says the name, and
+  nothing that names another group, nobody or what can't be
+  judged.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
@@ -293,7 +334,10 @@ module:
   documents home stays kept, and a machine beside this one, or a
   worker whose name was only said, is never read to so. The words
   of where the session runs cross from the asking end's node to the
-  frame.
+  frame. The log says of an ask that named no hold that it named
+  none, and of a quest kept home from a session read as here that
+  it is; of an id shaped as no quest's and of a machine beside it
+  says only that the quest isn't reached.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
@@ -301,4 +345,6 @@ module:
   asker's does it and whom its asker tells, the quest a session's
   entries can be asked of until then, the person's road said first
   where a run says it is theirs, and the words this machine's node
-  reads, which gain none.
+  reads, which gain none. And an ask answered no because its asker
+  is a worker, counted in this machine's own folder by what was
+  asked, its answer as it was.

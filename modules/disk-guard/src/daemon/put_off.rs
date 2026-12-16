@@ -168,6 +168,7 @@ pub(super) fn forget(memory: &mut Memory, still: &[Frozen]) {
 pub(super) mod tests {
     use super::super::Watched;
     use super::super::runaways::thaw;
+    use super::super::tests::running;
     use super::{Silences, Turn, forget, turn_for};
     use crate::clock::Tick;
     use crate::journal::Journal;
@@ -511,8 +512,8 @@ pub(super) mod tests {
         let mut journal = Journal::new(Path::new("/nonexistent/disk-guard/journal"), 0);
         let watched: BTreeMap<u64, Watched> = BTreeMap::new();
         let tick = at(seconds);
-        let by = (Path::new("/nonexistent/proc"), &watched);
-        thaw(freeze, by, memory, &mut journal, &tick);
+        let running = running(Path::new("/nonexistent/proc"));
+        thaw(freeze, (&running, &watched), memory, &mut journal, &tick);
     }
 
     #[test]

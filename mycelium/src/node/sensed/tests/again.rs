@@ -137,20 +137,7 @@ fn a_node_that_starts_again_tells_a_cell_nothing_it_was_told_before() {
 #[test]
 fn a_refusal_taken_up_again_is_no_word_to_its_cell() {
     let (dir, tray) = resting_tray();
-    let refused = Refused {
-        id: "sense@1".to_owned(),
-        why: "no row of the table opens it".to_owned(),
-        named: None,
-    };
-    let cell = Cell {
-        address: "AAAAAA".to_owned(),
-        taken: Vec::new(),
-        refused: vec![refused],
-        unshown: Vec::new(),
-        fence: crate::declared::Kind::Strict,
-        untold: None,
-    };
-    let refusing = cells(&[("aaaaaa", cell)]);
+    let refusing = refusing("no row of the table opens it", None);
     tray.stand(&refusing, 1_000);
     let said = read(&tray, 0);
     assert_eq!(said[0]["state"], "refused", "{said:?}");
@@ -589,6 +576,7 @@ pub(super) fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell>
         unshown: Vec::new(),
         fence: crate::declared::Kind::Strict,
         untold: None,
+        rolled_from: None,
     };
     cells(&[("aaaaaa", cell)])
 }

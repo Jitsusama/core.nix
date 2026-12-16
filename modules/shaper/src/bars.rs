@@ -302,7 +302,7 @@ pub fn moment(text: &str) -> Option<u64> {
 }
 
 /// The count of days since 1970 a date falls on (Howard Hinnant's
-/// days-from-civil, the inverse of src/record.rs's `civil`).
+/// days-from-civil, the inverse of src/record/'s `civil`).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);

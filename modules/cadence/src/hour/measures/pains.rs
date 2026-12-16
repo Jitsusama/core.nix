@@ -20,6 +20,12 @@ pub const PAINS_OPEN: &str = "pains-open";
 /// is cadence's own words.
 pub const SAYS: &str = "pains Joel said that nobody has taken up";
 
+/// The key of the measure of pains he had to say again.
+pub const SAID_AGAIN: &str = "pains-said-again";
+
+/// What that measure counts, as the card says it.
+const AGAIN_SAYS: &str = "pains of the last day Joel had to say again";
+
 /// The oldest the hearer's summary may be, in seconds: it writes every five
 /// minutes, so three missed writes mean it has stopped.
 const STALE_AFTER: i64 = 15 * 60;
@@ -214,6 +220,69 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
             times(hits),
             quoted(worst)
         ));
+    }
+    measure
+}
+
+/// The measure of pains he had to say again, from `summary`, the
+/// hearer's `hour.json`, at `now` in seconds, steered by `owner`: those
+/// of the last day that say the same as a pain told closed before he
+/// said it, so the closing didn't hold, or that say in his own words he
+/// has said it before, as the hearer counts them (its again.rs). The
+/// target is none, since a thing mended or ruled is said once. It is a
+/// floor: the hearer knows two pains as one by their words, and hears
+/// only the logs of the machine it runs on. Unjudged where the summary
+/// can't be read or is stale, as `pains` is, and where it counts none
+/// yet, as one written by a hearer older than the count: nought read
+/// from a key that isn't there would be a clean hour nobody counted.
+/// Behind the row: the week's count, the cells that answer for them (the
+/// cell whose closing didn't hold, or the one the pain went to), and
+/// the latest in his words.
+#[must_use]
+pub fn said_again(summary: Option<&str>, now: i64, owner: &str) -> Measure {
+    let mut measure = Measure {
+        key: SAID_AGAIN.to_owned(),
+        class: Class::Pains,
+        says: AGAIN_SAYS.to_owned(),
+        now: 0.0,
+        target: Some(0.0),
+        owner: owner.to_owned(),
+        behind: Vec::new(),
+    };
+    let read: Option<Value> = summary.and_then(|text| serde_json::from_str(text).ok());
+    let counted = |key: &str| read.as_ref()?.get(key)?.as_u64();
+    let uncounted = || {
+        let why = "the pain-points summary doesn't count them yet";
+        counted("again").is_none().then(|| why.to_owned())
+    };
+    let why = match &read {
+        None => Some("the pain-points summary couldn't be read".to_owned()),
+        Some(read) => unread(read, now).or_else(uncounted),
+    };
+    if let Some(why) = why {
+        measure.target = None;
+        measure.says = format!("{AGAIN_SAYS} (unjudged: {why})");
+        return measure;
+    }
+    let day = counted("again").unwrap_or_default();
+    measure.now = count(usize::try_from(day).unwrap_or(usize::MAX));
+    let week = counted("again_week").unwrap_or_default();
+    if week > 0 {
+        measure.behind.push(format!("{week} in the week"));
+    }
+    let cells = read.as_ref().map(|read| by_cell(read, "again_of"));
+    if let Some(cells) = cells.filter(|cells| !cells.is_empty()) {
+        measure.behind.push(format!(
+            "by whose closing didn't hold, or who was sent it: {cells}"
+        ));
+    }
+    let latest = read
+        .as_ref()
+        .and_then(|read| read.get("again_latest")?.as_str());
+    if let Some(latest) = latest {
+        measure
+            .behind
+            .push(format!("the latest: \"{}\"", quoted(latest)));
     }
     measure
 }
@@ -513,6 +582,118 @@ mod tests {
             assert!(
                 m.target.is_none() && m.says.contains(why),
                 "a hearer whose summary {why} was judged: {m:?}"
+            );
+        }
+    }
+
+    /// A fresh summary that counts the pains said again as `again` holds.
+    fn said(again: &Value) -> Measure {
+        let mut text = json!({"at": (NOW - 60) * 1000, "open": 0});
+        for (key, value) in again.as_object().into_iter().flatten() {
+            text[key] = value.clone();
+        }
+        said_again(Some(&text.to_string()), NOW, "WCJQSG")
+    }
+
+    #[test]
+    fn the_pains_said_again_in_the_day_are_held_to_none() {
+        let m = said(&json!({
+            "again": 1, "again_week": 2, "again_latest": "record page looks wrong btw",
+            "again_of": {"FIX001": 2}
+        }));
+        assert_eq!(
+            (m.key.as_str(), m.now, m.target, m.owner.as_str()),
+            ("pains-said-again", 1.0, Some(0.0), "WCJQSG"),
+            "the day's one said again wasn't held to none for its owner: {m:?}"
+        );
+        assert_eq!(
+            m.behind,
+            [
+                "2 in the week",
+                "by whose closing didn't hold, or who was sent it: FIX001 2",
+                "the latest: \"record page looks wrong btw\"",
+            ],
+            "the week's count, its cells and the latest in his words weren't behind it"
+        );
+        assert!(
+            matches!(m.class, Class::Pains)
+                && m.says == "pains of the last day Joel had to say again",
+            "it isn't said as a count of his pains: {m:?}"
+        );
+    }
+
+    #[test]
+    fn a_day_with_none_said_again_is_in_and_says_nothing_it_hasnt() {
+        let quiet = said(&json!({"again": 0, "again_week": 0}));
+        assert_eq!(
+            (quiet.now, quiet.target, quiet.behind.len()),
+            (0.0, Some(0.0), 0),
+            "a quiet day wasn't in with nothing behind it: {quiet:?}"
+        );
+        let earlier = said(&json!({"again": 0, "again_week": 3, "again_of": {}}));
+        assert_eq!(
+            (earlier.now, earlier.behind.as_slice()),
+            (0.0, ["3 in the week".to_owned()].as_slice()),
+            "the week's were counted in the day, or cells were said where none are named"
+        );
+    }
+
+    // A day with none said again is within its target, and the card says
+    // nothing behind most rows within theirs: the week's count was never
+    // seen on a quiet day.
+    #[test]
+    fn the_card_says_the_weeks_said_again_on_a_quiet_day_and_the_latest_on_one_line() {
+        let long = "the \"bar\" is too tight\nagain ".repeat(8);
+        let quiet = said(&json!({
+            "again": 0, "again_week": 3, "again_of": {"FIX001": 3}, "again_latest": long
+        }));
+        let shown = crate::hour::lines::shown_lines(Class::Pains, &[&quiet]);
+        assert_eq!(
+            shown.get(1..3),
+            Some(
+                [
+                    "  3 in the week".to_owned(),
+                    "  by whose closing didn't hold, or who was sent it: FIX001 3".to_owned(),
+                ]
+                .as_slice()
+            ),
+            "the week's count and its cells weren't on the card of a quiet day: {shown:?}"
+        );
+        let latest = shown.get(3).map_or("", String::as_str);
+        let words = latest
+            .strip_prefix("  the latest: \"")
+            .and_then(|rest| rest.strip_suffix(" ...\""));
+        assert!(
+            shown.len() == 4
+                && words.is_some_and(|words| {
+                    words.starts_with("the 'bar' is too tight again the 'bar'")
+                        && !words.contains(['"', '\n'])
+                        && words.chars().count() <= QUOTED
+                }),
+            "the latest wasn't one line of his words, cut and said to be, its quotes \
+             unable to close the card's: {latest:?}"
+        );
+    }
+
+    #[test]
+    fn a_summary_that_cant_say_the_pains_said_again_leaves_them_unjudged() {
+        let uncounted = json!({"at": (NOW - 60) * 1000, "open": 0}).to_string();
+        let stale = json!({"at": (NOW - 20 * 60) * 1000, "open": 0, "again": 4}).to_string();
+        let cases = [
+            (None, "couldn't be read"),
+            (Some("{\"at\": 17949".to_owned()), "couldn't be read"),
+            (Some(uncounted), "doesn't count them yet"),
+            (Some(stale), "20 min old"),
+        ];
+        for (text, why) in cases {
+            let m = said_again(text.as_deref(), NOW, "WCJQSG");
+            assert!(
+                m.target.is_none() && m.says.contains(why) && m.behind.is_empty(),
+                "a summary that {why} was judged, or said a count it can't stand by: {m:?}"
+            );
+            assert!(
+                m.now.abs() < f64::EPSILON,
+                "an unjudged row carried a figure: {m:?}"
             );
         }
     }

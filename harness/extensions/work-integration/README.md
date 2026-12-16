@@ -1206,6 +1206,18 @@ refuse some of them, and every run that reaches them gives in `idleMs`
 how long they took, its census of processes, its pauses and the dating
 of every live snapshot included.
 
+An idle snapshot pi's git won't run in is kept, and said: it is in
+`kept` with the ended trees kept for that, so the line's `keptFor`
+and `keptForGit` count it and `sweep-kept.json` names it. One git
+ran in and the rule kept is said nowhere, as before. On 16 December
+one cloud machine had kept a clean snapshot 46 hours idle, every git
+refused for two days, on lines that read "took 0 trees, kept 2",
+while another held 264 clean snapshots nothing took: the guard lists
+a tree's index in a shell it found by PATH, and the PATH of the
+unit that sweeps a cloud machine holds none. The listing now starts
+the system's own `sh` (`listingShell`), so a sweep reads its trees
+whatever PATH its runner was given.
+
 A snapshot another provider cut, as World's are, goes from a session
 still open too, once nobody has asked for it for a day: a session that
 stays open for weeks otherwise keeps every one it ever asked for (one
@@ -1588,8 +1600,9 @@ named only if the commit is on its own line of first parents:
 else the tree was cut from the branch standing there, and that one
 is named. Only a branch of a name the tree views, or the store's
 own, is named. Where no such store branch holds it, a branch of
-`origin` in the tree that does: one standing at the commit, else
-the first by name, however that tree's git is set to list them.
+`origin` in the tree that does: the one origin's own HEAD names
+there, else one standing at the commit, else the first by name,
+however that tree's git is set to list them.
 Another remote's is named only where origin holds none of it,
 since a tree arriving with `origin` alone could not fetch it. Where
 git can't count a branch's line, the store's own is named. It

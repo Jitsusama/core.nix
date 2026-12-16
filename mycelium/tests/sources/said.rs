@@ -45,13 +45,13 @@ fn a_hidden_values_bytes_are_reached_by_name_at_the_places_named_here_alone() {
 /// its own. main.rs is a crate of its own, and src/lines.rs is the
 /// writer. A child handed our stderr by name, `Stdio::inherit`, writes
 /// there raw too, so that fails as well, but for the holder's own line
-/// in hold/start.rs, whose child is this crate and says its lines
+/// in hold/start/ends.rs, whose child is this crate and says its lines
 /// through the writer. A child whose stderr is never set inherits it
 /// unnamed, which this doesn't catch.
 #[test]
 fn no_line_outside_the_tests_reaches_stderr_but_through_the_logs_writer() {
     let ways = ["eprintln!", "eprint!", "dbg!", "stderr()", "Stdio::inherit"];
-    let holder = Path::new("src/hold/start.rs");
+    let holder = Path::new("src/hold/start/ends.rs");
     let raw: Vec<String> = sources_before_their_tests()
         .iter()
         .flat_map(|(path, text)| {

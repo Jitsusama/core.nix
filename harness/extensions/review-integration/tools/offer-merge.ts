@@ -9,7 +9,13 @@
  */
 
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	FAULT_ROAD_WITHIN,
+	faultRoadCommand,
+	hostRefused,
+} from "../../../lib/core/github-cli/index.ts";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
+import { ownerRepoFromKey } from "../../../lib/core/review/index.ts";
 import {
 	type BranchEnding,
 	endMergedBranch,
@@ -20,7 +26,9 @@ import { coAuthorTrailer } from "../../../lib/internal/guardian/commit-trailer.t
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { areasOf } from "../../../lib/internal/session/changed-areas.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
+import { undoOf } from "../../../lib/internal/session/landing-undo.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
+import { sayMergeFaulted } from "../../../lib/internal/session/merge-faults.ts";
 import {
 	ownChangesBeside,
 	proposedOnThisMachine,
@@ -101,9 +109,13 @@ async function headGuard(
  * session's presence for an orchestrator to read rather than be told
  * (lib/internal/session/landings.ts). Named as `repo#number`, without
  * the owner, as people write it, so its web page goes beside it for the
- * launcher to open; `person` is the line the merge was asked to carry,
+ * launcher to open; `carried` is the line the merge was asked to carry
+ * for the person and the kind of notice it said the landing is,
  * and `commit` the one it landed as, on the branch `onto`, by which the
- * launcher tells when a switch has brought it to the machine. The read
+ * launcher tells when a switch has brought it to the machine. What
+ * undoes it goes with it, and is answered for the merge to say too:
+ * the session's own words where it gave some, else what the commit
+ * and how the host made it work out to (landing-undo.ts). The read
  * back runs once, straight after the merge: a host that answers it late
  * or not at all leaves the landing without the commit it would have
  * offered, and the launcher draws no line for it. `areas` are the
@@ -116,10 +128,12 @@ async function sayMerged(
 	bus: EventBus,
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
-	person: string | undefined,
-	commit: string | undefined,
+	carried: Pick<OfferParams, "person" | "noticeKind" | "undo">,
+	made: { commit?: string; how?: "merge" | "squash" | "rebase" },
 	readBack: Promise<Change | null>,
-): Promise<void> {
+): Promise<string | undefined> {
+	const { person, noticeKind } = carried;
+	const { commit, how } = made;
 	const pathsRead = changedPaths(bound);
 	const read = await readBack;
 	const areas = areasOf(await pathsRead);
@@ -127,6 +141,8 @@ async function sayMerged(
 	// The merge's own answer first; a host that didn't give one may say
 	// it on the change read back.
 	const landedAs = commit?.trim() || read?.mergeCommit;
+	const undo =
+		carried.undo?.trim() || undoOf({ commit: landedAs, onto: read?.base, how });
 	sayDid(bus, {
 		kind: "merge",
 		where: change.repo.key,
@@ -137,10 +153,42 @@ async function sayMerged(
 		what: read?.title ?? `${change.label} merged`,
 		...(read?.url ? { url: read.url } : {}),
 		...(person ? { person } : {}),
+		...(noticeKind ? { noticeKind } : {}),
+		undo,
 		...(landedAs ? { commit: landedAs } : {}),
 		...(read?.base ? { onto: read.base } : {}),
 		...(areas.length > 0 ? { areas } : {}),
 	});
+	return undo;
+}
+
+/**
+ * What a merge that gives no line for the person is refused with. A
+ * session merges what it can undo without asking (Joel, 8 December,
+ * to one holding a merge for his word: "stop blocking on me"), so
+ * whether he is told after can't rest on the session remembering to:
+ * a merge he never hears of is the one that would make him take that
+ * back. Every merge is held to it, his own asks included, so the rule
+ * has no edge to argue, and a change that gives him nothing to see
+ * says so in a sentence.
+ */
+export const MERGE_NEEDS_PERSON =
+	"A merge says what changes for the person, kept with the landing so they are told after. Nothing was merged. Call merge again with person as one sentence of what they will meet, or that there is nothing for them to see or try.";
+
+/** Whether a merge gives no line for the person. */
+function personUnsaid(params: OfferParams): boolean {
+	return !params.person?.trim();
+}
+
+/**
+ * What the merge's answer says of undoing it, for the reply that ends
+ * the run to tell the person: the line kept with the landing, or that
+ * none could be worked out and the reply must say it.
+ */
+function undoSaid(undo: string | undefined): string {
+	return undo
+		? ` What undoes it, to tell the person with what changed: ${undo}.`
+		: " What undoes it couldn't be worked out, since its host named no commit: work it out from the landed commit and say it in the reply that ends the run.";
 }
 
 /**
@@ -449,6 +497,39 @@ async function baseMovedWhileAsked(
 	return `${base.name} moved on origin from ${base.at.slice(0, 12)} to ${now.at.slice(0, 12)} while the merge was being approved, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`;
 }
 
+/**
+ * What a merge that failed as the host was asked for it is thrown
+ * as: `error` itself where the host refused it, a merge queue's no
+ * among them, which a merge typed in the shell would be refused
+ * too, or where the shell's rule
+ * couldn't hold a merge to what this one passed. Otherwise the fault
+ * is said on `bus`, which lets this session type that one merge in
+ * the shell (lib/internal/session/merge-faults.ts), and the error
+ * says the command. By here the head, the line for the person, the
+ * repository's gate and the person's own say have all passed, and
+ * the shell's merge is held to the same head. It is held to no base:
+ * what it skips is a move of the base between the fault and the
+ * typed merge, which this tool refuses, so the road closes
+ * FAULT_ROAD_MS after the fault.
+ */
+function faulted(
+	error: unknown,
+	bus: EventBus | undefined,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+	head: string | undefined,
+	method: string | undefined,
+): unknown {
+	const said = messageOf(error);
+	const pull = ownerRepoFromKey(change.repo.key);
+	const number = Number(change.id);
+	if (!bus || !pull || !head || hostRefused(said)) return error;
+	const fault = { ...pull, number, head };
+	if (!sayMergeFaulted(bus, fault)) return error;
+	return new Error(
+		`${said} Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, ${FAULT_ROAD_WITHIN}, typed exactly so and alone: ${faultRoadCommand(fault, method)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+	);
+}
+
 /** Land the change. */
 export async function merge(
 	ctx: Parameters<Parameters<ExtensionAPI["registerTool"]>[0]["execute"]>[4],
@@ -468,6 +549,10 @@ export async function merge(
 	// optional. The head this change is at is already in hand.
 	const guard = await headGuard(bound, change.label, params.expectedHead);
 	if ("refusal" in guard) return refuse(guard.refusal);
+	// Before anything merges, so no landing is ever said without it:
+	// nothing merges unless the person can be told what changed for
+	// them, and so nothing reaches their important without it either.
+	if (personUnsaid(params)) return refuse(MERGE_NEEDS_PERSON);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -511,11 +596,15 @@ export async function merge(
 
 	// Every commit an agent writes names the model and pi, the merge's
 	// own included (Joel, 2 December).
-	const outcome = await authoring.merge(change, {
-		...(method === undefined ? {} : { method }),
-		...(expectedHead === undefined ? {} : { expectedHead }),
-		trailer: coAuthorTrailer(ctx.model?.id ?? null),
-	});
+	const outcome = await authoring
+		.merge(change, {
+			...(method === undefined ? {} : { method }),
+			...(expectedHead === undefined ? {} : { expectedHead }),
+			trailer: coAuthorTrailer(ctx.model?.id ?? null),
+		})
+		.catch((error: unknown) => {
+			throw faulted(error, bus, change, expectedHead, method);
+		});
 
 	// This used to say `merged` whatever came back, which is true on a backend
 	// that merges when asked and a lie on one fronted by a queue, where the
@@ -527,12 +616,12 @@ export async function merge(
 		// written is said after that, never in place of it.
 		let unnoted = "";
 		try {
-			noteQueued(change, params.person);
+			noteQueued(change, params);
 		} catch (error) {
 			unnoted = ` It couldn't be noted as queued here (${messageOf(error)}), so nothing here says when it lands: read the change to see.`;
 		}
 		return say(
-			`${GLYPH.queued} ${change.label} enqueued${outcome.detail ? `: ${outcome.detail}` : ""}.${noGateSaid} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.${unnoted}`,
+			`${GLYPH.queued} ${change.label} enqueued${outcome.detail ? `: ${outcome.detail}` : ""}.${noGateSaid} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.${unnoted === "" ? " The person is told when it lands, with your line and what undoes it." : unnoted}`,
 			{
 				ok: true,
 				merged: false,
@@ -566,29 +655,26 @@ export async function merge(
 		stillAttached = ` It is still attached here, since letting go of it failed (${messageOf(error)}): detach it, or later calls take it for the change in play.`;
 	}
 	const readBack = readAgain(bound);
-	if (bus) {
-		await sayMerged(
-			bus,
-			bound,
-			change,
-			params.person,
-			outcome.commit,
-			readBack,
-		);
-	}
+	// With no bus nothing is said landed, so nothing is said of undoing
+	// a landing nobody was told of.
+	const undo = bus
+		? await sayMerged(bus, bound, change, params, outcome, readBack)
+		: undefined;
+	const undone = bus ? undoSaid(undo) : "";
 	// The tool that ends a branch's work takes the branch away as it
 	// does, rather than leave it for a sweep that reads no remote. After
 	// the landing is said, so a slow remote holds only this answer.
 	const ended = await endBranchOf(bound, change, await readBack, gating?.cwd);
 	const endedSaid = ended ? ` ${ended.said}` : "";
 	return say(
-		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
+		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
 		{
 			ok: true,
 			merged: true,
 			detached: letGo,
 			...(stillAttached === "" ? {} : { stillAttached: true }),
 			...(outcome.commit === undefined ? {} : { commit: outcome.commit }),
+			...(undo === undefined ? {} : { undo }),
 			...(ended === undefined
 				? {}
 				: { branchEnded: { remote: ended.remote, local: ended.local } }),

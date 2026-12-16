@@ -9,6 +9,7 @@ import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatPaths.js" as Paths
 import "MarginCatWays.js" as Ways
+import "Seated.js" as Seated
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -154,8 +155,8 @@ QtObject {
                 dropBeats.slice(1, 3)],
             [Math.round(307 + 485 * MarginCat.slid(72, spring)), true, ["falling"],
                 ["lands", "shakes"]]);
-        const grownFace = at => at.x < 831.5 && at.x + 8 > 432.5 && at.y < 783.5
-            && at.y + 8 > 16.5;
+        const grownFace = at => Seated.faced(at,
+            { left: 432, top: 16, width: 400, height: 768 }, 8);
         const climbedOut = seen(dropsOut).filter(at => at.t >= dropsOut.beats[0].ends);
         expect("and from the floor to its seat by an edge, in no face, never gliding",
             [climbedOut.some(grownFace), dropBeats.includes("climbs"), glides(dropsOut),

@@ -604,7 +604,7 @@ fn mains_copy_is_run_in_the_crates_folder_of_the_checkout() {
     // Each head says its own word, and brings a copy of the script that
     // would say yes of anything: main's copy is the one that runs.
     let head = |word: &str| {
-        git_in(&repo, &["checkout", "-q", "-B", "head", &main]);
+        git_in(&repo, &["checkout", "-q", "-B", "topic", &main]);
         fs::write(repo.join("mycelium/verdict"), format!("{word}\n")).unwrap();
         fs::write(
             repo.join("mycelium/scripts/merge-gate.sh"),
@@ -676,7 +676,7 @@ fn a_head_behind_main_is_asked_of_the_merge_it_lands_as() {
     fs::write(repo.join("beside.txt"), "moved\n").unwrap();
     git_in(&repo, &["add", "beside.txt"]);
     let main = commit(&repo, "main moves");
-    git_in(&repo, &["checkout", "-q", "-B", "head", &old]);
+    git_in(&repo, &["checkout", "-q", "-B", "topic", &old]);
     fs::write(repo.join("mycelium/verdict"), "no\n").unwrap();
     git_in(&repo, &["add", "mycelium"]);
     let head = commit(&repo, "rises");
@@ -711,7 +711,7 @@ fn a_head_asked_over_a_main_that_moved_is_told_so_and_judged_over_the_main_it_mo
     let main = commit(&repo, "main moves");
     git_in(&repo, &["update-ref", "refs/remotes/origin/main", &main]);
     let head = |word: &str| {
-        git_in(&repo, &["checkout", "-q", "-B", "head", &read]);
+        git_in(&repo, &["checkout", "-q", "-B", "topic", &read]);
         fs::write(repo.join("mycelium/verdict"), format!("{word}\n")).unwrap();
         fs::write(repo.join("mycelium/change"), format!("{word}\n")).unwrap();
         git_in(&repo, &["add", "mycelium"]);

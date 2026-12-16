@@ -273,8 +273,9 @@ impl<S: Store> Shared<S> {
     /// which `first` says and [`Self::asks_first`] mends.
     pub(super) fn let_first(&self, ask: Ask, first: &mut Owing) -> Result<(), String> {
         let (address, to) = (ask.address.escape_debug(), ask.to.escape_debug());
+        let here = &self.machine;
         let beside = self.is_a_machine_beside(&ask.to).map_err(|unread| {
-            let opening = format!("{address} isn't carried to {to}, and still runs here: ");
+            let opening = format!("{address} isn't carried to {to}, and still runs on {here}: ");
             self.beside_unread(&opening, (&ask.address, &ask.to), &unread)
         })?;
         if !beside {
@@ -284,10 +285,10 @@ impl<S: Store> Shared<S> {
         match &first.let_by {
             Some(let_by) if *let_by == ask => Ok(()),
             Some(_) => Err(format!(
-                "{address} isn't carried to {to}, and still runs here: {to} was asked first \
-                 whether it would let its arrival, and by its answer the carry that would \
-                 be made was another than the one it was asked of, so its yes isn't taken \
-                 for this one; a carry asked anew asks it anew"
+                "{address} isn't carried to {to}, and still runs on {here}: {to} was asked \
+                 first whether it would let its arrival, and by its answer the carry that \
+                 would be made was another than the one it was asked of, so its yes isn't \
+                 taken for this one; a carry asked anew asks it anew"
             )),
             None => {
                 first.owed = Some(ask);
@@ -381,8 +382,9 @@ impl<S: Store> Shared<S> {
         // line, with nothing in them that turns it backwards.
         let unlet = crate::forage::one_line(&unlet);
         let (address, to) = (ask.address.escape_debug(), to.escape_debug());
+        let here = &self.machine;
         Err(format!(
-            "{address} isn't carried to {to}, and still runs here: {to} was asked first \
+            "{address} isn't carried to {to}, and still runs on {here}: {to} was asked first \
              whether it would let its arrival, and didn't say it would: {unlet}"
         ))
     }

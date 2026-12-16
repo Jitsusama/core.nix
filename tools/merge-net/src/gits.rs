@@ -254,12 +254,58 @@ pub fn patch_of(
         .map(str::to_owned)
 }
 
+/// Whether `word`, which a case hands to git, holds `HEAD` in other
+/// letters, alone or as a part between a ref's marks, as
+/// `refs/heads/head`, `main:head` and `branch.head.merge` do. A disk
+/// that folds case reads a branch named so as `HEAD` itself, and git
+/// then calls `HEAD` ambiguous, which no run on Linux shows. A name
+/// joined to an option's letter, as `-bhead`, isn't seen.
+#[cfg(test)]
+pub fn folds_to_head(word: &str) -> bool {
+    word.split(['/', ':', '.', '=', '~', '^', '@'])
+        .any(|part| part.eq_ignore_ascii_case("HEAD") && part != "HEAD")
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
 
     use super::*;
     use crate::tests::{commit, git_in, scratch};
+
+    #[test]
+    fn a_word_that_is_head_in_other_letters_is_told_from_head_and_from_words_like_it() {
+        let folded = [
+            "head",
+            "Head",
+            "refs/heads/head",
+            "main:head",
+            "--branch=head",
+            "branch.head.mergeOptions",
+            "head~1",
+            "main..hEAD",
+            "head@{1}",
+        ];
+        let kept = [
+            "HEAD",
+            "HEAD~1",
+            "refs/remotes/origin/HEAD",
+            "topic",
+            "ahead",
+            "heads",
+            "the head moved",
+        ];
+        let wrong: Vec<&str> = folded
+            .into_iter()
+            .filter(|word| !folds_to_head(word))
+            .chain(kept.into_iter().filter(|word| folds_to_head(word)))
+            .collect();
+        assert!(
+            wrong.is_empty(),
+            "a word that names HEAD in other letters passed, or one that doesn't was \
+             refused: {wrong:?}"
+        );
+    }
 
     #[test]
     fn git_is_asked_without_the_diff_options_of_its_askers_environment() {

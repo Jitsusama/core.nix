@@ -21,6 +21,15 @@ export interface JobWait {
 	readonly since?: string;
 	/** When its time limit ends it, as an ISO string, where it has one. */
 	readonly until?: string;
+	/**
+	 * Said, and only as `true`, of a wait an ordered carry to another
+	 * machine loses nothing of: the carry stops it, and the session's start
+	 * where it lands says its end, which begins the turn that lays it
+	 * again, or runs it again there where its job's work is one any
+	 * machine takes up (leaving.ts). Left out of any other, which reads
+	 * as not.
+	 */
+	readonly laidAgain?: true;
 }
 
 /** What a session waits on, as one saying of it. */
@@ -42,12 +51,16 @@ const JOBS_WAITS_ASK = "jobs:waits-ask:v1";
 /** Whether a value is a job wait, as this version says one. */
 export function isJobWait(value: unknown): value is JobWait {
 	if (typeof value !== "object" || value === null) return false;
-	const { job, label, since, until } = value as Record<string, unknown>;
+	const { job, label, since, until, laidAgain } = value as Record<
+		string,
+		unknown
+	>;
 	return (
 		typeof job === "string" &&
 		typeof label === "string" &&
 		(since === undefined || typeof since === "string") &&
-		(until === undefined || typeof until === "string")
+		(until === undefined || typeof until === "string") &&
+		(laidAgain === undefined || laidAgain === true)
 	);
 }
 

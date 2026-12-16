@@ -198,6 +198,7 @@ fn a_tv_heard_once_keeps_its_name_while_silent() {
             power: None,
             answering: false,
             app: None,
+            apps: Vec::new(),
         },
         "its power is said from an old answer"
     );
@@ -402,6 +403,7 @@ fn a_tv_eero_still_knows_keeps_its_name_while_it_cant_be_asked() {
                 power: None,
                 answering: false,
                 app: None,
+                apps: Vec::new(),
             },
         );
         if case == "listed as off" {
@@ -543,6 +545,7 @@ fn a_tv_answering_without_its_power_says_none() {
                 power: None,
                 answering: true,
                 app: None,
+                apps: Vec::new(),
             }
         )),
         "a TV that doesn't say its power is given one, or isn't heard as answering"
@@ -674,6 +677,7 @@ fn a_strangers_tv_at_the_tvs_address_never_renames_it_for_the_minute() {
             power: None,
             answering: false,
             app: None,
+            apps: Vec::new(),
         };
         assert_eq!(
             (tv.name.as_deref(), tv.model.as_deref(), &tv.television),

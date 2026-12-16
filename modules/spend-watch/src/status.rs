@@ -80,6 +80,17 @@ pub struct Status {
     /// its own notice and row (tokens.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tokens: Option<crate::tokens::Tokens>,
+    /// When the last read of pi's logs that passed over none began, as
+    /// an RFC 3339 instant; left out until one has. Said here and not
+    /// in the collection, since the status is written every pass and
+    /// the collection only when its text differs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logs_read_at: Option<String>,
+    /// How many logs the last read passed over, with the folders its
+    /// walk couldn't list; left out where no read has ended, or the
+    /// last couldn't list this machine's own sessions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logs_unread: Option<u64>,
 }
 
 fn figure_text(figure: &Figure) -> String {
@@ -193,6 +204,8 @@ pub fn status(picture: &Picture, findings: &[Finding]) -> Status {
         },
         actions,
         tokens: None,
+        logs_read_at: None,
+        logs_unread: None,
     }
 }
 
@@ -275,6 +288,8 @@ pub fn held(now: f64) -> Status {
         quiet: said,
         actions: Vec::new(),
         tokens: None,
+        logs_read_at: None,
+        logs_unread: None,
     }
 }
 
@@ -327,6 +342,11 @@ impl Writer {
         }
     }
 
+    /// The collection first and the status last, and readers lean on
+    /// that order: cadence's hour reads the status and then the
+    /// collection, so that a heartbeat it trusts never stands over a
+    /// collection older than the pass that beat. Written status first, a
+    /// new run's heartbeat would vouch for the last run's collection.
     pub fn write(
         &mut self,
         runtime: &Path,
@@ -436,6 +456,33 @@ mod tests {
             !path.exists(),
             "a held watch left {} in place",
             path.display()
+        );
+    }
+
+    // The collection is in place before the status is written, as
+    // cadence's hour needs: a pass whose status can't be written has
+    // still written its collection, where one that wrote the status
+    // first would have a reader trust a new heartbeat over an old
+    // collection. A folder holding a file, where the status goes, can't
+    // be written over, whoever runs the test.
+    #[test]
+    fn the_collection_is_written_before_the_status() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = crate::time::parse("2026-10-14T12:00:00Z").unwrap();
+        let config = config();
+        let picture = Picture::read(&History::memory(), &config, now).unwrap();
+        let collection = crate::collection::collection(&picture, &[], &config);
+        let barred = dir.path().join("status.json");
+        std::fs::create_dir(&barred).unwrap();
+        std::fs::write(barred.join("held"), "x").unwrap();
+        let written = Writer::new().write(dir.path(), &status(&picture, &[]), &collection, None);
+        assert!(
+            written.is_err(),
+            "a status written over a folder holding a file was said written"
+        );
+        assert!(
+            dir.path().join("collection.json").is_file(),
+            "the status was tried before the collection was in place"
         );
     }
 

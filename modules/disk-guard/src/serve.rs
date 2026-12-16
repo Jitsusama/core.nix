@@ -121,7 +121,7 @@ pub fn answering(
                             if store.is_none() || device(&path) != store {
                                 Reply::Error(format!(
                                     "no garbage is collected on {}",
-                                    path.display()
+                                    crate::quoted(&path)
                                 ))
                             } else {
                                 // Answered by the guard once its pass ends.

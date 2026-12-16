@@ -154,7 +154,7 @@ use super::note::Note;
 use super::unsure;
 use super::waits::{Place, keyed};
 use super::{
-    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, LeftOut, answered_at,
+    AGAIN_MOST_MS, AGAIN_MS, Carried, Carrier, Failed, Gift, Here, Landed, LeftOut, answered_at,
     kept_no_longer, stands,
 };
 
@@ -186,8 +186,11 @@ pub(super) struct Slow {
 /// at the machine `one`, and why it `failed` where it did, with the
 /// realm it was asked in: the road asks a machine once in each
 /// realm, and one that took the stop in one may fail it in another,
-/// which a line naming the machine alone wouldn't tell apart.
-fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
+/// which a line naming the machine alone wouldn't tell apart; and,
+/// where it failed, what is known of it holding the stop all the
+/// same (`landed`), which is nothing to say of a give that worked.
+fn tried(name: &str, one: &Reached, failed: Option<String>, landed: Landed) -> Carried {
+    let landed = failed.as_ref().map_or(Landed::No, |_| landed);
     Carried {
         name: name.to_owned(),
         machine: one.machine.clone(),
@@ -196,7 +199,7 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
         failed,
         by_hand: None,
         of_note: None,
-        landed: false,
+        landed,
     }
 }
 
@@ -204,8 +207,11 @@ fn tried(name: &str, one: &Reached, failed: Option<String>) -> Carried {
 /// names as not holding it in a realm it was asked in, of which the
 /// carrier's own note under `state` says nothing in that realm: one
 /// the press's road is still to stop, or one the press didn't reach
-/// that is listed no longer. One that holds the stop in another
-/// realm is said with the realm it lacks it in (`later.rs`).
+/// that is listed no longer. One the press's record says holds the
+/// stop in another realm is said with the realm it lacks it in
+/// (`later.rs`); the note is read only to leave out a machine it
+/// names in that same realm, so one the note alone holds in another
+/// realm is named bare.
 pub(super) fn lacking(state: &Path, name: &str) -> Vec<String> {
     let Some(pressed) = pressed(state, name) else {
         return Vec::new();
@@ -427,8 +433,8 @@ impl Carrier {
     /// asked again, where the stop may have landed as where it can't
     /// have, until it answers that it holds the stop: a minute on, or
     /// longer where its run keeps failing ([`Carrier::slowed`]), a
-    /// wait that a look finding the machine out of reach in that
-    /// realm ends, since what its runs did before says nothing of
+    /// wait that this road's own ask finding the machine out of
+    /// reach in that realm ends, since what its runs did before says nothing of
     /// them once it is back; what its name answers in another realm
     /// says nothing of this one.
     /// Answers each it asked, but one whose stop stood no longer
@@ -461,31 +467,40 @@ impl Carrier {
         let mut gone = BTreeSet::new();
         let mut held = None;
         for one in &owed {
+            // What the record said of the machine before this ask,
+            // which names it as asked, comes back with how the ask
+            // went: one named so already may hold the stop from an
+            // ask before.
             let asked = later::asked(here.plan, here.state, name, one, runs);
             let answered = answered_at(here, runs);
-            let failed = match asked {
+            let (failed, may) = match asked {
                 Err(Unasked::Nothing) => continue,
                 Err(Unasked::Held) => {
                     held = Some(answered);
                     continue;
                 }
-                Err(Unasked::Shut(why)) => {
-                    // No other fares better this look, so each waits
-                    // the minute and one line tells of them all.
-                    for each in &owed {
-                        self.hold_alone(each.place(), name, answered);
-                    }
-                    carried.push(tried(name, one, Some(format!("{SHUT}: {why}"))));
-                    break;
-                }
-                Err(Unasked::Unsent(why)) => {
+                Err(Unasked::Shut(why, before)) => {
+                    // Nothing was sent, so only an ask before may
+                    // have landed: the ask read the record with no
+                    // lock, none being had. Each machine after this one
+                    // meets the lock itself, and is told with what
+                    // the record says of it; one that finds it held
+                    // by another by then has the look counted as one
+                    // that left the stop alone under a held lock.
                     self.hold_alone(one.place(), name, answered);
-                    Some(why)
+                    let shut = format!("{SHUT}: {why}");
+                    (Some(shut), Landed::may(false, before))
+                }
+                Err(Unasked::Unsent(why, before)) => {
+                    self.hold_alone(one.place(), name, answered);
+                    (Some(why), Landed::may(false, before))
                 }
                 Ok(Asked {
                     took,
                     fell,
                     unsure: unnoted,
+                    landed,
+                    before,
                 }) => {
                     let away = fell
                         .as_ref()
@@ -493,6 +508,10 @@ impl Carrier {
                     if away {
                         gone.insert(keyed(one.place()));
                     }
+                    // An ask that failed where it may have landed is
+                    // one the machine may hold the stop from, as much
+                    // as from any before it.
+                    let may = Landed::may(took.reached, before);
                     let fared = (&took, fell.as_ref());
                     let failed = self.asked_later(one.place(), name, answered, fared);
                     if let Some(why) = unnoted {
@@ -501,20 +520,21 @@ impl Carrier {
                         self.aside.push(told);
                         continue;
                     }
-                    if took.recorded && failed.is_some() {
+                    if landed {
                         // It holds the stop, and only the note of how
                         // it took it failed: said as given, not as one
-                        // that couldn't be.
-                        carried.push(Carried {
-                            landed: true,
-                            ..tried(name, one, failed)
-                        });
+                        // that couldn't be. A run landed there, which
+                        // ends the longer wait the road's failing runs
+                        // set, and no wait another stop's gives grew.
+                        let taken = keyed(one.place());
+                        self.slow.retain(|(slowed, _), _| *slowed != taken);
+                        carried.push(tried(name, one, failed, Landed::Now));
                         continue;
                     }
-                    failed
+                    (failed, may)
                 }
             };
-            carried.push(tried(name, one, failed));
+            carried.push(tried(name, one, failed, may));
         }
         self.slow.retain(|(slowed, _), _| !gone.contains(slowed));
         match held {
@@ -616,7 +636,9 @@ impl Carrier {
     /// once its node had answered that the
     /// act isn't for it: a minute the first time, and twice as long
     /// after each look it fails in again, up to an hour, until a run
-    /// there lands or a look finds the machine out of reach. A
+    /// there lands or this road's own ask finds the machine out of
+    /// reach: a give of another stop that finds it so ends no such
+    /// wait, and the road asks nothing while one holds. A
     /// machine listed in two realms waits so in each by itself, a
     /// look asking it once in each: a look lists a machine once in a
     /// realm (`reach::others`), which is what has a wait grow once a

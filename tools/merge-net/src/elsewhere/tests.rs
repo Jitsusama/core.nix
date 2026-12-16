@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::state::Scratch;
+mod every;
 mod id;
 
 const COMMIT: &str = "87913b900ef466a5c189a534aecc854587c48d5d";
@@ -529,36 +530,6 @@ fn a_pass_that_comes_back_is_counted_and_its_machine_kept() {
     assert!(
         !plan.carried.join(laid(&plan)).exists(),
         "what was carried of a run counted was left behind"
-    );
-}
-
-#[test]
-fn a_failure_that_comes_back_is_not_counted_and_runs_here() {
-    let state = Scratch::named("elsewhere-failed");
-    let plan = plan_under(&state, 24);
-    let said = said_with(Some(("code", "1")));
-    let back = Some((said.as_str(), "1 failed in 600s\n", FAILED));
-    let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
-    assert_eq!(
-        sent,
-        Sent::Here,
-        "a failure made on another machine was counted"
-    );
-    assert!(
-        says(&lines, "isn't counted, since it failed there, with exit 1"),
-        "why the failure isn't counted wasn't said: {lines:?}"
-    );
-    assert!(
-        ran_at(&state.root, COMMIT).is_empty(),
-        "a run that failed there names a machine a pass came from"
-    );
-    assert!(
-        !state.root.join("log").exists(),
-        "an uncounted failure's log was kept as the test's"
-    );
-    assert!(
-        plan.carried.join(laid(&plan)).join("out/log").is_file(),
-        "the log of a failure not counted was taken away, where someone may want it"
     );
 }
 

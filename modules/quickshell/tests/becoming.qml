@@ -175,6 +175,13 @@ QtObject {
         check(failures, "the foot reads what wasn't done, then why", JSON.stringify(told),
             JSON.stringify([["not\u00a0connected", "", "muted"],
                 ["x", "Home-5G\u00a0not\u00a0disconnected", "alert", "alert"]]));
+        // What opens with the thing's name says in how many words, past
+        // its colours and the place a key says its ending lasts in.
+        check(failures, "and says how many of its words name the thing",
+            JSON.stringify(Becoming.told({ mark: "x", what: "Home-5G not disconnected",
+                why: "not connected", named: 1 }, { what: "alert", why: "muted" })[1]),
+            JSON.stringify(["x", "Home-5G\u00a0not\u00a0disconnected", "alert", "alert",
+                false, 1]));
 
         const did = { off: "turned off" };
         check(failures, "an act is said by what it did", Becoming.did(did, "off", "done"),
@@ -207,13 +214,22 @@ QtObject {
             JSON.stringify(Becoming.notDone(words, name, act, why));
         check(failures, "an act refused is said with its source's why",
             notDone("Lantern", "off", "busy"),
-            JSON.stringify({ what: "Lantern not turned off", why: "busy" }));
+            JSON.stringify({ what: "Lantern not turned off", why: "busy", named: 1 }));
         check(failures, "one with no word yet is late, with no answer",
             notDone("Lantern", "sqm", ""),
-            JSON.stringify({ what: "Lantern not done yet", why: "no answer" }));
+            JSON.stringify({ what: "Lantern not done yet", why: "no answer", named: 1 }));
         check(failures, "a name holding patterns is said as typed",
             notDone("a $& $' $` {did} b", "off", "busy"),
-            JSON.stringify({ what: "a $& $' $` {did} b not turned off", why: "busy" }));
+            JSON.stringify({ what: "a $& $' $` {did} b not turned off", why: "busy",
+                named: 6 }));
+        // Words that open with something other than the name name nothing
+        // the foot's cut could keep, and a name's spaces count its words.
+        const turned = Object.assign({}, words, { refused: "couldn't {did} {object}" });
+        check(failures, "words that don't open with the name say none named",
+            JSON.stringify(Becoming.notDone(turned, "Lantern", "off", "busy")),
+            JSON.stringify({ what: "couldn't turned off Lantern", why: "busy", named: 0 }));
+        check(failures, "a name's words are counted whatever parts them",
+            Becoming.notDone(words, " Starts  Stopped\u00a0Here ", "off", "busy").named, 3);
 
         for (const failure of failures)
             console.warn(failure);

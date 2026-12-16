@@ -666,7 +666,7 @@ async fn a_start_begun_here_is_started_though_its_hold_lies_here() {
     let digit = "[0-9a-f]";
     let leaves = format!(
         "#!/bin/sh\nfor word in \"$@\"; do\n  case \"$word\" in\n    {}) : > {}/\"$word\".json ;;\n  \
-         esac\ndone\necho held\n",
+         esac\ndone\n{HOLDS}",
         digit.repeat(8),
         skiff.held.display()
     );

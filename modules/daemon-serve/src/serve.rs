@@ -59,10 +59,12 @@ use crate::asks::{Ask, Domain, VERSION, error, place_of, trimmed};
 mod change;
 mod demand;
 mod hang_up;
+mod threads;
 
 use demand::joined;
 pub use demand::{Begun, Fresh, HealthToo, Read, Wanted};
 use hang_up::{Peer, Saying, Unqueued, queue};
+pub use threads::accept;
 
 /// How many lines a connection may have waiting to be written before
 /// it's taken as no longer reading and hung up on.
@@ -226,6 +228,10 @@ pub struct Shared {
     said: OnceLock<Saying>,
     /// What writes each hang-up's line to standard error.
     saying: Saying,
+    /// What begins each thread, when a case says; the system otherwise.
+    start: OnceLock<threads::Start>,
+    /// How lately a caller was said to be refused a thread.
+    refused: threads::Refused,
 }
 
 fn lock(shared: &Shared) -> MutexGuard<'_, Held> {
@@ -268,6 +274,8 @@ impl Shared {
             read: OnceLock::new(),
             said: OnceLock::new(),
             saying,
+            start: OnceLock::new(),
+            refused: threads::Refused::default(),
         })
     }
 
@@ -403,23 +411,6 @@ fn handed() -> Option<UnixListener> {
     given.try_clone().ok()
 }
 
-/// Takes each connection on a thread of its own, for as long as the
-/// program runs, and tells paced watches on another.
-pub fn accept(shared: Arc<Shared>, listener: UnixListener) {
-    let pacing = Arc::clone(&shared);
-    std::thread::spawn(move || pacing.pace());
-    std::thread::spawn(move || {
-        for (connection, stream) in (1u64..).zip(listener.incoming()) {
-            let Ok(stream) = stream else {
-                std::thread::sleep(ACCEPT_BACKOFF);
-                continue;
-            };
-            let shared = Arc::clone(&shared);
-            std::thread::spawn(move || serve(&shared, stream, connection));
-        }
-    });
-}
-
 fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
     let Ok(reading) = stream.try_clone() else {
         return;
@@ -429,20 +420,24 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
     };
     let (told, lines) = mpsc::sync_channel::<String>(QUEUED);
     let mut writing = stream;
-    std::thread::spawn(move || {
+    let writes = move || {
         for line in lines {
             if writeln!(writing, "{line}").is_err() {
                 break;
             }
         }
-    });
+    };
+    // What its hang-up names it by, shared with its watches and its slow
+    // asks, so whichever finds its queue full first says it, and only it.
+    let peer = Arc::new(Peer::of(connection, &hangup));
+    // With no thread to write its lines it is hung up on, as it's left.
+    if shared.started("writer", writes).is_err() {
+        return shared.threadless(&peer, Instant::now());
+    }
     // How the sources stood as this connection's hello said them, so a
     // watch it asks for after is told once they've moved since, when no
     // watch was there to be told.
     let mut greeted: Option<Value> = None;
-    // What its hang-up names it by, shared with its watches and its slow
-    // asks, so whichever finds its queue full first says it, and only it.
-    let peer = Arc::new(Peer::of(connection, &hangup));
     let mut reading = BufReader::new(reading);
     loop {
         let line = match next_line(&mut reading, LONGEST) {
@@ -458,8 +453,11 @@ fn serve(shared: &Arc<Shared>, stream: UnixStream, connection: u64) {
         if let Ask::Own { id, said } = &asked
             && shared.is_slow(said)
         {
-            apart(shared, (id, said), &told, &hangup, &peer);
-            continue;
+            // Hung up on for want of a thread, it is read no further.
+            if apart(shared, (id, said), &told, &hangup, &peer) {
+                continue;
+            }
+            break;
         }
         // The daemon's own asks are answered before the lock is taken, so
         // one handing its ask to the daemon's loop never waits on a change.
@@ -565,25 +563,34 @@ fn next_line(reading: &mut impl BufRead, longest: usize) -> Next {
 }
 
 /// One of the daemon's slow asks, answered on a thread of its own once
-/// it's done, so nothing asked after it waits on it.
+/// it's done, so nothing asked after it waits on it; or false, where
+/// no thread could be had and its caller was hung up on.
 fn apart(
     shared: &Arc<Shared>,
     (id, said): (&Value, &Value),
     told: &SyncSender<String>,
     stream: &Arc<UnixStream>,
     peer: &Arc<Peer>,
-) {
-    let (shared, told) = (Arc::clone(shared), told.clone());
-    let (id, said, stream) = (id.clone(), said.clone(), Arc::clone(stream));
-    let peer = Arc::clone(peer);
-    std::thread::spawn(move || {
+) -> bool {
+    let (serving, told) = (Arc::clone(shared), told.clone());
+    let (id, said, asked) = (id.clone(), said.clone(), Arc::clone(stream));
+    let named = Arc::clone(peer);
+    let answers = move || {
         // One whose answer can't be queued is hung up on here, since the
         // next line it might be told may never come.
-        if let Err(why) = queue(&told, &owned(&shared, &id, &said, &stream)) {
-            shared.say_once(&peer, why, "a slow ask was answered");
-            let _ = stream.shutdown(Shutdown::Both);
+        if let Err(why) = queue(&told, &owned(&serving, &id, &said, &asked)) {
+            serving.say_once(&named, why, "a slow ask was answered");
+            let _ = asked.shutdown(Shutdown::Both);
         }
-    });
+    };
+    // With no thread to answer on, its caller would wait on an answer
+    // that never comes: it is hung up on instead, and told so by that.
+    let begun = shared.started("slow ask", answers).is_ok();
+    if !begun {
+        shared.threadless(peer, Instant::now());
+        let _ = stream.shutdown(Shutdown::Both);
+    }
+    begun
 }
 
 /// Each source by its word, as every line but health says it: one given

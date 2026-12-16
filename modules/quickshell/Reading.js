@@ -254,10 +254,10 @@ function itemWays(item) {
         return item.ways;
     }
     if (item.path) {
-        return pathTries(item.path, true).map(way => item.said.replace(item.path, way));
+        return pathTries(item.path, true).map(way => item.said.replace(item.path, () => way));
     }
     if (item.file) {
-        return fileTries(item.file).map(way => item.said.replace(item.file, way));
+        return fileTries(item.file).map(way => item.said.replace(item.file, () => way));
     }
     // A title gives way from its end by whole words, behind an ellipsis as
     // a cut sentence does (VKCF3Z, bd5cb965: Now's first thing waiting).
@@ -282,97 +282,6 @@ function fileTries(name) {
         tries.push(`${stem.slice(0, head)}${FOLDED}${tail}${extension}`);
     }
     return tries;
-}
-
-// Every text crumbs and crumbsLeast may measure for `steps`, so each can
-// be measured as it's drawn: each step's ways of giving way, the mark, and
-// the first step in fewer words.
-function crumbTexts(steps) {
-    const texts = [FOLDED];
-    for (const [at, step] of steps.entries()) {
-        texts.push(...step.yields ? pathTries(step.text, at === steps.length - 1) : [step.text]);
-    }
-    if (steps.length > 1) {
-        texts.push(...wordCuts(steps[0].text));
-    }
-    return Array.from(new Set(texts));
-}
-
-// The field's path, its steps given way at whole names so it fits `room`
-// with `between` beside each step after the first, never a piece of a
-// name (VKCF3Z, 2026-11-05: "~\u2026e"). A folder's path, a step that
-// `yields`, gives way first, a folder at a time; then the steps between
-// the first and the last fold into one mark, those nearest the first
-// going first; then the first says fewer words, or joins the mark. The
-// last, where Joel is, is said whole, or a folder's path there down to
-// its last folder. Gives what each drawn step
-// `said`, and whether each step is said `whole`.
-function crumbs(steps, room, width, between) {
-    if (steps.length === 0) {
-        return { said: [], whole: [] };
-    }
-    const wide = said => said.reduce((sum, text) => sum + width(text), 0)
-        + Math.max(0, said.length - 1) * between;
-    const ways = steps.map((step, at) => (step.yields
-        ? pathWays(step.text, width, at === steps.length - 1) : [step.text]));
-    const deepest = Math.max(...ways.map(way => way.length));
-    // Each step as it reads at `depth`, then with `folded` steps after the
-    // first folded into one mark, merged with a mark beside it.
-    const read = (depth, folded, first) => {
-        const texts = ways.map(way => way[Math.min(depth, way.length - 1)]);
-        if (first !== undefined) {
-            texts[0] = first;
-        }
-        const said = [];
-        const whole = [];
-        texts.forEach((text, at) => {
-            const fold = text === FOLDED || (at > 0 && at <= folded && at < texts.length - 1);
-            whole.push(!fold && text === steps[at].text);
-            if (!(fold && said[said.length - 1] === FOLDED)) {
-                said.push(fold ? FOLDED : text);
-            }
-        });
-        return { said, whole };
-    };
-    for (let depth = 0; depth < deepest; depth += 1) {
-        const tried = read(depth, 0);
-        if (wide(tried.said) <= room) {
-            return tried;
-        }
-    }
-    const least = deepest - 1;
-    for (let folded = 1; folded < steps.length - 1; folded += 1) {
-        const tried = read(least, folded);
-        if (wide(tried.said) <= room) {
-            return tried;
-        }
-    }
-    // The first step in fewer words, in the room the rest leave it.
-    const rest = read(least, steps.length - 2, "");
-    const others = rest.said.slice(1);
-    const left = room - wide(others) - (others.length > 0 ? between : 0);
-    const fewer = steps.length > 1 ? wholeWords(steps[0].text, left, width) : steps[0].text;
-    return read(least, steps.length - 2, fewer === "" ? FOLDED : fewer);
-}
-
-// How wide the path is at the least it says before its first step gives
-// way: every step at its least, and the steps between the first and the
-// last folded into one mark. The ask and where Joel is stay whole down to
-// this, and what's typed scrolls in what's left (VKCF3Z, 2026-11-06).
-function crumbsLeast(steps, width, between) {
-    if (steps.length === 0) {
-        return 0;
-    }
-    const least = (step, at) => (step.yields
-        ? pathWays(step.text, width, at === steps.length - 1).pop() : step.text);
-    const said = [least(steps[0], 0)];
-    if (steps.length > 2) {
-        said.push(FOLDED);
-    }
-    if (steps.length > 1) {
-        said.push(least(steps[steps.length - 1], steps.length - 1));
-    }
-    return said.reduce((sum, text) => sum + width(text), 0) + (said.length - 1) * between;
 }
 
 // Words too long for their room, given way at the last whole word that

@@ -4,37 +4,11 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Output};
 
-/// Runs `mycelium --realm work receptors say` and `words`, keeping its
-/// state in `dir`, with no node running.
-fn say(dir: &Path, words: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "receptors", "say"])
-        .args(words)
-        .arg("--state-folder")
-        .arg(dir)
-        .env("HOME", dir)
-        .env("XDG_RUNTIME_DIR", dir)
-        .env("XDG_STATE_HOME", dir)
-        .output()
-        .expect("mycelium runs")
-}
+use receptor_reading::{reading, refusal};
 
-/// `source`'s receptor saying it reads, with `more` after its standing
-/// words.
-fn reading(dir: &Path, source: &str, more: &[&str]) -> Output {
-    let pid = std::process::id().to_string();
-    let standing = [
-        source, "--state", "reading", "--every", "300", "--pid", &pid,
-    ];
-    let words: Vec<&str> = standing
-        .iter()
-        .copied()
-        .chain(more.iter().copied())
-        .collect();
-    say(dir, &words)
-}
+mod receptor_reading;
+mod receptor_say;
 
 /// Each change kept in `dir`'s GitHub items file, as `owner/name#N`,
 /// with the login it says wrote it, none where it says none.
@@ -58,18 +32,6 @@ fn kept(dir: &Path) -> Vec<(String, Option<String>)> {
             (change, by)
         })
         .collect()
-}
-
-/// What `said` printed as it failed, where it ended 64, as a wrong ask
-/// does; panics where it ended any other way.
-fn refusal(said: &Output, what: &str) -> String {
-    let words = String::from_utf8_lossy(&said.stderr).into_owned();
-    assert_eq!(
-        said.status.code(),
-        Some(64),
-        "{what} wasn't refused as a wrong ask: {words}"
-    );
-    words
 }
 
 #[test]

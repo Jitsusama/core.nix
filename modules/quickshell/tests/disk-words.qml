@@ -438,11 +438,60 @@ QtObject {
         }
     }
 
+    // What the Disks place holds of a disk at 100: how long ago it had
+    // its room, once no guard measures it and one word of it has gone its
+    // minute, as the row says it, and that nobody knows where the word is
+    // another guard's than the entry's; nothing of a disk some guard
+    // measures, of one no word says unmeasured or of one inside its
+    // minute.
+    function heldOf() {
+        const since = (path, at, free) => ({ path: path, free: free,
+            unmeasured: { since: at } });
+        const told = (dark, words) => ({ dark: dark, words: words, now: 100 });
+        const quiet = { path: "/", free: 1 };
+        const timeless = { path: "/", free: 4, unmeasured: 7 };
+        for (const [what, disk, reads, meant] of [
+            ["a disk its own entry says unmeasured", since("/", 30, 2),
+                told([since("/", 30, 2)], [since("/", 30, 2)]), "70"],
+            ["a disk a quiet guard's figures speak for, by the other's word", quiet,
+                told([quiet], [since("/", 40, 3)]), "null"],
+            ["a disk its own entry says unmeasured with no time", timeless,
+                told([timeless], [timeless]), "null"],
+            ["a disk some guard measures", { path: "/", free: 9 },
+                told([], [since("/", 30, 2)]), undefined],
+            ["another disk than the one unmeasured", { path: "/boot", free: 9 },
+                told([since("/", 30, 2)], [since("/", 30, 2)]), undefined],
+            ["a disk no word says unmeasured", quiet, told([quiet], []), undefined],
+            ["a disk inside its minute", since("/", 50, 2),
+                told([since("/", 50, 2)], [since("/", 50, 2)]), undefined]
+        ]) {
+            const held = DiskWords.heldOf(disk, reads);
+            says(what, held === null ? undefined : `${held.lasted}`, meant);
+        }
+    }
+
+    // A disk's room as the Disks place says it beside the disk: as it
+    // stands where a guard measures it, and held figures never without
+    // the word that they are.
+    function roomSaid() {
+        for (const [what, held, ago, meant] of [
+            ["a disk a guard measures", false, "", "7 GB free"],
+            ["a disk a guard measures, whatever age is given", false, "2 days", "7 GB free"],
+            ["a disk none measures, since two days", true, "2 days",
+                "unmeasured, 7 GB free 2 days ago"],
+            ["a disk none measures, since nobody knows when", true, "",
+                "unmeasured, last 7 GB free"]
+        ])
+            says(what, DiskWords.roomSaid("7 GB", held, ago), meant);
+    }
+
     function cases() {
         unmeasured();
         unmeasuredDisks();
         unmeasuredSaid();
         unmeasuredUnseen();
+        heldOf();
+        roomSaid();
         names();
         theGuardsRuns();
         runs();

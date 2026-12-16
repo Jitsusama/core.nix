@@ -260,7 +260,9 @@ impl<Out: Write> Window<Out> {
     /// Whether a key or a paste is nobody's. While a cell is being
     /// opened each is but Escape: what's typed ahead of the node's
     /// answer was meant for neither the cell being left nor one not
-    /// yet read, so it reaches neither, and asks nothing new.
+    /// yet read, so it reaches neither, and asks nothing new. And
+    /// Escape is where it leaves a turn from a session that ended,
+    /// which is all it does there.
     /// Otherwise it's the key that gave a cell the keys or asked for
     /// one, still held, or what's typed on from before the answer.
     /// And each is nobody's that is typed at a cell he didn't name
@@ -294,7 +296,7 @@ impl<Out: Write> Window<Out> {
         match event {
             Event::Key(key) if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release => {
                 self.modes.called_off();
-                return false;
+                return self.leaves_the_turn();
             }
             Event::Key(_) | Event::Paste(_) => self.modes.waited(event, at),
             _ => return false,
@@ -468,9 +470,12 @@ impl<Out: Write> Window<Out> {
         self.forgets();
         if cell.address == self.cell.address {
             // The cell he is on is chosen with nothing to open: the
-            // list goes, and he stands where he stood before it.
-            self.modes.stand(&[]);
-            self.modes.note = None;
+            // list goes, and he stands where he stood before it,
+            // or one whose session ended is asked for again.
+            if !self.asks_for_it_again(&cell) {
+                self.modes.stand(&[]);
+                self.modes.note = None;
+            }
             return;
         }
         self.ask_to_open(cell, By::Return);
@@ -629,9 +634,10 @@ impl<Out: Write> Window<Out> {
     fn ask_to_open(&mut self, cell: Cell, by: By) {
         // The one key that's heard while it opens is said beside it.
         let opening = format!("opening {}", cut(&cell.name, NAMED));
-        self.modes.stand(&[&opening, "Esc leaves it"]);
+        self.modes.stand(&[&opening, buffers::ESC]);
         self.by = by;
         self.opening = Some(cell.address.clone());
+        self.rejoins.lets_go();
         if self.asks.send(Asked::Join(cell)).is_err() {
             self.opening = None;
             self.modes.stand(&["nothing is left to ask the node"]);
@@ -683,12 +689,12 @@ impl<Out: Write> Window<Out> {
                 let ended = self.gone.take();
                 let went = ended.is_none();
                 match ended {
-                    Some((_, says)) => self.modes.note = Some(says),
+                    Some((_, says, _)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
                     None => self.rejoins.opens(&self.cell.address),
                 }
                 self.says_its_ask();
-                self.says_it_came_from_outside();
+                self.says_it_came_from_outside(!went);
                 // Whatever key of his he went to it by, he is in
                 // the cell and has seen what it shows. One shown
                 // where a session ended is no going of his, and one
@@ -708,8 +714,13 @@ impl<Out: Write> Window<Out> {
             Err(why) => {
                 // In two parts, so a narrow line still says the first.
                 let failed = format!("couldn't join {}", cut(&cell.name, NAMED));
-                self.modes.stand(&[&failed, &why.to_string()]);
+                let why = why.to_string();
+                let said = [failed.as_str(), why.as_str()];
+                self.modes.stand(&said);
                 self.pass(&cell.address);
+                // A window that was turning from a session that
+                // ended has its other buffers still.
+                self.turns_on(&cell.address, &said);
             }
         }
         Ok(())

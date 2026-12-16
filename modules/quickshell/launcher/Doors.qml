@@ -1,7 +1,7 @@
 // The doors into Agents from the launcher's other places, and no place of
 // its own (Joel, 2026-12-14: the agents' places are "not well enough
 // integrated with what i am doing in the launcher", he wants "drilling
-// in/out and cross linking"). Three kinds, each named for the place it
+// in/out and cross linking"). Four kinds, each named for the place it
 // opens and saying that place's own line, so it's worth reading unpressed:
 //
 // - Machine holds Cells, saying this machine's row as Agents' Machines
@@ -9,8 +9,11 @@
 // - A repository in Code holds Cells, saying its network's row as Agents'
 //   Networks says it, or as its fold of repositories at rest does, which
 //   opens the cells of that network.
+// - A budget in AI Spend holds Cells, saying the line of the place that
+//   lists the cells drawing on it, which it opens.
 // - A row elsewhere that is one cell's, as a landing, a run, a job, a
-//   quest's session or an agent's window, holds the act Its Cell, which
+//   quest's session, an agent's window or a branch in Code that a tree
+//   with one cell at work in it has out, holds the act Its Cell, which
 //   opens that cell's page.
 //
 // A door is followed as Ctrl+] is, by Return and Ctrl+] alike, so Ctrl+O
@@ -47,7 +50,9 @@ pragma ComponentBehavior: Bound
 import qs
 import Quickshell
 import QtQuick
+import KeyTimes
 import "Doors.js" as Doors
+import "MeshAddress.js" as MeshAddress
 import "ReadyRows.js" as Ready
 
 Provider {
@@ -145,23 +150,29 @@ Provider {
     // shell's life, it stays where it was pressed and the foot says that
     // Agents is unread, with no way back kept: it landed in Agents' top,
     // itself unread, and said nothing, which read as a door that opened
-    // the wrong place (B3QV1X, 927138b3).
+    // the wrong place (B3QV1X, 927138b3). It answers whether it went, so
+    // Ctrl+], whose way back the launcher keeps, keeps none of a press
+    // that stayed either (Held.js's ofLanding).
     readonly property string unreached: `${Words.name("agents")} ${provider.unread}`
     function through(walk, tagged) {
         const launcher = provider.launcher;
         if (!launcher)
-            return;
+            return false;
         const rows = provider.agents ? walk(provider.agents) : [];
         if (rows.length === 0) {
             console.info("launcher: a door reached no row of Agents");
             launcher.say([["\u21b5", provider.unreached]]);
-            return;
+            return false;
         }
         const came = { held: launcher.held, here: launcher.placeLeft() };
-        launcher.goTo({ trail: ["collection:agents"].concat(rows.map(row =>
-            launcher.steadyId(row))), spot: "" });
+        // The walk ends in the last of them (`onto`), so one pressed inside
+        // Agents, as Its Cell on a landing is, goes on from the steps he
+        // stands on, where it walked from home (B3QV1X, 2026-12-15).
+        launcher.goTo({ trail: ["collection:agents"].concat(rows.slice(0, -1).map(row =>
+            launcher.steadyId(row))), onto: rows[rows.length - 1], spot: "" });
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
+        return true;
     }
 
     // A door's row: named and marked by the words of `id`, saying `items`
@@ -274,6 +285,29 @@ Provider {
         Object.assign(door.returns, says);
         provider.sided(Object.assign({}, Object.assign(door, says)));
     }
+    // A step the launcher kept for a way back lists the row it was last
+    // handed, and a side told while he was elsewhere reached no step: so
+    // back in Machine the door is handed as it stands now, unread until
+    // this watch answers, and no figure of the watch before stands there.
+    // Once the launcher has set its steps, which this follows. Only where
+    // a step held lists it saying something else: a step made as he steps
+    // in lists the door itself, as it stands, and handing it then showed
+    // Machine a second time for nothing at every step into it (a council,
+    // 2026-12-15).
+    onInMachineChanged: {
+        if (provider.inMachine)
+            Qt.callLater(provider.machineHanded);
+    }
+    function machineHanded() {
+        const door = provider.machineDoor;
+        if (door === null || !provider.inMachine)
+            return;
+        // By its side's items alone, which its side is worded from.
+        const said = JSON.stringify(door.sideItems);
+        const stale = one => one.key === door.key && JSON.stringify(one.sideItems) !== said;
+        if ((provider.launcher.held ?? []).some(step => (step.rows ?? []).some(stale)))
+            provider.sided(Object.assign({}, door));
+    }
 
     // A repository's Cells, for the repository Code keys `key`: its
     // network's row as Networks says it, or for one whose cells all rest
@@ -299,16 +333,36 @@ Provider {
     // as its cells came to rest. So it is kept unread for `leaving`, and
     // forgotten only where it is still in neither after.
     readonly property var networkLeft: Object.create(null)
-    readonly property int leaving: 1000
+    // Set shorter by the cases alone, so none waits a second out.
+    property int leaving: 1000
     Timer {
         id: left
 
         interval: provider.leaving + provider.leaving / 4
-        onTriggered: provider.repositoriesMoved()
+        // Each repository still stamped is asked for itself: Code asks
+        // only for the one he is in, and a stamp nobody asked about again
+        // stood past its while, so a later passing of that network was
+        // forgotten at its first asking. Code is told only where a stamp
+        // was let go, its door forgotten or found again: a firing that
+        // found each still inside its while had Code list its rows again
+        // for nothing.
+        onTriggered: {
+            let letGo = false;
+            for (const key of Object.keys(provider.networkLeft)) {
+                if (provider.inCode)
+                    provider.repositorySays(key);
+                else
+                    delete provider.networkLeft[key];
+                letGo = letGo || !(key in provider.networkLeft);
+            }
+            if (letGo)
+                provider.repositoriesMoved();
+        }
     }
     // Whether the network kept for `key`, in neither place now, is one to
     // forget: both watches have answered, and it was in neither a while
-    // ago too. `now` is the clock's reading.
+    // ago too. `now` is the launcher's own clock's reading (KeyTimes),
+    // which no setting of the clock on the wall stretches or skips.
     function networkGone(key, now) {
         if (![networks, rested].every(ready => ready.link?.answeredThisWatch === true)) {
             delete provider.networkLeft[key];
@@ -330,7 +384,7 @@ Provider {
         const row = moving ?? Doors.networkOf(provider.fresh(rested), key);
         if (row === null) {
             const kept = provider.networkKept[key];
-            if (kept !== undefined && provider.networkGone(key, Date.now())) {
+            if (kept !== undefined && provider.networkGone(key, KeyTimes.now())) {
                 delete provider.networkKept[key];
                 delete provider.networkLeft[key];
                 return null;
@@ -393,7 +447,7 @@ Provider {
     // cell, and is listed after what Return does on its row (`withCell`).
     readonly property string cellVerb: "verb:agent:cell"
     function cellAct(address, name) {
-        const cell = Doors.addressed(address);
+        const cell = MeshAddress.capitals(address);
         if (cell === "" || provider.agents === null)
             return null;
         return provider.thing({
@@ -405,6 +459,7 @@ Provider {
             hue: "action",
             stays: true,
             changes: false,
+            through: true,
             run: () => provider.through(agents => agents.cellWalk(cell, String(name || cell)), true)
         });
     }
@@ -414,5 +469,190 @@ Provider {
     // not be what Return does.
     function withCell(acts, address, name, verb) {
         return Doors.withAct(acts, provider.cellAct(address, name), verb);
+    }
+
+    // A budget in AI Spend holds Cells, the door to the cells that draw on
+    // it (the daemon's `lens/budget/<name>`), saying that place's own
+    // line. Each budget's place is watched only while he's inside
+    // Budgets, AI Spend's row or Agents' own of it, the first eight of
+    // them by name, so a budget's row knows
+    // whether it holds a door before he steps into it: one whose acts lie
+    // all on its row is stepped into only where a door stands inside. The
+    // door is last under a gap, as a repository's is, and one an earlier
+    // answer found stands unread until this one's, so a way back finds
+    // the row it left. A budget no live cell draws on has none.
+    readonly property string budgetVerb: "spend:cells"
+    readonly property int budgetsMost: 8
+    // The steps he holds that are AI Spend's Budgets, said as "", or a
+    // budget inside it, by its name, as the rows made there say
+    // (budgetDoored).
+    readonly property var budgetSteps: provider.launcher === null || !provider.openHere() ? []
+        : (provider.launcher.held ?? []).map(step => step.row?.doorBudget)
+            .filter(name => typeof name === "string")
+    // The budget whose row he's inside, by its name, or "" in none.
+    readonly property string inBudget: provider.budgetSteps.find(name => name !== "") ?? ""
+    // The budgets AI Spend lists, by name and in the names' own order, a
+    // line each, read while he's inside Budgets and kept as last read
+    // there: written out, so the watches are made again only as the names
+    // change, never at each thing AI Spend hears, nor as budgets trade
+    // places by what they have spent, nor as he comes and goes, when each
+    // is only begun or let go.
+    readonly property var spend: source("spend")
+    property string budgetsListed: ""
+    onBudgetsNowChanged: {
+        if (provider.budgetsNow !== "")
+            provider.budgetsListed = provider.budgetsNow;
+    }
+    readonly property string budgetsNow: {
+        const served = provider.spend?.served ?? null;
+        if (served === null || provider.budgetSteps.length === 0)
+            return "";
+        void served.placings;
+        return served.keys.map(key => Doors.budgetOf(served.served(key), key) ?? "")
+            .filter(name => name !== "").sort().slice(0, provider.budgetsMost).join("\n");
+    }
+    function budgetNames() {
+        return provider.budgetsListed === "" ? [] : provider.budgetsListed.split("\n");
+    }
+    // Told as the budgets that hold a door come to be others, or the door
+    // of the budget he's in comes to say something else, than AI Spend
+    // was last told or listed, so it lists again, and for nothing else
+    // the cells do. What it was last told is written in place, so that
+    // writing it tells nothing.
+    signal budgetMoved
+    readonly property var budgetTold: ({ said: "" })
+    function budgetsSay() {
+        const inside = provider.inBudget;
+        return JSON.stringify([
+            provider.budgetNames().filter(name => provider.budgetSays(name) !== null),
+            inside === "" ? null : provider.budgetSays(inside)]);
+    }
+    function budgetHeard() {
+        const say = provider.budgetsSay();
+        if (say === provider.budgetTold.said)
+            return;
+        provider.budgetTold.said = say;
+        provider.budgetTurns += 1;
+        provider.budgetMoved();
+    }
+    // A step into Budgets or out of a budget is listed by the launcher
+    // itself, so what stands then is what was told.
+    onBudgetStepsChanged: {
+        provider.budgetTold.said = provider.budgetsSay();
+        provider.budgetTurns += 1;
+    }
+    Instantiator {
+        id: budgets
+
+        model: provider.agents === null ? [] : provider.budgetNames()
+        delegate: ReadyRows {
+            id: lens
+
+            required property string modelData
+            readonly property bool answered: link?.answeredThisWatch === true
+
+            // What this budget's place says now, kept by the doors, since
+            // an Instantiator's objects are only QObjects to the linter.
+            function told() {
+                provider.budgetRead[modelData] = {
+                    by: lens,
+                    answered: answered,
+                    cells: keys.length,
+                    said: String(held[`head:${place}`]?.head?.said ?? "")
+                };
+                provider.budgetHeard();
+            }
+
+            socket: provider.socket
+            place: provider.agents.budgetLens(modelData)
+            beside: ["head"]
+            live: provider.budgetSteps.length > 0
+            paced: provider.launcher
+            maker: provider
+            drawn: provider.launcherOpen
+            onHeard: told()
+            onAnsweredChanged: told()
+            // Only its own word is taken back: the watches are made anew
+            // as the budgets listed change, one of the same budget among
+            // them, which may have said its own by then.
+            Component.onDestruction: {
+                if (provider.budgetRead[modelData]?.by === lens)
+                    delete provider.budgetRead[modelData];
+            }
+        }
+    }
+    // What each budget's place watched now last said, by name: whether
+    // this watch has answered, how many cells it lists and its head's
+    // line. It inherits nothing, being read by a name another program
+    // chose, as the next is.
+    readonly property var budgetRead: Object.create(null)
+    // The budgets an answer of this shell's life found cells drawing on,
+    // by name.
+    readonly property var budgetKept: Object.create(null)
+    // What the door of the budget named `name` says now: its side's items,
+    // or null where it has none.
+    function budgetSays(name) {
+        const lens = provider.budgetRead[name];
+        if (lens?.answered !== true)
+            return name in provider.budgetKept ? [{ said: provider.unread }] : null;
+        if (lens.cells === 0) {
+            delete provider.budgetKept[name];
+            return null;
+        }
+        provider.budgetKept[name] = true;
+        return [{ said: lens.said === "" ? provider.unread : lens.said }];
+    }
+    // A budget's own `rows` with its door after them, where it has one,
+    // which opens a page called `label` until its head is read.
+    function withBudgetDoor(rows, name, label) {
+        const items = provider.budgetSays(name);
+        const door = items === null ? null
+            : provider.door(`${provider.budgetVerb}:${name}`, provider.budgetVerb, items,
+                agents => agents.budgetCellsWalk(name, label), { gap: true });
+        provider.budgetTold.said = provider.budgetsSay();
+        return Doors.withDoor(rows, door);
+    }
+    // A row of AI Spend as made, `made`, of the row served under `key`.
+    // Budgets and a budget each say which they are, so a step into either
+    // is known; a budget lists its door after what it holds, and holds
+    // its acts alone only where it has no door, read as it's asked: made
+    // again with that field a getter (Provider.qml's gotten), which reads
+    // the doors' turns, so a binding that asked it, as the launcher's of
+    // the row he rests on, is told when a door comes or goes. Any other
+    // is as made.
+    function budgetDoored(made, row, key) {
+        const name = Doors.budgetOf(row, key);
+        const own = made?.verbs;
+        if (name === null || made === null)
+            return made;
+        if (name === "" || typeof own !== "function")
+            return Object.assign(made, { doorBudget: name });
+        const label = made.name;
+        const alone = made.actsOnly === true;
+        const inside = () => provider.withBudgetDoor(own(), name, label);
+        return provider.gotten(Object.assign(made, {
+            doorBudget: name,
+            verbs: inside,
+            targets: inside
+        }), {
+            actsOnly: () => {
+                void provider.budgetTurns;
+                return alone && provider.budgetSays(name) === null;
+            }
+        });
+    }
+    // Counts each time what the budgets' doors say may have turned, for
+    // whoever bound what a budget's row answers of its acts.
+    property int budgetTurns: 0
+
+    // A row's `acts` with Its Cell for the cell at work in the tree at
+    // `tree`, its folder as git names it, as a branch in Code that
+    // another tree has out holds it: the one session here, running or
+    // parked, whose folder is that tree (Doors.js's inTree). Read as the
+    // row's step is listed, so a session begun there since joins at the
+    // next listing.
+    function withTreeCell(acts, tree, verb) {
+        const cell = Doors.inTree(Sessions.running.concat(Sessions.parked), tree);
+        return cell === null ? acts : provider.withCell(acts, cell.address, cell.title, verb);
     }
 }

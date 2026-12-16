@@ -6,6 +6,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	cellStartedIn,
+	cellStartedOwn,
 	personAskedIn,
 	personAskedStart,
 	startUnattended,
@@ -432,5 +434,106 @@ describe("asking a node whether this session's start has no person", () => {
 			false,
 		);
 		expect(performance.now() - began).toBeLessThan(2_000);
+	});
+});
+
+/** What a node answers of a kept start that its book counted toward `by`. */
+const countedToward = (by: unknown) => ({
+	Ok: { StartedOwn: { held: "hold-7", by, at: AT + 40 } },
+});
+
+// A lane a cell sprouts from a cloud machine is told its asker in
+// words alone, and the quest it made named no cell it split from: on
+// 16 December none of the four quests one cell started that morning
+// did. The node's book says which cell each start was counted toward.
+describe("the cell a start was counted toward, as a node's answer says", () => {
+	it("is the cell the node names, by its address", () => {
+		expect(cellStartedIn(countedToward({ cell: "CELL42" }))).toBe("CELL42");
+	});
+
+	it("is that cell whether or not anybody attends the start", () => {
+		const alone = {
+			Ok: {
+				StartedOwn: {
+					held: "hold-7",
+					by: { cell: "CELL42" },
+					unattended: true,
+				},
+			},
+		};
+
+		expect(cellStartedIn(alone)).toBe("CELL42");
+	});
+
+	it.each([
+		["the node can name nobody", "unknown"],
+		["the node says the person", "person"],
+		["the cell's address holds a space", { cell: "CELL 42" }],
+		["the cell's address holds a line feed", { cell: "CELL42\nsplit-from: X" }],
+		["the cell's address runs past 32", { cell: "C".repeat(33) }],
+		["the cell's address is empty", { cell: "" }],
+		["the cell is no word", { cell: 42 }],
+		["the cell is a list", { cell: ["CELL42"] }],
+		["who asked is a list", [{ cell: "CELL42" }]],
+		["who asked is left out", undefined],
+	])("is no cell where %s", (_what, by) => {
+		expect(cellStartedIn(countedToward(by))).toBeUndefined();
+	});
+
+	it.each([
+		["a refusal", { Err: "not an ask of the worker socket: unknown" }],
+		["another answer", { Ok: { Named: { held: "hold-7" } } }],
+		["a cell named beside the answer", { Ok: {}, by: { cell: "CELL42" } }],
+		["no answer at all", undefined],
+		["words", "CELL42"],
+	])("is no cell in %s", (_what, answer) => {
+		expect(cellStartedIn(answer)).toBeUndefined();
+	});
+});
+
+describe("asking a node which cell this session's start was counted toward", () => {
+	useStandInNode();
+	const socket = () => join(dir, "worker.sock");
+
+	it("asks the start's own ask and reads the cell", async () => {
+		const heard = await node(() => [
+			JSON.stringify(countedToward({ cell: "CELL42" })),
+		]);
+
+		expect(await cellStartedOwn(socket())).toBe("CELL42");
+		expect(heard.connections.map((on) => on.said)).toEqual([
+			[{ StartedOwn: {} }],
+		]);
+	});
+
+	it("asks again of a start still going, and reads the cell once its line is kept", async () => {
+		let asks = 0;
+		const heard = await node(() => {
+			asks += 1;
+			return [
+				JSON.stringify(asks < 3 ? going : countedToward({ cell: "CELL42" })),
+			];
+		});
+
+		expect(await cellStartedOwn(socket(), 2_000, 20)).toBe("CELL42");
+		expect(heard.connections.length).toBe(3);
+	});
+
+	it.each([
+		[
+			"a start the node counted toward nobody",
+			() => [JSON.stringify(started())],
+		],
+		["a node from before it said this", () => ['{"Err":"unknown"}']],
+		["a node that doesn't answer in time", () => []],
+		["a node that answers what doesn't read", () => ["by: CELL42"]],
+	])("reads no cell from %s", async (_why, answer) => {
+		await node(answer);
+
+		expect(await cellStartedOwn(socket(), 150, 20)).toBeUndefined();
+	});
+
+	it("reads no cell where nothing listens", async () => {
+		expect(await cellStartedOwn(socket())).toBeUndefined();
 	});
 });

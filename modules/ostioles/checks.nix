@@ -43,10 +43,11 @@ onLinux {
   # isn't the asker, and the journal says who asked each show passed on
   # and, paced by its kind, each refused. A window that says it let a
   # show go is passed over as one that ended is, one that took it and
-  # hung up is the only one tried, an address past the most letters a
+  # hung up is the only one tried unless its socket says it ended,
+  # which the journal is told, an address past the most letters a
   # window takes is refused, and a show past as many as are passed on
   # at once is refused at once. Started carrying a session's name, it
-  # says so to the journal. The page's examples of a show are asked
+  # says so to the journal, and how to end that. The page's examples of a show are asked
   # too, each with the windows it says are open and at the time it
   # says.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
@@ -64,7 +65,8 @@ onLinux {
   # that kept one or a daemon whose starter stayed is refused its show
   # on a builder as under a session, and a show its own process asks is
   # held to be refused. Twenty more shows follow, each let draw its
-  # whole screen. Its output is how long each step took in milliseconds
+  # whole screen, and then a line to say, which the daemon passes to
+  # the window and the window draws on its row. Its output is how long each step took in milliseconds
   # on the builder that ran it and how busy that was, for a person to
   # read as a baseline, and one time is held: the quickest show's
   # screen is drawn within fifty milliseconds of its ask, stretched by

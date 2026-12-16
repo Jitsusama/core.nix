@@ -237,10 +237,10 @@ describe("holding a tree's origin branches to origin", () => {
 		const sent = [...packets.matchAll(/upload-pack> [0-9a-f]{40} (\S+)/g)].map(
 			([, ref]) => ref,
 		);
-		expect(sent, "the listing, then the fetch, each sent main alone").toEqual([
-			"refs/heads/main",
-			"refs/heads/main",
-		]);
+		expect(
+			sent,
+			"the listing and the fetch each sent main alone, and the trunk's ask HEAD alone",
+		).toEqual(["refs/heads/main", "HEAD", "refs/heads/main"]);
 	});
 
 	it("takes origin's trunk first, though it sorts last, when origin drops another branch after listing it", async () => {
@@ -263,6 +263,7 @@ describe("holding a tree's origin branches to origin", () => {
 		expect(await refsIn(path)).toBe(
 			[
 				`refs/carry/twin/alpha ${was.alpha}`,
+				`refs/remotes/origin/HEAD ${now.trunk}`,
 				`refs/remotes/origin/trunk ${now.trunk}`,
 			].join("\n"),
 		);
@@ -400,6 +401,7 @@ describe("holding a tree's origin branches to origin", () => {
 			[
 				`refs/carry/twin/alpha ${was.alpha}`,
 				`refs/carry/twin/beta ${was.beta}`,
+				`refs/remotes/origin/HEAD ${now.trunk}`,
 				`refs/remotes/origin/trunk ${now.trunk}`,
 			].join("\n"),
 		);
@@ -440,6 +442,7 @@ describe("holding a tree's origin branches to origin", () => {
 				`refs/carry/twin/alpha ${was.alpha}`,
 				`refs/carry/twin/beta ${was.beta}`,
 				`refs/carry/twin/gamma ${was.gamma}`,
+				`refs/remotes/origin/HEAD ${now.trunk}`,
 				`refs/remotes/origin/trunk ${now.trunk}`,
 			].join("\n"),
 		);

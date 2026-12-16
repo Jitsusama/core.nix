@@ -715,6 +715,7 @@ fn branches(shared: &Shared, path: &str) -> Option<Vec<Value>> {
                 "at_s": branch.at_s,
                 "here": branch.here,
                 "elsewhere": branch.elsewhere,
+                "tree": branch.tree,
                 "path": path,
             })
         })

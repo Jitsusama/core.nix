@@ -8,7 +8,10 @@
   full, is shut and its writer ended, as is one whose ask runs past the longest a line may
   hold; each hang-up is said once on standard error, naming
   the connection, its process and how it was being told, while one whose writer ended goes
-  unsaid, and lines past what waits to be written are counted rather than waited on; the
+  unsaid, and lines past what waits to be written are counted rather than waited on; a
+  caller the system refuses a thread for, to serve it, to write to it or to answer its slow
+  ask, is hung up on and the next caller is answered, such hang-ups said once a minute and
+  then how many went unsaid; the
   daemon answers its own asks; and a watch followed tells its holder, where that asked, each
   time it goes away, ended or refused its opening, and ahead of its first answer after, and
   says both to the journal, each of its words once while it stays away and four at most, and

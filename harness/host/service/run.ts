@@ -48,6 +48,7 @@ import {
 	childRosterSeed,
 	oneConversation,
 } from "./child.ts";
+import { withoutLaunchersLine } from "./gateway-key.ts";
 import { keepSwept } from "./heap-snapshot.ts";
 import { type HoldWatchOptions, watchHolds } from "./hold-watch.ts";
 import type { ResumeEnd, Resuming } from "./resume-held.ts";
@@ -693,9 +694,9 @@ function askWhileUnderWay(options: {
 	return () => clearInterval(again);
 }
 
-/** Write a line about the start to standard error, which the journal keeps. */
-function sayToJournal(line: string): void {
-	process.stderr.write(`pi-host: ${line}\n`);
+/** Write the host's words to standard error, which the journal keeps: its one cut. */
+function sayToJournal(words: string): void {
+	process.stderr.write(`pi-host: ${withoutLaunchersLine(words)}\n`);
 }
 
 /**
@@ -786,7 +787,7 @@ function followStatus(options: {
  * where it was reported and read in the journal like a failure.
  */
 export function reportToJournal(error: unknown): void {
-	process.stderr.write(`pi-host: ${said(error)}\n`);
+	sayToJournal(said(error));
 }
 
 // An error's stack, then its cause's, which holds where a contained throw came from.

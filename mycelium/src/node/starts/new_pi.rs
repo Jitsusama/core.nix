@@ -1,6 +1,17 @@
-//! Whether a start's command opens a new session of pi named bare.
+//! Whether a start's command opens a new session of pi named bare,
+//! and whether a program is named pi at all.
+
+use std::path::Path;
 
 use super::PI;
+
+/// Whether `program` is named pi, by any path.
+pub(super) fn named_pi(program: &str) -> bool {
+    Path::new(program)
+        .file_name()
+        .and_then(|name| name.to_str())
+        == Some(PI)
+}
 
 /// Whether `command` opens a new session of pi named bare, as a
 /// harness's held spawn or a sprout starts one: after at most `env` and

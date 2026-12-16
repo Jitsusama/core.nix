@@ -94,13 +94,18 @@ impl Health {
 
 /// Reads a machine's health as a link carried it, cleaned as this
 /// machine's own is: a word this build doesn't know reads `unread`, and
-/// the parts it wouldn't keep are dropped.
+/// the parts it wouldn't keep are dropped. A health that isn't one at
+/// all, a map with its word, is none said, and costs the record it
+/// is of nothing else.
 ///
 /// # Errors
 ///
-/// Fails only where the health isn't one at all.
+/// Fails only where the reader that hands the word does, as on text
+/// that is no JSON.
 pub fn cleaned<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Health>, D::Error> {
-    Ok(Option::<Health>::deserialize(said)?.map(Health::cleaned))
+    let said = crate::heard::misread::word("health", said)?;
+    let health = crate::heard::misread::mapped::<Health>("health", said);
+    Ok(health.map(Health::cleaned))
 }
 
 /// The word `said` is, as this reads it.

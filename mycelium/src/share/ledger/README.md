@@ -8,6 +8,11 @@ What `../ledger.rs` keeps in files of their own:
   files taken away once the ledger is gone.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
+- `since.rs`: what moved of a ledger since it was last written
+  whole, kept as lines in a file beside it: what a keep writes,
+  how a read takes the whole and its lines, and where the ledger
+  is written whole again. `since/` holds what is said and kept of
+  lines a read passes over.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
 - `workers.rs`: what a worker given a quest says it holds of this

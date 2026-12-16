@@ -1431,6 +1431,10 @@ in
             "-${letGo "--user" "jobs.slice" "CPUQuota="}"
             "-${letGo "--system" "build.slice" "CPUQuota="}"
             "-${letGo "--user" "agents.slice" "CPUQuota="}"
+            # The hold it lays on agents' work while the machine runs on
+            # its battery (jobs-sorter/src/battery.rs), let go the same
+            # way and for the same reason.
+            "-${letGo "--user" "jobs-work.slice" "CPUQuota="}"
           ]
           ++ map fallTo falls
           ++ [ "-${letGo "--user" "jobs.slice" "MemoryHigh=${unitPercent jobsHigh}"}" ];

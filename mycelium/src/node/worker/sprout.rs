@@ -27,8 +27,10 @@ mod asked;
 mod below;
 mod beside;
 mod early;
+mod emptied;
 mod ends_with;
 mod lanes;
+mod maker;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,7 +77,8 @@ use within::{asks_none, folder_within};
 /// kept as no sprout of the hold here, since that room's sweep knows
 /// nothing of this one's holds, and answered once a session of it is
 /// present there, or refused naming it, ended by nothing
-/// ([`beside::present`]).
+/// ([`beside::present`]). One that names the machine that made this
+/// one is asked of it so too, strict and with no repository ([`maker`]).
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -89,11 +92,18 @@ pub(super) async fn sprout<S: Store>(
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
-    let begins = begins(shared, &hold, asked)?;
+    let begins = match maker::begins(shared, &hold, asked)? {
+        Some(on_its_maker) => on_its_maker,
+        None => begins(shared, &hold, asked)?,
+    };
+    let (begins, sent_on) = emptied::sent_on(shared, &hold, asked, begins)?;
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
-    let fence = fenced_as(shared, &hold, there)?;
+    let fence = match maker::fenced(shared, &begins) {
+        Some(strict) => strict,
+        None => fenced_as(shared, &hold, there)?,
+    };
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
-    let (on, folder, zone) = named(shared, &hold, &session.address, begins);
+    let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
     let mut first = first_words(&session.address, from, quest, words);
     if own {
@@ -164,6 +174,21 @@ pub(super) async fn sprout<S: Store>(
     }
 }
 
+/// Answers the sprout `asked` on the connection it was asked on:
+/// the lane [`sprout`] started, or why none was.
+pub(super) async fn tell<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: &Sprouting,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let reply = sprout(shared, client, asked)
+        .await
+        .map(|started| super::Said::Sprouted(started.into()));
+    // An asker that hung up hears nothing.
+    let _ = super::super::write(&mut writing, &reply).await;
+}
+
 /// Says in the log what came of the sprout the session at `address`
 /// asked from `hold`: the hold it began as and its machine, or that
 /// it began nowhere and why; and with either, the taints of `keys` it
@@ -219,12 +244,14 @@ pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// here, from home, as the person's own sprout names it: its start
 /// makes that folder, or begins in its sessions' home where another
 /// account runs them. One asked for on a machine beside this one is
-/// named so too, and no zone, so that machine cuts no tree for it.
+/// named so too, and no zone, so that machine cuts no tree for it;
+/// where it was `sent_on` there from this machine being emptied
+/// ([`emptied::sent_on`]), the line says that too.
 fn named<S: Store>(
     shared: &Shared<S>,
-    hold: &str,
-    address: &str,
+    (hold, address): (&str, &str),
     begins: Begins,
+    sent_on: bool,
 ) -> (String, Option<PathBuf>, Option<PathBuf>) {
     match begins {
         Begins::Here(folder) => {
@@ -244,7 +271,12 @@ fn named<S: Store>(
             (machine, None, Some(zone))
         }
         Begins::OwnBeside(machine) => {
-            said!("{address} in {hold} sprouts a lane on {machine}, with no repository");
+            let since = if sent_on {
+                format!(", since {} is being emptied", shared.machine)
+            } else {
+                String::new()
+            };
+            said!("{address} in {hold} sprouts a lane on {machine}, with no repository{since}");
             let named = crate::sprout::own_folder(&crate::sprout::sprout_id());
             (machine, Some(named), None)
         }

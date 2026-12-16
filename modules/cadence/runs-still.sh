@@ -10,9 +10,11 @@
 # pinned with them: by the end of what a stop is said by, and by those
 # two alone. So are the two keys cadence reads when a stop was last
 # said by, `stopped` and in it `said`, on mycelium's side: renamed
-# there, every stop would read as saying no time and stand over every
-# link that carried its machine after, or no row would read as off at
-# all, with nothing saying so. A key is what serde prints of a field,
+# there, every stop would read as saying no time, one whose own row
+# crowds standing over every link that carried its machine after and
+# any other lying under each such link whose time reads, or no row
+# would read as off at all, with nothing saying so. A key is what
+# serde prints of a field,
 # so each is held as two lines one after the other, the field and the
 # attribute over it, where a `rename` would go: held by the field's
 # line alone, a rename on the wire passed (round 000461, F7). A

@@ -11,7 +11,8 @@
 //! refusal no flag asks past ends saying so and what is taken
 //! meanwhile, as one that may wait does on each road, though not
 //! after a start is told to say it may cost; a condition the work
-//! would fail under ends on what is taken meanwhile alone; a
+//! would fail under, and a machine being emptied, end on what is
+//! taken meanwhile alone; a
 //! taint whose key isn't one plain word, and what a machine says a
 //! session there would lack, end on who mends it; and a
 //! taint a machine declares under a key that opens as a lack's
@@ -452,6 +453,28 @@ async fn a_disk_critically_full_ends_on_what_is_taken_meanwhile_and_no_flag() {
         "a start osprey refuses for its disk is told a flag that would land it where no \
          write is taken, or other machines' reasons, or ends on something other than what \
          is taken meanwhile"
+    );
+}
+
+// A toleration lifts the taint of a machine being emptied, and a
+// session told the flag follows it: it would begin on the machine
+// its realm is moving every session off.
+#[tokio::test]
+async fn a_machine_being_emptied_ends_on_what_is_taken_meanwhile_and_no_flag() {
+    let emptied = refusing(
+        saying_two_of_eight("osprey"),
+        placement::CORDONED,
+        "it is being emptied",
+    );
+    assert_eq!(
+        osprey_weighed_ahead(emptied).await.as_deref(),
+        Some(
+            "nowhere: osprey refuses: it is being emptied; work that names no machine goes \
+             wherever one takes it"
+        ),
+        "a start osprey refuses while it is emptied is told a flag that would begin it \
+         there, or other machines' reasons, or ends on something other than what is taken \
+         meanwhile"
     );
 }
 

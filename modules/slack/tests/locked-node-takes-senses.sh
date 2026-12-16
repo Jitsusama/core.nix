@@ -3,7 +3,10 @@
 # second, hands it the sound lines of the file named third, which it must
 # take, and each unsound line of the file named fourth alone, which it must
 # refuse and take a sound one after: the check
-# slack-says-its-senses-as-the-locked-node-takes-them, in checks.nix. It
+# slack-says-its-senses-as-the-locked-node-takes-them, in checks.nix. The
+# source the lines are of is slack, and what a failure calls it Slack,
+# unless named fifth and sixth, as the calendar's check names them
+# (../../google/checks.nix). It
 # works in the folder it's run in, with bwrap and timeout on its path, and
 # ends the node it started however it ends itself.
 #
@@ -12,7 +15,7 @@
 # build's sandbox to let a user namespace be made.
 set -euo pipefail
 
-mycelium=$1 table=$2 sound=$3 unsound=$4
+mycelium=$1 table=$2 sound=$3 unsound=$4 source=${5:-slack} named=${6:-Slack}
 
 # Says what was wrong, $1, and what the files named after it hold.
 fail() {
@@ -63,22 +66,22 @@ node=$!
 # took, one the node took and never answered among them.
 deadline=$((SECONDS + 60))
 while :; do
-  say /dev/null wants slack
+  say /dev/null wants "$source"
   if [ "$ended" = 0 ] || ! kill -0 "$node" 2>/dev/null || [ "$SECONDS" -ge "$deadline" ]; then
     break
   fi
   sleep 0.5
 done
-[ "$ended" = 0 ] || fail "the locked node, started on the table a machine sensing Slack \
-gives it, didn't say what cells want of Slack (ended $ended):" said told journal
+[ "$ended" = 0 ] || fail "the locked node, started on the table a machine sensing $named \
+gives it, didn't say what cells want of $named (ended $ended):" said told journal
 
-say "$sound" found slack
+say "$sound" found "$source"
 [ "$ended" = 0 ] || fail "the locked node didn't take every line as the reader hands one and of \
 the shapes and fields senses.json says, plain and at the longest (ended $ended):" said told "$sound"
 
 while IFS= read -r line; do
   printf '%s\n' "$line" >one
-  say one found slack
+  say one found "$source"
   case $ended in
   0 | 124 | 137)
     fail "the locked node didn't refuse a line no reader may hand on (ended $ended):" \
@@ -88,7 +91,7 @@ while IFS= read -r line; do
   *) ;;
   esac
   # A node that had stopped answering would fail the line as well.
-  say "$sound" found slack
+  say "$sound" found "$source"
   [ "$ended" = 0 ] || fail "the locked node took no sound line after refusing one \
 (ended $ended):" one said told journal
 done <"$unsound"

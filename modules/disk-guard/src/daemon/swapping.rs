@@ -10,7 +10,7 @@
 //! account's alone: by each that writes a status, which is what names
 //! the disks it watches, so a guard run with none keeps no day.
 
-use super::status::Beaten;
+use super::status::{Beaten, By};
 use super::{Guard, wall_now};
 use crate::config::Scope;
 use std::path::{Path, PathBuf};
@@ -18,8 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 /// Each place the status `beaten` holds: none until this guard has a
 /// status of its own, which names the disks it watches.
-fn watched(beaten: &Mutex<Beaten>) -> Vec<PathBuf> {
-    let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+fn watched(beaten: &Beaten) -> Vec<PathBuf> {
     let Some(status) = beaten.status.as_ref() else {
         return Vec::new();
     };
@@ -29,8 +28,7 @@ fn watched(beaten: &Mutex<Beaten>) -> Vec<PathBuf> {
 
 /// What the status `beaten` holds of each disk, its wear among it:
 /// nothing until this guard has a status of its own.
-fn disks(beaten: &Mutex<Beaten>) -> Vec<crate::disks::DiskStatus> {
-    let beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+fn disks(beaten: &Beaten) -> Vec<crate::disks::DiskStatus> {
     let status = beaten.status.as_ref();
     status.map_or_else(Vec::new, |status| status.disks.clone())
 }
@@ -68,8 +66,9 @@ impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let (beaten, read) = (Arc::clone(&self.beaten), Read::default());
+        let state = self.state().to_owned();
         let measure = reading(Arc::clone(&self.measure), Arc::clone(&read));
-        let mut beat = self.beating_by(measure, false);
+        let mut beat = self.beating_by(measure, By::Heartbeat);
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;
@@ -85,6 +84,10 @@ impl Guard {
             crate::written::Keeper::new(self.state().to_owned(), self.processes.clone(), block)
         });
         Box::new(move || {
+            // What a beat that unwound read is no reading of this
+            // one's: left, the place's older reading was found
+            // first and kept as this beat's day.
+            (read.lock().unwrap_or_else(PoisonError::into_inner)).clear();
             beat();
             // A place is asked which disk it is on with the status let
             // go, about the beat's own measure of it. One that won't
@@ -95,16 +98,28 @@ impl Guard {
             // number: its reading is kept as that disk's, beside the
             // days of its own.
             let read = std::mem::take(&mut *read.lock().unwrap_or_else(PoisonError::into_inner));
-            let places = watched(&beaten).into_iter().map(|path| {
-                let day = read.iter().find(|(place, _)| *place == path);
-                let day = day.and_then(|(_, day)| *day);
+            // The step out, nothing is kept either; and what is
+            // kept is held as out on the guard's state until the
+            // last keeper has written. What the keepers are told
+            // of the status is read as that begins, in its hold.
+            let wears = written.is_some();
+            let says = |beaten: &Beaten| (watched(beaten), wears.then(|| disks(beaten)));
+            let Some((_kept, (places, said))) = Beaten::keeps(&beaten, &state, says) else {
+                return;
+            };
+            let day = |path: &PathBuf| {
+                let day = read.iter().find(|(place, _)| place == path);
+                day.and_then(|(_, day)| *day)
+            };
+            let dated = |path: PathBuf| {
+                let day = day(&path);
                 (path, day)
-            });
-            // Read once the status is had, which a write can hold.
+            };
+            let places: Vec<_> = places.into_iter().map(dated).collect();
             let now = wall_now();
             least.beat(now, places);
-            if let Some(written) = written.as_mut() {
-                written.beat(now, &disks(&beaten));
+            if let (Some(written), Some(said)) = (written.as_mut(), said) {
+                written.beat(now, &said);
             }
             if let Some(swap) = swap.as_mut() {
                 swap.beat(now);

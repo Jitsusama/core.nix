@@ -38,6 +38,7 @@ let
     receptorLogin
     receptorOwners
     receptorTeams
+    receptorSaysAsked
     ;
   realm = config.jitsusama.mycelium.realm or null;
   # What the refresh's unit gives it to say the receptor with, set in the
@@ -60,6 +61,7 @@ let
       "REPOS_RECEPTOR_OWNERS=${lib.concatStringsSep ";" (lib.mapAttrsToList owned receptorOwners)}"
     ]
     ++ lib.optional (receptorTeams != [ ]) "REPOS_RECEPTOR_TEAMS=${teams}"
+    ++ lib.optional receptorSaysAsked "REPOS_RECEPTOR_SAYS_ASKED=1"
   );
   # The command's settings, as defaults a caller may still set for one
   # run. gh is named only where a machine lists repositories for it, so
@@ -147,10 +149,27 @@ in
       The GitHub teams, each as its organisation's login and its slug,
       whose asked reviews the GitHub receptor counts and names to
       mycelium as it does the declared login's, as GitHub matches them,
-      case aside. A change asking one of them is fed to a desk as one
-      asking the login. None by default, and the receptor then counts
-      only reviews asked of the login. Where GitHub won't name a team to
+      case aside. With `receptorSaysAsked` on, a change asking one of
+      them and not the login is said to be asked through it, and
+      mycelium feeds it to a cell whose quest claims it but to no desk;
+      with it off, a desk is fed it as one asking the login. None by
+      default, and the receptor then counts only reviews asked of the
+      login. Where GitHub won't name a team to
       the App's token, its asks go uncounted, as with none declared.
+    '';
+  };
+
+  options.jitsusama.repos.receptorSaysAsked = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Whether the GitHub receptor tells mycelium how each change it names
+      asks the review: of the declared login directly, or through one of
+      the declared teams. The cell fed the change is then told which.
+      Off by default: a mycelium node from before it took the word reads
+      the receptor's changes as unsound, and an older mycelium refuses
+      the word whole, so turn it on only where the realm's node runs a
+      build that takes it, started since the switch that brought it.
     '';
   };
 

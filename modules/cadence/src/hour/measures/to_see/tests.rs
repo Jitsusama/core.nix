@@ -59,6 +59,17 @@ pub(crate) fn unsaid(minutes: i64, by: &str, change: &str) -> Landing {
     }
 }
 
+/// What a machine whose mirror and looks don't read knows of landings:
+/// nothing, so each is a piece of its own and none is seen.
+pub(crate) fn unknown(_: &[Landing]) -> Known {
+    Known::default()
+}
+
+/// His rule's line of `landed` an hour after ten, on such a machine.
+pub(crate) fn ruled(landed: &[Landing], owner: &str) -> Measure {
+    in_a_row(landed, &Known::default(), (TEN + HOUR) / 1000, owner)
+}
+
 /// Every landing of `notes`, whenever it landed.
 pub(crate) fn all<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> Vec<Landing> {
     landings(notes, i64::MIN)
@@ -468,7 +479,7 @@ fn a_merge_whose_note_doesnt_say_what_it_gave_him_is_unsaid_until_who_landed_it_
 #[test]
 fn what_the_landings_rows_say_they_count_claims_no_rule_of_his() {
     let on_named = named::in_a_row(&[], "OWNER", &Named::default());
-    for row in [in_a_row(&[], "OWNER"), didnt_say(&[], "OWNER"), on_named] {
+    for row in [ruled(&[], "OWNER"), didnt_say(&[], "OWNER"), on_named] {
         let passed_on = format!("The card counts {}, and today that is 90.", row.says);
         assert_eq!(
             super::super::ruled::unbacked(&passed_on),
@@ -585,7 +596,9 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
          last that gave him something, or the longest didn't come first; or a landing \
          that didn't say what it gave him was counted in a run, ended one or made one"
     );
-    let m = in_a_row(&landed, "OWNER");
+    // An hour after ten, with nothing known of the merges: each landing
+    // is a piece of its own, said with how long ago it landed.
+    let m = ruled(&landed, "OWNER");
     assert_eq!(
         (
             m.key.as_str(),
@@ -603,7 +616,11 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
             Some(2.0),
             true,
             "OWNER",
-            vec!["3 in a row by WRITER1: core.nix#7, harness#5, core.nix#3".to_owned()],
+            vec![
+                "3 pieces in a row by WRITER1: 1 landing 53 min ago (core.nix#7); 1 landing \
+                 55 min ago (harness#5); 1 landing 57 min ago (core.nix#3)"
+                    .to_owned()
+            ],
         ),
         "a third in a row wasn't past his rule, with its run named and no shorter one"
     );
@@ -615,7 +632,7 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
         ],
         "a session whose newest landing to say gave him something had a run"
     );
-    let within = in_a_row(&landed[..8], "OWNER");
+    let within = ruled(&landed[..8], "OWNER");
     assert_eq!(
         (within.now, within.past().is_some(), within.behind),
         (2.0, false, Vec::new()),
@@ -677,7 +694,7 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
          one landed before the day was read as landed within it, or one that didn't \
          say what it gave him wasn't kept as unsaid"
     );
-    let [m, passed, on_named] = measured(&there, now, "OWNER", &Named::default());
+    let [m, passed, on_named] = measured(&there, now, "OWNER", &Named::default(), &unknown);
     assert_eq!(
         (on_named.key.as_str(), on_named.now, on_named.target),
         (named::KEY, 0.0, None),
@@ -689,7 +706,7 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
     fs::write(&file, r#"{"WRITER1": "a page of rooms"}"#)
         .expect("the file of named work couldn't be written");
     let named = Named::read(&file.to_string_lossy()).expect("the file of named work reads");
-    let [ruled, unsaid_named, on_named] = measured(&there, now, "OWNER", &named);
+    let [ruled, unsaid_named, on_named] = measured(&there, now, "OWNER", &named, &unknown);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.target),
         (0.0, Some(2.0), 1.0, None),
@@ -727,7 +744,7 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
         read(&gone, now).is_err(),
         "a mesh whose messages can't be listed read as a day with no landings"
     );
-    let [rule, passed, on_named] = measured(&gone, now, "OWNER", &named);
+    let [rule, passed, on_named] = measured(&gone, now, "OWNER", &named, &unknown);
     for unread in [&rule, &passed, &on_named] {
         assert!(
             unread.target.is_none()

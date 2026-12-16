@@ -28,6 +28,7 @@ mod tested;
 
 pub use held::{BLIND, HELD, held};
 use running::LASTING;
+pub(super) use running::PACKAGES;
 pub use running::{UNRUN, UNSEEN, hosts_resumed, hosts_started};
 pub use symbiosis::{Findings, KEY as FINDINGS, findings, held_for_good, held_unseen};
 pub use tested::{UNTESTED, untested};
@@ -110,7 +111,7 @@ fn named_in(text: &str, repos: &Checkouts) -> Vec<(Named, i64)> {
 /// The pull requests a main's merge subjects say they merged: GitHub's
 /// "Merge pull request #N from", or a squashed merge's trailing "(#N)". A
 /// revert's subject ends with its own number, not the one it undoes.
-fn merged_numbers(subjects: &str) -> BTreeSet<u64> {
+pub(in crate::hour::measures) fn merged_numbers(subjects: &str) -> BTreeSet<u64> {
     subjects
         .lines()
         .filter_map(|subject| {

@@ -43,7 +43,7 @@ mod lives;
 mod named;
 mod new_pi;
 
-pub use lives::Began;
+pub use lives::{Began, Ended, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
@@ -417,6 +417,10 @@ pub struct Kept {
     /// nothing. Written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub session: Vec<String>,
+    /// How the hold it began ended, where that hold ended and no
+    /// session had named it ([`Ended`]). Written only where it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Ended>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -465,9 +469,9 @@ impl Kept {
     /// asker, and new work worded as an arrival names nobody. The
     /// marks are read before the relay's word, so a relayed arrival
     /// that keeps an asker names nobody too. The line of its maker's
-    /// relay, the one relayed line that keeps an asker, is made with
+    /// relay, the one relayed line read for an asker, is made with
     /// no mark but [`Kept::arrives`]; an agent's relayed line may
-    /// say the others and keeps no asker. It is the line's word and
+    /// say the others and is read for no asker. It is the line's word and
     /// not the hold's: what a hold's own process named for it to
     /// start next has no line, and is read as the first start's.
     fn asked_by(&self) -> Option<crate::wire::Maker> {
@@ -475,7 +479,7 @@ impl Kept {
             return None;
         }
         match self.relayed_from {
-            Some(_) => self.asked.as_ref().map(|asked| asked.by.clone()),
+            Some(_) => self.asked_to_tell().map(|asked| asked.by.clone()),
             None => found_asking(self.by, self.started_by.as_deref()),
         }
     }
@@ -596,15 +600,7 @@ pub fn persons_pi(program: &str) -> bool {
     let persons = program == PI
         || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
             && !program.contains("/../"));
-    named_pi(program) && persons
-}
-
-/// Whether `program` is named pi, by any path.
-fn named_pi(program: &str) -> bool {
-    Path::new(program)
-        .file_name()
-        .and_then(|name| name.to_str())
-        == Some(PI)
+    new_pi::named_pi(program) && persons
 }
 
 /// The session `command` reopens and does nothing more: the person's pi,
@@ -823,7 +819,7 @@ impl Starts {
                 if let Ok(start) = serde_json::from_slice::<Kept>(&line) {
                     book.hold(start);
                 } else if let Ok(named) = serde_json::from_slice(&line) {
-                    book.named_back(named);
+                    book.said_back(named);
                 }
             }
         }
@@ -1205,6 +1201,7 @@ impl Starts {
     /// many past its bound, writes it again whole from what `book`
     /// holds.
     fn keep_line(&self, book: &mut Book, start: Kept) {
+        let start = book.ended_early(start);
         let written = serde_json::to_string(&start)
             .map_err(std::io::Error::other)
             .and_then(|line| {
@@ -1898,6 +1895,7 @@ mod tests {
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
             session: Vec::new(),
+            ended: None,
         }
     }
 

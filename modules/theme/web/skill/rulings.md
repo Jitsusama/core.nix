@@ -65,6 +65,18 @@ rule below exists.
 
 ## A Page to Read
 
+- **It says what it's for, to someone who wasn't there, before anything
+  else.** Of a proposal with a world, drawings and every probe passed:
+  "i have tried reading that site and it is written and presented so
+  poorly, I have no clue what it is trying to say", and of this skill,
+  "stuff like this keeps happening, we need our web design skills to
+  encapsulate effective communication in writing, hierarchy, flow and so
+  forth so we stop wasting time with sites that are shit at communicating
+  to users" (2026-12-15, about 16:27 UTC). So a page's message is written
+  before its design, its first screen is that message, its headings alone
+  tell the story (`writing.md`, What a Page Must Do), and strangers read
+  it before he does: a page that fails the cold read isn't shown
+  (`cold-read.md`).
 - **Its situation decides its form.** Three pages were sent back on the
   evening of 13 December 2026 for being the wrong kind of thing, each
   well made: "it feels like a call to arms rather than an actual plan";
@@ -929,6 +941,9 @@ Each is a verdict on a real site; the rule it gave is above.
   (2026-12-14).
 - A document set as a page, word for word: "written circularly ... a lot
   of words that are better read by an agent not a person" (2026-12-14).
+- A proposal whose first screen held nine step names coined in the
+  session and no price, under a title only its writer could read: "I
+  have no clue what it is trying to say" (2026-12-15).
 - Three options along one axis where he wanted one idea thought through,
   and a mock drawn in old art: "only a light derivation" (2026-12-14).
 - The page after it, a film to start and a stage to work under 1,635

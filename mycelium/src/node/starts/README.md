@@ -9,14 +9,17 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   end it and what it sprouted from, and nothing else keeps those, so
   one the bound lets go is held beside it while a session names the
   hold and for a day after it was last started or named.
-- `lives/`: the sessions that name a hold, whether one session asked
-  the start that began another, and the tests of `lives.rs`.
+- `lives/`: the sessions that name a hold, how a hold no session
+  named ended, whether one session asked the start that began
+  another, and the tests of `lives.rs`.
 - `named.rs`: who started each session the book names and what the
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a
   cell the book doesn't name a hold's starter is told of who ends it;
   and the strictest fence the book says a hold or a session began in;
   and whether a start let go ahead is answered as having no starter;
-  and whether a start's line says it began new work.
+  and whether a start's line says it began new work; and what a
+  line keeps of who asked that a session is told.
 - `new_pi.rs`: whether a start's command opens a new session of pi
-  named bare, as a harness's held spawn or a sprout starts one.
+  named bare, as a harness's held spawn or a sprout starts one, and
+  whether a program is named pi at all.

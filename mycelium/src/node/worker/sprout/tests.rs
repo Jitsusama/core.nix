@@ -531,12 +531,14 @@ mod behind;
 mod below;
 pub(in crate::node::worker) mod beside;
 mod counted;
+mod emptied;
 mod ended;
 mod ends_with;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
 mod made_there;
+mod maker;
 pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
@@ -544,6 +546,7 @@ mod own_runtime;
 #[cfg(target_os = "linux")]
 mod refused;
 mod refused_early;
+mod relayed_asker;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]

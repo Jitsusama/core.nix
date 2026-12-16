@@ -168,7 +168,12 @@ describe("carrying a steered session's work", () => {
 				subject: "s-carry",
 				from: thisMachine(),
 				to: "skiff",
-				steps: [{ step: "session" }, { step: "tree" }, { step: "done" }],
+				steps: [
+					{ step: "session" },
+					{ step: "tree" },
+					{ step: "scratch" },
+					{ step: "done" },
+				],
 			},
 		]);
 	});

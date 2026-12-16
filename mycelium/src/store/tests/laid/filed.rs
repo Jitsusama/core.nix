@@ -55,14 +55,13 @@ fn filed_and_put(store: &impl Store) -> (Vec<bool>, String) {
     (answers, filed)
 }
 
-// KP0L6A (608e4a42), 8 December 2026: a line a link brings that is
-// older than any it could lawfully bring is kept where one six hours
-// old is moved, its day's folder, and never at the top, where every
-// reader lists and the watch tells of a file. G2E0EI (c43b4ad2): it
-// answers whether the line was held nowhere before by the looks a
-// put makes, so one filed and then put, or put and then filed, is
-// one line; and each store answers the same, the closed folder's
-// road among them.
+// A line filed is kept in its day's folder and never at the top. A
+// filing answers whether the line was held nowhere before by the
+// looks a put makes, so one filed and then put, or put and then
+// filed, is one line, and a session it says of itself is left out
+// as a put leaves it. Each store answers the same: the memory
+// store, folders of the account's alone, and a closed folder, which
+// keeps a copy of the line as well.
 #[test]
 fn each_store_files_a_message_in_its_day_and_answers_as_a_put_does() {
     let wanted = [true, false, false, true, false, true, true];
@@ -180,10 +179,10 @@ fn a_message_held_already_is_filed_no_second_time_and_one_held_nowhere_is() {
     );
 }
 
-// Council 000136 (F2, F20): what says a line was filed is a word only
-// a node writes, as where it was said or heard is, and the closed
-// folder took it from any account: a seat's line laid at the top
-// saying so was heard on its own machine and sent by no link.
+// What says a line was filed is a word only a node writes: in a
+// closed folder a line another account lays at the top saying so is
+// no message, and once read as none is not listed; the same line
+// without it, of a sender held here, is listed still.
 #[test]
 fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
     let (_dir, store, messages, _own) = worker_store();
@@ -201,17 +200,16 @@ fn a_file_another_account_laid_saying_it_was_filed_is_no_message() {
     );
 }
 
-// Council 000136 (F10, F21): a link files a line saying it was filed,
-// and the closed folder weighed those words, that one among them,
-// against a file standing there with no copy, which never says it:
-// the line was written a second time, into its day's folder. The
-// word is no part of what is weighed, so the words are kept as the
-// copy of the file that stands and nothing more is written.
+// A line filed in a closed folder, whose words a file standing
+// there with no copy says already, is not new, though the filing
+// says it was filed: that word is no part of what is weighed.
+// The words are kept as the copy of the file that stands, saying it
+// was filed as the filing said, and nothing is written into its
+// day's folder.
 //
-// Council 000137 (F1, F6, F12, F14): a file that stands with no
-// copy is one this store took from nobody, here one of a sender
-// held by no presence, so the line is told to nobody still. Its
-// copy says it was filed, as the link filed it.
+// The file that stands is another account's, of a sender no
+// presence holds here, so it is no message before the filing; with
+// its copy kept it reads as the line filed.
 #[test]
 fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_still() {
     let (_dir, store, messages, own) = worker_store();
@@ -240,11 +238,10 @@ fn a_file_with_no_copy_that_says_a_filed_lines_words_is_filed_once_and_filed_sti
     );
 }
 
-// Council 000137 (F5): the stores a link files into in its tests
-// keep a line as given, so nothing showed that the folders do. Pinned
-// as main does it, in a closed folder and in one of the account's
-// alone: a line filed anew reads back saying it was filed, by its
-// id and in its day's file, and is listed.
+// A pin of what the folders keep of a line filed anew that says it
+// was filed, in a closed folder and in one of the account's alone:
+// it reads back as it was given, by its id and in its day's file,
+// and is listed.
 #[test]
 fn a_line_filed_anew_reads_back_as_filed_and_is_listed() {
     let (_dir, closed, messages, _own) = worker_store();

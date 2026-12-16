@@ -19,9 +19,16 @@ onLinux {
   # specification says, the token first; the name is never taken from
   # another server; and the history, its pictures and its ids outlive a
   # restart. Each notice's rows are its card's, in three places worded
-  # each for its list, signed as the desktop knows the sender. A busy
-  # channel's notice is asked of its program's daemon, and one that
-  # wasn't a post, or wasn't answered for, is to Joel.
+  # each for its list, signed as the desktop knows the sender. A chat
+  # program's notice chimes only where it's to Joel, a direct message or
+  # a mention; a reply in a thread he follows is kept and counted the
+  # same with no sound. A busy channel's notice is asked of its program's
+  # daemon, and one that wasn't a post, or wasn't answered for, is such a
+  # reply; any other channel's that names no one is asked of too, where
+  # it holds a word to tell it by, and a post there is to him. A
+  # conversation's next notice stands for one for him it took the place
+  # of unread. The calendar's notice chimes as a meeting he's in with
+  # others starts, said anew or again in place.
   notices-holds-what-the-bus-says = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the notices daemon, its tests included.
   notices-passes-clippy = passesClippy "notices-passes-clippy" (pkgs.callPackage ./package.nix { });

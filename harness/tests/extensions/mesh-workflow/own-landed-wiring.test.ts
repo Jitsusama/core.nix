@@ -1,7 +1,8 @@
 /**
  * What starts an ask about a quest's own changes: the clock over the
  * person's looks, at each tick, and a landing of the session's own
- * heard on the bus, at once and out of turn.
+ * heard on the bus, at once and out of turn. The same clock is what
+ * says a change found merged that nobody said landed.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,7 +15,11 @@ import type { Handing } from "../../../extensions/mesh-workflow/peer/handing.ts"
 import { LOOKS_CHECK_MS } from "../../../extensions/mesh-workflow/peer/looks.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { keepLooksClock } from "../../../extensions/mesh-workflow/peer/start-looks.ts";
-import { sayLanded } from "../../../lib/internal/session/landings.ts";
+import {
+	type Landing,
+	onLanded,
+	sayLanded,
+} from "../../../lib/internal/session/landings.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	keepProposed,
@@ -84,7 +89,7 @@ function mesh(state: "OPEN" | "MERGED") {
 				};
 			},
 		},
-		paths: { looks, sessions, quests: join(dir, "quests") },
+		paths: { looks, sessions, quests: join(dir, "quests"), mesh: dir },
 		peer,
 		transport: { send: () => undefined },
 		seen: new Set<string>(),
@@ -112,6 +117,33 @@ describe("the clock over the person's looks", () => {
 
 		await vi.waitFor(() => expect(kept()).toBe("open"));
 		expect(asked.length).toBe(1);
+	});
+});
+
+describe("a change of the quest's found merged that nobody said landed", () => {
+	it("is said landed, untold, at the tick after the one that found it", async () => {
+		vi.useFakeTimers();
+		// A quarter of an hour past the merge GitHub answers with.
+		vi.setSystemTime(Date.parse("2026-12-08T11:45:00Z"));
+		const { m } = mesh("MERGED");
+		const landed: Landing[] = [];
+		onLanded(m.pi.events, (one) => landed.push(one));
+
+		keepLooksClock(m, peer);
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		await vi.waitFor(() => expect(kept()).toBe("merged"));
+
+		expect(landed, "not at the tick that found it").toEqual([]);
+
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		clearInterval(m.looksClock);
+		vi.useRealTimers();
+
+		await vi.waitFor(() =>
+			expect(landed).toMatchObject([
+				{ ref: "widgets#1", url: PULL, onto: "main", untold: true },
+			]),
+		);
 	});
 });
 

@@ -204,10 +204,11 @@ Scope {
     // What a scene is drawn with besides its level and last play: the play
     // `asked` for, whether it strolls while he types, by its settings, and
     // how long each play that rests rests yet, the puppy's visit for as
-    // long as the puppy is on duty beside the cat.
+    // long as the puppy is beside the cat with the mail, which is while
+    // any letter lies.
     function drawsWith(asked: string): var {
         return { asked, strolls: settings.strolls ?? true,
-            restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.waited) };
+            restsIn: Plays.restsLeft(restsUntil, Date.now(), MarginSays.letters > 0) };
     }
 
     // Each level a fresh rest, so a key ends whatever scene was under way

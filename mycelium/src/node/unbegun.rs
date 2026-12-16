@@ -33,7 +33,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{FailedHere, Shared, held_on};
-use crate::carry::{kept, ordered, settle, through};
+use crate::carry::{HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
@@ -162,7 +162,50 @@ impl Asking {
     }
 }
 
+/// How a no ends that says a hold whose holder is parked is the
+/// arrival's or names its session ([`Shared::began_none`]); of one
+/// whose holder runs it ends as a carry waiting to see its start run
+/// reads it ([`HOLD_RUNS`]).
+const HOLD_PARKED: &str = "parked, is its arrival's or names it";
+
 impl<S: Store> Shared<S> {
+    /// What `to`'s node says no with, asked through this node's link
+    /// with it whether the arrival of `session`, started there in the
+    /// hold `held`, began no session ([`crate::wire::Request::Unbegun`]):
+    /// for a carry this node carries on, whose wait to see that start
+    /// run ran out. Nothing where it said yes, or no link stands, or
+    /// no answer came in time.
+    pub(super) async fn arrival_said(&self, to: &str, session: &str, held: &str) -> Option<String> {
+        match self.asks.unbegun(to, session, Some(held)).await {
+            Ok(Err(no)) => Some(no),
+            Ok(Ok(_)) | Err(_) => None,
+        }
+    }
+
+    /// Asks `to`'s node, through this node's link with it, to end the
+    /// hold `held` there, in which the arrival of the session going by
+    /// `address` runs: for a carry this node carries on, whose wait ran
+    /// out on an arrival with no done file there to begin from. It is
+    /// asked as the start's own cell asks an end of it, so `to` ends
+    /// the hold only where its book keeps it as a start this machine
+    /// relayed ([`Self::ask_end`]). Why it wasn't ended is said as a
+    /// session is told it: who spoke, that machine or the link to it.
+    pub(super) async fn end_arrival(
+        &self,
+        to: &str,
+        address: &str,
+        held: &str,
+    ) -> Result<(), String> {
+        said!(
+            "asking {to} to end {}, the arrival of {address}, whose done file {to} never said \
+             it holds",
+            held.escape_debug()
+        );
+        let by = hold::end::Asker::Starter(address.to_owned());
+        let ended = self.ask_end(to, held, by).await;
+        ended.map(drop).map_err(|why| why.to_a_session(to, held))
+    }
+
     /// Answers whether the arrival `asked` names began no session on
     /// this machine: [`Response::Noted`] where none did
     /// ([`Self::began_none`]), and otherwise why that can't be said.
@@ -287,7 +330,8 @@ impl<S: Store> Shared<S> {
     /// - the node's record holds it neither running nor parked to
     ///   wake, nor does a presence here, nor has a pi host here
     ///   woken it ([`Self::stands_here_as`]);
-    /// - no start of it waits its turn here;
+    /// - no start of it waits its turn here, as the turns stand once
+    ///   looked at ([`Self::waits_its_turn`]);
     /// - and none was ever present here: no presence of it stands
     ///   among this machine's, the record of sessions holds none,
     ///   and the record of sessions that ended for good or left
@@ -304,18 +348,15 @@ impl<S: Store> Shared<S> {
                 .is_some_and(|arrives| arrives.session == session);
             let names = arrives || hold::turn::resumes(&one.command, session);
             if names || held == Some(one.id.as_str()) {
-                let how = if one.parked { "parked" } else { "running" };
-                let why = format!(
-                    "the hold {} here, {how}, is its arrival's or names it",
-                    one.id.escape_debug()
-                );
+                let how = if one.parked { HOLD_PARKED } else { HOLD_RUNS };
+                let why = format!("the hold {} here, {how}", one.id.escape_debug());
                 return Err(("a hold", why));
             }
         }
         if let Some(how) = self.stands_here_as(session) {
             return Err(("it stands", format!("it stands here, {how}")));
         }
-        if self.lock().turns.holds(session) {
+        if self.waits_its_turn(session) {
             return Err(("a turn", "a start of it waits its turn here".to_owned()));
         }
         let present = (self.store.presences().iter())
@@ -330,6 +371,21 @@ impl<S: Store> Shared<S> {
             return Err(("was present", why.to_owned()));
         }
         Ok(())
+    }
+
+    /// Whether a start of `session` waits its turn here or runs it.
+    /// Turns end only as they are looked at, and once nothing waits
+    /// for one nothing else looks, so a turn its session is done with,
+    /// or whose minute is up, would say for good that a start of it
+    /// waits. They are passed only where one is held, since passing
+    /// them gives none a place that had none.
+    fn waits_its_turn(&self, session: &str) -> bool {
+        let mut inner = self.lock();
+        if inner.turns.holds(session) {
+            let all = inner.state.sessions();
+            inner.turns.pass(&all, tokio::time::Instant::now());
+        }
+        inner.turns.holds(session)
     }
 
     /// Keeps, beside the newest carry of `session` this node ordered

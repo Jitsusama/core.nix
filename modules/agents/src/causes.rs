@@ -53,7 +53,9 @@ pub fn cadence(
         return vec![fact(spoken, CADENCE, &silent)];
     };
     let own = |part: &str| crate::drawer::one_line(told.head[part].as_str().unwrap_or_default());
-    let read = told.head["unread"] != true && told.of_now(now_ms).is_some();
+    // Read only where it says so, as the check it explains reads it
+    // (signs.rs's `counted`): an older cadence's says neither.
+    let read = told.head["unread"] == false && told.of_now(now_ms).is_some();
     let phrase = Some(own("said")).filter(|phrase| read && !phrase.is_empty());
     let said = phrase.unwrap_or_else(|| Spoken::dotted(&[spoken.word(UNREAD), own("why")]));
     let mut facts = vec![fact(spoken, CADENCE, &said)];
@@ -162,6 +164,7 @@ mod tests {
         };
         let unread = json!({"unread": true, "why": "failed\u{202e} twice", "said": "no data"});
         let spent = json!({"unread": false, "out": 2, "said": "2 out of spec"});
+        let unsaid = json!({"out": 3, "said": "3 readings out of spec"});
         assert_eq!(
             [
                 cadence(
@@ -170,13 +173,14 @@ mod tests {
                     None,
                     NOW
                 ),
-                cadence(&spoken, Some(&told(short, lasting)), None, NOW),
+                cadence(&spoken, Some(&told(short, lasting)), None, NOW + 500),
                 cadence(
                     &spoken,
                     Some(&told(unread, Stands::Watched)),
-                    Some(now),
+                    Some(now - 90),
                     NOW
                 ),
+                cadence(&spoken, Some(&told(unsaid, Stands::Watched)), None, NOW),
                 cadence(
                     &spoken,
                     Some(&told(spent, Stands::Never)),
@@ -188,6 +192,7 @@ mod tests {
                 vec![json!({"name": "Cadence", "said": "4 of 5 read, none out"})],
                 vec![json!({"name": "Cadence", "said": "4 of 5 read, none out"})],
                 vec![json!({"name": "Cadence", "said": "not read yet \u{b7} failed twice"})],
+                vec![json!({"name": "Cadence", "said": "not read yet"})],
                 vec![
                     json!({"name": "Cadence", "said": "not read yet"}),
                     json!({"name": "Since", "as": "moment", "at": NOW / 1000 * 1000 - 90_000}),
@@ -195,7 +200,8 @@ mod tests {
             ],
             "a place cadence read whose reading stands, in its last second too, says \
              cadence's own phrase on one line and no time; one it says unread is not \
-             read yet whatever its phrase, its why held to a line; \
+             read yet whatever its phrase, its why held to a line, and so is one that \
+             says neither, as an older cadence's; \
              and a reading the follower told again with no span says the second it \
              last stood until, where one a watch vouches for says none"
         );

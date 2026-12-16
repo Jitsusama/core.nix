@@ -164,8 +164,8 @@ interface CarriedWait extends CarriedWork {
 	readonly still?: true;
 	/** The address of the cell that waits. */
 	readonly cell: string;
-	/** How each record it had read stood. */
-	readonly seen: Seen;
+	/** How each record it had read stood; none in work for another machine. */
+	readonly seen?: Seen;
 	/** The ids of the senses its conversation said itself. */
 	readonly own?: readonly string[];
 }
@@ -429,7 +429,10 @@ interface Armed {
 /**
  * What a move carries of `at`'s wait ending at `until`, or standing
  * where it is `still`, written then with an hour's end from the move
- * for a version that knows no such wait; nothing once it ended.
+ * for a version that knows no such wait; nothing once it ended. For
+ * another machine it carries nothing of what was read: a node counts
+ * its records by numbers of its own, and the first word of a want it
+ * newly took, how its unit stands, must end the wait where it lands.
  */
 function carryOf(
 	at: Waiting,
@@ -439,21 +442,21 @@ function carryOf(
 	under: () => Armed | undefined,
 ): JobCarry {
 	const { state } = at;
+	const work = (here: boolean) =>
+		under()?.ended()
+			? undefined
+			: ({
+					kind: SENSE_WAIT_WORK,
+					until: still ? clock(at).getTime() + WAIT_MOST_SECONDS * 1000 : until,
+					...(still ? { still } : {}),
+					cell,
+					...(here ? { seen: { ...state.seen } } : {}),
+					...(state.own ? { own: [...state.own] } : {}),
+				} satisfies CarriedWait);
 	return {
-		what: () =>
-			under()?.ended()
-				? undefined
-				: ({
-						kind: SENSE_WAIT_WORK,
-						until: still
-							? clock(at).getTime() + WAIT_MOST_SECONDS * 1000
-							: until,
-						...(still ? { still } : {}),
-						cell,
-						seen: { ...state.seen },
-						...(state.own ? { own: [...state.own] } : {}),
-					} satisfies CarriedWait),
+		what: () => work(true),
 		handed: () => under()?.stop(),
+		anywhere: () => work(false),
 	};
 }
 

@@ -244,8 +244,16 @@ opens itself, which never took a proxy.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. The first look after it wakes and the
-  sixtieth look since ask after every app net knows, which says the
+  app costs an ask or two once nothing is held. Such a look makes, in
+  what's left of it, the asks a sweep cut short left, which after a
+  first sweep cut short can be a hundred or more, until each answers;
+  it asks nothing else. One it makes that fails, or doesn't reach in
+  time, stays held and is made again the next minute, and its failures
+  don't stop the rest, since the TV has just answered the app on its
+  screen; one the TV says it hasn't leaves its apps until the hour's
+  look. The first look after it wakes and the
+  sixtieth look since, whatever is on its screen, ask after every app
+  net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
   it first says it has none, or while it owns to none and holds only
   asks a sweep left to make again, so a TV that owns to its apps only
@@ -292,7 +300,11 @@ opens itself, which never took a proxy.
   carries `app`, the app's id and name; none while it shows an input or
   its home screen, while it's silent or in standby, in a round met as
   away (below), or in a minute its look failed,
-  which keeps the last look for the next and is said once a cause. A TV
+  which keeps the last look for the next and is said once a cause; its
+  `apps` stay those the last look answered as apps through five failed
+  looks in a row, each minute read as an input, each app offered
+  alone; from the sixth, said once, none, and the Apps row says not
+  known yet. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -403,14 +415,27 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats and TVs in the record, as `net`
-bare shows the network; `home devices NAME` shows one, its controls
+`home devices`, lists the thermostats, TVs and game consoles in the
+record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
 devices NAME`), and that device's page on the network ends its own
 figures with the line back to its place, so each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
-`net.device/1`, null for a device only on the network. Each act is a
-leaf under it: `mode`, `heat`,
+`net.device/1`, null for a device only on the network. Each line names
+the device by its name only where that name finds it again and no
+other and draws as written: one two devices share in any case, one
+spelling another device's id or address, one opening with a hyphen,
+one holding a control, a character of no width, a private one or a
+blank but the space (braille's empty pattern and the Hangul fillers
+among them), or one past 32 cells quoted, is named by its id
+(`views::naming`), never a leased address, so a line an agent keeps and
+runs whole later reaches the device it was read beside. A combining
+mark counts as a character of no width, so a name in a script written
+with them (Thai, Hindi, an accent typed apart from its letter) is named
+by its id. The refusal of a name two devices share offers the first
+one's id the same way, and a mistyped name nearest one several share
+offers that name, so its refusal tells them apart. Each act is a leaf
+under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
@@ -419,28 +444,179 @@ NAME` are still taken there and handed to Home as typed, `thermostat`
 as Home's own setting words or a read, so no line typed before stops
 working; any other word after a name is one too many. Each control is
 declared
-rather than drawn by hand, `home::Control`: a choice with its words, or
-a number with its least, most, step and unit, and where it stands now,
-so the launcher and the page draw it alike from `net.home/1` and
-`net.home-device/1`. A set point's bounds are what net takes, 5 to 35°C,
-not yet the accessory's own.
+rather than drawn by hand, `home::Control`: a choice with its words, a
+number with its least, most, step and unit, keys pressed rather than
+set, which stand nowhere, or apps opened and closed, and where each
+stands now, so the launcher
+and the page draw it alike from `net.home/1` and `net.home-device/1`.
+A thermostat declares its mode and two set points; a TV its power, on
+or standby, as it says it while answering, its apps, and its volume,
+remote and input keys, each a word `press` takes. Its apps are those it
+answered as an app at a look, named from `src/television/apps.txt`,
+with the one on its screen; never an ask a slow or refusing TV left to
+make again, which a sweep cut short holds. One it answered leaves them
+once an ask of it is refused by a 4xx not meaning later, or answered
+with what isn't an app's page, and at the hourly look once its ask fails at all;
+it's asked again, and back the look it answers. A set point's bounds are what
+net takes, 5 to 35°C, not yet the accessory's own. A game console, a
+device whose role is `game-console`, declares no control yet: it's on
+while it's among the record's devices, and away while it's among its
+`offline`, where `home::away` finds it, listed after those on the
+network with `away` true, `last_on` when its source last saw it (an RFC
+3339 time, or null when it never said), its maker and model as its
+figures and a null `network`, since the network holds no entry for one
+away. `home::away` leaves out one a device on the network holds by its
+id, or by the hardware address its id names, in any case, as the home
+page does, and the later of one listed twice; another address the row
+was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
+as `net devices NAME` is, saying when it was last on.
+
+The daemon serves the house to the launcher's Home place as ready rows
+(`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
+place `home`, which a watch names to hear: a row for each device, saying
+what it does and is set to, its figures in its drawer and when it was
+read as a time the shell words; inside it a row for each control; and
+inside each control a row for each value, a set point's every half
+degree three degrees either side of where it stands; and inside a TV a
+row for each key its rows press, its volume up and down, play and
+pause, the rest of its remote waiting for a surface of the launcher's
+own, since a row moves the launcher's cursor, not the TV's. Inside its
+Apps row, which says what's on screen, or that it isn't answering, or
+that its apps aren't known yet, is a row for each app while it answers:
+Return asks `{ "ask": "home", "do": "open", "device", "app" }` by the
+app's id, run as `home devices ID apps open APP`, and the one on screen
+is chosen and offers `close` as its second act, never Return. A value
+says whose it is, its device and control, as its note, and a key its
+device alone, since no row of its control's stands to name. Each
+value's act asks `{ "ask": "home", "do": "set", "device", "control",
+"to" }`, with the control's row as it will stand, so the launcher draws
+the change at once and puts it back if refused; a key's asks `{ "ask":
+"home", "do": "press", "device", "key" }`. The daemon answers each on a
+thread of its own (`src/home/act.rs`), finding the device in the house
+it serves now: a thermostat set through its pairing as `home devices
+NAME heat 21` does, and a TV's key or app act run as that very line,
+`home devices ID press KEY` or `apps open APP`, through Home's own
+commands with no terminal, so the row does what the command does. One
+device's acts are made one at a time, each starting from the house as
+the act before it left it, and another device's don't wait on them. A TV's power set takes the step
+`home devices ID power` takes, which asks the TV now and presses its
+power key only while it says it's on, since the key turns it either way,
+then reads it until it stops saying so, under a turn per TV; what the
+record says decides nothing. The daemon keeps what the step came to
+itself, since the kit's ending holds no answer a command writes, and
+journals its line, `net: home: ID: LINE`, so a standby that pressed
+nothing is told as one. A
+TV that a power set was heard by, or whose page said it's in standby,
+is served as set and said to answer; one sent a wake with no address to
+hear it at keeps all the round said, its power too, and one whose page
+went unanswered when a standby asked, so nothing was pressed, is served
+as not answering with no power or app, rather than as the round had it,
+so its row doesn't go back to on once the launcher stops holding what it
+drew. What a done act changed is served before it's answered
+(`Served::mended`): a thermostat as it read just
+after the write, kept over any round's reading taken before it or in its
+second, answering as each such round found it, kept through a round that
+lists no such device, as one that couldn't read eero's record lists none
+and one where eero lists the thermostat off the network, and given up
+once a round lists the device with no thermostat; an act that ends while
+the house lists no such device is kept for the next round that lists it,
+and one that ends on a device listed with no thermostat serves nothing,
+though it answers done; and a TV's power as set or an app opened or
+closed, made to the TV as served when the act ends rather than as the
+act found it, so a round served while the act ran keeps what it read,
+and a TV a round no longer holds isn't put back. Without that the
+launcher, which holds the row drawn as it will stand for five seconds,
+would put a change that worked back until the next minute's round. Each
+answers `done` or an error whose `said` the row shows, with why where
+there is one, coded by how it failed: `refused`, `bad-ask`, `no-device`,
+`unavailable`, `try-again`, `no-record` or `failed`. Every word is the
+launcher's, from the words file `net daemon --words` is handed
+(`launcher/words/home.json`); without one, or with one holding none of
+Home's things, it serves no rows and takes no act, so its socket is
+read-only. Its tests read net's slice of it, `tests/words.json`, which
+`the-daemons-test-the-launchers-words` holds to the launcher's own.
+
+The socket lends the house's pairings to whatever reaches it. A session
+pi fences reaches it only where its fence binds `%t/daemons`, and the
+sites' gate (../local-sites/src/gate.rs) passes a page only `hello`,
+`watch`, `unwatch`, `list`, `get`, `health` and `act`, never `home`. Any
+other program his account runs reaches it as it reaches `home`, which is
+why every act is told.
+
+Every act is told to a journal with who asked it and how it ended
+(`src/home/told.rs`), since any program his account runs can set the
+heat, press the TV's keys, wake it or forget a pairing. A row's ask, or
+anything else on the daemon's socket, is a line of the daemon's,
+`net: home: set heat to 21 asked of ID by PROGRAM (process N), the
+person's own: done`, naming the process the kernel says asked
+(../who-asked) and, where a pi session's command asked, the mark it
+carries. An act typed is an entry under the name `home`, read with
+`journalctl -t home`, naming the process that started `home`, with its
+device, process, session mark and end as fields of their own. The daemon
+runs a row's act through Home's commands untold, so an act is told once.
+A session's command is told, not refused: agents drive the house as he
+does. A line that only reads is told nowhere.
+
+The house has a page of its own, [`home-site/`][home-site], served at
+`/home/` beside the network page and fed by the same `/feed/net`: each
+thermostat and TV drawn as itself, opened in place to its controls, each
+value showing the `home devices` line that sets it, which a press
+copies, and each game console on or away, on from the device records whose
+roles say `game-console` and away from the `away` records served of the
+record's `offline`, on a watch of their own, with no control of its own. Of
+one away the feed passes only its id, name and when it was last on. It
+changes nothing
+itself, and names each device in a line by the
+word net's finder takes back to it, as `home devices` does.
+
+[home-site]: home-site/README.md
 
 ## The TV's Remote
 
-`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`
-and `home devices NAME wake` (`src/television/`, through Home's commands
+`home devices NAME press KEY`, `home devices NAME apps [open|close APP]`,
+`home devices NAME wake` and `home devices NAME power on|standby`
+(`src/television/`, through Home's commands
 in `src/home/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
-They run from the command rather than the daemon, since only a person or
-an agent asked to presses a key. A key goes to the TV's first IPv4
-address in the record. They answer `net.pressed/1` (`device`, `key`,
+They run from the command, or from the daemon only as a row's act asked
+by a person's Return runs that very line, never on a round of its own,
+since only a person or an agent asked to presses a key. The first key
+it sends waits for Allow on the TV's screen as the command's does, said
+in the daemon's journal rather than at a terminal, though not marked as
+Home's: only a failed act's whole text is, its try line with it, in one
+write, each line opening `net: home: ID:` with the device's id. A key
+goes to the TV's first IPv4 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
 `apps.txt` net didn't learn either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
 stood as asked so nothing was sent, and `settled`, always true, since an
-act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
+act that doesn't stand as asked fails instead), `net.woken/1` (`device`, `heard`, by
+the TV's own page, giving its hardware address, saying on) and
+`net.powered/1` (`device`, `power`, `sent`, `heard`: its own page saying
+on after a wake or standby where nothing was pressed, or answering on
+the connection its key went over, which says it answered, not that it
+took the key; a wake to a TV with no address, or a TV in standby
+answering nothing, can't be heard) under
+`--json`. Power sets where the power key only toggles: on is a wake,
+and standby presses the key only while the TV's own page, asked now
+and again once where unanswered, gives its hardware address and says
+it's on, never by what the record last said, which is up to a minute
+old. A page saying standby, or none, leaves it with nothing sent;
+another box's page, one giving no power, a TV eero gives no address,
+being away, or this machine's own network refusing to send the ask
+(down, unreachable, no address to send from) fails with nothing sent.
+After the key the page is read for up to 10 s until it says standby or
+goes unanswered twice running; a page still on, another box, a status
+or one silence at the end fails as try again, since a TV going dark
+may say on for a moment. It all runs under a lock per TV in
+`$XDG_RUNTIME_DIR/net/`, which holds for one machine and one account,
+so a second standby waits for it, saying so, then finds the TV gone; a
+lock held past 55 s fails as another standby still under way, and one
+that can't be had is warned of. The launcher's Standby row runs this
+same line in the daemon, so it takes the lock too. A failed press
+offers `power standby` again, never the bare key or a wake.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -475,8 +651,15 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   about a second on the home network. A name with a control in it, or
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, fails the list as a TV in
-  standby, offering `wake`; one that says some lists them, and
+  first ask of each four with none answered, is listed again, with a
+  wait shown, for up to 45 seconds, but only where its own page, giving
+  its hardware address, says it's on, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says so. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds. A
+  list is listed again only while some id went unasked or failed for a
+  reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
+  one refused or answered otherwise at every id. Still silent, it fails the
+  list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
@@ -564,11 +747,11 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   hardware address, broadcast and to its last address, then asks its
   page about once a second, each ask at most 2 s, until it says `on` or
   15 s pass, sending the wake again before each ask after the first,
-  since Wi-Fi sends a broadcast unacknowledged and one can be lost. A
-  TV eero gives no address is sent its wake by broadcast alone,
-  answered with `heard` false, since net can't hear it wake. A TV on
-  Wi-Fi hears it only with Power On with Mobile turned on in its
-  network settings, which the refusal says.
+  since Wi-Fi can lose an unacknowledged broadcast. A TV with no
+  address is sent it by broadcast alone, answered `heard` false. Away
+  from home nothing is sent, and another box answering at the address
+  is said as such. A TV on Wi-Fi hears a wake only with Power On with
+  Mobile on, which the refusal says.
 
 Its tests talk to a TV played on a local socket without TLS
 (`remote_tests.rs`); no real TV is reached by any check.

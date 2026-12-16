@@ -1,0 +1,292 @@
+// Which letter Super+N opens next and what an opened one says, run in Qt's
+// own JavaScript engine, the one the shell runs it in. The
+// `super-n-opens-the-next-letter` check copies
+// modules/quickshell/launcher/Letters.js and Order.js, which it imports,
+// beside this file and runs `qml -platform offscreen letters.qml`. Each case
+// is one of E6N55C's rulings of 2026-12-15 on Joel's words of the day before:
+// what a thing wants of him sets its kind, never where it came from; his
+// answers open first, the oldest leading, then what only he can do, then
+// what is only to read; the pile holds still while the launcher is open, a
+// newcomer joining at its end; ending a letter opens the next, and ]b and [b
+// step and leave it lying; only what can say all six parts opens as a
+// letter; and one whose session left out what led to it says so. Then
+// the head an opened letter says above its rows: what led to it, how it
+// stands and since when, and nothing a letter doesn't have.
+import QtQuick
+import "Letters.js" as Letters
+
+QtObject {
+    // A case that throws fails the run, where qml would else stay up waiting.
+    Component.onCompleted: {
+        try {
+            run();
+        } catch (error) {
+            console.warn(`the test threw: ${error}`);
+            Qt.exit(1);
+        }
+    }
+
+    // The words a letter is said in, as words.json's `on:waiting:next` holds
+    // them.
+    readonly property var said: ({
+            count: "{at} of {of}",
+            onPath: "\u00b7 {count}",
+            next: "next",
+            holds: "holds up {name}",
+            holdsOwn: "holds up its own work",
+            by: "with {names}",
+            began: "began {ago}",
+            ledLeftOut: "{name} didn't say what led to this"
+        })
+
+    function check(failures, what, got, want) {
+        const [had, wanted] = [JSON.stringify(got), JSON.stringify(want)];
+        if (had !== wanted)
+            failures.push(`${what}: got ${had}, wanted ${wanted}`);
+    }
+
+    function names(things) {
+        return things.map(thing => thing.is).join(" ");
+    }
+
+    function kinds(failures) {
+        const cases = [
+            ["somebody waiting on his word wants his answer", { asks: true }, "answer"],
+            ["and still his answer where only he can give it", { asks: true, does: true },
+                "answer"],
+            ["what only he can do wants an act", { does: true }, "do"],
+            ["what wants neither is only to read", {}, "read"],
+            ["as is nothing at all", null, "read"]
+        ];
+        for (const [what, thing, kind] of cases)
+            check(failures, what, Letters.kindOf(thing), kind);
+        check(failures, "what a session asks, a thing to do, a meeting and the machine's own "
+            + "open as letters; Slack, mail and a look open where they came from",
+            ["session", "todo", "meeting", "machine", "slack", "mail", "look", "", undefined]
+                .map(from => Letters.opened({ from })),
+            [true, true, true, true, false, false, false, false, false]);
+    }
+
+    function order(failures) {
+        const at = minutes => Date.parse("2026-12-15T12:00:00Z") - minutes * 60000;
+        const things = [
+            { is: "battery", does: true, since: at(1) },
+            { is: "timer", since: at(50) },
+            { is: "receipts", asks: true, since: at(12) },
+            { is: "sign-in", does: true, since: at(60) },
+            { is: "backup", asks: true, since: "2026-12-15T09:00:00Z" },
+            { is: "lease", since: at(5) }
+        ];
+        check(failures, "his answers open first, then what only he can do, then what is only to "
+            + "read, the one that has waited longest leading each",
+            names(Letters.pile(things)), "backup receipts sign-in battery timer lease");
+        check(failures, "each says its kind",
+            Letters.pile(things).map(thing => thing.kind).join(" "),
+            "answer answer do do read read");
+        check(failures, "one saying no time follows every one that does, and those alike keep "
+            + "the order they came",
+            names(Letters.pile([{ is: "a", asks: true }, { is: "b", asks: true, since: at(1) },
+                { is: "c", asks: true }, { is: "d", asks: true, since: at(1) }])), "b d a c");
+        check(failures, "among what only he can do, what people wait on leads the machine's "
+            + "own, however long that has waited, as a meeting begun leads a battery about to go",
+            names(Letters.pile([{ is: "battery", does: true, from: "machine", since: at(30) },
+                { is: "disk", does: true, from: "machine" },
+                { is: "meeting", does: true, from: "meeting", since: at(2) },
+                { is: "sign-in", does: true, from: "todo" }])), "meeting sign-in battery disk");
+        check(failures, "a thing named twice is one letter, and one with no name is none",
+            names(Letters.pile([{ is: "a" }, { is: "a", asks: true }, { is: "" }, {}])), "a");
+        check(failures, "no thing is an empty pile", Letters.pile(null), []);
+    }
+
+    function stillness(failures) {
+        const first = Letters.held([], ["a", "b", "c", "d"]);
+        check(failures, "the pile is held as it first opened", first, ["a", "b", "c", "d"]);
+        // b was answered and left; e came and would sort ahead of everything.
+        const later = Letters.held(first, ["e", "a", "c", "d"]);
+        check(failures, "a newcomer joins at the end and one that left is counted no more, the "
+            + "rest in the order they stood", later, ["a", "c", "d", "e"]);
+        check(failures, "so the one after an answered 1 of 3 is 1 of 2",
+            Letters.placed(Letters.held(["a", "b", "c"], ["b", "c"]), "b"), { at: 1, of: 2 });
+        check(failures, "where he is counts from one, among all it holds",
+            [Letters.placed(first, "a"), Letters.placed(later, "c"), Letters.placed(later, "e")],
+            [{ at: 1, of: 4 }, { at: 2, of: 4 }, { at: 4, of: 4 }]);
+        check(failures, "and one it never held is nowhere", Letters.placed(first, "z"), null);
+        const chord = Letters.chordSaid([{ text: "Super" }, { text: "N" }]);
+        check(failures, "a chord is said as the launcher draws one, a key pressed after "
+            + "another a space apart",
+            [chord, Letters.chordSaid([{ text: "g" }, { text: "t", after: true }]),
+                Letters.chordSaid(undefined)], ["Super+N", "g t", ""]);
+        check(failures, "said after the letter's name on the path, and not at all for one "
+            + "the pile doesn't hold",
+            [Letters.countSaid(Letters.placed(first, "a"), said),
+                Letters.countSaid(Letters.placed(first, "d"), said),
+                Letters.countSaid(null, said)],
+            ["\u00b7 1 of 4", "\u00b7 4 of 4", ""]);
+        check(failures, "the foot names the key that opens the next only while one stands "
+            + "after it, and only where a chord opens it",
+            [Letters.nextKey(chord, said, true), Letters.nextKey(chord, said, false),
+                Letters.nextKey("", said, true)],
+            [["Super+N", "next"], null, null]);
+    }
+
+    function steps(failures) {
+        const held = ["a", "b", "c", "d"];
+        check(failures, "Super+N opens the first still standing",
+            [Letters.nextOf(held, held), Letters.nextOf(held, ["c", "d"]),
+                Letters.nextOf(held, [])],
+            ["a", "c", ""]);
+        check(failures, "ending a letter opens the next still standing after it",
+            [Letters.nextOf(held, ["a", "c", "d"], "b"), Letters.nextOf(held, ["a", "d"], "b")],
+            ["c", "d"]);
+        check(failures, "after the last, one he stepped past is come back to, and with none "
+            + "left nothing opens",
+            [Letters.nextOf(held, ["a", "b"], "d"), Letters.nextOf(held, [], "d")], ["a", ""]);
+        check(failures, "a newcomer is after all it held, and the first for a pile not yet held",
+            [Letters.nextOf(held, ["a", "e"], "d"), Letters.nextOf([], ["e", "f"], "")],
+            ["e", "e"]);
+        check(failures, "]b steps to the next still standing and [b to the one before, past any "
+            + "that left",
+            [Letters.besideOf(held, ["a", "c", "d"], { from: "a", by: 1 }),
+                Letters.besideOf(held, ["a", "c", "d"], { from: "c", by: -1 })], ["c", "a"]);
+        check(failures, "a step never wraps, so the pile has an end, and from a letter it "
+            + "doesn't hold it goes nowhere",
+            [Letters.besideOf(held, held, { from: "d", by: 1 }),
+                Letters.besideOf(held, held, { from: "a", by: -1 }),
+                Letters.besideOf(held, held, { from: "z", by: 1 })], ["", "", ""]);
+        check(failures, "a newcomer come while the last is open is the one after it, and the "
+            + "last is before it",
+            [Letters.besideOf(held, held.concat(["e"]), { from: "d", by: 1 }),
+                Letters.besideOf(held, held.concat(["e"]), { from: "e", by: -1 })], ["e", "d"]);
+    }
+
+    function parts(failures) {
+        const whole = "Eleven of March's receipts name two trips.\n\n"
+            + "Nothing on them says which trip paid.\n\n"
+            + "Where does a receipt go that names two trips?\n";
+        const line = "Where does a receipt go that names two trips?";
+        check(failures, "what led to an ask is its whole question but its own line",
+            Letters.ledBy(line, whole),
+            "Eleven of March's receipts name two trips.\n\nNothing on them says which trip paid.");
+        check(failures, "its line found in the middle leaves what stood around it, a paragraph "
+            + "apart", Letters.ledBy("Which?", "Before.\nWhich?\nAfter."), "Before.\n\nAfter.");
+        check(failures, "a whole that doesn't hold the line is all of what led to it",
+            Letters.ledBy("Which trip?", "The receipts name two."), "The receipts name two.");
+        check(failures, "and one saying no more than the line led to nothing",
+            [Letters.ledBy(line, line), Letters.ledBy(line, ""), Letters.ledBy(line, undefined),
+                Letters.ledBy(line, `  ${line}\n`)], ["", "", "", ""]);
+
+        const noon = Date.parse("2026-12-15T12:00:00Z");
+        const ago = at => `${Math.round((noon - at) / 60000)} min ago`;
+        check(failures, "since when is said with how long ago",
+            Letters.sinceSaid(Date.parse("2026-12-15T11:48:00Z"), () => "11:48", ago),
+            "11:48 \u00b7 12 min ago");
+        heads(failures);
+
+        const letter = { triggered: "Receipts Filed by Trip", is: line, led: "Eleven name two." };
+        check(failures, "a letter saying what led to it says nothing was left out",
+            Letters.leftSaid(letter, said), "");
+        const bare = Object.assign({}, letter, { led: "  " });
+        check(failures, "an ask that doesn't say what led to it says plainly who left it out",
+            Letters.leftSaid(bare, said), "Receipts Filed by Trip didn't say what led to this");
+        check(failures, "but never of the thing itself, nor of nobody, as a thing to do with "
+            + "no session is",
+            [Letters.leftSaid({ triggered: "Sign In", is: "Sign In" }, said),
+                Letters.leftSaid({ is: "Sign In" }, said), Letters.leftSaid(null, said)],
+            ["", "", ""]);
+    }
+
+    // What a letter says above its rows (Letters.headSaid).
+    function heads(failures) {
+        const since = "11:48 \u00b7 12 min ago";
+        const asked = { triggered: "Receipts Filed by Trip", is: "Which trip?",
+            led: "Eleven of March's receipts\nname two trips.\n\n  Nothing says which paid.",
+            holds: "March's other 140 receipts" };
+        check(failures, "a letter's head says what led to it as one run of words, its lines "
+            + "the head's to break, what it holds up and since when",
+            Letters.headSaid(asked, said, since),
+            { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
+                left: "", stands: "holds up March's other 140 receipts", when: since });
+        check(failures, "one holding up only the thing its path names says its own work "
+            + "waits, never that name again",
+            Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
+                said, since).stands, "holds up its own work");
+        check(failures, "one whose session left out what led to it says so in that place, "
+            + "and one saying no time says none",
+            Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
+                said, ""),
+            { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
+                when: "" });
+        check(failures, "what began says who is in it and when it began, never what it "
+            + "holds up",
+            [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
+                Letters.headSaid({ began: true }, said, since)],
+            [{ led: "", left: "", stands: "with Ana Lima and 2 others",
+                    when: "began 11:48 \u00b7 12 min ago" },
+                { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago" }]);
+        check(failures, "what says what he's to do leaves that to its row, and says here "
+            + "only what happens otherwise",
+            Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
+                does: "plug in to keep going", led: "left unplugged, the machine stops" },
+                said, ""),
+            { led: "left unplugged, the machine stops", left: "", stands: "", when: "" });
+        check(failures, "a head saying nothing takes no room, and one saying any part does",
+            [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
+                Letters.headSays(null),
+                Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, since)),
+                Letters.headSays(Letters.headSaid(asked, said, ""))],
+            [false, false, true, true]);
+    }
+
+    function ways(failures) {
+        const key = id => ({ key: `verb:on:waiting:${id}:on:waiting:want:AB12CD` });
+        const asked = [key("answer:0"), key("deal"), key("own"), key("go"), key("notNow")];
+        check(failures, "what a session asks is gone into at its session, never by an answer",
+            Letters.wayOf("session", asked), key("go"));
+        check(failures, "a thing to do is gone into where it's done, and else at its session",
+            [Letters.wayOf("todo", [key("deal"), key("go"), key("done")]),
+                Letters.wayOf("todo", [key("deal"), key("done")]),
+                Letters.wayOf("todo", [key("done"), key("notNow")])],
+            [key("go"), key("deal"), null]);
+        check(failures, "a meeting is gone into by its first act, its call",
+            Letters.wayOf("meeting", [{ name: "Join" }, { name: "Open in Calendar" }]),
+            { name: "Join" });
+        check(failures, "the machine's own is gone into at a place of the launcher's, never "
+            + "by an act that changes how things stand",
+            [Letters.wayOf("machine", [{ name: "Save Power", into: "" }]),
+                Letters.wayOf("machine", [{ name: "Stop" }, { name: "Show", into: "timers" }]),
+                Letters.wayOf("machine", [])],
+            [null, { name: "Show", into: "timers" }, null]);
+        const cell = { key: "verb:agent:cell:AB12CD" };
+        check(failures, "under what it is a letter lists what he chooses among: never its "
+            + "way in, which is Return there, nor the door to its cell's page",
+            [Letters.listed("session", [key("answer:0"), key("deal"), cell, key("go"),
+                key("notNow")]),
+                Letters.listed("meeting", [{ name: "Join" }, { name: "Open in Calendar" }]),
+                Letters.listed("machine", [{ name: "Save Power", into: "" }])],
+            [[key("answer:0"), key("deal"), key("notNow")], [{ name: "Open in Calendar" }],
+                [{ name: "Save Power", into: "" }]]);
+        const long = "It counts in both totals, which doubles March's spend in the summary "
+            + "until the split is mended.";
+        check(failures, "what follows an answer is said after its name where it's a phrase, "
+            + "and at the side, whole and only there, where a row would cut it",
+            [Letters.followsSaid("it counts in that trip alone"),
+                Letters.followsSaid(`  ${long.replace("which", "\n which")} `),
+                Letters.followsSaid(""), Letters.followsSaid(undefined)],
+            [{ note: "it counts in that trip alone", aside: "" }, { note: "", aside: long },
+                { note: "", aside: "" }, { note: "", aside: "" }]);
+    }
+
+    function run() {
+        const failures = [];
+        ways(failures);
+        kinds(failures);
+        order(failures);
+        stillness(failures);
+        steps(failures);
+        parts(failures);
+        for (const failure of failures)
+            console.warn(failure);
+        console.log(`letters: ${failures.length} of the cases failed`);
+        Qt.exit(failures.length === 0 ? 0 : 1);
+    }
+}

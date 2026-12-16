@@ -154,6 +154,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     waiting = waitingLists.counts ./every-timed-step-allows-for-load-waiting;
   };
 
+  # A folder's rules are read by every session that works there before it
+  # does anything else, so each line added to them is paid for by all of
+  # them, and the harness says a tree's rules to a session whole only up to
+  # 16 KB. Rules grow a correction at a time and nothing takes one out.
+  # Those past the limit before the rule wait, each at its size in
+  # kilobytes, in tests/rules/every-rules-file-can-be-said-whole-waiting/,
+  # and a size may only fall.
+  every-rules-file-can-be-said-whole = pkgs.callPackage ./every-rules-file-can-be-said-whole.nix { } {
+    src = ../..;
+    waiting = waitingLists.counts ./every-rules-file-can-be-said-whole-waiting;
+  };
+
   # A failure that says only "assertion failed" makes the reader run the test
   # again to learn anything, so an assertion the language can't show both
   # sides of carries a message. Those before the rule wait, counted by
@@ -207,7 +219,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # change may not raise any above its figure in held-counts.nix, so one
   # that does is asked of its author at its own review, and raising a
   # figure is an edit there its reviewer weighs. A change bringing one down
-  # lowers its figure to keep it; the check says to.
+  # lowers its figure to keep it; the check says to. VM tests' lines stand
+  # apart while held-counts.nix holds them a block above their count: a
+  # change under the block edits nothing there.
   no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
     src = ../..;
     inherit (self.lib.heldCounts) held;
@@ -405,11 +419,15 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         look-whole = pkgs.callPackage ../../modules/looks/package.nix { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };
         mpv-stopped = script "mpv-stopped" ../../modules/mpv/stopped.sh { };
+        mycelium-empties-a-machine =
+          script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
+            { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
+        mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
@@ -494,6 +512,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         call-transcripts = dictation;
         call-under-load = pkgs.callPackage ../../modules/call-under-load/package.nix { };
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
+        calls-senses = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
         camera-guard = pkgs.callPackage ../../modules/camera-guard/package.nix { };
         changed-checks = pkgs.callPackage ../../tools/changed-checks/package.nix { };
         changes-github = pkgs.callPackage ../../modules/mycelium/changes-github/package.nix { };
@@ -526,6 +545,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         inherit google;
         google-people = google;
         google-rows = google;
+        google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };

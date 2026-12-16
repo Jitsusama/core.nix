@@ -11,7 +11,7 @@ use std::sync::mpsc;
 
 use who_asked::Asker;
 
-use super::super::show::MOST;
+use super::super::show::{HOLDS_ALL, MOST};
 use super::*;
 use crate::door::{self, Came, Code, Refusal};
 
@@ -35,7 +35,7 @@ fn window(
     tell: impl Fn(Asked) + Send + Sync + 'static,
     patience: Duration,
 ) -> Served {
-    silent(Some(&state.0), None).taking_by(tell, whose::his, patience)
+    silent(Some(&state.0), None).taking_by(shows(tell), whose::his, patience)
 }
 
 /// A window served under `state` that keeps each show it is told
@@ -56,7 +56,7 @@ pub(super) fn full_saying(
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
     let served = Served::journalled(Some(&state.0), None, journal);
-    let served = served.taking_by(tell, whose, HELD);
+    let served = served.taking_by(shows(tell), whose, HELD);
     let mut caller = caller(state);
     let mut held = Vec::new();
     for id in 1..=MOST {
@@ -132,6 +132,8 @@ fn one_show_more_than_a_window_holds_at_once_is_told_busy_and_one_answered_makes
     // The page says eight in words, and so does the journal's line
     // for a show a full window refuses (`HOLDS_ALL`).
     assert_eq!(MOST, 8, "the count moved and the eight said of it didn't");
+    let eight = HOLDS_ALL.contains(" holds eight shows ");
+    assert!(eight, "the journal's line says another count: {HOLDS_ALL}");
     // The window has answered none of them, and one more is asked.
     let said = caller.ask(&show(99, "GATE01"));
     let (code, words) = refusal(&said);

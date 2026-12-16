@@ -3,6 +3,7 @@
 //! width, all over the golden record.
 
 use terminal_kit::Pen;
+use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Room};
 
 use super::*;
@@ -40,8 +41,12 @@ fn set(view: impl Fn(Room) -> String) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Where the golden record's TV stands among the house's places, after
+/// its thermostat and its game console on the network.
+const TV_AT: usize = 2;
+
 #[test]
-fn the_house_holds_the_thermostats_and_tvs_and_nothing_only_on_the_network() {
+fn the_house_holds_its_thermostats_tvs_and_consoles_and_nothing_only_on_the_network() {
     let network = network();
     let house = places(&network);
     let kinds: Vec<(&str, Kind)> = house
@@ -52,9 +57,19 @@ fn the_house_holds_the_thermostats_and_tvs_and_nothing_only_on_the_network() {
         kinds,
         vec![
             ("thermostat 1", Kind::Thermostat),
+            ("game console 1", Kind::GameConsole),
             ("Living Room", Kind::Television)
         ],
-        "the house isn't its thermostat and its TV, in the record's order"
+        "the house isn't its thermostat, its console and its TV, in the record's order"
+    );
+    let gone: Vec<(&str, Kind)> = away(&network)
+        .iter()
+        .map(|(place, _)| (place.name, place.kind))
+        .collect();
+    assert_eq!(
+        gone,
+        vec![("game console 2", Kind::GameConsole)],
+        "the console off the network isn't in the house as one away"
     );
     let (place, device) = &house[0];
     assert_eq!(
@@ -92,6 +107,64 @@ fn a_thermostat_is_declared_with_its_mode_and_set_points_and_their_bounds() {
 }
 
 #[test]
+fn a_tv_is_declared_with_its_power_and_the_keys_it_presses() {
+    let mut network = network();
+    let house = places(&network);
+    let (place, _) = &house[TV_AT];
+    let keys = |name, keys: &[&'static str]| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    };
+    assert_eq!(
+        place.controls,
+        vec![
+            Control::Choice {
+                name: "power",
+                choices: vec!["on", "standby"],
+                now: Some("on".into()),
+            },
+            Control::Apps {
+                name: "apps",
+                apps: Vec::new(),
+                now: None,
+            },
+            keys("volume", &["volume-down", "mute", "volume-up"]),
+            keys(
+                "remote",
+                &[
+                    "up", "down", "left", "right", "ok", "back", "home", "play", "pause"
+                ]
+            ),
+            keys("input", &["source"]),
+        ],
+        "the TV, on, isn't declared with its power standing on, its apps and its keys"
+    );
+    for (_, keys) in TELEVISION_KEYS {
+        for key in keys {
+            assert!(
+                crate::television::code(key).is_some(),
+                "{key} is declared, but press has no key by that word"
+            );
+        }
+    }
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.answering = false;
+        }
+    }
+    let house = places(&network);
+    assert_eq!(
+        house[TV_AT].0.controls[0],
+        Control::Choice {
+            name: "power",
+            choices: vec!["on", "standby"],
+            now: None,
+        },
+        "a silent TV's power was said to stand where it last did"
+    );
+}
+
+#[test]
 fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
     let mut network = network();
     let thermostat = network
@@ -107,7 +180,7 @@ fn in_auto_each_set_point_stands_at_its_end_of_the_range() {
         .iter()
         .filter_map(|control| match control {
             Control::Number { now, .. } => Some(*now),
-            Control::Choice { .. } => None,
+            Control::Choice { .. } | Control::Keys { .. } | Control::Apps { .. } => None,
         })
         .collect();
     assert_eq!(
@@ -147,11 +220,11 @@ fn the_answer_declares_each_control_and_gives_the_figures_in_the_records_shape()
         thermostat["read_at"]
     );
     assert_eq!(
-        answer["devices"][1]["figures"]["power"], "on",
+        answer["devices"][TV_AT]["figures"]["power"], "on",
         "the TV's power isn't among its figures"
     );
     assert_eq!(
-        (&thermostat["network"], &answer["devices"][1]["network"]),
+        (&thermostat["network"], &answer["devices"][TV_AT]["network"]),
         (
             &json!("net devices 'thermostat 1'"),
             &json!("net devices 'Living Room'")
@@ -159,12 +232,97 @@ fn the_answer_declares_each_control_and_gives_the_figures_in_the_records_shape()
         "a place's answer didn't name the line to its entry on the network"
     );
     let house = places(&network);
-    let (place, device) = &house[1];
+    let (place, device) = &house[TV_AT];
+    let one = device_json(&network, place, device);
     assert_eq!(
-        device_json(&network, place, device)["schema"],
-        "net.home-device/1",
-        "one device isn't net.home-device/1"
+        (&one["schema"], &one["device"]["network"]),
+        (
+            &json!("net.home-device/1"),
+            &json!("net devices 'Living Room'")
+        ),
+        "one device isn't net.home-device/1 leading back to its entry on the network"
     );
+}
+
+/// The golden record with its TV renamed `name`, and the line to its
+/// place and to its entry, each with the word it names it by.
+fn renamed(name: &str) -> (Network, String, String) {
+    let mut network = network();
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.id == TELEVISION)
+        .expect("the TV");
+    network.devices[at].name = name.to_owned();
+    let tv = &network.devices[at];
+    let home = line(&network, tv).expect("its place");
+    let entry = entry(&network, tv);
+    (network, home, entry)
+}
+
+/// The golden record's TV, by its id.
+const TELEVISION: &str = "mac:02:00:00:00:00:90";
+
+#[test]
+fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
+    let plain = "a".repeat(32);
+    // 31 cells with its space, 33 quoted: one past the room.
+    let spaced = format!("{} {}", "a".repeat(15), "b".repeat(15));
+    // Fifteen letters two cells wide, 32 quoted, and one more, 34.
+    let wide = "客".repeat(15);
+    let wider = "客".repeat(16);
+    // Each name, and the word its lines name it by as a shell hands it
+    // on: its name where that finds it alone and draws as written, else
+    // its id.
+    for (name, by) in [
+        ("Living Room", "Living Room"),
+        ("Lounge", "Lounge"),
+        ("Joel's TV", "Joel's TV"),
+        ("TV'", "TV'"),
+        ("back\\slash", "back\\slash"),
+        (plain.as_str(), plain.as_str()),
+        ("Café", "Café"),
+        (wide.as_str(), wide.as_str()),
+        ("Den", TELEVISION),
+        ("den", TELEVISION),
+        ("--json", TELEVISION),
+        ("10.0.0.30", TELEVISION),
+        ("mac:02:00:00:00:00:0d", TELEVISION),
+        ("Living\u{7}Room", TELEVISION),
+        ("Living\u{200b}Room", TELEVISION),
+        ("Living\u{200d}Room", TELEVISION),
+        ("Living\u{ad}Room", TELEVISION),
+        ("Living\u{a0}Room", TELEVISION),
+        ("Living\u{202f}Room", TELEVISION),
+        ("Living Room\u{fe0f}", TELEVISION),
+        ("Living\u{2800}Room", TELEVISION),
+        ("Living\u{3164}Room", TELEVISION),
+        ("Living\u{115f}Room", TELEVISION),
+        ("TV \u{e000}", TELEVISION),
+        ("Cafe\u{301}", TELEVISION),
+        ("ห้องนั่งเล่น", TELEVISION),
+        ("Living  Room", TELEVISION),
+        (wider.as_str(), TELEVISION),
+        (spaced.as_str(), TELEVISION),
+        (&"a".repeat(33), TELEVISION),
+    ] {
+        let (network, home, entry) = renamed(name);
+        let quoted = shell_word(by);
+        assert_eq!(
+            (home.as_str(), entry.as_str()),
+            (
+                format!("home devices {quoted}").as_str(),
+                format!("net devices {quoted}").as_str()
+            ),
+            "a TV called {name:?} wasn't named by a word that finds it alone"
+        );
+        let found = crate::views::find(&network, by);
+        assert_eq!(
+            found.map(|device| device.id.as_str()).ok(),
+            Some(TELEVISION),
+            "{by:?} didn't find the TV called {name:?} again"
+        );
+    }
 }
 
 #[test]
@@ -194,13 +352,16 @@ fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
     for device in &mut network.devices {
         device.thermostat = None;
         device.television = None;
+        device.roles.clear();
     }
+    network.offline.clear();
     for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
         assert!(
             words.contains("No device in the house is known yet.")
                 && words.contains("A thermostat joins once paired, and a TV once it answers.")
+                && words.contains("A game console joins once eero has seen it on the network.")
                 && text.ends_with('\n'),
-            "the empty house wasn't said as two whole lines: {text:?}"
+            "the empty house wasn't said as three whole lines: {text:?}"
         );
     }
 }
@@ -211,7 +372,7 @@ fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network(
     let house = places(&network);
     let (place, device) = &house[0];
     for (text, words) in
-        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
     {
         let at = |what: &str| {
             words
@@ -232,17 +393,299 @@ fn a_thermostat_shows_its_controls_then_the_house_then_its_place_on_the_network(
 }
 
 #[test]
-fn a_tv_shows_its_acts_and_whats_on() {
+fn a_tv_shows_its_power_its_keys_and_its_apps() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[TV_AT];
+    for (text, words) in
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+    {
+        for shown in [
+            "power on · on, standby",
+            "volume volume-down, mute, volume-up",
+            "input source",
+            "apps home devices 'Living Room' apps",
+        ] {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
+        // Each heading must be found, since a missing one would read as
+        // coming first.
+        let at = |what: &str| {
+            words
+                .find(what)
+                .unwrap_or_else(|| panic!("{what} isn't shown: {text}"))
+        };
+        assert!(
+            at("CONTROLS") < at("NOW"),
+            "its controls don't come before what it says now: {text}"
+        );
+    }
+}
+
+#[test]
+fn a_tvs_apps_show_by_name_beside_the_one_on_screen_only_while_it_answers() {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let apps = vec![
+        app("3201907018807", "Netflix"),
+        app("111299001912", "YouTube"),
+    ];
+    // One on screen that isn't among its apps stands by its id.
+    for (answering, on_screen, shown) in [
+        (true, "3201907018807", "apps Netflix · Netflix, YouTube"),
+        (true, "99", "apps 99 · Netflix, YouTube"),
+        (false, "3201907018807", "apps Netflix, YouTube"),
+    ] {
+        let mut network = network();
+        for device in &mut network.devices {
+            if let Some(television) = device.television.as_mut() {
+                television.answering = answering;
+                television.app = Some(app(on_screen, on_screen));
+                television.apps.clone_from(&apps);
+            }
+        }
+        let house = places(&network);
+        let (place, device) = &house[TV_AT];
+        assert_eq!(
+            place.controls[1],
+            Control::Apps {
+                name: "apps",
+                apps: apps.clone(),
+                now: answering.then(|| on_screen.to_owned()),
+            },
+            "a TV's apps, or the one on its screen while it answers, weren't declared"
+        );
+        for (text, words) in
+            set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+        {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
+    }
+}
+
+#[test]
+fn a_tvs_page_names_it_in_every_line_by_the_word_that_finds_it_again() {
+    let widest = "a".repeat(32);
+    for (name, by, rooms) in [
+        ("Den", TELEVISION, &ROOMS[..]),
+        // The widest name kept stays on one row down to 61 cells.
+        (widest.as_str(), widest.as_str(), &[Room::Cells(61)][..]),
+    ] {
+        let (network, ..) = renamed(name);
+        let house = places(&network);
+        let (place, device) = house
+            .iter()
+            .find(|(_, device)| device.id == TELEVISION)
+            .expect("the TV");
+        for &room in rooms {
+            let text = super::device(&network, place, device, now(&network), &Pen::plain(), room);
+            assert_eq!(layout::overrun(&text, room), None, "it runs over: {text}");
+            for shown in [
+                format!("home devices {by} apps"),
+                format!("net devices {by}"),
+            ] {
+                assert!(
+                    text.lines().any(|row| row.ends_with(&shown)),
+                    "a TV called {name:?} has no row ending {shown} at {room:?}: {text}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_console_on_the_network_is_on_with_no_control_and_says_what_it_is() {
     let network = network();
     let house = places(&network);
     let (place, device) = &house[1];
+    assert_eq!(
+        (place.answering, place.away, place.controls.len()),
+        (true, false, 0),
+        "a console on the network isn't on and here with no control"
+    );
     for (text, words) in
-        set(|room| super::device(place, device, now(&network), &Pen::plain(), room))
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
     {
+        for shown in [
+            "doing on",
+            "model Switch",
+            "its entry net devices 'game console 1'",
+        ] {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
         assert!(
-            words.contains("press home devices 'Living Room' press KEY"),
-            "its keys' act isn't shown: {text}"
+            !words.contains("CONTROLS"),
+            "a console showed controls: {text}"
         );
-        assert!(words.contains("power on"), "its power isn't shown: {text}");
     }
+    let one = device_json(&network, place, device);
+    assert_eq!(
+        (&one["device"]["kind"], &one["device"]["figures"]),
+        (
+            &json!("game-console"),
+            &json!({"vendor": "Nintendo Co.,Ltd", "model": "Switch"})
+        ),
+        "a console's answer isn't a game console with who made it and its model"
+    );
+}
+
+#[test]
+fn a_console_away_says_when_it_was_last_on_and_holds_no_address() {
+    let network = network();
+    let answer = devices_json(&network);
+    let listed = answer["devices"]
+        .as_array()
+        .expect("the answer lists devices");
+    // Whole, so a null `network` is told from a missing one, and no key
+    // beyond the place's own, its figures and its entry can carry an
+    // address; its time is RFC 3339, as every time in an answer is.
+    assert_eq!(
+        listed.last(),
+        Some(&json!({
+            "device": "mac:02:00:00:00:00:18",
+            "name": "game console 2",
+            "kind": "game-console",
+            "answering": false,
+            "read_at": null,
+            "controls": [],
+            "away": true,
+            "last_on": "2026-11-07T21:38:27Z",
+            "figures": {"vendor": "AzureWave Technology Inc.", "model": "Steam Deck"},
+            "network": null,
+        })),
+        "the console away isn't listed last, whole and as itself"
+    );
+    for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
+        assert!(
+            words.contains("game console 2") && words.contains("away"),
+            "the console away isn't in the house at every width: {text}"
+        );
+    }
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("game console 1 game console on")
+            && words.contains("game console 2 game console away last on 7 d 2 h ago"),
+        "a console isn't said on, or away and when it was last on: {wide}"
+    );
+}
+
+#[test]
+fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
+    let mut network = network();
+    let gone = network.offline[0].clone();
+    let off = |id: &str, mac: &str, role: Role| Offline {
+        id: id.to_owned(),
+        macs: vec![mac.to_owned()],
+        roles: vec![role],
+        ..gone.clone()
+    };
+    network.offline.extend([
+        // The console on, by its id in another case, though the row was
+        // given an address no device holds.
+        off(
+            "mac:02:00:00:00:00:0F",
+            "02:00:00:00:00:3f",
+            Role::GameConsole,
+        ),
+        // A console given the console on's address too, as a dock's, but
+        // whose id names its own, which nothing on the network holds.
+        Offline {
+            name: "game console 3".to_owned(),
+            macs: vec![
+                "02:00:00:00:00:1f".to_owned(),
+                "02:00:00:00:00:0f".to_owned(),
+            ],
+            ..off(
+                "mac:02:00:00:00:00:1f",
+                "02:00:00:00:00:1f",
+                Role::GameConsole,
+            )
+        },
+        // The console away, listed again, last on earlier, in another case.
+        Offline {
+            id: "MAC:02:00:00:00:00:18".to_owned(),
+            name: "game console 2, before".to_owned(),
+            since: Some(1),
+            ..gone.clone()
+        },
+        // A device off with no console's role.
+        off(
+            "mac:02:00:00:00:00:2f",
+            "02:00:00:00:00:2f",
+            Role::Television,
+        ),
+    ]);
+    let listed: Vec<(&str, &str, Option<u64>)> = away(&network)
+        .iter()
+        .map(|(place, _)| (place.device, place.name, place.last_on))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("mac:02:00:00:00:00:18", "game console 2", gone.since),
+            ("mac:02:00:00:00:00:1f", "game console 3", gone.since),
+        ],
+        "a console on, the later of one listed twice, one away given a dock's address, \
+         or a device that's no console was listed wrong, or out of the record's order"
+    );
+    let answer = devices_json(&network);
+    let ids: Vec<String> = answer["devices"]
+        .as_array()
+        .expect("the answer lists devices")
+        .iter()
+        .map(|place| place["device"].as_str().unwrap_or("").to_ascii_lowercase())
+        .collect();
+    for id in &ids {
+        assert_eq!(
+            ids.iter().filter(|each| *each == id).count(),
+            1,
+            "a place was answered twice: {ids:?}"
+        );
+    }
+    // A device a source other than eero names by an id that names no
+    // address holds an away row of that id, and one whose id names an
+    // address it holds, each in any case.
+    let mut renamed = self::network();
+    let held = renamed
+        .devices
+        .iter_mut()
+        .find(|device| device.id == "mac:02:00:00:00:00:0f")
+        .expect("the made-up house has its console on");
+    held.id = "homekit:Deck".to_owned();
+    renamed.offline.extend([
+        off("HOMEKIT:deck", "02:00:00:00:00:4f", Role::GameConsole),
+        off(
+            "mac:02:00:00:00:00:0F",
+            "02:00:00:00:00:3f",
+            Role::GameConsole,
+        ),
+    ]);
+    let listed: Vec<&str> = away(&renamed)
+        .iter()
+        .map(|(place, _)| place.device)
+        .collect();
+    assert_eq!(
+        listed,
+        ["mac:02:00:00:00:00:18"],
+        "a console a device on holds by its id, or the address its id names, was listed away"
+    );
+}
+
+#[test]
+fn a_console_away_its_source_never_saw_on_answers_no_time() {
+    let mut network = network();
+    network.offline[0].since = None;
+    let answer = devices_json(&network);
+    assert_eq!(
+        answer["devices"]
+            .as_array()
+            .expect("the answer lists devices")
+            .last()
+            .map(|place| &place["last_on"]),
+        Some(&Value::Null),
+        "a console away with no time answered one"
+    );
 }

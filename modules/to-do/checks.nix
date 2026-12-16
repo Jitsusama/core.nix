@@ -17,7 +17,8 @@
 onLinux {
   # The daemon's tests run as it builds: each signal is read from its
   # words and a relative file is none; a to-do is keyed by its quest and
-  # id and judged only where something here can see it; a boot, a switch,
+  # id and judged only where something here can see it, a signal only
+  # where it names no other machine of the realm; a boot, a switch,
   # a switch to a commit or past it, a sign-in, a device and a file are
   # each heard, a boot or a switch only after the to-do was raised; a
   # failing check waits longer each time, to ten minutes; a check says its

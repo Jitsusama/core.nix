@@ -41,11 +41,11 @@
 # waiting, a quarter of the rate is theirs, split evenly between the lanes
 # on which they wait, and they take whatever Joel leaves.
 #
-# What comes down is held on each IFB (src/qdisc/): agents' bulk
-# together under 13.3 Mbit/s, whatever limits the line, beside Joel's
-# CAKE. Bulk there is every slice the upload calls bulk, so Nix's
-# substitutions, a switch's among them, offload's copies back and the
-# guests' downloads come down under it too, even one Joel waits on;
+# What comes down is held on each IFB (src/qdisc/): while a call may be
+# on, agents' bulk together under 13.3 Mbit/s, whatever limits the line,
+# beside Joel's CAKE, and outside a call unpaced. Bulk there is every
+# slice the upload calls bulk, so Nix's substitutions, offload's copies
+# back and the guests' downloads come down under it in a call too;
 # touching /run/shaper-held/agents-download-uncapped lets them past.
 #
 # Each time the shaper starts, the kernel warns "htb: cake qdisc 2: is
@@ -97,6 +97,7 @@ let
   vpns = config.jitsusama.shaper.vpns;
   networks = config.jitsusama.shaper.networks;
   networksFile = pkgs.writeText "shaper-networks.json" (builtins.toJSON networks);
+  networksFlag = "--networks ${networksFile}";
   # The port src/house.rs hears another machine's reports on.
   housePort = 47110;
   houses = lib.filter (house: house != null) (lib.catAttrs "house" (lib.attrValues networks));
@@ -245,6 +246,7 @@ in
             nothing.
           '';
         };
+        options.modem = import ./modem.nix lib;
         options.house = lib.mkOption {
           type = lib.types.nullOr (
             lib.types.submodule {
@@ -716,14 +718,14 @@ in
     };
   };
 
-  # What the shaper sets its rates from (src/record.rs): each direction's
-  # own delay from ICMP timestamps, the gateway's round trip and what the
-  # link carried, a file a day for eight days, so a change to the
-  # controller is replayed over a real week before it shapes anything. It
-  # needs a raw socket and nothing else. It runs as a user of its own rather
-  # than a dynamic one, whose state systemd keeps in a folder only root can
-  # open: the days are replayed by the machine's user, and they
-  # hold only delays to public resolvers and what the link carried.
+  # What the shaper sets its rates from (src/record/): each direction's own delay from ICMP
+  # timestamps, the gateway's round trip and what the link carried, a file a day for eight
+  # days, so a change to the controller is replayed over a real week before it shapes
+  # anything. It needs a raw socket and nothing else. It runs as a user of its own rather
+  # than a dynamic one, whose state systemd keeps in a folder only root can open: the days
+  # are replayed by the machine's user, and hold delays to public resolvers, what the link
+  # carried, a modem's measures and, as the name each stay's first line gives its network,
+  # its router's hardware address, which the replays tell networks apart by.
   config.users.users.shaper-record = {
     isSystemUser = true;
     group = "shaper-record";
@@ -741,7 +743,7 @@ in
     # shaper's restart, the very moment worth seeing, fell inside.
     stopIfChanged = false;
     serviceConfig = {
-      ExecStart = "${shaper}/bin/shaper record --state /var/lib/shaper-record";
+      ExecStart = "${shaper}/bin/shaper record --state /var/lib/shaper-record ${networksFlag}";
       Restart = "always";
       RestartSec = 5;
       User = "shaper-record";

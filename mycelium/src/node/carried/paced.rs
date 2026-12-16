@@ -164,8 +164,9 @@ pub(in crate::node) enum Asks {
     Program,
 }
 
-/// Why the carry `asks` of the session going by `address` waits
-/// until `again` ([`Returns::again`]), and what its asker does: no
+/// Why the carry `asks` of the session going by `address`, closed and
+/// run again on the machine `here`, said by that name, waits until
+/// `again` ([`Returns::again`]), and what its asker does: no
 /// call of an agent's or a program's lifts the wait, so it asks
 /// again then, and where the session must move sooner its
 /// orchestrator is told. A session that asks of itself is told to
@@ -177,16 +178,20 @@ pub(in crate::node) enum Asks {
 /// as an earlier time than now, and the minute of one over a day
 /// long, as a clock set back may leave, comes round before it ends.
 #[must_use]
-pub(in crate::node) fn refusal(asks: Asks, address: &str, again: Timestamp) -> String {
+pub(in crate::node) fn refusal(
+    asks: Asks,
+    (here, address): (&str, &str),
+    again: Timestamp,
+) -> String {
     let clock = again.strftime("%H:%MZ");
     let closed = format!(
-        "{address} was closed and run again here by {MOST} failed carries begun within the \
-         hour"
+        "{address} was closed and run again on {here} by {MOST} failed carries begun within \
+         the hour"
     );
     match asks {
         Asks::Own => format!(
             "{closed}, so an agent's carry of it waits until {clock}: ask it again then. \
-             Nothing asked from here lifts that wait: where it must move sooner, tell your \
+             Nothing you ask lifts that wait: where it must move sooner, tell your \
              orchestrator, as a finding"
         ),
         Asks::Order => format!(

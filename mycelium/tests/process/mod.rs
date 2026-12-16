@@ -65,6 +65,9 @@ pub fn mycelium(home: &Path, args: &[&str]) -> Command {
         // harness keeps its state, which a node started here would
         // then judge runs by and say so in its log.
         .env_remove("MYCELIUM_HARNESS_STATE")
+        // Nor the link that harness stands at, which a node started
+        // here would read its machine's `starts_under` by.
+        .env_remove("MYCELIUM_HARNESS_LINK")
         .stdin(Stdio::null());
     command
 }

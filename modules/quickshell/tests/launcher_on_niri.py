@@ -86,6 +86,9 @@ TYPING = ("find", "insert")
 LATELY_KEPT = 16
 # How long a place makes no row before an opening's work is taken as done: many frames.
 SETTLED = 0.5
+# What the shell warns of at each try of a socket nothing serves: a case that runs no daemon
+# filled forty of its log's last sixty lines with it, so its end said little of the launcher.
+UNSERVED = "QLocalSocket::ServerNotFoundError"
 
 # QEMU's names for the keys the desktop's tests press, as wtype's arguments.
 KEYS = {
@@ -374,8 +377,14 @@ class Shell:
         assert not lingered, f"still running 10 s after asked to end: {lingered}\n{self.tail()}"
 
     def tail(self) -> str:
-        """Give the end of the shell's log, to say why a wait failed."""
-        return "\n".join(self.log.read_text(errors="replace").splitlines()[-60:])
+        """Give the end of the shell's log, to say why a wait failed.
+
+        Its warnings of a socket nothing serves (UNSERVED) are counted, not listed.
+        """
+        lines = self.log.read_text(errors="replace").splitlines()
+        said = [line for line in lines if UNSERVED not in line]
+        unserved = f"and {len(lines) - len(said)} warnings of a socket nothing serves"
+        return "\n".join([*said[-60:], unserved])
 
     def ipc(self, *words: str) -> str:
         """Give the command that calls the launcher's IPC with these words."""
@@ -569,13 +578,17 @@ class Shell:
         """Wait until what the launcher shows passes the test.
 
         Each change the launcher reports is tested as it comes, so a state it passes through is
-        seen, and it's asked again now and then besides.
+        seen, and it's asked again now and then besides. One that never comes says the shell's
+        last lines, as the waits on its reports do: a red said only what the card last showed, and
+        why it showed that was found by a second run made to print them.
         """
         since = self.mark()
         deadline = time.monotonic() + timeout.total_seconds()
         shown = self.showing()
         while not test(shown):
-            assert time.monotonic() < deadline, f"the launcher never showed what's wanted: {shown}"
+            if time.monotonic() >= deadline:
+                failed = f"the launcher never showed what's wanted: {shown}\n{self.tail()}"
+                raise AssertionError(failed)
             reports, since = self.said_since(since)
             for said in reports:
                 if said.startswith("showing ") and test(json.loads(said[len("showing ") :])):
@@ -956,20 +969,26 @@ def searched(shell: Shell) -> int:
 
 
 # What the shell says once it has warmed every source and kept home and each chord's place
-# (Launcher.qml's warmNext), and how long a case waits for it.
+# (Launcher.qml's warmNext), what it says once it has then drawn those places ahead or found
+# it can't (placesAheadEnd), and how long a case waits for both.
 WARMED_SAID = "places kept as the shell started"
+PLACES_DRAWN_SAID = "launcher: places drawn ahead after home, "
 WARMED = timedelta(seconds=30)
 
 
 def warmed(shell: Shell) -> None:
-    """Wait until the shell has warmed its sources and kept each chord's place, as it starts.
+    """Wait until the shell has warmed its sources and kept and drawn each chord's place.
 
     Warming is put off by each opening until the launcher has been shut a second and a half,
     so after the openings before it, it runs inside a shut case's own counts: each place it
-    keeps is a search, and a row of every source is made.
+    keeps is a search, and a row of every source is made. The places' drawing after it puts
+    each one's kept rows in the shut card for two frames, so it's waited out too.
     """
     deadline = time.monotonic() + WARMED.total_seconds()
-    while WARMED_SAID.encode() not in shell.log.read_bytes()[shell.launched :]:
+    while not all(
+        said.encode() in shell.log.read_bytes()[shell.launched :]
+        for said in (WARMED_SAID, PLACES_DRAWN_SAID)
+    ):
         assert time.monotonic() < deadline, f"the shell never finished warming:\n{shell.tail()}"
         time.sleep(POLL)
 

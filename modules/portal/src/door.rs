@@ -81,6 +81,13 @@ pub fn names_a_cell(address: &str) -> bool {
 /// what came of it, and a caller waits on a door.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
+/// What stands before a line a caller chose, wherever an ostiole
+/// says it, so no line a program wrote reads as the ostiole's own.
+pub const MARK: &str = "said from outside";
+
+/// Why an ask heard only once `PATIENCE` had passed is refused.
+pub const TOO_LATE: &str = "its window heard too late to answer";
+
 /// What a caller asked of the window: that it show a cell.
 #[derive(Debug)]
 pub struct Asked {
@@ -94,6 +101,30 @@ pub struct Asked {
     pub at: Instant,
     /// Where the window says what came of it: shown, or why not.
     pub answer: Sender<Result<Came, Refusal>>,
+}
+
+/// A line a caller asked the window to say on its row.
+#[derive(Debug)]
+pub struct Line {
+    /// The words: one line of them, held to what a row takes
+    /// before the window hears of it.
+    pub words: String,
+    /// The process that asked, where the socket says which.
+    pub by: Option<u32>,
+    /// When it asked: a window that hears it only once `PATIENCE`
+    /// has passed says nothing for it.
+    pub at: Instant,
+    /// Where the window says that it said the line, or why not.
+    pub answer: Sender<Result<(), Refusal>>,
+}
+
+/// What a caller asked of the window from outside.
+#[derive(Debug)]
+pub enum Outside {
+    /// That it show a cell.
+    Show(Asked),
+    /// That it say a line on its row.
+    Say(Line),
 }
 
 /// What came of an ask the window took.

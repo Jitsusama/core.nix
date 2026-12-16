@@ -109,9 +109,10 @@ pub struct Survey<'a> {
     /// How spend-watch's collection stands, which says what a thing
     /// with no figure of its own says of what it spent.
     pub spend_seen: SpendSeen,
-    /// What a session spent today, in dollars, by pi's id for it, and
-    /// whether that is an estimate; none where spend-watch says none.
-    pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
+    /// Spend-watch's books of spans, today's among them, the cells they
+    /// are trusted to leave out for having spent nothing and whom they
+    /// name each cell by (`spend_book.rs`).
+    pub spans: crate::spend_spans::Book<'a>,
     /// How many landings a cell made today, by its address.
     pub landed: &'a dyn Fn(&str) -> usize,
     /// The acts an orchestration has today, by its lead's address, as
@@ -124,6 +125,11 @@ pub struct Survey<'a> {
     /// the last readings kept, at least five seconds apart, the newest
     /// last; none kept draws no line.
     pub busy_shares: &'a [f64],
+    /// When the node was first heard to say a machine stopped or
+    /// released, in milliseconds since 1970, by the machine's name:
+    /// what rent's last sample is weighed against (rent.rs's
+    /// `node_runs`).
+    pub stopped: &'a HashMap<String, i64>,
     /// What Health's checks read from beyond these records.
     pub signs: &'a Signs<'a>,
     /// The realm's map, where the daemon is told of one.
@@ -199,11 +205,18 @@ impl<'a> Survey<'a> {
     }
 
     /// What each of `cells` spent today, the costliest first, with
-    /// whether that is an estimate; one that spent nothing is left out.
+    /// whether that is an estimate; one that spent nothing is left out,
+    /// as is each session after the first of a quest read by that
+    /// quest, whose figure is all of theirs.
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
+        let mut said = std::collections::HashSet::new();
         let spent = cells.iter().filter_map(|cell| {
-            let (dollars, estimated) = (self.spent)(cell.session)?;
+            let quest = self.spans.quest(cell.session);
+            if quest.is_some_and(|quest| !said.insert(quest)) {
+                return None;
+            }
+            let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });
         let mut spent: Vec<(&Cell, f64, bool)> = spent.collect();
@@ -304,6 +317,18 @@ pub fn reached(machine: &Value) -> bool {
         machine["state"].as_str(),
         Some("unreachable" | "stopped" | "released")
     )
+}
+
+/// Whether the node says a machine runs: yes of one it reaches, no of
+/// one stopped on purpose or released, and nothing of one out of
+/// reach, which may be either.
+#[must_use]
+pub fn runs(machine: &Value) -> Option<bool> {
+    match machine["state"].as_str() {
+        Some("unreachable") => None,
+        Some("stopped" | "released") => Some(false),
+        _ => Some(true),
+    }
 }
 
 /// How many processors a machine has, 0 where its node says none.
@@ -580,6 +605,7 @@ pub(crate) mod fixture {
         pub(crate) holds: HashMap<String, Hold>,
         pub(crate) slices: HashMap<String, Hold>,
         busy_shares: Vec<f64>,
+        stopped: HashMap<String, i64>,
     }
 
     /// The holds a part of the realm's records gives, by what each is of.
@@ -607,6 +633,7 @@ pub(crate) mod fixture {
                 spoken: crate::spoken::spoken(),
                 words: Said::of_thing(crate::said::LAUNCHERS, "agents")
                     .expect("the launcher's words read"),
+                stopped: HashMap::new(),
                 records,
             }
         }
@@ -639,32 +666,18 @@ pub(crate) mod fixture {
                 cells: &CELLS,
                 holds: &self.holds,
                 spend_seen: super::SpendSeen::Read,
-                spent: &spent,
+                spans: crate::spend_spans::Book::bare(Some(self.spend())),
                 landed: &landed,
                 acts_of: &no_acts,
                 closed: &[],
                 busy_shares: &self.busy_shares,
+                stopped: &self.stopped,
                 signs: &crate::health::UNREAD_SIGNS,
                 map: self.records["map"].as_str(),
                 now: NOW,
                 found: OnceCell::new(),
             }
         }
-    }
-
-    /// What each session spent today, as the realm's spend says it.
-    fn spent(session: &str) -> Option<(f64, bool)> {
-        let dollars = match session {
-            "s-reef01" => 6.0,
-            "s-reef02" => 12.4,
-            "s-nets01" => 11.0,
-            "s-tide01" => 7.88,
-            "s-lamp01" => 4.5,
-            "s-lamp02" => 8.25,
-            "s-kelp01" => 3.0,
-            _ => return None,
-        };
-        Some((dollars, false))
     }
 
     /// The fixture's orchestration offers no act but stepping in and Peek.
@@ -762,10 +775,5 @@ pub(crate) mod fixture {
             (NOW, crate::contract::now_ms()),
             "the fixture stands at the moment its realm says"
         );
-        for cell in &CELLS {
-            let said = &read.records["spend"]["sessionsOver"][cell.session]["today"]["dollars"];
-            let spent = spent(cell.session).map(|(dollars, _)| dollars);
-            assert_eq!(said.as_f64(), spent, "what {} spent today", cell.address);
-        }
     }
 }

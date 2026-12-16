@@ -46,7 +46,9 @@ What the theme module gives a website, on every machine:
   Keys list; `first.js` a first screen that doesn't reach what
   explains the page, or spends room on a reader's way around it;
   `walls.js` each stretch of a page to read that runs past 400 words, or
-  900 with its rows counted, with nothing drawn among them; and
+  900 with its rows counted, with nothing drawn among them; `cold.js`
+  judges nothing and reads from the page as drawn what each reader of
+  the cold read is given, whose fixed words are `cold-read.md`; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
   on its working surface, which a foot that only wraps its status is
   not, a thing said twice in one window, a head past
@@ -54,7 +56,8 @@ What the theme module gives a website, on every machine:
   drawn as a band, a boxed control and a drawn word over another.
   `seen.js` is run in the page before any of them: it holds what the
   probes share, so none keeps a copy that drifts: whether words are kept
-  for a screen reader alone, which seven ask, and the Escape `gate.js`
+  for a screen reader alone, which seven ask, where a box is laid and
+  what frames it, which `column.js` asks, and the Escape `gate.js`
   and `help.js` press on a Keys list, with the browser's part of it.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
   or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
@@ -72,15 +75,25 @@ What the theme module gives a website, on every machine:
 - `walls-test.py` holds `walls.js` to both sides of its two bounds, to
   what counts as drawn and to what is no word of a run, as
   `walls-probe-names-words-with-nothing-drawn` runs it.
+- `cold-test.py` holds `cold.js` to a first screen's words at both
+  windows and at its foot, the headings alone, what the whole page's
+  reader is and isn't given, words joined as they're drawn, each part's
+  opening sentence, the stamp of the page's words and the four files it
+  saves, as
+  `cold-probe-gives-each-reader-what-the-page-draws` runs it.
 - `rest-test.py` holds `rest.js` to an interface at rest at the same two
   windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take
   those windows, and the page they open, from `probe_browser.py`.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
-  as `layout-probe-names-a-squeeze-that-wraps` runs it.
+  and its folds to a page read once it lies still, as
+  `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `column-test.py` holds `column.js` to a page's one column, and to the
   column inside each frame, card and part that scrolls, with the page of
-  15 December 2026 as its first case, as
-  `column-probe-holds-a-page-to-one-column` runs it.
+  15 December 2026 as its first case, and `column-lines-test.py` holds
+  it to what one line draws, a button and a chip, and to leaving the
+  page as it found it; `column-probe-holds-a-page-to-one-column` runs
+  both, and both open their page through `column_page.py`. They are
+  two files since one had reached the 800 lines no code file passes.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,

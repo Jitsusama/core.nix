@@ -225,9 +225,9 @@ mod tests {
         use crate::tests::git_in;
         let repo = crate::tests::scratch("pass-at");
         let first = add(&repo, "a.qml", "one\ntwo\nthree\nfour\nfive\n");
-        git_in(&repo, &["branch", "head"]);
+        git_in(&repo, &["branch", "topic"]);
         add(&repo, "a.qml", "ONE\ntwo\nthree\nfour\nfive\n");
-        git_in(&repo, &["checkout", "-q", "head"]);
+        git_in(&repo, &["checkout", "-q", "topic"]);
         let passed = add(&repo, "a.qml", "one\ntwo\nthree\nfour\nFIVE\n");
         git_in(&repo, &["merge", "-q", "--no-edit", "main"]);
         let head = git_in(&repo, &["rev-parse", "HEAD"]);

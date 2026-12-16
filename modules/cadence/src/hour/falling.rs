@@ -459,7 +459,8 @@ mod tests {
         };
         let fell = |told: Option<&str>| {
             let told = |_: &str| told.map(str::to_owned);
-            let (lines, file) = to_see::measures(&there, now, "O", true, told);
+            let unknown = &to_see::tests::unknown;
+            let (lines, file) = to_see::measures(&there, now, "O", true, told, unknown);
             let mut all = vec![past("a")];
             all.extend(lines);
             all.extend(file);

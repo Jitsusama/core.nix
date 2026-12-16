@@ -12,6 +12,12 @@ Given a mycelium node's socket (`--node`), it also lists the to-dos that
 sessions on other machines say of themselves, beside this machine's
 ([`src/far.rs`][far]). A key the folder says stays the folder's.
 
+A to-do of the folder's that names another machine of the realm, by the
+name the node gives it, waits on no signal here: this machine's boot,
+switch or sign-in says nothing of that one. A name that is no machine's
+is taken as this one's, and until the node has said the realm's machines
+no to-do that names one waits on a signal here.
+
 ## Records
 
 A to-do's record is `to-do:<quest>:<id>`, with `item`, `verdict`, `joel`,

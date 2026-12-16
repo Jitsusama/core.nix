@@ -22,7 +22,8 @@
 //! person's ground in the cloud, or a worker that says it takes carries
 //! and that its node names, never to one of the person's machines
 //! outside the cloud, nor to a machine that hasn't said its room
-//! lately or is cordoned and refuses by nothing, with room whose
+//! lately, is cordoned and refuses by nothing, or says more than
+//! seven tenths of its work disk used, with room whose
 //! latest facts are
 //! fresh enough to place by, placed as any work is, onto ground as
 //! firm as here's, never one in a turn, on the person's screen,
@@ -41,9 +42,7 @@ use std::collections::{BTreeSet, VecDeque};
 use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 
-use super::ground;
-use super::refusal::one_line;
-use super::{Arose, START_UNSENT, Step, step_said};
+use super::{Arose, START_UNSENT, Step, ground, refusal::one_line, step_said};
 use crate::balance::{Flag, HELD_FROM, Reading, WINDOW};
 use crate::declared::{Declared, Kind};
 use crate::facts::Machine;
@@ -51,6 +50,9 @@ use crate::guarded::Guarded;
 use crate::placement::{self, Loads, Need, Placement, Work};
 use crate::record::{Session, State};
 use crate::room::Limit;
+
+pub(super) mod empties;
+mod screens;
 
 /// How long the readings must say a machine is over by its own pressure
 /// before it eases itself, through lone readings saying otherwise
@@ -409,10 +411,15 @@ pub struct History {
     /// Each session whose carry, chosen to ease this machine, its node
     /// last refused before keeping it, with when.
     unkept: std::collections::BTreeMap<String, Timestamp>,
-    kept_eases: Result<usize, String>,
+    /// How many carries the record says its node made to ease it within
+    /// the day, or why that can't be told; none until the node read it.
+    kept_eases: Option<Result<usize, String>>,
     /// The carries this machine's node made to ease it that haven't
     /// landed yet, as it last judged them.
     on_way: Vec<Moved>,
+    /// When its looks first read as ended each session the latest
+    /// read so, since one last read that session otherwise.
+    ended_since: std::collections::BTreeMap<String, Timestamp>,
     /// The machines its node's own carry takes each session to no
     /// more, for what only the node knows, as it last said.
     kept_from: KeptFrom,
@@ -447,17 +454,14 @@ impl Default for History {
             moved: Vec::new(),
             unkept: std::collections::BTreeMap::new(),
             on_way: Vec::new(),
+            ended_since: std::collections::BTreeMap::new(),
             kept_from: KeptFrom::new(),
             failed: Vec::new(),
             carries_none: None,
             sleeps_none: None,
             passed_over: 0,
             chosen: BTreeSet::new(),
-            kept_eases: Err(
-                "the carries kept here haven't been read, so how many this machine \
-                             carried within the day can't be told"
-                    .to_owned(),
-            ),
+            kept_eases: None,
         }
     }
 }
@@ -654,8 +658,14 @@ impl History {
     /// time and [`REASK`]. None of them, with the one why, where
     /// this node refused a carry's start itself within
     /// [`REASK_HERE`] before `now` ([`Failed::holds_every`]), by the
-    /// latest such start, held alike where dated ahead.
-    fn not_failed_lately(&self, peers: &[Machine], now: Timestamp) -> (Vec<Machine>, Vec<String>) {
+    /// latest such start, held alike where dated ahead. Each why
+    /// names `here`, the machine whose node made the carry.
+    fn not_failed_lately(
+        &self,
+        here: &str,
+        peers: &[Machine],
+        now: Timestamp,
+    ) -> (Vec<Machine>, Vec<String>) {
         let refused_here = self
             .failed
             .iter()
@@ -663,12 +673,10 @@ impl History {
             .filter(|one| now.duration_since(one.at) < REASK_HERE)
             .max_by_key(|one| one.at);
         if let Some(one) = refused_here {
+            let (step, at, mins) = (step_said(&one.step), one.at, REASK_HERE.as_mins());
             let why = format!(
-                "a carry from here failed at its {} on this machine at {}, before any machine \
-                 was asked, so none is carried within {} minutes of that",
-                step_said(&one.step),
-                one.at,
-                REASK_HERE.as_mins()
+                "a carry from {here} failed at its {step} at {at}, before any machine was \
+                 asked, so none is carried within {mins} minutes of that"
             );
             return (Vec::new(), vec![why]);
         }
@@ -683,13 +691,11 @@ impl History {
                     .filter(|one| now.duration_since(one.at) < REASK)
                     .max_by_key(|one| one.at);
                 left_out.extend(latest.map(|one| {
+                    let (to, at) = (&one.to, one.at);
+                    let (step, mins) = (step_said(&one.step), REASK.as_mins());
                     format!(
-                        "a carry from here to {} failed at its {} at {}, so none is carried \
-                         there within {} minutes of that",
-                        one.to,
-                        step_said(&one.step),
-                        one.at,
-                        REASK.as_mins()
+                        "a carry from {here} to {to} failed at its {step} at {at}, so none \
+                         is carried to {to} within {mins} minutes of that"
                     )
                 }));
                 latest.is_none()
@@ -757,7 +763,7 @@ impl History {
     /// Notes how many carries the record of carries says this machine's
     /// node made to ease it within the day, or why that can't be told.
     pub fn kept_eases(&mut self, count: Result<usize, String>) {
-        self.kept_eases = count;
+        self.kept_eases = Some(count);
     }
 
     /// Has the machine carry away at most `daily` sessions within a
@@ -774,19 +780,18 @@ impl History {
         self.daily
     }
 
-    /// Notes the carries this machine's node made to ease it that, as it
-    /// judges them now, haven't landed yet: each still told to its
-    /// session, or gone from here and not yet running where it went.
-    pub fn on_way(&mut self, on_way: Vec<Moved>) {
-        self.on_way = on_way;
-    }
-
     /// How many sessions `here` carried away to ease itself within the
-    /// day before `now`.
+    /// day before `now`, or why that can't be told, said of `here` by
+    /// name where its node hasn't read the record of carries.
     /// The larger of the carries this node remembers and those the record
     /// of carries holds, so a record cut short lifts nothing.
     fn eased_today(&self, here: &str, now: Timestamp) -> Result<usize, String> {
-        let kept = self.kept_eases.clone()?;
+        let kept = self.kept_eases.clone().ok_or_else(|| {
+            format!(
+                "the carries kept on {here} haven't been read, so how many it carried within \
+                 the day can't be told"
+            )
+        })??;
         let remembered = self
             .moved
             .iter()
@@ -1071,11 +1076,12 @@ fn carry(
         .filter(|machine| aside.is_none() || ground::kept_as_lent(machine, here.guarded))
         .collect();
     if peers.is_empty() && aside.is_none() {
-        return nothing(
-            "no machine with room is a peer or a worker named here taking carries it may carry \
-             to, with facts fresh enough to place by, that no session came from within the hour"
-                .to_owned(),
-        );
+        return nothing(format!(
+            "no machine with room is a peer or a worker named on {} taking carries it may \
+             carry to, with facts fresh enough to place by, that no session came from within \
+             the hour",
+            here.name
+        ));
     }
     carried(here, cells, reading, history, &peers, aside.as_deref(), now)
 }
@@ -1191,7 +1197,8 @@ fn over(
 /// `reading` aren't too old to place by, and none a session came from
 /// within the hour; [`carry`] then leaves out those where no carried
 /// session starts, and [`carried`] the person's own outside the cloud,
-/// those unheard, and those cordoned that refuse by nothing. A worker
+/// those unheard, those cordoned that refuse by nothing, and those
+/// whose work disk is nearly full. A worker
 /// is where the person's load
 /// goes off their machines, so one named that says it takes carries
 /// takes a session where their ground in the cloud takes none; [`ground::firm`] still keeps a strict session off it. A
@@ -1281,12 +1288,12 @@ fn carried(
     // A machine where a carry of this node's just failed is passed
     // over first, and said first, so the rest is judged without it.
     let (peers, mut left_out) = taking_any(history, (here.name, here.declared), peers, now);
-    // A room a run holds whole takes none of them either, nor does a
-    // machine of the person's own outside the cloud, nor one that
-    // hasn't said its room lately or is being emptied.
+    // A room a run holds whole takes none of them either, nor does one
+    // of the person's own outside the cloud, nor one that hasn't said
+    // its room lately, is being emptied, or says its work disk near full.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
-    let peers = heard_and_staying(peers, &mut left_out, now);
+    let peers = screens::screened(peers, &mut left_out, now);
     // One it chose within the day and was handed all the same is
     // chosen by none, and said nothing of beside the rest, as one it
     // was never handed is.
@@ -1399,7 +1406,7 @@ fn carried(
 /// ([`off_the_persons_own`]): where no cloud ground and no worker
 /// takes the session, nothing is carried, however much room one of
 /// theirs has. Nor is one unheard, or cordoned and refusing by
-/// nothing ([`heard_and_staying`]). Cloud ground that takes it goes before any
+/// nothing ([`screens::heard_and_staying`]). Cloud ground that takes it goes before any
 /// worker, saturated or over a limit though it be, and is said to take
 /// it as it stands ([`unclear`]).
 /// Placement keeps work that names
@@ -1465,7 +1472,7 @@ impl Taker {
 
 /// Where placement ranks `one`, best first, as placement's own tiers
 /// do among machines heard lately, as each weighed here is
-/// ([`heard_and_staying`]): within its limits, then over a limit, then
+/// ([`screens::heard_and_staying`]): within its limits, then over a limit, then
 /// saturated.
 const fn tier(one: &placement::Judgement) -> u8 {
     match (one.saturated, one.over) {
@@ -1512,7 +1519,7 @@ const fn unclear(one: &placement::Judgement) -> Option<&'static str> {
 /// then by name, with how placement judged it. None of them is unheard,
 /// and one cordoned is among them only where it refuses outright, so
 /// none placement would order by its cordon takes the work
-/// ([`heard_and_staying`]). Why each that doesn't take it doesn't is
+/// ([`screens::heard_and_staying`]). Why each that doesn't take it doesn't is
 /// added to `refused`.
 fn best_alone(
     work: &Work,
@@ -1607,7 +1614,7 @@ fn taking_any(
     peers: &[Machine],
     now: Timestamp,
 ) -> (Vec<Machine>, Vec<String>) {
-    let (peers, mut left_out) = history.not_failed_lately(peers, now);
+    let (peers, mut left_out) = history.not_failed_lately(here.0, peers, now);
     let (peers, more) = bringing_any_back(here, &peers);
     left_out.extend(more);
     (peers, left_out)
@@ -1705,51 +1712,6 @@ fn off_the_persons_own(
                 ));
             }
             !theirs
-        })
-        .collect()
-}
-
-/// Those of `peers` that said their room lately, as placement hears a
-/// room ([`placement::heard`]), and aren't cordoned
-/// ([`placement::CORDONED`], as `prefer_not`, on a machine that
-/// refuses by nothing), with why each other is left out added to
-/// `left_out`. A machine that hasn't said its room lately can't show a
-/// start would land there, and one cordoned is being emptied, so a
-/// session carried onto it moves twice: neither takes a session a look
-/// chose, cloud ground or a worker, however idle it last said it was.
-/// One saturated or over a limit still does, said as it stands
-/// ([`unclear`]), since easing is there to load the cloud.
-fn heard_and_staying(
-    peers: Vec<Machine>,
-    left_out: &mut Vec<String>,
-    now: Timestamp,
-) -> Vec<Machine> {
-    // As placement reads the key, and as the balance row says such a
-    // machine: one that would rather not is being emptied, and one
-    // that refuses, by the key or by any other, is refused as any
-    // taint refuses, in the machine's own words, whatever it would
-    // rather not.
-    let cordoned = |machine: &Machine| {
-        use crate::declared::Effect::{Never, PreferNot};
-        let taints = placement::taints(machine);
-        taints
-            .iter()
-            .any(|taint| taint.key == placement::CORDONED && taint.effect == PreferNot)
-            && !taints.iter().any(|taint| taint.effect == Never)
-    };
-    peers
-        .into_iter()
-        .filter(|machine| {
-            let why = if !placement::heard(machine, now) {
-                "hasn't said its room lately, so nothing shows a session carried there would \
-                 start"
-            } else if cordoned(machine) {
-                "is cordoned, so being emptied, and a session carried there would move again"
-            } else {
-                return true;
-            };
-            left_out.push(format!("{} {why}", machine.name));
-            false
         })
         .collect()
 }
@@ -1880,6 +1842,8 @@ pub(super) mod tests {
     use crate::room::{Limit, Pressure, Room, Takes};
 
     mod looser;
+    mod nearly_full;
+    mod own_name;
 
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";
 
@@ -3374,14 +3338,6 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &history)).is_some()
         };
         assert!(told(1) && !told(0), "having carried none, one more or none");
-        let mut unread = History::default();
-        unread.read("skiff", &reading(&realm, ago(11)));
-        unread.read("skiff", &reading(&realm, now()));
-        assert!(
-            why_not(&chose(&realm, &[cell("s1")], &unread))
-                .starts_with("the carries kept here haven't been read"),
-            "a node that hasn't read the record carries nothing"
-        );
         // One short of the day's within it, and the last `at` ago from
         // `from`.
         let with_last = |at: Timestamp, from: &str| {

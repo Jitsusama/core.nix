@@ -20,3 +20,6 @@ it, since that file is long and takes no line more.
   begin on: skiff holding each session of one carry it carries on,
   the carry's lines and handover laid, and for sessions that carried
   and closed their done files and ended presences too.
+- `waits.rs`: no case. What a case waits on as its node fails a
+  carry: the word the node leaves for HARBOR's session, which it
+  leaves before it waits on the hold that names that session.

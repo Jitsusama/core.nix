@@ -63,6 +63,7 @@
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cell_spend`: what spend-watch says one cell spent, for its page and its row.
+//! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
@@ -71,6 +72,10 @@
 //! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `named`: the ask whether a name is a network's, and its place.
 //! - `carried_place`: the place Carried, every carry the node keeps.
+//! - `starts_refused`: why Let Them Start wasn't done, in words for the foot.
+//! - `traffic`: what a machine's network carries in a day, since its boot.
+//! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
+//! - `spend_book`: spend-watch's books as a sum reads them, and whom they name a cell by.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
@@ -82,7 +87,7 @@
 //! - `network_page`: one network's page, part by part.
 //! - `machines_place`: the place Machines, this one first, the idle folded.
 //! - `machine_page`: one machine's page, part by part.
-//! - `health`: the place Health, nine checks, each by its source's judgement.
+//! - `health`: the place Health, ten checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
 //! - `spend_beat`: spend-watch's collection, shown only while its watch runs.
 //! - `rent`: what the machines rented for the work cost, as spend-watch
@@ -175,16 +180,21 @@ pub mod signs;
 pub mod sources;
 pub mod spacing;
 pub mod spend_beat;
+pub mod spend_book;
+pub mod spend_spans;
 pub mod spoken;
 pub mod sprout;
 pub mod standing;
+pub mod started_by;
 pub mod starts;
+pub mod starts_refused;
 pub mod starts_stopped;
 pub mod survey;
 pub mod surveyed;
 pub mod talks;
 pub mod tally;
 pub mod tell;
+pub mod traffic;
 pub mod tree;
 pub mod typed;
 pub mod unjoined;

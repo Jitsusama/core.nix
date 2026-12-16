@@ -4,11 +4,10 @@
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why, held_off};
-use crate::band::{Band, Thresholds};
+use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
-use crate::giving_way::{Elsewhere, GivingWay, beside};
 use crate::holders::Taken;
 use crate::host::{FRESH, Scan};
 use crate::journal::Line;
@@ -346,7 +345,7 @@ impl Guard {
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
         self.said.surveyed(&trees);
-        let held = held_trees(&self.config, running, &parks);
+        let (held, spending) = (held_trees(&self.config, running, &parks), trees.spending());
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
@@ -355,7 +354,7 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if trees.spends(dir) {
+            if spending.spends(dir) {
                 return true;
             }
             let Some(checkout) = finished::read(dir) else {
@@ -406,6 +405,7 @@ impl Guard {
             unread: Vec::new(),
             parks: &parks,
             parked: (0, Vec::new()),
+            carried: crate::carried::Held::default(),
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -429,8 +429,7 @@ impl Guard {
         if part.is_some() {
             return Ok((scan, offers));
         }
-        (self.kept, self.survey_said) = (kept, Some(said));
-        self.ledgers_noted = ledger_notes;
+        (self.kept, self.survey_said, self.ledgers_noted) = (kept, Some(said), ledger_notes);
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
@@ -493,45 +492,6 @@ impl Guard {
                 self.memory.unrun_why.remove(source);
             }
         }
-    }
-
-    /// The watched filesystems but `device`'s, as their last measure left
-    /// them and with whether a writer stands frozen for each, for a pass
-    /// there to give way to.
-    pub(super) fn elsewhere(&self, device: u64) -> Vec<Elsewhere> {
-        let others = self
-            .watched
-            .iter()
-            .filter(|&(&other, _)| other != device)
-            .filter_map(|(_, watched)| {
-                let bands = Thresholds::new(&self.config.bands, watched.space?.total);
-                Some((watched.path.clone(), bands, watched.band))
-            });
-        beside(others, &self.memory.frozen)
-    }
-
-    /// What a pass in `band` on `device`, run for `why` from the
-    /// monotonic time `now`, gives way to: another disk grown short of
-    /// room, a thaw, and a writers' hold where one would have kept the
-    /// pass from starting. A clear somebody asked for finishes, resting
-    /// no more: its ask is spent whatever its pass did, and no hold
-    /// keeps it off. Beside another disk and a thaw a pass is as short
-    /// of room as the worse of its aim and its disk: the garbage's own
-    /// aims as upkeep does on a disk of any band, and gives way to
-    /// neither on a nearly full one. A hold it heeds as [`heeds`] says.
-    pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
-        let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
-        let measure = std::sync::Arc::clone(&self.measure);
-        let giving = GivingWay::new(band.max(measured), self.elsewhere(device))
-            .measured_by(Box::new(move |path| measure(path)));
-        if why == Why::Clear {
-            return giving.finishing();
-        }
-        if !heeds(why, band, measured) {
-            return giving;
-        }
-        let looks = self.looks_for_holds(now);
-        giving.heeding(Box::new(move || looks.held()))
     }
 
     /// Whether a pass, with the system daemon unheard, kept something only
@@ -611,6 +571,7 @@ impl Guard {
             };
             self.upkeep_judged = Some((tick.wall, before));
             let kept = self.kept_unvouched(scan, report);
+            self.memory.upkeep_ran = Some(tick.wall);
             if let Some((upkept, unheard)) =
                 upkept_after(self.memory.upkept, (tick.wall, retry), before, kept)
             {

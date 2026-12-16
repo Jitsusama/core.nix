@@ -158,27 +158,50 @@ once the machine's memory isn't under pressure, its lines to
 cost well under a dollar.
 
 ```sh
-node --no-warnings tests/host/soak/upstream/real-ready.mts &&
+if [ -z "${out-}" ]; then
+  echo 'name the folder the run writes to first, as out=FOLDER' >&2
+  false
+elif node --no-warnings tests/host/soak/upstream/real-ready.mts \
+  --passed=PATH,HOME,PI_PROXY_API_KEY; then
   systemd-run --user --unit="soak-real-$(date +%s)" --collect --same-dir \
     --expand-environment=no --setenv=PATH="$PATH" --setenv=HOME="$HOME" \
-    --setenv=TMPDIR="${TMPDIR:-/tmp}" --setenv=PI_PROXY_API_KEY \
+    --setenv=PI_PROXY_API_KEY \
     -- scripts/soak-real.sh claude-haiku-5-5 "$out"
+else
+  false
+fi
 ```
 
-The first line asks, in the shell, what the script asks before it
-waits, so a machine that names no base or holds no key is refused
-where the person reads it; started alone, the service says only that
-a unit runs, and its refusal goes to the journal. The service starts
-with the user manager's environment and not the shell's, so the
-path, the home and the temp folder are passed as they are here, and
-the key by its name alone: its value is read from the shell that runs
-this, where it must be exported, and never typed on the line. A
-machine that holds its key under another name passes that name in
-place of `PI_PROXY_API_KEY`, and one whose shell sets
-`XDG_STATE_HOME`, `PI_HOST_RUNTIME`, `MYCELIUM_BIN` or
-`NODE_EXTRA_CA_CERTS` passes each the same way, or the service runs
-with the manager's. `journalctl --user -u NAME` says how the run
-ended.
+The service starts with the user manager's environment and not the
+shell's, and started alone it says only that a unit runs, its
+refusal going to the journal. So the shell asks first, where the
+person reads the answer, and as one command, so a shell that reads it
+a line at a time starts nothing past a refusal: that the folder is
+named, and what the script asks before it waits, asked of the three
+variables the service is passed and no other (`--passed`), but for a
+stand-in, which is refused wherever the shell holds one. A refusal
+ends the command other than 0, as a unit that didn't start does, so
+what runs it and reads only how it ended starts nothing after it. A
+refusal so asked says it was asked of those names alone, where the
+whole shell would have passed. A machine
+that names no base is refused here, and so is a key the shell holds
+only as a bearer or under another name, or holds blank or as a
+command under `PI_PROXY_API_KEY`. The path and the home are passed as
+they are, and the key by its name alone: its value is read from the
+shell that runs this and never typed on the line. A key held
+otherwise is put under that name for this command alone, in a
+subshell it leaves with. For a bearer the lines above go inside
+`( export PI_PROXY_API_KEY="${PI_PROXY_AUTH_HEADER#Bearer }"; ... )`,
+and for another name inside `( export PI_PROXY_API_KEY="$OTHER"; ... )`.
+Exported in the shell itself it would stay, under the name every host
+started from that shell takes as a key it never renews. The temp
+folder is left
+the manager's: a session's own is a long path its sealed hosts'
+sockets don't fit, and a folder the service is meant to outlive. A
+shell that sets `XDG_STATE_HOME`, `PI_HOST_RUNTIME`, `MYCELIUM_BIN`
+or `NODE_EXTRA_CA_CERTS` passes each as the path is passed, or the
+service runs with the manager's. `journalctl --user -u NAME` says
+how the run ended.
 
 ## Running at a Real Pace
 

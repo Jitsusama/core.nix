@@ -1,8 +1,8 @@
 use disk_guard::band::{Band, Thresholds};
 use disk_guard::clock::{Awake, Tick};
 use disk_guard::decide::{
-    Ahead, COLLECTING_UNDER, Decision, Fill, Forecast, Situation, calm, decide, overloaded, roomy,
-    spare,
+    Ahead, COLLECTING_UNDER, Decision, Fill, Forecast, Situation, calm, charged, decide,
+    overloaded, powered, roomy, spare,
 };
 use disk_guard::moments::{MemoryLevel, MemoryRoom, Power, Pressure, Stall};
 use disk_guard::units::{float, whole};
@@ -345,6 +345,8 @@ fn upkeep_comes_round_every_six_hours_when_the_machine_can_spare_it() {
     now.spare = true;
     now.upkept = None;
     assert_eq!(decide(&now), Decision::Upkeep);
+    now.upkept = Some(now.now + HOUR);
+    assert_eq!(decide(&now), Decision::Upkeep, "one dated an hour ahead");
 }
 
 fn awake_for(seconds: f64) -> Awake {
@@ -370,21 +372,40 @@ fn routine_work_waits_for_power() {
         spare(ON_CHARGER, false, &awake, 1_000_000.0),
         "on the charger wasn't spare"
     );
-    let charged = Power {
+    let battery = |charge| Power {
         on_charger: false,
-        battery: Some(51),
+        battery: Some(charge),
     };
-    assert!(
-        spare(charged, false, &awake, 1_000_000.0),
-        "a battery at 51% wasn't spare"
+    assert_eq!(
+        [100, 51, 50].map(|charge| spare(battery(charge), false, &awake, 1_000_000.0)),
+        [false; 3],
+        "a battery was spare, full, at 51% or at 50%"
     );
-    let low = Power {
-        on_charger: false,
-        battery: Some(50),
-    };
-    assert!(
-        !spare(low, false, &awake, 1_000_000.0),
-        "a battery at 50% was spare"
+    assert_eq!(
+        [
+            powered(ON_CHARGER, false),
+            powered(battery(100), false),
+            powered(ON_CHARGER, true)
+        ],
+        [true, false, false],
+        "work that can wait wasn't allowed on the charger, or was on a full battery \
+         or while power is saved"
+    );
+    // What a disk that can't wait for the charger is upkept by.
+    let over_half =
+        |charge, saver, awake: &Awake| charged(battery(charge), saver, awake, 1_000_000.0);
+    assert_eq!(
+        [
+            over_half(51, false, &awake),
+            over_half(50, false, &awake),
+            over_half(51, true, &awake),
+            over_half(51, false, &awake_for(599.0)),
+            charged(ON_CHARGER, false, &awake, 1_000_000.0),
+        ],
+        [true, false, false, false, false],
+        "a battery at 51% couldn't spare a pressed disk's upkeep; or one at 50% \
+         could, or one saving power, or one awake under ten minutes, or a charger \
+         whose battery is at 20%, which `spare` answers for"
     );
     assert!(!spare(ON_CHARGER, true, &awake, 1_000_000.0), "power saver");
     let desktop = Power {

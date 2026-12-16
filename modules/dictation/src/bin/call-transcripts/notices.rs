@@ -1,7 +1,8 @@
 //! The notices call-transcripts raises, every one from Calls, in
 //! VKCF3Z's words: a call being transcribed, its line for the call's chat
 //! offered to copy; its summary ready, or its transcript alone when
-//! there's no summarizer; and what couldn't be done, and why.
+//! there's no summarizer or while its summary waits for memory; and
+//! what couldn't be done, and why.
 //!
 //! Each answers a call Joel is on or just had, so none is ever counted
 //! missed (the shell's `x-answers`). Each waits on a thread of its own for
@@ -72,6 +73,25 @@ pub fn written_down(title: &str) -> Notice {
         heading: format!("{} Is Written Down", named(title, true)),
         body: "Its transcript is in its folder. It isn't summed up, since the \
                summarizer can't yet sum a call up truly."
+            .to_owned(),
+        acts: vec![
+            ("transcript", "Open the Transcript"),
+            ("forget", "Forget"),
+            ("default", "Open the Transcript"),
+        ],
+        quiet: false,
+    }
+}
+
+/// The notice once a call is written down and its summary waits for
+/// memory the summarizer's model can load into: its transcript
+/// meanwhile, and that the summary comes by itself, so nothing is
+/// offered to try.
+pub fn waits_for_memory(title: &str) -> Notice {
+    Notice {
+        heading: format!("Summary of {} Waits for Memory", named(title, false)),
+        body: "Its transcript is in its folder. Its summary comes once the laptop has \
+               the memory free to make it, which can take hours."
             .to_owned(),
         acts: vec![
             ("transcript", "Open the Transcript"),
@@ -462,6 +482,19 @@ mod tests {
         let notice = written_down("Standup");
         assert_eq!(notice.heading, "Standup Is Written Down");
         assert!(notice.body.contains("isn't summed up"));
+        let names: Vec<&str> = notice.acts.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["transcript", "forget", "default"]);
+    }
+
+    #[test]
+    fn a_summary_that_waits_for_memory_opens_its_transcript_and_offers_no_try() {
+        let notice = waits_for_memory("Standup");
+        assert_eq!(notice.heading, "Summary of Standup Waits for Memory");
+        assert!(
+            notice.body.contains("can take hours"),
+            "the notice doesn't say how long a summary may wait: {}",
+            notice.body
+        );
         let names: Vec<&str> = notice.acts.iter().map(|(name, _)| *name).collect();
         assert_eq!(names, ["transcript", "forget", "default"]);
     }

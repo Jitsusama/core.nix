@@ -14,7 +14,9 @@ ended, or neither names a pi still running in this boot. One that neither knows 
 ended once its log has been quiet a day, and so has one whose presence came from another
 machine, unless that presence says so sooner. Dormancy isn't an end, so a parked session is
 left alone. A session resumed and ended again gets a newer line, which names the one
-before it as `earlier`, and a reader takes the newest for a session. A log already read at its
+before it as `earlier`, and a reader takes the newest for a session. A line is a session's:
+the cell it names may be its quest's, which a later session carries on, so a line under a
+cell's name never says that cell is gone. A log already read at its
 size isn't read again, so a sweep after the first is cheap.
 A session forked from another counts only its own entries, not the parent's it began with,
 and names the parent as `before`.
@@ -37,6 +39,12 @@ A line says how its cell ended in the mycelium's words, or says nothing and give
 - nothing, where none of those can be told: `end_reason` then opens with the harness's word
   and says why it doesn't settle how. A signal takes a pi when its window closes, when its
   machine goes down and when a peer ends it, and a record can't say which.
+
+A line's `last_reading` is the last the harness told its session of its own record, kept
+with counts alone: when it was said, whether something the person asked for wasn't known to
+have reached them (`undelivered`, one or nought) and how much its quest left open. It is read
+from the machine's record of readings, a file a UTC day beside the harness's state, on the
+machine the log lies on, and is nothing where that record holds none for the session.
 
 `stalled` is the mycelium's word too, and no line says it yet: nothing on a machine ends a
 cell for want of growth.
@@ -85,6 +93,7 @@ from typing import TYPE_CHECKING, NoReturn
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from typing import BinaryIO
 
 HELP = """\
 necromass  what each ended cell leaves, and a day's count
@@ -195,6 +204,18 @@ LINE_AT_MOST = 300
 HEADER_AT_MOST = 65536
 # How much of a line is read at once, in characters: more than all but a few lines run to.
 PIECE = 1 << 20
+# The harness's record of readings, a folder under its state with a file a UTC day, and the
+# most a line of it takes with its break: the harness refuses a longer one whole.
+READINGS = "readings"
+READING_AT_MOST = 1024
+# How many days before a session's last write its last reading is looked for, which is as
+# far back as the harness says any reader looks.
+READING_DAYS = 7
+# How much of a day's readings is read, from its end, in bytes: four thousand lines at
+# their longest, so a line's eight days of one realm's cost thirty-two megabytes at most,
+# and a run reads no day twice. A session with no reading in that much of a longer day
+# has none told.
+READINGS_AT_MOST = 4 << 20
 # The custom messages that bring a session work, as the harness names them: a peer's word,
 # a digest of several, and a background command's result. Any may carry the ask to end, and
 # only a peer's word takes it back: a digest or a result landing in a session's last turn
@@ -593,6 +614,101 @@ def read_log(path: Path) -> Reading:
     return reading
 
 
+def count_of(value: object) -> int | None:
+    """Give a value when it's a count as a reading keeps one: a whole number, nought or more."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def reading_of(raw: bytes) -> tuple[str, datetime, dict[str, object]] | None:
+    """Read one line of the record of readings: its session, when it was said, what is kept.
+
+    A line that isn't a reading with a session, a time and both counts says nothing.
+    """
+    try:
+        said = json.loads(raw)
+    except ValueError, RecursionError:
+        return None
+    session, at = words(within(said, "session")), within(said, "at")
+    when = moment(at)
+    undelivered, left = count_of(within(said, "undelivered")), count_of(within(said, "open"))
+    if within(said, "kind") != "reading" or not session or when is None:
+        return None
+    if undelivered is None or left is None:
+        return None
+    return session, when, {"at": at, "undelivered": undelivered, "open": left}
+
+
+@dataclass
+class Readings:
+    """The machine's record of what the harness told each session of its own record."""
+
+    # Each realm's folder of it, a file a UTC day.
+    folders: list[Path]
+    # Each day read so far: every session's last reading in what was read of it, and
+    # whether the day ran longer than is read.
+    days: dict[str, tuple[dict[str, tuple[datetime, dict[str, object]]], bool]] = field(
+        default_factory=dict
+    )
+
+    def day(self, day: str) -> tuple[dict[str, tuple[datetime, dict[str, object]]], bool]:
+        """Read a day once a run: each session's last reading, and whether any went unread."""
+        if day not in self.days:
+            last: dict[str, tuple[datetime, dict[str, object]]] = {}
+            cut = False
+            for folder in self.folders:
+                try:
+                    with (folder / f"{day}.jsonl").open("rb") as lines:
+                        cut = self.take(lines, last) or cut
+                # A day nothing was said on has no file, and one that can't be read says
+                # nothing, which costs a line its reading and nothing else.
+                except OSError:
+                    continue
+            self.days[day] = last, cut
+        return self.days[day]
+
+    @staticmethod
+    def take(lines: BinaryIO, last: dict[str, tuple[datetime, dict[str, object]]]) -> bool:
+        """Take each session's last reading from a day's end, saying whether its start is unread.
+
+        A line longer than the harness writes one, or cut short, is passed by whole.
+        """
+        start = max(0, lines.seek(0, os.SEEK_END) - READINGS_AT_MOST)
+        lines.seek(start)
+        # Where the read starts mid-file its first line is a part of one.
+        passing = start > 0
+        while piece := lines.readline(READING_AT_MOST):
+            whole = piece.endswith(b"\n")
+            read = reading_of(piece) if whole and not passing else None
+            passing = not whole
+            if read is None:
+                continue
+            session, when, kept = read
+            # The last is told by when it was said, never by where it stands in the file.
+            if session not in last or last[session][0] <= when:
+                last[session] = when, kept
+        return start > 0
+
+    def last(self, session: str, until: datetime) -> dict[str, object] | None:
+        """Give the last reading a session was told, up to the day of its last write.
+
+        A day's file holds what was said on it, so the newest day that names the session
+        holds its last. A day too long to read whole that doesn't name it in what was read
+        may name it earlier, so no older day's reading is given as the last.
+        """
+        day = until.astimezone(UTC).date()
+        for back in range(READING_DAYS + 1):
+            try:
+                name = (day - timedelta(days=back)).isoformat()
+            except OverflowError:
+                return None
+            said, cut = self.day(name)
+            if session in said:
+                return said[session][1]
+            if cut:
+                return None
+        return None
+
+
 @dataclass(frozen=True)
 class Places:
     """Where the program reads and writes, and what it calls the machine."""
@@ -620,6 +736,11 @@ class Places:
         if self.state is None:
             return []
         return [self.state, *sorted((self.state / "realms").glob("*"))]
+
+    @cached_property
+    def readings(self) -> Readings:
+        """Give the record of readings, wherever a realm keeps one."""
+        return Readings([root / READINGS for root in self.roots])
 
     def record(self, session: str) -> object:
         """Read the harness's record of a session, if a realm keeps one."""
@@ -1021,6 +1142,10 @@ def necromass(
         "end_reason": why,
         # Who asked it to end, where the log or whoever wrote this says.
         "ended_by": asker,
+        # The last its harness told it of its own record, where the machine's record of
+        # readings still holds it, and otherwise as the line the humus held of this end said.
+        "last_reading": places.readings.last(session, moment(reading.last) or local(found.st_mtime))
+        or within(before, "last_reading"),
         # The line this session left at an end before this one, which whoever files this
         # names: a session the rule dropped that was reopened, or one resumed.
         "earlier": None,
@@ -1047,7 +1172,7 @@ def necromass(
 # What is held of each line the humus has: what a count and a later line ask of it.
 KEPT_OF_A_LINE = frozenset(
     {"v", "ended", "how", "ended_by", "learnt", "undone", "cell", "hypha", "landings"}
-    | {"ticked", "tip", "title", "trees"}
+    | {"ticked", "tip", "title", "trees", "last_reading"}
 )
 
 

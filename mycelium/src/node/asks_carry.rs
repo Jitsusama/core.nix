@@ -22,27 +22,36 @@ use crate::link::starts::Unsent;
 use crate::record::{Session, State};
 use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
+use serde_json::Value;
 
-/// The longest a pair of rooms' turn is held for a carry asked
-/// between them whose seat is seen neither where it went nor again
-/// where it left.
+mod leaves;
+
+/// The longest a turn is held for a carry asked between a pair of
+/// machines whose session is seen neither where it went nor again
+/// where it left, and doesn't say it refused it.
 const TURN_HELD: Duration = Duration::from_secs(60 * 60);
+
+/// The most turns a pair of machines holds at once, each a quest's
+/// own: the fifth quest's carry between them is refused until one
+/// goes.
+const TURNS_A_PAIR: usize = 4;
 
 /// What an answer and the log say of a seat a window here is joined
 /// to: its asker chooses, since this node refuses nothing for it.
 const JOINED: &str = "a window is joined to it";
 
-/// The carries programs here asked between pairs of rooms that may
-/// be under way yet, a pair's one at a time: held in memory, so a
-/// node started again holds none.
+/// The carries programs here asked between pairs of machines that
+/// may be under way yet, a quest's one at a time and a pair's
+/// [`TURNS_A_PAIR`] at the most, the oldest first: held in memory,
+/// so a node started again holds none.
 #[derive(Default)]
 pub(super) struct Turns {
-    held: Mutex<HashMap<(String, String), Turn>>,
+    held: Mutex<HashMap<(String, String), Vec<Turn>>>,
 }
 
-/// One pair's turn: the quest whose carry holds it, since when as
-/// the wall clock said it and as this process counts time, and
-/// which taking of the turn it is.
+/// One quest's turn of a pair: the quest whose carry holds it, since
+/// when as the wall clock said it and as this process counts time,
+/// and which taking of a turn it is.
 struct Turn {
     quest: String,
     since: jiff::Timestamp,
@@ -58,48 +67,107 @@ impl Turns {
         (first.to_owned(), second.to_owned())
     }
 
-    /// Takes `pair`'s turn for a carry of `quest` asked now,
-    /// answering which taking it is.
+    /// Takes a turn of `pair` for a carry of `quest` asked now,
+    /// answering which taking it is. A turn held past [`TURN_HELD`],
+    /// as this process counts time, is held no more.
     ///
     /// # Errors
     ///
-    /// Where a carry asked within [`TURN_HELD`], as this process
-    /// counts time, holds it, saying which quest's and since when.
+    /// Where a carry of `quest` holds a turn of the pair already,
+    /// saying since when; and where [`TURNS_A_PAIR`] other quests'
+    /// do, saying which holds the oldest and since when. Both open
+    /// with the quest that holds the turn, so an asker can tell its
+    /// own carry under way from a pair that holds its most.
     fn take(&self, pair: &(String, String), quest: &str) -> Result<u64, String> {
         static TAKINGS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(turn) = held.get(pair)
-            && turn.began.elapsed() < TURN_HELD
-        {
-            return Err(format!(
-                "{} holds the turn of {} and {} since {}: a pair of rooms carries one seat at \
-                 a time at a program's asking, until that seat is seen where it went or again \
-                 where it left, an hour at most, so {}'s carry isn't asked",
+        let turns = held.entry(pair.clone()).or_default();
+        turns.retain(|turn| turn.began.elapsed() < TURN_HELD);
+        let holds = |turn: &Turn| {
+            format!(
+                "{} holds the turn of {} and {} since {}",
                 turn.quest.escape_debug(),
                 pair.0,
                 pair.1,
-                turn.since,
-                quest.escape_debug()
+                turn.since
+            )
+        };
+        if let Some(own) = turns.iter().find(|turn| turn.quest == quest) {
+            return Err(format!(
+                "{}, an hour at most: ask again once its carry ends or the hour has gone",
+                holds(own)
+            ));
+        }
+        if let Some(oldest) = turns.first().filter(|_| turns.len() >= TURNS_A_PAIR) {
+            return Err(format!(
+                "{}, the oldest of {TURNS_A_PAIR}, a pair's most: ask again once one carry \
+                 ends or its hour has gone",
+                holds(oldest)
             ));
         }
         let taking = TAKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let turn = Turn {
+        turns.push(Turn {
             quest: quest.to_owned(),
             since: jiff::Timestamp::now(),
             began: tokio::time::Instant::now(),
             taking,
-        };
-        held.insert(pair.clone(), turn);
+        });
         Ok(taking)
     }
 
-    /// Lets `pair`'s turn go where `taking` still holds it.
+    /// Lets the turn of `pair` go that `taking` still holds.
     fn let_go(&self, pair: &(String, String), taking: u64) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
-        if held.get(pair).is_some_and(|turn| turn.taking == taking) {
-            held.remove(pair);
+        if let Some(turns) = held.get_mut(pair) {
+            turns.retain(|turn| turn.taking != taking);
+            if turns.is_empty() {
+                held.remove(pair);
+            }
         }
     }
+}
+
+/// Whether `one` lives on `machine` as a session of `quest`.
+fn lives_on(one: &Session, machine: &str, quest: &str) -> bool {
+    one.machine == machine
+        && one.quest.as_deref() == Some(quest)
+        && matches!(one.state, State::Busy | State::Idle)
+}
+
+/// Since when `one` says in its presence that it refused a carry to
+/// `to`, as it says it (`carry`, its `since`): nothing where it says
+/// no carry, one to another machine, one it didn't refuse, or no
+/// time in words, as a harness says one.
+fn refused_since<'a>(one: &'a Session, to: &str) -> Option<&'a Value> {
+    let said = one.presence.get("carry")?;
+    let refused = said["state"] == "refused" && said["to"] == to;
+    said.get("since")
+        .filter(|since| refused && since.is_string())
+}
+
+/// Since when each session of `quest` living on `from`, among
+/// `sessions`, says it refused a carry to `to`, by its id: what a
+/// pair's turn holds each to as it is taken.
+fn refusals(sessions: &[Session], (quest, from, to): (&str, &str, &str)) -> HashMap<String, Value> {
+    let living = sessions.iter().filter(|one| lives_on(one, from, quest));
+    living
+        .filter_map(|one| Some((one.id.clone(), refused_since(one, to)?.clone())))
+        .collect()
+}
+
+/// The session of `quest` living on `from`, among `sessions`, that
+/// says it refused a carry to `to` since another time than `before`
+/// holds for it. A session says what it last said of a carry until
+/// another is ordered, so a refusal since the same time is an
+/// earlier carry's, whatever else of its words moved.
+fn refused_anew<'a>(
+    sessions: &'a [Session],
+    before: &HashMap<String, Value>,
+    (quest, from, to): (&str, &str, &str),
+) -> Option<&'a Session> {
+    let anew = |since: &Value, one: &Session| before.get(&one.id) != Some(since);
+    let mut living = sessions.iter().filter(|one| lives_on(one, from, quest));
+    living.find(|one| refused_since(one, to).is_some_and(|since| anew(since, one)))
 }
 
 impl<S: Store> Shared<S> {
@@ -120,14 +188,20 @@ impl<S: Store> Shared<S> {
     /// which of those failed, once for the same words. Its reason is
     /// held here to what the room holds it to ([`reason`]), so a
     /// program hears of its own node that it said none. What these
-    /// give: a program's word moves a seat only among rooms made for
-    /// agents, and never to or from the machine it runs on.
+    /// give: a program's word moves a session only among machines
+    /// made for agents, never onto the machine it runs on, and off
+    /// that machine only where it is the one unit the machine
+    /// declares its sessions leave by, which this node carries
+    /// itself ([`Self::leaves_by`], [`Self::carry_off_here`]).
     ///
-    /// A pair of rooms carries one seat at a time ([`Turns::take`]),
-    /// and the turn is taken before anything is waited for. It goes
-    /// at once where nothing may be under way
-    /// ([`Self::ask_its_machine`]), and otherwise once this node sees
-    /// the seat where it went or again where it left
+    /// A quest is carried one session at a time between a pair of
+    /// machines, and the pair carries [`TURNS_A_PAIR`] quests' at
+    /// once ([`Turns::take`]): the turn is taken before anything is
+    /// waited for, and an ask it refuses is said in the log, once for
+    /// the same words. It goes at once where nothing may be under
+    /// way ([`Self::ask_its_machine`]), and otherwise once this node
+    /// sees the session where it went or again where it left, or the
+    /// session says it refused the carry
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
     /// is made once and never again by this node.
     pub(super) async fn carry_for_a_program(&self, quest: &str, to: &str, why: &str) -> Reply {
@@ -141,6 +215,11 @@ impl<S: Store> Shared<S> {
             return self.carry_back(quest, to).await;
         };
         let sessions = self.lock().state.sessions();
+        if self.leaves_by(&unit, &sessions, quest, to) {
+            return self
+                .carry_off_here((&unit, why), (quest, to), &sessions)
+                .await;
+        }
         let from = match self.between_machines(&sessions, quest, to) {
             Ok(from) => from,
             Err(unasked) => {
@@ -155,7 +234,15 @@ impl<S: Store> Shared<S> {
         };
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
-        let taking = self.turns.take(&pair, quest)?;
+        let taking = self.turns.take(&pair, quest).inspect_err(|held| {
+            self.says_once(&format!(
+                "{} asks a carry of {} to {}, which isn't asked of {from}: {held}",
+                unit.escape_debug(),
+                quest.escape_debug(),
+                to.escape_debug()
+            ));
+        })?;
+        let before = refusals(&sessions, (quest, &from, to));
         let session = |one: &&Session| one.machine == from && one.quest.as_deref() == Some(quest);
         let joined = sessions
             .iter()
@@ -165,7 +252,7 @@ impl<S: Store> Shared<S> {
             .ask_its_machine((&unit, why), (quest, &from, to), joined)
             .await;
         if under_way {
-            self.turn_until_seen(pair, taking, (quest, &from, to));
+            self.turn_until_seen(pair, taking, (quest, &from, to), before);
         } else {
             self.turns.let_go(&pair, taking);
         }
@@ -344,19 +431,22 @@ impl<S: Store> Shared<S> {
         ))
     }
 
-    /// Lets `pair`'s turn go, where `taking` still holds it, once
+    /// Lets the turn of `pair` go that `taking` still holds, once
     /// this node sees a session of `quest` living on `to`, or living
     /// on `from` after it saw none of the quest there but ended
-    /// ones, or [`TURN_HELD`] has gone: looked at as each change of
-    /// the sessions is told, by a task of its own that ends with the
-    /// turn. A session whose machine is out of reach is neither
-    /// living nor gone, so a link that drops and comes back lets no
-    /// turn go.
+    /// ones, or living on `from` and saying it refused a carry to
+    /// `to` since another time than `before` holds for it
+    /// ([`refused_anew`]), which the log says, or [`TURN_HELD`] has
+    /// gone: looked at as each change of the sessions is told, by a
+    /// task of its own that ends with the turn. A session whose
+    /// machine is out of reach is neither living nor gone, so a link
+    /// that drops and comes back lets no turn go.
     fn turn_until_seen(
         &self,
         pair: (String, String),
         taking: u64,
         (quest, from, to): (&str, &str, &str),
+        before: HashMap<String, Value>,
     ) {
         let (quest, from, to) = (quest.to_owned(), from.to_owned(), to.to_owned());
         let (mut told, shared) = (self.said.sessions.subscribe(), self.clone());
@@ -366,15 +456,27 @@ impl<S: Store> Shared<S> {
             let mut left = false;
             loop {
                 let sessions = shared.lock().state.sessions();
-                let on = |machine: &str, one: &Session| {
-                    one.machine == machine && one.quest.as_deref() == Some(quest.as_str())
+                let its = |one: &Session| {
+                    one.machine == from && one.quest.as_deref() == Some(quest.as_str())
                 };
-                let lives = |one: &Session| matches!(one.state, State::Busy | State::Idle);
-                let gone = |one: &Session| !on(&from, one) || matches!(one.state, State::Ended);
+                let gone = |one: &Session| !its(one) || matches!(one.state, State::Ended);
                 left |= sessions.iter().all(gone);
-                let landed = sessions.iter().any(|one| on(&to, one) && lives(one));
-                let back = sessions.iter().any(|one| on(&from, one) && lives(one));
+                let landed = sessions.iter().any(|one| lives_on(one, &to, &quest));
+                let back = sessions.iter().any(|one| lives_on(one, &from, &quest));
+                let refused = refused_anew(&sessions, &before, (&quest, &from, &to))
+                    .map(|one| one.address.clone());
                 drop(sessions);
+                if let Some(address) = refused {
+                    said!(
+                        "the turn of {} and {} that {}'s carry held goes: {} says it refused \
+                         its carry to {to}",
+                        pair.0,
+                        pair.1,
+                        quest.escape_debug(),
+                        address.escape_debug()
+                    );
+                    break;
+                }
                 if landed || (left && back) {
                     break;
                 }

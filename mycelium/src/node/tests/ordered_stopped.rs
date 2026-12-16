@@ -94,7 +94,7 @@ async fn an_ordered_carry_is_refused_while_the_person_holds_agents_starts() {
     assert!(
         why.contains("the person stopped agents starting sessions")
             && why.contains("HARBOR")
-            && why.ends_with("isn't carried and still runs here"),
+            && why.ends_with("isn't carried and still runs on skiff"),
         "in the words of the person's stop, naming its session: {why}"
     );
     assert_eq!(told, 0, "its session is told nothing");
@@ -140,7 +140,7 @@ async fn an_order_left_to_its_command_is_refused_while_the_person_holds_agents_s
     assert!(
         why.contains("the person stopped agents starting sessions")
             && why.contains("HARBOR")
-            && why.ends_with("isn't carried and still runs here"),
+            && why.ends_with("isn't carried and still runs on skiff"),
         "in the words of the person's stop, naming its session: {why}"
     );
     assert_eq!(told, 0, "its session is told nothing");

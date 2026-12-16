@@ -9,9 +9,9 @@ host refuses carries on as the join, which attaches again in that window. Joel w
 the windows stay where they are (OSPHT4, 11 November), so the window keeps its id, workspace,
 column and size, takes no focus, never changes on his screen, and loses none of his keys; the
 node gives the session that window, so the launcher opens no second viewer and Go To goes to
-it. The programs are tests/stand-ins/pi-stand-in.sh, whose in-place modes stand in for pi, the
-join and the viewer; how the real pi goes quiet and the real join decides are proven in the
-harness's own tests.
+it, as Go To the Session does from a cell's landing in Agents. The programs are
+tests/stand-ins/pi-stand-in.sh, whose in-place modes stand in for pi, the join and the viewer;
+how the real pi goes quiet and the real join decides are proven in the harness's own tests.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 import desktop_session
 from desktop_session import (
     PI_PRESENCE,
+    PI_WINDOW,
     SHELL_STARTS,
     focus_given,
     watch_the_focus,
@@ -190,6 +191,46 @@ def test_a_session_whose_attach_its_host_refuses_keeps_its_window(desktop: Deskt
     finally:
         cleaned(desktop, session)
         desktop.as_account(f"rm -f ~/refusals-{session} ~/refuse-attach-{session}")
+
+
+def test_go_to_the_session_under_a_landing_raises_its_cells_own_window(desktop: Desktop) -> None:
+    """Go To the Session, under a landing in Landed, raises its cell's own window and closes."""
+    # Landed lists the act only where the cell that landed has a window to go to (Agents.qml's
+    # windowedOf), which the node alone gives a cell and no check outside a machine runs, so
+    # only here is it pressed: a landing's other acts are pressed on niri. The landing names
+    # no link, so nothing else leads its step, and it landed a minute ago, so Landed lists it
+    # among today's.
+    landed = "Moor the Skiff at the Quay"
+    at = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)).isoformat()
+    told = {"session": "01a1face-test", "addresses": ["TESTQA"], "state": "listening"}
+    desktop.pi_session()
+    try:
+        desktop.presence_says(
+            {**told, "landings": [{"at": at, "ref": "core.nix#2150", "what": landed}]}
+        )
+        # He is in another window, so the cell's is raised by the press and by nothing else.
+        other = desktop.window_titled("Elsewhere")["id"]
+        desktop.as_account(f"niri msg action focus-window --id {other}")
+        desktop.in_agents()
+        desktop.down_to("Landed")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: landed in shown["rows"])
+        desktop.down_to(landed)
+        desktop.follow()
+        desktop.launcher_until(lambda shown: "Go To the Session" in shown["rows"])
+        desktop.down_to("Go To the Session")
+        desktop.machine.send_key("ret")
+        desktop.launcher_until(lambda shown: not shown["open"])
+        desktop_session.retry(
+            lambda _: (
+                json.loads(desktop.as_account("niri msg --json focused-window"))["title"]
+                == PI_WINDOW
+            ),
+            timeout=dt.timedelta(seconds=30),
+        )
+    finally:
+        # The cell's record as every other test finds it, with no landing.
+        desktop.pi_session()
 
 
 def opened_held(desktop: Desktop, session: str) -> Json:

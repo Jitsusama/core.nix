@@ -1,6 +1,6 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Four modules of `../tests.rs`, kept apart so that file stays short.
+Five modules of `../tests.rs`, kept apart so that file stays short.
 
 `began.rs` holds the tests of whether one session asked the start
 that began another: yes of the session a start's line says asked
@@ -8,8 +8,10 @@ it, and of no other; not known of a line that says no asking session
 and of a session the book never heard of; a session of the same id
 on another machine is another; a start that brought the session back
 began it for nobody; starts that disagree are never a yes; a book
-read back answers as it did; and the answer holds for as long as the
-book holds the line. Asked of a hold, the start that landed as it
+read back answers as it did; the answer holds for as long as the
+book holds the line; and a relay taken as an agent's, which keeps
+which session asked on the relaying node's word, says no asking
+session. Asked of a hold, the start that landed as it
 answers the same three ways, whatever sessions it keeps: a hold no
 start landed as and one whose start says no asking session are not
 known, a start that brought a session back into the hold began it
@@ -22,6 +24,42 @@ its hold within the bound is spared, a start dated far ahead ranks by
 when its hold was named, and what the bound lets go leaves the file
 at the next start kept. With them are the books read back from a long
 file that only they use.
+
+`ended.rs` holds the tests of how the hold a start began ended: the
+newest start of a hold no session named says how long it held and
+the code it left with, and a start of another hold says nothing; a
+hold a session named says no end, nor does a start refused, landed
+or told of before; an end is said once and the first stands; the
+file says each on a line of its own, counted toward what the file
+grew by, and reads it back onto the newest start of its hold above
+it, a signal as a code and the first read standing, passing over
+one with no such start; a file written whole says it on its start;
+a hold started again says no end of the start before it; an end
+told before its start lands is said on that start's line as it is
+first written, one told while no start is landing is kept nowhere,
+one held is let go once none is landing, and the newest sixty-four
+are held; a file that can't be told is said of once in the log, and
+those unsaid are counted once it is told one again; and an end is
+read of the outcome its holder kept, or of how the holder itself
+ended where it kept none. And the look a node started again takes:
+a hold that ended untold says the end read for it, on its start and
+on a line of the file; a hold a session named, one told of, and
+another machine's are asked of nothing; a hold started twice is
+judged by its newest start; a second look asks nothing; and an end
+read of an outcome alone counts from when its hold began, and is
+none where its times don't read or run backwards.
+
+`listed.rs` holds the tests of the starts that began a hold as the
+daemon interface's `start` kind lists them: one is a record keyed
+by its machine and its hold's id, saying the session it reopens
+and no folder, program or title, nor the name it was asked under;
+one that failed or was refused is not listed; of a hold started
+twice the newest start is; a hold that ended says how in its
+record; two machines' holds of one id are two records, each by
+its machine; a start held past the bound is
+listed as one within it; and the kind's watchers are told as a
+start lands, as its hold ends and as the book lets a hold's newest
+start go, and of nothing else.
 
 `names.rs` holds the tests of the sessions that name a hold: a
 naming read back from the file is kept on the newest start of its

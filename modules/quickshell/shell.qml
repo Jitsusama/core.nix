@@ -86,6 +86,16 @@ ShellRoot {
         value: Still.gone
     }
 
+    // A session his press began is raised over no key or pointer of his
+    // that came since the press, in whatever window (Sessions.qml's
+    // rowShown): Still.qml tells of each second with none and each key
+    // after one, whatever window has them.
+    Binding {
+        target: Sessions
+        property: "keysInUse"
+        value: Still.inUse
+    }
+
     // Its line says the lock's word beside his keys', the one the bell
     // reads above, for what outside the shell weighs a key by it.
     Binding {

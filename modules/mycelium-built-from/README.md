@@ -6,7 +6,7 @@ first ran a system of that commit.
 
 | File            | What it holds                                               |
 | --------------- | ----------------------------------------------------------- |
-| `nixos.nix`     | the module: the commit's file, and the step that keeps when |
+| `nixos.nix`     | the module: the commit's file; a step and a unit keep when  |
 | `since.nix`     | the step's command, one build for the module and its check  |
 | `since.sh`      | that command: one line, written once for each commit        |
 | `since-test.sh` | the cases the command and the step are held to              |
@@ -30,7 +30,9 @@ The flake hands the module the commit it is (`self.rev`) and the second
 that commit was made (`self.lastModified`). A core taken by a path, or
 from a tree with changes, is no one commit, so the module is handed none
 and the machine says nothing. A word that is not forty of 0-9 and a-f
-says nothing either.
+says nothing either, nor does a commit handed with a second that is no
+count above nought: a moment with no floor under it could be one an
+unset clock read.
 
 ## What a Machine Lays
 
@@ -45,27 +47,50 @@ The moment is written after `/etc` is laid. Between the two a node meets
 the new commit with the old commit's line, and reads that as no moment
 said. The line is written beside the file, synced and renamed over it, so
 a reader meets the old line or the new one, whole. Its folder is made for
-any account to read, since a node runs as one. The step runs as a machine
+any account to read, since a node runs as one, and is the command's own:
+one that is a link, another account's or one other accounts may write in
+is refused as it stands, since root's write would land where an account
+chose, and so is a line that is itself a link. Each refusal ends on what
+mends it: a folder kept on another disk is mounted at
+`/var/lib/mycelium-system`, not linked there. The step runs as a machine
 starts as well as at a switch, and a line it can't keep is said in the
 activation's output and fails nothing.
 
 No moment is kept from a clock that reads before the commit was made: a
 boot before anything has set the clock would otherwise keep a wrong one
 for as long as the commit runs. That activation says the line couldn't be
-kept, and the next one, at a switch or a boot with the clock set, keeps
-it. A line the node would refuse, or one from before the commit was made,
-is written again.
+kept. A unit, `mycelium-system-since`, runs the same command once more in
+each boot after `time-sync.target`, so a commit first met by such a boot
+has its moment in that boot. The target is a set clock only on a machine
+that waits there for one. Elsewhere it is the time daemon begun, with the
+clock where the hardware's, or the last one the daemon kept, left it: a
+machine with no clock of its own can then keep a moment that is its last
+shutdown's, and one whose clock still reads before the commit was made
+keeps none until its next switch.
+
+A switch starts again every unit its targets want that isn't running,
+and ends as failed where any unit stands failed. So the unit stays as
+run for the rest of the boot, and ends well whatever the command says:
+what it couldn't keep is in its journal
+(`journalctl -u mycelium-system-since`), and no switch fails by it. A
+line the node would refuse, or one from before the commit was made, is
+written again.
 
 ## What It Doesn't Do
 
 A Mac says nothing: nix-darwin has its own activation, and what a Mac's
 system can keep, and where, is not settled here. No check boots a machine
-with it; the first machine that takes it is where the step is read.
+with it; the first machine that takes it is where the step and the unit
+are read, and where `systemctl list-dependencies --after
+time-sync.target` says whether anything there waits for a set clock.
+The command reads its folder as its run begins: one swapped while it
+runs is not held, and under `/var/lib` only root writes beside it.
 
 A machine whose `/var/lib` is mounted after its system activates at a
-boot, or is emptied at each one, keeps a moment that is lost or covered:
-its node then says the last boot, or meets the old commit's line until
-the next switch. Such a machine wants the folder kept where the
-activation finds it.
+boot has its moment from the unit, which runs after the machine's
+local file systems are mounted; one mounted later, over a network
+say, is not one the unit waits for. One whose `/var/lib` is emptied
+at each boot says the last boot: such a machine wants the folder
+mounted from a disk that stays.
 
 [machines]: ../../docs/machines.md

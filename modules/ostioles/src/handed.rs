@@ -30,6 +30,17 @@ pub fn help() -> Help {
     .exit(Exit::Config, "no folder of windows was named or found")
 }
 
+/// Whether its unit started it, which is where systemd hands this
+/// process a socket: `listen_pid` and `listen_fds` are what the
+/// environment says under `LISTEN_PID` and `LISTEN_FDS`, read as the
+/// socket itself is taken by them (../daemon-serve). Started any other
+/// way it makes its socket itself, over whatever stood at that name.
+#[must_use]
+pub fn by_its_unit(listen_pid: Option<&str>, listen_fds: Option<&str>, own: u32) -> bool {
+    let number = |said: Option<&str>| said.and_then(|said| said.parse::<u32>().ok());
+    number(listen_pid) == Some(own) && number(listen_fds).is_some_and(|handed| handed >= 1)
+}
+
 /// What its unit hands it.
 pub struct Asked {
     pub socket: PathBuf,
@@ -89,6 +100,22 @@ mod tests {
 
     fn words(args: &[&str]) -> Vec<String> {
         args.iter().map(|&arg| arg.to_owned()).collect()
+    }
+
+    #[test]
+    fn its_unit_started_it_only_where_a_socket_is_handed_to_this_process() {
+        let handed = |pid, fds| by_its_unit(pid, fds, 4312);
+
+        assert!(handed(Some("4312"), Some("1")), "one handed its socket");
+        for (pid, fds, why) in [
+            (None, None, "one started by hand"),
+            (Some("900"), Some("1"), "a socket handed to its starter"),
+            (Some("4312"), Some("0"), "one handed none"),
+            (Some("4312"), None, "one told of no socket"),
+            (Some("its own"), Some("1"), "a number that reads as none"),
+        ] {
+            assert!(!handed(pid, fds), "{why} reads as started by its unit");
+        }
     }
 
     #[test]

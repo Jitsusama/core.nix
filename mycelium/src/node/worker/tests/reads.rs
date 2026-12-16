@@ -406,16 +406,13 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
         }
         let mut cells = cells;
         let hello = cells.ask(&json!({"id": 1, "ask": "hello"}));
-        let kinds: Vec<&str> = hello["kinds"]
-            .as_object()
-            .expect("its kinds")
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let kinds = hello["kinds"].as_object().expect("its kinds");
+        let kinds: Vec<&str> = kinds.keys().map(String::as_str).collect();
         assert_eq!(
             kinds.join(" "),
-            "builder cell forage formed hub machine receptor session team tie unanswered woven",
-            "only what a read of the cells lists, its node's words and what a need reads: {hello}"
+            "arrangement bidding builder cell forage formed hub machine receptor session team \
+             tie unanswered woven",
+            "only the cells' kinds, its node's words, a need's and the person's say: {hello}"
         );
         let watched = cells.ask(&json!({"id": 2, "ask": "watch", "kind": "message"}));
         assert_eq!(

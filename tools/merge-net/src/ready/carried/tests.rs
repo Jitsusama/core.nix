@@ -256,7 +256,7 @@ fn dated(name: &str) -> (std::path::PathBuf, String, String) {
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
     };
     let empty = ["commit", "-q", "--allow-empty", "-m", "empty"];
-    let base = git_in(&repo, &["merge-base", "main", "head"]);
+    let base = git_in(&repo, &["merge-base", "main", "topic"]);
     git_in(&repo, &["checkout", "-q", "-b", "trunk", &base]);
     made(&format!("{PARTED} +0000"), &empty);
     git_in(&repo, &["checkout", "-q", "-b", "side"]);
@@ -420,7 +420,7 @@ fn a_head_is_behind_main_from_the_first_merge_main_made_that_it_lacks() {
         "a head wasn't behind main from when main made the first merge it lacks, on \
          main's own line, by the time it was committed"
     );
-    git_in(&repo, &["checkout", "-q", "head"]);
+    git_in(&repo, &["checkout", "-q", "topic"]);
     git_in(&repo, &["merge", "-q", "-m", "main in", &main]);
     assert_eq!(
         (

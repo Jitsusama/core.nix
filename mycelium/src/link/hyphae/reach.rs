@@ -29,7 +29,7 @@ use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
 #[derive(Clone)]
 pub(super) enum Reach {
     /// By what this machine gave it ([`reaches`]): its worker, or a
-    /// machine it made.
+    /// machine it made, whose ask names no hold.
     Given,
     /// By what the machine that made this one said the other was
     /// given or reaches ([`reaches_beside`]): a machine beside it.
@@ -107,10 +107,12 @@ impl Reach {
     /// the same of a quest it doesn't reach, of one this machine
     /// can't say it reaches and of one no word of a hold stood for,
     /// so the refusal tells nothing of what is held here; the log
-    /// says which it was. The book's reason is told as the node said
-    /// it; the log says it on its one line, no longer than any other
-    /// why, or the mark this machine couldn't read where there is
-    /// one.
+    /// says which it was, and of a quest it doesn't reach whether
+    /// the ask named no hold ([`named_none`]) or the quest is kept
+    /// home from a session read as here ([`kept_from`]). The book's
+    /// reason is told as the node said it; the log says it on its
+    /// one line, no longer than any other why, or the mark this
+    /// machine couldn't read where there is one.
     pub(super) fn refused(
         &self,
         unreached: Unreached,
@@ -119,7 +121,11 @@ impl Reach {
     ) -> (Reply, Went) {
         let by_marks = || Err(self.refusal(&between.here, &between.other));
         match unreached {
+            Unreached::ByMarks if matches!(self, Self::Given) => {
+                (by_marks(), Went::UnreachedSo(named_none(&between.other)))
+            }
             Unreached::ByMarks => (by_marks(), Went::Unreached),
+            Unreached::KeptHome => (by_marks(), Went::UnreachedSo(kept_from(&between.here))),
             Unreached::Unread(mark) => (by_marks(), Went::Unread(one_lined(&mark))),
             Unreached::NoWord(why) => (by_marks(), Went::NotAsHere(one_lined(&why))),
             Unreached::NotAsHere(why, unread) => (
@@ -131,6 +137,28 @@ impl Reach {
             ),
         }
     }
+}
+
+/// What the log says more of a quest `other` doesn't reach, asked
+/// with no hold named: such an ask is judged by what its machine
+/// was given alone, and comes of an asker that runs in no hold or
+/// of an end from before the word of one.
+fn named_none(other: &str) -> String {
+    format!(
+        "its ask named no hold (its asker runs in none, or {other}'s build is from before that \
+         word)"
+    )
+}
+
+/// What the log says more of a quest the other end doesn't reach,
+/// asked for a session `here`'s book reads as one here: the quest
+/// keeps its documents home, which is read so of one `here` holds
+/// no README of that it can read ([`kept_home`]).
+fn kept_from(here: &str) -> String {
+    format!(
+        "its session reads as here but the quest keeps its documents home, or {here} holds no \
+         README of it that it can read"
+    )
 }
 
 /// Whether `error` is of a whole line a node wrote that this build
@@ -168,10 +196,10 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// error of this kind: [`Unreached::NotAsHere`] with the node's
 /// reason where its book reads the hold as none it started, or as
 /// one started strict; [`Unreached::ByMarks`] where the reader names
-/// no hold, the id is no quest's or the quest keeps its documents
-/// home; and [`Unreached::NoWord`] where the node refused the ask,
-/// as a node from before it does, or said a word this build doesn't
-/// know.
+/// no hold or the id is no quest's; [`Unreached::KeptHome`] where
+/// the node says yes and the quest keeps its documents home; and
+/// [`Unreached::NoWord`] where the node refused the ask, as a node
+/// from before it does, or said a word this build doesn't know.
 fn reads_as_here(
     node: &Path,
     places: &Places,
@@ -203,7 +231,7 @@ fn reads_as_here(
     };
     Ok(match said {
         Ok(Response::ReadsAsHere(ReadsAs::Yes)) if kept_home(&places.quests, quest) => {
-            Err(Unreached::ByMarks)
+            Err(Unreached::KeptHome)
         }
         Ok(Response::ReadsAsHere(ReadsAs::Yes)) => Ok(()),
         Ok(Response::ReadsAsHere(ReadsAs::No(why))) => Err(Unreached::NotAsHere(why, None)),

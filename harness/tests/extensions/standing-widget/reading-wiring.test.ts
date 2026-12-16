@@ -1,0 +1,512 @@
+/**
+ * A session's own reading, driven through the strip's tool: said after
+ * the answer to a call that says a landing and nowhere else, only
+ * where a count moved since the one before, kept as a line of the
+ * machine's record and as an entry of the session's log, and written
+ * to the record again where a session starts on a machine that holds
+ * no line of its last.
+ */
+
+import {
+	appendFileSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import standingWidget from "../../../extensions/standing-widget/index.ts";
+import {
+	OWN_READING_ENTRY,
+	type ReadingPlaces,
+	readingAtLanding,
+} from "../../../extensions/standing-widget/reading.ts";
+import {
+	isOwnOnMeshAsk,
+	OWN_ON_MESH_ASK,
+} from "../../../lib/internal/session/own-on-mesh.ts";
+import {
+	keepReading,
+	type ReadingLine,
+} from "../../../lib/mesh/own-reading.ts";
+import { addWaiting } from "../../../lib/mesh/waiting.ts";
+import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
+import { plainTheme } from "../../lib/ui/fake-theme.ts";
+
+type Handler = (event: unknown, ctx: unknown) => unknown;
+
+const SESSION = "the-session";
+const QUEST = "QEST-20261215-ABC123";
+const NOON = Date.parse("2026-12-15T12:00:00Z");
+const DAY = 24 * 60 * 60_000;
+const HEADER =
+	"[Automated message, no human input: a reading of this session's own record. It asks nothing and nobody wrote it.]";
+
+const questState = useQuestsRoot();
+let base: string;
+let places: ReadingPlaces;
+/** What the mesh answers of the session, or nothing where no mesh is loaded. */
+let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
+beforeEach(() => {
+	base = mkdtempSync(join(tmpdir(), "reading-wiring-"));
+	mesh = { cell: "HRDLLP", unanswered: [], waits: 0 };
+	places = {
+		readings: join(base, "readings"),
+		ownChanges: join(base, "own-changes"),
+		waiting: join(base, "waiting"),
+		questOf: async () => QUEST,
+		questsOf: async () => questState().questsRoot,
+	};
+	seedQuest(questState(), "Calm Water", {
+		id: QUEST,
+		_extra: { asker: "person" },
+	});
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(NOON);
+});
+afterEach(() => {
+	vi.useRealTimers();
+	rmSync(base, { recursive: true, force: true });
+});
+
+/** One more thing the quest has waiting on the person. */
+function waitsOnPerson(id: string): void {
+	addWaiting(places.waiting, {
+		id,
+		title: "Press the button",
+		why: "only a hand can",
+		minutes: 1,
+		window: null,
+		quest: QUEST,
+		ready: true,
+		doneWhen: { by: "person" },
+	});
+}
+
+/** Every line the machine's record of readings holds, oldest file first. */
+function recorded(): ReadingLine[] {
+	let files: string[];
+	try {
+		files = readdirSync(places.readings).sort();
+	} catch {
+		// No folder yet: nothing was recorded.
+		return [];
+	}
+	return files.flatMap((file) =>
+		readFileSync(join(places.readings, file), "utf8")
+			.split("\n")
+			.filter((line) => line !== "")
+			.map((line) => JSON.parse(line) as ReadingLine),
+	);
+}
+
+/** A session with the extension loaded, on a branch of `start`'s entries. */
+function loaded(start: unknown[] = []) {
+	const handlers = new Map<string, Handler>();
+	const entries: { customType: string; data: unknown }[] = [];
+	const sent: unknown[] = [];
+	let tool:
+		| {
+				execute: (
+					...args: unknown[]
+				) => Promise<{ content: { text: string }[] }>;
+		  }
+		| undefined;
+	const pi = {
+		events: {
+			emit: (channel: string, data: unknown) => {
+				if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
+				if (mesh === undefined || data.session !== SESSION) return;
+				data.cell = mesh.cell;
+				data.unanswered = [...mesh.unanswered];
+				data.waits = mesh.waits;
+			},
+			on: () => () => {},
+		},
+		on: (event: string, handler: Handler) => handlers.set(event, handler),
+		registerTool: (registered: typeof tool & { name?: string }) => {
+			if (registered.name === "standing") tool = registered;
+		},
+		appendEntry: (customType: string, data: unknown) =>
+			entries.push({ customType, data }),
+		sendMessage: (message: unknown) => sent.push(message),
+	};
+	standingWidget(pi as unknown as ExtensionAPI, {}, undefined, places);
+	const ctx = {
+		hasUI: false,
+		mode: "rpc",
+		sessionManager: {
+			getBranch: () => [
+				...start,
+				...entries.map((entry) => ({ type: "custom", ...entry })),
+			],
+			getSessionId: () => SESSION,
+		},
+		ui: {
+			theme: plainTheme(),
+			setWidget() {},
+			onTerminalInput: () => () => {},
+		},
+	};
+	return {
+		/** The readings the session's log was given, oldest first. */
+		kept: () =>
+			entries
+				.filter((entry) => entry.customType === OWN_READING_ENTRY)
+				.map((entry) => entry.data),
+		/** What the extension handed pi to send as a message. */
+		sent,
+		start: () => handlers.get("session_start")?.({ reason: "startup" }, ctx),
+		/** The reading a call's answer holds: the header and all after it. */
+		call: async (params: object) => {
+			const text =
+				(await tool?.execute("call-1", params, undefined, undefined, ctx))
+					?.content[0]?.text ?? "";
+			const at = text.indexOf(HEADER);
+			return {
+				answer: at < 0 ? text : text.slice(0, at),
+				reading: at < 0 ? undefined : text.slice(at),
+			};
+		},
+	};
+}
+
+describe("a session's own reading, at a landing", () => {
+	it("is said after the answer to the call that says a landing, under the harness's header", async () => {
+		const session = loaded();
+		waitsOnPerson("a");
+
+		const { answer, reading } = await session.call({
+			landed: "The fix merged",
+		});
+
+		expect(answer).toBe(
+			"The standing is kept, but this session has no terminal to show a strip on. It reads:\nLanded: The fix merged\n",
+		);
+		expect(reading?.split("\n")).toEqual([
+			HEADER,
+			"This quest's record names the person as its asker. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 1.",
+			"Landings this quest's record holds: 0.",
+			"Mission: not stated.",
+			"Questions put here in two hours and unanswered: 0.",
+			"Waits it names: 0.",
+		]);
+	});
+
+	it("is kept as one line of the machine's record and as an entry of the session's log, the same line", async () => {
+		const session = loaded();
+		mesh = { cell: "HRDLLP", unanswered: ["XL4N3E"], waits: 1 };
+
+		await session.call({ landed: "The fix merged" });
+
+		const line: ReadingLine = {
+			kind: "reading",
+			session: SESSION,
+			cell: "HRDLLP",
+			at: "2026-12-15T12:00:00.000Z",
+			when: "landing",
+			undelivered: 1,
+			open: 0,
+			landings: 0,
+			reached: 0,
+			merged_only: 0,
+			mission: "unstated",
+			unanswered: 1,
+		};
+		expect(recorded()).toEqual([line]);
+		expect(session.kept()).toEqual([line]);
+	});
+
+	it.each([
+		["a Now line", { now: "Reading the gate's log" }],
+		["a wait", { waitingOn: "The gate" }],
+		["a landing cleared", { landed: "" }],
+	])("is not said at a call that says %s", async (_what, params) => {
+		const session = loaded();
+
+		const { reading } = await session.call(params);
+
+		expect([reading, recorded(), session.kept()]).toEqual([undefined, [], []]);
+	});
+
+	it("is said again only where a count moved since the one before", async () => {
+		const session = loaded();
+		const first = await session.call({ landed: "The fix merged" });
+		vi.setSystemTime(NOON + 60_000);
+		const same = await session.call({ landed: "The fix merged, and its test" });
+		waitsOnPerson("a");
+		vi.setSystemTime(NOON + 120_000);
+		const moved = await session.call({ landed: "The second fix merged" });
+
+		expect([
+			first.reading !== undefined,
+			same.reading,
+			moved.reading !== undefined,
+		]).toEqual([true, undefined, true]);
+		expect(recorded().map((line) => [line.at, line.open])).toEqual([
+			["2026-12-15T12:00:00.000Z", 0],
+			["2026-12-15T12:02:00.000Z", 1],
+		]);
+	});
+
+	it("does not count a wait the session names as a count that moved", async () => {
+		const session = loaded();
+		await session.call({ landed: "The fix merged" });
+		mesh = { cell: "HRDLLP", unanswered: [], waits: 3 };
+
+		const { reading } = await session.call({ landed: "The fix merged again" });
+
+		expect([reading, recorded().length]).toEqual([undefined, 1]);
+	});
+
+	it("reads the one before from the session's own log, as a session started again does", async () => {
+		const before = loaded();
+		await before.call({ landed: "The fix merged" });
+		const [line] = before.kept();
+		const again = loaded([
+			{ type: "custom", customType: OWN_READING_ENTRY, data: line },
+		]);
+		vi.setSystemTime(NOON + 60_000);
+
+		const { reading } = await again.call({ landed: "The fix merged" });
+
+		expect([reading, recorded().length]).toEqual([undefined, 1]);
+	});
+
+	it("takes no reading of another session's, which a forked log holds, for its own", async () => {
+		const other = loaded();
+		await other.call({ landed: "The fix merged" });
+		const [line] = other.kept();
+		const fork = loaded([
+			{
+				type: "custom",
+				customType: OWN_READING_ENTRY,
+				data: { ...(line as ReadingLine), session: "another-session" },
+			},
+		]);
+		vi.setSystemTime(NOON + 60_000);
+
+		const { reading } = await fork.call({ landed: "The fix merged" });
+
+		expect(reading !== undefined, "the fork's first reading is said").toBe(
+			true,
+		);
+	});
+
+	it("is not said where no mesh names the address the session signs with", async () => {
+		const session = loaded();
+		mesh = undefined;
+
+		const { answer, reading } = await session.call({
+			landed: "The fix merged",
+		});
+
+		expect([reading, recorded(), session.kept()]).toEqual([undefined, [], []]);
+		expect(answer).toContain("Landed: The fix merged");
+	});
+
+	it("is not said where the machine's record can't keep its line, and the log is given none", async () => {
+		// A file where the folder of readings should be.
+		places = {
+			...places,
+			readings: join(questState().questsRoot, QUEST, "README.md"),
+		};
+		const session = loaded();
+
+		const { answer, reading } = await session.call({
+			landed: "The fix merged",
+		});
+
+		expect([reading, session.kept()]).toEqual([undefined, []]);
+		expect(answer).toContain("Landed: The fix merged");
+	});
+
+	it("leaves the call's answer as it was where the record can't be counted", async () => {
+		places = {
+			...places,
+			questsOf: () => Promise.reject(new Error("no config")),
+		};
+		const session = loaded();
+
+		const { answer, reading } = await session.call({
+			landed: "The fix merged",
+		});
+
+		expect([reading, recorded(), session.kept()]).toEqual([undefined, [], []]);
+		expect(answer).toBe(
+			"The standing is kept, but this session has no terminal to show a strip on. It reads:\nLanded: The fix merged",
+		);
+	});
+
+	it("starts no turn and sends no message: it only rides the tool's answer", async () => {
+		const session = loaded();
+		await session.start();
+
+		await session.call({ landed: "The fix merged" });
+
+		expect(session.sent).toEqual([]);
+	});
+
+	it("counts a session on no quest, claiming no plan and no record for it", async () => {
+		places = { ...places, questOf: async () => undefined };
+		const session = loaded();
+
+		const { reading } = await session.call({ landed: "The fix merged" });
+
+		expect(reading?.split("\n").slice(1, 3)).toEqual([
+			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
+			"Landings counted with no quest: 0.",
+		]);
+	});
+});
+
+describe("a reading that is slow to count", () => {
+	/** A bus on which the mesh answers what it holds of the session. */
+	const answering = {
+		emit: (channel: string, data: unknown) => {
+			if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
+			data.cell = "HRDLLP";
+			data.unanswered = [];
+			data.waits = 0;
+		},
+	};
+
+	/** Every step waiting its turn has had it. */
+	const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+	it("is said in time where nothing holds it", async () => {
+		const read = await readingAtLanding(
+			places,
+			answering,
+			SESSION,
+			undefined,
+			NOON,
+			5,
+		);
+
+		expect([read?.said.startsWith(HEADER), recorded()]).toEqual([
+			true,
+			[read?.line],
+		]);
+	});
+
+	it("is not waited on past its time, and is neither said nor kept once it is counted after", async () => {
+		let say: (quest: string) => void = () => {};
+		places = {
+			...places,
+			questOf: () =>
+				new Promise((resolve) => {
+					say = resolve;
+				}),
+		};
+
+		const read = await readingAtLanding(
+			places,
+			answering,
+			SESSION,
+			undefined,
+			NOON,
+			5,
+		);
+		say(QUEST);
+		await settled();
+
+		expect([read, recorded()]).toEqual([undefined, []]);
+	});
+
+	it("throws nothing where its count fails after the call went on", async () => {
+		let fail: (why: Error) => void = () => {};
+		places = {
+			...places,
+			questOf: () =>
+				new Promise((_, reject) => {
+					fail = reject;
+				}),
+		};
+
+		const read = await readingAtLanding(
+			places,
+			answering,
+			SESSION,
+			undefined,
+			NOON,
+			5,
+		);
+		fail(new Error("the session's record can't be read"));
+		await settled();
+
+		expect([read, recorded()]).toEqual([undefined, []]);
+	});
+});
+
+describe("a session's last reading, on a machine it was carried to", () => {
+	/** A log that holds the reading a session was said on another machine. */
+	async function carried(
+		at = NOON,
+	): Promise<{ line: unknown; log: unknown[] }> {
+		vi.setSystemTime(at);
+		const elsewhere = loaded();
+		await elsewhere.call({ landed: "The fix merged" });
+		const [line] = elsewhere.kept();
+		// The machine it left keeps its record; this one holds none of it.
+		rmSync(places.readings, { recursive: true, force: true });
+		return {
+			line,
+			log: [{ type: "custom", customType: OWN_READING_ENTRY, data: line }],
+		};
+	}
+
+	it("is written to the machine's record as the session starts, unchanged, under its own time", async () => {
+		const { line, log } = await carried();
+		vi.setSystemTime(NOON + 2 * DAY);
+
+		await loaded(log).start();
+
+		expect(recorded()).toEqual([line]);
+		expect(readdirSync(places.readings)).toEqual(["2026-12-15.jsonl"]);
+	});
+
+	it("is written once, however often the session starts there", async () => {
+		const { line, log } = await carried();
+
+		await loaded(log).start();
+		await loaded(log).start();
+
+		expect(recorded()).toEqual([line]);
+	});
+
+	it("is left unwritten once it is older than a reader looks back", async () => {
+		const { log } = await carried();
+		vi.setSystemTime(NOON + 7 * DAY + 1);
+
+		await loaded(log).start();
+
+		expect(recorded()).toEqual([]);
+	});
+
+	it("is found beside other sessions' lines and torn ones, and not taken for theirs", async () => {
+		const { line, log } = await carried();
+		keepReading(places.readings, {
+			...(line as ReadingLine),
+			session: "another",
+		});
+		appendFileSync(join(places.readings, "2026-12-15.jsonl"), '{"kind":"rea\n');
+
+		await loaded(log).start();
+
+		expect(
+			readFileSync(join(places.readings, "2026-12-15.jsonl"), "utf8")
+				.split("\n")
+				.at(-2),
+		).toBe(JSON.stringify(line));
+	});
+
+	it("writes nothing for a session that was never said one", async () => {
+		await loaded().start();
+
+		expect(recorded()).toEqual([]);
+	});
+});

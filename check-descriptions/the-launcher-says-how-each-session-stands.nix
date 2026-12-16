@@ -14,5 +14,12 @@
   and a session working past a long run of slashes in its path is found at once;
   and each word a carry says by, back or home, is in the launcher's words;
   and a want that only shows him a look to read holds no ask open, so his words reach its
-  session as a talk, by the one table of cases the agents daemon's reading is held to too
+  session as a talk, by the one table of cases the agents daemon's reading is held to too;
+  and the view's own source hears a collection by the name it is turned on under among the
+  launcher's sources, and a closed orchestrator's talks, served and his own, to make again
+  the rows that wait on them, reading a quest's row and a repository's from the served rows
+  Quests and Code each name so, and keeps every row that leads with an answer with what its
+  Return was made of, whichever that was, looked at again as a want is told with no row
+  moving and as a session comes or parks, says the change itself where any was let go, and
+  reads its drawer's line as the Return is made
 ''

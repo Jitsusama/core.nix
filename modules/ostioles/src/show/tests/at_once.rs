@@ -36,8 +36,27 @@ fn a_show_past_as_many_as_are_passed_on_at_once_is_refused_and_no_window_asked()
         "a window was asked a show past as many as are passed on at once"
     );
 
+    // A place is asked for before any window is tried, so one whose
+    // only window listed has gone is told the same, and not that none
+    // is open.
+    let gone = [on(12, "B3QV1X")];
+    let (said, _) = passing(&sockets, &gone, &asked, WAITS, &waiting, &|_, _| true);
+
+    assert_eq!(
+        code_of(&said),
+        "busy",
+        "a show past as many was tried on a window before it was refused: {said}"
+    );
+
     // One of those passed on is answered, and its place is let go.
     held.pop();
+    let (said, _) = passing(&sockets, &gone, &asked, WAITS, &waiting, &|_, _| true);
+
+    assert_eq!(
+        code_of(&said),
+        "no-window",
+        "with a place to hold, a show whose only window has gone is told so: {said}"
+    );
     let (said, _) = passing(&sockets, &windows, &asked, WAITS, &waiting, &|_, _| true);
 
     assert_eq!(

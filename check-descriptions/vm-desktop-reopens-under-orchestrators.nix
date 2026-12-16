@@ -4,5 +4,6 @@
   one column too, and one its orchestrator hands over again is begun once, and one started for
   another's tree opens with it, in title order after its orchestrator, one pi's host brought
   back opens as its viewer alone, and ten the host gave back open as plain pis where their
-  viewers sat this boot, with Joel's window keeping the keys
+  viewers sat this boot, with Joel's window keeping the keys, and Return on Starts Stopped
+  under Health's Starts lets agents start again
 ''

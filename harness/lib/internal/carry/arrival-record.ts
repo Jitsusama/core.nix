@@ -28,6 +28,7 @@ import { headerId } from "../quest/reopening/carried.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { ArrivalLine } from "./arrive.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
+import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
 
 /** The folder of a quest's scratch the arrival records go in. */
@@ -51,6 +52,13 @@ export interface ArrivalRecord {
 	 * none of its lead's standing rules, and no line it said tells so.
 	 */
 	readonly unlaid?: string;
+	/**
+	 * What of its quest's scratch was laid from the archive its done
+	 * file named, and what stayed (scratch-laid.ts), or that there
+	 * was none to lay; absent where the done file said nothing of a
+	 * scratch.
+	 */
+	readonly scratch?: ScratchLaid;
 	/**
 	 * The quests above its own whose README it reads from a copy a
 	 * carry laid, since this machine's quests hold none, the farthest

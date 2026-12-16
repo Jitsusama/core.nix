@@ -1,8 +1,10 @@
 //! What a node says of its book of starts to whoever asks at its
 //! socket.
 
+use super::starts::Ended;
 use super::{First, Shared, claims};
 use crate::declared::Kind;
+use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
@@ -32,11 +34,14 @@ impl<S: Store> Shared<S> {
     /// whatever holds that number since is another's. The log is
     /// told of a session a start keeps the most without, once a
     /// hold, and of starts let go for being too many past the bound.
+    /// The first judgement then has the book say each hold here that
+    /// ended untold, by the outcome its holder kept
+    /// ([`super::starts::Starts::looks_once`]).
     pub(super) fn tell_book(
         &self,
         first: &[First<'_>],
         presences: &[Presence],
-        holds: &[crate::hold::Held],
+        holds: &[hold::Held],
     ) {
         let now = jiff::Timestamp::now().as_millisecond();
         let here = &self.machine;
@@ -67,6 +72,27 @@ impl<S: Store> Shared<S> {
                  whose start was among them is told as started and asked for by nobody"
             );
         }
+        self.starts.looks_once(here, |held| {
+            let kept = hold::outcome::read(&self.held, held).ok().flatten()?;
+            Ended::kept(&kept)
+        });
+    }
+
+    /// What tells the book how a hold this node begins ended, handed
+    /// to the start that begins it ([`hold::start::Starter::start_ending`]):
+    /// told once, as the holder ends, the hold's id, how the holder
+    /// itself ended and how long after it held. How the program ended
+    /// is read of the outcome the holder kept, where it kept one and
+    /// it reads, and of the holder's own end otherwise
+    /// ([`Ended::read`]); the book decides whether it keeps the end
+    /// ([`super::starts::Starts::ended`]).
+    pub(super) fn tells_end(&self) -> Ends {
+        let (book, machine) = (self.starts.clone(), self.machine.clone());
+        let folder = self.held.clone();
+        Box::new(move |held, status, after| {
+            let kept = hold::outcome::read(&folder, held).ok().flatten();
+            book.ended(&machine, held, Ended::read(kept.as_ref(), status, after));
+        })
     }
 
     /// Whether a session in the hold `asked` names reads a quest here
@@ -76,19 +102,26 @@ impl<S: Store> Shared<S> {
     /// in it, and by the strictest fence among them
     /// ([`super::starts::Starts::strictest`]). The book is this node's
     /// own writing; no word of the other machine's is weighed.
+    ///
+    /// A hold the book holds no start of reads as here. The link's
+    /// end asks only of a machine whose name was proved, so the
+    /// machine is the person's whichever book began the hold: a
+    /// session a carry's arrival began on another machine, one begun
+    /// by hand and one whose start the book let go would each be
+    /// refused every quest otherwise, and ask a session at home to
+    /// read for them. What a yes opens is a read of a quest's
+    /// documents, which sends no scratch and writes nothing.
     pub(super) fn reads_as_here(&self, asked: &ReadsAsHere) -> Response {
         let ReadsAsHere {
             machine,
             held,
             session,
         } = asked;
-        let here = &self.machine;
         let read = match self.starts.strictest(machine, held, session.as_deref()) {
-            None => ReadsAs::No(format!("{here}'s book holds no start of that hold")),
             Some(fence) if fence >= Kind::Strict => {
                 ReadsAs::No("that hold was started strict".to_owned())
             }
-            Some(_) => ReadsAs::Yes,
+            Some(_) | None => ReadsAs::Yes,
         };
         Response::ReadsAsHere(read)
     }

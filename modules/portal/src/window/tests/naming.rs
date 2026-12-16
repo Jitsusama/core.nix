@@ -3,6 +3,7 @@
 use super::*;
 
 mod lost;
+mod turning;
 
 #[test]
 fn a_cell_the_leader_s_n_was_refused_is_no_place_bp_goes_on_from() {
@@ -203,6 +204,16 @@ pub(super) fn its_join_ends(opened: &mut Opened) {
     notes(opened, &["Rooms Link to Rooms ended", WAITING]);
 }
 
+/// When a join heard by now has lasted `lasts` seconds, and no
+/// sooner than a second past `woken`, when the window last looked
+/// at its wait: counted from this machine's clock, as the window
+/// counts a join's age, and from no instant read before the join
+/// was heard, which a machine that stalled between the two made
+/// too early: a stall of two seconds there failed the case below.
+pub(super) fn has_lasted(woken: Instant, lasts: u64) -> Instant {
+    Instant::now().max(woken) + Duration::from_secs(lasts)
+}
+
 /// Ends the join shown and wakes the window once its session has
 /// been waited for as long as one is, with nothing come of it.
 pub(super) fn its_join_ends_for_good(opened: &mut Opened) -> Option<Ended> {
@@ -287,7 +298,7 @@ fn a_session_shown_that_begins_again_is_joined_again_where_it_was() {
     );
     // The join has lasted: the session began again, and nothing
     // else moved under him.
-    let lasted = soon + Duration::from_secs(2);
+    let lasted = has_lasted(soon, 2);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
     notes(&opened, &["Rooms Link to Rooms began again"]);
     let began = journalled(&heard);
@@ -572,11 +583,6 @@ fn a_window_ends_as_its_join_did_where_no_other_buffer_opens_or_the_join_failed(
     let (_, ended) = opened.until("what no cell says");
     went_with(ended, 0);
     assert_eq!(opened.asked(), [""; 0], "a buffer that ended was asked for");
-    // Escape leaves the other buffer unopened.
-    let mut opened = on_rooms_that_end_with(3);
-    assert_eq!(its_join_ends_for_good(&mut opened), None);
-    opened.until("opening Gate on a Room");
-    went_with(opened.press(KeyCode::Esc, KeyModifiers::NONE), 3);
     // A join that failed says why on its screen, which the end
     // carries: no other buffer is shown over it.
     let mut opened = on_rooms_that_end_with(1);

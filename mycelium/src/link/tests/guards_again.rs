@@ -341,7 +341,7 @@ async fn a_dialled_end_asks_what_its_node_guards_again_each_time_a_node_answers_
         asked.send_modify(|asks| *asks += 1);
         read
     });
-    let (_handing, handed) = watch::channel(None);
+    let (_handing, handed) = asks::biddings::for_node();
     let (_saying, twice) = watch::channel(Vec::new());
 
     let _asking = asked_of(Some(&starting), ("skiff", false), (handed, twice)).await;
@@ -681,7 +681,7 @@ async fn a_dialled_end_asks_what_its_node_guards_each_time_a_node_refuses_its_as
         asked.send_modify(|asks| *asks += 1);
         Guarded::of(&["moorage"])
     });
-    let (_handing, handed) = watch::channel(None);
+    let (_handing, handed) = asks::biddings::for_node();
     let (_saying, twice) = watch::channel(Vec::new());
 
     let _asking = asked_of(Some(&starting), ("skiff", false), (handed, twice)).await;

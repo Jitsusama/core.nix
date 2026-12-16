@@ -11,10 +11,12 @@ use crate::wire::Asked;
 /// The hold on tern the start these cases ask of landed as.
 const BEGUN: (&str, &str) = ("tern", "h-begun");
 
-/// An agent's start at `at` whose line says the session `asker`
-/// asked it, where it names one, relayed here from `from`, where
-/// that names a machine.
+/// A start at `at` whose line says the session `asker` asked it,
+/// where it names one: an agent's asked at this node's own
+/// sockets, or, relayed here from `from`, one taken as its
+/// maker's, which the book keeps as the person's.
 fn saying(asker: Option<&str>, from: Option<&str>, at: i64) -> Kept {
+    let by = from.map_or(By::Agent(Kind::Fence), |_| By::Person);
     let said = |asker: &str| Asked {
         by: Maker::Cell("OSPREY".to_owned()),
         at,
@@ -27,7 +29,7 @@ fn saying(asker: Option<&str>, from: Option<&str>, at: i64) -> Kept {
         started_by: Some("OSPREY".to_owned()),
         relayed_from: from.map(str::to_owned),
         asked: asker.map(said),
-        ..asked(By::Agent(Kind::Fence), at)
+        ..asked(by, at)
     }
 }
 
@@ -247,6 +249,35 @@ fn who_asked_is_answered_for_as_long_as_the_book_holds_the_line() {
         starts.began_by((None, "s-asker"), "s-begun"),
         Began::NotKnown,
         "a day after its hold was last named the line is gone"
+    );
+}
+
+// A relay taken as an agent's keeps which session asked on the
+// relaying node's word alone, which any session there can have its
+// node say. The book's reading answers nothing by it: such a line
+// says no asking session, whatever it keeps.
+#[test]
+fn a_relay_taken_as_an_agents_says_no_asking_session_to_the_books_reading() {
+    let (_dir, starts) = book();
+    let relayed = Kept {
+        by: By::Agent(Kind::Fence),
+        ..saying(Some("s-asker"), Some("osprey"), NOW)
+    };
+    started(&starts, relayed, BEGUN.0, BEGUN.1);
+    present(&starts, &[("s-begun", Some(BEGUN))], NOW + 1);
+
+    assert_eq!(
+        (
+            starts.began_by((Some("osprey"), "s-asker"), "s-begun"),
+            starts.began_as_by((Some("osprey"), "s-asker"), BEGUN)
+        ),
+        (Began::NotKnown, Began::NotKnown),
+        "wanted the session an agent's relay names answered not known, of the session and the hold"
+    );
+    assert_eq!(
+        starts.began_as_by((Some("osprey"), "s-other"), BEGUN),
+        Began::NotKnown,
+        "wanted no other session answered as another by a line that says none"
     );
 }
 

@@ -8,9 +8,11 @@
 
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +23,7 @@ import {
 	scratchRemoved,
 } from "../../../../extensions/quest-workflow/verbs/scratch-removal.ts";
 import type { Measure } from "../../../../lib/internal/quest/workspace/footprint.ts";
+import { cacheWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import type { QuestSession } from "../../../../lib/quest/types.ts";
 
 const ID = "QEST-20261001-AAAAAA";
@@ -53,6 +56,21 @@ describe("scratchRemoved", () => {
 
 		expect(existsSync(dir), `${dir} is removed`).toBe(false);
 		expect(said).toBe("Removed its scratch folder, which held 2.5 GB.");
+	});
+
+	it("takes away the quest's name under the cache's own workspaces with it", async () => {
+		const dir = join(root, ID);
+		mkdirSync(dir);
+		const named = join(cacheWorkspacesRoot(), ID);
+		mkdirSync(cacheWorkspacesRoot(), { recursive: true });
+		symlinkSync(dir, named);
+
+		await scratchRemoved(ID, undefined, holds(1), root, nobody);
+
+		expect(
+			lstatSync(named, { throwIfNoEntry: false }),
+			`${named} is taken away`,
+		).toBeUndefined();
 	});
 
 	it("says it was cut short rather than giving a wrong figure", async () => {

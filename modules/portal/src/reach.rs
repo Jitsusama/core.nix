@@ -196,6 +196,9 @@ pub enum Answered {
     Seen(String, Option<Value>),
     /// The words that join a cell, or why nothing joins it.
     Words(Box<Cell>, Result<Vec<String>, Failure>),
+    /// That the node said nothing of how a cell is joined, and why
+    /// no word came: no answer about the cell, as `Words` is.
+    Silent(Box<Cell>, Failure),
     /// Since when each of the cells asked of has needed Joel, or
     /// nothing where the node didn't say.
     Waited(Wants, Option<Waits>),
@@ -478,10 +481,10 @@ fn settled<Asked>(asks: &Receiver<Asked>, still: Duration) -> Option<Asked> {
 
 fn answered(reach: &Reach, asked: Asked) -> Answered {
     match asked {
-        Asked::Join(cell) => {
-            let words = reach.words(&cell);
-            Answered::Words(Box::new(cell), words)
-        }
+        Asked::Join(cell) => match reach.joins(&cell) {
+            Ok(words) => Answered::Words(Box::new(cell), words),
+            Err(silent) => Answered::Silent(Box::new(cell), silent),
+        },
         // Waits the node can't give stay unread, which the window says
         // in words where it would say them.
         Asked::Waits(wants) => {
@@ -506,6 +509,22 @@ mod tests {
             standing: Standing::Quiet,
             quest: String::new(),
         }
+    }
+
+    // The window's ask took a node that said nothing for an answer
+    // about the cell, as it takes a machine out of reach: a turn
+    // can be held for the first only where the two come apart.
+    #[test]
+    fn a_join_asked_of_no_node_is_answered_as_its_silence_and_not_as_the_cell_s() {
+        let nowhere = format!("portal-no-node-{}.sock", std::process::id());
+        let node = Node {
+            socket: std::env::temp_dir().join(nowhere),
+            realm: None,
+        };
+        let reach = Reach { node, socket: None };
+        let answered = answered(&reach, Asked::Join(cell("GATE01")));
+        let silent = matches!(&answered, Answered::Silent(cell, _) if cell.address == "GATE01");
+        assert!(silent, "a node that isn't there answered: {answered:?}");
     }
 
     #[test]
@@ -662,6 +681,7 @@ mod tests {
             let said = match answered {
                 Answered::Seen(id, _) => format!("seen {id}"),
                 Answered::Words(cell, _) => format!("words {}", cell.address),
+                Answered::Silent(cell, _) => format!("silent {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
                 Answered::Lines(_) => "lines".to_owned(),
                 Answered::States(_) => "states".to_owned(),

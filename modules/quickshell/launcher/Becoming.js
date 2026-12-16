@@ -136,11 +136,16 @@ function did(words, act, done) {
     return Object.keys(known).includes(act) ? known[act] : done;
 }
 
+// What parts a name into its words, for the count the foot's cut keeps.
+const NAME_PARTS = /\s+/u;
 // What's said of an act on `name` that wasn't done, `why` in its source's
-// words or "" for no word yet, as { what, why } in the vocabulary's
+// words or "" for no word yet, as { what, why, named } in the vocabulary's
 // `becoming` words, `words`. Both fields are filled in one pass, each
 // put in as it is, so a name holding `$&`, `$'` or `{did}` is said as typed
-// rather than read as a pattern or filled twice.
+// rather than read as a pattern or filled twice. `named` is how many of
+// what's opening words are the name, where the vocabulary opens with it,
+// and 0 where it doesn't: the words the foot's cut keeps longest
+// (Standing.toldCut).
 function notDone(words, name, act, why) {
     const said = words ?? {};
     const shape = (why === "" ? said.late : said.refused) ?? "";
@@ -148,6 +153,8 @@ function notDone(words, name, act, why) {
     return {
         what: shape.replace(/\{(object|did)\}/g, (_, field) => filled[field]),
         why: why === "" ? said.noAnswer ?? "" : why,
+        named: shape.startsWith("{object}")
+            ? name.split(NAME_PARTS).filter(word => word !== "").length : 0,
     };
 }
 
@@ -155,9 +162,13 @@ function notDone(words, name, act, why) {
 // given, Return's end first: why, muted, then the failed mark beside what
 // wasn't done, in the alert (VKCF3Z, 2026-11-07 [1150c969]), as "Home-5G not
 // disconnected · not connected". Each says as one text, so its words keep
-// the foot's own spaces between them.
+// the foot's own spaces between them. Where what wasn't done opens with
+// the thing's name (`said.named` words of it, notDone's), its entry says
+// so past its colours, after the place a key says its ending lasts in
+// (Standing.js), which no tell does.
 function told(said, colours) {
     const whole = text => text.replace(/ /g, "\u00a0");
-    return [[whole(said.why), "", colours.why], [said.mark, whole(said.what), colours.what,
-        colours.what]];
+    const what = [said.mark, whole(said.what), colours.what, colours.what];
+    const named = said.named ?? 0;
+    return [[whole(said.why), "", colours.why], named > 0 ? what.concat([false, named]) : what];
 }

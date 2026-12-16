@@ -55,11 +55,14 @@ pub fn one_line(said: &str, gap: &str) -> String {
     cut(plain(said, gap), SAID_MOST)
 }
 
-/// `word` as a person types it at a shell: as it is where it holds
+/// `word` as a person types it at sh: as it is where it holds
 /// only letters, digits, dots, dashes and underscores, and in single
-/// quotes otherwise.
+/// quotes otherwise, as sh reads them. A shell that reads a
+/// backslash inside single quotes as more than itself, as fish does,
+/// reads one that holds a backslash otherwise; the one name this is
+/// said of is whole (src/pause/words/names.rs) and holds none.
 #[must_use]
-pub fn typed(word: &str) -> String {
+fn typed(word: &str) -> String {
     let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
     if !word.is_empty() && word.chars().all(plain) {
         word.to_owned()
@@ -75,7 +78,7 @@ pub fn typed(word: &str) -> String {
 pub const THIS_MACHINE: &str = "this machine";
 
 /// `text` as one word for sh, in single quotes.
-pub(super) fn quoted(text: &str) -> String {
+fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
@@ -149,7 +152,8 @@ fn breaks(character: char) -> bool {
 /// last two of each plane and the thirty-two from U+FDD0. journald
 /// keeps a line holding one, and journalctl shows the line as
 /// `[NNB blob data]` in place of its words unless asked for all of
-/// it, as it does one holding a control character other than a tab,
+/// it, as it does one holding a control character other than a tab
+/// or a line's end,
 /// so a name holding one would hide the only line that tells of it.
 fn noncharacter(character: char) -> bool {
     let code = u32::from(character);
@@ -352,7 +356,8 @@ pub fn named(names: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        CUT, NAMED_MOST, SAID_MOST, both, couldnt, followed, named, one_line, unsequenced,
+        CUT, NAMED_MOST, SAID_MOST, both, couldnt, followed, named, noncharacter, one_line,
+        unsequenced,
     };
 
     #[test]
@@ -667,9 +672,20 @@ mod tests {
             .collect();
         assert!(
             kept.is_empty(),
-            "journalctl shows a line holding a control character but a tab, or one \
+            "journalctl shows a line holding a control character but a tab or a line's end, or one \
              Unicode sets aside as no character, as blob data, so each breaks what \
              another machine says as a line's end does; these were kept: {kept:?}"
+        );
+        let aside = |code: &u32| (0xFDD0..0xFDF0).contains(code) || code % 0x1_0000 >= 0xFFFE;
+        let differ: Vec<u32> = (0..=0x0010_FFFF)
+            .filter(|code| {
+                char::from_u32(*code).is_some_and(|one| noncharacter(one) != aside(code))
+            })
+            .collect();
+        assert!(
+            differ.is_empty(),
+            "what is taken for one Unicode sets aside is each of those and no other, so \
+             no character beside them is broken out of a name: {differ:x?}"
         );
         for beside in [
             '\u{fdcf}',

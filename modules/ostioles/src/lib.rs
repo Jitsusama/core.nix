@@ -6,8 +6,9 @@
 //! watch ended ([`tries`]), reached as a window's only where its own
 //! process listens on it ([`socket`]), the records
 //! held of them and their order ([`held`]), a show of a cell passed to
-//! the window that takes it ([`show`]), who asked it, since a show is
-//! the person's own press ([`caller`]), and what it tells the journal,
+//! the window that takes it ([`show`]), a line to say passed to the
+//! window it names ([`say`]), who asked either, since each is the
+//! person's own to ask ([`caller`]), and what it tells the journal,
 //! each kind of line paced ([`journal`]), a show's line among them
 //! ([`told`]).
 //!
@@ -29,6 +30,7 @@ pub mod handed;
 pub mod held;
 pub mod interface;
 pub mod journal;
+pub mod say;
 pub mod show;
 pub mod socket;
 pub mod told;
@@ -63,7 +65,10 @@ pub enum Heard {
         turn: u64,
         answer: Value,
     },
-    /// A window's watch ended or couldn't be opened, in this following.
+    /// A window's watch ended or couldn't be opened, in this following,
+    /// and what the window said of itself is held no longer. A watch
+    /// that had answered, was hung up on and is opened again isn't told
+    /// as ended (follows.rs).
     Ended { process: u32, turn: u64 },
     /// This following of a window ended, so its thread and its place
     /// among those followed at once are free: its socket went, it was

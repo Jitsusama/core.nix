@@ -75,7 +75,7 @@ impl Kit {
     /// When a kit heard says it was made, none where what was said
     /// counts no seconds more than none.
     fn made_heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<i64>, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
+        let said = crate::heard::word(said)?;
         Ok(said.as_i64().filter(|made| *made > 0))
     }
 

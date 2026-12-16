@@ -11,13 +11,20 @@ pragma ComponentBehavior: Bound
 // and when, and one no cell works in has none, each last inside its
 // repository as Code lists it, joining by Agents' answer alone; Return
 // through a door keeps where it was pressed, and a press that reaches no
-// row of Agents stays and says so; Its Cell is second among a row's acts
-// and opens the cell's page; a launcher shut watches nothing and no door
-// says a row it held; Machine's Cells, once known, stands unread wherever
-// the launcher is, found by its place alone, and says its row in Machine
-// as one row whose side is told, never a list made anew; with nobody
-// answering it stands unread; and once an answer says this machine holds
-// no cell, it is gone.
+// row of Agents stays, says so and answers that it went nowhere; a
+// moving network the fold serves says its tally with no count before it;
+// Its Cell is second among a row's acts and opens the cell's page; a
+// launcher shut watches nothing and no door says a row it held; Machine's
+// Cells, once known, stands unread wherever the launcher is, found by its
+// place alone, and says its row in Machine as one row whose side is told,
+// never a list made anew, handed again as Machine is stepped back into;
+// with nobody
+// answering it stands unread; once an answer says this machine holds
+// no cell, it is gone; and inside AI Spend's Budgets each budget's cells
+// are watched, a budget live cells draw on holding Cells last, which says
+// their line and opens them, and one none draws on holding none.
+// Long because its cases run in order over one stand-in launcher and two
+// stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
@@ -50,6 +57,15 @@ ShellRoot {
         return records.map(one => one.key !== "row:machines:machine:harbour" ? one
             : Object.assign({}, one, { row: Object.assign({}, one.row,
                 { side: one.row.side.slice(0, -1).concat([{ said: root.busier }]) }) }));
+    }
+    // The seam's records with the moving network of `kelp` served by the
+    // fold of those at rest, as one Networks' fifty rows had no room for.
+    readonly property string fold: "networks/rest/repository"
+    function folded() {
+        return records.map(one => one.key !== "row:networks:network:repo.kelp" ? one
+            : Object.assign({}, one, { key: `row:${root.fold}:network:repo.kelp`,
+                row: Object.assign({}, one.row, { key: `row:${root.fold}:network:repo.kelp`,
+                    place: root.fold }) }));
     }
     // The seam's records with this machine's row holding no cell.
     function idled() {
@@ -157,7 +173,7 @@ ShellRoot {
         property var walked: null
         // What the foot was last told to say.
         property var said: null
-        property var sources: [theAgents, theCode, doors]
+        property var sources: [theAgents, theCode, doors, theSpend]
 
         // No frame is drawn here, so what waits on one runs at once.
         function afterFrame(then) {
@@ -207,7 +223,54 @@ ShellRoot {
         function cellWalk(address, name) {
             return stepped(["row:mycelium:cells", `cell:${address}`, name]);
         }
+        function budgetLens(name) {
+            return `lens/budget/${name}`;
+        }
+        function budgetCellsWalk(name, label) {
+            return stepped(["row:mycelium:cells", `lens:budget:${name}`, label]);
+        }
     }
+
+    // AI Spend, stood in by the rows it serves of the seam's two budgets:
+    // Budgets, and behind it the whole, the budget the seam's two live
+    // cells draw on, with a window behind it, and the one none draws on.
+    readonly property var spent: ({
+            "row:spend:budgets": {},
+            "row:spend:budgets/all": { parent: "row:spend:budgets" },
+            "row:spend:budget:proxy": { parent: "row:spend:budgets" },
+            "row:spend:budget:proxy:month": { parent: "row:spend:budget:proxy" },
+            "row:spend:budget:plan": { parent: "row:spend:budgets" }
+        })
+    QtObject {
+        id: theSpend
+
+        readonly property var settings: ({ name: "spend" })
+        readonly property QtObject served: QtObject {
+            readonly property var keys: Object.keys(root.spent)
+            readonly property int placings: 0
+
+            function served(key) {
+                return root.spent[key] ?? null;
+            }
+        }
+    }
+    // A row of AI Spend as it's made, holding its copy alone and named
+    // as its budget is labelled, and as the doors hand it back.
+    function budgetRow(key) {
+        const own = () => [{ key: "copy" }];
+        return doors.budgetDoored({ name: `The ${key.split(":").pop()}`, actsOnly: true,
+            verbs: own, targets: own }, root.spent[key], key);
+    }
+    // The two budgets' rows as made before he was inside Budgets.
+    property var proxyRow: null
+    property var planRow: null
+    // Whether the first holds its acts alone, bound as the launcher binds
+    // it of the row he rests on.
+    readonly property bool proxyAlone: root.proxyRow?.actsOnly ?? true
+    // What the seam's head says of the cells that draw on `proxy`.
+    readonly property string proxySays: "1 needs you \u00b7 1 of 2 moving"
+    // How often AI Spend was told a budget's door may have moved.
+    property int budgetsMoved: 0
 
     // Code itself, whose row at home is what says he's in it, and whose
     // repositories each ask the doors for their own.
@@ -232,17 +295,18 @@ ShellRoot {
 
         launcher: theLauncher
         settings: ({ name: "doors" })
+        // A tenth of the second a kept door stands for, so no case waits
+        // the shipped one out.
+        leaving: 100
         onRepositoriesMoved: root.moved += 1
+        onBudgetMoved: root.budgetsMoved += 1
         onThingsChanged: root.listsMade += 1
-        // What each row handed over said, and whether it was the list's
-        // own, read as it's handed. Qt hands a signal's object over as a
-        // copy whoever makes it, so this holds that the launcher is given
-        // another row than the list's, whole enough to run, and not that
-        // the doors copy it themselves, which they do so as not to lean
-        // on that.
+        // What each row handed over said, read as it's handed: whole
+        // enough to run. Qt hands a signal's object over as a copy whoever
+        // makes it, so whether it is the list's own can't be told here.
         onSided: row => {
-            root.sided = root.sided.concat([[row.key, row.side, row === doors.things[0],
-                typeof row.run, row.returns?.side, row.lands, row.placedOnly]]);
+            root.sided = root.sided.concat([[row.key, row.side, typeof row.run,
+                row.returns?.side, row.lands, row.placedOnly]]);
         }
     }
     // How often the doors' own list of things was made anew, which the
@@ -254,6 +318,8 @@ ShellRoot {
     // made by then.
     property var firstDoor: null
     property int listsThen: 0
+    // How many rows had been handed over as Machine was stepped back into.
+    property int sidedThen: 0
     // How often Code had told its rows changed as the repository he's in
     // was first listed, with no door.
     property int relistedThen: 0
@@ -270,6 +336,8 @@ ShellRoot {
     }
     // A repository no answer has ever named.
     readonly property string gone: "github:joel/gone"
+    // One whose network is found in neither place later than `gone`'s.
+    readonly property string late: "github:joel/late"
 
     // This machine's row in Machines, as its side says it.
     readonly property string harbour: "1 needs you \u00b7 5 cells \u00b7 19% of 16 cores"
@@ -310,14 +378,26 @@ ShellRoot {
             shut();
         else if (waiting === "the doors again")
             again();
+        else if (waiting === "a moving network in the fold")
+            inFold();
         else if (waiting === "Machine's door read again")
             machineAgain();
         else if (waiting === "a door left behind")
             leftBehind();
+        else if (waiting === "a firing that lets nothing go")
+            keptOn();
+        else if (waiting === "a later door left behind")
+            leftLater();
+        else if (waiting === "a stamp dropped out of Code")
+            leftCode();
         else if (waiting === "Machine's door with nobody answering")
             machineUnanswered();
         else if (waiting === "Machine's door gone")
             machineIdle();
+        else if (waiting === "the budgets' doors")
+            budgets();
+        else if (waiting === "Budgets left")
+            budgetsLeft();
     }
     function wait(what) {
         waiting = what;
@@ -356,6 +436,50 @@ ShellRoot {
         Expect.same("Its Cell is second among a row's acts, and first where it had none",
             [Doors.withAct(["go", "talk"], "cell"), Doors.withAct([], "cell"),
                 Doors.withAct(["go"], null)], [["go", "cell", "talk"], ["cell"], ["go"]]);
+        const fix = { address: "FIX01", here: true, presence: { cwd: "/home/joel/trees/fix/" } };
+        const far = { address: "FAR01", here: false, presence: { cwd: "/home/joel/trees/fix" } };
+        const reef = { address: "REEF01", presence: { cwd: "/srv/reef" } };
+        const homed = { address: "HOME01", presence: { cwd: "/home/joel" } };
+        Expect.same("the cell at work in a tree is the one session here whose folder it is, "
+            + "as git names it, whatever slashes end either; none where none or two are "
+            + "there, where the one there is on another machine, in a folder under the tree "
+            + "or over it, as one begun in home is, or of no tree or one named from home",
+            [Doors.inTree([reef, far, fix, homed], "/home/joel/trees/fix")?.address,
+                Doors.inTree([reef, fix], "/srv/reef//")?.address,
+                Doors.inTree([reef, far], "/home/joel/trees/fix"),
+                Doors.inTree([fix, fix], "/home/joel/trees/fix"),
+                Doors.inTree([fix], "/home/joel/trees"),
+                Doors.inTree([homed], "/home/joel/trees/fix"),
+                Doors.inTree([{ address: "NONE01", presence: {} }], ""),
+                Doors.inTree([fix], "~/trees/fix")],
+            ["FIX01", "REEF01", null, null, null, null, null, null]);
+        const stands = keyed => keyed.map(key => ({ key: key }));
+        const trail = ["collection:agents", "row:mycelium:cells"];
+        const all = () => true;
+        Expect.same("a walk goes on from the steps of its trail he stands on, counted from "
+            + "home: both in the part or under it, Agents alone from another part, and none "
+            + "from elsewhere, from home or from a step that only shares the part",
+            [stands(trail), stands(trail.concat(["cell:TIDE01"])),
+                stands([trail[0], "row:mycelium:networks", "network:repo.kelp"]),
+                stands([trail[0]]), stands(["collection:machine", trail[1]]), []]
+                .map(held => Doors.along(held, trail, all))
+                .concat([Doors.along(stands(trail), [], all)]), [2, 2, 1, 1, 0, 0, 0]);
+        const deep = trail.concat(["cell:TIDE01"]);
+        const asked = [];
+        const offers = (step, id) => asked.push([step.key, id]) > 0 && step.key !== trail[1];
+        Expect.same("a step kept must offer the trail's next as it stands, or the walk goes on "
+            + "from the one above it; the trail's last kept is asked of nothing, and nor is "
+            + "home", [Doors.along(stands(trail), deep, offers), Doors.along(stands(deep), deep,
+                offers), Doors.along(stands(trail), deep, () => false), asked],
+            [1, 3, 0, [[trail[1], deep[2]], [trail[0], trail[1]]]]);
+        const chord = { key: "application:firefox", rows: [],
+            row: { key: "", from: { settings: { name: "agents" } } } };
+        Expect.same("a place opened straight into, as Agents is by its chord, holds its "
+            + "collection with no key, keyed by what was selected where it opened, and "
+            + "stands on its collection all the same; a step with neither stands on nothing",
+            [Doors.along([chord, { key: "row:mycelium:landed" }], trail, all),
+                Doors.stoodOn(chord), Doors.stoodOn({ row: { key: "" } }),
+                Doors.stoodOn(undefined)], [1, "collection:agents", "", ""]);
         const said = verb => Doors.withAct([{ verb: "open" }, { verb: "go to" }], "cell", verb)
             .map(one => one.verb ?? one);
         Expect.same("and first where the launcher leads the step with what Return does",
@@ -365,10 +489,6 @@ ShellRoot {
             + "place served it", [Doors.rests({ side: [{ as: "came", at: 5 }] }),
                 Doors.rests({ side: [] }), Doors.rests({}),
                 Doors.rests({ side: [{ said: "3 of 7 moving" }] })], [true, true, true, false]);
-        Expect.same("an address is put in capitals only where it has an address's shape, so "
-            + "no letter that capitals turn into another's, and no slash, makes one",
-            ["tide01", "TIDE01", "tide\u017f1", "tide/01", "", undefined, "abcdefghijklm"]
-                .map(one => Doors.addressed(one)), ["TIDE01", "TIDE01", "", "", "", "", ""]);
     }
 
     // Open at home, no host held: nothing is watched and no door is drawn.
@@ -404,14 +524,15 @@ ShellRoot {
             [true, true, false, undefined]);
         Expect.same("what it says came as a row handed to draw, saying the same, and the "
             + "list holds the one door it held unread",
-            root.sided.slice(-1).map(told => told.slice(0, 3)),
-            [["cells:here", root.harbour, false]]);
+            root.sided.slice(-1).map(told => told.slice(0, 2)),
+            [["cells:here", root.harbour]]);
         root.firstDoor = door;
         root.listsThen = root.listsMade;
-        door.run();
-        Expect.same("it opens this machine's page by the name the node calls it",
-            [theLauncher.walked?.trail, theLauncher.walked?.spot], [["collection:agents",
-                "row:mycelium:machines", "machine:harbour"], ""]);
+        const went = door.run();
+        Expect.same("it opens this machine's page by the name the node calls it, and says "
+            + "it went, by a walk that ends in the page", [theLauncher.walked?.trail,
+                theLauncher.walked?.onto?.key, theLauncher.walked?.spot, went],
+            [["collection:agents", "row:mycelium:machines"], "machine:harbour", "", true]);
         Expect.same("followed by Ctrl+], the launcher keeps where it left by itself",
             theLauncher.tagsBack, []);
         door.returns.run();
@@ -440,9 +561,8 @@ ShellRoot {
             || root.relisted === root.relistedThen)
             return;
         Expect.same("Code lists the repository he's in again by Agents' answer alone, nothing "
-            + "else telling it, and the door has joined",
-            [root.relisted > root.relistedThen, inside(kelp).slice(-1)],
-            [true, [`verb:code:cells:${kelp}`]]);
+            + "else telling it, and the door has joined", inside(kelp).slice(-1),
+            [`verb:code:cells:${kelp}`]);
         Expect.same("in Code, Networks and its repositories at rest are watched, Machines no more",
             watching(), ["row of networks", "row of networks/rest/repository"]);
         Expect.same("out of Machine its door stands unread, found by its place alone",
@@ -477,14 +597,24 @@ ShellRoot {
         Expect.same("a door kept from an earlier answer, in neither place now, stands unread "
             + "for a moment: its network may be passing from one place to the other",
             [doors.repositoryDoor(gone)?.side, gone in doors.networkKept], ["\u2026", true]);
+        // A stamp left from an earlier passing would have the next one
+        // forgotten at its first asking: found again, it is dropped.
+        doors.networkLeft[kelp] = 1;
+        Expect.same("a network found again is stamped as left no longer",
+            [doors.repositoryDoor(kelp) === moving, kelp in doors.networkLeft], [true, false]);
         Expect.same("a key every object has is no network kept",
             [doors.repositoryDoor("constructor"), doors.repositoryDoor("__proto__")],
             [null, null]);
         moving.returns.run();
         Expect.same("it opens the cells of its network, under the network's page",
-            [theLauncher.walked?.trail, theLauncher.tagsBack.length], [["collection:agents",
-                "row:mycelium:networks", "network:repo.kelp", "row:network/repo.kelp:cells"], 1]);
+            [theLauncher.walked?.trail, theLauncher.walked?.onto?.key,
+                theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:networks",
+                "network:repo.kelp"], "row:network/repo.kelp:cells", 1]);
         cell();
+        // A second door kept, stamped ahead of the clock: its while is
+        // over at no firing until the case says so.
+        doors.networkKept[late] = "repo.late";
+        doors.networkLeft[late] = Number.MAX_SAFE_INTEGER;
         root.moved = 0;
         wait("a door left behind");
     }
@@ -495,8 +625,56 @@ ShellRoot {
         if (root.moved === 0)
             return;
         Expect.same("a door kept is forgotten once its network is still in neither place a "
-            + "while after, and Code was told", [doors.repositoryDoor(gone),
-                gone in doors.networkKept], [null, false]);
+            + "while after, by the doors' own asking with nobody asking for that "
+            + "repository again, and Code was told", [gone in doors.networkKept,
+                gone in doors.networkLeft, doors.repositoryDoor(gone)], [false, false, null]);
+        Expect.same("one stamped later is kept at that firing, its while not over",
+            [late in doors.networkKept, late in doors.networkLeft], [true, true]);
+        root.moved = 0;
+        wait("a firing that lets nothing go");
+    }
+
+    // The timer goes on firing while a stamp is inside its while, and a
+    // firing that lets none go tells Code nothing.
+    function keptOn() {
+        // Three of the timer's whiles, by this case's own moments.
+        if (root.moments < 20)
+            return;
+        Expect.same("a firing that lets no stamp go tells Code nothing, which listed its rows "
+            + "again at each", [root.moved, late in doors.networkLeft], [0, true]);
+        // Its while over now, and nobody asks for it: only a timer set
+        // going again at the firing before forgets it.
+        doors.networkLeft[late] = 1;
+        wait("a later door left behind");
+    }
+
+    // The firing that kept a later stamp set the timer going again.
+    function leftLater() {
+        if (root.moved === 0)
+            return;
+        Expect.same("a door stamped later is forgotten at a firing of its own, the timer "
+            + "having been set again for it, and Code was told",
+            [late in doors.networkKept, late in doors.networkLeft], [false, false]);
+        // Stamped in Code, which he then leaves: nobody asks for the
+        // repository out of Code, and its stamp would stand past its while.
+        doors.networkKept[gone] = "repo.gone";
+        doors.repositoryDoor(gone);
+        root.stepsInCode = theLauncher.held;
+        theLauncher.held = [];
+        wait("a stamp dropped out of Code");
+    }
+    // The steps he held in Code, to step back into.
+    property var stepsInCode: []
+
+    // Out of Code the timer drops a stamp and keeps its door.
+    function leftCode() {
+        if (gone in doors.networkLeft)
+            return;
+        Expect.same("out of Code a stamp is dropped with nobody asking, and its door is kept: "
+            + "left standing, it had the door forgotten at its first asking back in Code",
+            gone in doors.networkKept, true);
+        delete doors.networkKept[gone];
+        theLauncher.held = root.stepsInCode;
         theLauncher.open = false;
         wait("the shut launcher");
     }
@@ -509,11 +687,18 @@ ShellRoot {
             [act.key, act.wordsId, act.name, act.verb, act.hue, act.stays, act.changes],
             ["verb:agent:cell:TIDE01", "verb:agent:cell", "Its Cell", "more", "action", true,
                 false]);
+        const door = doors.things[0];
+        Expect.same("Its Cell, a door and a door's Return each only go somewhere, so the "
+            + "launcher shows nothing again for them; an act that stays and may have changed "
+            + "a row doesn't", [act, door, door.returns, { stays: true, run: () => true },
+                { stays: true, changes: false }, null].map(row => Doors.goesOnly(row)),
+            [true, true, true, false, false, false]);
         theLauncher.tagsBack = [];
         act.run();
         Expect.same("it opens that cell's page and keeps where it was pressed",
-            [theLauncher.walked?.trail, theLauncher.tagsBack.length], [["collection:agents",
-                "row:mycelium:cells", "cell:TIDE01", "Tide Tables"], 1]);
+            [theLauncher.walked?.trail, theLauncher.walked?.onto?.key,
+                theLauncher.tagsBack.length], [["collection:agents", "row:mycelium:cells",
+                "cell:TIDE01"], "Tide Tables", 1]);
         Expect.same("it is listed second, after what Return does",
             keys(doors.withCell([{ key: "go" }, { key: "talk" }], "TIDE01", "Tide Tables")),
             ["go", "verb:agent:cell:TIDE01", "talk"]);
@@ -523,21 +708,67 @@ ShellRoot {
         Expect.same("a row with no address known has none, nor one whose address is out of "
             + "an address's shape", [doors.cellAct("", "Tide Tables"),
                 doors.cellAct("tide\u017f1", ""), doors.cellAct("tide/01", ""),
-                keys(doors.withCell([{ key: "go" }], undefined, ""))], [null, null, null, ["go"]]);
+                doors.cellAct("abcdefghijklm", ""), doors.cellAct(12, ""),
+                keys(doors.withCell([{ key: "go" }], undefined, ""))],
+            [null, null, null, null, null, ["go"]]);
+        // A branch in Code that another tree has out: Its Cell where one
+        // cell works in that tree, after the switch its Return asks.
+        const switches = () => [{ key: "verb:code:switch", verb: "switch" }];
+        // Read as the launcher lists a row inside Switch Branch, by its
+        // targets, which must be what Tab's step into it lists too.
+        const branch = held => {
+            const made = theCode.doored({ verb: "switch", verbs: switches, targets: switches },
+                { kind: "branch", held: held });
+            return made.targets === made.verbs ? keys(made.targets()) : "two lists";
+        };
+        const fixing = { address: "fix01", title: "Fix the Nets", here: true,
+            presence: { cwd: `${Sessions.home}/trees/fix` } };
+        Sessions.running = [fixing];
+        Expect.same("a branch a tree has out holds Its Cell for the one cell at work in that "
+            + "tree, after its switch; one in a tree no cell works in, and one no tree has "
+            + "out, hold their own acts alone", [branch({ tree: `${Sessions.home}/trees/fix` }),
+                branch({ tree: `${Sessions.home}/trees/old` }), branch({ path: "/c" })],
+            [["verb:code:switch", "verb:agent:cell:FIX01"], ["verb:code:switch"],
+                ["verb:code:switch"]]);
+        Sessions.parked = [Object.assign({}, fixing, { address: "fix02" })];
+        Expect.same("nor does one in a tree that two cells work in, one of them parked",
+            branch({ tree: `${Sessions.home}/trees/fix` }), ["verb:code:switch"]);
+        Sessions.running = [];
+        Expect.same("and a parked cell alone in its tree is its cell",
+            branch({ tree: `${Sessions.home}/trees/fix` }),
+            ["verb:code:switch", "verb:agent:cell:FIX02"]);
+        Sessions.parked = [];
         // Agents' top not read yet in this shell's life: the walk has no
         // part to stand under, so the press stays and the foot says so.
         theAgents.read = false;
         theLauncher.walked = null;
         theLauncher.tagsBack = [];
-        act.run();
+        const stayed = [act.run(), doors.things[0].run(), doors.things[0].returns.run()];
         Expect.same("a press that reaches no row of Agents goes nowhere, keeps no way back and "
             + "says Agents is unread", [theLauncher.walked, theLauncher.tagsBack.length,
                 theLauncher.said], [null, 0, [["\u21b5", "Agents \u2026"]]]);
+        Expect.same("and each says it went nowhere, Its Cell, a door followed and a door's "
+            + "Return, so the launcher keeps no way back for Ctrl+] either", stayed,
+            [false, false, false]);
         theAgents.read = true;
         theLauncher.sources = [theCode, doors];
         Expect.same("nor is there one with no Agents to open", doors.cellAct("TIDE01", ""),
             null);
-        theLauncher.sources = [theAgents, theCode, doors];
+        theLauncher.sources = [theAgents, theCode, doors, theSpend];
+        const under = { parent: "row:spend:budgets" };
+        Expect.same("a row of AI Spend is a budget by the name it's keyed with under the row "
+            + "that holds the budgets, which is itself none of them; the whole's row beside "
+            + "them, a window behind a budget, one keyed with no name and a row elsewhere "
+            + "are no budget",
+            [Doors.budgetOf(under, "row:spend:budget:proxy"),
+                Doors.budgetOf({}, "row:spend:budgets"),
+                Doors.budgetOf(under, "row:spend:budgets/all"),
+                Doors.budgetOf({ parent: "row:spend:budget:proxy" },
+                    "row:spend:budget:proxy:month"),
+                Doors.budgetOf(under, "row:spend:budget:"),
+                Doors.budgetOf({}, "row:spend:today"),
+                Doors.budgetOf({ parent: "row:spend:today" }, "row:spend:budget:proxy")],
+            ["proxy", "", null, null, null, null, null]);
     }
 
     // Shut: nothing is watched, and no door is drawn of what was held.
@@ -555,6 +786,12 @@ ShellRoot {
             + "finds its row, and opens the network it did", [kept?.key, kept?.side],
             [`verb:code:cells:${kelp}`, "\u2026"]);
         Expect.same("and one no answer found isn't drawn", doors.repositoryDoor(nets), null);
+        // Asked before this opening's watches answer, a stamp from the
+        // opening before is dropped: its while is counted from an answer.
+        doors.networkLeft[kelp] = 1;
+        Expect.same("and a kept door asked for before the answers is stamped as left no longer",
+            [doors.repositoryDoor(kelp)?.side, kelp in doors.networkLeft, kelp in
+                doors.networkKept], ["\u2026", false, true]);
         wait("the doors again");
     }
 
@@ -567,8 +804,32 @@ ShellRoot {
             "1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving");
         Expect.same("the watches are held again", watching(),
             ["row of networks", "row of networks/rest/repository"]);
+        // Code left and stepped into again, so its watches are asked
+        // anew, of a daemon that now serves the moving network in the fold.
+        root.served = folded();
+        const inCode = theLauncher.held;
+        theLauncher.held = [];
+        theLauncher.held = inCode;
+        wait("a moving network in the fold");
+    }
+
+    // A moving network Networks' fifty rows had no room for is served by
+    // the fold of those at rest, whose rows lead with how many cells: its
+    // own tally counts them, so its door says the tally alone.
+    function inFold() {
+        const door = doors.repositoryDoor(kelp);
+        if ((door?.side ?? "\u2026") === "\u2026")
+            return;
+        Expect.same("a moving network the fold serves says its tally, and no count before it",
+            [door.side, door.sideItems.length],
+            ["1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving", 3]);
         root.served = busied();
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        root.sidedThen = root.sided.length;
+        // A step kept for the way back: it lists the row it was last handed,
+        // which says the figure of the watch before.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [{ key: "cells:here", side: root.harbour,
+                    sideItems: [{ said: root.harbour }] }] }];
         Expect.same("back in Machine, Cells stands at once where it was known, unread",
             doors.things.map(door => [door.key, door.side]), [["cells:here", "\u2026"]]);
         wait("Machine's door read again");
@@ -585,16 +846,21 @@ ShellRoot {
             + "the launcher joins all its choices for: the one door says each in place",
             [root.listsMade, doors.things[0] === root.firstDoor, doors.things[0].returns.side],
             [root.listsThen, true, busy]);
-        Expect.same("and each new side was handed to the launcher as a row made anew, the "
-            + "same key, to draw where one is held",
-            root.sided.slice(-2),
-            [["cells:here", "\u2026", false, "function", "\u2026", true, true],
-                ["cells:here", busy, false, "function", busy, true, true]]);
+        Expect.same("stepped back into Machine the door was handed as it stood, unread, so a "
+            + "step kept for the way back draws no figure of the watch before; and its "
+            + "new side was handed after, each a row whole enough to run",
+            root.sided.slice(root.sidedThen),
+            [["cells:here", "\u2026", "function", "\u2026", true, true],
+                ["cells:here", busy, "function", busy, true, true]]);
         Expect.same("Code left with the launcher open, its watches ended and Machines' alone "
             + "is held", watching(), ["row of machines"]);
         root.answering = false;
+        root.sidedThen = root.sided.length;
         theLauncher.held = [];
-        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];
+        // Stepped into afresh: the step made lists the door as it stands, here a row
+        // made anew that says the same, so what it says is weighed and not which row it is.
+        theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } },
+            rows: [Object.assign({}, doors.things[0])] }];
         wait("Machine's door with nobody answering");
     }
 
@@ -607,6 +873,10 @@ ShellRoot {
         Expect.same("with nobody answering, Cells stands unread, the one door still",
             [doors.things.map(door => [door.key, door.side]), doors.things[0] === root.firstDoor],
             [[["cells:here", "\u2026"]], true]);
+        Expect.same("left, its side went unread and was told the once; stepped into afresh, "
+            + "the step lists the door as it stands, and it is handed no second time",
+            root.sided.slice(root.sidedThen).map(told => told.slice(0, 2)),
+            [["cells:here", "\u2026"]]);
         root.served = idled();
         root.answering = true;
         wait("Machine's door gone");
@@ -620,6 +890,92 @@ ShellRoot {
             return;
         Expect.same("a machine the node says holds no cell has no door, and its name is "
             + "kept no longer", [doors.hereName, doors.machineDoor], ["", null]);
+        const lenses = () => watching().filter(watch => watch.includes("lens/budget"));
+        Expect.same("no budget's cells are watched, nor has any budget a door, until he is "
+            + "inside Budgets", [lenses(), keys(budgetRow("row:spend:budget:proxy").targets()),
+                budgetRow("row:spend:budget:proxy").actsOnly], [[], ["copy"], true]);
+        root.proxyRow = budgetRow("row:spend:budget:proxy");
+        // A door an earlier answer found for a budget no cell draws on now.
+        doors.budgetKept.plan = true;
+        root.planRow = budgetRow("row:spend:budget:plan");
+        Expect.same("a budget an earlier answer found cells on is stepped into for its "
+            + "door, which stands unread", [root.planRow.actsOnly,
+                root.planRow.targets()[1]?.side], [false, "\u2026"]);
+        // Budgets as Agents lists it: a row of its own that says it is.
+        theLauncher.held = [{ row: { key: "agents:budgets", doorBudget: "" } }];
+        wait("the budgets' doors");
+    }
+
+    // Inside Budgets: each budget's cells are watched, and a budget's row
+    // holds Cells where live cells draw on it.
+    function budgets() {
+        const proxy = root.proxyRow;
+        const plan = root.planRow;
+        if ("plan" in doors.budgetKept || proxy.actsOnly)
+            return;
+        Expect.same("inside Budgets the cells of each budget it lists are watched, and of "
+            + "nothing else behind it",
+            watching().filter(watch => watch.includes("lens/budget")),
+            ["row+head of lens/budget/plan", "row+head of lens/budget/proxy"]);
+        const door = proxy.targets()[1];
+        Expect.same("a budget live cells draw on holds Cells last under a gap, for Return's "
+            + "list and Tab's alike, saying their line, and is stepped into for it though "
+            + "its own acts lie on its row",
+            [keys(proxy.targets()), proxy.targets === proxy.verbs, door?.name, door?.side,
+                door?.gap, proxy.actsOnly, proxy.doorBudget],
+            [["copy", "spend:cells:proxy"], true, "Cells", root.proxySays, true, false,
+                "proxy"]);
+        Expect.same("one no live cell draws on holds its own alone, a door an earlier "
+            + "answer found for it forgotten, and is stepped into no longer, each row "
+            + "made before the answers told as they came",
+            [keys(plan.targets()), plan.actsOnly], [["copy"], true]);
+        const whole = { name: "All", verbs: () => [] };
+        Expect.same("the whole's row and a budget's window are as made",
+            [doors.budgetDoored(whole, root.spent["row:spend:budgets/all"],
+                "row:spend:budgets/all") === whole, "doorBudget" in whole,
+                "doorBudget" in budgetRow("row:spend:budget:proxy:month")],
+            [true, false, false]);
+        const told = root.budgetsMoved;
+        doors.budgetHeard();
+        Expect.same("AI Spend was told as the doors joined, and is told nothing more by a "
+            + "budget listed or by its cells heard saying the same",
+            [told > 0, root.budgetsMoved - told], [true, 0]);
+        Expect.same("and a binding that asked a budget's row whether it holds its acts "
+            + "alone, as the launcher's of the row he rests on, was told as its door came",
+            root.proxyAlone, false);
+        theLauncher.walked = null;
+        const went = door.run();
+        Expect.same("it opens the cells that draw on the budget, under Cells, called as "
+            + "the budget's row is until their head is read",
+            [went, theLauncher.walked?.trail, theLauncher.walked?.onto?.key],
+            [true, ["collection:agents", "row:mycelium:cells", "lens:budget:proxy"],
+                "The proxy"]);
+        // Inside the budget, under AI Spend's own Budgets.
+        theLauncher.held = [{ row: budgetRow("row:spend:budgets") }, { row: proxy }];
+        Expect.same("inside a budget, what AI Spend is told of holds what that budget's "
+            + "door says, so its line moving tells it",
+            [doors.inBudget, JSON.parse(doors.budgetsSay())],
+            ["proxy", [["proxy"], [{ said: root.proxySays }]]]);
+        doors.budgetTold.said = "";
+        const before = root.budgetsMoved;
+        doors.budgetHeard();
+        doors.budgetHeard();
+        Expect.same("heard saying something else than it was last told, AI Spend is told "
+            + "the once", root.budgetsMoved - before, 1);
+        theLauncher.open = false;
+        wait("Budgets left");
+    }
+
+    // Shut inside a budget, nothing of them is watched, and a door found
+    // stands unread, so a way back finds its row.
+    function budgetsLeft() {
+        if (watching().some(watch => watch.includes("lens/budget")))
+            return;
+        const proxy = root.proxyRow;
+        Expect.same("shut inside a budget, no budget's cells are watched, and a door an "
+            + "answer found stands unread, its budget stepped into still",
+            [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
+            [["copy", "spend:cells:proxy"], "\u2026", false]);
         Qt.exit(0);
     }
 }

@@ -65,6 +65,29 @@ describe("a presence its host speaks for", () => {
 	/** A host that isn't bringing it back as it starts, since it runs. */
 	const unheld = async () => false;
 
+	it("rests saying no order in hand, which died with its process, and keeps a refusal", () => {
+		const carry = {
+			to: "skiff",
+			at: "2026-12-15T12:19:29.832Z",
+			state: "waiting",
+			since: "2026-12-15T12:19:30.538Z",
+		} as const;
+		for (const state of ["waiting", "carrying"] as const)
+			expect(
+				parkedPresence({ ...crashed, carry: { ...carry, state } }, WAKE, AT),
+				state,
+			).not.toHaveProperty("carry");
+
+		const refused = {
+			...carry,
+			state: "refused",
+			why: "it holds a lease",
+		} as const;
+		expect(
+			parkedPresence({ ...crashed, carry: refused }, WAKE, AT)?.carry,
+		).toEqual(refused);
+	});
+
 	it("stands parked in a census once rested, as an idle park does, where its end read gone", async () => {
 		const rested = parkedPresence(crashed, WAKE, AT);
 

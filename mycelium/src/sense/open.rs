@@ -24,9 +24,10 @@
 //! The same file says, under `sources`, each source beside the node's
 //! own and what a reader may say of it ([`Sources`]). It opens
 //! nothing: a source said is still shut until a list names a unit of
-//! it. The table is read once and taken whole or not at all, so one
-//! whose `sources` are past their bounds shuts every unit as any
-//! other fault of it does, and no earlier table is kept in its place.
+//! it. The table is read as the node starts and again each time its
+//! file is rewritten, and taken whole or not at all, so one whose
+//! `sources` are past their bounds shuts every unit as any other
+//! fault of it does, and no earlier table is kept in its place.
 
 use std::path::Path;
 
@@ -77,11 +78,10 @@ impl Open {
     /// (`declared`). Unnamed, unsealed, unreadable, malformed or naming
     /// one thing that is no unit in any of its lists, or saying a
     /// source past the bounds one is held to ([`Sources`]), every unit
-    /// is shut, and why is said, for the node to say as it starts. It is
-    /// read once then, so a change to the file holds from the node's
-    /// next start, as a change to what a machine declares does, and
-    /// as a plain file alone, so a pipe in its place is never waited
-    /// on (`crate::plain_file::read`).
+    /// is shut, and why is said, for the node to say. The node reads it
+    /// as it starts and again as its file is rewritten, and as a plain
+    /// file alone, so a pipe in its place is never waited on
+    /// (`crate::plain_file::read`).
     #[must_use]
     pub fn read(file: Option<&Path>, declarers: &[u32]) -> (Self, Option<String>) {
         let Some(file) = file else {

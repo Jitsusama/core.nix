@@ -253,11 +253,11 @@ fn locked(name: &str) -> (std::path::PathBuf, String) {
     fs::write(repo.join("flake.lock"), both).unwrap();
     git_in(&repo, &["add", "-A"]);
     git_in(&repo, &["commit", "-qm", "base"]);
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     fs::write(repo.join("h"), "the head's\n").unwrap();
     fs::write(&list, "mycelium\nnixpkgs\n").unwrap();
     git_in(&repo, &["add", "-A"]);
-    git_in(&repo, &["commit", "-qm", "head"]);
+    git_in(&repo, &["commit", "-qm", "topic"]);
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
     git_in(&repo, &["checkout", "-q", "main"]);
     (repo, head)
@@ -348,10 +348,10 @@ fn what_main_moved_is_each_file_by_its_own_name_and_the_one_it_left() {
     fs::write(repo.join("locks/a"), "a lock's file\n").unwrap();
     git_in(&repo, &["add", "-A"]);
     git_in(&repo, &["commit", "-qm", "base"]);
-    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     fs::write(repo.join("h"), "the head's\n").unwrap();
     git_in(&repo, &["add", "-A"]);
-    git_in(&repo, &["commit", "-qm", "head"]);
+    git_in(&repo, &["commit", "-qm", "topic"]);
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
     git_in(&repo, &["checkout", "-q", "main"]);
     git_in(&repo, &["mv", "locks/a", "a \"b\""]);

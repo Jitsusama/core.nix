@@ -470,6 +470,12 @@
         "outOfReach": "out of reach",
         "notReached": "not reached {seconds} s",
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
+        "sessionUnheard": "its session isn't heard just now",
+        "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
+        "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
+        "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
+        "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
+        "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "followsUnsaid": "it doesn't say what follows",
         "heldBack": "{count} worded as the launcher's own acts, so not offered",
         "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
@@ -585,6 +591,11 @@
       "term": "Agents/session"
     },
     {
+      "id": "on:waiting:answeredBefore",
+      "in": "on:waiting",
+      "name": "Your Answer"
+    },
+    {
       "id": "on:waiting:asked",
       "in": "on:waiting",
       "name": "You Were Asked"
@@ -660,6 +671,36 @@
       "glyph": "look"
     },
     {
+      "id": "for-you:menu:needs",
+      "in": "on:waiting",
+      "name": "Needs You",
+      "glyph": "ask",
+      "empty": "Nothing needs you.",
+      "said": {
+        "none": "nothing needs you"
+      }
+    },
+    {
+      "id": "for-you:menu:important",
+      "in": "on:waiting",
+      "name": "Important",
+      "glyph": "marked",
+      "empty": "Nothing to read today.",
+      "said": {
+        "none": "nothing to read today"
+      }
+    },
+    {
+      "id": "for-you:menu:interest",
+      "in": "on:waiting",
+      "name": "Might Interest You",
+      "glyph": "look",
+      "empty": "Nothing new.",
+      "said": {
+        "none": "nothing new"
+      }
+    },
+    {
       "id": "for-you:source:sessions",
       "in": "on:waiting",
       "name": "Sessions",
@@ -711,6 +752,30 @@
         "count": "{count} on screen"
       },
       "empty": "Nothing on screen."
+    },
+    {
+      "id": "on:waiting:next",
+      "in": "on:waiting",
+      "name": "Next",
+      "verb": "more",
+      "glyph": "forYou",
+      "said": {
+        "count": "{at} of {of}",
+        "onPath": "\u00b7 {count}",
+        "next": "next",
+        "holds": "holds up {name}",
+        "holdsOwn": "holds up its own work",
+        "by": "with {names}",
+        "began": "began {ago}",
+        "ledLeftOut": "{name} didn't say what led to this",
+        "noWay": "nowhere to go for this \u00b7 what you can do is below",
+        "noAct": "nothing to press for this",
+        "first": "nothing waits before this",
+        "last": "nothing waits after this",
+        "past": "that was the last of them",
+        "none": "nothing more needs you"
+      },
+      "empty": "Nothing needs you."
     },
     {
       "id": "for-you:source:passwords",

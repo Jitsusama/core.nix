@@ -22,7 +22,7 @@ use carried::carried;
 pub use device::device;
 #[cfg(test)]
 pub use finding::find;
-pub use finding::find_at;
+pub use finding::{find_at, naming};
 #[cfg(target_os = "linux")]
 pub use uplink::uplink;
 
@@ -300,7 +300,7 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
 
 /// The names of net's own times, which an answer says in RFC 3339
 /// (docs/commands.md, The Answer), where the record keeps seconds.
-const TIMES: [&str; 4] = ["collected_at", "read_at", "since", "at"];
+const TIMES: [&str; 5] = ["collected_at", "read_at", "since", "at", "last_on"];
 
 /// A value as an answer says it: each of net's times in RFC 3339. What a
 /// source said, under `detail`, stays in its own words.
@@ -351,7 +351,7 @@ pub fn device_json(network: &Network, device: &Device) -> Value {
         "collected_at": network.collected_at,
         "device": device,
         "links": links,
-        "home": crate::home::line(device),
+        "home": crate::home::line(network, device),
     }))
 }
 
@@ -567,8 +567,8 @@ mod tests {
         );
         assert_eq!(
             failure.then.as_deref(),
-            Some("net devices 10.0.0.40"),
-            "the try-line isn't an address a person types: {failure:?}"
+            Some("net devices mac:02:00:00:00:00:03"),
+            "the try-line isn't the first one's id, which a lease can't move: {failure:?}"
         );
         assert_eq!(
             find(&network, "mac:02:00:00:00:00:05").map(|d| &d.name),
@@ -627,6 +627,35 @@ mod tests {
     }
 
     #[test]
+    fn a_nearest_name_two_devices_share_leads_to_the_refusal_telling_them_apart() {
+        let network = network();
+        let failure = find(&network, "phon 1").expect_err("phon 1 isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices 'phone 1'"),
+            "the first phone's id chose for the reader: {failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_nearest_name_that_draws_otherwise_is_offered_as_its_id() {
+        let mut network = network();
+        let study = network
+            .devices
+            .iter()
+            .position(|device| device.name == "Study")
+            .expect("the study's eero");
+        network.devices[study].name = "Stu\u{200b}dy".to_owned();
+        let id = network.devices[study].id.clone();
+        let failure = find(&network, "Stu\u{200b}dyy").expect_err("it isn't a device");
+        assert_eq!(
+            failure.then,
+            Some(format!("net devices {id}")),
+            "a name with a blank of no width was offered: {failure:?}"
+        );
+    }
+
+    #[test]
     fn a_shared_name_is_told_apart_so_pasting_it_runs_nothing_else() {
         let mut network = network();
         network.devices[0].addresses.clear();
@@ -673,9 +702,11 @@ mod tests {
             Some(10),
             "{answer}"
         );
+        // Present and null, not left out, so a reader tells a device
+        // only on the network from an answer of a net without the field.
         assert_eq!(
-            answer["home"],
-            Value::Null,
+            answer.get("home"),
+            Some(&Value::Null),
             "an eero, only on the network, named a place in the house"
         );
         let thermostat = find(&network, "thermostat 1").expect("the thermostat");

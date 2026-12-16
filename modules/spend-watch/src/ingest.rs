@@ -14,7 +14,7 @@
 use crate::config::Config;
 use crate::history::History;
 use crate::logs::{Ancestry, Carry, Copies, ancestry, read_after};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -50,6 +50,80 @@ pub struct Walks {
     /// On the wall's clock, as `QUIET` is, so a machine asleep still
     /// sweeps on waking.
     swept: Option<SystemTime>,
+    /// What the walk under way couldn't go into.
+    missed: Missed,
+    /// The folders the journal has heard can't be listed, each for as
+    /// long as it stands so.
+    said: HashSet<PathBuf>,
+}
+
+/// How a read that couldn't list this machine's own sessions begins
+/// what it says, for the command line to tell it from the history's
+/// own trouble.
+pub const OWN_SESSIONS: &str = "this machine's own sessions";
+
+/// A folder's name as the journal is told it, a line's end or any
+/// other character that isn't shown written out, so that a name can't
+/// start a line of its own.
+fn named(dir: &Path) -> String {
+    dir.to_string_lossy().escape_debug().to_string()
+}
+
+/// A folder a walk couldn't list, or an entry of one it couldn't read,
+/// with why.
+type Miss = (PathBuf, String);
+
+/// What a walk couldn't go into, so the read that follows it is not
+/// whole: a log there is one no pass has gone to.
+#[derive(Debug, Default)]
+struct Missed {
+    /// The folders that couldn't be listed, entries of one that couldn't
+    /// be read among them.
+    folders: Vec<Miss>,
+    /// This machine's own sessions and why they couldn't be listed,
+    /// where they couldn't.
+    own: Option<Miss>,
+}
+
+/// Whether a folder that can't be listed has nothing to list: none is
+/// there, or what's there is no folder. Any other refusal, of leave, of
+/// a file handle, of a link that leads round, may hide logs.
+fn nothing_there(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+    )
+}
+
+/// What `dir` holds, as it's listed. A folder that can't be listed, and
+/// each entry that can't be read, is kept in `missed` with why, unless
+/// nothing is there to list; [`Walks::unsaid`] says it.
+fn entries<'missed>(
+    dir: &Path,
+    missed: &'missed mut Vec<Miss>,
+) -> impl Iterator<Item = std::fs::DirEntry> + 'missed {
+    let listed = std::fs::read_dir(dir)
+        .inspect_err(|error| {
+            if !nothing_there(error) {
+                missed.push((dir.to_path_buf(), error.to_string()));
+            }
+        })
+        .ok();
+    readable(listed, dir.to_path_buf(), missed)
+}
+
+/// The entries of `dir` as `listed`, each that can't be read kept in
+/// `missed` with why.
+fn readable(
+    listed: Option<std::fs::ReadDir>,
+    dir: PathBuf,
+    missed: &mut Vec<Miss>,
+) -> impl Iterator<Item = std::fs::DirEntry> + '_ {
+    listed.into_iter().flatten().filter_map(move |entry| {
+        entry
+            .inspect_err(|error| missed.push((dir.clone(), error.to_string())))
+            .ok()
+    })
 }
 
 /// What one walk under a folder at a pattern's first `*` found: the logs,
@@ -68,6 +142,7 @@ impl Walks {
     /// each settled folder one of whose folders has changed since.
     fn begin(&mut self) {
         self.walked.clear();
+        self.missed = Missed::default();
         let now = SystemTime::now();
         // A clock set back sweeps too, rather than waiting for it.
         if !self
@@ -85,6 +160,42 @@ impl Walks {
         }
         self.settled
             .retain(|_, walked| walked.read.iter().all(|(dir, at)| written(dir) == *at));
+    }
+
+    /// How many folders the last walk couldn't list, for its read to
+    /// count with the logs it passed over.
+    pub fn unlisted(&self) -> u64 {
+        u64::try_from(self.missed.folders.len()).unwrap_or(u64::MAX)
+    }
+
+    /// A line for each folder the last walk couldn't list that the
+    /// journal hasn't heard of since it last listed, this machine's own
+    /// sessions among them: one that never lists is walked at every
+    /// pass, and said at each it would fill the journal with one line.
+    pub fn unsaid(&mut self) -> Vec<String> {
+        let mut standing = HashSet::new();
+        let mut lines = Vec::new();
+        for (dir, why) in &self.missed.folders {
+            if standing.insert(dir.clone()) && !self.said.contains(dir) {
+                lines.push(format!("listing {}: {why}", named(dir)));
+            }
+        }
+        if let (Some((dir, _)), Some(why)) = (&self.missed.own, self.own_unlisted())
+            && standing.insert(dir.clone())
+            && !self.said.contains(dir)
+        {
+            lines.push(format!("reading pi's logs: {why}"));
+        }
+        self.said = standing;
+        lines
+    }
+
+    /// Why the last walk couldn't list this machine's own sessions, none
+    /// where it could: a read with none of them is no read.
+    pub fn own_unlisted(&self) -> Option<String> {
+        let (dir, why) = self.missed.own.as_ref()?;
+        let dir = named(dir);
+        Some(format!("{OWN_SESSIONS}: {dir} can't be listed: {why}"))
     }
 
     /// Walks again each settled folder holding `dir`, or held by it, as
@@ -197,6 +308,8 @@ pub struct Pass {
     pub behind: bool,
     /// Whether a log read is still waiting on the parent it names.
     pub waiting: bool,
+    /// How many logs' reads failed and were passed over.
+    pub unread: u64,
 }
 
 impl Pass {
@@ -212,6 +325,7 @@ impl Pass {
             }
             Err(error) => {
                 eprintln!("reading {}: {error}", found.path.display());
+                self.unread += 1;
                 false
             }
         }
@@ -257,7 +371,7 @@ pub fn found(config: &Config) -> Vec<Found> {
 /// has settled.
 pub fn found_kept(config: &Config, walks: &mut Walks) -> Vec<Found> {
     walks.begin();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let mut all = machine_logs_kept(&config.sessions, &config.agents, None, walks);
     for machine in &config.machines {
         all.extend(machine_logs_kept(
@@ -290,7 +404,18 @@ fn machine_logs_kept(
     walks: &mut Walks,
 ) -> Vec<Found> {
     let brought = machine.map(|_| sessions.to_path_buf());
-    let mut all: Vec<Found> = logs(sessions)
+    let own = logs(sessions, &mut walks.missed.folders).unwrap_or_else(|error| {
+        // Another machine's sessions are a folder among many; this
+        // machine's own are the read itself.
+        if machine.is_some() {
+            let miss = (sessions.to_path_buf(), error.to_string());
+            walks.missed.folders.push(miss);
+        } else {
+            walks.missed.own = Some((sessions.to_path_buf(), error.to_string()));
+        }
+        Vec::new()
+    });
+    let mut all: Vec<Found> = own
         .into_iter()
         .filter(|path| machine.is_none() || !linked(path))
         .map(|path| Found {
@@ -364,8 +489,14 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
     let fixed: PathBuf = std::iter::once("/")
         .chain(parts.iter().copied().take_while(|part| !part.contains('*')))
         .collect();
-    let Ok(root) = fixed.canonicalize() else {
-        return Vec::new();
+    let root = match fixed.canonicalize() {
+        Ok(root) => root,
+        Err(error) => {
+            if !nothing_there(&error) {
+                walks.missed.folders.push((fixed, error.to_string()));
+            }
+            return Vec::new();
+        }
     };
     let Some(last) = parts.len().checked_sub(1) else {
         return Vec::new();
@@ -376,9 +507,10 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
         .unwrap_or(last);
     // Walks `from` through `some` of the parts, the first of them the
     // pattern's part number `skipped`.
-    let walk = |from: Vec<PathBuf>, some: &[&str], skipped: usize| {
+    let missed = &mut walks.missed.folders;
+    let mut walk = |from: Vec<PathBuf>, some: &[&str], skipped: usize| {
         some.iter().enumerate().fold(from, |at, (index, part)| {
-            step(&at, part, skipped + index == last, &root)
+            step(&at, part, skipped + index == last, &root, missed)
         })
     };
     let mut found = Vec::new();
@@ -390,9 +522,16 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
             found.extend(walked.logs.iter().cloned());
             continue;
         }
-        let walked = walk_under(&key.1, &parts, first + 1, &root);
+        let missed = &mut walks.missed.folders;
+        let before = missed.len();
+        let walked = walk_under(&key.1, &parts, first + 1, &root, missed);
         found.extend(walked.logs.iter().cloned());
-        walks.walked.insert(key, walked);
+        // One whose walk couldn't list a folder is never kept to settle:
+        // settled, no walk would go into it, so what it couldn't list
+        // would be counted no more and the reads after said whole.
+        if missed.len() == before {
+            walks.walked.insert(key, walked);
+        }
     }
     oldest_first(&mut found);
     found
@@ -402,7 +541,13 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
 /// the folders read on the way short of the last part's, each with its
 /// time taken before it's read, so a folder made between the two shows
 /// as a change.
-fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path) -> Walked {
+fn walk_under(
+    top: &Path,
+    parts: &[&str],
+    from: usize,
+    root: &Path,
+    missed: &mut Vec<Miss>,
+) -> Walked {
     let last = parts.len() - 1;
     let mut read = vec![(top.to_path_buf(), written(top))];
     let mut at = vec![top.to_path_buf()];
@@ -410,9 +555,17 @@ fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path) -> Walked {
         if part.contains('*') && number != last {
             read.extend(at.iter().map(|dir| (dir.clone(), written(dir))));
         }
-        at = step(&at, part, number == last, root);
+        at = step(&at, part, number == last, root, missed);
     }
-    let logs = at.into_iter().filter(|path| path.is_file()).collect();
+    // One that can't be looked at is kept, for the read to count as it
+    // counts such a log of this machine's own sessions.
+    let logs = at
+        .into_iter()
+        .filter(|path| {
+            std::fs::metadata(path)
+                .map_or_else(|error| !nothing_there(&error), |found| found.is_file())
+        })
+        .collect();
     Walked { logs, read }
 }
 
@@ -421,26 +574,51 @@ fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path) -> Walked {
 /// nothing else is kept: the entry's own type says which without a look at
 /// the file, and scratch folders beside the logs hold millions of files.
 /// A link leading out is left, since quests' scratch folders link to
-/// shared caches and the Nix store, which hold no agent's log.
-fn step(at: &[PathBuf], part: &str, last: bool, root: &Path) -> Vec<PathBuf> {
+/// shared caches and the Nix store, which hold no agent's log. A folder
+/// that can't be listed is kept in `missed`, as [`entries`] says, and so
+/// is one fitting the part whose kind can't be told, or a link that
+/// can't be followed though something is there.
+fn step(
+    at: &[PathBuf],
+    part: &str,
+    last: bool,
+    root: &Path,
+    missed: &mut Vec<Miss>,
+) -> Vec<PathBuf> {
     if !part.contains('*') {
         return at.iter().map(|dir| dir.join(part)).collect();
     }
-    at.iter()
-        .flat_map(|dir| std::fs::read_dir(dir).into_iter().flatten().flatten())
-        .filter(|entry| {
-            last || entry.file_type().is_ok_and(|kind| {
-                kind.is_dir()
-                    || (kind.is_symlink()
-                        && entry
-                            .path()
-                            .canonicalize()
-                            .is_ok_and(|to| to.is_dir() && to.starts_with(root)))
-            })
+    let mut refused = Vec::new();
+    let mut leads_on = |entry: &std::fs::DirEntry| {
+        if last {
+            return true;
+        }
+        let led = entry.file_type().and_then(|kind| {
+            if kind.is_symlink() {
+                let to = entry.path().canonicalize()?;
+                Ok(to.is_dir() && to.starts_with(root))
+            } else {
+                Ok(kind.is_dir())
+            }
+        });
+        led.unwrap_or_else(|error| {
+            if !nothing_there(&error) {
+                refused.push((entry.path(), error.to_string()));
+            }
+            false
         })
-        .filter(|entry| fits(part, &entry.file_name().to_string_lossy()))
-        .map(|entry| entry.path())
-        .collect()
+    };
+    let mut reached = Vec::new();
+    for dir in at {
+        reached.extend(
+            entries(dir, missed)
+                .filter(|entry| fits(part, &entry.file_name().to_string_lossy()))
+                .filter(&mut leads_on)
+                .map(|entry| entry.path()),
+        );
+    }
+    missed.extend(refused);
+    reached
 }
 
 /// pi names a log by when it began, so by name is oldest first. Two logs
@@ -475,17 +653,24 @@ fn fits(part: &str, name: &str) -> bool {
 }
 
 /// Every log, oldest directory entry first, so a first pass fills the
-/// history in roughly the order it happened.
-pub fn logs(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(projects) = std::fs::read_dir(dir) else {
-        return found;
+/// history in roughly the order it happened. A project's folder that
+/// can't be listed is kept in `missed`, as [`entries`] says.
+///
+/// # Errors
+///
+/// Where `dir` itself is there and can't be listed.
+fn logs(dir: &Path, missed: &mut Vec<Miss>) -> std::io::Result<Vec<PathBuf>> {
+    let listed = match std::fs::read_dir(dir) {
+        Ok(listed) => Some(listed),
+        Err(error) if nothing_there(&error) => None,
+        Err(error) => return Err(error),
     };
-    for project in projects.flatten() {
-        let Ok(files) = std::fs::read_dir(project.path()) else {
-            continue;
-        };
-        for file in files.flatten() {
+    let projects: Vec<PathBuf> = readable(listed, dir.to_path_buf(), missed)
+        .map(|entry| entry.path())
+        .collect();
+    let mut found = Vec::new();
+    for project in projects {
+        for file in entries(&project, missed) {
             let path = file.path();
             if path
                 .extension()
@@ -496,7 +681,7 @@ pub fn logs(dir: &Path) -> Vec<PathBuf> {
         }
     }
     oldest_first(&mut found);
-    found
+    Ok(found)
 }
 
 /// Reads every log's new lines. One that can't be read is said and passed
@@ -794,8 +979,11 @@ fn scan_slice(
     slice: u64,
 ) -> Result<Pass, String> {
     let path = found.path.as_path();
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return Ok(Pass::default());
+    let metadata = match std::fs::metadata(path) {
+        Ok(metadata) => metadata,
+        // Gone since the walk found it, so nothing is left to read.
+        Err(error) if nothing_there(&error) => return Ok(Pass::default()),
+        Err(error) => return Err(format!("it can't be looked at: {error}")),
     };
     let identity = identity(&metadata);
     let name = path.to_string_lossy().into_owned();
@@ -893,6 +1081,7 @@ fn scan_slice(
         turns,
         behind,
         waiting: !carry.copies_known,
+        unread: 0,
     })
 }
 
@@ -1720,7 +1909,8 @@ mod tests {
     }
 
     pub(super) fn own(dir: &Path) -> Vec<Found> {
-        logs(dir)
+        logs(dir, &mut Vec::new())
+            .expect("the sessions' folder is listed")
             .into_iter()
             .map(|path| Found {
                 path,
@@ -2113,7 +2303,8 @@ mod tests {
         std::os::unix::fs::symlink(root.join("folder"), root.join("link")).unwrap();
         let names = |last| {
             let within = root.canonicalize().unwrap();
-            let mut names: Vec<String> = step(&[root.to_path_buf()], "*", last, &within)
+            let at = [root.to_path_buf()];
+            let mut names: Vec<String> = step(&at, "*", last, &within, &mut Vec::new())
                 .iter()
                 .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
                 .collect();

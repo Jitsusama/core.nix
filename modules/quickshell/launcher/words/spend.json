@@ -139,6 +139,14 @@
       "id": "spend:most-machine",
       "in": "spend",
       "name": "Most by Machine"
+    },
+    {
+      "id": "spend:cells",
+      "in": "spend",
+      "name": "Cells",
+      "term": "Agents/cell",
+      "verb": "more",
+      "glyph": "agent"
     }
   ]
 }

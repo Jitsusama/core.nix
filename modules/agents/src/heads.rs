@@ -10,7 +10,11 @@
 //! more, so each [`holds::PACE`] the follower asks the loop to make its
 //! places again; one still on screen says so again, and once none has
 //! for [`holds::WANTED_FOR`] the watch is let go and both headlines are
-//! unread, as cadence itself says of rows nobody watches.
+//! told as none, as cadence itself says of rows nobody watches; its
+//! hearer keeps one that came with a span through that span
+//! ([`Headline::spanned`]). How long cadence took to answer each watch
+//! is said in the journal, since Health asked after a longer rest is
+//! unread until it does.
 //!
 //! A headline bears no time, so the watch asks beside each for the
 //! record of when it was read (`read:<place>`), whose `until` is the
@@ -98,6 +102,17 @@ pub struct Headline {
 }
 
 impl Headline {
+    /// Whether the headline came with cadence's own span, and so is
+    /// kept through it once its watch is let go: cadence would answer
+    /// the next watch with the same reading, and the first answer after
+    /// a rest is made before it does (at home, 15 December 2026, Health
+    /// said the unread mark at each new ask). One that stands only by a
+    /// watch held is no reading without it.
+    #[must_use]
+    pub fn spanned(&self) -> bool {
+        matches!(self.stands, Stands::Span { .. })
+    }
+
     /// The headline where it is still a reading of now at `now_ms`, by
     /// this daemon's own clock: past the second cadence let it stand
     /// until, cadence hung or the machine slept and it hasn't looked;
@@ -163,6 +178,9 @@ fn ended(stands: Stands, now_ms: i64) -> String {
         "came with no reading".to_owned()
     }
 }
+
+/// How the journal says how long cadence took to answer a watch.
+const TOOK: &str = "answered its watch in";
 
 /// What the follower tells its hearer.
 #[derive(Debug, PartialEq)]
@@ -348,6 +366,9 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                         return Ended::Broke(self.more().to_owned());
                     }
                     self.answers();
+                    if !answered {
+                        self.answered_in(opened.elapsed());
+                    }
                     answered = true;
                     // A headline and its reading move in the one answer,
                     // and the place is told once for the two.
@@ -599,6 +620,14 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                 "agents: cadence's headlines at {socket} are read again"
             ));
         }
+    }
+
+    /// Tells the journal how long cadence `took` to answer a watch,
+    /// once a watch: until it does, a Health asked after a rest longer
+    /// than its last reading stood says the unread mark.
+    fn answered_in(&mut self, took: Duration) {
+        let (socket, took) = (self.socket.display(), took.as_millis());
+        (self.journal)(&format!("agents: cadence {TOOK} {took} ms, at {socket}"));
     }
 
     /// Follows the headlines while a place shows Health, until the
@@ -1031,12 +1060,16 @@ mod tests {
         shown(&wanted);
         let (mut cadence, lines) = pair();
         let records = json!({"id": 2, "records": []});
-        writeln!(cadence, "{records}").expect("cadence answers with nothing held");
+        writeln!(cadence, "{records}\n{records}").expect("cadence answers with nothing held");
         let (ended, _, noted) = watched_noting(lines, &wanted, fourth);
-        assert_eq!(
-            (ended, noted),
-            (Ended::Gone, Vec::new()),
-            "a cadence that answered and has no more to say is as it should be"
+        let [line] = noted.as_slice() else {
+            panic!("a watch answered twice is one line of how long the first took: {noted:?}");
+        };
+        assert!(
+            ended == Ended::Gone
+                && line.contains(TOOK)
+                && line.ends_with(" ms, at cadence-spec.sock"),
+            "a cadence that answered and has no more to say is as it should be: {line}"
         );
         paces.set(0);
         let (mut cadence, lines) = pair();
@@ -1464,8 +1497,12 @@ mod tests {
             "the journal is told once as a reading runs out and once as cadence reads \
              again: {noted:?}"
         );
-        let of_spec = noted.iter().all(|line| line.contains("headline of spec "));
-        assert!(of_spec, "each line names Spec's place alone: {noted:?}");
+        let mut of_a_place = noted.iter().filter(|line| !line.contains(TOOK));
+        let of_spec = of_a_place.all(|line| line.contains("headline of spec "));
+        assert!(
+            of_spec,
+            "each line of a place names Spec's alone: {noted:?}"
+        );
     }
 
     #[test]
@@ -1907,7 +1944,8 @@ mod tests {
             Some(told("spec", &head("spec", 0), Stands::Watched)),
             "and its headline stands for as long as that watch is held"
         );
-        let noted: Vec<String> = stood.journal.try_iter().collect();
+        let noted = stood.journal.try_iter().filter(|line| !line.contains(TOOK));
+        let noted: Vec<String> = noted.collect();
         let [line] = noted.as_slice() else {
             panic!("an older cadence is one line in the journal, and no watch gone: {noted:?}");
         };

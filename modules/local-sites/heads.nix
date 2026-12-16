@@ -18,11 +18,13 @@ let
   sites = import ./site.nix { inherit lib pkgs; };
 
   # Every live page's markup, by the name Joel knows it by, which the gate
-  # holds to the kit's head. Home's is the one home.nix builds the home from.
+  # holds to the kit's head. Home's is the one home.nix builds the home from;
+  # House is the house's own devices, served at /home/, named apart from it.
   pages = {
     Code = ../repos/site/index.html;
     Disk = ../disk-guard/site/index.html;
     Home = import ./home-source.nix + "/index.html";
+    House = ../net/home-site/index.html;
     Machines = ../system/site/index.html;
     Map = ../mycelium/site/index.html;
     Network = ../net/site/index.html;
@@ -214,6 +216,7 @@ let
     "Disk"
     "Network"
     "Map"
+    "House"
   ];
 in
 pkgs.runCommandLocal "heads-are-the-kits"

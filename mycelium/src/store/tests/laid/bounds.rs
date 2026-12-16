@@ -1,6 +1,5 @@
 //! What bounds a file another account laid, past whom it speaks as, and
-//! what becomes of the copies: the second council's findings on the
-//! close (6 December 2026). A laid file is held to a stamp a tidy
+//! what becomes of the copies. A laid file is held to a stamp a tidy
 //! reads, to a size, to its session's own quest where it invites and
 //! to a name no session elsewhere has; one that can't be opened, kept
 //! or judged is never taken; and the copies go hourly, with the folder
@@ -23,14 +22,6 @@ pub(super) fn hour_passes(store: &Folders) {
 /// whether it kept them.
 fn keep(folder: &Folder, name: &str, bytes: &[u8]) -> io::Result<bool> {
     folder.keep(name, bytes)
-}
-
-/// Says the presence of `session`, held here, answering to `address`
-/// and working on `quest`.
-fn hold_on_quest(store: &Folders, session: &str, address: &str, quest: &str) {
-    let body = json!({"session": session, "addresses": [address], "groups": [],
-                      "state": "listening", "quest": quest});
-    store.put_own_presence(session, &body).expect("held");
 }
 
 /// The ids of the messages `watching` was told of since it was last
@@ -173,68 +164,53 @@ fn a_laid_file_larger_than_a_line_may_be_is_refused() {
     }
 }
 
-/// A worker's socket lets a session invite only to its own quest, and
-/// a laid file is held to the same: by the quest its session's
-/// presence names, so one that names none invites nowhere.
+/// A session gathers cells of other quests around one piece of work,
+/// so a laid file invites as a worker's socket lets a session: to any
+/// group the mesh reads that a worker's session may say to, whatever
+/// quest its session is on. An invite nobody can join misleads its
+/// sender, so a word that names no such group is refused.
 #[test]
-fn a_laid_file_invites_only_to_its_sessions_own_quest() {
+fn a_laid_file_invites_to_any_group_a_workers_session_may_say_to() {
     let (_dir, store, messages, _own) = worker_store();
-    hold_on_quest(&store, "s-osprey", "OSPREY01", "QEST-20260101-AB12CD");
-    hold_here(&store, "s-gull", "GULL0001");
-    let invites = |sender: &str, tail: &str, invite: Value| {
-        let id = sent_by(sender, 1_000, tail);
-        let mut said = says(&id, sender, "join us");
+    hold_here(&store, "s-osprey", "OSPREY01");
+    let invites = |tail: &str, invite: Value| {
+        let id = sent_by("OSPREY01", 1_000, tail);
+        let mut said = says(&id, "OSPREY01", "join us");
         said["invite"] = invite;
         lay(&messages, &id, &said, true);
         store.message(&id)
     };
-    assert!(
-        invites("OSPREY01", "t1", json!("#quest/ab12cd")).is_some(),
-        "its own quest"
-    );
-    assert!(
-        invites("OSPREY01", "t2", Value::Null).is_some(),
-        "or nowhere"
-    );
-    let refused = [
-        ("OSPREY01", "t3", json!("#quest/zz99zz"), "another quest"),
-        ("OSPREY01", "t4", json!("#harness"), "a group of one part"),
-        ("OSPREY01", "t5", json!(["#quest/ab12cd"]), "no words"),
-        ("GULL0001", "t6", json!("#quest/ab12cd"), "with no quest"),
+    let taken = [
+        ("t1", json!("#quest/zz99zz"), "a quest's group"),
+        ("t2", json!("#harness"), "a group of one part"),
+        ("t3", Value::Null, "an invite nowhere"),
     ];
-    for (sender, tail, invite, what) in refused {
-        assert_eq!(invites(sender, tail, invite), None, "{what} is refused");
+    for (tail, invite, what) in taken {
+        assert!(invites(tail, invite).is_some(), "{what} is taken");
+    }
+    let refused = [
+        ("t4", json!("#machine"), "the machine's group"),
+        ("t5", json!("#quest"), "a whole kind"),
+        ("t6", json!("#outside/github"), "the receptors' network"),
+        ("t7", json!("harness"), "a word with no mark"),
+        ("t8", json!("@GULL0001"), "a peer's address"),
+        ("t9", json!(["#harness"]), "no words"),
+    ];
+    for (tail, invite, what) in refused {
+        assert_eq!(invites(tail, invite), None, "{what} is refused");
     }
     assert_eq!(
-        lines_saying("invites to a group that is not"),
+        lines_saying("invites to a group a worker's session may not say to"),
         1,
         "said once for them all"
     );
 }
 
-/// Two sessions held here may answer to one name a while, as one
-/// started in another's place does until the first is let go. An
-/// invite is taken to the quest either names, whichever presence is
-/// read last.
-#[test]
-fn an_invite_is_taken_to_a_quest_either_session_of_its_senders_names() {
-    let (_dir, store, messages, own) = worker_store();
-    hold_on_quest(&store, "s-a", "OSPREY01", "QEST-20260101-AB12CD");
-    // Read after it, by its name, and on no quest.
-    hold_here(&store, "s-b", "OSPREY01");
-    let id = sent_by("OSPREY01", 1_000, "y1");
-    let mut said = says(&id, "OSPREY01", "join us");
-    said["invite"] = json!("#quest/ab12cd");
-    lay(&messages, &id, &said, true);
-    assert_eq!(store.message(&id), Some(said), "to the first's quest");
-    assert!(own.join(format!("{id}.json")).is_file(), "and kept");
-}
-
 /// A session elsewhere answers to 64 of the addresses it lists: the
 /// first, and of the rest those it lists last, as a worker's gate
-/// holds them (`forage::judged_by`). Until 11 December 2026 the
-/// first 64 were read, so the newest of one that listed more spoke
-/// for a session here that listed it too.
+/// holds them (`forage::judged_by`). Were the first 64 read, the
+/// newest of one that lists more would speak for a session here
+/// that lists it too.
 #[test]
 fn a_name_a_session_elsewhere_lists_past_its_first_64_speaks_for_none_here() {
     let (_dir, store, messages, _own) = worker_store();

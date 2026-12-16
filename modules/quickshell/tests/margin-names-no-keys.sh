@@ -4,8 +4,9 @@
 # 2026-12-14: "I really don't want my typing stopping anything"): the
 # idle monitor and what it says of them, the keys' times, the two
 # singletons that wrap a monitor (Still and Away, as a word, since a
-# Connections names its target with no dot) and the one more that passes
-# Still on (Sessions.stillAnHour). It reads for those names alone, a
+# Connections names its target with no dot) and the three more that pass
+# Still on (Sessions.stillAnHour, keysInUse and keysTouch). It reads for
+# those names alone, a
 # comment's too, so a line of prose that names one fails, and a hold
 # brought back under another name, or through what another file hands
 # these, passes. The names are first seen to be found in lines planted
@@ -13,7 +14,7 @@
 # usage: margin-names-no-keys.sh <file>...
 set -euo pipefail
 
-hearing='IdleMonitor|KeyTimes|[iI]sIdle|stillAnHour|\b(Still|Away)\b'
+hearing='IdleMonitor|KeyTimes|[iI]sIdle|stillAnHour|keysInUse|keysTouch|\b(Still|Away)\b'
 
 planted=(
     'IdleMonitor {'
@@ -21,6 +22,8 @@ planted=(
     'idle.isIdle'
     'function onIsIdleChanged() {'
     'Sessions.stillAnHour'
+    'Sessions.keysInUse'
+    'Sessions.keysTouch.went'
     'Still.inUse'
     'target: Away'
 )

@@ -173,6 +173,7 @@ fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
                 folders: Vec::new(),
                 quest: "QEST-20200101-ABCDEF".to_owned(),
             },
+            here: disk_guard::carried::Here::default(),
             written: None,
         }
     );

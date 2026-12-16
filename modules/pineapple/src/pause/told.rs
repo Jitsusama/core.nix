@@ -301,7 +301,18 @@ fn said_as(
         } else {
             ", so its agents may run on"
         };
-        line = format!("{line}; {at} {}{so}", one.failed.join(", "));
+        let steps = one.failed.join(", ");
+        // The step of starts left for want of a mycelium opens with
+        // the words that stand for this machine, and is this
+        // machine's own: said bare ahead of it as well, they would
+        // be said twice. The step of a machine beyond it opens with
+        // them too, of this machine still, so one going by them is
+        // said ahead of it all the same.
+        line = if at == THIS_MACHINE && steps.starts_with(undoing::NO_MYCELIUM) {
+            format!("{line}; {steps}{so}")
+        } else {
+            format!("{line}; {at} {steps}{so}")
+        };
     }
     let said = if unasked.is_empty() {
         cut(line.clone(), LINE_MOST)
@@ -434,16 +445,43 @@ fn counted(kept: &[Owed], rest: &[Owed]) -> String {
 /// while a stop stands, were refused again.
 #[must_use]
 pub fn refused_again(realms: &[String]) -> String {
+    refused_open(realms, " again")
+}
+
+/// As [`refused_again`], of realms no look has refused, at the
+/// look that keeps a pause afresh (src/pause/afresh.rs) or after
+/// it: no record says a press refused them under that pause, and a
+/// press whose pause took no write refused none, so the line
+/// doesn't say one did. Where the record was lost after its press,
+/// that press did refuse them, and the line says less than is so.
+/// Whoever tends minds it from look to look (`Tending`), for every
+/// realm and for as long as each look finds a stop of the look
+/// before standing: so a realm another stop's press did refuse is
+/// first said without the word as well, beside the stop kept
+/// afresh and after it. A daemon started anew since that look, or
+/// a look between that reads nothing of the pause, minds none of
+/// it, and says again. A look that finds the pause gone and keeps
+/// none afresh, as where it can't be written, counts no stop
+/// standing unless another stands, and forgets what looks refused:
+/// the look that then keeps one leaves the word off those realms.
+#[must_use]
+pub fn refused_afresh(realms: &[String]) -> String {
+    refused_open(realms, "")
+}
+
+/// The line of agents' starts in `realms` found open and refused,
+/// `again` saying whether they were refused before.
+fn refused_open(realms: &[String], again: &str) -> String {
     let named: Vec<&str> = realms
         .iter()
         .map(String::as_str)
         .filter(|realm| !realm.is_empty())
         .collect();
     if named.is_empty() {
-        "refused agents' starts again, open while a stop stands".to_owned()
+        format!("refused agents' starts{again}, open while a stop stands")
     } else {
         format!(
-            "refused agents' starts again in {}, open while a stop stands",
+            "refused agents' starts{again} in {}, open while a stop stands",
             and(&named)
         )
     }

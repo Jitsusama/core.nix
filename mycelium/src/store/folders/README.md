@@ -4,7 +4,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
-  still known by who ran it.
+  still known by who ran it. They are kept between asks as the
+  machine rows are, so an ask opens only the files that moved; its
+  cases are under `gone/tests/`.
 - `held.rs`: the record of what was held back from a machine, read
   and written: the hour's file and the file of what is older. A file
   of what is older that can't be read is said by its name and takes
@@ -18,6 +20,11 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   that says no more than a worker's session may. What is refused is
   remembered up to a bound, and the copies go with their messages.
   Its own parts are in `laid/`, whose note says each.
+- `links.rs`: how each machine's links fared, read from the claims
+  folder: when each ended, from the machine's `.ended` file, and when
+  the refusal its `.refused` file keeps was written, which is the
+  time, in whole seconds dropped downward, of the file a why is
+  read from, and none of a file no why is read from.
 - `listed.rs`: the one listing of `messages/` that the links share
   while the store's watch stands. The watch adds each message it
   tells of and the store each it writes, so it names a new message as
@@ -25,8 +32,17 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
   missed something. With no watch standing nothing is kept.
+- `plain.rs`: the plain files of the claims folder that are read by
+  their path: how one is opened, and what each last held, kept
+  between asks by its stamp as a row is. A machine's marks, the asks
+  for its claim, its endings, its tally, the carries it told and
+  the names a way in keeps are read so; a file longer than a bound
+  is never kept, and a bound on how many are kept empties the
+  keeping. Its cases are under `plain/tests/`.
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read
   again where it was read too soon after a change to be sure of. The
   node's marks are laid on what is answered, never on what is kept.
+  The files of another ending are kept by the same reading, each
+  ending by a keeping of its own: the sessions gone are kept so.

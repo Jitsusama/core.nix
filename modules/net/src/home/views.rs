@@ -3,11 +3,10 @@
 //! on the network. Each is a function of the record, the time now, a pen
 //! and the room, as the network's views are (../views).
 
-use terminal_kit::failure::shell_word;
 use terminal_kit::layout::{self, Align, ITEMS, Room};
 use terminal_kit::{Pen, time};
 
-use super::{Control, Kind, Place, entry, line, places};
+use super::{Control, Kind, Place, away, entry, line, places, word};
 use crate::model::{Device, Network, Television, Thermostat};
 
 /// When `then` was, for a person: `4 s ago`.
@@ -62,6 +61,11 @@ fn standing(control: &Control) -> Option<String> {
             "°C" => degrees(value),
             other => format!("{value} {other}"),
         }),
+        Control::Keys { .. } => None,
+        Control::Apps { apps, now, .. } => now.as_ref().map(|id| {
+            let app = apps.iter().find(|app| &app.id == id);
+            app.map_or_else(|| id.clone(), |app| app.name.clone())
+        }),
     }
 }
 
@@ -99,14 +103,17 @@ const DEVICES: [(&str, Align); 5] = [
 ];
 const DEVICES_GIVE_WAY: [usize; 3] = [4, 1, 3];
 
-/// `home devices`: every device in the house as a line of a table.
+/// `home devices`: every device in the house as a line of a table, those
+/// on the network first, then each game console away from it, saying when
+/// it was last on where it's read.
 pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
-    let rows: Vec<Vec<String>> = places(network)
+    let mut rows: Vec<Vec<String>> = places(network)
         .iter()
         .map(|(place, device)| {
             let said = match (&device.thermostat, &device.television) {
                 (Some(thermostat), _) => thermostat_now(thermostat),
                 (None, Some(television)) => television_now(television),
+                (None, None) if place.kind == Kind::GameConsole => "on".to_owned(),
                 (None, None) => String::new(),
             };
             vec![
@@ -118,10 +125,23 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
             ]
         })
         .collect();
+    rows.extend(away(network).iter().map(|(place, _)| {
+        let last = place
+            .last_on
+            .map_or_else(String::new, |at| format!("last on {}", ago(now, at)));
+        vec![
+            place.name.to_owned(),
+            place.kind.word().to_owned(),
+            "away".to_owned(),
+            String::new(),
+            last,
+        ]
+    }));
     if rows.is_empty() {
         return layout::joined(vec![vec![
             pen.voice("No device in the house is known yet."),
             pen.voice("A thermostat joins once paired, and a TV once it answers."),
+            pen.voice("A game console joins once eero has seen it on the network."),
         ]]);
     }
     layout::joined(vec![layout::table_in(
@@ -144,14 +164,30 @@ fn known(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
     layout::facts(&known, "unknown", pen, room)
 }
 
-/// Each control: where it stands, then what it takes.
-fn controls(place: &Place, pen: &Pen, room: Room) -> Vec<String> {
+/// Each control: where it stands, then what it takes; keys, which stand
+/// nowhere, by what each presses; and a TV's apps by their names, or,
+/// while it has answered as none, by the line that asks it which it has,
+/// naming it by `called`, the word that finds it again.
+fn controls(place: &Place, called: &str, pen: &Pen, room: Room) -> Vec<String> {
     let said: Vec<(&str, String)> = place
         .controls
         .iter()
         .map(|control| {
             let now = standing(control).unwrap_or_else(|| "not said".to_owned());
             match control {
+                Control::Keys { name, keys } => (*name, keys.join(", ")),
+                Control::Apps { name, apps, .. } => {
+                    let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
+                    let has = if names.is_empty() {
+                        format!("home devices {called} apps")
+                    } else {
+                        names.join(", ")
+                    };
+                    match standing(control) {
+                        Some(app) => (*name, format!("{app}{ITEMS}{has}")),
+                        None => (*name, has),
+                    }
+                }
                 Control::Choice { name, choices, .. } => {
                     (*name, format!("{now}{ITEMS}{}", choices.join(", ")))
                 }
@@ -209,49 +245,43 @@ fn thermostat_figures(thermostat: &Thermostat) -> Vec<(String, Option<String>)> 
     figures
 }
 
-/// A TV's acts, each as the line that does it, since what it has to choose
-/// from is asked of the TV as the act is made.
-fn television_acts(device: &Device) -> Vec<(String, Option<String>)> {
-    let name = shell_word(&device.name);
-    ["press KEY", "apps", "wake"]
-        .into_iter()
-        .map(|act| {
-            let word = act.split(' ').next().unwrap_or(act);
-            (word.to_owned(), Some(format!("home devices {name} {act}")))
-        })
-        .collect()
-}
-
 /// `home devices NAME`: its controls first, then what it says now, then
 /// where it is on the network.
-pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -> String {
+pub fn device(
+    network: &Network,
+    place: &Place,
+    device: &Device,
+    now: u64,
+    pen: &Pen,
+    room: Room,
+) -> String {
     let mut blocks = vec![vec![format!(
         "{}{}",
         pen.title(place.name),
         pen.role("muted", &format!("{ITEMS}{}", place.kind.word()))
     )]];
+    let called = word(network, device);
     let mut figures = match (place.kind, &device.thermostat, &device.television) {
         (Kind::Thermostat, Some(thermostat), _) => {
-            blocks.push(controls(place, pen, room));
+            blocks.push(controls(place, &called, pen, room));
             thermostat_figures(thermostat)
         }
         (Kind::Television, _, Some(television)) => {
-            let acts = television_acts(device);
-            let facts: Vec<(&str, Option<&str>)> = acts
-                .iter()
-                .map(|(label, value)| (label.as_str(), value.as_deref()))
-                .collect();
-            let mut block = vec![pen.label("controls")];
-            block.extend(known(&facts, pen, room));
-            blocks.push(block);
+            blocks.push(controls(place, &called, pen, room));
+            // Its power stands among its controls; what's on is a figure.
             let app = television
                 .app
                 .as_ref()
                 .filter(|_| television.answering)
                 .map(|app| app.name.clone());
-            let power = television.power.clone().filter(|_| television.answering);
-            vec![("power".to_owned(), power), ("on screen".to_owned(), app)]
+            vec![("on screen".to_owned(), app)]
         }
+        // A console holds no control: it says only that it's on, and what
+        // it is.
+        (Kind::GameConsole, _, _) => vec![
+            ("doing".to_owned(), Some("on".to_owned())),
+            ("model".to_owned(), device.model.clone()),
+        ],
         _ => Vec::new(),
     };
     figures.push(("read".to_owned(), Some(read(place, now))));
@@ -262,7 +292,7 @@ pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -
     let mut block = vec![pen.label("now")];
     block.extend(known(&facts, pen, room));
     blocks.push(block);
-    let shown = entry(device);
+    let shown = entry(network, device);
     let address = device.addresses.first().map(String::as_str);
     let mut block = vec![pen.label("network")];
     block.extend(known(
@@ -277,8 +307,13 @@ pub fn device(place: &Place, device: &Device, now: u64, pen: &Pen, room: Room) -
 /// The block a device's page on the network ends its own figures with,
 /// where the device is in the house: the line that shows its place, its
 /// controls first; none for one only on the network.
-pub fn place_block(device: &Device, pen: &Pen, room: Room) -> Option<Vec<String>> {
-    let shown = line(device)?;
+pub fn place_block(
+    network: &Network,
+    device: &Device,
+    pen: &Pen,
+    room: Room,
+) -> Option<Vec<String>> {
+    let shown = line(network, device)?;
     let mut block = vec![pen.label("home")];
     block.extend(known(&[("its place", Some(shown.as_str()))], pen, room));
     Some(block)

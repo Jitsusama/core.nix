@@ -20,6 +20,7 @@ import {
 	type WaitsSweep,
 } from "../../../extensions/mesh-workflow/peer/waits-swept.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
+import { toDosToSay } from "../../../lib/mesh/presence-to-dos.ts";
 import {
 	addWaiting,
 	type WaitingItem,
@@ -68,6 +69,7 @@ const sweep = (
 	}),
 	ended: (quest) => quest === DONE,
 	locked: (_quest, change) => change(),
+	carried: () => true,
 	...over,
 });
 
@@ -137,6 +139,105 @@ describe("a sweep of what waits on the person", () => {
 		await sweepWaits(sweep(back), NOW + SWEEP_EVERY_MS);
 		expect(waitingOf(folder, IDLE)[0]).toMatchObject({ ready: true });
 		expect(waitingOf(folder, IDLE)[0]).not.toHaveProperty("wasReady");
+	});
+
+	it("takes away an item its session says from another machine alone, since it was last said here", async () => {
+		const owned = (session: string) => ({ session, address: session });
+		const since = new Date(NOW - 1000).toISOString();
+		const there = (session: string, ...ids: string[]) =>
+			presence({
+				session,
+				quest: LIVE,
+				machine: "kestrel",
+				at: since,
+				toDos: toDosToSay(ids.map((id) => item({ id }))),
+			});
+		addWaiting(folder, item({ id: "moved", owner: owned("S1") }));
+		// One an arrival kept nothing of, as an older harness's does.
+		addWaiting(folder, item({ id: "unsaid there", owner: owned("S1") }));
+		addWaiting(folder, item({ id: "here too", owner: owned("S2") }));
+		addWaiting(
+			folder,
+			item({
+				id: "said here since",
+				owner: owned("S3"),
+				checkedAt: new Date(NOW).toISOString(),
+			}),
+		);
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			there("S1", "moved"),
+			presence({ session: "S2", quest: LIVE }),
+			there("S2", "here too"),
+			there("S3", "said here since"),
+		];
+
+		await sweepWaits(sweep(heard), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"unsaid there",
+			"here too",
+			"said here since",
+		]);
+	});
+
+	it("keeps an item said from another machine under the id of a session no carry took from here", async () => {
+		const since = new Date(NOW - 1000).toISOString();
+		const owner = (session: string) => ({ session, address: session });
+		addWaiting(folder, item({ id: "carried", owner: owner("S1") }));
+		addWaiting(folder, item({ id: "never carried", owner: owner("S2") }));
+		const saying = (session: string, id: string) =>
+			presence({
+				session,
+				quest: LIVE,
+				machine: "kestrel",
+				at: since,
+				toDos: toDosToSay([item({ id })]),
+			});
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			saying("S1", "carried"),
+			saying("S2", "never carried"),
+		];
+		const asked: string[] = [];
+		const carried = (session: string): boolean => {
+			asked.push(session);
+			return session === "S1";
+		};
+
+		await sweepWaits(sweep(heard, [], { carried }), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"never carried",
+		]);
+		// Asked only of a session whose item would go, once a sweep.
+		expect(asked.sort()).toEqual(["S1", "S2"]);
+	});
+
+	it("takes away an item another session says where its carried session landed, as one that took it up there", async () => {
+		const owner = (session: string) => ({ session, address: session });
+		addWaiting(folder, item({ id: "taken up", owner: owner("S1") }));
+		addWaiting(folder, item({ id: "of another quest", owner: owner("S1") }));
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			// The session that took its place there, as a rollover does.
+			presence({
+				session: "S1-NEXT",
+				quest: LIVE,
+				machine: "kestrel",
+				at: new Date(NOW - 1000).toISOString(),
+				toDos: toDosToSay([
+					item({ id: "taken up" }),
+					item({ id: "of another quest", quest: IDLE }),
+				]),
+			}),
+		];
+
+		await sweepWaits(sweep(heard), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"of another quest",
+		]);
 	});
 
 	it("sweeps once in a while across the machine, whichever session asks", async () => {

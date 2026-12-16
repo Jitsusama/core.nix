@@ -22,6 +22,7 @@
 //! pays for both.
 
 pub(crate) mod mirror;
+pub mod reach;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -130,21 +131,7 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
                 "main",
             ])
         },
-        || {
-            command(
-                "journalctl",
-                &[
-                    "-u",
-                    "update-to-main.service",
-                    &since,
-                    "-o",
-                    "short-unix",
-                    "--no-pager",
-                    "--grep=\"step\":\"(done|unchanged)\"",
-                ],
-            )
-            .unwrap_or_default()
-        },
+        || updates_since(now - DAYS * DAY, journalctl).unwrap_or_default(),
     );
     Sources {
         main,
@@ -153,6 +140,27 @@ fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         looks: records::parse_looks(&journal),
         bills: fs::read_to_string(runtime.join("spend-watch/collection.json")).unwrap_or_default(),
     }
+}
+
+/// journalctl run with `asked`, for as long as it takes: the days'
+/// count is read where nothing waits on it.
+fn journalctl(asked: &[&str]) -> std::io::Result<String> {
+    command("journalctl", asked)
+}
+
+/// update-to-main's journal of each update's end since `since`, in
+/// seconds, as [`records::parse_looks`] reads it; `run` runs journalctl
+/// with the arguments given.
+fn updates_since<R>(since: i64, run: impl FnOnce(&[&str]) -> R) -> R {
+    run(&[
+        "-u",
+        "update-to-main.service",
+        &format!("--since=@{since}"),
+        "-o",
+        "short-unix",
+        "--no-pager",
+        "--grep=\"step\":\"(done|unchanged)\"",
+    ])
 }
 
 /// Runs a source's three commands at once, since each waits on the disk

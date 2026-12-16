@@ -2,6 +2,7 @@
 // with every other place's; its opening comment says how.
 .import "common.js" as Common
 .import "../Asking.js" as Asking
+.import "../Becoming.js" as Becoming
 .import "../Standing.js" as Standing
 .import "../Cameras.js" as Cameras
 .import "../Seen.js" as Seen
@@ -159,6 +160,80 @@ function run(failures) {
         Standing.toldCut(tell.concat([["d", "close"]]), keysWide, 3),
         [["Listening\u2026", "not\u2026", "alert"], ["d", "close"]]);
     machine("nothing told is nothing cut", Standing.toldCut([], keysWide, 0), []);
+    // A hold taken back is told as its why and then what wasn't done
+    // beside its mark, each said as one text, its spaces no-break
+    // (Becoming.told), and what wasn't done says in how many words it
+    // names the thing. That goes first, to its name, since he pressed it
+    // a moment ago; then the why, which he doesn't know, a word at a
+    // time. A why left under three words goes whole, its entry with it,
+    // and what wasn't done is said again from its whole in the room that
+    // leaves, then cut to its name and at the last through it. The mark
+    // is never cut, and each text keeps the space it had. Such a tell
+    // was cut at no width: its why read as one word, and its second
+    // entry was never looked at.
+    const nb = text => text.replace(/ /g, "\u00a0");
+    const colours = { what: "alert", why: "muted" };
+    const refused = Becoming.told({ mark: "x", what: "Starts Stopped not let start",
+        why: "the node's answer couldn't be read, so they may start already", named: 2 }, colours);
+    const undone = what => ["x", nb(what), "alert", "alert", false, 2];
+    for (const [room, why, what] of [
+        [100, "the node's answer couldn't be read, so they may start already",
+            "Starts Stopped not let start"],
+        [90, "the node's answer couldn't be read, so they may start already",
+            "Starts Stopped not let\u2026"],
+        [80, "the node's answer couldn't be read, so they may start\u2026", "Starts Stopped\u2026"],
+        [60, "the node's answer couldn't be read, so\u2026", "Starts Stopped\u2026"],
+        [40, "the node's answer\u2026", "Starts Stopped\u2026"]
+    ]) {
+        machine(`a refusal's tell in ${room}`, Standing.toldCut(refused, keysWide, room),
+            [[nb(why), "", "muted"], undone(what)]);
+    }
+    // At 37 the why would be two words, so it goes, and all that wasn't
+    // done fits again; from 29 that is cut too, and under its name last.
+    for (const [room, what] of [[37, "Starts Stopped not let start"],
+        [29, "Starts Stopped not let\u2026"], [20, "Starts Stopped\u2026"], [3, "Starts\u2026"]]) {
+        machine(`a refusal's tell in ${room}, its why gone`,
+            Standing.toldCut(refused, keysWide, room), [undone(what)]);
+    }
+    machine("a key after a refusal's tell is never cut",
+        Standing.toldCut(refused.concat([["d", "close it"]]), keysWide, 3),
+        [undone("Starts\u2026"), ["d", "close it"]]);
+    // The everyday refusal: a thing named in one word, and a why of two,
+    // which can only stay or go.
+    const late = Becoming.notDone({ late: "{object} not {did} yet", noAnswer: "no answer",
+        done: "done", did: { off: "turned off" } }, "Home-5G", "off", "");
+    const unanswered = Becoming.told(Object.assign({ mark: "x" }, late), colours);
+    const wifi = what => ["x", nb(what), "alert", "alert", false, 1];
+    machine("a short why stays while the name fits beside it",
+        Standing.toldCut(unanswered, keysWide, 24),
+        [[nb("no answer"), "", "muted"], wifi("Home-5G\u2026")]);
+    machine("and goes once it doesn't, for more of what wasn't done",
+        Standing.toldCut(unanswered, keysWide, 20), [wifi("Home-5G not\u2026")]);
+    // What names nothing, as a link that found no place says, keeps what
+    // it says: its why gives way first, and goes before a word of it does.
+    const unlisted = Becoming.told({ mark: "x", what: "the link named a machine nothing lists",
+        why: "no node of yours has said it holds it, or none has answered" }, colours);
+    const link = what => ["x", nb(what), "alert", "alert"];
+    machine("a tell that names nothing cuts its why first",
+        Standing.toldCut(unlisted, keysWide, 70),
+        [[nb("no node of yours has said\u2026"), "", "muted"],
+            link("the link named a machine nothing lists")]);
+    machine("and lets it go before what it says",
+        Standing.toldCut(unlisted, keysWide, 50), [link("the link named a machine nothing lists")]);
+    machine("which is cut last", Standing.toldCut(unlisted, keysWide, 30),
+        [link("the link named a machine\u2026")]);
+    // A tell said with no why gives way in what it says, and its empty
+    // why, which would draw a dot before nothing, goes too.
+    const whence = Becoming.told({ mark: "x", what: "words from the line above", why: "" },
+        { what: "text", why: "muted" });
+    machine("a tell with no why is cut in what it says",
+        Standing.toldCut(whence, keysWide, 20),
+        [["x", nb("words from the\u2026"), "text", "text"]]);
+    // A newer word said ahead of an older tell bears no colour, so the
+    // two are no hold taken back: only the first entry gives way, as before.
+    machine("two tells said together are no hold taken back", Standing.toldCut(
+        [["refused words here now", ""], ["Name Of It", "said long words here", "alert"]],
+        keysWide, 20), [["refused\u2026", ""], ["Name Of It", "said long words here", "alert"]]);
     // On the find they give way by need instead, the words named first
     // going first, in their order, wherever they're drawn: the
     // completion, whose ghost the line shows, then next time, and

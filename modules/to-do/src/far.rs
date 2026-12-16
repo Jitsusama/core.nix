@@ -150,11 +150,17 @@ pub struct Said {
 
 impl Said {
     /// Takes an answer of either watch, and says whether the to-dos read
-    /// otherwise by it.
+    /// otherwise by it: those said elsewhere, or the folder's, whose
+    /// signals are judged by the realm's machines ([`Said::judges`]), so
+    /// a machine that moved is a change though no far to-do reads
+    /// otherwise.
     pub fn took(&mut self, heard: &Heard) -> bool {
         match heard {
             Heard::Sessions(answer) => self.heard(answer),
-            Heard::Machines(answer) => self.named(answer),
+            Heard::Machines(answer) => {
+                let before = self.machines.taken();
+                self.named(answer) || self.machines.taken() != before
+            }
         }
     }
 
@@ -287,6 +293,24 @@ impl Said {
     /// The to-dos as last heard.
     pub fn todos(&self) -> &[ToDo] {
         &self.todos
+    }
+
+    /// Whether a signal of a to-do of the folder's that names `machine`
+    /// is this machine's to hear: not until the node has said the
+    /// realm's machines, and then unless the name is one of theirs and
+    /// not this machine's. A name that is no machine's, as a session may
+    /// write "the laptop", stays this machine's to hear, as every name
+    /// was before the node was asked.
+    pub fn judges(&self, machine: &str) -> bool {
+        let named = |one: &&Value| {
+            let name = one.get("name").and_then(Value::as_str);
+            name.is_some_and(|name| name.eq_ignore_ascii_case(machine))
+        };
+        let here = |one: &Value| one.get("here") == Some(&Value::Bool(true));
+        let mut named = (self.machines.records().map(|(_, one)| one)).filter(named);
+        let first = named.next();
+        let heard = self.machines.records().next().is_some();
+        heard && first.is_none_or(|first| here(first) || named.any(here))
     }
 }
 

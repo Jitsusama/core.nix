@@ -15,7 +15,9 @@ The socket and who speaks on it:
 - `holding.rs`: the session a connection is present as: its names, its
   quest and the groups it hears.
 - `message.rs`: a session's message, written again by the node before
-  it is kept, each field judged.
+  it is kept, each field judged, and which refusal of one is a
+  difference from a machine made for the person, which the socket
+  counts as it refuses.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as
@@ -25,7 +27,9 @@ What a session does with the hold it runs in:
 
 - `own.rs`, `own/`: name it, end it, name the program it starts
   with next or take that naming back, mark it parked, and read who
-  started it and the record its holder keeps of it.
+  started it and the record its holder keeps of it. And, of a pi
+  host that asks, who is joined to a conversation it holds
+  (`own/joined.rs`).
 - `stands.rs`: a session standing through its program's start-again.
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
@@ -46,6 +50,9 @@ What a session reads where it can't open the node's own socket:
 - `hyphae.rs`, `hyphae/`: the quests its node's store holds.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
 - `wanted.rs`: the units this machine's cells are taken to sense.
+- `entries.rs`: the entries of a session it started, read to the
+  one session its hold lists, where the node's own record keeps
+  that session alone there.
 
 What a session asks the node to start or carry:
 

@@ -7,8 +7,8 @@ and its feed's WebSocket opened from the page's origin, saying hello and watchin
 reads as its kit does. The feed must reach net's daemon over the socket systemd holds for it, with
 eero's source saying it hasn't written yet before anything is there, the house's devices once eero's
 record is at the path eero's daemon writes and the running daemon's next round has read it, say
-broken once net's socket and daemon are stopped, and live again once the socket is back. The tests
-need no value from Nix.
+broken once net's socket and daemon are stopped, and live again once the socket is back. The home
+page, which reads the same feed, is served beside it. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -90,13 +90,14 @@ def eero_written(served: BaseMachine) -> Iterator[BaseMachine]:
     served.succeed(as_the_account(f"rm -f {EERO_WRITES} && systemctl --user restart net.service"))
 
 
-def test_the_server_serves_the_network_page(served: BaseMachine) -> None:
-    """The page and its script are served by name, the page's way home its own, with no strip."""
-    page = served.succeed(f"curl -sf {SITES}/network/")
+@pytest.mark.parametrize("mount", ["network", "home"])
+def test_the_server_serves_the_page(served: BaseMachine, mount: str) -> None:
+    """Each page and its script are served by name, its way home its own, with no strip."""
+    page = served.succeed(f"curl -sf {SITES}/{mount}/")
     # The page draws its own way home on its mark's line, so its build writes no strip over it.
-    assert '<a class="way-home" href="../">' in page, "the page was served without its way home"
+    assert '<a class="way-home" href="../">' in page, f"{mount} was served without its way home"
     assert '<nav class="sites-strip"' not in page, "a strip was written over its own way home"
-    served.succeed(f"curl -sf {SITES}/network/site.js")
+    served.succeed(f"curl -sf {SITES}/{mount}/site.js")
 
 
 def test_the_feed_says_how_each_source_stands_before_eero_has(served: BaseMachine) -> None:

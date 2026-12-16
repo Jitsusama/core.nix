@@ -4,6 +4,7 @@
 
 use super::own_runtime::on_a_runtime_that_ends;
 use super::*;
+use crate::stand_in::HOLDS;
 
 /// Keeps `id` in `held` as a hold whose holder runs, by its record and
 /// a file where its socket goes, so an end signals nothing and only
@@ -39,7 +40,7 @@ fn holder_keeping_its_record(dir: &Path, held: &Path) -> PathBuf {
         &holder,
         &format!(
             "#!/bin/sh\nwhile [ $# -gt 1 ] && [ \"$1\" != --id ]; do shift; done\n\
-             printf '%s' '{record}' > {held}/\"$2\".json\n: > {held}/\"$2\".sock\necho held\n",
+             printf '%s' '{record}' > {held}/\"$2\".json\n: > {held}/\"$2\".sock\n{HOLDS}",
             held = held.display()
         ),
     );

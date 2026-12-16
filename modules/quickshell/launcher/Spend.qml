@@ -33,7 +33,8 @@
 // the screen is shared it lists the daemon's quiet place, which holds no
 // amounts, and no report, and answers only that the amounts are hidden.
 // With no socket answering, there's one row saying so, with a way to
-// start the watch.
+// start the watch. Last inside a budget that live cells draw on is Cells,
+// the door to them in Agents, saying how they stand (Doors.qml).
 import qs
 import Quickshell
 import QtQuick
@@ -153,7 +154,10 @@ Provider {
             fields.later = true;
         if (held.figure === false)
             fields.figure = false;
-        const row = from.thing(served, key, fields);
+        const thing = from.thing(served, key, fields);
+        // A budget's row lists Cells after what it holds, the door to the
+        // cells that draw on it (Doors.qml).
+        const row = thing ? provider.doors?.budgetDoored(thing, served, key) ?? thing : thing;
         if (row && typeof held.also === "string" && held.also !== "") {
             let found = null;
             Object.defineProperty(row, "found", {
@@ -162,6 +166,19 @@ Provider {
             });
         }
         return row;
+    }
+
+    // The doors into Agents (Doors.qml), which make a budget's Cells, and
+    // at whose word the budget he's in is listed again: only as its door
+    // comes to say something else than it was listed saying.
+    readonly property var doors: (provider.launcher?.sources ?? [])
+        .find(one => one.settings?.name === "doors") ?? null
+    Connections {
+        target: provider.doors
+
+        function onBudgetMoved() {
+            provider.changed();
+        }
     }
 
     // The one row while the socket isn't answering, and starting the

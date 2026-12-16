@@ -22,10 +22,13 @@
 //! ([`super::braked`]): only an asker that hands on the word of the
 //! machine this node reads for itself as the one that made it. What
 //! the node would not carry it refuses before the seat is told: the
-//! room named must be one that machine said was given the quest, the
+//! machine named must be another that machine made, which its word
+//! or this asking of its own says was given the quest ([`given`]), the
 //! quest's one seat must stand here alone, in a hold this node
 //! itself says it started looser than strict, and the whole reason
 //! must be one the room beside takes.
+
+use std::sync::Arc;
 
 use super::carried::paced;
 use super::weighed::Owing;
@@ -34,7 +37,7 @@ use super::{ForWhom, Shared, Vouched, asks_in, carries_whole, full_for_a_carry, 
 use crate::carry::{ease, easing, kept, ordered};
 use crate::declared::Kind;
 use crate::record::Session;
-use crate::share::exchange::Places;
+use crate::share::exchange::{AskedGiven, Places};
 use crate::store::Store;
 use crate::wire::{By, CarryAsked, Reply, Response};
 
@@ -173,9 +176,41 @@ impl<S: Store> Shared<S> {
         // carry since is seen.
         let _carrying = self.carrying.lock().await;
         let sessions = self.lock().state.sessions();
-        let session = self.one_session_of(&sessions, quest)?;
+        let (target, address, shares, recorded) = self.quests_one_here(&sessions, quest)?;
+        let started = self.fence_of_hold(target, &address)?;
+        self.none_on_way(easing::id(target), &address)
+            .map_err(OnWay::said)?;
+        given(self, &shares, (to, quest), &address)?;
+        let id = easing::id(target);
+        self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
+        let whole = carries_whole(recorded, (quest, &[id], &self.machine), &sessions);
+        self.told_and_carried_on(
+            (target, &address),
+            (quest, to),
+            (shares, whole),
+            ((from, unit), why),
+            Some(started),
+            first,
+        )
+        .await?;
+        Ok(address)
+    }
+
+    /// The one session of `quest` standing here, as
+    /// [`Self::one_session_of`] finds it, for a carry a program
+    /// asks: the session, the address it goes by, in capitals,
+    /// where its carry shares from and whether the quests' record
+    /// holds it in that quest ([`Self::own_carrys_quest`]). Refused
+    /// where it runs twice or elsewhere ([`Self::alone_here`]), and
+    /// where it is held here in another quest than the one asked.
+    pub(super) fn quests_one_here<'a>(
+        &self,
+        sessions: &'a [Session],
+        quest: &str,
+    ) -> Result<(&'a Session, String, Arc<Places>, bool), String> {
+        let session = self.one_session_of(sessions, quest)?;
         let address = session.address.to_ascii_uppercase();
-        let target = self.alone_here(&sessions, &address)?;
+        let target = self.alone_here(sessions, &address)?;
         let (shares, held_in, recorded) = self.own_carrys_quest(target, &address)?;
         if held_in != quest {
             return Err(format!(
@@ -183,35 +218,76 @@ impl<S: Store> Shared<S> {
                  it isn't carried"
             ));
         }
-        let started = self.fence_of_hold(target, &address)?;
-        self.none_on_way(easing::id(target), &address)
-            .map_err(OnWay::said)?;
-        given(self, &shares, (to, quest), &address)?;
-        held_back(&shares, (quest, to), &address)?;
-        self.has_room(to, &address)?;
+        Ok((target, address, shares, recorded))
+    }
+
+    /// Refuses the carry a program asks of the session `id`,
+    /// standing here by `address`, to `to` in `quest`, once the
+    /// session is found and before it is told: a quest a person
+    /// took back from `to` here ([`held_back`]); a machine that
+    /// holds the most sessions it holds ([`Self::has_room`]); and a
+    /// session that ran here again after its most failed carries
+    /// this hour ([`Self::came_back_its_most`]), since this carry
+    /// is an agent's and closes it once more.
+    pub(super) fn lands_and_is_paced(
+        &self,
+        shares: &Places,
+        (quest, to): (&str, &str),
+        (id, address): (&str, &str),
+    ) -> Result<(), String> {
+        held_back(shares, (quest, to), address)?;
+        self.has_room(to, address)?;
+        self.came_back_its_most(paced::Asks::Program, (id, address))
+    }
+
+    /// Tells `target`, standing here by `address`, the carry of
+    /// `quest` to `to` that `unit` on `machine` asks for `why`, the
+    /// reason whole, under this node's own name, keeps it naming
+    /// who asked and carries it on, from `shares` and with the
+    /// quest's own trees where `whole`. The start that carries it on
+    /// is asked as the node, an agent in the agent fence, and
+    /// charged to the session. It is judged in the fence `started`,
+    /// the one this node said it started the session's hold in
+    /// ([`ForWhom::AHold`]), or, where none is given, in the fence
+    /// the session claims and its process shows
+    /// ([`ForWhom::AnAgent`]). Its caller holds the lock carries are
+    /// made under, and where the machine it goes to is asked first
+    /// this refuses and `first` says so ([`Self::let_first`]).
+    pub(super) async fn told_and_carried_on(
+        &self,
+        (target, address): (&Session, &str),
+        (quest, to): (&str, &str),
+        (shares, whole): (Arc<Places>, bool),
+        ((machine, unit), why): ((&str, &str), &str),
+        started: Option<Kind>,
+        first: &mut Owing,
+    ) -> Result<(), String> {
         let id = easing::id(target);
-        self.came_back_its_most(paced::Asks::Program, (id, &address))?;
-        let whole = carries_whole(recorded, (quest, &[id], &self.machine), &sessions);
         let by = ease::by(&self.machine);
         let said = serde_json::json!({ "act": ordered::ACT, "to": to, "why": why });
         let extra = serde_json::json!({
             "asker": by,
             "quest": quest,
-            "askedBy": { "machine": from, "unit": unit },
+            "askedBy": { "machine": machine, "unit": unit },
         });
         // Asked as the node, in the agent fence, which is as loose as
-        // a hold it carries so was started, and charged to the seat.
+        // a hold it carries so was started, and charged to the
+        // session.
         let vouched = Vouched {
             by: By::Agent(Kind::Fence),
             charged: Some(id.to_owned()),
             unfenced: None,
             sprouted_from: None,
         };
-        let for_whom = ForWhom::AHold(asks_in(vouched.by, false), started);
-        // Before it is told, so a refusal its seat writes at once is
-        // read as this carry's.
+        let asks = asks_in(vouched.by, false);
+        let for_whom = match started {
+            Some(started) => ForWhom::AHold(asks, started),
+            None => ForWhom::AnAgent(asks),
+        };
+        // Before it is told, so a refusal its session writes at once
+        // is read as this carry's.
         let began = jiff::Timestamp::now();
-        self.carry_from_here(target, (&address, &said), (&by, for_whom), extra, first)
+        self.carry_from_here(target, (address, &said), (&by, for_whom), extra, first)
             .await?;
         let ordered = crate::carry::Ordered {
             by,
@@ -224,7 +300,7 @@ impl<S: Store> Shared<S> {
             vouched,
             None,
         );
-        Ok(address)
+        Ok(())
     }
 
     /// The one of `sessions` that stands on this machine saying it
@@ -417,7 +493,7 @@ pub(super) enum OnWay {
 impl OnWay {
     /// Its words whole, as a program's asking on the machine that
     /// made this one is answered them.
-    fn said(self) -> String {
+    pub(super) fn said(self) -> String {
         match self {
             Self::Told(why) | Self::Unread(why) => why,
         }
@@ -464,16 +540,25 @@ fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Resul
 }
 
 /// Whether the machine that made `node`'s said `to` was given
-/// `quest` ([`Places::sibling_given`]), the word the room asked
-/// starts a seat's arrival by, read here so `address` isn't told to
-/// end for a start that room would refuse.
+/// `quest` ([`Places::sibling_given`]), the word the machine asked
+/// starts a session's arrival by, and the word this node tells a
+/// machine beside it from any other by, so `address` isn't told to
+/// end for a start that machine would refuse, or was never asked
+/// of. Where it hasn't said so, this asking is its word: it asks a
+/// carry only to a machine it gave the quest, and what it says of
+/// every machine it gave its quests may come a moment after, so the
+/// node keeps `to` as given `quest`
+/// ([`Places::given_as_asked`]) and its log says it did. What
+/// that machine says next stands over it, as over all it said.
 ///
 /// # Errors
 ///
-/// Where it didn't, which `node`'s machine and the one that made it
-/// never are; and where that word can't be read, which only the log
-/// says why, as it names this node's files, at a pace no asker
-/// chooses ([`Shared::given_unread`]).
+/// Where `to` is none the record keeps: `node`'s machine, the one
+/// that made it, or no machine's name; where the record keeps as
+/// many machines as given `quest` as it keeps of one quest; and
+/// where that word can't be read or kept, which only the log says
+/// why, as it names this node's files, at a pace no asker chooses
+/// ([`Shared::given_unread`]).
 fn given<S: Store>(
     node: &Shared<S>,
     places: &Places,
@@ -481,12 +566,24 @@ fn given<S: Store>(
     address: &str,
 ) -> Result<(), String> {
     let here = &node.machine;
-    match places.sibling_given(to, quest) {
-        Ok(true) => Ok(()),
-        Ok(false) => Err(format!(
-            "{address} isn't carried: the machine that made {here} never said {to:?} was \
-             given {quest}, and {here} carries its seat at a program's asking only to a room \
-             beside it that was given its quest, so the quest is to be given to {to:?} first"
+    match places.given_as_asked(here, to, quest) {
+        Ok(AskedGiven::Said) => Ok(()),
+        Ok(AskedGiven::Kept) => {
+            said!(
+                "{here} keeps {to} as given {quest} on the asking of the machine that made \
+                 it, which asks a carry there and hadn't said so here"
+            );
+            Ok(())
+        }
+        Ok(AskedGiven::NoneBeside) => Err(format!(
+            "{address} isn't carried: {here} carries its session at a program's asking \
+             only to another machine made by the machine that made it, and {to:?} is \
+             {here} itself, that machine, or no machine's name"
+        )),
+        Ok(AskedGiven::Past(most)) => Err(format!(
+            "{address} isn't carried: {here} keeps {most} machines as given {quest}, the \
+             most it keeps of one quest, and {to:?} is none of them, so its session is \
+             carried to one of those or not at all"
         )),
         Err(error) => Err(node.given_unread((address, to), &error)),
     }

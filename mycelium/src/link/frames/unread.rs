@@ -12,6 +12,13 @@ use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
 
+/// The kinds this end knows whose body, where it can't be read, is
+/// let go: word of the other end's node away or back, and a bidding
+/// it keeps. No ask waits on any, and a link ended for one is made
+/// again and ended again by the same word, where one that stands
+/// carries all else.
+const LET_GO_UNREAD: [&str; 3] = ["Away", "Back", "Bidding"];
+
 /// How many kinds of skipped frame a link says, each once: past them a
 /// link says only that there are more, so an end sending ever new kinds
 /// grows neither this end's memory nor its log.
@@ -48,10 +55,17 @@ pub(in crate::link) fn say_skipped(
             "{machine:?} sent more kinds of frame this node can't read, skipped unsaid"
         ));
     }
-    let said = format!(
-        "{machine:?} sent a frame of a kind this node doesn't know, {kind:?}, so it skips \
-         each it sends; update this node to read them"
-    );
+    let said = match unread {
+        Unread::Body(known) => format!(
+            "{machine:?} sent a frame {known:?} whose body this node can't read; nothing \
+             waits on one, so each such is let go and the link stands, and what it says \
+             of its node is not acted on"
+        ),
+        Unread::Frame(_) | Unread::Share(_) => format!(
+            "{machine:?} sent a frame of a kind this node doesn't know, {kind:?}, so it \
+             skips each it sends; update this node to read them"
+        ),
+    };
     skipped.kinds.insert(kind);
     Some(said)
 }
@@ -64,6 +78,9 @@ pub(in crate::link) enum Unread {
     Frame(String),
     /// A share of a kind this end doesn't know.
     Share(String),
+    /// A frame of a kind this end knows and lets go where it can't
+    /// read its body ([`LET_GO_UNREAD`]).
+    Body(String),
 }
 
 impl fmt::Display for Unread {
@@ -71,6 +88,7 @@ impl fmt::Display for Unread {
         match self {
             Self::Frame(kind) => f.write_str(kind),
             Self::Share(kind) => write!(f, "Share {kind}"),
+            Self::Body(kind) => write!(f, "{kind} unread"),
         }
     }
 }
@@ -78,13 +96,17 @@ impl fmt::Display for Unread {
 /// What `line` is, where it is a frame this end can't read but the link
 /// can carry on past: a frame, from an end newer than this one, of a kind
 /// this end doesn't know, or a share of a kind it doesn't (PROTOCOL.md, A
-/// Link). None for a line that isn't a frame at all, and for a frame of a
-/// kind this end knows whose body it can't read, which may be one an ask
-/// waits on: either ends the link.
+/// Link), or word of the other end's node whose body it can't read
+/// ([`LET_GO_UNREAD`]). None for a line that isn't a frame at all, and
+/// for a frame of any other kind this end knows whose body it can't
+/// read, which may be one an ask waits on: either ends the link.
 pub(in crate::link) fn unread(line: &str) -> Option<Unread> {
     let frame = serde_json::from_str::<Variant<IgnoredAny>>(line).ok()?;
     if !kinds::<Frame>().contains(&frame.kind.as_str()) {
         return Some(Unread::Frame(frame.kind));
+    }
+    if LET_GO_UNREAD.contains(&frame.kind.as_str()) {
+        return Some(Unread::Body(frame.kind));
     }
     if frame.kind != "Share" {
         return None;

@@ -3,7 +3,8 @@
 //! controller guards the upload near it (src/oneway.rs), and under the
 //! network's ceiling where one is set, and a call is given room under the
 //! download's line where one is declared, for the network or for one of
-//! its links alone (src/room.rs).
+//! its links alone (src/room.rs). `shaper record` reads it too, for the
+//! network's cable modem, whose word on the line it keeps (src/record/modem.rs).
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -102,6 +103,9 @@ struct Network {
     /// loses only itself, not the whole file's parse.
     #[serde(default)]
     house: Option<serde_json::Value>,
+    /// Read as any value, then as an address, for the same reason.
+    #[serde(default)]
+    modem: Option<serde_json::Value>,
 }
 
 /// The networks written at `path`, by router in lower case, or none where
@@ -222,6 +226,21 @@ pub fn houses(path: &Path) -> Houses {
         .collect()
 }
 
+/// Each network's cable modem, by its router's hardware address, as the
+/// address its status pages answer at, where `jitsusama.shaper.networks`
+/// names one: the recorder keeps what it says of the line
+/// (src/record/modem.rs).
+pub type Modems = BTreeMap<String, String>;
+
+/// The modems written at `path`, or none where there is no such file or it
+/// can't be read as one, which leaves the recorder reading no modem.
+pub fn modems(path: &Path) -> Modems {
+    networks(path)
+        .into_iter()
+        .filter_map(|(router, network)| Some((router, network.modem?.as_str()?.to_owned())))
+        .collect()
+}
+
 /// What a link joining `network` starts its upload at, in kbit/s, where
 /// the network has an anchor: the anchor's hold, or its ceiling where that
 /// is lower, as the one-way controller starts its stay there.
@@ -235,6 +254,37 @@ pub fn hold(anchors: &Anchors, ceilings: &Ceilings, network: &str) -> Option<u64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_network_s_modem_is_read_by_its_router_and_one_written_wrongly_alone_is_lost() {
+        let folder = std::env::temp_dir().join(format!("shaper-modems-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder");
+        let file = folder.join("networks.json");
+        fs::write(
+            &file,
+            concat!(
+                r#"{"00:00:5E:00:53:01": {"up": 12000, "modem": "http://10.0.0.1"}, "#,
+                r#""00:00:5e:00:53:02": {"up": 9000, "modem": 7}, "#,
+                r#""00:00:5e:00:53:03": {"up": 9000, "modem": null}}"#,
+            ),
+        )
+        .expect("the networks");
+        assert_eq!(
+            modems(&file),
+            Modems::from([(
+                "00:00:5e:00:53:01".to_string(),
+                "http://10.0.0.1".to_string()
+            )]),
+            "as nixos.nix writes them, null where none is named"
+        );
+        assert_eq!(
+            anchors(&file).len(),
+            3,
+            "a modem written wrongly lost the anchors"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
 
     #[test]
     fn a_network_with_an_anchor_starts_at_its_hold() {

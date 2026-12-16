@@ -125,7 +125,7 @@ fn a_wait_over_a_day_long_is_told_by_the_same_minute_to_an_agent_asking_a_day_be
         .again("s-harbour", on(30) - day * 70)
         .expect("asked with the clock set back ten weeks, an agent is held");
     assert_eq!(ends, on(60), "it is held to the same end");
-    let told = refusal(Asks::Own, "HARBOR", ends);
+    let told = refusal(Asks::Own, ("skiff", "HARBOR"), ends);
     assert!(
         told.contains(" waits until 01:00Z: "),
         "it is told the minute with no day: {told}"

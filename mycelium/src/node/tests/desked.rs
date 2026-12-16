@@ -13,13 +13,12 @@ use super::*;
 use crate::stimuli::Table;
 use words::{arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
 
-// Kept apart for this file's length: a desk for the rest, and the
-// ground each feeding says.
+// Kept apart for this file's length: what is asked through a team, a
+// desk for the rest and each feeding's ground, a desk whose cells all
+// parked, and the words each case wants a cell fed.
+mod asked;
 mod rested;
-// Kept apart for this file's length: a desk whose cells all parked.
 mod woken;
-// Kept apart for this file's length: the words each case wants a
-// cell fed.
 mod words;
 
 /// The desk's quest.

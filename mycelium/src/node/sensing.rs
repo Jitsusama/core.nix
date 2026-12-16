@@ -101,7 +101,11 @@
 mod left_out;
 mod moved;
 mod parked;
+pub(super) mod rolled;
 mod rousing;
+mod sensed_by;
+mod shut;
+mod table;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -122,6 +126,7 @@ use crate::sense::{self, Asked, Open, Refused, Unit, Wanted, changes, kept};
 use crate::store::{self, Store};
 use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
+use shut::shut;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -349,6 +354,9 @@ pub(super) struct Cell {
     /// Why its fence couldn't be told, where it couldn't, so a refusal
     /// says that and not that it runs strict ([`Fence::told`]).
     pub untold: Option<&'static str>,
+    /// The session its log rolled from, where it may keep what that
+    /// one sensed ([`rolled`]).
+    pub rolled_from: Option<String>,
 }
 
 impl Default for Cell {
@@ -361,6 +369,7 @@ impl Default for Cell {
             unshown: Vec::new(),
             fence: Kind::Strict,
             untold: None,
+            rolled_from: None,
         }
     }
 }
@@ -446,6 +455,7 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         unshown: Vec::new(),
         fence: fence.kind(),
         untold: fence.told().err(),
+        rolled_from: None,
     };
     for wanted in asked.taken {
         let unit = wanted.sense.unit();
@@ -565,40 +575,11 @@ pub(super) fn gathered(
             shown.get(&session.id).copied(),
             seen.get(&session.id).copied(),
         );
-        let cell = taken_by(asked, &session.address, open, fence);
+        let mut cell = taken_by(asked, &session.address, open, fence);
+        cell.rolled_from = rolled::from(session, sessions);
         (session.id.clone(), cell)
     });
     keyed(judged)
-}
-
-/// What each of `sessions` is refused where no unit is open, with no
-/// look made: every sense, saying that and nothing of its fence, which
-/// was never in question.
-pub(super) fn shut(sessions: &[Session], here: &str) -> BTreeMap<String, Cell> {
-    let refused = sensing(sessions, here).into_iter().map(|(session, asked)| {
-        let mut cell = Cell {
-            address: session.address.clone(),
-            taken: Vec::new(),
-            refused: asked.refused,
-            unshown: Vec::new(),
-            fence: Kind::Strict,
-            untold: None,
-        };
-        for wanted in kept::open_where_shut(asked.taken, &mut cell.taken, &mut cell.refused) {
-            let unit = wanted.sense.unit();
-            let why = format!(
-                "{unit} isn't open on this machine, where no unit is open: {}",
-                opened_by(unit)
-            );
-            cell.refused.push(Refused {
-                id: wanted.id,
-                why,
-                named: None,
-            });
-        }
-        (session.id.clone(), cell)
-    });
-    keyed(refused)
 }
 
 /// What a room asks its maker to read of one source for it
@@ -969,7 +950,7 @@ impl Sensing {
         self.told.subscribe()
     }
 
-    /// Told as what [`Self::wanted_of`] says may have moved.
+    /// Told as what [`Self::counted_of`] says may have moved.
     pub(super) fn counted(&self) -> watch::Receiver<u64> {
         self.counted.subscribe()
     }
@@ -1299,7 +1280,7 @@ impl Sensing {
             self.tray.stand(&held.cells, now)
         } else {
             self.tray.aside_let_go();
-            None
+            Vec::new()
         };
         let covered = !held.cover.is_empty();
         held.cover.clear();
@@ -1466,11 +1447,11 @@ impl Sensing {
         }
         paced.retain(|_, said| !said.idle());
         let covered = covering(&cells, cover, now);
-        let changed = covered != *cover;
-        *cover = covered;
+        let changed = std::mem::replace(cover, covered) != *cover;
+        let sensed = sensed_by::moved(was, &cells);
         *was = cells;
         lines.extend(self.tray.stand_asked(was, asked, now));
-        (lines, changed, changed || first)
+        (lines, changed, changed || first || sensed)
     }
 
     /// Tells the cover's watchers where it `changed`, and those of
@@ -1526,28 +1507,6 @@ impl Sensing {
             .collect();
         *said = out;
         lines
-    }
-
-    /// How many units of the cover, and of what rooms ask of beside
-    /// it, are of `source`, for its receptor's record to say: what
-    /// cells of this machine and its rooms want of it, counted here
-    /// and never said by the receptor. None where the node knows
-    /// no count, which isn't that no cell wants it: of a source no
-    /// sense is read for, being neither `changes` nor one the table
-    /// read as the node started says, as most of the seven that count
-    /// for a person are; before a gathering is kept; and once
-    /// gatherings have stopped for a [`STOOD_AT_MOST`].
-    pub(super) fn wanted_of(&self, source: &receptor::Source) -> Option<usize> {
-        let name = source.name();
-        if name != changes::SOURCE && !self.tray.says(name) {
-            return None;
-        }
-        let held = self.lock();
-        held.gathered.then(|| {
-            held.read()
-                .filter(|(unit, _)| unit.source() == name)
-                .count()
-        })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -1676,27 +1635,24 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Gathers what the cells of this machine sense as their presences
     /// change, at most once a [`GATHERED_EVERY`], until the node ends;
     /// and again each [`GATHERED_EVERY`] while a cell's change waits to
-    /// be taken. The table of open units is read once, as the node
-    /// starts, and why it wasn't taken is said then.
+    /// be taken. The table of open units is read as the node starts,
+    /// and again as its file is rewritten ([`table::Rewritten`]).
     pub(super) async fn gather_senses(self) {
-        let (open, why) = Open::read(self.sensing.file.as_deref(), &self.runs.declarers);
-        if let Some(why) = why {
-            said!("mycelium: {why}");
-        }
-        self.sensing.opened(&open);
-        // A receptor held of a source the table says is served from
-        // here on, and one that isn't held yet once they are judged
-        // again, which the opening has asked for.
-        self.said.receptors_moved();
+        let mut open = self.table_first();
         if let Some(why) = &self.sensing.unrested {
             said!("mycelium: {why}");
         }
         let mut told = self.said.sessions.subscribe();
+        let rewritten = table::Rewritten::watching(self.sensing.file.as_deref());
         let gathering = async {
             loop {
                 let gathered = tokio::time::Instant::now();
                 self.gather_senses_once(&open).await;
-                if !self.sensing.behind() && told.changed().await.is_err() {
+                if !self.sensing.behind()
+                    && !self
+                        .told_or_rewritten(&mut told, &rewritten, &mut open)
+                        .await
+                {
                     return;
                 }
                 tokio::time::sleep_until(gathered + GATHERED_EVERY).await;
@@ -1840,6 +1796,8 @@ mod tests {
     mod left_out;
     mod marked;
     mod parked;
+    mod sensed_by;
+    mod table_again;
     mod waited;
     mod waits;
 

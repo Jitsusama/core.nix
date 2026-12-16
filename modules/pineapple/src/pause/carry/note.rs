@@ -72,7 +72,7 @@ use super::super::one_line;
 use super::super::reach::Reached;
 use super::kept::{listed, unread_as};
 use super::waits::{Key, Place, keyed};
-use super::{CARRIED, Carried, Carrier, Gift, Noted, every};
+use super::{CARRIED, Carried, Carrier, Gift, Landed, Noted, every};
 
 /// What is noted of one stop.
 #[derive(Clone, Debug, Default)]
@@ -194,34 +194,40 @@ impl Note {
 
 /// Each machine `kept`, a note as it is written, names, beside what
 /// it holds, one it says nothing of that for being one that may
-/// hold the stop. None where it names no list of machines, or an
-/// entry of its list reads as no machine, or names a realm that is
-/// no text, which read alone would be the machine in no realm, as
-/// no note written here does: a note is gone by whole or not at all,
-/// so that one entry
-/// written amiss drops no machine unsaid while the rest are given
-/// what they are owed.
-fn named_in(kept: &Value) -> Option<Vec<(Reached, Value)>> {
-    let named = |one: &Value| {
+/// hold the stop. Where it names no list of machines, or an entry
+/// of its list reads as no machine, or names a realm that is no
+/// text, which read alone would be the machine in no realm, as no
+/// note written here does, it answers which instead, the entry by
+/// its place in the list, in words a journal line gives
+/// (`unseen.rs`): a note is gone by whole or not at all, so that
+/// one entry written amiss drops no machine unsaid while the rest
+/// are given what they are owed.
+fn named_in(kept: &Value) -> Result<Vec<(Reached, Value)>, String> {
+    let named = |(nth, one): (usize, &Value)| {
+        let nth = nth + 1;
         let realm = &one["realm"];
-        let reads = realm.is_null() || realm.is_string();
-        Some((
-            Reached::from_kept(one).filter(|_| reads)?,
-            one["holds"].clone(),
-        ))
+        let reached =
+            Reached::from_kept(one).ok_or_else(|| format!("entry {nth} names no machine"))?;
+        if realm.is_null() || realm.is_string() {
+            Ok((reached, one["holds"].clone()))
+        } else {
+            Err(format!("the realm of entry {nth} is no text"))
+        }
     };
-    kept["machines"].as_array()?.iter().map(named).collect()
+    let Some(machines) = kept["machines"].as_array() else {
+        return Err("no list of machines".to_owned());
+    };
+    machines.iter().enumerate().map(named).collect()
 }
 
-/// Whether a note of the stop kept under `name` is there under
-/// `state` and reads as none: not to be opened, no JSON, naming no
-/// list of machines, which every note written here does, or naming
-/// in it what reads as no machine, or a realm that is no text. Such
-/// a note is read as naming no
-/// machine ([`Note::read`]).
-pub(super) fn unread(state: &Path, name: &str) -> bool {
+/// Why a note of the stop kept under `name` that is there under
+/// `state` reads as none, where it does: not to be read, no JSON,
+/// naming no list of machines, which every note written here does,
+/// or naming in it what reads as no machine, or a realm that is no
+/// text. Such a note is read as naming no machine ([`Note::read`]).
+pub(super) fn unread(state: &Path, name: &str) -> Option<String> {
     let note = state.join(CARRIED).join(format!("{name}.json"));
-    unread_as(&note, |kept| named_in(kept).is_some())
+    unread_as(&note, |kept| named_in(kept).err())
 }
 
 /// What a machine is noted as holding from before a stop, or its end,
@@ -509,7 +515,7 @@ fn of_note(name: &str, gift: Gift, failed: Option<String>, how: Noted) -> Carrie
         failed,
         by_hand: None,
         of_note: Some(how),
-        landed: false,
+        landed: Landed::No,
     }
 }
 
@@ -764,18 +770,20 @@ mod tests {
         fs::create_dir(folder.join("n-1.json")).expect("a folder in its place");
         read.push(unread(&state, "n-1"));
 
+        let whys: Vec<String> = read.into_iter().map(Option::unwrap_or_default).collect();
         assert_eq!(
-            (read, named.machines.len(), named.sent),
+            (whys.join("|").as_str(), named.machines.len(), named.sent),
             (
-                vec![false, true, true, true, false, true, true, false, true],
+                "|no JSON|no list of machines|no list of machines||entry 2 names no machine|\
+                 the realm of entry 1 is no text||not read: Is a directory (os error 21)",
                 0,
                 7
             ),
             "no note there isn't unread, the machine itself saying nothing is; \
              one that is no JSON, names no list of machines, or names in it what \
-             reads as no machine, or a realm that is no text, is, and names no \
-             machine at all, beside the stamp it names; and so is one there that \
-             isn't to be opened"
+             reads as no machine, or a realm that is no text, is, each by its own \
+             word and an entry by its place, and names no machine at all, beside \
+             the stamp it names; and so is one there that isn't to be read"
         );
         let _ = fs::remove_dir_all(&state);
     }

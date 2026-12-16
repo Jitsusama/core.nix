@@ -56,6 +56,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
     let realms = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
     let given = Given {
         entries: Vec::new(),
+        glimpses: Vec::new(),
         sharing: None,
         rests: None,
         starter: None,

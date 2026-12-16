@@ -204,6 +204,16 @@ impl Kept {
         let moved = self.arrives || self.carried.is_some() || self.left_started_by.is_some();
         !(back || moved || self.says_no_starter())
     }
+
+    /// What its line keeps of who asked that a session is told and
+    /// a record is drawn by: all it keeps, but of a relay taken as
+    /// an agent's. That line says which session asked on the
+    /// relaying node's word, and nothing reads it: it is kept for
+    /// a build that answers which session began a lane beside.
+    pub(in crate::node) fn asked_to_tell(&self) -> Option<&crate::wire::Asked> {
+        let an_agents_relay = self.relayed_from.is_some() && self.by != By::Person;
+        self.asked.as_ref().filter(|_| !an_agents_relay)
+    }
 }
 
 impl Starts {

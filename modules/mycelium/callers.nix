@@ -63,7 +63,7 @@ in
       "group"
     ]
   ))
-  (holds ./tells/unneeded.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
+  (holds ./tells/needed.sh [ ''balance --hours "$hours" -o json)'' ] "balance" (
     realm
     ++ [
       "balance"
@@ -91,6 +91,61 @@ in
     ++ [
       "balance"
       "--follow"
+    ]
+  ))
+  # The program that empties a machine: the two lists it reads, in the
+  # part that judges and the part that reads a carry back, the quest it
+  # gives the landing machine and, in the part that asks, the carry.
+  (holds ./empties/judges.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
+    realm
+    ++ [
+      "machines"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/judges.sh [ "listed sessions" "\"$1\" -o json </dev/null" ] "sessions" (
+    realm
+    ++ [
+      "sessions"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/reads-back.sh [ "sessions -o json </dev/null" ] "sessions" (
+    realm
+    ++ [
+      "sessions"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./empties/a-machine.sh
+    [ "share \"$quest\" --to \"$to\" --for-a-session --wait --within 120" ]
+    "share"
+    (
+      realm
+      ++ [
+        "share"
+        "QEST-20260101-ABCDEF"
+        "--to"
+        "osprey"
+        "--for-a-session"
+        "--wait"
+        "--within"
+        "120"
+      ]
+    )
+  )
+  (holds ./empties/carries.sh [ "carry \"$1\" --to \"$to\" --why \"$why\"" ] "carry" (
+    realm
+    ++ [
+      "carry"
+      "QEST-20260101-ABCDEF"
+      "--to"
+      "osprey"
+      "--why"
+      "emptying a machine"
     ]
   ))
   # How each receptor stands, and the words slack, repos and
@@ -400,7 +455,8 @@ in
   )
   # The gatherer of made machines' necromass: the machines and the
   # sessions the node lists, and a run of `sh` on a machine it made, in
-  # a folder every machine has. It names its realm by MYCELIUM_REALM, so
+  # a folder every machine has, saying what it tolerates where that
+  # machine takes only work tolerating it. It names its realm by MYCELIUM_REALM, so
   # no word of these does, and its script follows a `--`, which help
   # doesn't read.
   (holds ../necromass/gather.py
@@ -424,11 +480,15 @@ in
   (holds ../necromass/gather.py
     [
       "BEGINS_IN = \"/tmp\""
-      "[ask.mycelium, \"run\", \"--need\", f\"machine={machine}\", \"--folder\", BEGINS_IN, \"--\"]"
+      "for word in (\"--tolerate\", key)]"
+      "[ask.mycelium, \"run\", *minds, \"--need\", f\"machine={machine}\"]"
+      "[\"--folder\", BEGINS_IN, \"--\", \"sh\", \"-c\", ask.script, \"far\", *asked]"
     ]
     "run"
     [
       "run"
+      "--tolerate"
+      "stepping"
       "--need"
       "machine=somewhere"
       "--folder"

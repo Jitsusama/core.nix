@@ -84,6 +84,15 @@ impl Ledger {
         )
     }
 
+    /// The hash of the copy of this machine's that `worker` cut file
+    /// `key` to nothing from, where it holds it so
+    /// ([`Ledger::cut_by`]).
+    #[must_use]
+    pub fn cut_from(&self, worker: &str, key: &str) -> Option<&str> {
+        let cut = self.cut_by.get(worker)?;
+        cut.get(key).map(String::as_str)
+    }
+
     /// Whether `worker` holds file `key` cut to nothing from a copy
     /// of this machine's ([`Ledger::cut_by`]).
     #[must_use]

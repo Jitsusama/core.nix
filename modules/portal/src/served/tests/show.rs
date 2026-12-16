@@ -37,7 +37,7 @@ fn window(state: &State) -> (Served, Receiver<(String, Option<u32>)>) {
         let _ = asked.answer.send(came);
     };
     let served = silent(Some(&state.0), Some(4100));
-    let served = served.taking_by(tell, whose::his, crate::door::PATIENCE);
+    let served = served.taking_by(shows(tell), whose::his, crate::door::PATIENCE);
     (served, asks)
 }
 
@@ -139,7 +139,7 @@ fn a_show_the_window_is_slow_to_answer_holds_up_no_other_ask_of_its_caller_s() {
     let (keep, kept) = mpsc::channel();
     let tell = move |asked: Asked| drop(keep.send(asked));
     let served = silent(Some(&state.0), None);
-    let _served = served.taking_by(tell, whose::his, crate::door::PATIENCE);
+    let _served = served.taking_by(shows(tell), whose::his, crate::door::PATIENCE);
     let mut caller = caller(&state);
     caller.send(&json!({"id": 1, "ask": "show", "address": "MIRROR"}));
     let asked = kept.recv_timeout(SOON).expect("the window is told");
@@ -159,7 +159,7 @@ fn a_show_the_window_is_slow_to_answer_holds_up_no_other_ask_of_its_caller_s() {
 #[test]
 fn a_window_that_says_nothing_in_time_is_said_as_too_slow_and_shows_nothing_for_it_after() {
     let (keep, kept) = mpsc::channel();
-    let tell = move |asked: Asked| drop(keep.send(asked));
+    let tell = shows(move |asked: Asked| drop(keep.send(asked)));
     let window = Window {
         terminal: None,
         patience: Duration::from_millis(50),

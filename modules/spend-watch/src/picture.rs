@@ -182,6 +182,15 @@ pub struct Kept {
     pub minutes: crate::detect::Minutes,
     /// Every hour's turns, read again only once they move.
     hours: crate::series::Hours,
+    /// When the last pass began whose read of pi's logs passed over
+    /// none, for the status to say (`logs_read_at`); none until one
+    /// has.
+    pub logs_read: Option<f64>,
+    /// How many logs the last read of pi's logs passed over, with the
+    /// folders its walk couldn't list, for the status to say
+    /// (`logs_unread`); none until a read has ended, and after one
+    /// that couldn't list this machine's own sessions.
+    pub logs_unread: Option<u64>,
 }
 
 #[derive(Debug)]

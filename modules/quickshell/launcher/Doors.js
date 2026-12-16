@@ -1,9 +1,11 @@
 .pragma library
 // What the doors into Agents from the launcher's other places read of the
 // rows the agents daemon serves (Doors.qml): which of them a host's row
-// leads to, and how its own rows stand with the door among them. Kept
-// apart from Doors.qml so Qt's own engine runs its cases
-// (tests/doors.qml), with no daemon and no launcher.
+// leads to, and how its own rows stand with the door among them; and
+// two rules the launcher keeps for every door, Agents' own too: how much
+// of a walk he already stands on (along), and whether an act only goes
+// somewhere (goesOnly). Kept apart from Doors.qml so Qt's own engine
+// runs its cases (tests/doors.qml), with no daemon and no launcher.
 
 // The shape the node gives a repository's network (networks_place.rs).
 const REPOSITORY = "repository";
@@ -42,18 +44,48 @@ function rests(row) {
     return (row?.side ?? []).every(item => item?.said === undefined);
 }
 
-// The shape of a mesh address, in either case (TalkOver.js's ADDRESS).
-const ADDRESS = /^[A-Za-z0-9]{1,12}$/u;
+// How many of a walk's `trail`, its steps' steady ids from home, the
+// `steps` held already stand on, counted from home: a door pressed inside
+// Agents walks on from there, so nothing above where the two part ways
+// is made again. None where he stands elsewhere, the walk then from home.
+// The last one kept must offer the trail's next as it stands
+// (`offers`, of a step and an id), since its rows are those made when it
+// was stepped into: where it doesn't, the walk goes on from the step
+// above it, which makes it anew.
+function along(steps, trail, offers) {
+    let kept = 0;
+    while (kept < steps.length && kept < trail.length && stoodOn(steps[kept]) === trail[kept]) {
+        kept += 1;
+    }
+    while (kept > 0 && kept < trail.length && !offers(steps[kept - 1], trail[kept])) {
+        kept -= 1;
+    }
+    return kept;
+}
 
-// A cell's `address` in capitals, as its page is keyed, or "" for one
-// out of an address's shape. Tested before it's put in capitals, since
-// some letters that aren't an address's become one's in capitals (the
-// long s reads as S), and a session elsewhere could so write an address
-// that opens another cell's page; and one out of shape would be written
-// raw into a place, where a slash reads as another part.
-function addressed(address) {
-    const said = String(address ?? "");
-    return ADDRESS.test(said) ? said.toUpperCase() : "";
+// The steady id a held `step` stands on: its own, or its collection's
+// where the place was opened straight into, as Agents is by its chord.
+// That step's row is the collection itself with no key, and its own key
+// is whatever was selected where it opened (the launcher's placeStep),
+// so its key says nothing of where it stands.
+function stoodOn(step) {
+    const place = step?.row?.from?.settings?.name;
+    if (place && (step.row.key ?? "") === "") {
+        return `collection:${place}`;
+    }
+    return step?.key ?? "";
+}
+
+// Whether an act that keeps the launcher only goes somewhere: a row that
+// lands where it leads, or a door gone through, which says so. A row
+// lands by saying `lands` itself, as a door's row, a cell found and the
+// find's rows that step into a part or a thing's acts do, each a walk
+// and nothing more; the launcher's own lands(), which reads whether
+// Return lands on a row, is no part of this. It changed no row, so the
+// launcher shows nothing again for it, as it does after an act that may
+// have.
+function goesOnly(row) {
+    return row?.lands === true || row?.through === true;
 }
 
 // A host's own `rows` with its `door` after them, or as they are where
@@ -61,6 +93,50 @@ function addressed(address) {
 // places when it joins a moment after them.
 function withDoor(rows, door) {
     return door === null ? rows : rows.concat([door]);
+}
+
+// What a row of AI Spend is among its budgets, read of `row` as served
+// under `key`: the name spend-watch keys a budget with
+// (`row:<place>:budget:<name>`) for one that stands under the row holding
+// the budgets (`row:<place>:budgets`), "" for that row itself, and null
+// for any other, an allowance behind a budget among them, which stands
+// under its budget, and the whole's row beside them, which is no budget.
+function budgetOf(row, key) {
+    const parent = String(row?.parent ?? "");
+    const said = String(key ?? "");
+    if (parent === "") {
+        return said.endsWith(":budgets") ? "" : null;
+    }
+    const lead = `${parent.slice(0, -1)}:`;
+    const names = parent.endsWith(":budgets") && said.startsWith(lead);
+    return names && said.length > lead.length ? said.slice(lead.length) : null;
+}
+
+// A folder without the slashes it ends on, which name no other folder:
+// counted off its end, since a pattern for them is tried from every
+// slash of a run and the path is one a session's own record says.
+function plain(path) {
+    const said = String(path ?? "");
+    let end = said.length;
+    while (end > 0 && said[end - 1] === "/") {
+        end -= 1;
+    }
+    return said.slice(0, end);
+}
+
+// The one of `sessions` at work in the tree at `tree`, its folder as git
+// names it, as Code holds it of a branch another tree has out: the
+// session on this machine whose folder is that tree, letter for letter.
+// None where none is there, and none where more than one is, since a
+// door that could open either of two says nothing true of which.
+function inTree(sessions, tree) {
+    const folder = plain(tree);
+    if (folder === "") {
+        return null;
+    }
+    const there = sessions
+        .filter(one => one?.here !== false && plain(one?.presence?.cwd) === folder);
+    return there.length === 1 ? there[0] : null;
 }
 
 // A host's `acts` with `act`, the door to the cell its row is of, where

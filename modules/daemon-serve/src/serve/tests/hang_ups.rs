@@ -399,7 +399,7 @@ fn this_process() -> String {
 
 /// Each line the daemon says of a hang-up, written where the case hears
 /// it rather than to standard error.
-fn hearing(shared: &Shared) -> Receiver<String> {
+pub(super) fn hearing(shared: &Shared) -> Receiver<String> {
     let (saying, said) = channel();
     shared.hear_hang_ups(Heard {
         saying,

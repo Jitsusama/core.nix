@@ -119,7 +119,7 @@ async fn an_agents_look_ahead_of_an_order_waits_for_the_session_whose_wait_ends_
     came_back_from(&skiff, "s-jetty", &jettys);
     came_back_from(&skiff, "s-harbour", &[harbours, ago(now, 35), ago(now, 25)]);
     let waits = format!(
-        "HARBOR was closed and run again here by 3 failed carries begun within the hour, so \
+        "HARBOR was closed and run again on skiff by 3 failed carries begun within the hour, so \
          an agent's order to carry it waits until {}: order it again then. Nothing an agent \
          asks lifts that wait: where it must move sooner, a session that meets this tells \
          its orchestrator, as a finding",
@@ -152,9 +152,9 @@ async fn the_look_ahead_of_a_sessions_own_carry_waits_in_its_own_carrys_words() 
     assert_eq!(
         refused(&said),
         format!(
-            "OSPREY was closed and run again here by 3 failed carries begun within the hour, \
-             so an agent's carry of it waits until {}: ask it again then. Nothing asked from \
-             here lifts that wait: where it must move sooner, tell your orchestrator, as a \
+            "OSPREY was closed and run again on skiff by 3 failed carries begun within the hour, \
+             so an agent's carry of it waits until {}: ask it again then. Nothing you ask \
+             lifts that wait: where it must move sooner, tell your orchestrator, as a \
              finding",
             lifts(first)
         ),

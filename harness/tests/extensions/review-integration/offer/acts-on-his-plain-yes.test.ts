@@ -24,6 +24,9 @@ import {
 } from "../../support/asked-review.ts";
 import { HEADLESS } from "../../support/review-extension.ts";
 
+/** What every merge here asks with: no merge goes through without a line for its person. */
+const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+
 const UNASKED =
 	/^⊘ morgan wrote this change, and no line the person typed in this session's window asks for this of it/;
 const YES_IS_ENOUGH =
@@ -118,12 +121,10 @@ describe("the person's plain yes to an act held for their word", () => {
 
 	it("does a merge that was held", async () => {
 		const { hears, offer } = over([43]);
-		expect(await offer(43, { action: "merge" })).toMatch(UNASKED);
+		expect(await offer(43, { ...MERGE })).toMatch(UNASKED);
 		hears("you have my word");
 
-		expect(await offer(43, { action: "merge" })).not.toContain(
-			"wrote this change",
-		);
+		expect(await offer(43, { ...MERGE })).not.toContain("wrote this change");
 		expect(told).toContain(
 			"Held for your word: merging Harbour/world#43. A yes as your next line here does it.",
 		);
@@ -131,7 +132,7 @@ describe("the person's plain yes to an act held for their word", () => {
 
 	it("tells them what their yes took, before anything is done on it", async () => {
 		const { hears, offer } = over([43]);
-		await offer(43, { action: "merge" });
+		await offer(43, { ...MERGE });
 		await offer(43, { action: "edit", title: "Teach It" });
 		hears("yes");
 
@@ -143,13 +144,13 @@ describe("the person's plain yes to an act held for their word", () => {
 	it("does each act held beside another, on the one yes", async () => {
 		const { hears, offer } = over([45]);
 		await offer(45, { action: "edit", title: "Teach It" });
-		await offer(45, { action: "merge" });
+		await offer(45, { ...MERGE });
 		hears("yes, do all three");
 
 		for (const act of [
 			{ action: "edit", title: "Teach It" },
 			{ action: "ready" },
-			{ action: "merge" },
+			{ ...MERGE },
 		]) {
 			expect(await offer(45, act), act.action).not.toContain(
 				"wrote this change",
@@ -195,7 +196,7 @@ describe("a yes that does nothing", () => {
 		await offer(48, { action: "edit", title: "Teach It" });
 		hears("yes");
 
-		expect(await offer(48, { action: "merge" })).toMatch(UNASKED);
+		expect(await offer(48, { ...MERGE })).toMatch(UNASKED);
 	});
 
 	it("is one typed before anything was held", async () => {
@@ -250,11 +251,11 @@ describe("a yes that does nothing", () => {
 
 	it("is one typed after a line that says not to, in whatever words", async () => {
 		const { hears, offer, writes } = over([46]);
-		await offer(46, { action: "merge" });
+		await offer(46, { ...MERGE });
 		hears("I would rather that one stayed open for the moment, thanks");
 		hears("yes");
 
-		expect(await offer(46, { action: "merge" })).toMatch(UNASKED);
+		expect(await offer(46, { ...MERGE })).toMatch(UNASKED);
 		expect(writes()).toEqual([]);
 	});
 

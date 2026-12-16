@@ -23,7 +23,8 @@
   drawing or a rule across the whole window, a frame on the column on a phone, words centred on
   the column's axis, a band across the window
   that holds its words to the column, a mark, a row that fills and a row of unlike things,
-  one line on an edge or the axis of its column, a lone button whatever lays out its label,
+  one line on an edge or the axis of its column, a lone button whatever lays out its label
+  or draws its frame, one alone under a pair where it begins or ends as one of them does,
   a chip as wide as it would be left to itself with its mark, and a card that is one list or
   lays out a row of its own,
   taking blocks inside a plain box as the page's own and what frames the page as none; and it

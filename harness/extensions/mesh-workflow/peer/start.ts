@@ -15,6 +15,7 @@ import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { tellAwaited } from "../../../lib/internal/priority/awaited.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { sessionLeft } from "../../../lib/internal/session/left.ts";
+import { forkOfRolled } from "../../../lib/internal/session/rolled-fork.ts";
 import { carriedBy } from "../../../lib/internal/session/rollover.ts";
 import {
 	awayForNow,
@@ -163,7 +164,13 @@ export function onSessionStart(
 			[]) as readonly Entry[];
 		const session = sessionKeyOf(started);
 		// A log rolled over into a fresh one carries on as the same peer.
-		const previous = previousSession(carriedBy(branch, CARRY_NAME));
+		// A fork of the fresh log lives beside it and carries on as none:
+		// what stands under the earlier session's name is the fresh one's
+		// to take.
+		const header = started.sessionManager.getHeader?.();
+		const previous = forkOfRolled(branch, header)
+			? undefined
+			: previousSession(carriedBy(branch, CARRY_NAME));
 		if (previous) {
 			carryLeases(m.board, previous, session);
 			carryOwnChanges(m, previous, session);
@@ -171,7 +178,6 @@ export function onSessionStart(
 		// Its looks are handed on off the thread, and only the first word
 		// of its looks waits on that: a folder that never reads back
 		// holds no start. Its clock is given the handing on to try again.
-		const header = started.sessionManager.getHeader?.();
 		const hand = previous
 			? () => carryLooks(m, previous, session, { branch, header })
 			: undefined;

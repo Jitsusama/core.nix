@@ -21,6 +21,7 @@ Its pages, one for each subject, read in this order:
   - [A Worker's Secret Ask](protocol/the-socket/a-workers-secret-ask.md)
   - [A Hosted Session's Spawner](protocol/the-socket/a-hosted-sessions-spawner.md)
   - [The Daemon Interface](protocol/the-socket/the-daemon-interface.md)
+  - [Glimpses](protocol/the-socket/glimpses.md)
   - [Receptors](protocol/the-socket/receptors.md)
   - [Forages](protocol/the-socket/forages.md)
   - [Hyphae](protocol/the-socket/hyphae.md)

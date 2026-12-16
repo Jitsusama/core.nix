@@ -52,8 +52,8 @@ impl Booted {
 /// all is none said too, where [`crate::heard::word`] reads it
 /// apart.
 pub(super) fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Booted>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok().flatten())
+    let said = crate::heard::misread::word("booted", said)?;
+    Ok(crate::heard::misread::mapped("booted", said))
 }
 
 /// The second a kernel booted, from the `btime` line of its `stat`.

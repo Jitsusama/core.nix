@@ -15,9 +15,11 @@ use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 
+mod gaps;
+mod notes;
 mod place;
 mod rows;
 
@@ -79,8 +81,10 @@ fn is_ahead(at: f64, now: f64) -> bool {
 /// before's, and no row older.
 const KEPT: i64 = 62 * 24;
 
-/// How many names of things the table doesn't price are said, and how
-/// many characters of each: they come from the file as it was written.
+/// How many names a note says, of things the table doesn't price in
+/// the one and of what holds the disks dropped for their size in the
+/// other, and how many characters of each: they come from the file
+/// as it was written.
 const NAMED: usize = 8;
 const NAME: usize = 40;
 
@@ -127,6 +131,15 @@ pub struct Rent {
     /// Since the month's first day, or the first sample where that's
     /// later.
     pub month: f64,
+    /// How much of today and of this month no figure holds: up to
+    /// the last sample while it is within the hour, and up to now
+    /// once it isn't. None where no last sample is kept, or the one
+    /// kept is stamped ahead of the clock, and left out then and of
+    /// rent unread: a nought there would say a day counted whole.
+    /// Written as noughts where all was counted, so a reader tells
+    /// that from a build that never asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<Uncounted>,
     /// Each of the last twenty clock hours, oldest first, this hour
     /// last; none where rent is unread.
     pub hours: Vec<f64>,
@@ -143,7 +156,25 @@ pub struct Rent {
     pub notes: Vec<String>,
 }
 
-/// Rent's figures as a person reads them, none where there's none.
+/// The minutes of today and of this month, each from its start, that
+/// lie between no two samples counted: before the first sample,
+/// between two over an hour apart, and after a last sample over an
+/// hour old, up to now. A span over an hour counts nothing whatever
+/// sample comes after it, so those last are as sure as the others;
+/// the minutes after a sample within the hour aren't, and are left
+/// to the next. Whole minutes, written without a fraction, and never
+/// under nought.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Uncounted {
+    pub today: i64,
+    pub month: i64,
+}
+
+/// Rent's figures as a person reads them, none where there's none. The
+/// day's and the month's end in `+`, a floor, where minutes of theirs
+/// are [`Uncounted`] or no sample within the hour speaks of now: the
+/// figure is then short of what those minutes cost, which nothing
+/// here knows (15 December: «about $450» over 343 minutes left out).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Said {
     pub rate: String,
@@ -227,6 +258,7 @@ fn none_read(notes: Vec<String>) -> Rent {
         unpriced: None,
         today: 0.0,
         month: 0.0,
+        uncounted: None,
         hours: Vec::new(),
         machines: BTreeMap::new(),
         loose: 0.0,
@@ -539,12 +571,12 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     // asks that it be within the hour.
     let of_last = last.as_ref().map_or(&[][..], |(_, last)| &last.machines);
     let machines = rows::rows(renting, of_last, &spent);
-    // What the table has no rate for, asked once: the top's key and
-    // the note that names them are of this one set, so neither says a
-    // rate whole that the other says short (round 000463, F6, F14).
-    let unpriced = last.as_ref().map(|(_, last)| renting.unpriced(last));
-    let unpriced = unpriced.unwrap_or_default();
-    let dropped = last.as_ref().map_or(0, |(_, last)| last.out_of_bounds());
+    // What the rate leaves out, asked once: the top's key and the
+    // notes that name and count it are of this one answer, so neither
+    // says a rate whole that the other says short (round 000463, F6,
+    // F14), and each row asks the same of its own machine.
+    let short = last.as_ref().map(|(_, last)| renting.short(last));
+    let short = short.unwrap_or_default();
     let listed = last.as_ref().filter(|(seen, _)| now - seen <= UNSEEN);
     let rate = listed.map(|_| loose + machines.values().map(|one| one.rate).sum::<f64>());
     let first: Option<i64> = history
@@ -558,24 +590,60 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
             maybe_about(dollars(spent), true)
         }
     };
+    // Up to the last list while it speaks of now, and up to now once
+    // it doesn't: counted no further than a list hours old, the key
+    // said noughts for as long as the sampler stayed down (round
+    // 000529, F26, F21, F12).
+    let upto = |seen: f64| {
+        if now - seen > UNSEEN {
+            now
+        } else {
+            seen.min(now)
+        }
+    };
+    let upto = last.as_ref().map(|(seen, _)| upto(*seen));
+    let gaps = upto.map(|upto| gaps::gaps(history, zone, upto, now));
+    let gaps = gaps.transpose()?;
+    let uncounted = gaps.map(|gaps| gaps.minutes);
+    // A figure is whole only where a list within the hour speaks of
+    // now and every minute of its span up to that list was counted.
+    let floor = |spent: f64, minutes: Option<i64>| {
+        let said = about(spent);
+        let whole = listed.is_some() && minutes == Some(0);
+        if said.is_empty() || whole {
+            said
+        } else {
+            format!("{said}+")
+        }
+    };
     let said = Said {
         rate: rate
             .map(about)
             .filter(|said| !said.is_empty())
             .map(|said| format!("{said} an hour"))
             .unwrap_or_default(),
-        today: about(spent_today),
-        month: about(spent_month),
+        today: floor(spent_today, uncounted.map(|minutes| minutes.today)),
+        month: floor(spent_month, uncounted.map(|minutes| minutes.month)),
     };
     let hours = first.is_some();
-    let of_now = (last.as_ref(), ahead, hours);
-    let notes = notes(history, renting, of_now, (&unpriced, dropped), zone, now);
+    // The gaps go with the sample they were measured to: there are
+    // none to say without one (round 000529, F24).
+    let measured = last.as_ref().map(|(seen, _)| *seen).zip(gaps);
+    let notes = notes::notes(
+        history,
+        renting,
+        (measured, ahead, hours),
+        &short,
+        zone,
+        now,
+    );
     Ok(Rent {
         unread: false,
         rate,
-        unpriced: Some(!unpriced.is_empty() || dropped > 0),
+        unpriced: Some(short.any()),
         today: spent_today,
         month: spent_month,
+        uncounted,
         hours: by_hour,
         machines,
         loose,
@@ -629,140 +697,6 @@ fn sums(history: &History, zone: &Zone, now: f64) -> Result<(Spent, Vec<f64>), S
     Ok((spent, by_hour))
 }
 
-/// Why no last sample speaks of `now`: none is `kept`, or the one kept
-/// is stamped `ahead` of the clock, or it doesn't read. One ahead is
-/// said with its stamp and what the clock read when a pass first `met`
-/// it so ([`met_ahead`]), both to the second and in UTC, so how far
-/// apart they are shows; which of the two is wrong isn't known. The
-/// pass's own clock is never said: the collection is written only when
-/// its text differs, and a note that moved with the clock had it
-/// written again every pass for as long as a clock stayed wrong.
-/// Before a pass has met it, the stamp is said alone.
-fn unlisted(kept: bool, ahead: Option<f64>, met: Option<f64>) -> String {
-    match ahead {
-        Some(at) => {
-            let read = met.map_or_else(String::new, |met| {
-                format!(
-                    ", which read {} when that was first seen",
-                    rfc3339(met.floor())
-                )
-            });
-            format!(
-                "The last sample counted is stamped {}, ahead of the clock{read}: nothing is \
-                 said of now, and a reading from the file's start passes over every line the \
-                 file has held whole since that reading began while the stamp stays ahead.",
-                rfc3339(at.floor())
-            )
-        }
-        None if kept => "The last sample kept doesn't read, so nothing is said of now: the \
-                         next sample read takes its place, and a file read from its start \
-                         is counted again."
-            .to_owned(),
-        None => "No sample has been read yet, so nothing is counted.".to_owned(),
-    }
-}
-
-/// What the notes say where no last sample is kept and hours counted
-/// are, as only other hands leave a history: not that no sample was
-/// read.
-const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so nothing is said \
-                           of now: the next sample read takes its place, and a file read from \
-                           its start is counted again.";
-
-/// What the figures leave out or rest on, a sentence each, of the last
-/// sample counted, or where none speaks of now, why ([`unlisted`]).
-/// Whether `hours` counted are kept is the summing's own answer,
-/// handed in: asked again here, an arm for hours that couldn't be
-/// asked stood that no pass reached, since the summing fails on them
-/// first (round 000435, F4, F10). That answer and the journal's own
-/// (`place.rs`) are one under the watch's table, whose hour is never
-/// null; a table of another shape, left by other hands, may part them
-/// (round 000440, F11). What of the last sample is `unpriced`, and
-/// how many of its disks are `dropped` for a size out of bounds, are
-/// handed in too, the two rent's own key is said by.
-fn notes(
-    history: &History,
-    renting: &Renting,
-    (last, ahead, hours): (Option<&(f64, Sample)>, Option<f64>, bool),
-    (unpriced, dropped): (&BTreeSet<String>, usize),
-    zone: &Zone,
-    now: f64,
-) -> Vec<String> {
-    let mut notes = vec![
-        "Priced by a table of rates and not read from a bill, so every figure is about.".to_owned(),
-        "A machine that started or stopped between two samples counts half that span.".to_owned(),
-    ];
-    let found = std::fs::metadata(&renting.samples);
-    if found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
-        notes.push("The samples file isn't there, so nothing new is counted.".to_owned());
-    }
-    let passed = history
-        .meta(LINES_UNREAD)
-        .and_then(|count| count.parse::<u64>().ok());
-    if let Some(passed) = passed.filter(|passed| *passed > 0) {
-        notes.push(format!(
-            "Lines of the samples as they stand that didn't read, or were stamped ahead of \
-             the clock: {passed}."
-        ));
-    }
-    let Some((seen, _)) = last else {
-        let kept = history.meta(LAST).is_some();
-        let met = ahead.and_then(|at| met_of(history.meta(MET).as_deref(), at));
-        // The hours speak only where no last sample is kept.
-        notes.push(if hours && !kept {
-            HOURS_ALONE.to_owned()
-        } else {
-            unlisted(kept, ahead, met)
-        });
-        return notes;
-    };
-    let seen = *seen;
-    if now - seen > UNSEEN {
-        notes.push(format!(
-            "The machines were last listed at {}, so what they cost an hour now isn't said.",
-            zone.clock(seen, now)
-        ));
-    }
-    let today = zone.day_start(zone.day(now));
-    let seconds: f64 = history
-        .db
-        .query_row(
-            "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
-            [hour_of(today)],
-            |row| row.get(0),
-        )
-        .unwrap_or(0.0);
-    let unseen = ((seen.min(now) - today - seconds) / 60.0).round();
-    if unseen >= 1.0 {
-        notes.push(format!(
-            "Of today up to the last listing, {unseen} minutes lay between no two samples \
-             and count nothing."
-        ));
-    }
-    let named: Vec<String> = unpriced
-        .iter()
-        .take(NAMED)
-        .map(|name| name.chars().take(NAME).collect())
-        .collect();
-    if !named.is_empty() {
-        let more = match unpriced.len() - named.len() {
-            0 => String::new(),
-            more => format!(" and {more} more"),
-        };
-        notes.push(format!(
-            "The table has no rate for {}{more}, which counts as nothing.",
-            named.join(", ")
-        ));
-    }
-    if dropped > 0 {
-        notes.push(format!(
-            "Disks listed at a size below nothing or over a million GB, which count as \
-             nothing: {dropped}."
-        ));
-    }
-    notes
-}
-
 #[cfg(test)]
 #[path = "rent_kept_tests.rs"]
 mod tests;
@@ -786,3 +720,7 @@ mod short_tests;
 #[cfg(test)]
 #[path = "rent_kept_unpriced_tests.rs"]
 mod unpriced_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_uncounted_tests.rs"]
+mod uncounted_tests;

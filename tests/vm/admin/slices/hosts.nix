@@ -9,7 +9,11 @@
 # found uncapped through a call with no check to say so. A VM has no
 # microphone, so a silent source stands in for one, and a PulseAudio
 # recorder copied under a call program's name stands in for the call, as
-# tests/vm/sound/calls.nix does. A second machine, of two cores, names its
+# tests/vm/sound/calls.nix does. It asks what the battery does as well: the
+# machine's battery and charger are the kernel's test_power, which starts
+# it on the charger, and with the charger unplugged the sorter holds
+# agents' work, jobs-work.slice, to one processor till it's back
+# (modules/slices/jobs-sorter/src/battery.rs). A second machine, of two cores, names its
 # second as its efficient one, to ask where agents' work and builds run
 # then (modules/slices/efficient-work.nix). The tests are
 # hosts-vm-test.py, which pytest runs inside the driver.
@@ -46,6 +50,12 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
       self.nixosModules.pipewire
     ];
     virtualisation.cores = processors;
+    boot.kernelModules = [ "test_power" ];
+    # On the charger till the test unplugs it. Its USB supply would count
+    # as a charger too.
+    boot.extraModprobeConfig = ''
+      options test_power ac_online=on usb_online=off
+    '';
     jitsusama.slices.callBrake."agents.slice" = agentsShare;
     users.users.alice = {
       isNormalUser = true;

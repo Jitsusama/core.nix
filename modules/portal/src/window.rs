@@ -76,6 +76,7 @@ use crate::theme::Theme;
 use crate::verbs;
 use crate::wrote::Written;
 
+mod drawn;
 mod finding;
 mod focus;
 mod messages;
@@ -134,8 +135,8 @@ pub enum Told {
     /// What the clipboard here held when he pressed Ctrl+V over a
     /// cell on another machine.
     Pasted(clipboard::Read),
-    /// A caller at the portal's door asked that a cell be shown.
-    Outside(door::Asked),
+    /// What a caller at the portal's door or its socket asked of it.
+    Outside(door::Outside),
 }
 
 /// What a window opens on.
@@ -260,10 +261,10 @@ pub struct Window<Out: Write> {
     /// How that end is said to the shell, where it wasn't a good one
     /// (shell.rs, `cut`).
     cut: Option<i32>,
-    /// How the join shown ended by itself, kept while another buffer
-    /// is asked for in its place, with what the line says of it once
-    /// that one is shown: the window ends so only where none opens.
-    gone: Option<(Ended, Vec<String>)>,
+    /// How the join shown ended by itself, kept while a buffer is
+    /// asked for in its place, with what the line says of it once one
+    /// is shown and those that couldn't be: it ends so where none can.
+    gone: Option<(Ended, Vec<String>, Vec<String>)>,
     /// The buffers whose joins ended so under this window, and the
     /// wait for the session shown to begin again where its join
     /// ended as a session's end does (finding/rejoined.rs).
@@ -657,9 +658,9 @@ impl<Out: Write> Window<Out> {
         self.reads_newer();
         // A join that ended with its session ends the window after
         // all where the buffer asked for in its place didn't open:
-        // the node refused it, its join failed or Escape left it.
+        // the node refused it or its join failed. Escape leaves it.
         let ended = match ended {
-            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, _)| went)),
+            Ok(None) if self.opening.is_none() => Ok(self.gone.take().map(|(went, ..)| went)),
             ended => ended,
         };
         // A newer portal takes this one's place while he is away.
@@ -680,12 +681,7 @@ impl<Out: Write> Window<Out> {
         } else {
             self.shows.gone()
         };
-        // And the journal says each change, so a bell rung for a cell
-        // can be judged by what the shell had been told by then.
-        if changed {
-            let (looks, keys) = (self.shows.looked(), self.focus.has);
-            self.journal.looked(&self.cell, looks, keys);
-        }
+        self.journals_his_look(changed);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {
@@ -717,7 +713,7 @@ impl<Out: Write> Window<Out> {
     /// that `:Sprout` opened for work he started, is kept as it's
     /// shown.
     fn keeps_where_he_is(&mut self) {
-        if self.modes.mode == Mode::Cell {
+        if self.modes.mode == Mode::Cell && !self.rests_on_an_end() {
             self.where_he_was.keep(&self.cell.address);
         } else {
             self.where_he_was.taken();
@@ -863,21 +859,6 @@ impl<Out: Write> Window<Out> {
             Told::Node(Heard::Silent) => self.node_silent(),
         }
         Ok(None)
-    }
-
-    /// Notes the first thing drawn by a cell he didn't name, once its
-    /// screen holds something to read: he can read it from now, so
-    /// what he types is his once half a second has passed with
-    /// nothing typed, as it is after any cell opens. Where he has
-    /// pressed Escape at the empty screen meanwhile the keys are his
-    /// already, and nothing is held.
-    fn first_drawn(&mut self, said: &Said) {
-        if self.unread && matches!(said, Said::Wakeup) && self.joined.shows() {
-            self.unread = false;
-            self.modes.opened_unnamed(Instant::now());
-            // Until now the line said that nothing typed was kept.
-            self.says_its_ask();
-        }
     }
 
     /// Answers what the cell's screen said: what it asks of its terminal

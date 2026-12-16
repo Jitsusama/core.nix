@@ -23,7 +23,9 @@ onLinux {
   # read by the kernel's own word; a program's path breaks no line; and
   # every refusal is not-the-persons, fits a line, reads as a window's
   # does of a session's own ask, and names the process that carries the
-  # name where another asked.
+  # name where another asked; and a refusal of a line to say on a
+  # window's row opens on the line, tells of no show and keeps the same
+  # way on.
   who-asked-tells-his-press-from-a-sessions-command = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in who-asked, its tests included.
   who-asked-passes-clippy = passesClippy "who-asked-passes-clippy" (

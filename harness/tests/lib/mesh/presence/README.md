@@ -24,6 +24,7 @@ move is tested beside that step, pause or move.
 | `signs-as-itself.test.ts` | what it signs with and holds on a far node's word     |
 | `strip.test.ts`         | the strip its session says, held and read strictly      |
 | `kept-home.test.ts`     | a quest that keeps its documents home saying its id alone |
+| `carries-on.test.ts`    | the session it says its own log rolled from             |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

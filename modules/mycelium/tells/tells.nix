@@ -12,9 +12,10 @@
 #
 # That figure alone let fifty machines stand where the work filled ten:
 # it said how little was used and never how many would do, so it was read
-# past. A second unit works out each hour how many the work needed and,
-# where more than that were up, tells the same groups and Joel himself,
-# in a notice (unneeded.sh).
+# past. So how many the work needed is worked out each hour (needed.sh):
+# the hour's line ends with it, and a second unit, where more than that
+# were up, tells the same groups and Joel himself, in a notice
+# (unneeded.sh).
 {
   config,
   lib,
@@ -23,9 +24,14 @@
 }:
 let
   cfg = config.jitsusama.mycelium;
+  # What the work needed, which both scripts read by its name.
+  saysNeeded = import ./needed.nix { inherit pkgs; };
   tellsPaid = pkgs.writeShellApplication {
     name = "mycelium-tells-paid";
-    runtimeInputs = [ pkgs.jq ];
+    runtimeInputs = [
+      pkgs.jq
+      saysNeeded
+    ];
     text = builtins.readFile ./paid.sh;
   };
   tellsUnneeded = pkgs.writeShellApplication {
@@ -33,6 +39,7 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.jq
+      saysNeeded
     ];
     text = builtins.readFile ./unneeded.sh;
   };
@@ -57,7 +64,8 @@ in
         what the realm's machines that cost money carried over it, as
         `mycelium send` names groups: how many there were and how many
         took work, how many of their cores were busy, the busiest minute,
-        and the sessions they held, in one line, as an fyi, which starts
+        the sessions they held and, from the last two hours, how many of
+        them the work needed, in one line, as an fyi, which starts
         nobody's turn. It reads what `mycelium-balance` kept over the
         hour, so a machine in no realm tells nothing. An hour with no
         reading that says it sends nothing and the unit fails, rather than
@@ -72,13 +80,15 @@ in
         readings, how many of those machines the work needed: what its
         busiest minute's busy cores and the sessions held on average
         would fill, and two beside, a machine that said no cores counted
-        as needed. Where more than two past that were up it tells these
-        groups so in a line, and Joel in a notice on this machine, each
-        once a day while it lasts; with spend-watch here, and its rate
-        seen inside the hour, the line says what all that is rented
-        costs, which the notice leaves out. It tells of machines and
-        stops none. Readings that stopped fail the unit; a machine not
-        long up says so and judges nothing.
+        as needed. The hour's line ends with that count beside how many
+        were up, or says that nothing judged it. Where more than two
+        past it were up it tells these groups so in a line of its own,
+        and Joel in a notice on this machine, each once a day while it
+        lasts; with spend-watch here, and its rate seen inside the hour,
+        both lines say what all that is rented costs, which the notice
+        leaves out. It tells of machines and stops none. Readings that
+        stopped fail that unit; a machine not long up says so and judges
+        nothing.
       '';
     };
     tellsPaidAs = lib.mkOption {

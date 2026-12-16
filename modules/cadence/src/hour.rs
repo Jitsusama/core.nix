@@ -328,14 +328,9 @@ fn hour(
     // A value that is no Unicode is still one the hour was told of: its
     // path comes turned, is opened nowhere, and the hour says so.
     let told = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
-    read_apart(
-        &mut measures,
-        &state_home,
-        counts,
-        to,
-        (now, now_ms() / 1000),
-        told,
-    );
+    let at = (now, now_ms() / 1000);
+    let aloud = axes::landings::reach::aloud;
+    read_apart(&mut measures, &state_home, counts, to, at, told, aloud);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -611,7 +606,8 @@ impl Outcomes {
 /// and the counts' date is held to `read_at`, the clock at this read:
 /// an hour slowed past a minute read a sweep written since it began as
 /// dated ahead. `told` is what the hour's environment names, where the
-/// landings find their file of named work.
+/// landings find their file of named work, and `journalctl` runs
+/// journalctl with the arguments given, for when a landing reached him.
 fn read_apart(
     measures: &mut Vec<Measure>,
     state_home: &Path,
@@ -619,6 +615,7 @@ fn read_apart(
     to: Option<&str>,
     (now, read_at): (i64, i64),
     told: impl Fn(&str) -> Option<String>,
+    journalctl: impl Fn(&[&str]) -> crate::axes::landings::reach::Ended,
 ) {
     let sends = to.is_some();
     let mesh = Mesh {
@@ -627,7 +624,18 @@ fn read_apart(
     // None of the landings is a realm's, so they are counted though no
     // realm is named, as the heavy runs are.
     let owner = measures::ORCHESTRATOR;
-    let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told);
+    // Cadence's own folder, where its tick keeps core's mirror, is under
+    // the state folder by the one name wherever the hour runs.
+    let folder = state_home.join("cadence");
+    let known = |landed: &[measures::to_see::Landing]| {
+        measures::to_see::known::read(&folder, state_home, now, landed, &journalctl).said()
+    };
+    // The counts are read before the landings, though said after them:
+    // what the landings ask of the machine can take two minutes where a
+    // journal is held, and counts a sweep wrote in that time would read
+    // as dated ahead of `read_at`.
+    let counts = measures::uncarried::read(open_work, sends, read_at, measures::ORCHESTRATOR);
+    let (landings, file) = measures::to_see::measures(&mesh, now, owner, sends, told, &known);
     measures.extend(landings);
     measures.extend(file);
     if !sends && *open_work == measures::uncarried::Source::Untold {
@@ -637,12 +645,7 @@ fn read_apart(
              machine's settings name no file"
         );
     }
-    measures.extend(measures::uncarried::read(
-        open_work,
-        sends,
-        read_at,
-        measures::ORCHESTRATOR,
-    ));
+    measures.extend(counts);
 }
 
 /// Counts the heavy runs started on this machine into `measures`, from
@@ -1204,6 +1207,7 @@ fn gather(
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
     let health = text(&state_home.join(CODE_HEALTH));
+    let health = measures::written::read(&health, &core_log, state_home, now);
     all.extend(measures::clean(&health));
     all.extend(measures::clean_age(&health, now));
     all.extend(measures::clean_left_out(&health));
@@ -1222,7 +1226,7 @@ fn gather(
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ORCHESTRATOR);
-    all.push(measures::pains(pains.as_deref(), read_at, owner));
+    all.extend(pains_judged(pains.as_deref(), read_at, owner));
     let outcomes = Outcomes::read(state_home);
     // The moment before the read, as the outcomes' is: every send the
     // text holds ended by then, though the hour began minutes ago.
@@ -1348,23 +1352,47 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-fn spend_watch_measures() -> [Measure; 2] {
-    let now = now_ms() / 1000;
-    let collection = spend_watch_file("collection.json");
-    let status = spend_watch_file("status.json");
+/// And whether the list of rented machines it prices rent from is over an hour old, unless a
+/// pass's collection, under a heartbeat of now, says it rents nothing.
+fn spend_watch_measures() -> Vec<Measure> {
+    let (collection, status) = spend_watch_read(spend_watch_file);
+    spend_watch_judged(collection.as_deref(), status.as_deref(), now_ms() / 1000)
+}
+
+/// spend-watch's collection and its status as `file` reads them, the status first. The watch
+/// writes its collection and then its status, so a status read first is never newer than the
+/// collection read after it: a pass that lands between the two reads leaves an older heartbeat
+/// over a newer collection, which at worst goes unjudged for the hour. Read the other way
+/// round, a new heartbeat stood behind a collection it never vouched for (round 000585).
+fn spend_watch_read(
+    mut file: impl FnMut(&str) -> Option<String>,
+) -> (Option<String>, Option<String>) {
+    let status = file("status.json");
+    let collection = file("collection.json");
+    (collection, status)
+}
+
+/// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
+/// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
+/// budgets, and the one of the machines' list, left out only where a pass's collection, under a
+/// heartbeat within the quarter hour of `now`, says it rents nothing.
+fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
+    let owner = measures::ORCHESTRATOR;
+    let mut judged = vec![
+        measures::unbilled::unbilled(collection, status, now, owner),
+        measures::unresolved::unresolved(collection, status, now, owner),
+    ];
+    judged.extend(measures::listed::listed(collection, status, now, owner));
+    judged
+}
+
+/// The measures the hour makes of the pain hearer's `summary` as read at
+/// `read_at`, in seconds, each `owner`'s: the pains nobody has taken up,
+/// and those he had to say again.
+fn pains_judged(summary: Option<&str>, read_at: i64, owner: &str) -> [Measure; 2] {
     [
-        measures::unbilled::unbilled(
-            collection.as_deref(),
-            status.as_deref(),
-            now,
-            measures::ORCHESTRATOR,
-        ),
-        measures::unresolved::unresolved(
-            collection.as_deref(),
-            status.as_deref(),
-            now,
-            measures::ORCHESTRATOR,
-        ),
+        measures::pains(summary, read_at, owner),
+        measures::said_again(summary, read_at, owner),
     ]
 }
 
@@ -1719,6 +1747,154 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // On 15 December the rented machines went unlisted for five hours
+    // and 43 minutes and no measure of the hour's read it.
+    #[test]
+    fn the_hour_judges_the_list_of_rented_machines_beside_the_budgets() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let rent = serde_json::json!({"rate": null, "hours": vec![0.0; 20], "seen": ""});
+        let collection = serde_json::json!({"findings": [], "rent": rent}).to_string();
+        let judged = spend_watch_judged(Some(&collection), Some(&status), now);
+        let read: Vec<_> = judged
+            .iter()
+            .map(|m| (m.key.as_str(), m.now, m.target, m.owner.as_str()))
+            .collect();
+        let owner = measures::ORCHESTRATOR;
+        assert_eq!(
+            read,
+            [
+                (measures::unbilled::KEY, 0.0, Some(0.0), owner),
+                (measures::unresolved::KEY, 0.0, Some(0.0), owner),
+                (measures::listed::KEY, 1.0, Some(0.0), owner),
+            ],
+            "the hour didn't judge the budgets and the machines' list from one read, each \
+             held to none and the orchestrator's"
+        );
+    }
+
+    // A machine whose spend-watch rents nothing has no list to go stale:
+    // a line unjudged there each hour would leave the hour's fall
+    // measure unjudged for the week after it first showed.
+    #[test]
+    fn the_hour_makes_no_measure_of_a_list_where_nothing_is_rented() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let judged = spend_watch_judged(Some(r#"{"findings": []}"#), Some(&status), now);
+        assert_eq!(
+            judged.iter().map(|m| m.key.as_str()).collect::<Vec<_>>(),
+            [measures::unbilled::KEY, measures::unresolved::KEY],
+            "a collection with no rent made a measure of the machines' list"
+        );
+    }
+
+    // An hour that can't read the collection can't say nothing is
+    // rented, and neither can one whose watch stopped over a collection
+    // that held no rent: the list's measure is made beside the budgets',
+    // each unjudged (round 000541, F6, F15; round 000572).
+    #[test]
+    fn the_hour_leaves_the_list_unjudged_where_nothing_says_now_that_nothing_is_rented() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let stopped = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 16 * 60);
+        let rentless = r#"{"findings": []}"#;
+        for (collection, status) in [
+            (None, Some(status.as_str())),
+            (Some(rentless), Some(stopped.as_str())),
+            (Some(rentless), None),
+        ] {
+            let unread = spend_watch_judged(collection, status, now);
+            assert_eq!(
+                unread
+                    .iter()
+                    .map(|m| (m.key.as_str(), m.target))
+                    .collect::<Vec<_>>(),
+                [
+                    (measures::unbilled::KEY, None),
+                    (measures::unresolved::KEY, None),
+                    (measures::listed::KEY, None),
+                ],
+                "an hour reading {collection:?} under {status:?} made no measure of the \
+                 machines' list, or judged one"
+            );
+        }
+    }
+
+    // A pass of spend-watch's can land between the hour's two reads. The
+    // watch writes its collection and then its status, so the hour reads
+    // the status first. Here the last run's collection, which held no
+    // rent, stood under a heartbeat gone stale, and a pass that prices
+    // rent wrote both files after the hour's first read. Read the other
+    // way round, the old collection under the new heartbeat said nothing
+    // is rented and the list's measure was unmade (round 000585, F13).
+    #[test]
+    fn the_hour_reads_the_status_before_the_collection_a_pass_writes_first() {
+        let now = 1_795_089_600;
+        let beat = |ago: i64| format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - ago);
+        let rent = serde_json::json!({"rate": null, "hours": vec![0.0; 20], "seen": ""});
+        let priced = serde_json::json!({"findings": [], "rent": rent}).to_string();
+        let mut reads = 0;
+        // The first read is of a file as it stood, the second of one as
+        // the pass left it.
+        let (collection, status) = spend_watch_read(|name| {
+            reads += 1;
+            Some(match (name, reads > 1) {
+                ("status.json", false) => beat(16 * 60),
+                ("status.json", true) => beat(30),
+                (_, false) => r#"{"findings": []}"#.to_owned(),
+                (_, true) => priced.clone(),
+            })
+        });
+        let judged = spend_watch_judged(collection.as_deref(), status.as_deref(), now);
+        assert_eq!(
+            judged
+                .iter()
+                .map(|m| (m.key.as_str(), m.target))
+                .collect::<Vec<_>>(),
+            [
+                (measures::unbilled::KEY, None),
+                (measures::unresolved::KEY, None),
+                (measures::listed::KEY, None),
+            ],
+            "a pass that landed between the hour's two reads put its heartbeat behind the \
+             collection of the run before it, which said nothing is rented"
+        );
+    }
+
+    // Nothing counted how often he had to say a thing again: a pain
+    // alike to one told closed only raised the hearer's hits.
+    #[test]
+    fn the_hour_judges_the_pains_said_again_beside_those_open() {
+        let now = 1_795_089_600;
+        let summary = serde_json::json!({
+            "at": (now - 60) * 1000, "open": 3, "again": 2, "again_week": 2
+        })
+        .to_string();
+        let read = |judged: [Measure; 2]| judged.map(|m| (m.key, m.now, m.target, m.owner));
+        let keeper = "KEEPER".to_owned();
+        let again = "pains-said-again".to_owned();
+        assert_eq!(
+            read(pains_judged(Some(&summary), now, &keeper)),
+            [
+                (
+                    measures::PAINS_OPEN.to_owned(),
+                    3.0,
+                    Some(0.0),
+                    keeper.clone()
+                ),
+                (again.clone(), 2.0, Some(0.0), keeper.clone()),
+            ],
+            "the hour didn't judge the pains he said again beside those open, each from \
+             the one summary and the keeper's"
+        );
+        assert_eq!(
+            read(pains_judged(None, now, &keeper)).map(|(key, _, target, _)| (key, target)),
+            [(measures::PAINS_OPEN.to_owned(), None), (again, None),],
+            "an hour that couldn't read the hearer's summary made no measure of the pains \
+             said again, or judged one"
+        );
+    }
 
     #[test]
     fn a_core_merge_to_the_harness_lands_once() {
@@ -2834,6 +3010,7 @@ mod tests {
                 None,
                 (began, read_at),
                 |_| None,
+                no_journal,
             );
             measures
                 .iter()
@@ -2845,6 +3022,133 @@ mod tests {
             [Some(false), Some(true)],
             "a sweep written while the hour ran read as dated ahead, or the path named \
              made no line saying whether its counts were read"
+        );
+    }
+
+    /// A journalctl for an hour with no look opened, which asks none.
+    pub(crate) fn no_journal(_: &[&str]) -> crate::axes::landings::reach::Ended {
+        panic!("a journal was asked of with no look opened")
+    }
+
+    /// The hour hands the landings' read its own runner of journalctl,
+    /// and reads the open-work counts before it: with a look he opened
+    /// after an update built the newest quiet landing, that landing is
+    /// seen and no run is left, and a sweep written while the journals
+    /// were read, which can take minutes, isn't read as dated ahead.
+    #[test]
+    fn the_hour_asks_the_journals_of_a_landing_seen_after_it_reads_the_counts() {
+        use crate::axes::landings::mirror::tests::git;
+        use measures::to_see::{self, known::tests::mirror, tests::mesh, tests::put};
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let core = mirror(&scratch.path().join("cadence"));
+        let newest = git(&core, &["rev-parse", "main"]);
+        let root = scratch.path().join("pi/agentic-harness.pi");
+        let at = crate::now_ms();
+        let now = at / 1000;
+        for (ago, change) in [(120_000, "core.nix#1"), (60_000, "core.nix#2")] {
+            let landed = mesh("WRITER1", change, Some("none"), false);
+            put(&root, "", at - ago, "WRITER1", &landed);
+        }
+        let stamp = |at: i64| jiff::Timestamp::from_second(at).expect("a time");
+        fs::create_dir_all(root.join("looks")).expect("a folder of looks");
+        let look = format!(
+            r#"{{"id":"a","address":"WRITER1","state":"opened","openedAt":"{}"}}"#,
+            stamp(now)
+        );
+        fs::write(root.join("looks/a.json"), look).expect("a look");
+        let counts = scratch.path().join("open-work-counts.json");
+        let sweep = |at: i64| {
+            let said = format!(
+                r#"{{"at": "{}", "open_work_no_live_owner": {{"count": 3}}}}"#,
+                stamp(at)
+            );
+            fs::write(&counts, said).expect("the counts");
+        };
+        sweep(now - 60);
+        let asked = std::cell::Cell::new(0);
+        let journalctl = |args: &[&str]| {
+            asked.set(asked.get() + 1);
+            // A sweep an hour on, as one written while the journals read.
+            sweep(now + 3600);
+            if args.contains(&"update-to-main.service") {
+                let said = format!(r#"{{"step":"done","followed":{{"core":"{newest}"}}}}"#);
+                Ok((Some(0), format!("{}.0 host update[1]: {said}\n", now - 1)))
+            } else {
+                Ok((Some(1), "-- No entries --\n".to_owned()))
+            }
+        };
+        let kept = measures::uncarried::Source::File(counts.display().to_string());
+        let mut measures = Vec::new();
+        read_apart(
+            &mut measures,
+            scratch.path(),
+            &kept,
+            None,
+            (now, now),
+            |_| None,
+            journalctl,
+        );
+        let found = |key: &str| measures.iter().find(|m| m.key == key);
+        assert_eq!(asked.get(), 2, "the hour didn't ask each journal once");
+        assert_eq!(
+            found(to_see::KEY).map(|m| m.now),
+            Some(0.0),
+            "a landing on his machine, with a look opened after, still counted: the \
+             hour's journals didn't reach the landings' read"
+        );
+        assert_eq!(
+            found(measures::uncarried::UNREAD).map(|m| m.past().is_some()),
+            Some(false),
+            "the counts were read after the journals, so a sweep written while they \
+             were read was dated ahead"
+        );
+    }
+
+    /// The hour hands the landings' count what its own machine knows of
+    /// them, from core's mirror in cadence's folder under the state
+    /// folder: two quiet landings whose merges moved one file are one
+    /// piece there, and two with no mirror to read.
+    #[test]
+    fn the_hour_tells_the_landings_pieces_by_cores_mirror_in_cadences_folder() {
+        use measures::to_see::{self, known::tests::mirror, tests::mesh, tests::put};
+        let in_a_row = |mirrored: bool| {
+            let scratch = tempfile::tempdir().expect("a scratch folder");
+            if mirrored {
+                mirror(&scratch.path().join("cadence"));
+            }
+            let root = scratch.path().join("pi/agentic-harness.pi");
+            let at = crate::now_ms();
+            for (ago, change) in [(120_000, "core.nix#1"), (60_000, "core.nix#2")] {
+                put(
+                    &root,
+                    "",
+                    at - ago,
+                    "WRITER1",
+                    &mesh("WRITER1", change, Some("none"), false),
+                );
+            }
+            let untold = measures::uncarried::Source::Untold;
+            let mut measures = Vec::new();
+            let now = at / 1000;
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                &untold,
+                None,
+                (now, now),
+                |_| None,
+                no_journal,
+            );
+            measures
+                .iter()
+                .find(|m| m.key == to_see::KEY)
+                .map(|m| m.now)
+        };
+        assert_eq!(
+            [in_a_row(true), in_a_row(false)],
+            [Some(1.0), Some(2.0)],
+            "the hour didn't read core's merges for the landings' pieces from its own \
+             folder, or told a piece with no mirror to read"
         );
     }
 
@@ -2860,7 +3164,16 @@ mod tests {
         let made = |sends: bool| {
             let mut measures = Vec::new();
             let to = sends.then_some("O");
-            read_apart(&mut measures, scratch.path(), &untold, to, (1, 1), |_| None);
+            let none = |_: &str| None;
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                &untold,
+                to,
+                (1, 1),
+                none,
+                no_journal,
+            );
             let unread = |m: &&Measure| m.key == measures::uncarried::UNREAD;
             measures.iter().find(unread).map(|m| m.target)
         };

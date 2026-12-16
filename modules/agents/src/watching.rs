@@ -5,18 +5,27 @@
 //! the watches as they begin.
 //!
 //! A watch beginning is heard on its connection's thread before it is
-//! answered. What it names is noted as arriving, the daemon's loop is
-//! woken to make it, and the connection waits a moment for the making,
-//! so the first answer holds the rows rather than an empty place that
-//! fills a moment later. A name arriving is made whether or not a watch
-//! holds it yet; it stops arriving once its watch is held, and after a
-//! few seconds if the connection hung up before it was.
+//! answered. What it names is noted as arriving and the daemon's loop
+//! is woken, and each place it names is made there and then, on that
+//! thread, from the loop's inputs read beside it, so the first answer
+//! holds the rows and waits on no turn of the loop's: a turn makes
+//! every place watched, and the old rows first where they are owed,
+//! where the first answer makes one place (`Beside`). What that thread
+//! can't make, a record watched by its key, or anything while the loop
+//! weighs what it heard for longer than a watch waits, is left to the
+//! loop, and the connection waits a moment for its making. A name
+//! arriving is made whether or not a watch holds it yet; it stops
+//! arriving once its watch is held, and after a few seconds if the
+//! connection hung up before it was.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{
+    Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, RwLockReadGuard,
+    RwLockWriteGuard, TryLockError, Weak,
+};
 use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{Shared, Wanted};
@@ -24,6 +33,7 @@ use serde_json::json;
 
 use crate::arrangement::Still;
 use crate::asks::Asks;
+use crate::desk::Desk;
 use crate::floor::Floor;
 use crate::inputs::Inputs;
 use crate::measured::Paced;
@@ -34,9 +44,10 @@ use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
 use crate::{cells_search, clock, named, portals};
 
-/// How long a watch beginning waits for what it names to be made. The
-/// loop makes a place in a few milliseconds; past this the watch is
-/// answered with what is held and told the rest as it's made.
+/// How long a watch beginning waits for what it names to be made,
+/// whoever makes it. A place is made in a few milliseconds; past this
+/// the watch is answered with what is held and told the rest as it's
+/// made.
 const WAITS: Duration = Duration::from_millis(250);
 
 /// How long a name stays arriving with no watch holding it, which is
@@ -69,7 +80,14 @@ pub struct Watching {
     /// Whether a watch began or ended, or something else moved that only
     /// the places read, since the loop last looked.
     moved: AtomicBool,
+    /// What makes the places a watch beginning names on that watch's
+    /// thread, once the loop holds its inputs shared.
+    first: OnceLock<First>,
 }
+
+/// Makes what it can of the names it is handed, waiting no longer than
+/// it is told to read the inputs, and answers the names left unmade.
+type First = Box<dyn Fn(&[String], Duration) -> Vec<String> + Send + Sync>;
 
 impl Default for Watching {
     fn default() -> Self {
@@ -95,6 +113,17 @@ impl Watching {
             held: Mutex::default(),
             made: Condvar::new(),
             moved: AtomicBool::new(false),
+            first: OnceLock::new(),
+        }
+    }
+
+    /// Makes what can be made of `names` on the thread that asks, in
+    /// `waits` at the most, and answers the names left to the loop:
+    /// every one, until the loop holds its inputs shared.
+    fn first(&self, names: &[String], waits: Duration) -> Vec<String> {
+        match self.first.get() {
+            Some(first) => first(names, waits),
+            None => names.to_vec(),
         }
     }
 
@@ -252,11 +281,88 @@ impl Watching {
 /// keep.
 pub struct Places {
     watching: Arc<Watching>,
-    ready: Ready,
+    /// Each place as last told, kept by the loop and by the thread of a
+    /// watch beginning alike, each telling the watches what it kept
+    /// before it lets this go, so neither tells over the other.
+    ready: Arc<Mutex<Ready>>,
     asks: Arc<Asks>,
     typed: Typed,
     /// What of the machines' measures the places were last made from.
     measures: Paced,
+    /// The watches, for a watch's thread to tell: held weakly, since
+    /// they hold what hears a watch begin, which holds this.
+    told: Weak<Shared>,
+}
+
+/// What a place is made from on the thread of the watch that names it,
+/// beside the loop.
+struct Beside {
+    inputs: Arc<RwLock<Inputs>>,
+    ready: Arc<Mutex<Ready>>,
+    asks: Arc<Asks>,
+    told: Weak<Shared>,
+}
+
+/// Each place as last told, held to be kept anew.
+fn kept(ready: &Mutex<Ready>) -> MutexGuard<'_, Ready> {
+    ready.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Reads the realm `name` of `inputs` as they stand, at `desk`.
+fn in_realm<T>(inputs: &Inputs, desk: &Desk, name: &str, read: impl FnOnce(&Realm) -> T) -> T {
+    let now = clock::now_ms();
+    let ms = i64::try_from(now).unwrap_or(i64::MAX);
+    inputs.knowing(now, |known| {
+        read(&Realm::of(inputs, known, ms).at(desk).named(name))
+    })
+}
+
+impl Beside {
+    /// Makes each place of `names` that nothing holds yet and tells the
+    /// watches its records, so the watch asking is answered with them:
+    /// one realm and the places named, where a turn of the loop's makes
+    /// every place watched. Answers the names left to the loop: each
+    /// key, every name where the loop held the inputs to be written
+    /// through `waits`, and each place not reached before `waits` ran
+    /// out.
+    fn made(&self, names: &[String], waits: Duration) -> Vec<String> {
+        let (keys, places): (Vec<&String>, Vec<&String>) =
+            names.iter().partition(|name| name.contains(':'));
+        if places.is_empty() {
+            return names.to_vec();
+        }
+        let (Some(inputs), Some(told)) = (read_within(&self.inputs, waits), self.told.upgrade())
+        else {
+            return names.to_vec();
+        };
+        let until = Instant::now() + waits;
+        let makers = kept(&self.ready).makers();
+        let mut left: Vec<String> = keys.into_iter().cloned().collect();
+        in_realm(&inputs, &self.asks.desk(), self.asks.realm(), |realm| {
+            for name in places {
+                // Past its moment the rest is the loop's, so a watch of
+                // many places holds the inputs read no longer than a
+                // watch waits, and the loop's weighing waits no more.
+                if Instant::now() >= until {
+                    left.push(name.clone());
+                    continue;
+                }
+                // Claimed either way, so a turn of the loop's that
+                // began before this watch doesn't let the place go.
+                if kept(&self.ready).claimed(name) {
+                    continue;
+                }
+                let made = makers.made(realm, name);
+                // Told before the keeping is let go, so the loop finds
+                // the place held only once its watch can read it.
+                let mut ready = kept(&self.ready);
+                if let Some(moved) = ready.first(name, made) {
+                    told.mend(moved.changed, &moved.gone, json!({}));
+                }
+            }
+        });
+        left
+    }
 }
 
 /// When Joel last wrote in each session that says so, by its address:
@@ -272,25 +378,100 @@ fn spoken(inputs: &Inputs) -> Vec<(String, i64)> {
         .collect()
 }
 
-impl Places {
-    /// Answers each of `searched` from `realm`, to whoever waits on it.
-    fn finds(&self, realm: &Realm, searched: Vec<(u64, serde_json::Value)>) {
-        for (number, said) in searched {
-            let answer = if said["ask"] == named::ASK {
-                named::answer(realm, &said)
-            } else {
-                cells_search::answer(realm, &said)
-            };
-            self.asks.found(number, answer);
+/// What a search or a name asked is answered from `inputs` as they stand,
+/// at `desk` in the realm `name`: a realm made for the one ask, on the
+/// thread that asked it.
+fn found(inputs: &Inputs, said: &serde_json::Value, desk: &Desk, name: &str) -> serde_json::Value {
+    in_realm(inputs, desk, name, |realm| {
+        if said["ask"] == named::ASK {
+            named::answer(realm, said)
+        } else {
+            cells_search::answer(realm, said)
         }
+    })
+}
+
+/// Reads `held`, the loop's inputs, as a search does and as the loop
+/// does to make: beside each other, and behind the loop only while it
+/// weighs what it heard.
+pub fn read(held: &RwLock<Inputs>) -> RwLockReadGuard<'_, Inputs> {
+    held.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How often a search kept from the inputs looks again.
+const LOOKS_EVERY: Duration = Duration::from_millis(1);
+
+/// Reads `held` as [`read`] does, waiting `waits` at the most while
+/// the loop holds them to be written; none where it still does then.
+/// The weighing takes in what was heard, which reads and writes the
+/// daemon's own files and may ask git what a switch carried, so nothing
+/// bounds it but this.
+fn read_within(held: &RwLock<Inputs>, waits: Duration) -> Option<RwLockReadGuard<'_, Inputs>> {
+    let until = Instant::now() + waits;
+    loop {
+        match held.try_read() {
+            Ok(inputs) => return Some(inputs),
+            Err(TryLockError::Poisoned(left)) => return Some(left.into_inner()),
+            Err(TryLockError::WouldBlock) if Instant::now() >= until => return None,
+            Err(TryLockError::WouldBlock) => std::thread::sleep(LOOKS_EVERY),
+        }
+    }
+}
+
+/// Holds `held` to be written, as only the loop's weighing does, once
+/// each search reading them is answered.
+fn written(held: &RwLock<Inputs>) -> RwLockWriteGuard<'_, Inputs> {
+    held.write().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Places {
+    /// Takes `inputs` to be held as the loop holds them, shared, and has
+    /// every search and every name asked of the places answered from
+    /// them on the thread that asks: read
+    /// beside the loop as it makes, since a search answered by the loop
+    /// waited out whatever making it arrived in, 6 to 8 ms of the rows at
+    /// home's 161 cells and 465 ms at five thousand, where the search
+    /// itself takes 3 and 42 (measured 2026-12-15). It waits only while
+    /// the loop weighs what it heard, which makes none of the rows, and
+    /// no longer than it is handed (asks.rs's `SEARCH_WAITS`): past
+    /// that it finds nothing and says so.
+    pub fn holding(&self, inputs: Inputs) -> Arc<RwLock<Inputs>> {
+        let held = Arc::new(RwLock::new(inputs));
+        let read_by = Arc::clone(&held);
+        self.asks.finds_by(move |said, desk, name, waits| {
+            let inputs = read_within(&read_by, waits)?;
+            Some(found(&inputs, said, desk, name))
+        });
+        let beside = Beside {
+            inputs: Arc::clone(&held),
+            ready: Arc::clone(&self.ready),
+            asks: Arc::clone(&self.asks),
+            told: Weak::clone(&self.told),
+        };
+        let first: First = Box::new(move |names, waits| beside.made(names, waits));
+        let _ = self.watching.first.set(first);
+        held
+    }
+
+    /// Weighs what was `said` (`weighed`) with `held` taken to be
+    /// written, the one time the loop does, and hands them back read
+    /// for the rest of its turn beside whether the rows are made now.
+    pub fn weighed_in<'a>(
+        &self,
+        held: &'a RwLock<Inputs>,
+        said: Vec<Heard>,
+        heard: (&mut Still, &mut Floor),
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> (Option<bool>, RwLockReadGuard<'a, Inputs>) {
+        let made = self.weighed(&mut written(held), said, heard, paths, at);
+        (made, read(held))
     }
 
     /// Takes what was `said` in to `inputs` as the loop weighs it
-    /// (sources.rs's `weighed`) and answers every search asked, before
-    /// saying whether the rows are made now. The loop's one weighing,
-    /// here so that a search is answered from what was just heard and
-    /// nothing the loop then makes can be put ahead of it.
-    pub fn weighed(
+    /// (sources.rs's `weighed`), saying whether the rows are made now.
+    /// The loop's one weighing, and the one time it writes the inputs.
+    fn weighed(
         &self,
         inputs: &mut Inputs,
         said: Vec<Heard>,
@@ -304,36 +485,12 @@ impl Places {
         if self.asks.starred() {
             inputs.stamp(at.1);
         }
-        self.answer(inputs);
         made
-    }
-
-    /// Answers the searches asked of the places from `inputs` as they
-    /// stand, from a realm made for them: the loop's, ahead of all else
-    /// it makes at a turn. A letter typed waits a few milliseconds on
-    /// the launcher's side, and answered after the rows were made it
-    /// waited a whole making of them, 440 ms at five thousand cells
-    /// where the realm and the search take 30 (measured 2026-12-14).
-    /// With none asked it makes nothing.
-    fn answer(&self, inputs: &Inputs) {
-        let searched = self.asks.searched();
-        if searched.is_empty() {
-            return;
-        }
-        let now = clock::now_ms();
-        let desk = self.asks.desk();
-        inputs.knowing(now, |known| {
-            let realm = Realm::of(inputs, known, i64::try_from(now).unwrap_or(i64::MAX))
-                .at(&desk)
-                .named(self.asks.realm());
-            self.finds(&realm, searched);
-        });
     }
 
     /// Makes what is watched of the places from `inputs` and tells
     /// `shared`'s watches what moved, letting go what nothing watches
-    /// now. The loop's, at each making of the rows. A search asked since
-    /// the turn began is answered here too, from the same realm, and a portal
+    /// now. The loop's, at each making of the rows. A portal
     /// turned to a cell is kept as his being with it, as is each cell
     /// he wrote in: by the harness's record of his lines here, and by
     /// what a presence says of when he last spoke.
@@ -357,19 +514,27 @@ impl Places {
         let mut wrote = self.typed.said(ms);
         wrote.extend(spoken(inputs));
         self.asks.wrote(&wrote, ms);
-        let searched = self.asks.searched();
         let holds = |kind: &str, place: &str| shared.watches(kind, place);
         let keys = shared.keys_watched();
         let watched = self.watching.watched_by(holds, &keys, Instant::now());
-        if !(watched.is_empty() && self.ready.is_empty() && searched.is_empty()) {
+        let makers = kept(&self.ready).makers();
+        if !(watched.is_empty() && kept(&self.ready).is_empty()) {
             let desk = self.asks.desk();
-            let moved = inputs.knowing(now, |known| {
+            // Made with nothing kept held, so a watch beginning keeps
+            // what its own thread made without waiting this out.
+            let (places, keyed) = inputs.knowing(now, |known| {
                 let realm = Realm::of(inputs, known, ms)
                     .at(&desk)
                     .named(self.asks.realm());
-                self.finds(&realm, searched);
-                self.ready.take(&realm, &watched)
+                let places = watched.places.iter();
+                let places = places.map(|name| (name.clone(), makers.made(&realm, name)));
+                let places: Vec<_> = places.collect();
+                (places, makers.records(&realm, &watched.keys))
             });
+            // Told before the keeping is let go, as a watch's thread
+            // tells, so what is told last is what was kept last.
+            let mut ready = kept(&self.ready);
+            let moved = ready.taken(&watched, places, keyed);
             if !moved.is_empty() {
                 shared.mend(moved.changed, &moved.gone, json!({}));
             }
@@ -417,7 +582,7 @@ impl Places {
 /// by word that no file landed, which is nobody's doing and lifts
 /// nothing. `asks` is what the places' own asks keep (asks.rs), and the
 /// record of the lines he typed is read from beside `steer` (typed.rs).
-pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
+pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
     let watching = Arc::new(Watching::default());
     let stirred = to.clone();
     let his = move || {
@@ -429,17 +594,19 @@ pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path)
     heard_by(shared, &watching, WAITS, his, stir);
     Places {
         watching,
-        ready: Ready::default(),
+        ready: Arc::default(),
         asks,
         typed: Typed::beside(steer),
         measures: Paced::default(),
+        told: Arc::downgrade(shared),
     }
 }
 
 /// Has `shared` say each watch beginning or ending to `watching`: one
-/// beginning on what these make wakes the loop by `his` and waits
-/// `waits` at the most for it to be made, and any beginning or ending
-/// wakes it by `stir`.
+/// beginning on what these make wakes the loop by `his`, makes what it
+/// can on its own thread and waits for the rest to be made, `waits` at
+/// the most in all, and any beginning or ending wakes the loop by
+/// `stir`.
 fn heard_by(
     shared: &Shared,
     watching: &Arc<Watching>,
@@ -451,8 +618,12 @@ fn heard_by(
     shared.fresh(Box::new(move |wanted| {
         let names = this.asked(wanted, Instant::now());
         if !names.is_empty() {
+            let until = Instant::now() + waits;
             his();
-            this.wait(&names, waits);
+            let left = this.first(&names, waits);
+            if !left.is_empty() {
+                this.wait(&left, until.saturating_duration_since(Instant::now()));
+            }
         }
     }));
     let this = Arc::clone(watching);
@@ -468,3 +639,7 @@ fn heard_by(
 #[cfg(test)]
 #[path = "watching_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "watching_first_tests.rs"]
+mod first_tests;

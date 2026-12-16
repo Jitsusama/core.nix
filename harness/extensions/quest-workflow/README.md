@@ -884,6 +884,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   quest's directory tree.
+- The first quest a session makes on a machine with a worker
+  socket, with no quest loaded, says in its front matter's
+  `split-from` the cell its node counted the session's start
+  toward (`sessions/split-at-birth.ts`), as a quest made from a
+  sprout's seed says the cell the seed names. A lane a cell
+  sprouts there is handed no seed and makes its quest by calling
+  create. It says none where the node names no cell or doesn't
+  answer within three seconds, and in a conversation a host runs.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
@@ -1066,9 +1074,10 @@ can't be read, is handed no token, and a host told no command
 resolves no key and says which setting names one. A host told a
 command as it starts keeps it, so a changed one waits for the host's
 restart; a host told none reads the config again at each request
-until a command it names prints a key, so a first one needs no
-restart. A changed host is heard at the fence's next ask of mint,
-within a quarter hour.
+until a command it names prints a key, and again once that command
+fails or the gateway refuses that key, so a first one needs no
+restart. A changed host
+is heard at the fence's next ask of mint, within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 

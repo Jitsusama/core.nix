@@ -40,7 +40,9 @@ onLinux {
   # daemon interface at a socket of its own with one record of how it
   # stands, and shows a cell asked for there by a process that runs for
   # no pi session, refusing one a session's command asks and staying
-  # where it was; and a name no cell or several
+  # where it was, and hands its window a line to say asked for there the
+  # same way, refusing words that are no one line; and a name no cell or
+  # several
   # answer to, a node that isn't answering and a line with no terminal
   # are each refused in the terminal kit's three parts.
   portal-opens-a-held-cell = pkgs.callPackage ./package.nix { };

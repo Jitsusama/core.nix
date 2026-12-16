@@ -17,24 +17,50 @@
  * it needs on that line, on the lines under it or in the paragraph
  * after it. A mark that says "nothing" asks nothing, with or without
  * its reason after it, as does one that says "nothing yet" or "nothing
- * more" so, and a quoted one is somebody else's. Unmarked,
- * it asks
- * when it ends on a question: its last line, or the line its closing
- * list of choices stands under ("Which do you want?", then the two).
- * A question with anything else after it is taken as answered or
- * rhetorical ("Is it live? Yes."), and so are a quoted line, a line
- * that only ends by quoting a question, and a heading over a list.
- * That misses "Do you want A or B? I'd pick A.", choices that each
- * run past a line, and a reply that asks in plain statements: no
- * phrase is matched and
- * no model is asked, since either would guess, and a list of what
- * needs someone that cries wolf is read by nobody. Such a reply is
- * reached by the mark, and by what its session knows without reading
- * it (`answered.ts`). A `Done:` or `Waiting:` line still says nothing
- * is left for the person, whatever came before it.
+ * more" so, and a quoted one is somebody else's.
+ *
+ * What makes the ask whole is said under the mark, on lines that each
+ * open with a label: "Led to it:", "Options:", "I'd choose:" and
+ * "Holds up:". They are lifted from the reply as its parts
+ * (lib/internal/session/want-parts.ts) and are no part of its line.
+ * A session is taught to put them directly under the mark, and they
+ * are read more widely than that, since a mark that can't be found
+ * lists its ask nowhere: a paragraph that opens with a label, right
+ * after the mark's or after another such, is under the mark still,
+ * and a line with no label under one that has it goes on from it, as
+ * the options do when they are listed. A labelled line anywhere else
+ * is prose.
+ *
+ * Unmarked, it asks nothing. Until 15 December 2026 a reply that
+ * ended on a question asked too, by its last line or the line its
+ * closing list of choices stood under, and each rang for its person
+ * whether or not anything was stuck until they answered: a session
+ * closes on "Shall I go on?" by habit, with work it can reverse still
+ * in reach. Joel, 8 December, to a session holding a merge for his
+ * word: "fuck, stop blocking on me". So a closing question is read
+ * where it is said, in the reply, when he comes to the session, and
+ * lists nothing; a question some work of the session's can't go on
+ * without goes on the mark, which it is taught to say whole. No
+ * phrase is matched and no model is asked for a reply that asks in
+ * plain statements either, since both would guess, and a list of
+ * what needs someone that cries wolf is read by nobody. Such a reply
+ * is reached by the mark, and by what its session knows without
+ * reading it (`answered.ts`). A
+ * `Done:` or `Waiting:` line still says nothing is left for the
+ * person, whatever came before it.
+ *
+ * What a closing question is stays read here for one thing: to know
+ * a question kept on disk from before that day for one a closing
+ * question alone raised, which a start then drops (kept-wants.ts).
+ * Its last line, or the line its closing list of choices stands
+ * under ("Which do you want?", then the two); a question with
+ * anything else after it was taken as answered or rhetorical ("Is it
+ * live? Yes."), and so were a quoted line, a line that only ends by
+ * quoting a question, and a heading over a list.
  */
 
 import { endingOf, lastLineOf } from "../../lib/internal/session/ending.ts";
+import type { WantParts } from "../../lib/internal/session/want-parts.ts";
 
 /** Markdown a model dresses a line's start in: a bullet, a number, a heading, emphasis. */
 const DRESSING = /^(?:(?:[-*+]|#{1,6}|\d+[.)])\s+)*[*_]*/;
@@ -42,23 +68,58 @@ const DRESSING = /^(?:(?:[-*+]|#{1,6}|\d+[.)])\s+)*[*_]*/;
 /** The mark a line opens with when its reply needs its person. */
 const NEEDS_YOU = /^needs you[*_]*:[*_]*\s*/i;
 
+/**
+ * The label a line under the mark opens with when it says a part of
+ * the ask, in either case, through the emphasis a model dresses it
+ * in, and with the apostrophe typed either way.
+ */
+const LABEL = /^(led to it|options|i['\u2019]d choose|holds up)[*_]*:[*_]*\s*/i;
+
+/** The part each label says. */
+const PART_OF: Readonly<Record<string, keyof WantParts>> = {
+	"led to it": "ledTo",
+	options: "options",
+	"i'd choose": "recommended",
+	"holds up": "holdsUp",
+};
+
 /** A fenced block of code, whose question marks ask nothing. */
 const FENCED = /^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm;
 
 /** What a mark says when its reply needs nothing: no ask at all. */
 const NOTHING =
-	/^(?:nothing|none|n\/a|no)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now))*[.!]?$/i;
+	/^(?:nothing|none|n\/a|no)(?:\s+(?:yet|more|else|new|now|further|here|at all|for now|right now))*[.!]?$/i;
 
 /** A flat nothing: the word, with at most how flat it is. */
 const FLAT =
 	/^(?:nothing|none)(?:\s+(?:at all|now|right now|here|needed|from you))*/i;
 
 /**
- * A nothing for now: the word, with how far it reaches. It asks
- * nothing in this reply and leaves an earlier ask standing.
+ * A nothing for now: the word, with how far it reaches or whose it
+ * is. It asks nothing in this reply and leaves an earlier ask
+ * standing. "Nothing new" is one: of sixty asks read from the week
+ * to 15 December 2026, six opened so and went on to list what
+ * already stood.
  */
 const FOR_NOW =
-	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you))*/i;
+	/^(?:nothing|none)(?:\s+(?:yet|more|else|new|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
+
+/**
+ * A nothing that says whose it is: its session's own. On 15 December
+ * 2026 "nothing from me; the model choice is on your list from its
+ * own session." was listed as a question, and rang. It is a nothing
+ * for now and never a flat one, since what follows it may be what is
+ * wanted of the person all the same.
+ */
+const ITS_OWN = /\sfrom (?:me|this session)(?:\s|$)/i;
+
+/**
+ * What makes the reason after a nothing of its own an ask after all:
+ * it opens, or a sentence of it does, by bidding the person ("nothing
+ * from me, say go and I'll start").
+ */
+const BIDS =
+	/(?:^|[.;:!?]\s+)(?:say|tell|pick|choose|confirm|approve|decide|answer|reply|let me know)\b/i;
 
 /**
  * What sets a nothing's reason off from it, or ends the line: a mark,
@@ -155,6 +216,59 @@ function undressed(line: string): string {
 		.trim();
 }
 
+/** Whether a line, dressed or not, opens with a part's label. */
+function labelled(line: string): boolean {
+	return LABEL.test(undressed(line));
+}
+
+/**
+ * A reply's paragraphs with each that opens on a part's label joined
+ * to the one before it, so the labelled lines under a mark are in the
+ * mark's paragraph however many blank lines its session set between
+ * them.
+ */
+function underTheirMarks(all: readonly string[][]): string[][] {
+	const joined: string[][] = [];
+	for (const lines of all) {
+		const before = joined.at(-1);
+		if (before !== undefined && labelled(lines[0] ?? "")) before.push(...lines);
+		else joined.push([...lines]);
+	}
+	return joined;
+}
+
+/** `next` said after `said` on one line, set off where `said` ends on no mark. */
+function goingOn(said: string, next: string): string {
+	if (said === "") return next;
+	return /[.;:!?,]$/.test(said) ? `${said} ${next}` : `${said}; ${next}`;
+}
+
+/**
+ * The lines under a mark as what they say: those before the first
+ * label, which are plain, and each part its label says, a line with
+ * no label under one going on from it.
+ */
+function lifted(under: readonly string[]): {
+	plain: string[];
+	parts: WantParts | undefined;
+} {
+	const plain: string[] = [];
+	const parts: { -readonly [name in keyof WantParts]: string } = {};
+	let saying: keyof WantParts | undefined;
+	for (const line of under) {
+		const label = LABEL.exec(line);
+		const name =
+			PART_OF[label?.[1]?.toLowerCase().replace("\u2019", "'") ?? ""];
+		if (label !== null && name !== undefined) {
+			saying = name;
+			const said = undressed(line.slice(label[0].length));
+			if (said !== "") parts[name] = goingOn(parts[name] ?? "", said);
+		} else if (saying === undefined) plain.push(line);
+		else parts[saying] = goingOn(parts[saying] ?? "", line);
+	}
+	return { plain, parts: Object.keys(parts).length > 0 ? parts : undefined };
+}
+
 /**
  * Whether what a mark says is a flat nothing: `nothing` or `none`,
  * alone or with its reason set off after it ("nothing, a peer
@@ -183,12 +297,18 @@ function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	if (off === undefined) return false;
 	const reason = rest.slice(off.length).trim();
 	if (HOLDS_BACK.test(reason)) return false;
+	if (ITS_OWN.test(opening) && asksAllTheSame(reason)) return false;
 	const spaced = BY_A_SPACE.test(off);
 	const putsOff = (spaced ? PUTS_OFF_SPACED : PUTS_OFF).test(reason);
 	const theirs = NAMES_THE_PERSON.test(reason) || WANTS_A_YES.test(reason);
 	if (putsOff && theirs) return false;
 	if ((spaced || putsOff) && GOES_ON.test(reason)) return false;
 	return forNow || !(spaced || putsOff);
+}
+
+/** Whether the reason after a nothing of its own wants the person. */
+function asksAllTheSame(reason: string): boolean {
+	return WANTS_A_YES.test(reason) || BIDS.test(reason);
 }
 
 /**
@@ -205,6 +325,12 @@ export function needsNothing(text: string): boolean {
 	return flatNothing(undressed(bare.replace(NEEDS_YOU, "")));
 }
 
+/** What a marked reply asks: its line, and the parts said under it. */
+interface Marked {
+	readonly said: string;
+	readonly parts: WantParts | undefined;
+}
+
 /**
  * What a reply says it needs its person for, where a line of its last
  * two paragraphs is marked `Needs you:`: what follows the mark, or,
@@ -213,7 +339,17 @@ export function needsNothing(text: string): boolean {
  * says nothing.
  */
 export function needsYouLine(text: string): string | undefined {
-	const all = paragraphs(text);
+	return marked(text)?.said;
+}
+
+/**
+ * What a reply's `Needs you:` mark asks, with the parts the labelled
+ * lines under it say. Where the mark stands alone the lines under it
+ * with no label are its line, and all of them where every one has a
+ * label, so an ask is never without one.
+ */
+function marked(text: string): Marked | undefined {
+	const all = underTheirMarks(paragraphs(text));
 	const first = Math.max(0, all.length - MARKED_WITHIN);
 	for (let within = all.length - 1; within >= first; within--) {
 		const lines = all[within] ?? [];
@@ -221,20 +357,24 @@ export function needsYouLine(text: string): string | undefined {
 			const bare = undressed(lines[at] ?? "");
 			if (!NEEDS_YOU.test(bare)) continue;
 			const said = undressed(bare.replace(NEEDS_YOU, ""));
+			const rest = lines.slice(at + 1);
 			if (said !== "") {
 				// A nothing for now with its reason after it asks nothing
 				// either: on 10 December "nothing yet. Your go comes once the
 				// gate ends." rang for its person as a question, and on 14
 				// December "nothing until the verdict is in, ..." did, twice.
-				return NOTHING.test(said) || nothingThen(FOR_NOW, said, true)
-					? undefined
-					: said;
+				if (NOTHING.test(said) || nothingThen(FOR_NOW, said, true)) {
+					return undefined;
+				}
+				const under = rest.map(undressed).filter((line) => line !== "");
+				return { said, parts: lifted(under).parts };
 			}
-			const rest = lines.slice(at + 1);
 			const under = (rest.length > 0 ? rest : (all[within + 1] ?? []))
 				.map(undressed)
 				.filter((line) => line !== "");
-			return under.length > 0 ? under.join("; ") : undefined;
+			if (under.length === 0) return undefined;
+			const { plain, parts } = lifted(under);
+			return { said: (plain.length > 0 ? plain : under).join("; "), parts };
 		}
 	}
 	return undefined;
@@ -268,12 +408,32 @@ function endsOn(text: string): string | undefined {
 
 /**
  * The line of a reply that asks its person something: what its
- * `Needs you:` mark says, else the question it ends on. Nothing where
- * it asks nothing, or ends `Done:` or `Waiting:`, which say nothing is
- * left for them. A `Blocked:` line is no ask here: it says its own
- * want.
+ * `Needs you:` mark says. Nothing where it is unmarked, whatever
+ * question it ends on, or ends `Done:` or `Waiting:`, which say
+ * nothing is left for them. A `Blocked:` line is no ask here: it says
+ * its own want.
  */
 export function askIn(text: string): string | undefined {
 	if (endingOf(text) !== undefined) return undefined;
-	return needsYouLine(text) ?? endsOn(text);
+	return needsYouLine(text);
+}
+
+/**
+ * The parts of the ask a reply makes, as the labelled lines under its
+ * mark say them, each as it was written: nothing where it asks
+ * nothing ({@link askIn}) or says no part.
+ */
+export function askPartsIn(text: string): WantParts | undefined {
+	if (endingOf(text) !== undefined) return undefined;
+	return marked(text)?.parts;
+}
+
+/**
+ * Whether a reply asked only by the question it ends on: no mark says
+ * what it needs, and it says no ending. Such a reply listed its
+ * session until 15 December 2026, and lists nothing since.
+ */
+export function askedOnlyByClosing(text: string): boolean {
+	if (endingOf(text) !== undefined) return false;
+	return needsYouLine(text) === undefined && endsOn(text) !== undefined;
 }

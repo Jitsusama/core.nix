@@ -18,6 +18,13 @@ let
     root = ./.;
     fileset = ./probe_browser.py;
   };
+  # The page the column probe's two tests open, put beside the browser on
+  # Python's path for them alone, and the two tests, run as one.
+  columnPage = lib.fileset.toSource {
+    root = ./.;
+    fileset = ./column_page.py;
+  };
+  columnTests = "${./column-test.py} ${./column-lines-test.py}";
   python = pkgs.python3.withPackages (python: [
     python.playwright
     python.pytest
@@ -150,22 +157,28 @@ onLinux {
   # The layout probe's squeeze (layout-test.py): cells side by side under
   # 256 px are named only when what they show takes more than one line or
   # is cut or spills from its box, with a guide's wrapping row of one-line
-  # links of 1 December 2026 as its first case.
+  # links of 1 December 2026 as its first case. Its last cases hold its
+  # folds: one under a tall fold slow to close is read once the page
+  # lies still and answers nothing, in a tab given no frames as well;
+  # one that widens or moves there is still named; and one still
+  # closing a second on is named for that.
   layout-probe-names-a-squeeze-that-wraps =
     probed "layout-probe-names-a-squeeze-that-wraps" ./layout-test.py
       {
         FONTCONFIG_FILE = noFonts;
       };
-  # The column probe (column-test.py): each block of a page to read that
+  # The column probe (column-test.py, and column-lines-test.py for its
+  # buttons and chips): each block of a page to read that
   # leaves the column its words are set on is named, and a last row left
   # part empty, with the page of 15 December 2026 whose words, cards and
   # lone last card stood at three widths as its first case, and what
   # each council's round on it found it let by or refused wrongly, that
   # day, after it.
   column-probe-holds-a-page-to-one-column =
-    probed "column-probe-holds-a-page-to-one-column" ./column-test.py
+    probed "column-probe-holds-a-page-to-one-column" columnTests
       {
         FONTCONFIG_FILE = noFonts;
+        PYTHONPATH = "${probeBrowser}:${columnPage}";
       };
   # The orphans probe (orphans-test.py), at a phone's width: a run of
   # words wrapping onto one word is named, and two words, a short run, a
@@ -237,6 +250,19 @@ onLinux {
   # aren't counted; and an interface isn't held.
   walls-probe-names-words-with-nothing-drawn =
     probed "walls-probe-names-words-with-nothing-drawn" ./walls-test.py
+      {
+        FONTCONFIG_FILE = noFonts;
+      };
+  # The cold probe (cold-test.py), from the proposal he couldn't read on
+  # 15 December 2026: what the cold read's readers are each given
+  # comes from the page as drawn, never from its builder, so the test
+  # holds the first screen's words at a desk's window and a phone's, to
+  # the line its foot cuts through, the headings alone, the whole page
+  # without a closed fold's words or words not drawn, a drawing by its
+  # place, each part's opening sentence, the stamp of the page's words
+  # and the four files it saves.
+  cold-probe-gives-each-reader-what-the-page-draws =
+    probed "cold-probe-gives-each-reader-what-the-page-draws" ./cold-test.py
       {
         FONTCONFIG_FILE = noFonts;
       };

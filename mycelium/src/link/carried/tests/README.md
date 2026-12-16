@@ -23,6 +23,15 @@ its length:
   that doesn't say it is fed and comes with input, a piece that
   isn't base64, and a run let go where its link says no word that
   it takes a piece.
+- `out_of_shape.rs`: a line the link wrote that the node reads as
+  none of a link's lines. It answers nothing and moves nothing the
+  link said before, and the node's log is told of it by its length
+  and its keys, never by a value, and a key that is no plain name
+  by its length alone: at a link's first, its tenth and
+  each ten times as many, with how many there were, and with the
+  ask it would answer where one waits under its number. An answer
+  in shape that holds a machine's record saying its build and its
+  boot reaches whoever asked whole.
 - `quests.rs`: a quest's ask as the node hands it to such a link.
   Where the session that asked runs crosses with it, each word the
   node said and no other.

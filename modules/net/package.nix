@@ -1,6 +1,8 @@
 # net, built from this directory, its tests run as it builds. Its command
 # line takes the shape every command's does (../terminal-kit), and its
-# daemon serves as every daemon does (../daemon-serve), and its tests time
+# daemon serves as every daemon does (../daemon-serve) and reads who asked
+# each of Home's acts as the ostioles read who asked a show (../who-asked),
+# and its tests time
 # their steps by the test pace (../test-pace), so the source is cut from
 # the modules folder holding them all, and built from this one. The test
 # pace is taken as its library alone, not its own tests, since net's tests
@@ -34,14 +36,26 @@ rustPlatform.buildRustPackage rec {
         ./tests/network.json
         # The rates the page says, which net is held to saying alike.
         ./site/tests/rates.json
+        # The app ids the house page takes and refuses, which net is held to
+        # taking alike.
+        ./home-site/tests/app-ids.json
+        # The house page's made-up house, which net is held to telling alike.
+        ./home-site/tests/house.json
+        # The launcher's words Home's rows are said in, as its tests read
+        # them.
+        ./tests/words.json
         ./contract
         ../eero/home-network.json
         ../daemon-serve/Cargo.toml
         ../daemon-serve/src
+        ../ready-rows/Cargo.toml
+        ../ready-rows/src
         ../terminal-kit/Cargo.toml
         ../terminal-kit/src
         ../test-pace/Cargo.toml
         ../test-pace/src/lib.rs
+        ../who-asked/Cargo.toml
+        ../who-asked/src
       ]
       ++ lib.optionals house [ ./site/tests/net.json ]
     );

@@ -6,8 +6,9 @@ sits over the column the keys are in, walks, climbs and leaps to the next
 one when they move, and plays a little while he rests. `MarginCat.qml` is
 its surface, one per screen, `MarginCatScreen.qml` follows niri's
 layout for it, and `MarginCatLedge.qml` draws what lies beside it: a
-letter for each thing that's for Joel, and the puppy on duty while
-somebody waits on his answer to one, as the margin says them
+letter for each thing that's for Joel, and the puppy that brings them in
+its mailbag, sits by them, and holds one up while somebody waits on his
+answer to it, as the margin says them
 (`modules/quickshell/MarginSays.qml`). The scripts work out everything it
 does, so the Qt cases in `tests/` reach all of it in Qt's own engine, in
 seconds:
@@ -28,7 +29,11 @@ seconds:
 | `MarginCatPlays.js`  | a play's beats, as a route on its ways                   |
 | `MarginCatChases.js` | the plays that cover ground: hops, a dash and the butterfly |
 | `MarginCatPuppy.js`  | the puppy's visit: its track, and the cat's answer       |
-| `MarginCatLetters.js` | the letters beside it, the puppy on duty, and the corner |
+| `MarginCatLetters.js` | where the pile, the bag and the puppy lie, and the corner |
+| `MarginCatMail.js`   | the puppy's gestures with a letter, a drawing at a time  |
+| `MarginCatPosts.js`  | its round: what it does next for what the margin says    |
+| `MarginCatRounds.js` | its ways with the bag on: in, out, and along her top     |
+| `MarginCatTrots.js`  | its trot beside the pile, and its way in and out         |
 | `MarginCatShown.js`  | how its walks reached the screen, the beats they passed  |
 | `MarginCatTiles.js`  | niri's layout read as tiles                              |
 
@@ -36,9 +41,9 @@ How it looks and moves is the design's ([docs/design.md][design]); what it
 must keep, whatever a ruling says, is Joel's.
 
 What a letter or the puppy means is the margin's to say, not the cat's: the
-cat draws how many the margin counts and stands the puppy up while the
-margin says somebody waits. The puppy comes for an ask that is waiting on
-him and stays until he answers or sends it off. Nothing here names a
+cat draws how many the margin counts, with the puppy that brought them sat
+by them, and has it hold one up while the margin says somebody waits: for
+an ask that is waiting on him, until he answers or sends it off. Nothing here names a
 sound, a count's rule or what an ask does without him, and nothing is
 drawn that settles two asks from one window; those are another's to rule.
 
@@ -345,10 +350,11 @@ a floating window, and then jumping to the top of a non floating one when it
 closes or loses focus"
 
 It's never over a floating window's face but where the screen's top draws it there, as deep
-as its feet sit, and at its corner: with no room over one for its hop, it steps down off the
+as its feet sit, and at its corner: with no room over one for its hop, standing over the
+screen's top where she's held at its edge, it steps down off the
 end within its own height, paws moving, crossing the corner for a body-length's walk, under
-a fifth of a second on its way over, under three tenths off a seat, where it eases to its
-stop, or up to half a second on a short way, the smaller break than walking
+three tenths of a second on a long way, over it or off a seat, where she walks on from it
+with no stop, or up to half a second on a short way, the smaller break than walking
 one on the air (WCJQSG 1ee24751, 2026-11-18: "Stepping down a small ledge with its paws
 moving is what a cat does"). With room for its hop, a drop of a cell or two steps from the
 edge too, rather than walk a body-length on the air first (WCJQSG 3697e429); its feet a cell
@@ -525,14 +531,35 @@ its column's slide aside, or there at once as a drag carries it, never left
 on the air where the window was. Under the launcher's card the puppy goes at
 once rather than fading.
 
+Joel, 2026-12-15 19:39Z: "he just starees at me". Sat by her it faced out of the screen at
+him all through her answer. It now sits turned three quarters her way (`puppySettling`),
+and no drawing of its visit has it square on to him.
+
+Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
+drawing held and then swapped for the next: it stood, held one bow most of a second, was
+sat a frame later and sat frozen a second more, then faced the other way mid-trot. Now it's
+brought from each into the next, as he asked of everything on 14 Dec ("things don't ever
+just pop into view, I want them to be brought in"): it goes down into the bow through two
+drawings and wags in it, comes up through a stand to sit, looks up after her as she hops,
+wags where it sits as she flicks an ear, then gets up, turns about in a drawing of its own
+shown each way, and trots off. By her no drawing of it shows a third of a second, and none
+under two frames.
+
 - Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
   facing the cat"
-- Held by `margin-cat-puppy.qml`: "it bows as the cat eyes it, as long as the cat thinks
-  besides"
-- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits, the puppy sitting"
-- Held by `margin-cat-puppy.qml`: "then it turns and trots back behind the edge as the cat
-  watches"
+- Held by `margin-cat-puppy.qml`: "it goes down into its bow as the cat eyes it and wags
+  there, as long as she thinks"
+- Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits; it gets up, sits
+  and looks up after her"
+- Held by `margin-cat-puppy.qml`: "and flicks an ear after, the puppy wagging where it sits"
+- Held by `margin-cat-puppy.qml`: "by the cat no drawing of it is held a third of a second,
+  nor under two frames"
+- Held by `margin-cat-puppy.qml`: "then it gets up, turns about and trots back behind the
+  edge as the cat watches"
+- Held by `margin-cat-puppy.qml`: "turning where it stood, moved not a cell until it trots"
 - Held by `margin-cat-puppy.qml`: "the cat never leaves its seat"
+- Held by `margin-cat-puppy.qml`: "all its visit it's side on or turned her way, never sat
+  square on to Joel"
 - Held by `margin-cat-one-screen.qml`: "its window scrolled away, it rides to its seat"
 - Held by `margin-cat-one-screen.qml`: "cut mid-hop as a drag carries it, it sits on its seat
   at once"
@@ -868,6 +895,28 @@ both. A sat hold closes on it where the beat after faces the other way. And a pl
 begins turned the way she sat, where it began turned left whichever way she sat, so she
 turns about only where the play is the other way.
 
+On her feet she still jumped: turned back mid-stride, or landed from a leap and walking
+back the way she came, she was mirrored in the one frame, her head leaping from one end
+of her square to the other. Level and in profile, a hold that faces the other way from
+the beat before it, or from the way she was drawn as the route began, opens as a sat one
+does: turned about for two frames, half round for four, then her stand or the stride she
+goes on from. On a window's side too: set off again the other way along it, she was
+mirrored head for tail as she climbed; she holds there a turn's time now
+(`MarginCatFalls.js`'s `turnsBack()`), turned about with her feet to the window, then half
+round, then climbs. At the foot of a side over a ledge, where there's no climb left and
+she goes straight into her step down off it, she was still mirrored into it, head up to
+head down; she turns about there first now. And in a lane as wide as she is, as his
+laptop's are, she hangs by a side of each window along it: set off again there she was
+taken for a cat on the other window's side, flipped belly for back in the one frame, and
+climbed that. She keeps the side she's drawn turned to (`MarginCatFalls.js`'s
+`holding()`). Only between a side and the level does she still twist, as she comes
+onto it or off it (`Posed.rounds`). And sat on a floating window, her walk along it to where she
+gets off began on her feet in the one frame, with no getting up: she turns there first,
+as she does on a tiled window (`MarginCatFloats.js`'s `off()`), and down off it the way
+she goes on she no longer stands a turn's time for nothing (`MarginCatPaths.js`'s
+`onward()`). Hopped down onto one facing away from her seat on it, she turns there too
+before she walks along it (`lands()`).
+
 - Held by `margin-cat-games.qml`: "five cells up and back where it sat, never along"
 - Held by `margin-cat-games.qml`: "with no room above its square, it still hops five cells"
 - Held by `margin-cat-games.qml`: "and its leap's drawings are clear that far over its ears,
@@ -940,13 +989,33 @@ turns about only where the play is the other way.
   round"
 - Held by `margin-cat-chases.qml`: "a play begins turned the way she sat, and she turns
   about only to play"
+- Held by `margin-cat-chases.qml`: "turned back mid-stride she turns about through her
+  front, never mirrored at once"
+- Held by `margin-cat-floats.qml`: "landed and turning back she faces him, then half
+  round, then stands"
+- Held by `margin-cat-floats.qml`: "sat on one she gets up half turned before she walks
+  along it, never at once"
+- Held by `margin-cat-floats.qml`: "down on one facing away from her seat she turns before
+  she walks along it"
+- Held by `margin-cat-journeys.qml`: "turned back partway up a side she turns about there,
+  half round, then climbs down"
+- Held by `margin-cat-journeys.qml`: "and set off again on a side the way she was climbing,
+  she climbs on"
+- Held by `margin-cat-journeys.qml`: "as in every journey thrown at it that's turned back
+  on a side"
+- Held by `margin-cat-journeys.qml`: "set off again up a lane her width she keeps her side
+  of it, turning about there"
+- Held by `margin-cat-journeys.qml`: "and at a side's foot, head up, she turns about before
+  she steps down off it"
 - Owed since 2026-12-15: a case of the view's wiring, that her screen tells a walk and a
   play the way she sits; it's `MarginCatScreen.qml`'s, which needs Quickshell and niri.
 - Owed since 2026-12-14: "every frame transition looks beautiful" for the changes between
-  drawings not yet gone over: a walk's last stride into its stop and her turn of the head
-  to her yarn; and "evaluate all of the frames" for the drawings this pass and the last
-  didn't redraw. A moving play's end was gone over on 2026-12-15 and left: she stops
-  crouched, half turns and looks about or sits, each drawing seen.
+  drawings not yet gone over, and "evaluate all of the frames" for the drawings this pass
+  and the last didn't redraw. Gone over on 2026-12-15 and left: a moving play's end, where
+  she stops crouched, half turns and looks about or sits, each drawing seen; and a walk's
+  last stride into its stop, where she eases out with each drawing seen 33 ms or more,
+  though her last step skips the drawing between two stands where under half a stride of
+  ground is left.
 - Held by `margin-cat-chases.qml`: "through her gallop her head keeps within two rows from
   a drawing to the next"
 - Held by `margin-cat-chases.qml`: "and none of its four is cut off at her drawing's side"
@@ -1026,6 +1095,36 @@ making: a drawing skipped, and two shown for a frame or two each, just before sh
 ground. She strides to the edge now as she has all along, each drawing in its turn, and
 none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
 
+A window that floats she still got onto in her old drawings. Climbing its side she went
+from her walk to clinging with no drawing between, came over its top nose down and
+crouched there a quarter turn round, her feet to its edge. She rears to its side out of
+her walk now (`Posed.rounds`) and comes up over its top as she does a tiled window's,
+bent over its corner and planted (`Posed.bends`, below), and walks on along it, landing
+only where she stops. Sprung up beside
+one within a leap she stretched twice in the air, once going up and again coming over; it's
+one leap now, stretched as she rises, tucked over its corner and reaching down onto its
+top (`MarginCatFloats.js`'s `springs()`). Down onto one from the top over it her walk
+ended in a fall, as if the ground had gone from under her; she gathers first now, a crouch
+as before any leap, and hops down. Up off one onto a top at the screen's very top, within
+her own height, she walked straight up the air with her paws moving, from when a leap
+there had no room to rise; with every end of it on the screen it has (`ROOM_OVER`), so she
+crouches and leaps, and off the end of one standing at the screen's top she hops clear and
+falls. Only a leap with an end over the screen's top is still walked (`cramped()`).
+
+Set off again partway down such a hop, or down a fall off a floating window's end, she's
+in the air in front of the tiled window behind her, and she was shoved clear of it as if
+it had grown into her: crouched, up its face to its top, as far as five of her heights
+in 140 ms. She falls on now, onto the floating window under her or what any fall lands
+on, drawn in front of the windows till she's down, and lands before she goes anywhere
+(`MarginCatFalls.js`'s `fallsOn()`).
+
+Her yarn lay by her paws and she stared straight out at him past it, then a paw was out
+low on it from nowhere and back again. She has her eye on it now, her face turned to it
+and down and her tail's tip twitching (`eyeing`, `eyeingSwish`); her bat brings her paw
+up, through and out low, a drawing after a drawing; and she sets it down as she looks
+after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()`,
+`bats()`, `setsDown()`). A butterfly come down by her paws gets the same stare and bat.
+
 - Held by `margin-cat-pets.qml`: "each fore paw she lifts where she sits leaves the ground,
   her other feet on it"
 - Held by `margin-cat-pets.qml`: "and to scratch it's a hind leg that leaves it, both her
@@ -1056,8 +1155,27 @@ none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
   rearing to it as she reaches it"
 - Held by `margin-cat-rides.qml`: "landed from a fall she shakes it off on her feet, never
   frozen in a wash"
-- Owed since 2026-12-15: "jumping on to any surface makes sense": a window that floats,
-  whose corners she still rounds in her old drawings.
+- Held by `margin-cat-floats.qml`: "onto one she climbs she rears to its side and comes up
+  bent over its corner"
+- Held by `margin-cat-floats.qml`: "nor is her ink, bent over the corner of one she climbs"
+- Held by `margin-cat-floats.qml`: "and stopped at its edge she lands facing along its top,
+  not a quarter turn round"
+- Held by `margin-cat-floats.qml`: "sprung up beside one's edge she comes over its corner
+  tucked, then reaching"
+- Held by `margin-cat-floats.qml`: "over it she gathers before she hops down, her walk
+  never ending in a fall"
+- Held by `margin-cat-floats.qml`: "up off one within her height of the screen's top she
+  leaps, never walking the air"
+- Held by `margin-cat-floats.qml`: "onto one standing at the screen's top she leaps, and off
+  it she hops clear"
+- Held by `margin-cat-floats.qml`: "set off again as she drops onto one she falls on onto
+  it, never shoved"
+- Held by `margin-cat-floats.qml`: "and as she falls off one's end, on down in front of them
+  to the floor"
+- Held by `margin-cat-games.qml`: "eyeing her yarn her face is turned to it and her tail's
+  tip twitches"
+- Held by `margin-cat-games.qml`: "her bat brings her paw up, through and out low, and she
+  sets it down after"
 - Held by `margin-cat.qml`: "up to five of her lengths she ambles, 30 cells a second, and
   past it trots at 60"
 - Held by `margin-cat.qml`: "at a trot she's a pixel of her drawing on each frame of 120 Hz,
@@ -1091,131 +1209,233 @@ don't like squinting to make thiyngs out. i need to have some indication
 that something needs me and the importance of that something", "i really
 don't like large popups ... especially ones that linger for a long time,
 or others that blink and go away"). So each thing that's for him is a
-letter lying on her ledge, up to four, each whole with a pixel of air
-before the next, so the row counts at a glance: overlapped, two readers of
-the page read it as one envelope and slivers. They lie on her right, or on
-her left where only that side has the room. While somebody waits on his
-answer to one, the puppy comes up with a letter in its mouth, bows to set
-it down nearest her, and sits at ease beside it until he answers or sends
-it off, when it bows and goes. It stood on its hind legs with its forepaws
-on that letter until he saw it (the same day, about 16:52Z: "i also don't
-like the look of the puppy with two paws up on top of it, it looks weird.
-i want something cuter and less awkward looking"), so it sits where it
-bows, drawn at her size in her shades, and nothing of it touches a letter:
-the drawing up on its hind legs is gone from the theme. A thing comes up from behind the
-windows' edge where it lies and goes back down behind it, and that is the
-ledge's one motion: where the row must lie differently, as the puppy comes
-or goes, what moves goes down and comes up in its new place. With some of
-it up the row keeps its side whatever the count, and changes sides only
-while all of it is down. They lie
-where she sits, down as she leaves for another window and up beside her
-new seat once she has sat, and where she's gone they're gone with her.
-On an empty workspace she sits on the screen's floor, and they lie beside
-her there, up from below the screen's own edge, since what needs him
-needs him with nothing open.
+letter lying on her ledge, up to four, in one fanned pile. They first lay
+each whole in a row, since two readers of the page had read an overlapped
+row as one envelope and slivers, until he asked for the pile (the same
+day: "i think i would like to see the letters overlapping when there is
+more than one, with new ones getting pushed by the puppy below other
+ones"): the top letter whole and nearest her, each under it showing a
+sliver of five of her pixels on the side away from her, and every letter
+its full size wherever it is ("the letter should remain the same size").
+Two clear pixels past where a full pile ends lies the puppy's mailbag, its
+mouth to the pile, there however many lie, so nothing shifts as letters
+come; and two past the bag the puppy sits, for as long as a letter lies.
+It stood on its hind legs with its forepaws on a letter until he saw it
+(about 16:52Z: "i also don't like the look of the puppy with two paws up
+on top of it, it looks weird. i want something cuter and less awkward
+looking"), and the drawing up on its hind legs is gone from the theme; then
+it sat square to him only while somebody waited, which he saw as a stare
+(2026-12-15, below). Now it sits at ease by its mail and every few seconds
+while she's awake does something of its own (Joel, 2026-12-15 19:39Z: "i
+want more attention on the dog", "he just starees at me"): a wag, its ears
+up, a look up at her, a scratch behind its ear, or lying down with its chin
+on its paws until its next, each begun and ended in its sit and none drawn
+past the end of her top; and as it is while she
+sleeps or is kept still, since the shell draws nothing for an empty room
+(`vm-desktop-shows-then-rests`); and while somebody waits on his answer to a
+letter it sits up holding that letter out in its jaws, the pile's
+outermost, until he answers or sends it off: sat turned to her, the letter
+whole before its bag, where he sees all of it. It never puts that letter
+down to bring another: one that comes meanwhile leaves the bag's mouth by
+itself and slides under the pile's outer edge, two pixels a drawing, the
+one time a letter moves with no nose on it, since somebody waiting is the
+one thing that's never long off the ledge. The pile lies on the side of
+her whose end of her window's top is nearer, so the puppy's way to it is
+short, on the other where only that side has room for pile, bag and puppy,
+and with something on it it keeps its side. Where the corner's things cut
+her top short, their clear line is no end of it: the pile lies on her
+other side where that has room, and the puppy never comes or goes by that
+line. On a top too short for the puppy, the letter somebody waits on stays
+on the pile, where he sees it. It lies where she sits, and
+the puppy takes it after her when she leaves for another window (below).
+Where the ground itself goes from under her, as niri slides the workspace
+or scrolls her window off, in fullscreen, the overview or a shared screen,
+all of it is gone at once with her, and the puppy keeps count of what it
+had laid, to lay it out again at her next seat.
+On an empty workspace she sits on the screen's floor, and it all lies
+beside her there, the puppy coming from the screen's own edge, since what
+needs him needs him with nothing open.
 The margin says both as soon as they're true, whether he's typing or not,
 which is the margin's design (docs/design.md) and held by the margin's
 own cases (modules/quickshell/tests/marks.qml); the ledge waits on her
-seat, as the cases below hold, and its puppy on the visit at play
-ending, which is owed a case below, never on his typing.
-`the-margins-things-stand-level` reads the ledge and its script, and
+seat, as the cases below hold, never on his typing.
+`the-margins-things-stand-level` reads the ledge and its scripts, and
 those alone, for a name that hears his keys: what `MarginCatScreen.qml`
 hands the ledge (her seat, what she's doing, the visit) is not read,
 since that file hears his keys for her play. Super+O is not the cat's.
+Super+N opens what needs him next by itself in the launcher, the things
+the letters lie for among them (docs/design.md, The Next Letter).
 
 - Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
-- Held by `margin-cat-letters.qml`: "the first begins 14 pixels past her middle, each next 19
-  past the last"
-- Held by `margin-cat-letters.qml`: "each whole, never overlapped: a pixel of air between two"
+- Held by `margin-cat-letters.qml`: "one pile: the top letter 14 pixels past her middle, a
+  sliver of five of each under"
+- Held by `margin-cat-letters.qml`: "the bag's mouth two clear pixels past a full pile, the
+  puppy sat two clear of it"
+- Held by `margin-cat-letters.qml`: "so the pile grows toward the bag and nothing else shifts
+  as the count changes"
 - Held by `margin-cat-letters.qml`: "each a whole number of her pixels from her seat, at 1.5
   and at 2"
-- Held by `margin-cat-letters.qml`: "on her left where only that side has the room, as far
-  from her"
-- Held by `margin-cat-letters.qml`: "short of the corner's things, the row lies on her other
-  side"
+- Held by `margin-cat-letters.qml`: "where both sides have room, on the side whose end is
+  nearer, so his way is short"
+- Held by `margin-cat-letters.qml`: "where one side alone has room for the pile, the bag and
+  the puppy, on that side"
+- Held by `margin-cat-letters.qml`: "short of the corner's things, or her top cut short by
+  them, it's on her other side"
+- Held by `margin-cat-letters.qml`: "he never comes from behind the corner's line, which is
+  no end of her top"
+- Held by `margin-cat-letters.qml`: "on a top too short for the puppy the letters lie, and
+  none is held out unseen"
+- Held by `margin-cat-letters.qml`: "one more as he holds one out: he keeps holding it, and
+  it slides out to the pile"
 - Held by `margin-cat.qml`: "its room ends before the corner: a seat that would reach it is
   just short"
 - Held by `margin-cat.qml`: "across the top's middle it only walks, with nothing there to hop"
-- Held by `margin-cat-letters.qml`: "a letter comes up from behind the windows' edge, never
-  appearing in open space"
-- Held by `margin-cat-letters.qml`: "nothing blinks: once up a letter lies till it's taken
-  away"
-- Held by `margin-cat-letters.qml`: "it goes down where it lay: each place holds though the
-  count has dropped"
-- Held by `margin-cat-letters.qml`: "it changes sides only while all of it is down behind the
-  edge"
-- Held by `margin-cat-letters.qml`: "the letters lying go down, and it comes up carrying one,
-  sets it down and waits"
-- Held by `margin-cat-letters.qml`: "sitting, it's a pixel of air past that letter, which
-  lies whole"
-- Held by `margin-cat-letters.qml`: "the other letters lie whole past it, two pixels clear of
-  its tail"
-- Held by `margin-cat-letters.qml`: "it stays until he answers or sends it off: nothing more
-  comes of waiting"
-- Held by `margin-cat-letters.qml`: "answered or sent off, it bows and goes back down behind
-  the edge"
-- Held by `margin-cat-letters.qml`: "she walks to another window: they go down where they lay"
-- Held by `margin-cat-letters.qml`: "and come up beside her new seat once she has sat"
-- Held by `margin-cat-letters.qml`: "with no edge to stand on they're gone with her"
-- Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, they lie
+- Held by `margin-cat-letters.qml`: "with something on it the ledge keeps its side, as many
+  as lie whole there"
+- Held by `margin-cat-letters.qml`: "and there he sits, his bag beside him, for as long as a
+  letter lies"
+- Held by `margin-cat-letters.qml`: "he fetches the pile's outermost letter, takes it up, and
+  sits up holding it out"
+- Held by `margin-cat-letters.qml`: "sat, he wags or pricks his ears now and then; holding a
+  letter out, he wags"
+- Held by `margin-cat-letters.qml`: "or he looks up at her, or scratches behind his ear, his
+  paw's three strokes"
+- Held by `margin-cat-letters.qml`: "or he lies down by his crouch, chin on his paws, and is
+  up and sat at his next"
+- Held by `margin-cat-letters.qml`: "where her top ends at his sit he looks up at her
+  instead: no paw or rump past it"
+- Held by `margin-cat-letters.qml`: "answered, the letter he held out goes back in his bag,
+  and he sits at ease"
+- Held by `margin-cat-letters.qml`: "the ledge is laid beside her once she sits at her seat"
+- Held by `margin-cat-letters.qml`: "with no edge to stand on it's gone with her"
+- Held by `margin-cat-rounds.qml`: "the ground itself gone from under it, all of it is gone
+  at once; he keeps count"
+- Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, it lies
   beside her there"
-- Held by `margin-cat-letters.qml`: "her report says how many letters lie, where, and the
-  puppy's pose"
+- Held by `margin-cat-letters.qml`: "her report says the letters his to see, where they lie,
+  and that he's offered one"
 - Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
-  Quickshell: that what the margin says reaches `settle()` as one want, that the row is
-  drawn above the windows' edge only, that under the launcher's card it stands at once
-  with no frame drawn, that the puppy on duty waits for its visit at play to end, and that
-  the row is laid while keys come. The Qt cases hold only what the scripts choose.
+  Quickshell: that what the margin says reaches `settle()` as one want, that the pile is
+  drawn above the windows' edge only and no further than her top goes, that under the
+  launcher's card it stands at once with no frame drawn, that her way is read from where
+  she's been, and that the pile is laid while keys come. The Qt cases hold only what the
+  scripts choose.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
-  a seated cat, gone as she walks to another window and laid beside her new seat, and gone
-  with her in fullscreen and the overview.
-- Owed since 2026-12-14: the row seen on his own screen at 1.5 and at 2. One letter has
+  a seated cat, packed as she walks to another window and laid beside her new seat, and
+  gone with her in fullscreen and the overview.
+- Owed since 2026-12-14: the ledge seen on his own screen at 1.5 and at 2. One letter has
   been looked at in the desktop VM's shots at both, beside her on a window and on the
-  floor; a row of several and the puppy on duty only as drawn from the theme's rows.
+  floor; a pile of several, the bag and the puppy's round only as drawn from the theme's
+  rows by the scripts, a strip of every drawing in order.
 - Owed since 2026-12-14: a walk in from the screen's right edge keeping off the corner's
   things, under which it's drawn on its way to its seat.
 
-### The Puppy Never Walks In, and Her Play Stays
+### The Puppy Brings the Letters, and Her Play Stays
 
 Joel, 2026-12-14 00:54Z: "the puppy while walking looks like shit, text can
 be quite distracting, but as long as it doesn't take up a lot of my screen
 maybe it is alright. it still feels like only a light derivation and not
 well enough thought through. i don't want to disable the animals playing."
 
-So the puppy on duty never walks in or out: it comes up from behind the
-windows' edge where it will stand and goes back down there, and between
-it only changes its drawing, on all fours to bow and sat beside the letter
-to wait. No words are drawn on the ledge. Her plays go on
-beside the row: it keeps its place whatever she plays from her seat, what
-she plays with stops short of it, and her yarn lying where the row comes
-to lie fades. The puppy's visit at play waits while the puppy is on duty,
-since there is one puppy, and one called to its duty mid-visit fades where
-it played and comes up beside her with the letter.
+Joel, 2026-12-14, of letters and a puppy that rose from behind the windows'
+edge where they lay: "I want to make sure that things don't ever just pop
+into view, I want them to be brought in." Of the page that showed the puppy
+bringing one: "i like the puppy nudging the lteters in, i don't want them
+looking like they will topple though", and "we also need to make sure
+animation speeds feel right, transitions between frames are smooth. we need
+to this to feel insanely polished and joyous."
 
-Its visit at play keeps its way in and out, since her play stays, and the walk
-he said this of is gone: four drawings on legs a pixel thick, 24 pixels square
-beside a cat of 32. It trots in eight drawings at her size and in her shades,
-each fore leg going with the hind leg across from it, its trunk dipping as a
-pair lands, its head nodding, its ear flopping and its tail wagging, so no part
-of it is carried stiff, which the theme's check holds each drawing to
-(`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
-with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn is drawn at her size too, a third bigger than it was.
-Whether the trot looks right now, his eye says on his own screen.
+Joel, 2026-12-15 about 19:39Z, of the puppy on his own screen: "i want more
+attention on the dog. i hate how he just appears when the kitty picks a
+spot, and he just starees at me. i also think he should have like a mailbag
+and follow after the kitty when I move windows and shit like that."
 
-- Held by `margin-cat-letters.qml`: "its coming under a second and a half, and it never
-  walks in or out"
-- Held by `margin-cat-letters.qml`: "bowing, it stands where it sits, its nose at the
-  letter's edge, the letter whole"
-- Held by `margin-cat-letters.qml`: "as she leaves, the row and the puppy go down at once,
-  with no bow"
-- Held by `margin-cat-letters.qml`: "coming up again beside her, the puppy sits already: it
-  brings a letter once"
+How its round goes, from its coming with the bag to its packing and its
+walk along her top, and how its visit at play is drawn, is in `README.md`
+beside this, under The Puppy's Mail Round and The Puppy's Visit at Play.
+What it keeps to is here: nothing on the ledge appears, the letter
+somebody waits on stays in its jaws from the moment it has it, and the
+bar below.
+
+Its motion is held to a bar. No pose changes without a drawing between,
+every drawing holds a whole number of the display's frames at the theme's
+pace, beside the pile nothing moves over two pixels from one drawing to
+the next, on its way within 240 pixels of the pile nothing moves over two
+pixels from one frame to the next, its trot's drawing turning every three
+or four frames, and a letter moves only in its jaws, by its nose, or as its nose
+holds the bag's flap up, but for those that go into the bag or come out of
+it while it holds another out.
+
+No words are drawn on the ledge. Her plays go on beside it: it keeps its
+place whatever she plays from her seat, what she plays with stops short of
+it, and her yarn lying where it comes to lie fades.
+
+- Held by `margin-cat-letters.qml`: "nothing appears: he comes along her top from behind its
+  end, facing her"
+- Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out,
+  carried, set, nudged; he sits"
+- Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws, seen
+  nowhere before"
+- Held by `margin-cat-letters.qml`: "an empty ledge's letter is carried to her side and
+  seated with three short nudges"
+- Held by `margin-cat-letters.qml`: "the last is set down clear of the bag's mouth and nudged
+  under the pile's edge"
+- Held by `margin-cat-letters.qml`: "of several he lays all but the last out of the bag in
+  one go"
+- Held by `margin-cat-letters.qml`: "once he's in, no laying takes over seven seconds to the
+  puppy sat"
+- Held by `margin-cat-letters.qml`: "he never backs more than eight pixels: any further he
+  turns for"
+- Held by `margin-cat-letters.qml`: "one read from the pile is gone at once, and one gesture
+  closes it to her side"
+- Held by `margin-cat-letters.qml`: "his last dealt with, the letter is gone and he takes his
+  bag and trots out"
+- Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag, and he
+  takes it up and stands"
+- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: he's at the bag with
+  it before the pile goes in"
+- Held by `margin-cat-rounds.qml`: "he shrugs his bag on with that letter in his jaws, and
+  stands with both"
+- Held by `margin-cat-rounds.qml`: "he goes after her with it in his jaws, by either end,
+  and he's seen it once gone"
+- Held by `margin-cat-rounds.qml`: "along her top he walks to her with it in his jaws,
+  turned about with both"
+- Held by `margin-cat-letters.qml`: "come by her other side, he turns to her with his bag on
+  and the letter in his jaws"
+- Held by `margin-cat-rounds.qml`: "the outermost goes in first, and the one after it only
+  once that meets the lip"
+- Held by `margin-cat-letters.qml`: "he sets off only once she's off his top: past an end,
+  off its line, sat elsewhere"
+- Held by `margin-cat-rounds.qml`: "she left by her other side: he trots after her, out past
+  the end on that side"
+- Held by `margin-cat-rounds.qml`: "where she sits next he comes by the end she came from
+  and lays out what he's seen"
+- Held by `margin-cat-rounds.qml`: "a showing is cut short only where he rests, and planned
+  on from there"
+- Held by `margin-cat-rounds.qml`: "cut as he packs or as he lays out again, he keeps count
+  of what he's seen laid"
+- Held by `margin-cat-letters.qml`: "drawn where she sat before, the ledge keeps the column
+  it lay on, not her new one"
+- Held by `margin-cat-letters.qml`: "and it ends: read at its end it's done, and stands as it
+  was planned to"
+- Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose, or as it
+  holds the flap"
+- Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
+- Held by `margin-cat-rounds.qml`: "his trot keeps its beat where two paces meet: three
+  frames a drawing, then four"
+- Held by `margin-cat-rounds.qml`: "no way in is over five seconds there, by the pile's end
+  or the one she came by"
+- Held by `margin-cat-rounds.qml`: "far off he goes at her chase's pace, further off he
+  bolts: no way there over six"
+- Held by `margin-cat-rounds.qml`: "past 240 pixels he gallops, his four drawings in turn,
+  to his trot from the last"
+- Held by `margin-cat-rounds.qml`: "a wide top's middle he gallops, off in its first
+  drawing and down from its last"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
-  back leave the row lying"
-- Held by `margin-cat-letters.qml`: "so a puppy leaning on a letter keeps its place whatever
-  she does"
-- Held by `margin-cat-letters.qml`: "the puppy's visit at play waits while it's on duty,
+  back leave it lying"
+- Held by `margin-cat-letters.qml`: "so the puppy sat by his bag keeps his place whatever she
+  does"
+- Held by `margin-cat-letters.qml`: "the puppy's visit at play waits while he's by his mail,
   since there is one puppy"
 - Held by `margin-cat-games.qml`: "so nothing it plays with lands on a letter: its yarn comes
   from the other side"
@@ -1226,10 +1446,48 @@ Whether the trot looks right now, his eye says on his own screen.
   however far it came"
 - Held by `margin-cat-puppy.qml`: "and stops two cells short of the cat, standing, as the cat
   notices it"
-- Owed since 2026-12-14: a case of the view's wiring, that a puppy called to its duty
+- Owed since 2026-12-14: a case of the view's wiring, that a puppy called to its mail
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
-  where the row comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
+  where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
+- Owed since 2026-12-15: "i want more attention on the dog" past its wag and its pricked
+  ears as it sits: its look up, its scratch and its lying down, drawn and not played yet
+  (below).
+- Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
+  crosses; it goes and comes by the ends of her tops, behind the one read its way is
+  given through (`MarginCatRounds.js`'s `way`).
+- Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood,
+  counted from her new seat"
+- Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on, and lays out
+  again what he's seen laid"
+- Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way:
+  only from where he stood"
+- Held by `margin-cat-rounds.qml`: "drawn at her seat with nothing up, where it lay as he
+  packs, hers as he walks"
+- Held by `margin-cat-rounds.qml`: "between two stands no stride is skipped, none shown
+  under two frames or over five"
+- Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his
+  jaws already as he comes in"
+- Held by `margin-cat-letters.qml`: "he shrugs the bag off before him where it lies, the
+  letter in his jaws throughout"
+- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside two seconds, however
+  many more are in his bag"
+- Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
+  the ledge while it packs, goes out, comes in and lays out again, some ten seconds. The
+  letter somebody waits on is in its jaws all that time, and out of his sight only while
+  the puppy is, between her old top's end and her new one's.
+- Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
+  draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
+  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell. Where it's
+  drawn is a rule with a case now (`Letters.draws`), since a slip in the view's own lines
+  left every ledge undrawn on 2026-12-16 and only the desktop's tests said so; that the
+  view sets it and the puppy's stand in one turn is what's left.
+- Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
+  the whole round, drawn for nobody; it should be laid at once, as under the launcher's
+  card.
+- Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation
+  speeds feel right" and "insanely polished and joyous"; the round has been judged only
+  as strips of every drawing in order, drawn from the scripts and the theme's rows.
 
 ### She Stays on Her Window Under His Fingers
 
@@ -1289,5 +1547,87 @@ view in the overview, which moves the view as his touchpad does.
 - Owed since 2026-12-15: a swipe between workspaces, up or down, is another gesture of
   niri's that it still says nothing of while held; she holds her ground through it as
   before.
+
+### What He Saw on His Laptop: Her Corners, Her Drop and the Puppy
+
+Joel, 2026-12-15 19:39Z, with the finer cat on his laptop: "she is looking pretty good. i do
+fine her wrapping around window corners looking stupid, and when she climbs down the side of
+something and drops to a window below, it looks very sloppy. also, i want more attention on
+the dog. i hate how he just appears when the kitty picks a spot, and he just starees at me.
+i also think he should have like a mailbag and follow after the kitty when I move windows
+and shit like that."
+
+Round a corner she was one rigid drawing snapped a quarter turn about its own middle, so
+for a moment she stood out from the window like a board. She's now drawn bent over the
+corner itself, in three drawings (`roundingA`, `roundingB` and `roundingC` in
+`modules/theme/animals.nix`), a part more of her round it in each: her head tipped over the
+edge, then her fore half down the side, then all of her on the side but a hind paw. Each is
+set against the window's own corner (`Posed.rounding`), so the corner stays where it's drawn
+under her and she's never slid along in a drawing. Going down she crouches at the edge
+first. Coming up she climbs till her head is past the corner and comes over in the same
+three, turned over the corner's diagonal: head first onto the top, a hind paw last off the
+side. Walked or climbed up to, the corner takes her as long as her own length of ground at
+her pace, and the walk or climb either side of it doesn't ease to a stop.
+
+A drawing set against a corner has her square over the window's, so a case that keeps her
+out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
+
+Down a side she went on past where it ends, on the air beside the gap under its window,
+then let go stiff, slid level through the air and walked on. She now climbs down only as
+far as the side goes. From there to the ledge under it, her own height below, or from
+beside a ledge level with her across a lane no wider than she is, she steps down onto it in
+three drawings she had, each planted where it's drawn and never slid (`Posed.alights`): she
+dives off the side, reaches for the ledge with her forepaws and lands on it crouched.
+Climbed down to in her stride, it takes her as long as that much ground at her pace and
+she walks on; from a stand she lands first.
+
+The same way taken up was as stiff: off the end of a ledge in a gap she slid out level
+through the air, snapped upright beside the gap with nothing to cling to and climbed from
+there. She now reaches up onto the side over the ledge in four drawings she had, each
+planted (`Posed.boards`): stretched out past the ledge's end, upright with her belly to
+the side and never her back, reaching for it, then on it in a stride of her climb. She
+goes out and comes upright before she goes up, so nothing of her crosses the corner of the
+window over her, and walked up to in her stride it's at her pace. Only a gap no taller
+than she is, as his laptop has, is taken so.
+
+Set off again while she was set against a corner, as when he moves the keys on before
+she's round it, she was taken for a cat a window had grown into: shoved out of it crouched,
+slid and snapped onto her new way, which goes against "things don't ever just pop into
+view" (2026-12-14) as much as his words above. A frame of hers set against a corner now
+says what's left of it (`Posed.remains`), and a walk set off from there finishes it first
+(`Falls.finishes`): the drawings left, planted where they were, each for as long as it
+had left, under half a second in all. Then she goes her new way from where the corner
+ends, turning about there if it's back the way she came. A corner bent over, a step down
+and a reach up are all finished so. Where the window under her closed or moved from under
+the corner, she's still shoved clear, grabs or falls as before.
+
+- Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
+  over its corner and planted"
+- Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
+  its top, she keeps her pace"
+- Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
+  on, no leap past a run"
+- Held by `margin-cat-journeys.qml`: "set off again midway round a corner she finishes it,
+  planted, then goes her way"
+- Held by `margin-cat-journeys.qml`: "but not where the window's gone from under the
+  corner: she falls as she did"
+- Owed since 2026-12-15: a corner grabbed as she falls and a top's end with less than her
+  length of side under it are still gone round in the old turned drawings, and onto a
+  floating window's side from under it she still rears in them.
+- Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
+  it, planted, at her pace"
+- Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches
+  up, planted, at her pace"
+- Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
+  to from a crouch on it, and a side with less than her height of it over a ledge, or over
+  a gap taller than she is, she still leaps onto level. Whether her step down and her reach
+  up look right to him he says on his laptop.
+- Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
+  just starees at me" and "he should have like a mailbag and follow after the kitty": the
+  puppy now trots in wearing his mailbag, sets it down, and packs it and follows her when
+  she goes, and has things of his own to do while he waits, turned from him (a look up at
+  her, a scratch, lying down), which The Puppy Brings the Letters, and Her Play Stays
+  holds. What's left is his word on his laptop that it no longer just appears or stares.
+- Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 [design]: ../../docs/design.md

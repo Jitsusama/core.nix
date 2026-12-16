@@ -73,19 +73,22 @@ QtObject {
     function firstRead() {
         const unread = [{ said: "\u2026", muted: true }];
         const side = said => [{ said: said }];
+        // The one row these cases watch, served `items` at its side and `parts` with it.
+        const drawn = (rows, items, now, parts) =>
+            FirstRead.drawn(rows, "health", { items, parts }, now);
         // What the row draws at each of `steps`, `[now, served]`, of a watch begun over a
         // row that last drew `held`, or nothing where `held` is null.
         const watched = (held, steps) => {
             const rows = FirstRead.unwatched();
             if (held !== null) {
-                FirstRead.drawn(rows, "health", side(held), 0);
+                drawn(rows, side(held), 0);
             }
             FirstRead.begun(rows);
             return steps.map(([now, served]) => {
                 if (served !== null) {
                     FirstRead.heard(rows, now);
                 }
-                const drew = FirstRead.drawn(rows, "health", served ?? unread, now);
+                const drew = drawn(rows, served ?? unread, now);
                 return [drew.items.map(one => one.said).join(" "), drew.wait];
             });
         };
@@ -112,29 +115,89 @@ QtObject {
         Expect.same("a second answer begins no wait of its own: the mark stands from the first's",
             watched(null, [[first, unread], [first + 60, unread], [first + 120, null]]),
             [["", 120], ["", 60], ["\u2026", 0]]);
+        // What a row draws with its side, its mark, hue, graph and note, waits with it: held
+        // alone, Health's words stood while its mark, colour and strip went and came back
+        // with the figure (B3QV1X, 2026-12-15). Each step says which look it drew, told by
+        // what the look holds and never by which object it is, and its side: `ill` is what
+        // the row last drew, `well` what its figure comes wearing, and `unsaid` what the
+        // daemon serves it unread.
+        const looks = {
+            ill: { glyph: "caution", hue: "alert", graph: { shape: "strip" }, note: "3 fail" },
+            well: { glyph: "fine", hue: "program", graph: { shape: "bar" }, note: "" },
+            unsaid: { glyph: "agent", hue: "muted", note: "" }
+        };
+        const lookNamed = parts => Object.keys(looks).find(name =>
+            JSON.stringify(looks[name]) === JSON.stringify(parts)) ?? "none";
+        const wearing = name => JSON.parse(JSON.stringify(looks[name]));
+        // `held` is the side the row last drew, "" for a row drawn with none.
+        const looked = (held, steps) => {
+            const rows = FirstRead.unwatched();
+            if (held !== null) {
+                drawn(rows, held === "" ? [] : side(held), 0, wearing("ill"));
+            }
+            FirstRead.begun(rows);
+            return steps.map(([now, served]) => {
+                if (served !== null) {
+                    FirstRead.heard(rows, now);
+                }
+                const figure = served !== null && served !== unread;
+                const drew = drawn(rows, served ?? unread, now,
+                    wearing(figure ? "well" : "unsaid"));
+                return `${lookNamed(drew.parts)} ${drew.items.map(one => one.said).join(" ")}`;
+            });
+        };
+        Expect.same("a row keeps the mark, hue, graph and note it drew with the side it keeps,"
+            + " and lets them go with it: its figure inside the wait comes wearing its own",
+            looked("257", [[first, unread], [first + 20, side("19+")]]), ["ill 257", "well 19+"]);
+        Expect.same("with no figure all stand as drawn for the wait, then the unread row whole",
+            looked("257", [[first, unread], [first + 119, null], [first + 120, null],
+                [first + 200, null]]), ["ill 257", "ill 257", "unsaid \u2026", "unsaid \u2026"]);
+        Expect.same("a row that drew nothing before is drawn as served but for its side, held"
+            + " empty", looked(null, [[first, unread], [first + 20, side("19+")]]),
+            ["unsaid ", "well 19+"]);
+        Expect.same("a row that drew its look beside no side keeps the look, its side empty",
+            looked("", [[first, unread], [first + 20, side("19+")]]), ["ill ", "well 19+"]);
+        // A place may give a row a part of its look itself, made of the row served, as
+        // Firmware gives a row with no hue the machine's: what it gave is kept beside the
+        // served parts, and stands over what it gives of the row served unread.
+        const strip = { shape: "strip" };
+        Expect.same("a row's parts are its mark, hue, graph and note as served, and as its own"
+            + " those of them its place gives it, no other field",
+            [FirstRead.partsOf({ glyph: "caution", hue: "alert", graph: strip, note: "n",
+                name: "Health" }, { hue: "machine", stays: true }),
+                FirstRead.partsOf({ glyph: "agent" }, undefined)],
+            [{ glyph: "caution", hue: "alert", graph: strip, note: "n", own: { hue: "machine" } },
+                { glyph: "agent", hue: undefined, graph: undefined, note: undefined, own: {} }]);
+        const worn = { glyph: "!", hue: "alert", note: "3 fail", graph: strip };
+        Expect.same("a waiting row wears what its place gave it last over what it gives now, a"
+            + " part given only now as kept, and nothing where its place gives none",
+            [FirstRead.over(worn, { hue: "machine" }, { hue: "muted", stays: true }),
+                FirstRead.over(worn, {}, { hue: "muted", note: "" }),
+                FirstRead.over(worn, { graph: null }, undefined), FirstRead.over(worn, {}, {})],
+            [{ hue: "machine" }, { hue: "alert", note: "3 fail" }, { graph: null }, {}]);
         const again = FirstRead.unwatched();
         FirstRead.heard(again, first);
-        FirstRead.drawn(again, "health", side("257"), first);
+        drawn(again, side("257"), first);
         FirstRead.begun(again);
         const later = first + 5000;
         FirstRead.heard(again, later);
-        const kept = FirstRead.drawn(again, "health", unread, later);
+        const kept = drawn(again, unread, later);
         Expect.same("a figure of the watch before isn't this watch's, whose wait runs from its"
             + " own first answer", [kept.items, kept.wait], [side("257"), 120]);
-        FirstRead.drawn(again, "health", side("19+"), later + 10);
+        drawn(again, side("19+"), later + 10);
         FirstRead.gone(again, "health");
-        const back = FirstRead.drawn(again, "health", unread, later + 20);
+        const back = drawn(again, unread, later + 20);
         Expect.same("a row gone and served again inside the wait has no figure of the watch",
             [back.items, back.wait], [[], 100]);
         const rows = FirstRead.unwatched();
         Expect.same("before its watch has answered a row is drawn as it's held, the mark too",
-            FirstRead.drawn(rows, "health", unread, first).items, unread);
+            drawn(rows, unread, first).items, unread);
         FirstRead.heard(rows, first);
         Expect.same("and a mark it last drew is what it keeps, never an empty slot after it",
-            FirstRead.drawn(rows, "health", unread, first + 1).items, unread);
+            drawn(rows, unread, first + 1).items, unread);
         FirstRead.gone(rows, "health");
         Expect.same("a row gone from its place keeps nothing it drew",
-            FirstRead.drawn(rows, "health", unread, first + 2).items, []);
+            drawn(rows, unread, first + 2).items, []);
         Expect.same("a side saying the mark beside a figure is no unread side",
             [FirstRead.unread(unread), FirstRead.unread(unread.concat(side("7"))),
                 FirstRead.unread([])], [true, false, false]);

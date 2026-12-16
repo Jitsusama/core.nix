@@ -37,7 +37,8 @@ use super::*;
 // nothing on, on a return noted of a carry begun before ones noted
 // already, on what the count keeps as a note is taken back and of
 // a carry dated ahead of the clock, on the minute it says a wait
-// ends at, and on what it answers once the clock is set back.
+// ends at, on what it answers once the clock is set back, and on
+// which machine a refusal names.
 mod ahead;
 mod amid;
 mod among;
@@ -47,6 +48,7 @@ mod closing;
 mod counted;
 mod looked;
 mod minute;
+mod named;
 mod older;
 mod owed;
 mod second;
@@ -308,9 +310,9 @@ fn waits_from(began: jiff::Timestamp) -> Result<(), String> {
         .expect("a minute");
     let clock = lifts.strftime("%H:%MZ");
     Err(format!(
-        "HARBOR was closed and run again here by 3 failed carries begun within the hour, so \
-         an agent's carry of it waits until {clock}: ask it again then. Nothing asked from \
-         here lifts that wait: where it must move sooner, tell your orchestrator, as a \
+        "HARBOR was closed and run again on skiff by 3 failed carries begun within the hour, so \
+         an agent's carry of it waits until {clock}: ask it again then. Nothing you ask \
+         lifts that wait: where it must move sooner, tell your orchestrator, as a \
          finding"
     ))
 }

@@ -186,7 +186,7 @@ function deviceNode(device: Device, drawing: Drawing): string {
         return (
           (stops === undefined ? "" : trace(stops)) +
           deviceFacts(device, stops !== undefined, drawing) +
-          deviceWays(device, mycelium)
+          deviceWays(device, network, mycelium)
         );
       },
     },

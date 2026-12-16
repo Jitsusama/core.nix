@@ -1197,8 +1197,9 @@ known to have built nothing, leaving out any that took under a third of the
 longest of its newest fifty. A round begins its tests longest first by the same
 figure, after those `elsewhere.json` sends to another machine, which it starts
 ahead of them all: such a test waits on that machine and on none of the net's
-builders. No more start at once for it, and a listed test that is built on the
-net's machine after all keeps the early place.
+builders. No more start at once for it, unless the file sends every test of a
+kind, as below, and a listed test that is built on the net's machine after all
+keeps the early place.
 
 Up to eight such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
@@ -1217,13 +1218,51 @@ pinned to or ends with it past a dash, the exit written at its end, and the
 hash of the log as
 carried. A run that failed there, one that says less, and one not back within
 twice the quiet seconds the file gives its test are built on the net's own
-machine as before, and so is every later run of the test at that commit: a
-test fails, is held flaky or is listed only by runs the net made itself.
+machine as before, and so is every later run of the test at that commit:
+unless the file gives `alone`, below, a test fails, is held flaky or is
+listed only by runs the net made itself.
 After a run that wasn't back in time nothing is sent for an hour. The net's
 log says each of these, and a round's line names the machine each such pass
 was counted from. With no file, nothing is sent, and a file that names
 machines with no line pinning a run to one, or two machines a run on one of
 which would be taken for the other's, is refused whole.
+
+The file may also send every test of a kind, and count a failure where it was
+made. `every` is a table of how a test's name opens, each with the quiet
+seconds of a test that opens so: `vm-` sends every VM test and an empty
+opening every check, the longest opening that fits a name gives its seconds,
+and a test's own row in `tests` comes before any, so such a file need give no
+`tests`. A narrowed test and a Mac's comparison are never sent, whatever
+opening fits their names. Such a file need pin no run to a machine: a pass is
+counted from whichever machine says it took the run.
+A round then runs its own count and as many more as the file's `at_once`,
+since a test waiting on another machine costs the net's own nothing. That
+round builds no more of its tests on the net's machine at once than its own
+count, and names no more of their derivations at once ahead of sending them:
+a day no machine takes a run is a slower round, not a heavier machine. The
+count is the round's from its beginning to its end, whatever becomes of the
+file meanwhile, and it holds the round's tests alone: a search, the quick
+look beside a round, a settling run and a pass made again wait for none of
+it, as before. A test that waited for its place is not said to have run the
+longer for it, and one a hold came for while it waited to build is not begun
+once it next asks, every five seconds, unless a place frees first; one that
+waited to have its derivation named goes on to be sent. `alone`
+is a list of one comment line or more. Where the file gives it, a failure that says all a
+pass must is counted, the first of the two that make a test red, and the
+test's second run goes to another machine too, whole, with those lines under
+the first line of its `run.sh`, by which the machines' keeper gives it a
+machine that runs nothing else. A second failure there is the red where
+another machine made it than made the first, and a pass there is a pass on a
+second run. A second failure from the machine that made the first tells the
+test's failure from that machine's own no better than the first did: it is
+not counted, its log left where it was carried, and the run is built on the
+net's machine. Which machine takes a run is its keeper's to say; where the
+file pins none the net names none, and where it pins, the second run is
+pinned as any other is, to the first failure's machine too. A second run not
+back within its time is
+built on the net's machine and keeps no other run from being sent, since it
+waited for a machine to stand empty. Without `alone`, a failure counts only
+as made on the net's machine.
 
 A pass counted so says the other machine was asked for the net's own build,
 not that the two build alike. So the net builds one counted pass in ten on

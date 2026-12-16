@@ -1,7 +1,8 @@
 """The desktop test's launcher holds meetings area.
 
 Here the launcher finds, joins, answers, moves and cancels Google's meetings, and Meet starts
-one.
+one; and Super+N opens one begun as a letter, with what a session asks and a battery about to
+go, each by itself.
 
 tests/desktop/desktop.nix runs this through pytest inside the driver (tests/lib/vm_pytest.py), and
 its opening comment says what the test proves. Every test asks for the desktop, started once a run
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 from desktop_session import (
+    INBOX,
     LAUNCHER_OPEN,
     MISSION,
     NOTICES,
@@ -25,10 +27,11 @@ from desktop_session import (
     kept,
     now_rows,
     retry,
+    shot_at_joels_scales,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
 
@@ -670,14 +673,14 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         # A minute and a half on: said at its reminder, a minute before,
         # once the shell's minute passes it, and as it starts its notice,
         # still open, says so in place, with no card drawn; the puppy
-        # comes up beside the cat for it, since nothing else says the start,
-        # told by the pose it stands on duty in, which no visit at play has.
+        # holds a letter out beside the cat for it, since nothing else says
+        # the start, told by her report's word that it offers one.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
         two = dt.timedelta(minutes=2)
         with desktop.told("arrives Design Review", timeout=two):
             desktop.as_account("systemctl --user restart google.service")
         with desktop.told("rewords Design Review", timeout=two):
-            desktop.reported("sits cat ", lambda sat: "puppyWaiting" in sat, desktop.mark(), two)
+            desktop.reported("sits cat ", lambda sat: '"offers":true' in sat, desktop.mark(), two)
         # One notice, unread, so what's kept of it says the start, and
         # nothing the reminder.
         machine.wait_until_succeeds(
@@ -1108,6 +1111,253 @@ def test_meet_copies_a_new_meetings_link_last_without_opening_meet(desktop: Desk
     machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
     machine.succeed(f"grep -qxF '{{\"make\":{{}}}}' {asked}")
     machine.fail(f"grep -qF new-abcd-efg {opened}")
+
+
+# What the session asks in the letter's case: its line, and the whole ask its line is cut
+# from, in paragraphs, as a session writes what led to its question.
+ASKED = "Where does a receipt go that names two trips?"
+LED = (
+    "Eleven of the March receipts name two trips, and the totals are filed by trip.\n\n"
+    f"{ASKED}\n\nI stopped at the first of them, so the other 140 wait."
+)
+# What follows the second answer is more than a row says after a name, so it's said at its side.
+BOTH = "it counts in both totals, so the month's spend reads double until the split is mended"
+TRIPS = [
+    {"value": "first", "label": "The First Trip", "description": "it counts in that trip alone"},
+    {"value": "both", "label": "Both Trips", "description": BOTH},
+]
+
+
+# Where the letter's case keeps the guest's clock as its meeting began. The meeting is a letter
+# for five minutes from then (Calendar.js's AFTER), which no wait here stretches with a
+# builder's load, so each wait for a letter says how far into them it is: a pile found
+# without the meeting on a slow builder is read from the clock, not from the pile.
+BEGAN = "/run/design-review-began"
+
+
+def letter_opened(desktop: Desktop, name: str, says: str, shot: str = "") -> Json:
+    """Wait for Super+N's letter of this name, its path saying where it is; shoot it.
+
+    The cursor is on what it is, and its keys name the one for the next while one stands
+    after it: read from the row's keys, since the foot may still say what the last answer did.
+    """
+
+    def opened(shown: Json) -> bool:
+        row = shown["selected"] or {}
+        on = str(row.get("is", "")).startswith("on:waiting:next:is:")
+        last = says.split()[1] == says.split()[3]
+        keyed = ("Super+N next" in row.get("told", [])) != last
+        return shown["held"][-1:] == [name] and shown["hint"] == says and on and keyed
+
+    since = desktop.machine.succeed(f"echo $(( $(date +%s) - $(cat {BEGAN}) ))").strip()
+    desktop.machine.log(f"{name} {says!r} is waited for {since} s after the meeting began")
+    shown = desktop.launcher_until(opened)
+    assert shown["mode"] == "normal", shown
+    # Its count is said whole, however long the path before it.
+    assert shown["hintWhole"], shown
+    if shot and desktop.values["shots"]:
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(opened))
+    return shown
+
+
+def answer_reached(desktop: Desktop, says: Json) -> None:
+    """Wait for the cursor on an answer saying this, its name and what follows it; shoot it."""
+
+    def reached(shown: Json) -> bool:
+        on = shown["selected"] or {}
+        return all(on.get(part) == said for part, said in says.items())
+
+    desktop.launcher_until(reached)
+    if desktop.values["shots"]:
+        shot = "letter-session-asks-on-an-answer"
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
+
+
+def context_stands(shown: Json) -> str:
+    """Hold the ask's letter to what its card says over its rows, and give what led to it."""
+    head = shown["letter"]
+    assert head["led"].startswith("Eleven of the March receipts"), head
+    assert head["led"].endswith("so the other 140 wait."), head
+    assert not head["cut"], head
+    assert head["stands"].startswith("holds up "), head
+    assert not shown["drawer"]["out"], shown["drawer"]
+    # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
+    assert shown["inView"] == {"top": 0, "bottom": 4}, shown
+    # Its path, too long for the line with its count, is cut from its root: never the menu
+    # it's filed in, and its own name not at all while what's before it can give way.
+    steps = shown["pathDrawn"]
+    assert [step["said"] for step in steps][:2] == ["\u2026", "Needs You"], steps
+    assert not steps[-1]["cut"], steps
+    assert "Super+N next" in shown["hints"], shown["hints"]
+    assert shown["gutter"]["numbers"][:2] == ["1", "2"], shown["gutter"]
+    return str(head["led"])
+
+
+def a_count_goes_by_the_numbers_drawn(desktop: Desktop) -> None:
+    """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is.
+
+    That row's answer says what follows it at its side, whole, being too long for its row.
+    """
+
+    def aside(shown: Json) -> bool:
+        on = shown["selected"] or {}
+        said = shown["drawer"]["out"] and shown["drawer"]["body"] == BOTH
+        return on.get("name") == "Both Trips" and on.get("note") == "" and said
+
+    desktop.machine.send_chars("2G")
+    desktop.launcher_until(aside)
+    if desktop.values["shots"]:
+        shot = "letter-session-asks-where-an-answer-leads"
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(aside))
+    desktop.machine.send_chars("gg")
+    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKED)
+
+
+def return_held_once(desktop: Desktop, name: str) -> None:
+    """Press Return on a letter that opened by no key of his: it's held, and the letter stays."""
+    desktop.machine.send_key("ret")
+    shown = desktop.launcher_until(lambda shown: shown["returned"].get("act") == "waited")
+    assert shown["held"][-1:] == [name], shown
+
+
+def past_the_last(desktop: Desktop) -> None:
+    """Press Super+N past the last letter: For You opens, and pressed again there it closes."""
+    machine = desktop.machine
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+    if desktop.values["shots"]:
+        shot_at_joels_scales(desktop, "letter-past-the-last")
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: not shown["open"])
+
+
+@pytest.fixture
+def three_need_joel(desktop: Desktop) -> Iterator[str]:
+    """Stage three things that need Joel, and give the session's name.
+
+    They are its ask, with answers; the stand-in's Design Review, begun; and the battery, off
+    its charger and about to go. Its test asks for the stand-in Google before this.
+    """
+    machine = desktop.machine
+    capacity = "/sys/module/test_power/parameters/battery_capacity"
+    was = machine.succeed(f"cat {capacity}").strip()
+    desktop.pi_session()
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
+    since = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    ask = {"choices": TRIPS, "recommended": "first"}
+    wants = {"kind": "question", "since": since, "said": ASKED, "asked": LED, "ask": ask}
+    try:
+        # A minute and a half on, the meeting says in place that it starts, two others
+        # asked to it, so its letter says who he's in it with. The other two are staged
+        # while it's waited for, so the case has the meeting's whole five minutes as a
+        # letter.
+        guests = '"GOOGLE_STAND_IN_GUESTS=Ana Lima,Tomas Reyes"'
+        soon = "GOOGLE_STAND_IN_SOON=90000"
+        desktop.as_account(f"systemctl --user set-environment {soon} {guests}")
+        with desktop.told("rewords Design Review", timeout=dt.timedelta(minutes=3)):
+            desktop.as_account("systemctl --user restart google.service")
+            desktop.power("off")
+            machine.succeed(f"echo 8 > {capacity}")
+            desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": wants})
+        machine.succeed(f"date +%s > {BEGAN}")
+        yield "A quest of its own & whole"
+    finally:
+        machine.succeed(f"echo {was} > {capacity}")
+        desktop.power("on")
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+        unset = "GOOGLE_STAND_IN_SOON GOOGLE_STAND_IN_GUESTS"
+        desktop.as_account(f"systemctl --user unset-environment {unset}")
+
+
+@pytest.mark.usefixtures("google")
+def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
+    desktop: Desktop, three_need_joel: str
+) -> None:
+    """Super+N opens what needs Joel next by itself, and once that's done with, the next.
+
+    A session's ask leads, the cursor on what it is, where Return goes to its session and sends
+    no answer; ]b and [b step, to the meeting begun and back, and leave a letter lying; an
+    answer he moves to goes by one Return, and as its session stops asking, that letter is
+    counted no more and the meeting's opens in its place, its first Return held; Super+N on a
+    letter opens the one after, the battery about to go, which the machine's own being last
+    is; and past the last it opens For You, where it closes. The chord is the real one and the
+    machine says nothing of what it opens, so this is the default Joel lives with.
+    """
+    first = "\u00b7 1 of 3"
+    machine = desktop.machine
+    session = three_need_joel
+
+    def all_three(_: bool) -> bool:
+        """Press Super+N until its pile holds all three, the session's ask leading."""
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        shown = desktop.showing()
+        # Said in the run's log, so a pile that never holds the three says what it held.
+        machine.log(f"Super+N opened {shown['held']}, {shown['hint']!r}: {shown['rows']}")
+        if shown["held"][-1:] == [session] and shown["hint"] == first:
+            return True
+        desktop.close_launcher()
+        return False
+
+    retry(all_three, timeout=dt.timedelta(seconds=60))
+    shown = letter_opened(desktop, session, first, "letter-session-asks")
+    # Go To isn't listed: it's the Return of the row he stands on. What led to the ask
+    # stands whole in the card over its rows, with no drawer, so it stays as he moves
+    # onto an answer, and the answers count from one under a row with no number.
+    acts = ["Deal With It", "Put It Off"]
+    assert shown["rows"] == [ASKED, "The First Trip", "Both Trips", *acts], shown
+    assert shown["held"][:3] == ["now", "For You", "Needs You"], shown
+    assert shown["selected"]["verb"] == "go to", shown
+    led = context_stands(shown)
+    a_count_goes_by_the_numbers_drawn(desktop)
+    # ]b steps to the meeting begun, which people wait on him in, and [b back, the ask
+    # left lying.
+    machine.send_chars("]b")
+    shown = letter_opened(desktop, "Design Review", "\u00b7 2 of 3", "letter-meeting")
+    assert shown["rows"][1:] == ["Open in Calendar"], shown
+    assert shown["letter"]["stands"] == "with Ana Lima and Tomas Reyes", shown
+    assert shown["letter"]["when"].startswith("began "), shown
+    machine.send_chars("[b")
+    letter_opened(desktop, session, first)
+    # Return on what it is goes to its session, and nothing is sent.
+    machine.send_key("ret")
+    machine.wait_until_succeeds(
+        desktop.in_session("niri msg --json focused-window | grep -q TESTQA"),
+        timeout=dt.timedelta(seconds=10),
+    )
+    desktop.launcher_until(lambda shown: not shown["open"])
+    # The machine tells the session its battery is low, so only what's Joel's is looked for.
+    sent = desktop.as_account(f"cat {INBOX}/*.json 2> /dev/null || true")
+    assert '"from":"joel"' not in sent, sent
+    # An answer he moves to goes by one Return; its session asking no more, its letter is
+    # counted no more and the meeting's opens by itself.
+    machine.send_key("meta_l-n")
+    desktop.launcher_ready()
+    letter_opened(desktop, session, first)
+    machine.send_chars("j")
+    answer_reached(desktop, {"name": "The First Trip", "note": "it counts in that trip alone"})
+    assert desktop.showing()["letter"]["led"] == led, led
+    machine.send_key("ret")
+    machine.wait_until_succeeds(
+        desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"value":"first"\''),
+        timeout=dt.timedelta(seconds=10),
+    )
+    # It's the one thing of Joel's sent: the Return that went to the session sent none,
+    # however late one would have landed.
+    sent = desktop.as_account(f"cat {INBOX}/*.json")
+    assert sent.count('"from":"joel"') == 1, sent
+    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+    letter_opened(desktop, "Design Review", "\u00b7 1 of 2", "letter-meeting-next")
+    # It opened under him by no key of his, so a Return meant for the ask joins no call.
+    return_held_once(desktop, "Design Review")
+    # Super+N on a letter opens the one after: the battery's, the last, with nothing to
+    # press, since a machine off its charger saves power already
+    # (modules/power-profiles-daemon), so it says what to do instead.
+    machine.send_key("meta_l-n")
+    shown = letter_opened(desktop, "Battery", "\u00b7 2 of 2", "letter-machine")
+    assert len(shown["rows"]) == 1, shown
+    assert shown["selected"]["note"] == "plug in to keep going", shown
+    past_the_last(desktop)
 
 
 # A binding that throws or assigns the wrong type only warns, and

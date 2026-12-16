@@ -134,7 +134,9 @@ describe("arriving with a carried session", () => {
 		expect(
 			await git(tree, "branch", "-a", "--format=%(refname)"),
 			"the twin's own branch doesn't come as the origin's",
-		).toBe("refs/heads/topic\nrefs/remotes/origin/main");
+		).toBe(
+			"refs/heads/topic\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main",
+		);
 		expect(
 			await git(twin, "status", "--porcelain"),
 			"and the twin is left as it was",
@@ -222,6 +224,7 @@ describe("arriving with a carried session", () => {
 			"gone goes; same stays; caught follows origin; main and moved, past what's here, come from origin, leaving nothing aside",
 		).toBe(
 			[
+				`refs/remotes/origin/HEAD ${await at("main")}`,
 				`refs/remotes/origin/caught ${await at("caught")}`,
 				`refs/remotes/origin/main ${await at("main")}`,
 				`refs/remotes/origin/moved ${await at("moved")}`,
@@ -296,6 +299,7 @@ describe("arriving with a carried session", () => {
 			"the twin's own x, cloned as origin's, makes way for origin's x/y",
 		).toBe(
 			[
+				`refs/remotes/origin/HEAD ${main}`,
 				`refs/remotes/origin/main ${main}`,
 				`refs/remotes/origin/x/y ${main}`,
 			].join("\n"),
@@ -362,11 +366,16 @@ describe("arriving with a carried session", () => {
 
 		expect(whole, "it arrived whole").toBe(true);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(head);
+		const main = await git(
+			await git(tree, "remote", "get-url", "origin"),
+			"rev-parse",
+			"main",
+		);
 		expect(
 			await refsBesideTheTree(tree),
 			"origin's main comes at origin's commit, for fetches to say they have it; the twin's own doesn't",
 		).toBe(
-			`refs/remotes/origin/main ${await git(await git(tree, "remote", "get-url", "origin"), "rev-parse", "main")}`,
+			`refs/remotes/origin/HEAD ${main}\nrefs/remotes/origin/main ${main}`,
 		);
 	});
 

@@ -791,12 +791,12 @@ mod tests {
                 landing(n, by, &format!("core.nix#{n}"), None)
             })
             .collect();
-        let measures = [to_see::in_a_row(&landed, "ORCH01")];
-        let laid = "4 in a row by OTHER01, 3 in a row by WRITER1";
+        let measures = [to_see::tests::ruled(&landed, "ORCH01")];
+        let laid = "4 pieces in a row by OTHER01, 3 pieces in a row by WRITER1";
         let (card, next) = compose("18:10", &measures, &Kept::default(), &none());
         assert!(
             card.contains(&format!(
-                "Drag: landings in a row that gave Joel nothing to see, the most by one \
+                "Drag: pieces in a row that gave Joel nothing to see, the most by one \
                  session in the last day, 4 against at most 2, to ORCH01: {laid}.\n"
             )),
             "the drag's line didn't name each session whose run is past his rule: {card}"
@@ -816,7 +816,7 @@ mod tests {
             &none(),
         );
         let steered = format!(
-            "{FOLLOWED}landings in a row that gave Joel nothing to see, the most by one \
+            "{FOLLOWED}pieces in a row that gave Joel nothing to see, the most by one \
              session in the last day, hasn't moved in 2 hours: still 4, with ORCH01: \
              {laid}.{STEER}"
         );
@@ -844,12 +844,12 @@ mod tests {
                 )
             })
             .collect();
-        let crowd = [to_see::in_a_row(&many, "ORCH01")];
+        let crowd = [to_see::tests::ruled(&many, "ORCH01")];
         let (crowded, _) = compose("18:10", &crowd, &Kept::default(), &none());
         assert!(
             crowded.contains(
-                "3 against at most 2, to ORCH01: 3 in a row by SEAT00, 3 in a row by SEAT01, \
-                 3 in a row by SEAT02 and 2 more.\n"
+                "3 against at most 2, to ORCH01: 3 pieces in a row by SEAT00, 3 pieces in a \
+                 row by SEAT01, 3 pieces in a row by SEAT02 and 2 more.\n"
             ),
             "a drag laid to many sessions named more than the first few: {crowded}"
         );

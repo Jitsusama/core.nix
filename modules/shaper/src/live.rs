@@ -1,5 +1,5 @@
 //! The one-way controller (src/oneway.rs), shaping as the recorder writes.
-//! The recorder (src/record.rs) writes each probe's one-way delays to a day
+//! The recorder (src/record/) writes each probe's one-way delays to a day
 //! file; the shaper reads each line the file gains, makes seconds of them
 //! as a replay does (src/replay.rs), and steps the controller on each, so
 //! the rates that shape a link are the ones a replay of its lines scores.

@@ -1734,7 +1734,7 @@ describe("spawn into a host", () => {
 			await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
 		);
 		expect(report).toContain(
-			`Warning: Could not parse package config at ${path}: it isn't JSON\n`,
+			`Warning: Could not parse package config at ${path}: it isn't JSON, at a place its parser doesn't name; a JSON reader's words would quote the file, so finding it is for the person to do\n`,
 		);
 		expect(report).not.toContain("kestrel");
 		expect(report).not.toContain("print-key");

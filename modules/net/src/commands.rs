@@ -116,7 +116,15 @@ fn daemon() -> Help {
         "daemon",
         "read every source in turn, keep the record the views draw and serve it",
     )
-    .example("net daemon", "what net.service runs")
+    .option(
+        "--words FILE",
+        "the launcher's words, without which it makes no Home rows",
+    )
+    .example("net daemon", "the record and the network's records alone")
+    .example(
+        "net daemon --words FILE",
+        "what net.service runs: Home's rows too",
+    )
     .exit(Exit::Failed, "the record can't be written")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }

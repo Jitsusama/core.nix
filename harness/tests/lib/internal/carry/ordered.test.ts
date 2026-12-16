@@ -202,6 +202,131 @@ describe("telling an arriving session who carried it", () => {
 		);
 	});
 
+	// A carry a program asked a node for is stamped as that node's, its
+	// reason opening with who asked: the node chose nothing, and saying
+	// it did tells the session a machine judged what a program wanted.
+	it("says a carry a program asked a node for as at that program's asking, never the node's choice", () => {
+		const root = folder(made, "steer");
+
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by: "node@osprey",
+			why: "asked by mover.service on heron: osprey is being put away",
+		});
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
+		expect(steer?.text).toBe(
+			"This session was carried here from osprey at the asking of mover.service on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as mover.service asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.",
+		);
+	});
+
+	// The node holds a unit's name to no space, trims none of the
+	// program's words, and a unit's name may hold a slash or a colon.
+	it.each([
+		[
+			"a unit whose name holds a space",
+			"asked by mover job on heron: osprey is being put away",
+			"mover job",
+		],
+		[
+			"words that open with a space",
+			"asked by mover.service on heron:  osprey is being put away",
+			"mover.service",
+		],
+		[
+			"a unit in a slice, its name holding a colon",
+			"asked by background.slice/agents:1.service on heron: osprey is being put away",
+			"background.slice/agents:1.service",
+		],
+		[
+			"a unit whose name holds « on »",
+			"asked by lights on timer on heron: osprey is being put away",
+			"lights on timer",
+		],
+	])("reads the program that asked from %s", (_which, why, unit) => {
+		const root = folder(made, "steer");
+
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by: "node@osprey",
+			why,
+		});
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer?.text).toBe(
+			`This session was carried here from osprey at the asking of ${unit} on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as ${unit} asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.`,
+		);
+	});
+
+	// A pin: the words a program gave are its own, « on » and colon too.
+	it("leaves the program's own words whole where they name a machine as the stamp does", () => {
+		const root = folder(made, "steer");
+
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by: "node@osprey",
+			why: "asked by mover.service on heron: it runs on tern: more room",
+		});
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer?.text).toContain(
+			"at the asking of mover.service on heron, for it runs on tern: more room. ",
+		);
+	});
+
+	// A pin: only a node stamps who asked; another's reason is its own.
+	it("reads no program from an orchestrator's reason that opens as a node's stamp does", () => {
+		const root = folder(made, "steer");
+
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by: "WCJQSG",
+			why: "asked by mover.service on heron: osprey is being put away",
+		});
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer?.text).toBe(
+			"This session was carried here from osprey by WCJQSG, for asked by mover.service on heron: osprey is being put away. The person didn't carry it: WCJQSG, the orchestrator above its quest, ordered it, and the mycelium node checked that it may. Carry on where you left off.",
+		);
+	});
+
+	// A pin: a reason that only begins that way names no program.
+	it("says a node's carry as its own where its reason names no program whole", () => {
+		const root = folder(made, "steer");
+
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by: "node@osprey",
+			why: "asked by nobody it could name",
+		});
+
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer?.text).toBe(
+			"This session was carried here from osprey by node@osprey, for asked by nobody it could name. The person didn't carry it, and no orchestrator ordered it: the mycelium node on osprey chose to, on its own. Carry on where you left off.",
+		);
+	});
+
 	// A session that asks its own carry is stamped with its own address.
 	it.each([
 		["as the node stamps it", sessionAddress(SESSION)],

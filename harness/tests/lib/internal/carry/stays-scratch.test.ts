@@ -1,5 +1,5 @@
 /**
- * What a quest's scratch folder holds that a carry takes nothing of
+ * What of a quest's scratch folder stays when a carry packs the rest
  * (lib/internal/carry/stays-scratch.ts), listed from real folders.
  */
 
@@ -25,44 +25,43 @@ function written(at: string, path: string): void {
 	writeFileSync(join(at, path), "x\n");
 }
 
-describe("what a quest's scratch folder holds that a carry takes nothing of", () => {
-	it("names each entry right in it, a folder as one name, the folders first", () => {
+describe("what of a quest's scratch folder stays when a carry packs the rest", () => {
+	it("names each path the archive leaves out, once at its top, and none that goes", async () => {
 		const at = scratch();
-		written(at, "zeta/one.txt");
 		written(at, "labs/run/out.txt");
-		written(at, "labs/run/deeper/more.txt");
+		written(at, "labs/node_modules/pkg/index.js");
 		written(at, "notes.md");
-		written(at, "mid/one.txt");
-		written(at, "alpha/one.txt");
+		written(at, ".env");
+		written(at, "clone/.git/HEAD");
+		written(at, "clone/src/main.ts");
+		symlinkSync(join(at, "notes.md"), join(at, "latest"));
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
-			names: ["alpha/", "labs/", "mid/", "zeta/", "notes.md"],
+			names: [".env", "clone/", "labs/node_modules/", "latest"],
 			more: 0,
 			tmp: 0,
 		});
 	});
 
-	it("names nothing of its handover, which the quest's share may bring", () => {
+	it("says nothing of a scratch all of which goes", async () => {
 		const at = scratch();
 		written(at, "handover/HANDOVER.md");
 		written(at, "handover/skiff/notes.txt");
+		written(at, "labs/run/out.txt");
 		written(at, "notes.md");
 
-		expect(scratchIn(at, QUEST, [])).toMatchObject({
-			names: ["notes.md"],
-			more: 0,
-		});
+		expect(await scratchIn(at, QUEST, [])).toBeUndefined();
 	});
 
-	it("counts what its tmp holds, less the cache the harness links there", () => {
+	it("counts what its tmp holds, less the cache the harness links there", async () => {
 		const at = scratch();
 		written(at, "tmp/findings.md");
 		written(at, "tmp/run/log.txt");
 		mkdirSync(join(at, "tmp", "jiti"));
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
 			names: [],
@@ -74,14 +73,14 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 	// Root reads a folder whatever its mode says.
 	it.skipIf(process.getuid?.() === 0)(
 		"names its tmp where that can't be listed, since it may hold a session's files",
-		() => {
+		async () => {
 			const at = scratch();
 			written(at, "tmp/findings.md");
 			written(at, "notes.md");
 			chmodSync(join(at, "tmp"), 0o000);
 			try {
-				expect(scratchIn(at, QUEST, [])).toMatchObject({
-					names: ["tmp/", "notes.md"],
+				expect(await scratchIn(at, QUEST, [])).toMatchObject({
+					names: ["tmp/"],
 					tmp: 0,
 				});
 			} finally {
@@ -90,7 +89,7 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		},
 	);
 
-	it("says nothing of a scratch as the harness's own writers leave it", () => {
+	it("says nothing of a scratch as the harness's own writers leave it", async () => {
 		const workspaces = folder(made, "workspaces");
 		const env = questCommandEnvironment(
 			workspaces,
@@ -105,10 +104,10 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		written(at, "outbox.from-tern/runs.jsonl");
 		written(at, "handover/kestrel/s-one.started");
 
-		expect(scratchIn(at, QUEST, [])).toBeUndefined();
+		expect(await scratchIn(at, QUEST, [])).toBeUndefined();
 	});
 
-	it("names an entry that has one of the harness's names and is not what the harness keeps", () => {
+	it("names an entry that has one of the harness's names and is not what the harness keeps", async () => {
 		const at = scratch();
 		for (const file of ["arrivals", "cache", "handover", "tmp"]) {
 			written(at, file);
@@ -116,15 +115,15 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		written(at, "outbox.from-tern.notes.md");
 		written(at, "outside-writes.jsonl/mine.txt");
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
 			names: [
-				"outside-writes.jsonl/",
 				"arrivals",
 				"cache",
 				"handover",
 				"outbox.from-tern.notes.md",
+				"outside-writes.jsonl/",
 				"tmp",
 			],
 			more: 0,
@@ -132,7 +131,7 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		});
 	});
 
-	it("names and counts what only begins as one of the harness's names does", () => {
+	it("names nothing that only begins as one of the harness's names does, and counts it in tmp", async () => {
 		const at = scratch();
 		written(at, "arrivals-mine/one.txt");
 		written(at, "cached/one.txt");
@@ -141,29 +140,23 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		written(at, "outside-writes.jsonl.bak");
 		written(at, "tmp/jiti.log");
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
-			names: [
-				"arrivals-mine/",
-				"cached/",
-				"handover.old/",
-				"my-outbox.from-tern/",
-				"outside-writes.jsonl.bak",
-			],
+			names: [],
 			more: 0,
 			tmp: 1,
 		});
 	});
 
-	it("names a tmp that is a link as one entry, and counts nothing behind it", () => {
+	it("names a tmp that is a link as one entry, and counts nothing behind it", async () => {
 		const at = scratch();
 		const elsewhere = folder(made, "elsewhere");
 		written(elsewhere, "secret.txt");
 		mkdirSync(at, { recursive: true });
 		symlinkSync(elsewhere, join(at, "tmp"));
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
 			names: ["tmp"],
@@ -172,59 +165,59 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 		});
 	});
 
-	it("names a handover that is a link as one entry, and nothing behind it", () => {
+	it("names a handover that is a link as one entry, and nothing behind it", async () => {
 		const at = scratch();
 		const elsewhere = folder(made, "elsewhere");
 		written(elsewhere, "secret.txt");
 		mkdirSync(at, { recursive: true });
 		symlinkSync(elsewhere, join(at, "handover"));
 
-		const listed = scratchIn(at, QUEST, []);
+		const listed = await scratchIn(at, QUEST, []);
 
 		expect(listed).toMatchObject({ names: ["handover"], more: 0 });
 		expect(JSON.stringify(listed)).not.toContain("secret.txt");
 	});
 
-	it("names no tree the carry takes, nor a folder that holds one", () => {
+	it("names nothing in a tree the carry takes, and what lies beside one", async () => {
 		const at = scratch();
-		written(at, "app/src/main.ts");
-		written(at, "clones/lib/src/index.ts");
-		written(at, "application/notes.md");
+		written(at, "app/.env");
+		written(at, "clones/lib/.env");
+		written(at, "clones/.notes");
+		written(at, "application/.env");
 
 		expect(
-			scratchIn(at, QUEST, [join(at, "app"), join(at, "clones", "lib")]),
-		).toMatchObject({ names: ["application/"], more: 0 });
+			await scratchIn(at, QUEST, [join(at, "app"), join(at, "clones", "lib")]),
+		).toMatchObject({ names: ["application/.env", "clones/.notes"], more: 0 });
 	});
 
-	it("names a folder whose name a taken tree's only begins with", () => {
+	it("names what is in a folder whose name a taken tree's only begins with", async () => {
 		const at = scratch();
-		written(at, "app/notes.md");
-		written(at, "application/src/main.ts");
+		written(at, "app/.env");
+		written(at, "application/.env");
 
-		expect(scratchIn(at, QUEST, [join(at, "application")])).toMatchObject({
-			names: ["app/"],
-			more: 0,
-		});
+		expect(await scratchIn(at, QUEST, [join(at, "application")])).toMatchObject(
+			{ names: ["app/.env"], more: 0 },
+		);
 	});
 
-	it("says nothing of a scratch that isn't there", () => {
-		expect(scratchIn(scratch(), QUEST, [])).toBeUndefined();
+	it("says nothing of a scratch that isn't there", async () => {
+		expect(await scratchIn(scratch(), QUEST, [])).toBeUndefined();
 	});
 
-	it("names the first eight by character and counts the rest", () => {
+	it("names the first eight by character and counts the rest", async () => {
 		const at = scratch();
-		for (let one = 0; one < 11; one++) written(at, `run-${one}.txt`);
+		for (let one = 0; one < 11; one++) written(at, `.run-${one}`);
 
-		expect(scratchIn(at, QUEST, [])).toMatchObject({
+		expect(await scratchIn(at, QUEST, [])).toMatchObject({
 			names: [
-				"run-0.txt",
-				"run-1.txt",
-				"run-10.txt",
-				"run-2.txt",
-				"run-3.txt",
-				"run-4.txt",
-				"run-5.txt",
-				"run-6.txt",
+				".run-0",
+				".run-1",
+				".run-10",
+				".run-2",
+				".run-3",
+				".run-4",
+				".run-5",
+				".run-6",
 			],
 			more: 3,
 		});
@@ -233,33 +226,33 @@ describe("what a quest's scratch folder holds that a carry takes nothing of", ()
 	it.each([
 		[8, 0],
 		[9, 1],
-	])("of %i entries counts %i past the named", (entries, more) => {
+	])("of %i paths that stay counts %i past the named", async (paths, more) => {
 		const at = scratch();
-		for (let one = 0; one < entries; one++) written(at, `run-${one}.txt`);
+		for (let one = 0; one < paths; one++) written(at, `.run-${one}`);
 
-		expect(scratchIn(at, QUEST, [])).toMatchObject({ more });
+		expect(await scratchIn(at, QUEST, [])).toMatchObject({ more });
 	});
 
-	it("says why where it can't be listed", () => {
+	it("says a scratch that is a file is no folder", async () => {
 		const at = scratch();
 		written(join(at, ".."), QUEST.toLowerCase());
 		const file = join(at, "..", QUEST.toLowerCase());
 
-		expect(scratchIn(file, QUEST, [])).toEqual({
+		expect(await scratchIn(file, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: file,
-			unread: expect.stringContaining("ENOTDIR"),
+			unread: "it isn't a folder",
 		});
 	});
 
-	it("lists no scratch that is a link, and says so", () => {
+	it("lists no scratch that is a link, and says so", async () => {
 		const at = scratch();
 		const elsewhere = folder(made, "elsewhere");
 		written(elsewhere, "secret.txt");
 		mkdirSync(join(at, ".."), { recursive: true });
 		symlinkSync(elsewhere, at);
 
-		expect(scratchIn(at, QUEST, [])).toEqual({
+		expect(await scratchIn(at, QUEST, [])).toEqual({
 			quest: QUEST,
 			folder: at,
 			unread: "it is a link, which isn't followed",

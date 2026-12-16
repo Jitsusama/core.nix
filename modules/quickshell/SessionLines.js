@@ -323,12 +323,14 @@ function shellSays(locked, still) {
     return still ? "still" : "";
 }
 
-// Why a sound was held, by what became of it (wantBell), as its line ends:
-// the mark's words first, as they were before the shell's own away held
-// one too, so a count of either reads the journal apart, and the held
-// notices' own where they hushed it, whichever away stood beside them,
-// and the lock's.
+// Why a sound was held, by what became of it (wantBell, or "called" by
+// WantRaisings.js's wantBellInCall), as its line ends: the mark's words
+// first, as before the shell's own away held one too, so a count of
+// either reads the journal apart; held notices' own; the lock's; a call's.
 function heldSince(bell) {
+    if (bell === "called") {
+        return "since a call is on";
+    }
     if (bell === "hushed") {
         return "since notices are held";
     }

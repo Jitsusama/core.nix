@@ -11,6 +11,20 @@
 //! killed and left its socket behind. Nothing is tried on a clock while
 //! a window answers.
 //!
+//! A watch that ends tells the loop, which then holds what the window
+//! said of itself no longer. One kind of end is told apart: a watch
+//! that had answered and was hung up on. A window that runs does that
+//! to a watch that reads too slowly (../daemon-serve), and with its
+//! record let go a list would lack a window that is open until the
+//! watch opened again answers, which is long enough for whoever reads
+//! the list to open a second. So that end is told the loop by no word,
+//! which leaves its record held across the one try after it, and the
+//! next watch says the rest: answered, the window runs; unanswered or
+//! refused, it ends like any other. That try is as far off as the tries
+//! before it left it, two seconds at the most (tries.rs), and a window
+//! that ended is listed for as long; a show passed to it meanwhile
+//! finds no socket and goes on to the next.
+//!
 //! What a socket says is a window's only where the process that listens
 //! on it is the one it is named for (socket.rs), so a socket another
 //! process listens on is followed no further and the journal says which.
@@ -32,6 +46,10 @@
 //! And one whose window says more than the loop has taken waits on the
 //! loop before it reads on (lib.rs), so nothing a window says is kept
 //! past a few answers of it.
+//!
+//! Long because its cases follow windows standing in over real sockets,
+//! one stand-in for each way a watch ends, and each is read beside the
+//! arm of `watched` it holds.
 
 use std::io::{self, BufReader, Write};
 use std::net::Shutdown;
@@ -151,9 +169,13 @@ pub fn follow(window: Window, to: SyncSender<Heard>, journal: Arc<Journal>) -> i
 
 /// How one watch of a window ended.
 enum Ended {
-    /// It couldn't be opened, hung up, didn't answer in time, was
-    /// refused or said something outside the interface: tried again.
+    /// It couldn't be opened, hung up before it answered, didn't answer
+    /// in time, was refused or said something outside the interface:
+    /// tried again.
     Dropped,
+    /// It answered and was then hung up on: where it's tried again the
+    /// loop is told nothing, so what its window said is held meanwhile.
+    HungUp,
     /// It said a line past the longest a window says.
     SaidTooMuch,
     /// Another process listens on its socket than the one it's named
@@ -190,6 +212,7 @@ fn watched(window: &Window, to: &SyncSender<Heard>, tries: &mut Tries) -> Ended 
         let line = match socket::line(&mut lines, by) {
             Line::Said(line) => line,
             Line::TooLong => return Ended::SaidTooMuch,
+            Line::Ended if answered => return Ended::HungUp,
             // A line that can't be read as words is no window's.
             Line::Ended | Line::Silent | Line::Unread => return Ended::Dropped,
         };
@@ -233,7 +256,21 @@ fn followed(
         let opened = Instant::now();
         let ended = watched(window, to, &mut tries);
         window.stop.lets_go();
-        if matches!(ended, Ended::Untold) || to.send(Heard::Ended { process, turn }).is_err() {
+        if matches!(ended, Ended::Untold) {
+            return;
+        }
+        let lives = Path::new(PROCESSES).join(process.to_string()).exists();
+        let over = matches!(ended, Ended::AnotherS(_))
+            || window.stop.stopped()
+            || !window.socket.exists()
+            || !lives;
+        let wait = (!over)
+            .then(|| tries.ended(opened, Instant::now()))
+            .flatten();
+        // Held only for a window still to be tried: one that is over
+        // has no watch after this to say its record goes.
+        let held = matches!(ended, Ended::HungUp) && wait.is_some();
+        if !held && to.send(Heard::Ended { process, turn }).is_err() {
             return;
         }
         match ended {
@@ -264,11 +301,12 @@ fn followed(
             }
             _ => {}
         }
-        let lives = Path::new(PROCESSES).join(process.to_string()).exists();
-        if window.stop.stopped() || !window.socket.exists() || !lives {
+        // Stopped is read again: the loop may have been waited on to
+        // take what was sent, and stopped this following meanwhile.
+        if over || window.stop.stopped() {
             return;
         }
-        let Some(wait) = tries.ended(opened, Instant::now()) else {
+        let Some(wait) = wait else {
             journal(
                 GIVEN_UP,
                 format!(
@@ -285,7 +323,7 @@ fn followed(
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{BufRead, Write};
     use std::os::unix::net::UnixListener;
     use std::sync::atomic::AtomicU64;
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -347,6 +385,73 @@ mod tests {
                 // A following that hung up mid-line is written no more.
                 let _ = lines.iter().try_for_each(|line| writeln!(stream, "{line}"));
                 kept.push(stream);
+            }
+        });
+    }
+
+    /// Reads the two asks a watch opens with, so a connection dropped
+    /// after has nothing unread, and what was said on it is read
+    /// before its end is.
+    fn asked(stream: &UnixStream) {
+        let mut asks = BufReader::new(stream);
+        for _ in 0..2 {
+            let _ = asks.read_line(&mut String::new());
+        }
+    }
+
+    /// A window standing in at the socket named for `named` in
+    /// `sockets`, which says `lines` to each watch of it and hangs up on
+    /// the first that heard them whole, as one that runs does on a watch
+    /// that fell too far behind it; each watch after is kept. A watch
+    /// the host kept it from answering in time was let go by the
+    /// following itself, and isn't the one it hangs up on.
+    fn hanging_up_once(sockets: &Path, named: u32, lines: &[String]) {
+        let listener =
+            UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
+        let lines = lines.to_vec();
+        thread::spawn(move || {
+            let mut kept = Vec::new();
+            let mut hung_up = false;
+            for stream in listener.incoming() {
+                let mut stream = stream.expect("a connection is taken");
+                asked(&stream);
+                // A following that hung up first is written no more.
+                let heard = lines
+                    .iter()
+                    .try_for_each(|line| writeln!(stream, "{line}"))
+                    .is_ok();
+                if heard && !hung_up {
+                    hung_up = true;
+                } else {
+                    kept.push(stream);
+                }
+            }
+        });
+    }
+
+    /// A window standing in at the socket named for `named` in
+    /// `sockets`, which says `lines` to the first watch that hears them
+    /// whole and then ends: what it listened with goes first and the
+    /// watch after it, so the watch tried again is refused. The name it
+    /// was bound at is left. A watch the host kept it from answering in
+    /// time was let go by the following itself, and it ends on none such.
+    fn ending_once_heard(sockets: &Path, named: u32, lines: &[String]) {
+        let listener =
+            UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
+        let lines = lines.to_vec();
+        thread::spawn(move || {
+            loop {
+                let (mut stream, _) = listener.accept().expect("a connection is taken");
+                asked(&stream);
+                let heard = lines
+                    .iter()
+                    .try_for_each(|line| writeln!(stream, "{line}"))
+                    .is_ok();
+                if heard {
+                    drop(listener);
+                    drop(stream);
+                    return;
+                }
             }
         });
     }
@@ -527,6 +632,56 @@ mod tests {
     }
 
     #[test]
+    fn a_window_that_hung_up_on_a_watch_it_had_answered_isnt_said_to_have_ended() {
+        let own = std::process::id();
+        let sockets = sockets("hung-up-heard");
+        hanging_up_once(&sockets, own, &[hello(), records(own, 1)]);
+
+        let (heard, _journal) = following(at(&sockets, own));
+        said(&heard).expect("its first watch answers");
+
+        // A window that runs hangs up on a watch that reads too slowly,
+        // and what it said of itself is true until it says otherwise.
+        let by = Instant::now() + WAITS;
+        loop {
+            let next = heard.recv_timeout(by.saturating_duration_since(Instant::now()));
+            assert!(
+                !matches!(next, Ok(Heard::Ended { .. })),
+                "a window that runs was said to have ended as it hung up on a watch, so its \
+                 record goes until the watch opened again answers: {next:?}"
+            );
+            if matches!(next, Ok(Heard::Said { .. })) {
+                break;
+            }
+            assert!(next.is_ok(), "the watch opened again never answered");
+        }
+    }
+
+    #[test]
+    fn a_window_whose_socket_refuses_the_watch_tried_again_is_said_to_have_ended() {
+        let own = std::process::id();
+        let sockets = sockets("refuses-again");
+        ending_once_heard(&sockets, own, &[hello(), records(own, 1)]);
+
+        let (heard, _journal) = following(at(&sockets, own));
+        said(&heard).expect("its first watch answers");
+
+        // Its process is this one, which lives, and its name is left,
+        // so only its socket says that nothing listens there.
+        let by = Instant::now() + WAITS;
+        loop {
+            let next = heard.recv_timeout(by.saturating_duration_since(Instant::now()));
+            if matches!(next, Ok(Heard::Ended { .. })) {
+                break;
+            }
+            assert!(
+                next.is_ok(),
+                "a window whose socket refuses a watch was never said to have ended"
+            );
+        }
+    }
+
+    #[test]
     fn a_window_that_answered_is_waited_on_past_the_second_its_first_answer_had() {
         let own = std::process::id();
         let sockets = sockets("waited-on");
@@ -679,9 +834,27 @@ mod tests {
 
         stop.now();
 
+        // Its watch had answered and is hung up on as it's stopped. A
+        // watch so ended is held only for a window still to be tried,
+        // which one stopped isn't: left held, nothing comes to end it.
+        let by = Instant::now() + WAITS;
+        let mut ended = false;
+        let over = loop {
+            match heard.recv_timeout(by.saturating_duration_since(Instant::now())) {
+                Ok(Heard::Ended { .. }) => ended = true,
+                Ok(_) => {}
+                Err(RecvTimeoutError::Disconnected) => break true,
+                Err(RecvTimeoutError::Timeout) => break false,
+            }
+        };
         assert!(
-            ends(&heard),
+            over,
             "it waits on a window whose socket went, for as long as that window runs"
+        );
+        assert!(
+            ended,
+            "a following stopped as its answered watch was hung up on never said that watch \
+             ended, so what its window said stays held with no watch left to end it"
         );
     }
 

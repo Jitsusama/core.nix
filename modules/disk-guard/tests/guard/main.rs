@@ -13,15 +13,22 @@ mod anchor;
 mod backing;
 mod band;
 #[cfg(target_os = "linux")]
+mod battery;
+#[cfg(target_os = "linux")]
 mod beats_told;
 mod budgets;
 mod caches;
+mod carried;
+#[cfg(target_os = "linux")]
+mod carried_count;
 #[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]
 mod cli_marks;
 #[cfg(target_os = "linux")]
 mod cli_odd;
+#[cfg(target_os = "linux")]
+mod cli_waits;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;
@@ -66,6 +73,12 @@ mod git;
 mod giving_way;
 #[cfg(target_os = "linux")]
 mod giving_way_steps;
+#[cfg(target_os = "linux")]
+mod giving_way_thaws;
+#[cfg(target_os = "linux")]
+mod giving_way_unmeasured;
+#[cfg(target_os = "linux")]
+mod held_step;
 mod holders;
 #[cfg(target_os = "linux")]
 mod holders_by_night;
@@ -268,6 +281,12 @@ fn assert_exactly(actual: f64, expected: f64) {
 )]
 fn whole_seconds(seconds: f64) -> i64 {
     seconds as i64
+}
+
+/// The wall time `seconds` to its whole second, which a file's time set
+/// by a case and a tick given by it then agree on exactly.
+fn whole(seconds: f64) -> f64 {
+    seconds.floor()
 }
 
 /// The lowest byte of `n`, the rest dropped, as noise is drawn a byte at a

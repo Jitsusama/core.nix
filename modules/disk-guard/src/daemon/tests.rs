@@ -16,7 +16,8 @@ use crate::decide::Fill;
 use crate::pass::End;
 use crate::units::Size;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 #[test]
 fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
@@ -289,6 +290,8 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
 
 /// An account's guard with its state and its status in `home`, which
 /// watches the disk `home` is on through a scratch folder made there.
+/// It finds no disk in an image, whatever the machine mounts the
+/// folder from, so the looks a case counts are the same anywhere.
 pub(super) fn watching(home: &std::path::Path) -> super::Guard {
     let scratch = home.join("scratch");
     std::fs::create_dir(&scratch).unwrap();
@@ -306,7 +309,46 @@ pub(super) fn watching(home: &std::path::Path) -> super::Guard {
         system: None,
         running: Vec::new(),
     };
-    super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap()
+    let mut guard =
+        super::Guard::new(crate::config::Config::parse(&config).unwrap(), &places).unwrap();
+    guard.image_with(Arc::new(|_| None));
+    guard
+}
+
+/// Who runs under `processes`, their files looked up as the
+/// machine has them and held as out in a guard of their own.
+pub(super) fn running(processes: &Path) -> super::running::Running {
+    super::running::Running {
+        processes: processes.to_owned(),
+        lookup: Arc::new(crate::pool::pool),
+        beaten: Arc::default(),
+    }
+}
+
+/// What a guard looks up, in order: each folder it asks the disk
+/// of, and whether the step was held as out as it asked.
+pub(super) type Looks = Arc<Mutex<Vec<(PathBuf, bool)>>>;
+
+/// Has `guard` note each look it makes from here on, and answers
+/// where they are noted. Each is answered as the machine does.
+pub(super) fn looks_of(guard: &mut super::Guard) -> Looks {
+    looks_answered(guard, crate::pool::pool)
+}
+
+/// Has `guard` note each look it makes from here on, as `looks_of`
+/// does, each answered by `answer` and not by the machine.
+pub(super) fn looks_answered(
+    guard: &mut super::Guard,
+    answer: impl Fn(&std::path::Path) -> std::io::Result<u64> + Send + Sync + 'static,
+) -> Looks {
+    let looks = Looks::default();
+    let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
+    guard.lookup_with(Arc::new(move |path| {
+        let held = beaten.lock().unwrap().waits();
+        looked.lock().unwrap().push((path.to_owned(), held));
+        answer(path)
+    }));
+    looks
 }
 
 /// The disk at `path` as a step measured it in `band` with `space`,
@@ -462,10 +504,10 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         "a pass after one that eased the disk didn't move from the band that one left, or \
          what the step measured was written over"
     );
-    let read: Vec<_> = watched.values().map(|disk| disk.read.turn).collect();
+    let read: Vec<_> = watched.values().map(|disk| disk.read).collect();
     assert_eq!(
         read,
-        [9, 9, 0],
+        [at(9), at(9), super::Moment::default()],
         "the last measure a pass made isn't kept as the one that read its disk's room, \
          on its own disk alone"
     );

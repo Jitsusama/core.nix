@@ -59,7 +59,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use alacritty_terminal::term::TermMode;
-use crossterm::event::{Event, MouseEvent, MouseEventKind};
+use crossterm::event::{Event, KeyEventKind, MouseEvent, MouseEventKind};
 
 use super::{Told, Window};
 use crate::modes::Mode;
@@ -109,6 +109,9 @@ pub(super) struct Focus {
     /// Whether he is taken to look at the window, which its
     /// terminal having the focus doesn't say by itself.
     look: Look,
+    /// Whether the terminal had the focus as the journal was last
+    /// told where he looks.
+    told: bool,
 }
 
 impl Focus {
@@ -116,12 +119,13 @@ impl Focus {
     /// place of one left in front.
     pub(super) fn taken(now: Instant) -> Self {
         let (has, said, looks) = (true, None, now + STILL);
-        let look = Look::Here;
+        let (look, told) = (Look::Here, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -130,12 +134,13 @@ impl Focus {
     /// opens, and is without the focus still.
     pub(super) fn left(now: Instant) -> Self {
         let (has, said, looks) = (false, None, now + AWAY);
-        let look = Look::Away;
+        let (look, told) = (Look::Away, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -202,6 +207,14 @@ impl Focus {
         due
     }
 
+    /// Whether the focus has changed hands since the journal was
+    /// last told where he looks, which it is taken as told now.
+    fn moved(&mut self) -> bool {
+        let moved = self.has != self.told;
+        self.told = self.has;
+        moved
+    }
+
     /// What the cell of this join is owed now, where anything:
     /// where the focus is, as it's first seen asking and as the
     /// focus changes. One that doesn't ask is owed nothing, and is
@@ -243,12 +256,15 @@ impl<Out: Write> Window<Out> {
             }
             _ => {}
         }
-        // Whether he looks at it: at once by what his hands did,
-        // which the pointer crossing the window isn't, and else
+        // Whether he looks at it: at once by what his hands did
+        // there, which the pointer crossing the window isn't, nor
+        // a key let go, which reaches a window that takes the
+        // focus as another shuts over a key he holds; and else
         // once the focus has stood, which the window is woken at.
         let crossing = MouseEventKind::Moved;
         match told {
             Told::Terminal(Event::Mouse(MouseEvent { kind, .. }), _) if *kind == crossing => {}
+            Told::Terminal(Event::Key(key), _) if key.kind == KeyEventKind::Release => {}
             Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), at) => {
                 self.focus.acted();
                 self.touched(*at);
@@ -260,13 +276,30 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Has the journal say what the desktop's shell is told of
+    /// where he looks, where that `changed`, so a bell rung for a
+    /// cell can be judged by what the shell had been told by then.
+    /// The keys coming to the terminal or leaving it are said too,
+    /// though nothing told changes by them: a focus gained is his
+    /// look only once it has stood, and one that passed on sooner
+    /// is then told from none that came.
+    pub(super) fn journals_his_look(&mut self, changed: bool) {
+        let moved = self.focus.moved();
+        if changed || moved {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
+        }
+    }
+
     /// Whether the newer portal installed takes this one's place
     /// now, at a wake-up come at `now`: he has been away from it
     /// long enough, or still long enough before it, and it holds
     /// nothing he'd find gone that he could see. A window that waits
     /// for its session stays: an update installs a newer portal and
     /// has sessions take up newer tools together, and the portal
-    /// begun in its place would join a session not yet there.
+    /// begun in its place would join a session not yet there. So
+    /// does one left on a session that ended, which the portal
+    /// begun in its place could not join, and would close on.
     pub(super) fn begins_again(&mut self, now: Instant) -> bool {
         if !self.focus.away(now) || !self.newer.stands() {
             return false;
@@ -277,7 +310,7 @@ impl<Out: Write> Window<Out> {
         let asked = self.opening.is_some() || self.buffers.wanted().is_some();
         let waits = self.rejoins.wakes().is_some();
         let coming = asked || waits || self.counts_on().is_some();
-        his && newest && !coming
+        his && newest && !coming && !self.rests_on_an_end()
     }
 
     /// Has a window that took another's place while he was away,
@@ -360,6 +393,29 @@ mod tests {
         focus.reached(key + second);
         assert!(!focus.has, "a key gave the focus");
         assert_eq!(focus.looks(), key + second + STILL, "a key with it lost");
+    }
+
+    #[test]
+    fn the_journal_is_owed_the_keys_only_as_they_change_hands_from_where_a_window_began() {
+        let now = Instant::now();
+        // A window begins with the keys where its terminal is taken
+        // to have them, and owes the journal nothing of that.
+        let mut front = Focus::taken(now);
+        assert!(
+            !front.moved(),
+            "a window in front owed the keys it began with"
+        );
+        let mut left = Focus::left(now);
+        assert!(
+            !left.moved(),
+            "a window left owed the keys it began without"
+        );
+        left.heard(true, now);
+        assert!(left.moved(), "the keys coming weren't owed");
+        assert!(!left.moved(), "the keys coming were owed twice");
+        left.heard(false, now);
+        assert!(left.moved(), "the keys going weren't owed");
+        assert!(!left.moved(), "the keys going were owed twice");
     }
 
     #[test]

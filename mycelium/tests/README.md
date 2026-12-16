@@ -20,7 +20,9 @@ reader.
   goes, as a session is where the node on its machine runs as
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
-  nothing, and an act, and `holds kept`, asked where the worker
+  nothing, but the list of its holds, refused where nothing answers
+  there and none is held, saying the hold it runs in wasn't read;
+  and an act, and `holds kept`, asked where the worker
   socket is the asker's own, or its holder can't be told, each asked
   of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
@@ -28,7 +30,11 @@ reader.
   and a run in a shape that socket doesn't take refused naming the
   one call it takes; `said` refused saying where the person's
   words are read, and `holds kept` where a node's kept holds are;
-  each refusal ending 77 with nothing printed
+  each refusal ending 77 with nothing printed; and a session's
+  entries asked of the worker socket it was told and printed, said
+  of a node from before it read them, a refusal that only quotes
+  the parser's words said as that socket said it, and refused
+  nothing where another account holds that socket
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -44,9 +50,18 @@ reader.
   an older node does, that of the commands that read calling a
   machine a machine or a worker machine, that of what is asked of a
   machine this one made calling it a machine, as does that of a
-  sprout, a start, an attach, the receptors and a node's flags, and a
-  run's own failure still 1 with its line, marked where stderr is the
-  journal's
+  sprout, a start, an attach, the receptors and a node's flags, that
+  of `entries` saying a held session is answered for a session it
+  started, and a run's own failure still 1 with its line, marked
+  where stderr is the journal's
+- `asked_directly_or_through.rs`: `mycelium receptors say github`
+  keeping how each review was asked of its person, directly or
+  through a team, and the cell told it in its words, one said in no
+  way keeping none; a way that is neither, of a change none of the
+  items names, or one change said in two ways ending 64 on the two
+  ways with the items as they stood; Slack's and the reviews
+  receptor saying a way ending 64; and a file holding a way no
+  receptor writes read as unsound
 - `authored.rs`: `mycelium receptors say github` keeping the login
   said to have written a change, a say of what is no login ending 64
   with the items as they stood, a change standing from when it was
@@ -129,7 +144,10 @@ reader.
   node as one that would begin at home in the strict fence, ending
   255 with the node's words whole; and the call those words name, run
   as they write it, asking a run in the folder it names and answered
-  as run
+  as run; `mycelium start` naming none, refused so in the node's own
+  words, printing them whole; and the call they name, run as they
+  write it, asking a start in the folder it names and answered as
+  held
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -155,6 +173,8 @@ reader.
   its quest's documents, about 5 KB a cell, made for each ask and never
   held, a gap that closes by noon on 18 November 2026, by writing the
   records as raw bytes as the cells' do
+- `glimpse_given.rs`: a node given `--glimpse` past its shape, or
+  naming one daemon twice, refusing to start, saying why
 - `gone.rs`: a holder of a window on a pi host's conversation keeping
   the window when the host stops before answering its join, trying again
   at a key while nobody takes a join at its socket and while the socket
@@ -174,7 +194,20 @@ reader.
   the folder; started again by the flag where its unit said it,
   which a node that kept the variable would never end doing; the
   flag's folder taken over the one its unit said; and a name not
-  whole from the root said once and left out
+  whole from the root said once and left out. And a node told the
+  link its sessions' harness stands at, by `--harness-link` or its
+  unit's `MYCELIUM_HARNESS_LINK`, saying with its machine the commit
+  the harness that link leads to is named by, since the link's own
+  time; the flag's link read over the one its unit said; a link
+  not named whole from the root said once; a link said with a slash
+  or a one-dot part after it read as the link; and a link taken said
+  once as the node starts, with what its keeper can do where none
+  stands there or it leads to nothing, and read once it or its build
+  is laid; a link to nothing said by its first hop, in the link's
+  own words, though its way leads on through a second link; a
+  folder there said as no link, a place the node can't look at said
+  so with the error's own words, and a link whose target can't be
+  reached said as one taken, a measure saying why
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
@@ -188,6 +221,9 @@ reader.
   ending by who is told of it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
+- `held_unread.rs`: `mycelium holds` asked where the realm's folder of
+  holds is there and can't be read, or is a plain file, listing
+  nothing, saying so and ending as refused
 - `homes/`: a temporary home short enough for the sockets a test's
   processes bind under it, that `entered_as.rs` makes its own with
 - `hours.rs`: `balance --hours` saying, from the readings `--follow`
@@ -298,6 +334,15 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `node_itself.rs`: a node counting what it itself takes of its
+  machine from its start, keeping the counts beside its socket and
+  saying with its machine since when it runs, how long it has
+  counted, the memory it holds, the disk its state takes and the bar
+  it is held to, with no rate while it has counted under a minute
+- `library-readers.txt`: how many times each file hands a word
+  another program said to `serde_json`'s own reader of a value, a
+  path, a count and the keeper who owes its going a line, each held
+  to its file by `sources/heard.rs`, so a count only falls
 - `old-words.txt`: how many words that hold «room» or «seat» each
   Rust file may hold outside its prose, a path and a count a line,
   each held to its file by `sources/old.rs` and their sum, which only
@@ -344,6 +389,11 @@ reader.
   home, and the wait for a path it makes, that `counted.rs`, `declared.rs`,
   `handed.rs`, `kept.rs`, `named.rs`, `piped.rs`, `stopped.rs` and
   `unanswered.rs` share
+- `receptor_reading/`: a reading receptor's say with its standing
+  words, and what a say refused as a wrong ask printed, that
+  `authored.rs` shares
+- `receptor_say/`: `mycelium receptors say` run as a receptor runs
+  it, that `authored.rs`, `receptors.rs` and `reviewed.rs` share
 - `realm/`: the realm of ten thousand cells these are built for, and the
   bar they are held to, with the counting allocator and thread time
   (`counting.rs`) that `ties.rs`, `forages.rs`, `murmurs.rs` and
@@ -437,8 +487,10 @@ reader.
   on a room, which may not read the folder of holds: the record of the
   hold it runs in asked of its node's worker socket and listed, ahead
   of an older hold of its account's, another hold of the room's
-  refused with its own named, and a node from before the ask said so
-  with the list as it was; a process told no hold whose worker socket
+  refused with its own named, a node from before the ask said so with
+  the list refused where its account holds none, and its own folder
+  shut refused in one whole line that names nobody to ask as; a
+  process told no hold whose worker socket
   is not asked told on its error output that its hold was not read;
   and a hold of its own account's that ended still told how it ended
 - `shared.rs`: a quest shared and waited for, printing one JSON line

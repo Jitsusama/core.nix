@@ -336,14 +336,14 @@ Provider {
         return fact && fact.piece && fact.piece.present ? fact.piece : null;
     }
 
-    // A guard's new word, its stopping as its heartbeat's deadline passes
-    // and what an act on a holder told are said at once while shown, as
-    // nothing the daemon serves moves with them.
+    // A guard's new word or the minute's turn (both move the piece's `wall`),
+    // its stopping as its heartbeat's deadline passes and what an act on a
+    // holder told are said at once while shown: no served row moves then.
     Connections {
         target: provider.guard
         ignoreUnknownSignals: true
 
-        function onSaidChanged() {
+        function onWallChanged() {
             if (provider.shown)
                 provider.answered();
         }
@@ -402,7 +402,7 @@ Provider {
         const watched = guard.disks.length > 0;
         return fresh({
             headline: worst === null ? says("disk", "unwatched")
-                : says("disk", "head", { free: guard.shown(worst.free), mount: worst.path }),
+                : guard.headOf(worst, (phrase, fill) => says("disk", phrase, fill)),
             graph: worst ? bar(1 - worst.free / worst.total, worst.band !== "healthy") : undefined,
             glyph: Words.glyph(kinds.disks),
             title: Words.name(kinds.disks),
@@ -574,7 +574,7 @@ Provider {
     // room is beside it, so the drawer doesn't say Free again, as Now's
     // disk drawer doesn't (VKCF3Z, 2026-11-08); its Size and Full In stay.
     function disked(guard, disk, fields) {
-        const free = `${guard.shown(disk.free)} free`;
+        const free = guard.roomOf(disk);
         if (disk.band === "healthy")
             return figure(Object.assign({ thing: true, key: `machine:disk:${disk.path}`,
                 side: free }, fields));
@@ -584,7 +584,7 @@ Provider {
         const doing = disk.exhausted ? said.cleared
             : disk.waiting ? said.waiting
             : disk.band === "filling" ? said.clearing : said.clearingAll;
-        const full = typeof disk.full_at === "number" ? disk.full_at - Date.now() / 1000 : 0;
+        const full = guard.fullIn(disk);
         const facts = [
             { label: named("disk:size"), value: guard.shown(disk.total) },
             full > 0 ? { label: named("disk:full-in"), value: guard.duration(full) } : null
@@ -592,9 +592,9 @@ Provider {
         return figure(Object.assign({
             thing: true,
             key: `machine:disk:${disk.path}`,
-            side: `${free} \u00b7 ${doing ?? guard.banded(disk.band)}`,
+            side: guard.sideOf(disk, doing),
             drawer: { title: fields.name, facts: facts.filter(fact => fact !== null),
-                body: disk.says ?? "" }
+                body: guard.saysOf(disk) }
         }, fields));
     }
 
@@ -633,7 +633,7 @@ Provider {
         const rows = [watched.length > 1
             ? holderRow(Object.assign(space, {
                 glyph: chip,
-                side: `${guard.shown(worst.free)} free`
+                side: guard.roomOf(worst)
             }), () => watched.map(each))
             : disked(guard, worst, space)];
         if (guard.holders.length > 0)

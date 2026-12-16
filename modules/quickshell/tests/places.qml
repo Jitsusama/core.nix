@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js, SessionReturns.js,
+// Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js, SessionReturns.js,
 // SessionStarts.js and WantRaisings.js beside this file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -10,6 +10,7 @@
 // screens and places they're built from.
 import QtQuick
 import "GivingBack.js" as GivingBack
+import "HeldListing.js" as HeldListing
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
@@ -2067,6 +2068,35 @@ QtObject {
                 SessionLines.shellSays(true, false), SessionLines.shellSays(true, true),
                 SessionLines.shellSays(false, true), SessionLines.shellSays(false, false)],
             ["locked", "held", "hushed", "", "locked", "locked", "still", ""]);
+        // A call holds one free to ring (Joel, 2026-12-15: "silence the
+        // bell in calls for sure"), by the calls program's end: 0 says one
+        // is on and nothing else does, so a program that couldn't tell, ran
+        // into a signal, couldn't be run or never answered rings, each
+        // behind a line of its own. What holds a bell already keeps its own
+        // word whatever the program says, and no sound stays none.
+        expect("the want bell free to ring is held by a call, and by nothing short of one",
+            [0, 1, 69, -1, null, undefined].map(ended =>
+                WantRaisings.wantBellInCall("rung", ended)).concat(
+                ["held", "hushed", "locked", "stilled", ""].map(bell =>
+                    WantRaisings.wantBellInCall(bell, 0))),
+            ["called", "rung", "rung", "rung", "rung", "rung", "held", "hushed", "locked",
+                "stilled", ""]);
+        const untold = "sessions: the calls program didn't say whether a call is on, since ";
+        const asNone = ", so a sound is made as with none on";
+        expect("a calls program that didn't say is said, with why, and one that said is not",
+            [0, 1, 69, 2, -1, null, undefined].map(ended => WantRaisings.callUntold(ended)),
+            ["", "", `${untold}it ended with status 69${asNone}`,
+                `${untold}it ended with status 2${asNone}`,
+                `${untold}a signal ended it${asNone}`, `${untold}it couldn't be run${asNone}`,
+                `${untold}it gave no answer in time${asNone}`]);
+        expect("a sound held by a call says so, the bell's and an answer's",
+            [SessionLines.heldSince("called"),
+                SessionLines.wantSounded("called", "a/b", { kind: "ask" }, 80),
+                SessionLines.wantSounded("called", "a/b", { kind: "question", answer: true },
+                    80)],
+            ["since a call is on",
+                "sessions: held the want bell for \"a/b\" (ask), since a call is on",
+                "sessions: held the answer's sound for \"a/b\", since a call is on"]);
         // An answer he didn't wait for makes its own sound, only where the
         // harness marks it exactly so, and the journal says it apart, so
         // the two sounds can be counted.
@@ -2952,6 +2982,82 @@ QtObject {
         expect("nothing listed resumes nothing",
             [SessionStarts.holdResuming("", "s-1"), SessionStarts.holdResuming(undefined, "s-1")],
             [{ id: "", windowed: false }, { id: "", windowed: false }]);
+        expect("a listing with no answer, or one that failed, tells nothing of what is held",
+            [[null, undefined], [null, 0], ["", 77], ["{}", 1], ["", -1], ["", 0], ["", undefined]]
+                .map(([listed, ended]) => HeldListing.unlisted(listed, ended)),
+            ["what is held here listed to no answer", "what is held here listed to no answer",
+                "the listing of what is held here failed, ending 77",
+                "the listing of what is held here failed, ending 1",
+                "the listing of what is held here failed, ending -1", "", ""]);
+        // Which of a program's end and its streams' closes Quickshell
+        // says first is not promised, and a case that runs a program
+        // sees only the order it happens to give. The halves are fed
+        // here in each order, with nothing printed and an end as done
+        // among them, the answer a node that is well gives most, then
+        // with one unsaid, each said twice, and one of no name.
+        const joined = fed => {
+            const told = [];
+            const half = HeldListing.joiner((printed, ended, said) =>
+                told.push([printed, ended, said]));
+            fed.forEach(([name, value]) => half(name, value));
+            return told;
+        };
+        expect("an ask's program is told once, when the last of what it printed, how it ended "
+            + "and what it wrote of its failing is known, whichever comes first",
+            [[["printed", ""], ["ended", 0], ["said", ""]],
+                [["said", ""], ["ended", 0], ["printed", ""]],
+                [["ended", 77], ["said", "why"], ["printed", "held"]],
+                [["printed", "held"], ["said", "why"]], [["ended", 0], ["printed", ""]],
+                [["printed", "a"], ["printed", "b"], ["ended", 0], ["ended", 1], ["said", ""],
+                    ["said", "late"]],
+                [["other", 1], ["printed", ""], ["ended", -1], ["said", ""]]].map(joined),
+            [[["", 0, ""]], [["", 0, ""]], [["held", 77, "why"]], [], [], [["a", 0, ""]],
+                [["", -1, ""]]]);
+        // A listing that couldn't be run at all prints nothing and says
+        // no end. Read by its words it tells that nothing is held, which
+        // is right before a begin and wrong where a hold named once is
+        // looked for: there only one that ran and ended as done is
+        // read, by its shape, an end with no words refused as well.
+        expect("a listing ran and ended as done only where it printed words and said the end 0",
+            [["", 0], ["held", 0], ["", undefined], ["held", undefined], [null, 0], ["", 77],
+                ["", -1], [null, undefined], [undefined, 0]]
+                .map(([listed, ended]) => HeldListing.ran(listed, ended)),
+            [true, true, false, false, false, false, false, false, false]);
+        expect("a listing's holds are read by each one's own id, a line that is no record "
+            + "of a hold naming none",
+            [HeldListing.ids(["{\"id\":\"h-1\",\"command\":[\"pi\",\"--session\",\"s-9\"]}",
+                "no record", "{\"id\":7}", "null", "{\"id\":\"h-2\"}"].join("\n")),
+                HeldListing.ids(""), HeldListing.ids(null)],
+            [["h-1", "h-2"], [], []]);
+        expect("the node is asked of one hold by its id",
+            HeldListing.oneAsked("harbour", "h-1"),
+            ["mycelium", "--realm", "harbour", "holds", "h-1"]);
+        // The node's word of a hold its listing passed over is the
+        // same as of one never held, so only its word of how one ended
+        // says it ended, and of that hold alone. That how it ended
+        // can't be read is said wherever the kept end won't open, one
+        // being there or not, so it says no end; one whose last words
+        // hold those very words ended all the same.
+        expect("the node says a hold ended only by its word of how that hold ended",
+            ["mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, showing "
+                + "nothing\n",
+                "mycelium: nothing is held as h-1: it ended, but how can't be read: denied\n",
+                "a warning\nmycelium: nothing is held as h-1: it was killed by signal 9 at "
+                    + "2026-12-01T19:00:01Z, showing nothing\n",
+                "mycelium: nothing is held as h-1; `mycelium holds` lists what is\n",
+                "mycelium: nothing is held as h-12: it exited 0 at 2026-12-01T19:00:01Z\n",
+                "", null, undefined,
+                "mycelium: nothing is held as h-1: it exited 1 at 2026-12-01T19:00:01Z, its "
+                    + "last words: \"nothing is held as h-1: it ended, but how can't be "
+                    + "read\"\n"].map(said => HeldListing.endedSaid(said, "h-1")),
+            [true, false, true, false, false, false, false, false, true]);
+        // One whose mark only went is looked for still: a pi that
+        // says it ended as it started takes its mark with it.
+        expect("one begun with no window is looked for until a later begin lays a mark of "
+            + "its own",
+            HeldListing.unmarked({ kept: { mark: 5 }, gone: { mark: 5 }, anew: { mark: 5 },
+                never: {}, since: {} }, { kept: 5, anew: 6, since: 7 }),
+            ["anew", "since"]);
         expect("the node's answer to a start says what it began, that it stands, or why not",
             [{ Ok: { Started: { machine: "skiff", held: "h-9", attach: [] } } },
                 { Err: "s-1 is held on skiff already, so it isn't reopened" },

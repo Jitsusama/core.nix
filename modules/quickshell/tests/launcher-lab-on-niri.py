@@ -240,8 +240,16 @@ def test_each_chord_opening_is_timed(
             "unsaid",
         )
         time.sleep(launcher_on_niri.POLL)
+    # And once it has drawn each chord's place after home, which an opening before would cut
+    # short (launcher_on_niri.warmed), so the first chord into a place is timed as he meets it.
+    launcher_on_niri.warmed(shell)
+    placed = next(
+        line.split("qml: ", 1)[-1]
+        for line in shell.log.read_bytes().decode(errors="replace").splitlines()
+        if launcher_on_niri.PLACES_DRAWN_SAID in line
+    )
     with capsys.disabled():
-        print(f"lab-first {os.environ.get('LAB_RUN', '')} primed: {primed}", flush=True)
+        print(f"lab-first {os.environ.get('LAB_RUN', '')} primed: {primed}; {placed}", flush=True)
     first = shell.mark()
     opening = opened(shell, "home")
     shell.close_launcher()

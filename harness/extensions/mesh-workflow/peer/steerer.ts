@@ -6,6 +6,7 @@
 import { basename } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../../lib/core/session/index.ts";
+import { PI_CARRY } from "../../../lib/internal/carry/ordered.ts";
 import {
 	PERSON_ANSWERED,
 	PERSON_TALKED,
@@ -83,6 +84,9 @@ const FIRST_STEER_MS = 3000;
  * the harness's with no turn, read once the person resumes it.
  */
 export const HELD_TALK = "mesh-held-talk";
+
+/** What pi-carry's word of an arrival is handed over as, with no turn. */
+const ARRIVAL_WORD = "mesh-arrival-word";
 
 /**
  * Put the person's words in the prompt, unsent, for them to read and
@@ -174,6 +178,11 @@ export function createSteerer(m: MeshState) {
 	 * marked no longer than that run.
 	 */
 	const unread: string[] = [];
+	/**
+	 * Whether no run has settled since pi last said the session
+	 * started, a reload's start among them.
+	 */
+	let starting = false;
 	let answering: (() => void) | undefined;
 	/** Stop answering, so a reload's next steerer answers alone. */
 	const stopAnswering = () => {
@@ -188,6 +197,7 @@ export function createSteerer(m: MeshState) {
 	};
 	m.pi.on("session_start", () => {
 		stopAnswering();
+		starting = true;
 		answering = answerSteerWaiting(m.pi.events, () => unread.length > 0);
 	});
 	m.pi.on("session_shutdown", stopAnswering);
@@ -196,6 +206,7 @@ export function createSteerer(m: MeshState) {
 	});
 	m.pi.on("agent_settled", () => {
 		unread.length = 0;
+		starting = false;
 	});
 
 	/**
@@ -545,6 +556,19 @@ export function createSteerer(m: MeshState) {
 						{ triggerTurn: false },
 					);
 					m.talks.held(one.id);
+					return;
+				}
+				// pi-carry's word of this session's arrival, met in the run its
+				// start began, which the node's first words opened to carry on:
+				// handed over with no turn, so who carried it begins no second
+				// run. pi appends it once the turn's tool results are in, and the
+				// run's next round reads it; where the run ends first, the next
+				// run does. Idle, or in a later run, it goes as any machine's.
+				if (!idle && starting && one.by === PI_CARRY) {
+					m.pi.sendMessage(
+						{ customType: ARRIVAL_WORD, content: said, display: true },
+						{ triggerTurn: false },
+					);
 					return;
 				}
 				// The turn it starts, or the run it goes into, is one the person

@@ -2,6 +2,13 @@
 
 What `../facts.rs` keeps apart from itself for its length:
 
+- `kept_as_said.rs`: the words a machine's record keeps as its node
+  said them, how its last update and its last take ended, each read
+  under its own key.
+- `misread.rs`: which keys of a machine's record its node said and
+  this build read as none said: how they are kept with the record
+  as it is read, and the one line in ten minutes the end of the
+  machine's link tells its log of them.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
@@ -10,11 +17,46 @@ What `../facts.rs` keeps apart from itself for its length:
   carried since, as its kernel says them and as another machine's
   node reads them.
 - `built_from.rs`: the commit a machine's system was built from and
-  since when, as the system's two files say them and as another
-  machine's node reads them.
+  since when, as the system's two files say them, the same of the
+  harness its sessions start under, as the build its profile names
+  says it, and how another machine's node reads either. The look a
+  node makes as it starts at a link it was told is in the folder
+  beside it (`built_from/README.md`).
+- `declares.rs`: what a machine declares of itself, as another
+  machine's node reads it off the machine's record, and which such
+  word is passed on to no reader.
 - `hardware.rs`: what a machine is made of beyond its processor: its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
+- `known_here.rs`: a machine's state, whom it is held for, its
+  accelerators and whether the person is at it, each read as the
+  nearest this build can act on where it is said in a word this
+  build doesn't know, one past reading or one in another shape; and
+  how such a word is shown to the log.
+- `made_by.rs`: which machine made one, as another machine's node
+  said it, and what reads as a machine's name.
+- `own_node.rs`: what a machine's node of the realm itself takes of
+  it: the counts that node keeps beside its socket, what a measure
+  makes of them, the bar a node at rest is held to, and how such a
+  word another machine's node said is read.
+- `reached.rs`: the networks a machine reaches, as its record says
+  them and as another machine's node reads them.
+- `runs_beside.rs`: the runs a machine takes for the machines beside
+  it, as its node counts them and as another machine's node reads
+  them.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
+- `stops_and_starts.rs`: which node stops and starts machines. The
+  word a node that does says in its machine's record, when it last
+  looked, and how another machine's node reads it; what a node
+  keeps, in memory alone, of each such word it saw change; and
+  whether it is then the one to act.
+- `talked.rs`: how much a machine's cells talked, as another
+  machine's node reads it.
+- `work_disk.rs`: the disk of the data home a machine's node shares
+  with another account, said where it is another than its home's;
+  how the size of a disk and what is free of it are read, its home's
+  too; and how such a disk another machine's node said is read.
+  The bound its read is held to is in the folder beside it
+  (`work_disk/README.md`).

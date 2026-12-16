@@ -268,7 +268,18 @@ The harness mesh's messages and presence, carried between machines:
   are two or more and, with the emptiest gone, one of the rest has
   room, the cores taken and the cores of the largest of the rest fit
   in their cores, and the memory in use fits in four fifths of theirs;
-  and `as_is` otherwise. While any of them doesn't say its figures now
+  and `as_is` otherwise. Beside `one_fewer`, and beside no other
+  verdict, `emptiest_first` lists by name each machine that may be
+  drained and whose going alone the rest would carry so, the
+  `emptiest` always its first and the others as the emptiest is
+  chosen; and `fewer` says how many from the front of that list
+  could go together, each weighed with all before it gone, the
+  count ending at the first the rest wouldn't carry. So a reader
+  that may not take the first takes the next, the verdict still
+  deciding, and a pick that passes one over is a set this reading
+  didn't weigh, which the next reading weighs as it stands. Each
+  is left out of a line where it says nothing.
+  While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
   and the emptiest are of those that say, a silent one is never the
@@ -342,7 +353,69 @@ The harness mesh's messages and presence, carried between machines:
   minute its verdict isn't said. It knows nothing of what is under
   way either: a machine being made isn't weighed until it is ready,
   so `one_more` stays held while it starts, and each figure is the
-  machines' own word. A
+  machines' own word.
+  Beside `held`, the pack's `would` says what the follower's watch
+  would do by it, as `{"act": "stop", "machine": "skiff", "since":
+  "2026-12-15T12:00:00Z"}`, and nothing is done by it: it is a dry
+  run of the stopping and starting of machines by demand, so a day of
+  kept lines says what that would have done. Its `act` is `start`
+  as soon as `one_more` is held, and names no machine. It is `stop`
+  or `empty` only once `one_fewer` has been held of the same machine
+  in every line since one read twenty minutes before or earlier:
+  `stop` where the pack's emptiest, that machine, holds no session
+  and has under one core taken in each of those lines, and `empty`
+  where it holds some in each, which would move first. Its
+  `since` is the `at` of the first of those lines. A line that holds
+  nothing, holds `as_is`, names another machine, says no time, is
+  dated before the one it follows or more than two and a half
+  minutes after it begins the twenty minutes again, and so does one
+  in which the machine holds sessions where it held none, or none
+  where it held some, or holds none and has a core or more taken, as
+  by a run lent to it: a machine just emptied, or just done with its
+  work, is quiet for twenty minutes before it would stop. Until
+  they pass, as in a line with no `held`, there is no `would`, so a
+  line without one says the watch holds nothing, hasn't held it long
+  enough or wasn't looking, and doesn't say which. It names one
+  machine at a time, the pack's emptiest, and says it again in each
+  line while it holds. What it says a machine holds is what the
+  follower's node knows, never the machine's own word. One with a
+  part this build doesn't know reads as none.
+  A node looks the same way itself, dry, while the folder
+  `stops-and-starts` of its state folder holds a file `word` that
+  reads `dry` and nothing more. It looks each minute, says in its
+  machine's record when it looked (`stops_and_starts`), judges
+  whether it is the node to act among those that say the same, and
+  keeps a line in that folder, a file a day, as `{"at":
+  "2026-12-15T15:00:00Z", "machine": "skiff", "word": "dry",
+  "acts": true}`, with the `would` of its own watch where it holds
+  one and, under `unknown`, the machines that kept it from being
+  the one, eight at the most and the rest counted under
+  `unknown_more`. A line whose `acts` is false says why beside it:
+  `"listening": true` for the three minutes after a node's first
+  look, when it has met no machine a link hasn't spoken of yet and
+  is the one to act on nothing, or `yields_to` with the machine it
+  stood down to, the first by name among those that look. It judges
+  one record of each name, and of another machine only one a link
+  spoke of since the node began; of its own it judges nothing. It
+  asks no machine and no provider anything. No folder, no file and
+  any other word are off, and so is a file or a folder another user
+  owns or that its group or anyone may write, and a link where
+  either goes; the word taken away ends its looks
+  at the next with no restart, and a word that can't be read at a
+  look costs that look and nothing the node held. Its log says, once
+  at each change, that it looks, that it looks no more, why a
+  word isn't taken or wasn't read, and that a word not read is read
+  again; and the looks it stood back at
+  with the machines unknown at them, once in ten minutes at the
+  most. Nothing in mycelium lays the word and nothing passes it
+  between machines: whoever can write the node's state folder can,
+  a session of the node's own user among them, which is why this
+  word acts on nothing and the word that arms a node is to lie
+  elsewhere. A node that looks dry says the `stops_and_starts` one
+  that acted would, and each waits on the other alike: a build that
+  acts is to say more than `looked` and to read one that says
+  `looked` alone as a node that acts on nothing.
+  A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
   `--follow` reads
@@ -382,7 +455,9 @@ The harness mesh's messages and presence, carried between machines:
   more starts onto one machine within a minute while another had more
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
-  herds. A start onto a rented machine being filled tightest first passed
+  herds. Another machine could have taken a start only where it met
+  the work's preferences as well as the one chosen, earliest most. A
+  start onto a rented machine being filled tightest first passed
   the roomier ones on purpose, so it is neither: those are counted apart,
   with each whose room was over a minute on and a flag past a tenth of
   them. `--replay WEIGHTS.json` places each kept start again under

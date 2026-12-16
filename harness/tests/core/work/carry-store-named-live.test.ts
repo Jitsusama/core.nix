@@ -176,7 +176,8 @@ describe("naming what a bundle needs by its machine's store", () => {
 	it("names no need by a view the store wasn't asked of, standing at it", async () => {
 		const { store, tree, main } = await borrowing();
 		const through = (command: string, args: readonly string[]) => {
-			if (args.some((arg) => arg.startsWith("--points-at="))) {
+			const ofStore = args.some((arg) => arg.startsWith("--git-dir="));
+			if (ofStore && args.some((arg) => arg.startsWith("--points-at="))) {
 				const stdout = `${main} refs/remotes/fork/main\n`;
 				return Promise.resolve({ code: 0, stdout, stderr: "" });
 			}

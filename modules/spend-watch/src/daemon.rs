@@ -4,10 +4,12 @@
 //! the history and restarts it when it stops; and after anything new, at
 //! most every thirty seconds and at least every five minutes, it works
 //! out how things stand, settles its findings, writes the shell's files
-//! and gives notices. Between, a heartbeat every thirty seconds says it
-//! still runs. A socket in the runtime directory answers `refresh`, and
-//! tells the shell the collection as it changes (`interface`), taking its
-//! acts on it (`acts`).
+//! and gives notices. A heartbeat thirty seconds after the status was
+//! last written says it still runs, between passes and inside one, as
+//! it begins and as a step of it ends (`beats`). A socket in the
+//! runtime directory answers `refresh`, and tells the shell the
+//! collection as it changes (`interface`), taking its acts on it
+//! (`acts`).
 
 use crate::acts::{self, Act, Doer};
 use crate::config::{Config, FeedConfig};
@@ -28,6 +30,10 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
+
+#[path = "daemon_beats.rs"]
+mod beats;
+use beats::{Beat, Lapse, said_again, until_next};
 
 /// What wakes the loop.
 enum Wake {
@@ -585,25 +591,55 @@ pub fn harness(history: &History, config: &Config) {
     }
 }
 
-/// Reads what pi's logs added, all of it, a slice at a time.
-pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
-    catch_up_kept(history, config, &mut Walks::default()).map(|_| ())
+/// Reads what pi's logs added, all of it, a slice at a time, and answers
+/// how many logs and folders the read passed over, none where it was
+/// whole.
+///
+/// # Errors
+///
+/// Where the history can't take the read, and where this machine's own
+/// sessions are there and can't be listed, once every other log is read.
+pub fn catch_up(history: &History, config: &Config) -> Result<u64, String> {
+    catch_up_kept(history, config, &mut Walks::default())?.unread
+}
+
+/// What a catch-up read: the logs its last walk found, and how many
+/// logs' reads failed and were passed over, with the folders the walk
+/// couldn't list, none where the read was whole. Where this machine's
+/// own sessions are there and can't be listed it says why and no count:
+/// a read with none of them is no read, and counted as a folder among
+/// many it would read as one log short of whole.
+struct CaughtUp {
+    logs: Vec<crate::ingest::Found>,
+    unread: Result<u64, String>,
 }
 
 /// Reads what pi's logs added, as `catch_up`, going into no folder
-/// `walks` has settled, then settling what's gone quiet. Answers the
-/// logs the last walk found.
+/// `walks` has settled, then settling what's gone quiet. Each slice
+/// walks and reads every log again, so the count is the most any one
+/// slice passed over, and a log that failed in one slice and read in a
+/// later still counts. Every log found is read whatever the walk
+/// couldn't list, this machine's own sessions too: the agents' and the
+/// brought machines' spend is most of a month's, and the caps and
+/// warnings are worked from it. A folder that can't be listed is said
+/// in the journal once while it stands so.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
-) -> Result<Vec<crate::ingest::Found>, String> {
+) -> Result<CaughtUp, String> {
+    let mut unread = 0;
     loop {
         let logs = crate::ingest::found_kept(config, walks);
+        for line in walks.unsaid() {
+            eprintln!("{line}");
+        }
         let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
+        unread = unread.max(pass.unread + walks.unlisted());
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
-            return Ok(logs);
+            let unread = walks.own_unlisted().map_or(Ok(unread), Err);
+            return Ok(CaughtUp { logs, unread });
         }
     }
 }
@@ -614,25 +650,68 @@ fn catch_up_kept(
 /// again in this pass has its turns back before old ones go. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
+/// Answers how many logs and folders the read passed over, as
+/// `catch_up_kept` says, none where it was whole, and nothing where
+/// the read itself failed, for the status to say when one last was
+/// whole.
 fn read_logs(
     history: &History,
     config: &Config,
     walks: &mut Walks,
     watches: Option<&Watches>,
     now: f64,
-) {
-    match catch_up_kept(history, config, walks) {
-        Ok(logs) => {
-            if let Some(watches) = watches {
-                for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
-                    walks.touched(&folder);
-                }
-            }
-            if let Some(line) = crate::aged::told(history, now) {
-                eprintln!("{line}");
-            }
+) -> Option<u64> {
+    let said = |error: String| eprintln!("reading pi's logs: {error}");
+    let caught = catch_up_kept(history, config, walks).map_err(said).ok()?;
+    if let Some(watches) = watches {
+        let followed = crate::ingest::followed_directories(config, &caught.logs);
+        for folder in watches.follow(followed) {
+            walks.touched(&folder);
         }
-        Err(error) => eprintln!("reading pi's logs: {error}"),
+    }
+    if let Some(line) = crate::aged::told(history, now) {
+        eprintln!("{line}");
+    }
+    // Own sessions that can't be listed were said by the catch-up, once
+    // while they stand so; said here they'd be said at every pass.
+    caught.unread.ok()
+}
+
+/// Reads the clock, then pi's logs as `read_logs` does, and keeps in
+/// `kept` what the read came to. The one place the two are joined, so
+/// the instant kept is always one read before the walk: stamped after
+/// it, the instant would vouch for a log made while the walk went, 8 to
+/// 40 s under load.
+fn read_stamped(
+    history: &History,
+    config: &Config,
+    walks: &mut Walks,
+    watches: Option<&Watches>,
+    kept: &mut crate::picture::Kept,
+    clock: impl FnOnce() -> f64,
+) {
+    let now = clock();
+    let unread = read_logs(history, config, walks, watches, now);
+    read_kept(kept, unread, now);
+}
+
+/// Keeps in `kept` what a read of the logs begun at `now` came to: how
+/// many logs it passed over, `unread`, and where it passed over none,
+/// `now` as when the logs were last read whole, for the status to
+/// say. `now` is read before the walk, so a log the walk
+/// goes to that was made before it was there to find; a read that
+/// passed over a log leaves the last whole one's time standing. A
+/// time kept that is later than `now` is let go, whole or not: it was
+/// kept while the clock ran ahead, and left standing it would vouch
+/// for sessions begun since the clock was set right, for as long as
+/// reads then passed over a log.
+fn read_kept(kept: &mut crate::picture::Kept, unread: Option<u64>, now: f64) {
+    if kept.logs_read.is_some_and(|at| at > now) {
+        kept.logs_read = None;
+    }
+    kept.logs_unread = unread;
+    if unread == Some(0) {
+        kept.logs_read = Some(now);
     }
 }
 
@@ -706,10 +785,17 @@ pub fn pass(
     let said = heard(&findings, watched.as_deref());
     let mut shown = status::status(&picture, &said);
     shown.tokens = tokens;
+    shown.logs_read_at = kept.logs_read.map(time::rfc3339);
+    shown.logs_unread = kept.logs_unread;
     let mut collection = crate::collection::collection(&picture, &findings, config);
     collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
     steps.ended("status");
+    // Stamped by the wall's clock as it is written, as each beat is: a
+    // reader weighs the stamp against its own clock, and `now` is as old
+    // as the pass, older still by a sleep inside it.
+    shown.heartbeat = time::now();
     writer.write(&config.runtime()?, &shown, &collection, Some(&standing))?;
+    steps.wrote(config, &shown);
     hub.publish(&collection, Some(&standing));
     hub.offer(&shown.actions);
     steps.ended("written");
@@ -807,10 +893,16 @@ fn weekly(
 /// looking again at each heartbeat: the newer one replaces this when it's
 /// run, or the history is put back to a shape this one reads. Stopping
 /// instead would only be started again every few seconds by systemd.
-fn hold(config: &Config) -> Result<(), String> {
+/// It answers when it last said so, none where it held for nothing:
+/// what the first pass's silence is counted from
+/// ([`Lapse::after_start`]). A hold that ends tells the journal so
+/// ([`hold_ended`]), read here and not run: no case turns a hold.
+fn hold(config: &Config) -> Result<Option<Instant>, String> {
     let path = config.history();
     let mut writer = Writer::new();
+    let began = Instant::now();
     let mut told = false;
+    let mut said = None;
     while let Some(shape) = History::newer(&path) {
         if !told {
             eprintln!(
@@ -822,9 +914,36 @@ fn hold(config: &Config) -> Result<(), String> {
             told = true;
         }
         turn_on_hold(config, &mut writer, shape, time::now())?;
+        said = Some(Instant::now());
         std::thread::sleep(HEARTBEAT);
     }
-    Ok(())
+    if told {
+        eprintln!("{}", hold_ended(&path, began.elapsed()));
+    }
+    Ok(said)
+}
+
+/// The journal's line as a hold of `held` ends: the history at `path`
+/// is at a shape this watch reads again. The hold's last status is
+/// what the first pass's silence is counted from, and the journal
+/// held no word of when that was: its one line of a hold was of the
+/// beginning (round 000510, F20).
+fn hold_ended(path: &Path, held: Duration) -> String {
+    format!(
+        "{} is at a shape this spend-watch reads again, {:.1} s after it was found \
+         kept by a newer one, so the start goes on",
+        path.display(),
+        held.as_secs_f64()
+    )
+}
+
+/// When a start's turn ends: `by`, or where it `held` for a newer
+/// watch's history, a whole turn from `now`. Taken before the hold
+/// alone, a hold past ten minutes left the opening of the history no
+/// wait at all, so a history busy then failed the start (round
+/// 000510, F16, F21). `turned`'s own use of this is read, not run.
+fn turn_by(by: Instant, held: Option<Instant>, now: Instant) -> Instant {
+    held.map_or(by, |_| now + TURN)
 }
 
 /// One turn of a watch on hold, as of `now`: it writes for the shell
@@ -1060,7 +1179,9 @@ fn opened(path: &Path) -> Result<History, String> {
 pub fn run(config: &Config) -> Result<(), String> {
     // What only a start does, in steps said once its walk has ended.
     let mut start = Steps::begun();
-    let (_lock, history) = turned(config, &mut start)?;
+    let (_lock, history, held) = turned(config, &mut start)?;
+    // What a silence is counted from, handed from pass to pass.
+    let mut lapse = Lapse::after_start(start.began.at, held);
     let (wake, inbox): (Sender<Wake>, Receiver<Wake>) = mpsc::channel();
     let hub = hub(config)?;
     hub.doing(doer(config, wake.clone()));
@@ -1106,8 +1227,9 @@ pub fn run(config: &Config) -> Result<(), String> {
         let due = until_pass(dirty, took, last_pass.elapsed()).is_zero()
             || (!refresh.waiting.is_empty() && answered);
         if due {
-            let mut steps = Steps::begun();
-            read_logs(&history, config, &mut walks, watches.as_deref(), now);
+            let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
+            let followed = watches.as_deref();
+            read_stamped(&history, config, &mut walks, followed, &mut kept, time::now);
             steps.ended("logs");
             let told = Told {
                 writer: &mut writer,
@@ -1115,7 +1237,7 @@ pub fn run(config: &Config) -> Result<(), String> {
                 hub: &hub,
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
-            let opening = ended(came, &mut steps, &mut last_status, &mut start);
+            let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
             last_pass = Instant::now();
             took = journalled(&steps, opening.as_ref());
             dirty = false;
@@ -1123,14 +1245,14 @@ pub fn run(config: &Config) -> Result<(), String> {
             for reply in refresh.waiting.drain(..) {
                 let _ = reply.send("done".into());
             }
-        } else if let Some((status, at, worked)) = &mut last_status
-            && at.elapsed() >= HEARTBEAT
-            && worked.elapsed() < FAILING
+        } else if until_next(last_status.as_ref(), Instant::now()).is_zero()
+            && let Some((status, at, _)) = &mut last_status
         {
-            beat(config, status, now);
+            beat(config, status);
             *at = Instant::now();
         }
-        let timeout = wait_for(&feeds, &refresh, dirty, last_pass, took);
+        let owed = until_next(last_status.as_ref(), Instant::now());
+        let timeout = wait_for(&feeds, &refresh, dirty, last_pass, took, owed);
         let first = match inbox.recv_timeout(timeout) {
             Ok(first) => Some(first),
             Err(mpsc::RecvTimeoutError::Timeout) => None,
@@ -1201,13 +1323,9 @@ fn feeds(config: &Config) -> Vec<Feed> {
 
 /// Writes the status last written again with a new heartbeat, so the shell
 /// sees the watch still runs between passes.
-fn beat(config: &Config, status: &mut status::Status, now: f64) {
-    status.heartbeat = now;
-    let text = serde_json::to_string(&*status).unwrap_or_default();
+fn beat(config: &Config, status: &mut status::Status) {
     let path = config.runtime().unwrap_or_default().join("status.json");
-    if let Err(error) = status::write_atomic(&path, &text) {
-        eprintln!("{error}");
-    }
+    said_again(&path, status, time::now());
 }
 
 /// Who a refresh owes an answer: those waiting on it, and the feeds it
@@ -1243,39 +1361,69 @@ fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
 /// a newer daemon keeps the history, that held through, as the step
 /// `turn`; then the history opened, waited for while another connection
 /// keeps it busy and brought to this shape where it was older, as the
-/// step `history`. Both are the `start`'s own steps.
-fn turned(config: &Config, start: &mut Steps) -> Result<(std::fs::File, History), String> {
+/// step `history`. Both are the `start`'s own steps. With them, when
+/// the hold last said its status, where it held ([`hold`]): the
+/// opening then has a turn of its own ([`turn_by`]).
+fn turned(
+    config: &Config,
+    start: &mut Steps,
+) -> Result<(std::fs::File, History, Option<Instant>), String> {
     let by = Instant::now() + TURN;
     let lock = waited(&config.state, by)?;
     config.runtime()?;
-    hold(config)?;
+    let held = hold(config)?;
     start.ended("turn");
+    let by = turn_by(by, held, Instant::now());
     let history = opened_in_turn(&config.history(), by)?;
     start.ended("history");
-    Ok((lock, history))
+    Ok((lock, history, held))
 }
 
 /// What `came` of a pass: one that worked lets go of what the pass
 /// before it said and keeps what it `shown`; one that failed says why
 /// and leaves what was kept. Where it is the first to work since the
 /// daemon began, the `start`'s own steps, handed over once: a pass that
-/// failed leaves them for the next to hand over.
+/// failed leaves them for the next to hand over. Either way `lapse`
+/// takes what the pass made of the silence: begun anew by one that
+/// worked, and as told as it was by one that failed, so the next pass
+/// tells the journal of it no second time.
 fn ended<T>(
     came: Result<T, String>,
     steps: &mut Steps,
     kept: &mut Option<(T, Instant, Instant)>,
     start: &mut Option<Steps>,
+    lapse: &mut Lapse,
 ) -> Option<Steps> {
-    match came {
+    ended_by(came, steps, kept, start, lapse, Mark::now)
+}
+
+/// [`ended`], the clearing of a pass that worked ending when `now`
+/// says, read once what was kept is let go of: a case hands it a
+/// clock of its own. Ended by the wall's clock alone, a case of made
+/// up moments couldn't tell a count begun anew from one only untold
+/// (round 000506, F2, F4, F11, F14).
+fn ended_by<T>(
+    came: Result<T, String>,
+    steps: &mut Steps,
+    kept: &mut Option<(T, Instant, Instant)>,
+    start: &mut Option<Steps>,
+    lapse: &mut Lapse,
+    now: impl FnOnce() -> Mark,
+) -> Option<Steps> {
+    let opening = match came {
         Ok(shown) => {
-            steps.cleared(kept, shown);
+            steps.cleared(kept, shown, now);
             start.take()
         }
         Err(error) => {
             eprintln!("a pass failed: {error}");
+            Beat::handed_back(steps.beat.as_ref(), kept);
+            steps.lapse = steps.lapse.map(|made| made.failed(*lapse));
             None
         }
-    }
+    };
+    *lapse = steps.lapse.unwrap_or(*lapse);
+    opening
 }
 
 /// How long the pass `steps` followed took, with what `timed` says of it
@@ -1303,7 +1451,8 @@ fn walked(
     journal: impl FnOnce(&str),
 ) -> (Walks, Steps) {
     let mut walks = Walks::default();
-    read_logs(history, config, &mut walks, watches, time::now());
+    // The first pass reads the logs again and says whether it was whole.
+    let _ = read_logs(history, config, &mut walks, watches, time::now());
     start.ended("walk");
     journal(&start_line(&start));
     (walks, start)
@@ -1409,6 +1558,13 @@ pub struct Steps {
     began: Mark,
     last: Mark,
     spent: Vec<Spent>,
+    /// The status last written, said again as a step ends a heartbeat
+    /// or more after it: none for a start, or a pass with none to say.
+    beat: Option<Beat>,
+    /// What the silence is counted from and whether the journal has
+    /// been told of it, as the loop handed it to this pass and takes
+    /// it back: none for a start, which is no pass at work.
+    lapse: Option<Lapse>,
 }
 
 /// What had been used up at one moment.
@@ -1451,6 +1607,40 @@ impl Steps {
             began: mark,
             last: mark,
             spent: Vec::new(),
+            beat: None,
+            lapse: None,
+        }
+    }
+
+    /// A pass beginning at `mark`, which says the watch still runs as
+    /// it begins and as its steps end ([`Beat::begun`]), and tells the
+    /// journal of the silence `lapse` counts where it no longer does.
+    fn begun_beating(
+        config: &Config,
+        last: Option<&(status::Status, Instant, Instant)>,
+        mark: Mark,
+        lapse: Lapse,
+    ) -> Self {
+        let mut steps = Self::begun_at(mark);
+        steps.beat = Beat::begun(config, last, mark.at);
+        steps.lapse = Some(lapse);
+        steps
+    }
+
+    /// Holds `status` as the one the pass wrote to `path` at `at`.
+    fn holds(&mut self, path: PathBuf, status: &status::Status, at: Instant) {
+        self.beat = Some(Beat::written(path, status, at));
+        if let Some(lapse) = &mut self.lapse {
+            lapse.wrote(at);
+        }
+    }
+
+    /// The pass wrote `shown` as its status just now, so that is what a
+    /// later step says again: the one from before it, said then, took
+    /// the shell's figures back to the pass before.
+    fn wrote(&mut self, config: &Config, shown: &status::Status) {
+        if let Ok(runtime) = config.runtime() {
+            self.holds(runtime.join("status.json"), shown, Instant::now());
         }
     }
 
@@ -1458,27 +1648,54 @@ impl Steps {
     /// under swap, freeing its picture faults it back in. The status the
     /// pass before it said, `kept`, is let go of inside the step as well,
     /// before it ends, and only then does `shown`, what this pass said,
-    /// take its place, said and worked now.
-    fn cleared<T>(&mut self, kept: &mut Option<(T, Instant, Instant)>, shown: T) {
+    /// take its place, worked now and said when the pass last wrote or
+    /// said it, so the next beat comes a heartbeat after that; now, where
+    /// the pass holds none. The clearing's end tells the journal of no
+    /// silence: the pass has ended, the status is said at the loop's
+    /// next turn, and the pass's own line says what the clearing took
+    /// (round 000503, F2, F20). The next silence is counted from here,
+    /// the moment `now` says once what was kept is let go of, which
+    /// is the one the pass is kept as having worked at.
+    fn cleared<T>(
+        &mut self,
+        kept: &mut Option<(T, Instant, Instant)>,
+        shown: T,
+        now: impl FnOnce() -> Mark,
+    ) {
         drop(kept.take());
-        self.ended("cleared");
-        *kept = Some((shown, Instant::now(), Instant::now()));
+        let mark = now();
+        let _ = self.ended_at("cleared", mark);
+        let said = self.beat.as_ref().map_or(mark.at, |beat| beat.at);
+        *kept = Some((shown, said, mark.at));
+        self.lapse = Some(Lapse::since(mark.at));
     }
 
     /// The step `name` ended now.
     pub fn ended(&mut self, name: &'static str) {
-        self.ended_at(name, Mark::now());
+        if let Some(line) = self.ended_at(name, Mark::now()) {
+            eprintln!("{line}");
+        }
     }
 
     /// The step `name` ended at `mark`, charged what was used since the
-    /// step before it.
-    fn ended_at(&mut self, name: &'static str, mark: Mark) {
+    /// step before it. The status is said again where that is owed;
+    /// where it no longer is, this answers the journal's line, once a
+    /// silence ([`Lapse::line`]).
+    #[must_use = "the journal's line is lost unless it is printed"]
+    fn ended_at(&mut self, name: &'static str, mark: Mark) -> Option<String> {
         self.spent.push(Spent {
             name,
             took: mark.at.saturating_duration_since(self.last.at),
             used: mark.used.since(self.last.used),
         });
         self.last = mark;
+        match &mut self.beat {
+            Some(beat) if beat.owed(mark.at) => {
+                beat.say(mark.at);
+                None
+            }
+            _ => self.lapse.as_mut()?.line(name, mark.at),
+        }
     }
 
     /// Each step and what it cost, for the journal, then the time from the
@@ -1620,14 +1837,15 @@ fn until_pass(dirty: bool, took: Duration, since: Duration) -> Duration {
     between.saturating_sub(since)
 }
 
-/// How long to wait for something, but never past when a pass or a feed
-/// is due, or a refresh has waited long enough.
+/// How long to wait for something, but never past when a pass, a feed
+/// or a beat is `owed`, or a refresh has waited long enough.
 fn wait_for(
     feeds: &[Feed],
     refresh: &Refresh,
     dirty: bool,
     last_pass: Instant,
     took: Duration,
+    owed: Duration,
 ) -> Duration {
     let until_pass = until_pass(dirty, took, last_pass.elapsed());
     let until_feed = feeds
@@ -1644,7 +1862,7 @@ fn wait_for(
     until_pass
         .min(until_feed)
         .min(until_answered)
-        .min(HEARTBEAT)
+        .min(owed)
         .max(Duration::from_millis(100))
 }
 
@@ -2398,8 +2616,10 @@ mod tests {
 
     // A pass that worked ends a step that lets go of the status the pass
     // before it said, so freeing that one is charged to the step and the
-    // line ends there. The new status is said and worked once the step
-    // has ended, so its heartbeat doesn't count the clearing as idle.
+    // line ends there. These steps hold no beat, which no pass the loop
+    // runs does once it has written, so the new status is kept as said
+    // once the step has ended; with a beat held it is kept as said when
+    // the pass last said it. Either way it worked once the step ended.
     #[test]
     fn a_cleared_pass_lets_go_of_the_last_status_inside_its_step() {
         struct Freed(Rc<Cell<Option<Instant>>>);
@@ -2413,7 +2633,7 @@ mod tests {
         let mut kept = Some((Freed(Rc::clone(&old)), Instant::now(), Instant::now()));
         let mut steps = Steps::begun();
         steps.ended("picture");
-        steps.cleared(&mut kept, Freed(Rc::clone(&new)));
+        steps.cleared(&mut kept, Freed(Rc::clone(&new)), Mark::now);
         let freed = old.get().expect("the last status wasn't let go of");
         assert!(
             freed <= steps.last.at,
@@ -2466,8 +2686,8 @@ mod tests {
             },
         };
         let mut steps = Steps::begun_at(mark(0, 100, Some(5)));
-        steps.ended_at("logs", mark(2, 350, Some(9)));
-        steps.ended_at("picture", mark(7, 400, None));
+        let _ = steps.ended_at("logs", mark(2, 350, Some(9)));
+        let _ = steps.ended_at("picture", mark(7, 400, None));
         let charged: Vec<(&str, u64, Used)> = steps
             .spent
             .iter()
@@ -2534,3 +2754,15 @@ mod waits_tests;
 #[cfg(test)]
 #[path = "daemon_rent_tests.rs"]
 mod rent_tests;
+
+#[cfg(test)]
+#[path = "daemon_beats_tests.rs"]
+mod beats_tests;
+
+#[cfg(test)]
+#[path = "daemon_lapse_tests.rs"]
+mod lapse_tests;
+
+#[cfg(test)]
+#[path = "daemon_logs_read_tests.rs"]
+mod logs_read_tests;

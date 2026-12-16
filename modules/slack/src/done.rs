@@ -135,9 +135,9 @@ impl DoneFile {
         };
         let kept: Vec<Kept> = match serde_json::from_str(&text) {
             Ok(kept) => kept,
-            // serde says where it stopped reading, never what it read.
             Err(error) => {
-                eprintln!("<4>the messages done with aren't as they were kept: {error}");
+                let how = stopped(&error);
+                eprintln!("<4>the messages done with aren't as they were kept: {how}");
                 return Vec::new();
             }
         };
@@ -167,9 +167,18 @@ impl DoneFile {
     }
 }
 
+/// Where and how a kept file stopped reading as what was written, for
+/// the journal: serde's own words for it quote the value it met where
+/// that's of another kind than was kept, and what's kept is Slack's
+/// words, which the journal holds none of.
+pub(crate) fn stopped(error: &serde_json::Error) -> String {
+    let (kind, line, column) = (error.classify(), error.line(), error.column());
+    format!("{kind:?} at line {line} column {column}")
+}
+
 /// Writes `text` to `path` for its owner alone, beside it first and then
 /// in its place.
-fn write(path: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn write(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::DirBuilder::new()
             .recursive(true)
@@ -221,6 +230,19 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("slack-done-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         folder
+    }
+
+    #[test]
+    fn where_a_kept_file_stopped_reading_is_said_with_none_of_what_it_held() {
+        let odd = serde_json::from_str::<Vec<u64>>(r#"["lunch at noon"]"#);
+        let error = odd.expect_err("words read as a number");
+        // serde's own words for it quote what it met.
+        let quoted = error.to_string();
+        assert!(
+            quoted.contains("lunch"),
+            "serde no longer quotes it: {quoted}"
+        );
+        assert_eq!(stopped(&error), "Data at line 1 column 16");
     }
 
     #[test]

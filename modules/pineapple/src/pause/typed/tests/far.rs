@@ -23,6 +23,24 @@ fn a_resume_whose_undo_left_a_machine_out_of_reach_says_how_its_resume_waits() {
 }
 
 #[test]
+fn an_undo_that_only_couldnt_be_written_beside_a_noted_try_holds_no_agent() {
+    let ids = ["stop-all-1".to_owned()];
+    let noted = [took(
+        "here",
+        &["couldn't write down what was undone, beside a try its record notes: no room"],
+    )];
+    assert_eq!(
+        line(&typed(&ids, &noted, &[])),
+        "resumed stop-all-1; resuming every session on here; here couldn't write down \
+         what was undone, beside a try its record notes: no room, and no look tries \
+         again until the try its record notes; agents carry on within a minute\n",
+        "an undo taken whole whose record couldn't be written, and notes a try far off, \
+         holds no agent, so none is said left behind, and the line says what the next \
+         try waits on"
+    );
+}
+
+#[test]
 fn what_a_look_left_with_no_machine_among_it_is_said_tried_each_minute() {
     let ids = ["stop-all-1".to_owned()];
     let left = ["work-1.scope frozen".to_owned()];

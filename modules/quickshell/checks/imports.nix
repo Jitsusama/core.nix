@@ -22,9 +22,11 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
+    "Tries.js"
   ];
   "Devices.js" = [ "Crossing.js" ];
   "Drafts.qml" = [
@@ -47,6 +49,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
   "Knocks.qml" = [
@@ -74,6 +77,7 @@
   "Prompt.qml" = [
     "Bands.js"
     "Confirm.js"
+    "Crumbs.js"
     "Editing.js"
     "KeyActs.js"
     "KeyNames.js"
@@ -100,6 +104,7 @@
   "Sessions.qml" = [
     "GivingBack.js"
     "Hearing.js"
+    "HeldListing.js"
     "Kept.js"
     "Ostioles.js"
     "PiSource.js"
@@ -240,6 +245,7 @@
   ];
   "launcher/Doors.qml" = [
     "launcher/Doors.js"
+    "launcher/MeshAddress.js"
     "launcher/ReadyRows.js"
   ];
   "launcher/DrawerSaid.js" = [
@@ -264,6 +270,10 @@
   "launcher/Headings.js" = [ "Operators.js" ];
   "launcher/Heat.qml" = [ "launcher/Seen.js" ];
   "launcher/Held.js" = [ "launcher/Thrown.js" ];
+  "launcher/Home.qml" = [
+    "Fuzzy.js"
+    "launcher/NameOrWords.js"
+  ];
   "launcher/HomeNetwork.js" = [ "launcher/Numbers.js" ];
   "launcher/Keeping.js" = [ "launcher/Numbers.js" ];
   "launcher/KeyMap.qml" = [
@@ -285,6 +295,17 @@
   ];
   "launcher/Laps.js" = [ "launcher/Presented.js" ];
   "launcher/Lately.js" = [ "launcher/Order.js" ];
+  "launcher/Letter.qml" = [
+    "Bands.js"
+    "Reading.js"
+  ];
+  "launcher/LetterPile.qml" = [
+    "launcher/Ago.js"
+    "launcher/ForYouAsks.js"
+    "launcher/Letters.js"
+    "launcher/TalkAnswers.js"
+  ];
+  "launcher/Letters.js" = [ "launcher/Order.js" ];
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"

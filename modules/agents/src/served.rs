@@ -10,7 +10,7 @@
 //! step alone moved sends nothing.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 
@@ -47,7 +47,7 @@ pub struct Served {
     records: BTreeMap<String, Value>,
     /// Landed's records as last taken, which a making serving the same
     /// again leaves served without reading them (`take`).
-    landed: Rc<Vec<Value>>,
+    landed: Arc<Vec<Value>>,
     /// Where each of Landed's records is in `landed`, by key: an index
     /// rather than a copy, which held 24 MB more than the daemon had
     /// before (2026-11-16).
@@ -83,7 +83,7 @@ pub struct Made {
     /// Each landing Landed lists, and how many landed each day, whole
     /// records (landed.rs), shared with the making they were made in, so
     /// one that made none afresh serves the same (inputs.rs's landed).
-    landed: Rc<Vec<Value>>,
+    landed: Arc<Vec<Value>>,
     /// Which window each session here is in, a whole record (windows.rs).
     windows: Vec<Value>,
     /// Which live session each cell is now, a whole record (cells.rs).
@@ -118,7 +118,7 @@ impl Made {
 
     /// The same, with every landing Landed lists beside its rows.
     #[must_use]
-    pub fn with_landed(self, landed: Rc<Vec<Value>>) -> Self {
+    pub fn with_landed(self, landed: Arc<Vec<Value>>) -> Self {
         Self { landed, ..self }
     }
 
@@ -234,7 +234,7 @@ pub fn made(shown: &[Shown]) -> Made {
         drawers: Vec::new(),
         reopens: Vec::new(),
         recent: Vec::new(),
-        landed: Rc::default(),
+        landed: Arc::default(),
         windows: Vec::new(),
         cells: Vec::new(),
         wants: Vec::new(),
@@ -268,7 +268,7 @@ impl Served {
     }
 
     /// Landed's records as last served.
-    pub fn landed(&self) -> &Rc<Vec<Value>> {
+    pub fn landed(&self) -> &Arc<Vec<Value>> {
         &self.landed
     }
 
@@ -321,7 +321,7 @@ impl Served {
         }
         let mut moved = between(&self.records, &records);
         self.records = records;
-        if !Rc::ptr_eq(&made.landed, &self.landed) {
+        if !Arc::ptr_eq(&made.landed, &self.landed) {
             let landed_at: BTreeMap<String, usize> = made
                 .landed
                 .iter()
@@ -482,11 +482,11 @@ mod tests {
     #[test]
     fn landings_made_once_stay_served_until_made_anew() {
         let landing = |at: &str| json!({"key": format!("landed:{at}"), "kind": "landed"});
-        let once = Rc::new(vec![landing("o#1"), landing("o#2")]);
+        let once = Arc::new(vec![landing("o#1"), landing("o#2")]);
         let mut served = Served::default();
-        let first = served.take(made(&[]).with_landed(Rc::clone(&once)));
+        let first = served.take(made(&[]).with_landed(Arc::clone(&once)));
         assert_eq!(first.changed.len(), 2, "both landings");
-        let again = served.take(made(&[row("P", "working")]).with_landed(Rc::clone(&once)));
+        let again = served.take(made(&[row("P", "working")]).with_landed(Arc::clone(&once)));
         assert_eq!(
             (again.changed.len(), again.gone.len()),
             (1, 0),
@@ -494,7 +494,7 @@ mod tests {
         );
         assert!(served.get("landed:o#2").is_some(), "a landing kept over");
         let anew =
-            served.take(made(&[row("P", "working")]).with_landed(Rc::new(vec![landing("o#1")])));
+            served.take(made(&[row("P", "working")]).with_landed(Arc::new(vec![landing("o#1")])));
         assert_eq!(
             (anew.changed.len(), anew.gone),
             (0, vec!["landed:o#2".to_owned()]),
@@ -502,7 +502,7 @@ mod tests {
         );
         let reworded = json!({"key": "landed:o#1", "kind": "landed", "what": "Reworded"});
         let changed =
-            served.take(made(&[row("P", "working")]).with_landed(Rc::new(vec![reworded.clone()])));
+            served.take(made(&[row("P", "working")]).with_landed(Arc::new(vec![reworded.clone()])));
         assert_eq!(
             (changed.changed, changed.gone.len()),
             (vec![reworded], 0),
@@ -520,7 +520,7 @@ mod tests {
         let mut served = Served::default();
         let made = Made {
             windows: vec![window],
-            ..made(&[row("P", "working")]).with_landed(Rc::new(vec![landing]))
+            ..made(&[row("P", "working")]).with_landed(Arc::new(vec![landing]))
         };
         served.take(made);
         let kinds = |records: Vec<&Value>| -> Vec<String> {

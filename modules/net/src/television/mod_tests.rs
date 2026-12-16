@@ -2,6 +2,8 @@
 //! which device is a TV, where it's said to be away, and what each
 //! failure says and offers.
 
+use std::cell::Cell;
+
 use super::*;
 
 /// A device called `name`, with `roles`, the hardware address
@@ -344,6 +346,144 @@ fn a_tv_never_heard_is_sent_its_wake_before_every_ask_but_the_first() {
         agains == asks || agains + 1 == asks,
         "{agains} wakes for {asks} asks"
     );
+}
+
+// A wake is heard by the TV's own page alone: another Samsung TV on at
+// the address eero last gave it, or a stranger's there while this machine
+// is away, would otherwise serve a TV in standby as answering.
+#[test]
+fn a_tv_is_heard_awake_only_by_its_own_page_saying_on() {
+    use crate::sources::samsung::tests as tv;
+    let own = tv::answer();
+    let pages = [
+        (own.clone(), true),
+        (own.replace(tv::MAC, "02:00:00:00:00:91"), false),
+        (own.replace("wifiMac", "wiredMac"), false),
+        (
+            own.replace("\"PowerState\": \"on\"", "\"PowerState\": \"standby\""),
+            false,
+        ),
+    ];
+    let judged: Vec<bool> = pages.iter().map(|(page, _)| on_as(page, tv::MAC)).collect();
+    let wanted: Vec<bool> = pages.iter().map(|(_, awake)| *awake).collect();
+    assert_eq!(
+        judged, wanted,
+        "a page was heard awake that wasn't the TV's own saying on, or the TV's wasn't"
+    );
+}
+
+/// The TV's address in the wake's cases, as the contract's TV gives it.
+fn at() -> Option<IpAddr> {
+    crate::sources::samsung::tests::ADDRESS.parse().ok()
+}
+
+// Away, a stranger's network would carry the TV's hardware address and a
+// stranger's box answer at its address, so a wake sends nothing and asks
+// nothing, as a standby presses nothing.
+#[test]
+fn a_wake_away_from_home_sends_nothing_and_asks_nothing() {
+    use crate::sources::samsung::tests as tv;
+    for address in [at(), None] {
+        let (sent, asked) = (Cell::new(0), Cell::new(0));
+        let came = waking(
+            true,
+            tv::MAC,
+            address,
+            Instant::now() + WOKEN,
+            || {
+                sent.set(sent.get() + 1);
+                Ok(())
+            },
+            |_, _| {
+                asked.set(asked.get() + 1);
+                Some(tv::answer())
+            },
+        );
+        assert!(
+            matches!(came, Err(Unsent::Away)) && (sent.get(), asked.get()) == (0, 0),
+            "a wake away at {address:?} came to {came:?}, sent {} and asked {}",
+            sent.get(),
+            asked.get()
+        );
+    }
+}
+
+#[test]
+fn a_wake_that_wont_send_asks_nothing_and_one_with_no_address_is_sent_once() {
+    use crate::sources::samsung::tests as tv;
+    let asked = Cell::new(0);
+    let page = |_: IpAddr, _: Duration| {
+        asked.set(asked.get() + 1);
+        Some(tv::answer())
+    };
+    let refused = waking(
+        false,
+        tv::MAC,
+        at(),
+        Instant::now() + WOKEN,
+        || Err(std::io::Error::other("network unreachable")),
+        page,
+    );
+    assert!(
+        matches!(refused, Err(Unsent::Failed(_))) && asked.get() == 0,
+        "a wake that wouldn't send came to {refused:?} and asked {}",
+        asked.get()
+    );
+    let sent = Cell::new(0);
+    let came = waking(
+        false,
+        tv::MAC,
+        None,
+        Instant::now() + WOKEN,
+        || {
+            sent.set(sent.get() + 1);
+            Ok(())
+        },
+        page,
+    );
+    assert!(
+        matches!(came, Ok(Waking::Unaddressed)) && (sent.get(), asked.get()) == (1, 0),
+        "a wake with no address came to {came:?}, sent {} and asked {}",
+        sent.get(),
+        asked.get()
+    );
+}
+
+// A wake is heard only by the TV's own page saying on; one that answered
+// nothing, or only said standby, is unheard, and one where another box
+// answered says so rather than that nothing did.
+#[test]
+fn a_wake_is_heard_by_the_tv_s_own_page_and_a_stranger_answering_is_told() {
+    use crate::sources::samsung::tests as tv;
+    let own = tv::answer();
+    let standby = own.replace("\"PowerState\": \"on\"", "\"PowerState\": \"standby\"");
+    let pages = [
+        (Some(own.clone()), Waking::Heard),
+        (Some(standby), Waking::Unheard { stranger: false }),
+        (None, Waking::Unheard { stranger: false }),
+        (
+            Some(own.replace(tv::MAC, "02:00:00:00:00:91")),
+            Waking::Unheard { stranger: true },
+        ),
+        (
+            Some("<html>a router</html>".to_owned()),
+            Waking::Unheard { stranger: true },
+        ),
+    ];
+    for (page, wanted) in pages {
+        let came = waking(
+            false,
+            tv::MAC,
+            at(),
+            Instant::now() + Duration::from_millis(100),
+            || Ok(()),
+            |_, _| page.clone(),
+        );
+        assert!(
+            matches!(came, Ok(to) if to == wanted),
+            "a wake answered by {page:?} came to {came:?}, not {wanted:?}"
+        );
+    }
 }
 
 #[test]

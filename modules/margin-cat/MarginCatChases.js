@@ -120,11 +120,15 @@ function butterfly(at, dir, ahead, within) {
     let from = way.legs.length;
     Ways.holds(way, "notices", Games.NOTICES);
     Ways.holds(way, "eyes", Games.EYES + (at.pause ?? 0));
-    Ways.holds(way, "bats", Games.BATS);
+    Games.stares(way);
+    Games.bats(way);
     lies(way, from, lain, -dir);
     for (let i = 1; i <= times; i++) {
         const slipped = past(BUTTERFLY.near + i * BUTTERFLY.flits);
         Ways.holds(way, "follows", Games.rolls(BUTTERFLY.flits, BUTTERFLY.slips));
+        if (i === 1) {
+            Games.setsDown(way);
+        }
         last().track = { from: lain, to: slipped };
         lain = slipped;
         from = way.legs.length;

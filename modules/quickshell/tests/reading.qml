@@ -1,10 +1,11 @@
 // How a long name slides, how words too long for their room give way, and
 // how the field's path shares its room, a folder's path giving way first,
 // run in Qt's own JavaScript engine, the one the shell runs it in. The `a-long-name-reads-at-one-pace` check copies
-// Reading.js and Measures.js beside this file and runs `qml -platform offscreen reading.qml`.
+// Crumbs.js, Reading.js and Measures.js beside this file and runs `qml -platform offscreen reading.qml`.
 import QtQuick
 import "Measures.js" as Measures
 import "Reading.js" as Reading
+import "Crumbs.js" as Crumbs
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -155,7 +156,7 @@ QtObject {
         const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
         const asked = [{ text: "Open the Notes", yields: false },
             { text: "~/src/core.nix/notes", yields: true }, { text: "Gathered", yields: false }];
-        const crumbs = (steps, room) => Reading.crumbs(steps, room, width, 30);
+        const crumbs = (steps, room) => Crumbs.crumbs(steps, room, width, 30);
         const said = (steps, room) => crumbs(steps, room).said;
         expect("steps whole where they fit", same(said(asked, 480),
             ["Open the Notes", "~/src/core.nix/notes", "Gathered"]), said(asked, 480));
@@ -201,19 +202,41 @@ QtObject {
         expect("what's whole, step by step", same(crumbs(deep, 330).whole,
             [true, false, true, true]), crumbs(deep, 330).whole);
         expect("no steps, nothing", same(said([], 100), []), said([], 100));
+        // A step that keeps never folds, as the menu a thing is filed in:
+        // the path is cut from its root first, the steps beside the kept
+        // one and then the first, and never the kept one (E6N55C's brief,
+        // 2026-12-15: "never the category or the count").
+        const menued = ["Now", "For You", "Needs You", "Receipts Filed by Trip"]
+            .map(text => ({ text, yields: false, keeps: text === "Needs You" }));
+        expect("a kept step stays as those before it fold", same(said(menued, 480),
+            ["Now", "\u2026", "Needs You", "Receipts Filed by Trip"]), said(menued, 480));
+        expect("and as the first joins the mark", same([said(menued, 430), said(menued, 100)],
+            Array(2).fill(["\u2026", "Needs You", "Receipts Filed by Trip"])),
+            JSON.stringify([said(menued, 430), said(menued, 100)]));
+        expect("a kept step is whole", same(crumbs(menued, 430).whole,
+            [false, false, true, true]), crumbs(menued, 430).whole);
+        const between = ["Files", "Documents", "Taxes 2025", "March", "Receipts"]
+            .map(text => ({ text, yields: false, keeps: text === "Taxes 2025" }));
+        expect("steps either side of a kept one fold to a mark each", same(said(between, 370),
+            ["Files", "\u2026", "Taxes 2025", "\u2026", "Receipts"]), said(between, 370));
+        expect("the least a path says counts its kept steps whole",
+            same([Crumbs.crumbsLeast(menued, width, 30), Crumbs.crumbsLeast(between, width, 30),
+                Crumbs.crumbsLeast(deep, width, 30)], [440, 370, 200]),
+            JSON.stringify([menued, between, deep].map(steps =>
+                Crumbs.crumbsLeast(steps, width, 30))));
         // Every text the path measures is listed before, so a surface can
         // draw each to measure it as it's drawn.
         const unlisted = [];
-        for (const steps of [asked, home, there, deep]) {
-            const listed = Reading.crumbTexts(steps);
+        for (const steps of [asked, home, there, deep, menued, between]) {
+            const listed = Crumbs.crumbTexts(steps);
             const noting = text => {
                 if (!listed.includes(text) && !unlisted.includes(text))
                     unlisted.push(text);
                 return width(text);
             };
-            Reading.crumbsLeast(steps, noting, 30);
+            Crumbs.crumbsLeast(steps, noting, 30);
             for (let room = 0; room <= 500; room += 5)
-                Reading.crumbs(steps, room, noting, 30);
+                Crumbs.crumbs(steps, room, noting, 30);
         }
         expect("every text a path measures is listed", unlisted.length === 0,
             JSON.stringify(unlisted));
@@ -249,6 +272,19 @@ QtObject {
         expect("then down to its last folder", eyebrow(170) === "in \u2026/Screenshots",
             eyebrow(170));
         expect("which is never lost", eyebrow(50) === "in \u2026/Screenshots", eyebrow(50));
+        // A row finds a kept item's ink by what it says, so each way a path gives is one
+        // of its item's ways and of no other's (a council, 2026-12-14).
+        expect("a path folded is still a way of its item, and of no other",
+            Reading.itemWays(pathed[0]).includes(eyebrow(200))
+            && !Reading.itemWays(pathed[1]).includes(eyebrow(200)),
+            JSON.stringify(Reading.itemWays(pathed[0])));
+        // A folder's name may hold what a replacement string reads as a pattern, as
+        // "$&" for what matched: the way is written as it is, never read for patterns.
+        const priced = "~/tides/$&/quay";
+        const costly = Reading.itemWays({ said: `${priced} is gone`, path: priced });
+        expect("a path holding a replacement's pattern is said as it is",
+            costly[0] === `${priced} is gone` && costly[1] === "~/\u2026/quay is gone",
+            JSON.stringify(costly));
         // A drawer's eyebrow given as words, not items, gives way as a
         // note does, by whole items from its end, never cut inside a word
         // as "IN ~/PICTURES/SCREENS\u2026" was (VKCF3Z, 2026-11-08); one

@@ -2,8 +2,9 @@
  * pi-ask's one tool: the launcher's own catalogue of places and actions,
  * reached as the launcher's tests reach it, through `qs ipc call launcher`
  * ($ASK_LAUNCHER is that qs). Listing reads what is there, each entry with
- * its id (opaque: its steps are joined by "›"), the place it sits in, its
- * words and what its row says now; running one does it at once
+ * the place it sits in, its words, what its row says now and its id (opaque:
+ * its steps are joined by "›", and it may hold colons and spaces, so it is
+ * said last and whole in quotes); running one does it at once
  * when it is harmless, and when it is disruptive the launcher only shows it
  * as a row ready for Return, so nothing disruptive happens from an answer.
  * Either way it lands in the launcher's own history.
@@ -82,7 +83,45 @@ function answerOf(printed: string): unknown {
   }
 }
 
-/** One line for each entry, its id first, as the model needs to run it. */
+/**
+ * Words as a listing line carries them: on one line, with no double quote. A
+ * window's title is a page's to choose, and one holding a newline or a quoted
+ * id of its own would otherwise read as an entry the launcher doesn't have.
+ */
+function onOneLine(words: string): string {
+  return words.replace(/\s+/gu, " ").replace(/"/gu, "'").trim();
+}
+
+/**
+ * The id a listing's quotes held, where it was copied with them or with the
+ * escapes they put on a quote or a backslash; nothing where it reads the same.
+ */
+function asListed(id: string): string | undefined {
+  const quoted = id.length > 1 && id.startsWith('"') && id.endsWith('"') ? id : `"${id}"`;
+  try {
+    const held: unknown = JSON.parse(quoted);
+    return typeof held === "string" && held !== id ? held : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the launcher refused a run outright, having done nothing. */
+function refused(printed: string): boolean {
+  const parsed = answerOf(printed);
+  return isRecord(parsed) && typeof parsed.error === "string";
+}
+
+/**
+ * One line for each entry, closing on its id in quotes, as the model needs it
+ * to run one. An id opening the line before a colon couldn't be told from the
+ * words after it ("…›session:Log Out: Machine › Power › Log Out"), and a
+ * small model ran ids that aren't there. A disruptive entry's mark says
+ * nothing is offered until it is run: said as "offered for Return", a listing
+ * alone had an answer tell him to press Return on a row never shown. The id's
+ * are the only double quotes on a line, and an entry is one line, whatever a
+ * window's title holds (onOneLine).
+ */
 export function listing(printed: string, match?: string): string {
   const parsed = answerOf(printed);
   const entries = Array.isArray(parsed) ? parsed.filter(isEntry) : [];
@@ -97,13 +136,15 @@ export function listing(printed: string, match?: string): string {
   }
   return shown
     .map((entry) => {
-      const where = entry.in ? `${entry.in} › ` : "";
-      const now = entry.says ? ` (now ${entry.says})` : "";
+      const where = entry.in ? `${onOneLine(entry.in)} › ` : "";
+      const now = entry.says ? ` (now ${onOneLine(entry.says)})` : "";
       const takes = entry.args?.length
-        ? ` (takes ${entry.args.map((arg) => arg.words ?? arg.name).join(", ")})`
+        ? ` (takes ${entry.args.map((arg) => onOneLine(arg.words ?? arg.name)).join(", ")})`
         : "";
-      const care = entry.disruptive ? " [disruptive: offered for Return, not done]" : "";
-      return `${entry.id}: ${where}${entry.words}${now}${takes}${care}`;
+      const care = entry.disruptive
+        ? " [disruptive: run it to offer it as a row for Return; nothing is offered until you do]"
+        : "";
+      return `${where}${onOneLine(entry.words)}${now}${takes}${care}; its id is ${JSON.stringify(entry.id)}`;
     })
     .join("\n");
 }
@@ -142,10 +183,18 @@ async function answer(
     return listing(await askLauncher(["list"], signal), params.match);
   }
   if (!params.id) {
-    return "Name the id to run, as list gives it.";
+    return "Name the id to run, as list gives it between quotes.";
   }
-  const call = params.arg ? ["runWith", params.id, params.arg] : ["run", params.id];
-  return outcome(await askLauncher(call, signal));
+  const call = (id: string) => (params.arg ? ["runWith", id, params.arg] : ["run", id]);
+  const printed = await askLauncher(call(params.id), signal);
+  // An id the launcher doesn't have may be one copied with its quotes or its
+  // escapes on: a refusal did nothing, so the id those held is tried once.
+  const held = asListed(params.id);
+  if (held === undefined || !refused(printed)) {
+    return outcome(printed);
+  }
+  const again = await askLauncher(call(held), signal);
+  return outcome(refused(again) ? printed : again);
 }
 
 /** Registers the launcher tool. */
@@ -167,7 +216,11 @@ export default function (pi: ExtensionAPI) {
       match: Type.Optional(
         Type.String({ description: "For list: only entries whose words, place or id hold this." }),
       ),
-      id: Type.Optional(Type.String({ description: "For run: the entry's id, as list gives it." })),
+      id: Type.Optional(
+        Type.String({
+          description: "For run: the entry's id, whole, as list gives it between quotes.",
+        }),
+      ),
       arg: Type.Optional(
         Type.String({ description: "For run: the words or number an entry that takes one needs." }),
       ),

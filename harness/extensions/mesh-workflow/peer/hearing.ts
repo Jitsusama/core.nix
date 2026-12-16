@@ -11,6 +11,7 @@
 // How long a message heard may take to judge.
 import { JUDGE_MS } from "../../../lib/classifier/jev.ts";
 import { hosted } from "../../../lib/core/session/index.ts";
+import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
 import { lastRun, restingLine } from "../../../lib/internal/session/ending.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
@@ -107,6 +108,7 @@ import {
 } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
 import type { Handing } from "./handing.ts";
+import { hearLanding } from "./landing-heard.ts";
 import {
 	answeringAt,
 	delivered,
@@ -158,11 +160,6 @@ function dayBefore(id: string, other: string): boolean {
 interface Untaken {
 	readonly id: string;
 	readonly why: string;
-}
-
-/** What a throw says, whatever was thrown. */
-function errorText(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 /** How this peer hears and routes what reaches it. */
@@ -658,7 +655,7 @@ export function createHearing(m: MeshState, f: Handing) {
 			return take(id, how);
 		} catch (error) {
 			m.front.taken(id);
-			untaken.push({ id, why: errorText(error) });
+			untaken.push({ id, why: messageOf(error) });
 			return undefined;
 		}
 	};
@@ -768,7 +765,7 @@ export function createHearing(m: MeshState, f: Handing) {
 			try {
 				one = taken(id, read);
 			} catch (error) {
-				untaken.push({ id, why: errorText(error) });
+				untaken.push({ id, why: messageOf(error) });
 				continue;
 			}
 			if (one && !withdrawn.has(one.id)) caught.push(one);
@@ -831,6 +828,8 @@ export function createHearing(m: MeshState, f: Handing) {
 		// carried in late keeps its sender's older stamp: the parked peer's
 		// own marker passes over what it read, and the clock what lapsed.
 		if (message) wakeForElsewhere(message);
+		// A landing said on any machine is kept as said, read or routed or not.
+		if (message) hearLanding(m, message);
 		// A hold this peer waits on can end in a message to a group it does
 		// not hear, so ends are looked for before what reaches it.
 		const end = message ? m.leasing.ended(message) : undefined;

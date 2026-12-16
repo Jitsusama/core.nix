@@ -128,6 +128,10 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
         (Some(false), Some(Uncapped::SwitchedOff)) => {
             say("agents' downloads go uncapped: the cap is switched off".to_owned());
         }
+        (Some(false), Some(Uncapped::NoCall)) => say(format!(
+            "agents' downloads go uncapped while no call is on, and are held to {} in one",
+            mbit(qdisc::AGENTS_DOWN)
+        )),
         (Some(false), _) => say(
             "agents' downloads go uncapped: the cap couldn't be put on here, and is tried \
              again each second"

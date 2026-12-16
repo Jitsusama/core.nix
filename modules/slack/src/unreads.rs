@@ -359,6 +359,23 @@ pub fn link(team: &str, counted: &Counted) -> String {
     }
 }
 
+/// How Slack's refusal of what was asked reads, before its own word
+/// for why.
+const REFUSED: &str = "Slack refused: ";
+
+/// Slack's own word where `why` is its refusal of the very thing asked
+/// of, as a conversation since deleted or a method this sign-in may
+/// not call, which asking again won't change; none where the failure
+/// may pass: the sign-in refused, Slack busy, out of reach or at fault
+/// itself.
+pub(crate) fn lasting(why: &Refused) -> Option<&str> {
+    let Refused::Unreachable(why) = why else {
+        return None;
+    };
+    let word = why.strip_prefix(REFUSED)?;
+    (!crate::sense::PASSING_FAULTS.contains(&word)).then_some(word)
+}
+
 /// Slack's answer, unless it refused.
 pub(crate) fn answered(said: &Value) -> Result<&Value, Refused> {
     if said.get("ok").and_then(Value::as_bool) == Some(true) {
@@ -366,7 +383,7 @@ pub(crate) fn answered(said: &Value) -> Result<&Value, Refused> {
     }
     match said.get("error").and_then(Value::as_str).unwrap_or("") {
         error if crate::refuses_the_sign_in(error) => Err(Refused::SignedOut),
-        other => Err(Refused::Unreachable(format!("Slack refused: {other}"))),
+        other => Err(Refused::Unreachable(format!("{REFUSED}{other}"))),
     }
 }
 
@@ -387,32 +404,45 @@ impl Slack {
     }
 
     /// What a conversation is called, a person's direct message by their
-    /// name in Slack.
+    /// name in Slack, and whether it's a bot's direct message.
     ///
     /// # Errors
     ///
     /// Slack's refusal, as the sign-in being refused or Slack being out of
     /// reach.
-    pub fn called(&self, account: &Account, id: &str) -> Result<String, Refused> {
+    pub fn called(&self, account: &Account, id: &str) -> Result<Name, Refused> {
         let said = self.ask(account, "conversations.info", &[("channel", id)])?;
         match called(&said)? {
-            Called::Named(name) => Ok(name),
+            Called::Named(name) => Ok(Name {
+                name,
+                with: With::Many,
+            }),
             Called::Someone(user) => {
                 let said = self.ask(account, "users.info", &[("user", &user)])?;
-                answered(&said)?;
-                let profile = |key: &str| {
-                    said.pointer(&format!("/user/{key}"))
-                        .and_then(Value::as_str)
-                        .filter(|name| !name.is_empty())
-                };
-                Ok(profile("profile/real_name")
-                    .or_else(|| profile("real_name"))
-                    .or_else(|| profile("name"))
-                    .unwrap_or_default()
-                    .to_owned())
+                crate::bots::whose(&said)
             }
         }
     }
+}
+
+/// What a conversation goes by, as Slack's own notices name it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Name {
+    pub name: String,
+    pub with: With,
+}
+
+/// Who a conversation is with, by which a bot's direct messages are
+/// told from a person's (bots.rs).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum With {
+    /// A channel's people, or a group's.
+    #[default]
+    Many,
+    /// One person, in a direct message.
+    Person,
+    /// A bot, in a direct message.
+    Bot,
 }
 
 /// What Slack refusing the sign-in asks of Joel, as For You reads it
@@ -476,6 +506,26 @@ fn iso(at: u64) -> String {
 mod tests {
     use super::*;
     use crate::messages::tests::marks;
+
+    #[test]
+    fn a_refusal_of_the_thing_asked_of_is_told_from_a_failure_that_may_pass() {
+        let refused = |word: &str| {
+            let said = serde_json::json!({"ok": false, "error": word});
+            answered(&said).expect_err("a refusal")
+        };
+        for word in ["channel_not_found", "missing_scope", "not_in_channel"] {
+            assert_eq!(lasting(&refused(word)), Some(word), "{word} may pass");
+        }
+        // A fault of Slack's own, the sign-in refused, Slack busy and
+        // Slack out of reach may each be otherwise at the next ask.
+        for word in ["fatal_error", "ratelimited", "invalid_auth"] {
+            assert_eq!(lasting(&refused(word)), None, "{word} lasts");
+        }
+        for why in [crate::search::BUSY, "couldn't reach Slack: timed out"] {
+            let passing = Refused::Unreachable(why.to_owned());
+            assert_eq!(lasting(&passing), None, "{why} lasts");
+        }
+    }
 
     #[test]
     fn a_time_is_written_as_javascript_writes_it() {

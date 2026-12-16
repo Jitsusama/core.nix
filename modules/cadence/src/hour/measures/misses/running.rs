@@ -17,6 +17,7 @@ mod services;
 
 use conversations::conversations;
 use hosts::hosts;
+pub(in crate::hour::measures) use program::PACKAGES;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};

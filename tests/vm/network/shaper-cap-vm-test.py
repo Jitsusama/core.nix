@@ -46,6 +46,9 @@ JOEL_CAKE = "2:"
 POLICER = 1300
 # The switch that lets them go uncapped, as src/main.rs's UNCAPPED names it.
 UNCAPPED = "/run/shaper-held/agents-download-uncapped"
+# The flag calls-heard's stand-in says a call is on by (calls-heard-stand-in.sh): the cap holds
+# only while a call may be on, so the tests raise it for every case but the one without.
+CALL_FLAG = "/run/call-is-on"
 # Over this share of the cap, a download wasn't held to it: TCP through a policer and an
 # HTB at the same rate carries a little under it, and the burst each lets past a little over.
 CAP_MOST = 1.15
@@ -182,6 +185,11 @@ class Rig:
         self.client.succeed(f"rm -f {UNCAPPED}")
         self.switched(capped=True)
 
+    def calling(self, *, on: bool) -> None:
+        """Raise or lower the call's flag, and wait until the cap follows it."""
+        self.client.succeed(f"touch {CALL_FLAG}" if on else f"rm -f {CALL_FLAG}")
+        self.switched(capped=on)
+
     def timed(self, slice_name: str, unit: str, script: str, *, wait: bool = True) -> None:
         """Run a script in one of alice's slices as a named unit, noting its nanoseconds.
 
@@ -286,12 +294,12 @@ def rig(machines: dict[str, BaseMachine]) -> Rig:
     client.wait_for_unit("user@1000.service")
     client.wait_until_succeeds("tc -j qdisc show dev eth1 | grep -q cake", timeout=COMING_UP)
     held = Rig(client=client, router=router, server=server)
-    held.switched(capped=True)
+    held.calling(on=True)
     return held
 
 
 def test_the_cap_is_on_and_the_line_empty(rig: Rig) -> None:
-    """The shaper holds agents' downloads in a class of their own, at the cap, from its start."""
+    """In a call the shaper holds agents' downloads in a class of their own, at the cap."""
     classes: list[Json] = json.loads(rig.client.succeed(f"tc -j class show dev {rig.ifb()}"))
     agents = next((c for c in classes if c["handle"] == AGENTS_CLASS), None)
     assert agents is not None, f"no class {AGENTS_CLASS} for agents:\n{rig.trace()}"
@@ -401,11 +409,46 @@ def test_the_switch_lets_agents_past_the_cap(rig: Rig) -> None:
         assert line in said_then, f"the journal never said {line!r}:\n{said_then}"
 
 
+def test_with_no_call_on_agents_download_unpaced(rig: Rig) -> None:
+    """With no call on the jobs download past the cap, and once one starts, to it.
+
+    On 15 December a model an update waited on came down at 0.9 MiB/s held and 15 to 19
+    MiB/s without; outside a call nothing of Joel's needs the cap, so the download passes
+    CAKE by and is shared flow by flow at the router, as it was before the cap.
+    """
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    rig.calling(on=False)
+    try:
+        why = rig.link().get("uncapped")
+        unpaced = rig.jobs_download()
+    finally:
+        rig.calling(on=True)
+    held = rig.jobs_download()
+    print(f"the jobs carried {unpaced} kbit/s with no call on, uncapped for {why}, {held} in one")
+    assert why == "no-call", f"status said the cap was off for {why}:\n{rig.trace()}"
+    assert unpaced >= CAP_KBIT * UNCAPPED_LEAST, (
+        f"with no call on, the jobs carried {unpaced} kbit/s:\n{rig.trace()}"
+    )
+    assert held <= CAP_KBIT * CAP_MOST, (
+        f"once a call started, the jobs carried {held} kbit/s:\n{rig.trace()}"
+    )
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
+    for line in [
+        "agents' downloads go uncapped while no call is on",
+        f"agents' downloads are held to {CAP_KBIT} kbit/s together",
+    ]:
+        assert line in said_then, f"the journal never said {line!r}:\n{said_then}"
+
+
 def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
     """A restart, as a switch makes, takes the queues back and holds agents to the cap again.
 
-    Taking an IFB back takes its filters off, so the cap is put on again rather than kept.
+    Taking an IFB back takes its filters off, so the cap is put on again rather than kept. A
+    restart in a call never lets it go: the shaper starts taking a call to be on, so it never
+    says the cap went for want of one.
     """
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
     rig.client.succeed("systemctl restart shaper")
     rig.client.wait_until_succeeds(
         "journalctl -u shaper -o cat --no-pager | grep -q 'taking back the queues eth1'",
@@ -417,3 +460,7 @@ def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
     assert capped <= CAP_KBIT * CAP_MOST, (
         f"after a restart the jobs carried {capped} kbit/s:\n{rig.trace()}"
     )
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
+    lapsed = "agents' downloads go uncapped while no call is on"
+    assert lapsed not in said_then, f"a restart in a call said {lapsed!r}:\n{said_then}"

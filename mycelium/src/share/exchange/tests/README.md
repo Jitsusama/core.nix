@@ -30,6 +30,26 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `gift_named_next.rs`: a quest given or taken back on the machine
+  that made a worker, between two looks of its link to that worker.
+  It is named to the worker, or named no longer, on the first look
+  after; a gift that ends while a look reads the marks is named on
+  the next; one let go at an earlier time than the last is named as
+  soon; and gifts that come faster than looks are read by the one
+  look after them, in its round, and by none after that. A quest
+  first said a look after its gift is said with who was given it.
+- `laid_before.rs`: files an older build laid as their owner's alone
+  to write. As a link first says their quest each is given to its
+  folder's group where it stands, its time of writing unmoved, and
+  the log says once on how many, and no look after gives again on
+  that link; in a folder its group doesn't work in, and of a file
+  with a second name, a look changes no mode. A file that lacks
+  its group's bits and is left, for a second name or because its
+  account can't open it, is said in the same line with why, and so
+  is a walk that gives none. A named folder of the scratch that is
+  a link is said once, by its name. Where a system refuses the bit
+  that passes a folder's group on or keeps none, or shuts no file to
+  its account, a case that needs it says that it judged nothing.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what
@@ -95,6 +115,11 @@ an area, each a module of that `tests` that shares its helpers:
   a ledger that names none; any other record set to wait is said
   once; and a share or a carry of one that waits is refused with the
   finding to tell.
+- `scratch_named.rs`: the archive of a quest's scratch that a carry's
+  done file names beside it. A worker the carry goes to is sent it
+  whatever its size, and no other worker is; a name said as a path
+  names no file; and a done file that says its scratch in another
+  shape still names its trees' bundles.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where

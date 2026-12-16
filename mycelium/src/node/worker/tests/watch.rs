@@ -4,6 +4,8 @@
 //! everyone else. And what becomes of a watch that leaves as that
 //! state is read: let go at once, and said on the log once a minute.
 
+use std::io::BufRead as _;
+
 use super::*;
 
 mod keys;

@@ -24,8 +24,55 @@ ledger written again once that file is read, is made again, four
 times at most; written under each, it fails that read alone, saying
 so, and the next is made as any is. A stop's mark holds the ledger
 whole and names no file.
-The ledger is written whole, on one line, at each change but two,
-which come once a file
+A keep of the ledger writes what moved in it, as one line added to
+`<QUEST>.since` beside it, under the quest's lock: for each map of
+the ledger, each key that moved with what it now holds, or `null`
+where it went. The ledger's own file, the whole, is one line that
+opens with its number, `"whole"`, made anew each time it is
+written, and the lines open with the number of the whole they
+follow, `{"follows":N}`. A read takes the whole and then each line
+of a file that follows it, and a process that read the ledger
+before reads only the lines added since. Four rules hold the two
+files. The ledger is written whole, under a new number, and its
+lines taken away: where it has no whole that names a number, or
+one that names a file beside it for two of its parts; where the
+shared folders of its scratch moved, which the disk guard
+reads from the whole alone, or its journey, the machines carrying
+its README alone, or what it waits on or was ended by, or a
+machine is first named as holding some of the quest or as having
+changed a file of its record or of its scratch; where its lines
+would pass the larger of half the whole's bytes and 65,536 bytes;
+and where its lines follow another whole, end short of a line's
+end, or the disk holds anything but what the writing process last
+found there. The whole is written first and its lines taken away
+after, so a machine that stops between the two leaves lines that
+a numbered whole holds already: lines that follow another whole
+are passed over, and of those the log says nothing. A last line
+with no end, as a machine that stopped while writing it leaves,
+is passed over, and the next keep writes the whole and the keep
+after it begins the lines anew. A whole line that doesn't read as
+what moved is passed over with every line after it, since each
+line is what moved from the ledger the lines before it made: the
+ledger is read as the keep before that line left it, the next
+keep writes the whole, and the file the lines stood in is kept
+beside it as `<QUEST>.passed`, one a quest, a later one taking
+its place, until the ledger ends; the log says once how many
+lines were passed over and where that file is. And a mycelium
+older than lines
+reads none: a whole it writes is made from the whole before
+without them and names no number, so every line kept since that
+whole is lost, up to half its size, or 65,536 bytes where that is
+more; the next read passes them over, and the log says so once a
+whole, with the quest and how many. A program outside mycelium
+that reads `<QUEST>.json` alone finds as they are the shared
+folders of the scratch and each other part named above, and finds
+named every machine that holds some of the quest or changed a file
+of its record or of its scratch; each map of the ledger (`files`,
+`clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
+`cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
+the last whole write left it.
+Two changes are written later than they are made, which come once
+a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
@@ -135,9 +182,12 @@ the quest only to read is sent none of it, nor of any folder named,
 as said below. A worker is sent no
 scratch file over 16 MiB but one a carry it needs names: a file
 in `handover/<machine>/` that a done file beside it,
-`<session>.done.json`, says is its session's file or the bundle or patch
-of one of its trees, where a mark beside that done file names the
-worker. There are two: `<session>.going`, which a carry writes
+`<session>.done.json`, says is its session's file, the bundle or patch
+of one of its trees, or the archive of its quest's scratch, where a
+mark beside that done file names the worker. The archive is what the
+done file's `scratch` says as `file`, read only where that is text;
+each file a done file names is a name alone, so one said as a path
+names no file. There are two: `<session>.going`, which a carry writes
 before it shares the quest for the machine it goes to, and
 `<session>.started`, written once its session has started there.
 Either is of at most 1,024 bytes and no older than the done file,
@@ -1137,8 +1187,11 @@ its node keeps a link to in that process, none whose link another
 process carries to it; any other end names the first by name. A
 machine it made for the person is served every quest and is named
 none. It looks at who was given what as the link opens, when it first
-says a quest, and every tenth look after, so a set that changed is
-said again, whole, within ten looks. Which machines are linked it
+says a quest, on the first look after a quest is given or taken back
+on this machine, a gift said again among them, and every tenth look
+after, so a give or a taking back is said, whole, within a look, and a
+set that changed any other way within ten looks. Which machines are
+linked it
 reads on every look, and a set cut by others than are linked now it
 cuts anew at once, as it last found it and with no mark read: a worker machine
 that links later is named on the next look to the worker machines that had
@@ -1168,6 +1221,17 @@ kept, never the hearer's own nor the sayer's, of a quest that `Shares`
 names, 32 a quest; what isn't is logged once a link. A mark that can't
 be taken out or written stops no other, and the log says that what is
 kept isn't as said.
+
+One mark more is written between two such words: where a program on
+the maker asks the machine made to carry its session to a machine the
+record doesn't keep as given the session's quest, the machine made
+keeps that machine as given it (The Socket, `CarryAsked`), since its
+maker asks so only once it gave the quest and may ask before it next
+says which machines it gave. The mark is held to what a `Shares` is:
+a machine's mesh name, never the hearer's own nor its maker's, a
+quest's id, 32 machines a quest, in a record last kept with no fault.
+The maker's next `Shares` is kept whole over it, so a machine it
+leaves out then is taken out.
 
 That end also says what a worker can't judge while its maker is away:
 which machines reach a quest. It judges as it answers a quest asked
@@ -2030,6 +2094,26 @@ A change found while hearing the other end is said at the next look:
   there; one that can't be read is written over, readable by its owner.
   A file with no mode, as from an end older than `mode` or a merged journey,
   keeps its own. A change of mode alone waits for the file's next write.
+  Laid in a folder that gives its group write and passes its group on
+  to what is made in it, a file gives that group what its mode gives
+  its owner: on a worker machine the node lays a file, and the sessions
+  that write it are another account, of the folder's group. So a file
+  home keeps to its owner alone is read and written by the sessions of
+  a worker given the quest. A file an older build laid is given the
+  same where it stands, as a link first says its quest: its mode alone
+  changes, so no byte is written, the time of its last write stands
+  and nothing crosses for it, and the log says on how many, and how
+  many that lack it were left as they were and why: a file with a
+  second name, or one this account could not open or change. A walk
+  that ends before its last file says so, with what it gave. A folder
+  that is a link, or lies under one, gives nothing, as nothing
+  crosses through one; of a named folder of the scratch that is a
+  link the log is told once while the program that walks it runs,
+  by the folder's name and with the way to mend it. The walk lists
+  the files the look lists straight after it, so it adds one listing
+  and its stats to the look that first says a quest and nothing to
+  any other; where two machines first say one quest at once, each
+  one's link walks it, and the second finds none to give.
   Each file is written under a hidden name beside it, flushed to its
   disk and then renamed into place. Where its mode can't be set, or
   its write, flush or rename fails, the hidden file is removed, tried
@@ -2446,7 +2530,13 @@ the quest was offered:
   result, one it named and one it holds already, and the wait leaves
   those out with the rest. A reader marked `attachments` in `given`
   is counted its attachments whole, as the link sends them, and
-  still nothing of its scratch;
+  still nothing of its scratch. A file of the quest that a
+  worker cut to nothing from the very copy this machine holds is
+  counted as held and named in `cut_there`, up to 20 of them with
+  how many there are as `cut_there_in_all`: the worker's own writer
+  emptied it, and what it writes there next is taken. One it cut
+  from a copy this machine has changed since is lacked as any file
+  behind is;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the

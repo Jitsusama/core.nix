@@ -19,6 +19,14 @@ const GLYPH = "glyph";
 // earlier cut left, and what it never leaves a cut ending in.
 const CUT_BEFORE = /\u2026$/u;
 const CUT_LEAVES = /[\s\u00b7,;:]+$/u;
+// Where toldCut ends a text a word sooner: its last space, plain or the
+// no-break one a hold taken back is said with (Becoming.told), which is
+// no word's end to a split at plain spaces.
+const CUT_AT = /[ \u00a0](?=[^ \u00a0]*$)/u;
+// What parts a text into the words toldCut counts: a space of either kind.
+const WORD_ENDS = /[ \u00a0]/u;
+// A key is its mark and its word; an entry of a tell bears a colour after.
+const KEY_BEARS = 2;
 
 // Each fact as it reads its own way: a glyph that the fact before wears
 // too is drawn once, and a fact left saying nothing is left out.
@@ -149,25 +157,64 @@ function restYielding(into, keys, commands) {
 // launcher can't reach" being most of the foot by itself (WCJQSG's ruling
 // [d769b455]; docs/design.md: a long name ends in an ellipsis, and a cut
 // falls at a whole word). Only a tell is cut, never a key's mark or word.
+//
+// A tell made of a why and then what was or wasn't done beside its mark
+// (Becoming.told) gives way by a rule of its own. Where what wasn't done
+// opens with the thing's name (its entry says in how many words, NAMES),
+// he pressed it a moment ago and the why is what he doesn't know (B3QV1X
+// [d8d50761]): so what wasn't done goes first, to its name, and then the
+// why a word at a time. A why left too few words to say anything goes
+// whole, its entry with it, since one word beside a mark reads as broken
+// and an empty entry still draws its dot; what was or wasn't done is
+// then said from its whole again, in the room the why left, and cut to
+// its name and at the last through it. Where it names nothing, as a
+// link that found no place says, only the why's part differs: nothing
+// goes before it. Such a tell's why was one word to a cut at plain
+// spaces, and its second entry was never looked at, so it gave way at
+// no width.
+const NAMES = 5;
+const WHY_SAYS = 3;
 function toldCut(said, wide, room) {
     if (said.length === 0 || wide(said) <= room) {
         return said;
     }
     const shorter = text => {
-        const words = text.replace(CUT_BEFORE, "").split(" ");
-        const cut = words.slice(0, -1).join(" ").replace(CUT_LEAVES, "");
-        return cut === "" ? text : `${cut}\u2026`;
+        const whole = text.replace(CUT_BEFORE, "");
+        const at = whole.search(CUT_AT);
+        const stem = at < 0 ? "" : whole.slice(0, at).replace(CUT_LEAVES, "");
+        return stem === "" ? text : `${stem}\u2026`;
     };
-    const first = said[0].slice();
-    const made = () => [first].concat(said.slice(1));
-    for (const at of [0, 1]) {
-        let next = shorter(String(first[at]));
-        while (wide(made()) > room && next !== first[at]) {
-            first[at] = next;
+    const counted = text => text.replace(CUT_BEFORE, "").split(WORD_ENDS).length;
+    // Cuts one text of a tell a word at a time while the tell is too
+    // wide, to no fewer words than `least`.
+    const cut = (tell, entry, text, least) => {
+        let next = shorter(String(tell[entry][text]));
+        while (wide(tell) > room && next !== tell[entry][text] && counted(next) >= least) {
+            tell[entry][text] = next;
             next = shorter(next);
         }
+    };
+    const held = said.length > 1 && said[0].length > KEY_BEARS && said[0][1] === ""
+        && said[1].length > KEY_BEARS;
+    if (!held) {
+        const made = [said[0].slice()].concat(said.slice(1));
+        cut(made, 0, 0, 1);
+        cut(made, 0, 1, 1);
+        return made;
     }
-    return made();
+    const named = Math.max(0, Number(said[1][NAMES] ?? 0));
+    const made = [said[0].slice(), said[1].slice()].concat(said.slice(2));
+    if (named > 0) {
+        cut(made, 1, 1, named);
+    }
+    cut(made, 0, 0, WHY_SAYS);
+    if (wide(made) <= room) {
+        return made;
+    }
+    const left = [said[1].slice()].concat(said.slice(2));
+    cut(left, 0, 1, Math.max(named, 1));
+    cut(left, 0, 1, 1);
+    return left;
 }
 
 // Whether the selected row's d and y need telling the foot anew: all it

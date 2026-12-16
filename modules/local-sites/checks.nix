@@ -434,6 +434,15 @@ import ./ask-checks.nix args
     };
   };
 
+  # The home page typechecks on the kit and builds, its tests passing, on the plain looks.
+  home-site-holds = sites.localSite {
+    name = "home";
+    src = ../net/home-site;
+    webKit = pkgs.emptyDirectory;
+    tint = "person";
+    looks = plainLooks;
+  };
+
   # The mycelium map typechecks on the kit and builds, its tests passing
   # (modules/mycelium/site/tests), on the same plain looks.
   mycelium-site-holds = sites.localSite {

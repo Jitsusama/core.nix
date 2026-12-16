@@ -29,7 +29,7 @@ pub(super) enum Ended {
     /// until tomorrow without a word, night after night.
     OtherKinds,
     /// The guard told it to stop, for a writers' hold, the end of
-    /// its hours, low power or a nearly full disk: the night goes
+    /// its hours, no power to spare or a nearly full disk: the night goes
     /// on at the next step it may.
     Short,
     /// An operation moved a disk as it was read: the night goes on

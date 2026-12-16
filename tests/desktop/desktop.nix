@@ -129,7 +129,9 @@ let
   # (Jobs.qml). Those two link nothing, so they need no key. And
   # moves-keep-their-window, whose sessions move in their holds, which only
   # the node joins to the windows they're in. And comes-back-after-a-boot,
-  # whose sessions the node keeps through the machine's second boot.
+  # whose sessions the node keeps through the machine's second boot. And
+  # launcher-holds-meetings, where Super+N opens what a session asks as a
+  # letter ahead of the meeting begun.
   runsTheNode =
     isLooks
     || builtins.elem area [
@@ -139,6 +141,7 @@ let
       "launcher-draws-still"
       "launcher-waits-on-joel"
       "launcher-goes-places"
+      "launcher-holds-meetings"
       "launcher-keeps-up"
       "looks-machine"
       "moves-keep-their-window"
@@ -1092,8 +1095,14 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           ++ lib.optional servesTheSafeWord self.homeModules.pineapple
           # The Ostiole, as a workstation brings it, where a Go To is
           # pressed on a cell with no window: it ends in the real one,
-          # joined to the cell's hold through this machine's node.
-          ++ lib.optional (area == "comes-back-after-a-boot") self.homeModules.portal
+          # joined to the cell's hold through this machine's node. Its
+          # one address comes with it, as on a workstation: a second Go To
+          # asks there which ostiole is open, and with nothing to ask it
+          # opened another beside the first.
+          ++ lib.optionals (area == "comes-back-after-a-boot") [
+            self.homeModules.ostioles
+            self.homeModules.portal
+          ]
           ++ lib.optionals runsTheNode [
             self.homeModules.mycelium
             {
@@ -1226,6 +1235,18 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
           "says-what-happens"
           "takes-calls"
         ]) "urgent";
+        # The areas whose cases still press Super+N for the list of notices
+        # run with the list, as a machine set to it does (`notices.opens`);
+        # each leaves this list as its cases are turned to the letter it
+        # opens. Every other runs as Joel's does, Super+N opening what
+        # needs him next.
+        jitsusama.quickshell.notices.opens = lib.mkIf (lib.elem area [
+          "looks-rows"
+          "minds-the-margin"
+          "says-what-happens"
+          "shows-then-rests"
+          "takes-calls"
+        ]) "list";
         # Nor does the screen lock by itself. A loaded builder let five
         # minutes pass with no key from the test, typing by wtype counting
         # for none, and the idle lock fell mid-run, failing every subtest

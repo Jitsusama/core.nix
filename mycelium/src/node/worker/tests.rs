@@ -1,6 +1,4 @@
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -10,11 +8,15 @@ use super::super::Given;
 use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
+mod client;
+pub(in crate::node) use client::Client;
 mod asker;
 mod beside;
 mod cells;
 mod elsewhere;
 mod far;
+mod glimpse;
+mod glimpse_listed;
 mod groups;
 mod hold;
 mod hyphae;
@@ -34,11 +36,21 @@ mod stands;
 mod stood;
 mod stops;
 mod tidy;
+mod unlike;
 mod waits;
 mod wanted;
 mod watch;
 use super::*;
 use crate::store::memory::Memory;
+
+/// A worker's message as the node writes it again, or what its
+/// session is told where it isn't kept ([`message::rebuilt`]): for the
+/// cases here that read only those words. Which difference from a
+/// machine made for the person a refusal is counted as is read in
+/// `tests/unlike.rs`.
+fn rebuilt(said: &Value, holding: &Holding, pid: i32, now: i64) -> Result<(String, Value), String> {
+    message::rebuilt(said, holding, pid, now).map_err(|unsaid| unsaid.why)
+}
 
 /// A worker's session present as `01b2`, answering to `7WRKR1`, of the
 /// quest `kp0l6a`.
@@ -211,14 +223,25 @@ fn a_worker_says_only_its_own_names_at_its_own_time() {
     );
 }
 
+// A session gathers cells of other quests around one piece of work,
+// on a worker as anywhere, so it invites wherever it may say to.
 #[test]
-fn a_worker_invites_only_to_its_own_quest_and_keeps_nothing_else_it_said() {
+fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() {
     let mut invite = message(NOW, &["@P9R1KI"], "fyi");
-    invite["invite"] = json!("#quest/wcjqsg");
-    assert!(
-        rebuilt(&invite, &holding(), PID, NOW).is_err(),
-        "a foreign invite"
-    );
+    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a"] {
+        invite["invite"] = json!(group);
+        let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("a group it may say to");
+        assert_eq!(body["invite"], group);
+    }
+    for beyond in ["#machine", "#quest", "#outside/github", "harness"] {
+        invite["invite"] = json!(beyond);
+        let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("an invite beyond it");
+        let said = rebuilt(&message(NOW, &[beyond], "fyi"), &holding(), PID, NOW);
+        assert_eq!(Err(refused), said.map(drop), "in the words its `to` is");
+    }
+    invite["invite"] = json!("@P9R1KI");
+    let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("a peer is no group");
+    assert!(refused.contains("invites to a group"), "{refused:?}");
     invite["invite"] = json!("#quest/kp0l6a");
     invite["steer"] = json!({"act": "stop"});
     invite["hosted"] = json!(true);
@@ -258,68 +281,6 @@ fn worker_beside(dir: &Path, uid: u32) -> Given {
             senses: false,
         }),
         ..bare(dir.join("steer"), None)
-    }
-}
-
-/// A client of the worker socket, once the node has bound it.
-pub(in crate::node) struct Client {
-    lines: BufReader<UnixStream>,
-    writing: UnixStream,
-}
-
-impl Client {
-    pub(super) fn connect(socket: &Path) -> Self {
-        let began = Instant::now();
-        loop {
-            match UnixStream::connect(socket) {
-                Ok(stream) => {
-                    let writing = stream.try_clone().expect("the stream clones");
-                    return Self {
-                        lines: BufReader::new(stream),
-                        writing,
-                    };
-                }
-                Err(_) if began.elapsed() < Duration::from_secs(10) => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(error) => panic!("the worker socket never took a client: {error}"),
-            }
-        }
-    }
-
-    pub(in crate::node) fn ask(&mut self, asked: &Value) -> Value {
-        self.say(asked);
-        self.next()
-    }
-
-    /// This client, failing a read that waits past `patience` rather
-    /// than waiting for good, for a line that may never come.
-    pub(super) fn patient(self, patience: Duration) -> Self {
-        self.writing
-            .set_read_timeout(Some(patience))
-            .expect("the stream takes a timeout");
-        self
-    }
-
-    /// Sends `said` as a line, waiting for no answer.
-    pub(super) fn say(&mut self, said: &Value) {
-        let mut line = said.to_string();
-        line.push('\n');
-        self.writing
-            .write_all(line.as_bytes())
-            .expect("the line is sent");
-    }
-
-    /// Whether the node hung up, saying nothing more.
-    pub(super) fn hung_up(&mut self) -> bool {
-        let mut line = String::new();
-        matches!(self.lines.read_line(&mut line), Ok(0))
-    }
-
-    pub(in crate::node) fn next(&mut self) -> Value {
-        let mut line = String::new();
-        self.lines.read_line(&mut line).expect("the node answers");
-        serde_json::from_str(&line).expect("a line of JSON")
     }
 }
 

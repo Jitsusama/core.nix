@@ -7,7 +7,7 @@ use super::*;
 
 /// Listings that don't name the session a pain was said in: a node that
 /// blinked and named no cells, and one that named others but not it yet.
-const UNPLACED: [(&str, &str); 2] = [
+pub(super) const UNPLACED: [(&str, &str); 2] = [
     ("", "named no cells"),
     (
         r#"{"Ok":{"Sessions":[{"id":"s-void","address":"VOID01","state":"idle"}]}}"#,
@@ -117,6 +117,50 @@ fn a_pain_held_through_a_blink_is_judged_as_before_once_the_blink_is_past() {
     assert!(
         place.pains_ledgered().contains(r#""owner":"Y""#),
         "a pain held through a blink gained no misses line under its carrying owner"
+    );
+}
+
+/// The hour goes on the keeper's card, and a run hands it its own test
+/// of what it withholds: a pain said where the node didn't name its
+/// session bears no mark, so only that test keeps it off the card. It
+/// is counted open and neither quoted nor counted as said again until
+/// the blink is past (round 000587).
+#[test]
+fn a_pain_held_through_a_blink_is_quoted_by_no_hour_until_the_blink_is_past() {
+    let words = "no, i keep saying the budget sheet is broken";
+    let place = apart_place(
+        "held-unquoted",
+        &[user("e1", "2026-11-16T19:50:00.000Z", words)],
+    );
+    let (others, _) = UNPLACED[1];
+    let (hour, _) = run(&place, others, true);
+    assert_eq!(
+        (
+            hour.worst.as_deref(),
+            hour.again_latest.as_deref(),
+            hour.again,
+            hour.again_of.len(),
+            hour.open
+        ),
+        (None, None, 0, 0, 1),
+        "a pain the run held through a blink was quoted or counted as said again on the \
+         keeper's card, or left the open count"
+    );
+    let card = fs::read_to_string(place.root.join("state/hour.json")).expect("the hour");
+    assert!(
+        !card.contains("budget sheet"),
+        "the hour's file held the words of a pain the run withheld: {card}"
+    );
+    let (hour, _) = run_at(&place, others, true, AT + 20 * 60_000);
+    assert_eq!(
+        (
+            hour.worst.as_deref(),
+            hour.again_latest.as_deref(),
+            hour.again
+        ),
+        (Some(words), Some(words), 1),
+        "a pain held through a blink wasn't quoted once the blink was past, so the case \
+         above proves nothing"
     );
 }
 

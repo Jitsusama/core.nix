@@ -753,4 +753,32 @@ describe("finding the session's watcher", () => {
 		gone();
 		expect(findSenseWatcher(bus)).toBeUndefined();
 	});
+
+	// pi makes the bus of a load it replaced throw at any use, and a
+	// timer that load armed asks it still: no watcher answers there.
+	it("finds none on a bus pi has replaced, and lets any other fault through", () => {
+		const asked = (fault: Error) => {
+			try {
+				return {
+					found: findSenseWatcher({
+						emit: () => {
+							throw fault;
+						},
+					}),
+				};
+			} catch (error) {
+				return { threw: error };
+			}
+		};
+		const other = new Error("the bus broke");
+
+		expect(
+			asked(
+				new Error(
+					"This extension ctx is stale after session replacement or reload.",
+				),
+			),
+		).toEqual({ found: undefined });
+		expect(asked(other)).toEqual({ threw: other });
+	});
 });

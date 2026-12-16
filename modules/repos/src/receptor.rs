@@ -16,7 +16,11 @@
 //! ([`is_login`]), and otherwise the change is named alone. The node
 //! takes that form from mycelium #1257 on, and a node from before it
 //! can't read a file of changes holding an author, so its feeding
-//! stands still until it is started again on a newer build. No title,
+//! stands still until it is started again on a newer build. Where the
+//! machine turns it on (`REPOS_RECEPTOR_SAYS_ASKED`), each change named
+//! is also said asked `directly` of the login or `through:` the declared
+//! team it asks, which mycelium takes from its `--asked` on and an older
+//! node refuses, so it is off by default. No title,
 //! branch or anything else a change says of itself is ever an
 //! argument. mycelium is run by its store path, by the speaker every
 //! daemon's receptors share (../receptor-say).
@@ -171,34 +175,61 @@ fn unread_of<'a>(seen: &'a Seen, owners: &Owners) -> (Vec<&'a str>, Vec<&'a str>
 /// login ([`is_login`]), the newest copy's where two clones read one
 /// change.
 pub fn asked(seen: &Seen, owners: &Owners, whose: &impl Asks) -> Vec<String> {
-    let mut asked: Vec<(u64, String, Option<&str>)> = seen
+    named_asking(seen, owners, whose)
+        .iter()
+        .map(Asking::named)
+        .collect()
+}
+
+/// A change [`asked`] names: as `owner/name#N`, who wrote it where that
+/// is said, and how it asks a review counted ([`Asks::way`]).
+struct Asking<'a> {
+    updated_at: u64,
+    item: String,
+    by: Option<&'a str>,
+    way: String,
+}
+
+impl Asking<'_> {
+    /// The change as an item names it, followed by who wrote it, as
+    /// `owner/name#N@login`, where that is said.
+    fn named(&self) -> String {
+        match self.by {
+            Some(by) => format!("{}@{by}", self.item),
+            None => self.item.clone(),
+        }
+    }
+}
+
+/// The changes [`asked`] names, in its order, each with how it asks.
+fn named_asking<'a>(seen: &'a Seen, owners: &Owners, whose: &impl Asks) -> Vec<Asking<'a>> {
+    let mut asked: Vec<Asking> = seen
         .changes
         .iter()
         .filter(|(key, _)| holds(owners, key))
         .flat_map(|(_, changes)| changes)
-        .filter(|change| whose.asks(change))
         .filter_map(|change| {
+            let way = whose.way(change)?;
             let github = change.github.as_ref()?;
             let item = spelled(&github.url, github.number)?;
             let by = change
                 .author
                 .as_deref()
                 .filter(|by| change.author_is_person && is_login(by));
-            holds(owners, &format!("github:{item}")).then_some((change.updated_at, item, by))
+            holds(owners, &format!("github:{item}")).then_some(Asking {
+                updated_at: change.updated_at,
+                item,
+                by,
+                way,
+            })
         })
         .collect();
     // Each change's newest first, so the one kept of two is the newest.
-    asked.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)));
-    asked.dedup_by(|a, b| a.1 == b.1);
-    asked.sort_by(|a, b| (b.0, &b.1).cmp(&(a.0, &a.1)));
+    asked.sort_by(|a, b| a.item.cmp(&b.item).then(b.updated_at.cmp(&a.updated_at)));
+    asked.dedup_by(|a, b| a.item == b.item);
+    asked.sort_by(|a, b| (b.updated_at, &b.item).cmp(&(a.updated_at, &a.item)));
+    asked.truncate(MOST_ITEMS);
     asked
-        .into_iter()
-        .take(MOST_ITEMS)
-        .map(|(_, item, by)| match by {
-            Some(by) => format!("{item}@{by}"),
-            None => item,
-        })
-        .collect()
 }
 
 /// The pull request at `url`, numbered `number`, as `owner/name#N`: none
@@ -228,6 +259,7 @@ pub struct Receptor {
     speaker: Speaker,
     whose: Whose,
     owners: Owners,
+    says_asked: bool,
 }
 
 impl Receptor {
@@ -253,19 +285,39 @@ impl Receptor {
                 teams: Teams::default(),
             },
             owners,
+            says_asked: false,
         })
     }
 
     /// The receptor the service's environment declares, with the teams
-    /// `REPOS_RECEPTOR_TEAMS` names.
+    /// `REPOS_RECEPTOR_TEAMS` names, saying how each review was asked
+    /// only where `REPOS_RECEPTOR_SAYS_ASKED` is `1`.
     pub fn from_env() -> Option<Self> {
+        let says_asked = std::env::var_os("REPOS_RECEPTOR_SAYS_ASKED").is_some_and(|on| on == "1");
         Self::named(
             std::env::var_os("MYCELIUM"),
             std::env::var_os("MYCELIUM_REALM"),
             std::env::var_os("REPOS_RECEPTOR_LOGIN"),
             std::env::var_os("REPOS_RECEPTOR_OWNERS"),
         )
-        .map(|receptor| receptor.with_teams(std::env::var_os("REPOS_RECEPTOR_TEAMS")))
+        .map(|receptor| {
+            receptor
+                .with_teams(std::env::var_os("REPOS_RECEPTOR_TEAMS"))
+                .saying_asked(says_asked)
+        })
+    }
+
+    /// This receptor, telling mycelium how each change it names asks the
+    /// review, as `--asked owner/name#N=WAY` after every item, where
+    /// `says`. A node from before mycelium took `--asked` reads a file
+    /// holding one as unsound, and an older mycelium refuses the flag
+    /// whole, so it is said only where the machine turns it on.
+    #[must_use]
+    pub fn saying_asked(self, says: bool) -> Self {
+        Self {
+            says_asked: says,
+            ..self
+        }
     }
 
     /// This receptor, also counting a change that asks the review of a
@@ -307,7 +359,18 @@ impl Receptor {
         if state == State::Failing || !unread_of(seen, &self.owners).1.is_empty() {
             return Vec::new();
         }
-        self.owners.naming(&asked(seen, &self.owners, &self.whose))
+        let named = named_asking(seen, &self.owners, &self.whose);
+        let items: Vec<String> = named.iter().map(Asking::named).collect();
+        let mut words = self.owners.naming(&items);
+        if self.says_asked {
+            words.extend(named.iter().flat_map(|asking| {
+                [
+                    "--asked".into(),
+                    format!("{}={}", asking.item, asking.way).into(),
+                ]
+            }));
+        }
+        words
     }
 
     /// Says what a refresh saw at `now`.

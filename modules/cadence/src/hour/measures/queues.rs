@@ -209,7 +209,7 @@ fn turns(outcomes: &str, kind: &str, now: i64) -> Passed {
 
 /// `seconds` as the card says a span: minutes under two hours, hours
 /// under two days, then days.
-fn span(seconds: i64) -> String {
+pub(in crate::hour::measures) fn span(seconds: i64) -> String {
     if seconds < 2 * 3600 {
         format!("{} min", seconds / 60)
     } else if seconds < 2 * DAY {

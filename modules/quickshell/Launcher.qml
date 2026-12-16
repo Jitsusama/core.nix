@@ -88,6 +88,7 @@ import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
 import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
+import "launcher/Doors.js" as Doors
 import "launcher/Joined.js" as Joined
 import "launcher/Looks.js" as Looks
 import "launcher/RowsKept.js" as RowsKept
@@ -99,6 +100,7 @@ import "launcher/Collector.js" as Collector
 import "launcher/Makings.js" as Makings
 import "launcher/Presented.js" as Presented
 import "launcher/ActsSaid.js" as ActsSaid
+import "launcher/Ahead.js" as Ahead
 import "launcher/ChangesPresented.js" as ChangesPresented
 import "launcher/Thrown.js" as Thrown
 import "launcher/OnceGone.js" as OnceGone
@@ -1420,6 +1422,19 @@ Scope {
         oneJump(() => walkTo(spot));
     }
 
+    // What a held step offers a walk's next: its rows, and its parts too
+    // where it is a collection. A place opened straight into holds no rows
+    // of its own (placeStep), its collection listed whole each time it's
+    // searched, so it offers what that lists now: a door pressed in Agents
+    // opened by its chord found nothing on offer there, and walked from
+    // home all the same.
+    function walkOffers(step) {
+        const from = step.row.from;
+        if (!from)
+            return step.rows;
+        return step.rows.length > 0 ? step.rows.concat(partsListed(from)) : listedWhole(from);
+    }
+
     // Each step's row is found among what the step before offers, never
     // among what's listed, so the steps on the way are passed through:
     // only the last is searched and drawn, and one before it is listed
@@ -1440,20 +1455,44 @@ Scope {
         guessed = Held.unguessed();
         const came = placeLeft();
         const begun = stepBegun();
-        held = [];
-        const last = spot.trail.length - 1;
+        // A walk that names the row it ends in (`onto`), one no step on
+        // its way need list, as a door's page is, walks on from the steps
+        // of its trail he already stands on (Doors.along) and passes the
+        // rest, so a door pressed inside Agents makes neither home's rows
+        // nor Agents' again: that took 17 to 21 ms of each of his door
+        // Returns before their frame (B3QV1X, 2026-12-15). Said for the
+        // test, which has no clock to hold it by.
+        const onto = spot.onto ?? null;
+        // What a kept step offers is asked once: a place opened straight
+        // into lists its collection whole each time it's asked.
+        const asked = new Map();
+        const offers = step => asked.get(step) ?? asked.set(step, walkOffers(step)).get(step);
+        const kept = onto === null ? 0 : Doors.along(held, spot.trail, (step, id) =>
+            offers(step).some(one => steadyId(one) === id));
+        // He stands in the trail's last step, so what's listed is what it
+        // offers, and nothing is let go.
+        const stands = onto !== null && kept === spot.trail.length && kept === held.length;
+        if (onto !== null)
+            Report.say(`walked on from ${kept} of ${spot.trail.length} steps held`);
+        // A walk that goes on from where he stands writes the steps only
+        // where one is let go: every write of them wakes each source's
+        // wanting. One from home empties them as it always did.
+        if (onto === null || kept < held.length)
+            held = held.slice(0, kept);
+        const last = onto === null ? spot.trail.length - 1 : spot.trail.length;
         if (last < 0)
             restart("");
         // Whether what's listed is what the step held offers: only once a
         // step searched, as the last does and a place found deeper does.
-        let listed = last < 0;
+        let listed = last < 0 || stands;
         for (const [depth, step] of spot.trail.entries()) {
+            if (depth < kept)
+                continue;
             // From the top, a place or an answer home is, such as Disk;
             // inside a collection, its things and then its parts, as it
             // shows them, so Agents leads on to Quests.
-            const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsListed(from)) : offered;
+                : offers(held[held.length - 1]);
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -1471,6 +1510,16 @@ Scope {
             listed = depth === last || root.searched !== searchedBefore;
             if (first)
                 held = [Object.assign({}, held[0], came)].concat(held.slice(1));
+        }
+        // The row it ends in is stepped into as the walk's last step, timed
+        // as the walk is, and where it's gone the walk stops on the trail's
+        // end, listed.
+        if (onto !== null) {
+            const stood = listed ? {} : { typed: "", above: 0, at: Math.max(0,
+                offered.findIndex(one => steadyId(one) === steadyId(onto))) };
+            if (!enter(onto, { passing: false, stood: stood, begun }))
+                walkStopped(begun, !listed);
+            return;
         }
         const at = matches.findIndex(row => steadyId(row) === spot.spot);
         if (at >= 0) {
@@ -1570,9 +1619,15 @@ Scope {
                 if (!seen.has(id)) {
                     seen.add(id);
                     out.push(Catalogue.entry(row, id, names, onlyHis(row)));
+                    // A row that only regroups what the row above it listed in
+                    // one run, as For You's menus do (Now.qml's madeMenuRow),
+                    // counts no step of its own, so a walk reaches what it
+                    // reached before them: a session's answers under Agents,
+                    // a look's acts under To Look At.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
-                            row, path, names.concat([row.name]), depth + 1);
+                            row, path, names.concat([row.name]),
+                            depth + (row.regroups === true ? 0 : 1));
                 }
             }
         };
@@ -2721,15 +2776,14 @@ Scope {
     // the terminal asks again for its figures; another's reading never
     // holds it up. A row is the provider's when it's live from it, as
     // Machine's are, or is the collection it opens, as Wi-Fi is for its
-    // networks.
+    // networks. A row whose side waits for its first figure is still
+    // being read too (Showing.js's stillRead).
     function seenByTerminal(trail, listed, namesOnly) {
         if (!namesOnly) {
             terminalSees = { walked: trail, listed: listed };
             terminalSeeing.restart();
         }
-        const seen = trail.concat(listed);
-        return sources.some(source => source.stillReading === true
-            && seen.some(one => one?.live === source || one?.from === source));
+        return Showing.stillRead(sources, trail.concat(listed));
     }
 
     // What typing `letters` at the top finds, for `launcher find` in a
@@ -3113,16 +3167,21 @@ Scope {
     // category's Shortcuts) is said once. A collection standing in a place
     // of its own, as the file picker's lists /, says it after its title
     // while nothing below it is held, as each folder below says its own,
-    // so the path never loses where he is (VKCF3Z, 2026-11-05).
-    readonly property var path: {
+    // so the path never loses where he is (VKCF3Z, 2026-11-05). A step
+    // whose row `keeps` is one the path never folds (Crumbs.js), as the
+    // menu a thing that needs him is filed in.
+    readonly property var pathSteps: {
         const steps = held.reduce((said, step) => {
             const own = step.row.title ?? step.row.name;
-            const last = said.length > 0 ? said[said.length - 1] : "";
-            return own.toLowerCase() === last.toLowerCase() ? said : said.concat([own]);
+            const last = said.length > 0 ? said[said.length - 1].text : "";
+            return own.toLowerCase() === last.toLowerCase() ? said
+                : said.concat([{ text: own, keeps: step.row.keeps === true }]);
         }, []);
         const place = held.length === 1 ? held[0].row.from?.collection?.place : undefined;
-        return typeof place === "string" && place !== "" ? steps.concat([place]) : steps;
+        return typeof place === "string" && place !== ""
+            ? steps.concat([{ text: place, keeps: false }]) : steps;
     }
+    readonly property var path: pathSteps.map(step => step.text)
 
     // Words with their first letter a capital, as a row's name starts.
     function capitalised(words) {
@@ -4212,8 +4271,24 @@ Scope {
     readonly property var footWays: ({
         drawerKeys: mode => drawerKeys(mode),
         visualKeys: choice => visualKeys(choice),
-        rowKeys: choice => rowKeys(choice)
+        rowKeys: choice => placeKeyed(rowKeys(choice))
     })
+
+    // A row's keys with the one key the place stood in says of its own,
+    // as an opened letter says the chord that opens the one after it
+    // (LetterPile.qml's footKey): drawn just before the last of them, the
+    // way to every key, so short of room it outlasts - and the colon,
+    // which give way furthest from Return first (E6N55C, 2026-12-15: it
+    // "must be one obvious press", "in place of ': commands' if room is
+    // short"). A place says none, nearly always, and the keys are as they
+    // were.
+    function placeKeyed(keys) {
+        const own = held.length > 0 ? held[held.length - 1].row.footKey?.() ?? null : null;
+        if (own === null)
+            return keys;
+        const before = keys.length > 1 ? keys.length - 1 : keys.length;
+        return keys.slice(0, before).concat([own], keys.slice(before));
+    }
 
     // Visual's foot, for the selection rather than the cursor row.
     function visualKeys(choice) {
@@ -5733,10 +5808,10 @@ Scope {
     function followed(row) {
         if (steppedAsLed(row))
             return true;
-        if (row.lands) {
-            row.run();
-            return true;
-        }
+        // A landing that went nowhere says so, and is followed all the
+        // same with no way back kept (Held.js's ofLanding).
+        if (row.lands)
+            return Held.ofLanding(row.run());
         if (row.landsIn) {
             landInside(row, row.landsIn);
             return true;
@@ -5861,9 +5936,13 @@ Scope {
     function follow(row) {
         const live = row && !row.gone ? row : null;
         const came = { held: held, here: placeLeft() };
-        if (live && followed(live)) {
-            traces.began("follow", { from: came.held.length, into: true });
-            tagsBack = tagsBack.concat([came]);
+        const went = live ? followed(live) : false;
+        if (went) {
+            // A landing that stayed went into nothing, and his trace says so.
+            const into = Held.keepsWayBack(went);
+            traces.began("follow", { from: came.held.length, into: into });
+            if (into)
+                tagsBack = tagsBack.concat([came]);
             return;
         }
         // The look goes in the trace, found or not, since it runs on the
@@ -5951,8 +6030,24 @@ Scope {
     // for three when we often have only 1?").
     property int numberDigits: 1
 
+    // How many rows lead the list with no number, one or none: the row
+    // saying what an opened letter is, which is his to stand on but none
+    // of what he chooses among, so the rows under it count from one and
+    // its answers read 1, 2, 3 (E6N55C, 2026-12-15: "the question's row
+    // carries no number; the answers are 1, 2, 3"). A count goes by the
+    // numbers drawn, as Vim's does, so :2 and 2G reach the row numbered 2
+    // (numberedAt).
+    readonly property int leadsUnnumbered: matches.length > 0
+        && matches[0]?.unnumbered === true ? 1 : 0
+    // Where the row a count named stands, `at` as the rows were counted
+    // with every one numbered, never past the last.
+    function numberedAt(at) {
+        return Math.min(matches.length - 1, at + leadsUnnumbered);
+    }
+
     function noteDigits() {
-        const digits = String(Math.max(1, matches.length - headingsAt.length)).length;
+        const digits = String(Math.max(1,
+            matches.length - headingsAt.length - leadsUnnumbered)).length;
         if (digits > gutterDigits)
             gutterDigits = digits;
         numberDigits = typed === "" ? digits : Math.max(numberDigits, digits);
@@ -5974,18 +6069,20 @@ Scope {
         const from = shown.contentY;
         const placed = [];
         // Rows alone are numbered, and counted, past the headings among
-        // them (Headings.js).
+        // them (Headings.js) and a row leading them unnumbered.
         const headings = shown === list ? headingsAt : [];
+        const leads = shown === list ? leadsUnnumbered : 0;
         for (let at = Math.max(0, shown.indexAt(shown.width / 2, from));
             at < shown.count && placed.length < rowsGutter.slots; at += 1) {
             const entry = shown.itemAtIndex(at);
             if (!entry || entry.y - from >= shown.height)
                 break;
-            // A heading, or a row the view's edge would cut and so isn't
-            // drawn, has no number.
-            if (shown === list && (Headings.isHeading(matches[at]) || !list.draws(entry)))
+            // A heading, a row leading unnumbered, or a row the view's
+            // edge would cut and so isn't drawn, has no number.
+            if (shown === list && (Headings.isHeading(matches[at]) || at < leads
+                    || !list.draws(entry)))
                 continue;
-            placed.push({ at: headings.length > 0 ? Headings.rank(headings, at) : at,
+            placed.push({ at: (headings.length > 0 ? Headings.rank(headings, at) : at) - leads,
                 base: shown.y + entry.y - from + entry.nameBaseline });
         }
         rowsGutter.rows = placed;
@@ -6190,6 +6287,7 @@ Scope {
         // found there): the next chord drew that place's rows as home
         // until its fill found home again (a council, 2026-12-12). So the
         // kept rows are put back first, as a closed card holds them.
+        placesAheadEnd("by an opening");
         if (!open && !opening && !homeHeld && homeKept.length > 0)
             homePut(homeKept);
         open = true;
@@ -6443,7 +6541,8 @@ Scope {
         }
         if (read.go !== undefined) {
             const last = matches.length - 1;
-            arrowed(read.go === "$" ? last : Headings.nth(headingsAt, read.go, last), ":");
+            arrowed(read.go === "$" ? last
+                : numberedAt(Headings.nth(headingsAt, read.go, last)), ":");
             return;
         }
         const entry = read.entry;
@@ -6902,9 +7001,21 @@ Scope {
         }
         if (steppedAsLed(row))
             return went();
+        // A walk's step says each part of its work by a name of its own
+        // (walkSpan) to whatever listens for spans, an opening's stall
+        // among them, and a step passed apart from the last, which alone
+        // is searched. Any walk's does, a spot's and a led row's as a kept
+        // opening's fill into the place its chord named: his opening of
+        // 05:31:56Z, 15 Dec 2026, into Notices was usable 52 ms in, and
+        // its longest stall said 14 ms only as filling. The parts are cut
+        // where the step's own line cuts them (Stepped.stepped): its rows
+        // and its places are that line's making.
+        const walkFrom = walk?.begun ? KeyTimes.now() : -1;
+        const whose = passing ? "a passed step's" : "the last step's";
         const things = asThing(row, held.length === 0 || collecting);
         const spent = {};
         const into = inside(row, things, spent);
+        const walkRows = walkSpan(`${whose} rows`, walkFrom);
         // A collection with nothing in it still holds the places its
         // vocabulary names, which a step into it shows: Agents with no
         // agent running still leads to its Quests and Runs. A row
@@ -6916,6 +7027,7 @@ Scope {
         if (meant)
             learnAfterFrame(typed, row.key);
         const made = Date.now();
+        const walkMade = walkSpan(`${whose} places`, walkRows);
         // Going back lands on the row stepped into, as oil's - lands on the
         // folder it came from, though it was stepped into without being
         // selected, as the file picker holds each folder on the way to
@@ -6933,14 +7045,16 @@ Scope {
             newlyHeld = null;
         }
         const pushed = Date.now();
+        const walkHeld = walkSpan(`${whose} holding`, walkMade);
         if (row.from)
             row.from.opened();
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        // A step into a row that watches a place only while it's held opens
-        // that place of its source's the same way, since its watch answers
-        // a frame later with what changed since it was last held.
+        // A step into a row that watches a place while it's held opens that
+        // place of its source's the same way, since its watch, where the
+        // selection hadn't rested on the row to begin it sooner, answers a
+        // frame later with what changed since it was last held.
         const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
         if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
@@ -6953,14 +7067,17 @@ Scope {
         if (typeof row.stepped === "function")
             row.stepped();
         const opened = Date.now();
+        const walkOpened = walkSpan(`${whose} place opening`, walkHeld);
         // What was typed found the row, so it goes: inside, everything the row
         // holds shows, and the left arrow puts it back on the way out. Stepped
         // into from a collection's match, the match stays selected among all
         // it holds (Joel, 2026-10-26: stepping in keeps the match). A step
         // whose line holds its words, as a save's name, puts them back.
         searchParts = null;
-        if (!passing)
+        if (!passing) {
             listedAsStep(() => listStepped(row));
+            walkSpan("a walk's search", walkOpened);
+        }
         // Said as a key's are: making the step's lists, what each part of
         // stepping took, and the search that drew its rows, whose parts
         // restart() left.
@@ -6970,6 +7087,16 @@ Scope {
             keyTimed(`\u2192 ${row.name}`, began, heard, pressed, collected, true, thread,
                 row.key);
         return went();
+    }
+
+    // A part of a walk's step that began at `from` is felt by `name`, and
+    // gives when the next begins: nothing is read or said for a step that
+    // is no walk's (`from` under 0), as a Return's into the row selected.
+    function walkSpan(name, from) {
+        if (from < 0)
+            return -1;
+        feltSpan(name, from);
+        return KeyTimes.now();
     }
 
     // When a step began, on each clock its timing reads.
@@ -7017,8 +7144,12 @@ Scope {
     function walkStopped(begun, list) {
         const stoppedAt = Date.now();
         if (list) {
+            // The search that lists where a walk stopped is the walk's, by
+            // the name its last step's bears (enter).
+            const stopped = KeyTimes.now();
             searchParts = null;
             listedAsStep(() => listHeld());
+            feltSpan("a walk's search", stopped);
             searchParts = trials.passed(searchParts, stoppedAt - begun.began);
         }
         if (held.length > 0 && stepTimed())
@@ -7692,13 +7823,15 @@ Scope {
     function toldNot(name, act, why) {
         walkRefused(why);
         const said = Becoming.notDone(Words.field.becoming, name, act, why);
-        toldThat(said.what, said.why);
+        toldThat(said.what, said.why, said.named);
     }
 
     // That `what` wasn't done, and `why`, said as toldNot says it: the failed
-    // mark beside it in the alert, why muted.
-    function toldThat(what, why) {
-        tellOnOpen(failedTold(what, why), true, what);
+    // mark beside it in the alert, why muted. `named` is how many words
+    // `what` opens with that name the thing, for the foot's cut, and left
+    // out where it names none.
+    function toldThat(what, why, named) {
+        tellOnOpen(failedTold(what, why, named), true, what);
     }
     // As toldThat, but beside what the opening said, where the foot says
     // it still (tellBeside).
@@ -7710,17 +7843,17 @@ Scope {
     // it runs or later, shows the refusal rather than its done word: one
     // said as it runs leaves operatorTells silent for that act (failedFor),
     // and one said later clears the word.
-    function failedTold(what, why) {
+    function failedTold(what, why, named) {
         failedNow();
-        return failedWords(what, why);
+        return failedWords(what, why, named);
     }
     function failedNow() {
         operatorSaid = null;
         failedFor = actsBegun;
     }
     // The words a failure is said in, which touch nothing the foot says now.
-    function failedWords(what, why) {
-        return Becoming.told({ mark: Theme.glyph.failed, what, why },
+    function failedWords(what, why, named) {
+        return Becoming.told({ mark: Theme.glyph.failed, what, why, named },
             { what: Theme.alert, why: Theme.muted });
     }
     // Says where words in the field came from, which nothing failed, and
@@ -8739,7 +8872,7 @@ Scope {
 
     function search(letters) {
         const searchBegan = Date.now();
-        lateAnswers.drop();
+        lateAnswers.searched(!steadying);
         // Only what's typed is a search of its own; a list said again in
         // place is a refresh. Its letters are counted, never kept.
         if (!steadying) {
@@ -9609,6 +9742,8 @@ Scope {
                 || !!step.row.category && holdsFrom(step.row.category, source))
             || fromTop && source.things.some(own => own.key === first.key)
             || first === null && matches.some(row => row.endedBy === source);
+        // Said for the test, which holds that a door's key shows nothing again.
+        Report.say("shown again after an act");
         for (const source of sources.filter(shows))
             refreshed(source, "the launcher showing it again");
     }
@@ -10426,7 +10561,12 @@ Scope {
                 acted = { key: choice.key, typed: typed, depth: held.length };
             }
             choice.run();
-            refreshShown();
+            // One that only went somewhere changed no row: its steps list
+            // where it went, and showing every source again besides cost
+            // a door's Return 53 ms and a second frame (B3QV1X,
+            // 2026-12-15).
+            if (!Doors.goesOnly(choice))
+                refreshShown();
             return;
         }
         // One that opens a collection steps into it, the launcher kept open.
@@ -11125,6 +11265,29 @@ Scope {
                 root.wakeAlone = alone;
             else
                 console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
+        }
+
+        // Hold the places' drawing ahead on the first place it draws
+        // (placeAheadDrawn), or let it go on, for a test to send a chord
+        // while the shut card holds a place however long its own calls
+        // take. Only a shell that reports takes it. It answers what it
+        // did, and "late" where the drawing was already tried, so a case
+        // knows the hold came in time before it leans on it.
+        function holdPlacesAhead(held: bool): string {
+            if (!Options.reports) {
+                console.info("launcher: holdPlacesAhead refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
+                return "refused";
+            }
+            const late = root.placesAheadTried;
+            root.placesAheadHeld = held;
+            if (!held && root.placeAheadAt >= 0 && !primeOver.running) {
+                primeOver.restart();
+                root.placeAheadNext();
+            }
+            if (late)
+                return "late";
+            return held ? "held" : "let go";
         }
 
         // Hold the slice that finds what a kept opening's fill left to it
@@ -12307,6 +12470,23 @@ Scope {
     readonly property real headTall: rowTall
     // What words composed under the path take of the rows' room (Prompt's composes).
     readonly property real composedTall: composing ? prompt.wrapsTall : 0
+    // What the place stood in says of itself above its rows, as an opened
+    // letter says what led to it and how it stands (LetterPile.qml's
+    // head), read again as its rows are; and the room that takes of the
+    // rows', as composed words do: none, with no such place held.
+    readonly property var letterSays: {
+        void matches;
+        return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
+    }
+    readonly property real letterTall: letterHead.item?.tall ?? 0
+    // The room the place's rows leave over them, each as tall as it
+    // stands in the list (tallOf): what a letter may take to say itself
+    // in before a row of its own is hidden, so what ends it is never a
+    // scroll away (E6N55C, 2026-12-16: "the block gives a line back
+    // before a row is hidden").
+    readonly property real letterRoom: letterSays === null ? 0
+        : Math.max(0, tall - composedTall
+            - matches.reduce((sum, row, at) => sum + tallOf(row, at), 0))
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -12551,6 +12731,10 @@ Scope {
             questionWhole: prompt.askedWhole,
             questionShown: prompt.askedShown,
             placeSays: root.placeSays,
+            // What a letter says of itself above its rows, as it's drawn:
+            // its words, how many lines they take and whether they're cut,
+            // how it stands and since when; null with no letter.
+            letter: letterHead.item?.drawn ?? null,
             // What the mode word's room says: a count, a search, what's
             // chosen; and the foot's start, the mode in three capitals.
             modeSays: modeWord.visible ? modeWord.said : "",
@@ -12662,6 +12846,8 @@ Scope {
             completion: root.completion,
             // What the field asks while nothing's typed.
             hint: prompt.hint,
+            // Whether that's drawn whole, as a letter's count always is.
+            hintWhole: prompt.hintWhole,
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
@@ -13125,6 +13311,7 @@ Scope {
     // the place typed them at home (two councils, 2026-12-13). So the kept
     // rows are put back first, as a viewer's line does (viewerCommandLine).
     function into(name, way, asks) {
+        placesAheadEnd("by an opening");
         // Gone into while the launcher is a viewer's, as by a chord pressed
         // over what its command line said, it shuts first, as :help on the
         // line does, so the place opens as it does from closed. What makes
@@ -13253,6 +13440,20 @@ Scope {
         if (asked)
             askDone();
     }
+    // Says the place just opened was opened by no key of his, as the next
+    // letter is once the one he stood on leaves (LetterPile's followed).
+    // A landing put from outside is taken as one he chose (into), so a
+    // Return meant for what left would act on what took its place (Joel,
+    // 2026-11-04, of a list that changed under his Return: "it is quite
+    // dangerous how in insert mode i can type in a name of a wifi network
+    // and then hitting enter disconnects from it"). So the Return pressed
+    // next is held once, the foot saying why, as after a step that left
+    // by itself (Held.landedAfter, Held.returnUnder); any other key first
+    // lets it act.
+    function unchosen() {
+        guessed = Held.landedAfter(Held.unguessed(), null, "",
+            { keys: prompt.keysTaken, open, depth: held.length, byKey: false });
+    }
     function landingOn(wanted, normal) {
         if (normal === true)
             prompt.toNormal();
@@ -13355,6 +13556,7 @@ Scope {
     // (keptListing) and a place a source leads to by ledListing, rather
     // than drawn as kept.
     function intoKept(name, listedNow) {
+        placesAheadEnd("by an opening");
         const underNow = keptUnder(name);
         const kept = Wanted.keptOver(placesKept[name], placesKeptOver[name], underNow);
         const refused = Wanted.keptRefused({ kept: !!kept, homeHeld, parting,
@@ -13502,7 +13704,12 @@ Scope {
         // notices were each searched and laid out for a frame showing
         // only the last. All 19 of Joel's Super+N openings were past 50
         // ms, a median 204 (2026-11-11 to 14).
+        // Asking where the name leads makes the rows a walk then steps
+        // through, as Now makes the notices' own (leadsTo), so it's felt
+        // by a name of its own beside the walk's parts (enter).
+        const leadAt = KeyTimes.now();
         const { leading, rows } = leadingTo(name) ?? { leading: null, rows: [] };
+        feltSpan("where the place leads", leadAt);
         if (leading !== null && leading.settings.name !== name) {
             const begun = stepBegun();
             intoWhole(leading.settings.name, rows.length > 0);
@@ -14335,6 +14542,7 @@ Scope {
         // found unheld is held again from rows that may be others than
         // those judged (homeRescued, keepHome), so what it then holds is
         // judged too, and no card is drawn that wasn't.
+        placesAheadEnd("by an opening");
         let drawn = homeKeptSeen();
         if (drawn && !homeHeld)
             drawn = homeRescued() && homeKeptSeen();
@@ -14371,6 +14579,7 @@ Scope {
     onScreenMayBeSharedChanged: {
         shareSpell += 1;
         Qt.callLater(sharedMidOpening);
+        placesAheadEnd("as the screen came to be shared");
     }
     // niri saying its casts, or no longer saying them, turns the spell
     // too, though the screen may be shared on both sides of it: Asks makes
@@ -14553,10 +14762,145 @@ Scope {
     property bool primeEnding: false
     // The frames swapped since priming began: the second has the card.
     property int primedFrames: 0
+    // Each chord's place is drawn so too, once home is, since only home
+    // was: a shell's first chord into a place was Qt Quick's first drawing
+    // of that place's rows. Of 47 shells' first openings over five days,
+    // those into home took 6 to 8 ms to their frames against 3 to 4
+    // later, and those into a chord's place 16 to 35 against 12 to 14:
+    // FM's and FN's took 35 and 32, 13 and 7 of it rendering, and stood
+    // on a 60 Hz screen 59 and 58 ms from the chord (Joel's journal,
+    // 2026-12-15). It waits for home's own two frames, which say frames
+    // are coming: a shell an update starts is held, its windows unshown,
+    // until the pass has kept home and the old shell has gone
+    // (shell-hands-over.sh), so a place drawn as the pass kept it would
+    // wait on frames that can't come. Each place's kept rows are put in
+    // the shut card for two frames, as an opening into it lays them
+    // (intoKept), and home is put back and drawn last, so the card is
+    // left as the pass left it. One wait bounds them all (primeOver). An
+    // opening ends it at once, and so does a share beginning, the card
+    // being whole. It's tried once a start, so the places an opening cut
+    // it short of are first drawn by their own chords, as before. Only
+    // the plain places are drawn (chordPlaces): Shortcuts, kept over each
+    // window, and the places a source leads to are not.
+    //
+    // The turn among placesAhead of the place the card holds, home's
+    // being the one past them (Ahead.turn); -1 while none is being drawn.
+    property int placeAheadAt: -1
+    property var placesAhead: []
+    property int placesAheadDrawn: 0
+    // Whether it was tried since the shell started, drawn or not, so the
+    // journal says it once.
+    property bool placesAheadTried: false
+    // Whether a test holds it on the first place it draws
+    // (holdPlacesAhead).
+    property bool placesAheadHeld: false
+    // Begins it as home's own drawing ends, or says why no place is
+    // drawn: `unable` where that drawing's frames didn't come.
+    function placesAheadBegin(unable) {
+        if (placesAheadTried)
+            return;
+        placesAheadTried = true;
+        const why = Ahead.undrawn({ unable: unable, opened: openingsDrawn > 0,
+            shut: !cardUp && parting === "" && !fading, homeHeld: homeHeld,
+            shared: screenShared() });
+        // What's kept is read only where the card may be drawn, which an
+        // opening's own handler, asking here, never finds.
+        const names = why !== "" ? [] : Ahead.places(chordPlaces.map(
+            name => ({ name: name, rows: placesKept[name]?.matches.length ?? 0 })));
+        if (names.length === 0) {
+            console.info(`launcher: ${Ahead.said({ drawn: 0, of: 0, at: "", why: why })}`);
+            return;
+        }
+        placesAhead = names;
+        placesAheadDrawn = 0;
+        placeAheadAt = -1;
+        // A led place's rows are laid once the card is shut and holds
+        // home (layLedAhead), which the drawing's end asks for again.
+        ledAhead.stop();
+        primedWhole = true;
+        priming = true;
+        primeOver.restart();
+        placeAheadNext();
+    }
+    // Puts the next place in the card for its two frames, or home after
+    // the last.
+    function placeAheadNext() {
+        placeAheadAt += 1;
+        const what = Ahead.turn(placeAheadAt, placesAhead.length);
+        if (what === "") {
+            placesAheadEnd("");
+            return;
+        }
+        // Worked out afresh at each, as every gate on a share is
+        // (screenShared), so none is put in whole on a binding's word.
+        if (screenShared()) {
+            placesAheadEnd("as the screen came to be shared");
+            return;
+        }
+        if (what === "home") {
+            keepHome();
+        } else {
+            const kept = placesKept[placesAhead[placeAheadAt]];
+            // At each, not once: nothing holds home again meanwhile as
+            // this file stands, and were something to, the card would
+            // hold this place as home.
+            unhold("its places were being drawn ahead");
+            cardPut(kept.held, kept.depth, kept.matches, homeKept);
+        }
+        primedFrames = 0;
+        card.Window.window?.update();
+    }
+    // Its second frame is swapped: the place is drawn, and the next has
+    // its turn, unless a test holds it there, the wait stopped with it.
+    // A frame swapped while it's held so has been counted.
+    function placeAheadDrawn() {
+        if (!primeOver.running)
+            return;
+        if (Ahead.turn(placeAheadAt, placesAhead.length) === "place")
+            placesAheadDrawn += 1;
+        if (placesAheadHeld)
+            primeOver.stop();
+        else
+            placeAheadNext();
+    }
+    // Ends the places' drawing, after home's last frame ("") or cut
+    // short, `why` saying by what. Home is held again first, so a chord
+    // that cut it short is drawn from what's kept rather than made whole
+    // over a card left on a place: each road that judges what's kept
+    // asks here before it does (toggled, intoKept, into, the viewer's
+    // line). A walk from outside opens before it asks, through the
+    // card's own rise (primeEnd), where home can't be held again, and
+    // its opening finds home afresh as it does over a card the warm pass
+    // left on a place. It does nothing while none is drawn.
+    function placesAheadEnd(why) {
+        if (placeAheadAt < 0)
+            return;
+        primeOver.stop();
+        const at = Ahead.cutAt(placeAheadAt, placesAhead);
+        placeAheadAt = -1;
+        if (!homeHeld)
+            keepHome();
+        primeEnding = true;
+        try {
+            priming = false;
+        } finally {
+            primeEnding = false;
+        }
+        console.info(`launcher: ${Ahead.said({ drawn: placesAheadDrawn,
+            of: placesAhead.length, at: at, why: why })}`);
+        ledSoon();
+    }
 
     // Ends priming, saying `how` it ended, so a first opening that still
-    // draws long can be told from one the drawing didn't reach.
-    function primeEnd(how) {
+    // draws long can be told from one the drawing didn't reach. Ended by
+    // its frames (`drawn`), the places' drawing follows it; ended any
+    // other way, the journal says why none is drawn.
+    function primeEnd(how, drawn) {
+        // While the places are drawn only an opening ends it here.
+        if (placeAheadAt >= 0) {
+            placesAheadEnd("by an opening");
+            return;
+        }
         primeOver.stop();
         if (!priming) {
             return;
@@ -14570,6 +14914,8 @@ Scope {
             primeEnding = false;
         }
         ledSoon();
+        placesAheadBegin(drawn === true ? ""
+            : cardUp ? "an opening came as home was drawn" : "home's own frames didn't come");
     }
 
     // An opening while priming ends it, since the card is then drawn
@@ -14593,7 +14939,12 @@ Scope {
     Timer {
         id: primeOver
         interval: 3000
-        onTriggered: root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`)
+        onTriggered: {
+            if (root.placeAheadAt >= 0)
+                root.placesAheadEnd("as its frames were slow or didn't come");
+            else
+                root.primeEnd(`after 3 s, ${root.primedFrames} frames swapped`);
+        }
     }
     property real warmedTook: 0
     // Where the pass's time went between its turns, said as it ends: at a
@@ -14728,6 +15079,8 @@ Scope {
             priming = true;
             primedWhole = !screenShared();
             primeOver.restart();
+        } else {
+            placesAheadBegin("");
         }
         // Home not held as the pass ends says why, since its first chord
         // is then made whole with nothing saying so: Joel's first after
@@ -14773,8 +15126,13 @@ Scope {
     // history), kept as the chords' are: only a chord's were, so each
     // shell's first Super+N opened them whole, 99 ms to its frame after
     // both of Joel's starts, while every later one drew from what was kept
-    // in 13 to 30 (2026-11-15 and 16).
-    readonly property var ledPlaces: ["onScreen", "notices"]
+    // in 13 to 30 (2026-11-15 and 16). The place an opened letter stands
+    // in is kept with them, since by default it's the one Super+N opens
+    // (LetterPile.qml), but never laid ahead: only a place listing
+    // notices is (ledNoticing), and a letter's rows are listed as they
+    // stand as it opens, as theirs are.
+    readonly property var ledNoticing: ["onScreen", "notices"]
+    readonly property var ledPlaces: ledNoticing.concat(["next"])
 
     // Keeps a place a source leads to as its walk would leave it, each row
     // it steps through held as a step, but stepping into none, since a
@@ -14813,7 +15171,7 @@ Scope {
     // it's laid once the shell has had a moment with it. With each laid
     // already it owes nothing (Wanted.ledAllLaid).
     function ledCame() {
-        if (Wanted.ledAllLaid(ledPlaces.map(name => ({ laid: ledLaid[name] === true })))) {
+        if (Wanted.ledAllLaid(ledNoticing.map(name => ({ laid: ledLaid[name] === true })))) {
             Report.say("laid ahead already");
             return;
         }
@@ -14863,7 +15221,7 @@ Scope {
     }
     function layLedAhead() {
         const stands = {
-            places: ledPlaces.map(name => ({ name: name, kept: !!placesKept[name],
+            places: ledNoticing.map(name => ({ name: name, kept: !!placesKept[name],
                 laid: ledLaid[name] === true })),
             warmed: warmingDone,
             // Clear, not `fading`, which stays set from a parting word's
@@ -15976,19 +16334,26 @@ Scope {
     // Home's rows put under an empty line with nothing held, as a closed
     // card holds them, searching nothing.
     function homePut(home) {
+        cardPut([], 0, home, home);
+    }
+    // What's `listed` put in the shut card under an empty line, searching
+    // nothing: home's rows, or a kept place's under the `steps` to it and
+    // at its `depth`, at the height of the rows `sized`, which for a
+    // place is home's, as an opening into it is sized (intoKept).
+    function cardPut(steps, depth, listed, sized) {
         keeping = true;
         try {
-            held = [];
-            homeDepth = 0;
+            held = steps;
+            homeDepth = depth;
             listing = false;
             listedInDrawer = false;
             steadying = false;
             typed = "";
             candidates = [];
             prompt.text = "";
-            matches = home;
+            matches = listed;
             current = 0;
-            tall = sizedFor(matches);
+            tall = sizedFor(sized);
         } finally {
             keeping = false;
         }
@@ -17691,10 +18056,12 @@ Scope {
 
             function onFrameSwapped() {
                 root.primedFrames += 1;
-                if (root.primedFrames >= 2) {
-                    root.primeEnd(`in ${root.primedFrames} frames`);
-                } else {
+                if (root.primedFrames < 2) {
                     card.Window.window.update();
+                } else if (root.placeAheadAt >= 0) {
+                    root.placeAheadDrawn();
+                } else {
+                    root.primeEnd(`in ${root.primedFrames} frames`, true);
                 }
             }
         }
@@ -17904,8 +18271,9 @@ Scope {
                         // words carrying lines, as a talk does, never run
                         // down over the rows.
                         chips: home ? [{ text: Words.field.home ?? "", yields: false }]
-                            : root.path.map(step => ({ text: step.replace(/\s+/g, " ").trim(),
-                                yields: /^[~/]/.test(step) }))
+                            : root.pathSteps.map(step => ({
+                                text: step.text.replace(/\s+/g, " ").trim(),
+                                yields: /^[~/]/.test(step.text), keeps: step.keeps }))
                         // Asked only where the line asks something in
                         // particular, as a name to save by or a file a
                         // program wants: on a find, the mark and the caret
@@ -17921,6 +18289,9 @@ Scope {
                         readonly property string asks: standsIn === null ? ""
                             : (standsIn.from?.heading ?? "") || (standsIn.ask ?? "")
                         hint: asks !== Words.anyAsk ? asks : ""
+                        // A letter's hint counts it among those waiting,
+                        // which its path never cuts (Prompt.qml).
+                        hintKept: root.letterSays !== null
                         ghost: root.completion
                         // An answer's headline, which y copies, is said in
                         // its ghost, so that flashes in its row's place.
@@ -18342,7 +18713,7 @@ Scope {
                                 return;
                             }
                             const view = list.inView();
-                            const to = Headings.moved(act, count, {
+                            const moved = Headings.moved(act, count, {
                                 at: root.current,
                                 highest,
                                 last: root.matches.length - 1,
@@ -18351,6 +18722,10 @@ Scope {
                                 screen: root.rows,
                                 runOf: at => root.runOf(at)
                             }, root.headingsAt);
+                            // A row named by its number, as 2G names one,
+                            // is the row drawn with it (numberedAt).
+                            const to = count > 0 && (act === "first" || act === "last")
+                                ? root.numberedAt(moved) : moved;
                             if (act === "halfDown" || act === "halfUp")
                                 list.scrollRows(to - root.current);
                             // Timed under the arrows' names, as they were
@@ -18457,6 +18832,25 @@ Scope {
                     opacity: root.wordsShown
                 }
 
+                // What an opened letter says of itself, under the head's
+                // hairline and over its rows, which give it its room
+                // (listBox), so the frame keeps its height: made only
+                // while a place that says one is held.
+                Loader {
+                    id: letterHead
+                    width: parent.width
+                    height: root.letterTall
+                    active: root.letterSays !== null
+                    opacity: root.wordsShown
+
+                    sourceComponent: Letter {
+                        says: root.letterSays
+                        roomFor: root.letterRoom
+                        inset: card.inset
+                        textAt: root.columns.text
+                    }
+                }
+
                 // The rows and the foot, from frame to frame: the rows' bands
                 // a tie from the head's hairline and from the foot's, so a
                 // ground never touches a rule (VKCF3Z, 2026-11-06), and the
@@ -18483,7 +18877,7 @@ Scope {
                         height: root.over !== null
                             ? Math.min(commandRows.count, 10) * root.rowTall
                             : root.talkAsked ? Math.min(root.tall, talksShown.tall)
-                            : root.tall - root.composedTall
+                            : root.tall - root.composedTall - root.letterTall
                         opacity: root.wordsShown
                         // It cuts the rows at its edges rather than the list
                         // at its own, so a row's ground reaches out over the
@@ -18759,8 +19153,9 @@ Scope {
                             // On the : line, its menu's chosen line, which
                             // its numbers count as the rows' are counted.
                             current: root.commanding !== null ? commandRows.chosen
-                                : root.headingsAt.length > 0
-                                ? Headings.rank(root.headingsAt, root.current) : root.current
+                                : (root.headingsAt.length > 0
+                                    ? Headings.rank(root.headingsAt, root.current)
+                                    : root.current) - root.leadsUnnumbered
                             relative: root.numbersCounted
                             digits: root.gutterDigits
                             // On the : line, as many as its lines need.
@@ -19882,8 +20277,15 @@ Scope {
                                 kept = keptNow;
                         }
                         Component.onCompleted: kept = keptNow ?? []
+                        // A tell's place is as wide as what's drawn in it,
+                        // which a cut may have shortened (kept): held as
+                        // wide as the tell said whole, a why cut to fit
+                        // freed no room, and what stood before it stayed
+                        // where the whole why had pushed it, over the facts.
+                        readonly property var drawnFirst: loose && kept.length > 0 ? kept[0]
+                            : told[0] ?? ["", ""]
                         readonly property real returnPlace: told.length === 0 ? 0
-                            : loose ? statusLine.keys.advance(told[0][0], told[0][1])
+                            : loose ? statusLine.keys.advance(drawnFirst[0], drawnFirst[1])
                             : root.returnPlace(told[0])
                         // Where Return's place starts, which holds still.
                         readonly property real returnAt: width - card.inset - returnPlace

@@ -52,6 +52,7 @@ from urllib.parse import quote
 
 import pytest
 from live_page import (
+    CAPPED_MS,
     CLEAR,
     LOOKS,
     MOVING,
@@ -502,6 +503,15 @@ def unfolded(page: Page, fold: str = FOLD) -> None:
     expect(the_row(page, fold), f"a press on {fold} didn't unfold it").to_have_attribute(
         "aria-expanded", "true"
     )
+
+
+def no_row_is_open(page: Page, why: str) -> None:
+    """Wait until the block a key or a press shut has folded away, or fail saying `why`.
+
+    A block leaves the outline as its folding ends, which ends on a frame, and a loaded
+    builder's frames come late: the wait is given the suite's cap for one that ends so.
+    """
+    expect(page.locator(f"{ROW} [role=group]"), why).to_have_count(0, timeout=CAPPED_MS)
 
 
 def the_cursor_is_on(page: Page, named: str, why: str) -> None:
@@ -1011,7 +1021,7 @@ def test_the_keys_step_the_cursor_through_every_row_and_open_shut_and_step_out(
         re.compile(r"\bhas-open\b")
     )
     page.keyboard.press("Enter")
-    expect(page.locator(f"{ROW} [role=group]"), "Return didn't shut the row").to_have_count(0)
+    no_row_is_open(page, "Return didn't shut the row")
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     expect(
@@ -1020,7 +1030,7 @@ def test_the_keys_step_the_cursor_through_every_row_and_open_shut_and_step_out(
     # Each of the three keys that step out shuts what is open, the cursor on it.
     for key in ("-", "ArrowLeft", "Escape"):
         page.keyboard.press(key)
-        expect(page.locator(f"{ROW} [role=group]"), f"{key} didn't step out").to_have_count(0)
+        no_row_is_open(page, f"{key} didn't step out")
         the_cursor_is_on(page, HOME, f"{key} moved the cursor off the row it shut")
         page.keyboard.press("Enter")
     # A fold opens by Return to rows the keys then step through, in the order drawn.
@@ -1125,7 +1135,7 @@ def test_a_pointer_gives_the_cursor_as_a_key_does_and_changes_nothing_else(
     ).to_be_visible()
     expect(page.locator("#outline"), "a press left the keys off the outline").to_be_focused()
     page.mouse.click(*middle_of(line))
-    expect(page.locator(f"{ROW} [role=group]"), "a second press didn't shut it").to_have_count(0)
+    no_row_is_open(page, "a second press didn't shut it")
 
 
 # How strongly each row is drawn, by the name it's known by: its drawing's opacity, and

@@ -253,6 +253,12 @@ pub struct Read {
     /// its line on screen and the one that tells it usable or not are
     /// both read.
     pub over_viewer: Option<viewer::Viewer>,
+    /// The slowest of his chord's openings to be on screen, with what
+    /// its frame's line said of it (see `slowest`).
+    pub slowest: Option<slowest::Slowest>,
+    /// What the frame's line last said of one of his chord's openings,
+    /// and when in s, until its line on screen is read.
+    pub frame: Option<(f64, slowest::Frame)>,
 }
 
 impl Read {
@@ -292,6 +298,7 @@ impl Read {
             Said::Took(over) => {
                 self.frames_unsaid += usize::from(over.is_none());
                 self.over_viewer = (over == Some(true)).then(|| viewer::Viewer::begun(at));
+                self.framed(at, text, over != Some(true));
                 return;
             }
             Said::OnScreen(_) => self.viewers(at, true),
@@ -306,6 +313,7 @@ impl Read {
             Said::OnScreen(ms) => {
                 self.shown_over += usize::from(ms > LONGEST);
                 self.opens.push((at, ms.min(LONGEST)));
+                self.slower(at, ms.min(LONGEST));
             }
             Said::Usable(ms) if ms <= LONGEST => self.usable.push(ms),
             Said::Usable(_) => self.usable_over += 1,
@@ -744,6 +752,9 @@ fn seconds(at: u64) -> f64 {
 
 #[path = "launcher_viewer.rs"]
 pub mod viewer;
+
+#[path = "launcher_slowest.rs"]
+pub mod slowest;
 
 #[cfg(test)]
 #[path = "launcher_tests.rs"]

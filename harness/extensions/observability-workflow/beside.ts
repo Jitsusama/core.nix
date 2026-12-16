@@ -73,6 +73,18 @@ const RUNS_NAMED = 5;
  */
 const TABLES_NAMED = 3;
 
+/**
+ * How long a session leaves between two writes of its quests' run
+ * tables, in milliseconds. A write lays a table whole, 2000 rows at
+ * the most, and a worker's node then takes it home whole; a run is
+ * recorded at each subagent's end, each reviewer's and each advisor
+ * review, so one worker's table, written at every record, was taken
+ * home 71 times in ten minutes on 16 December 2026. A reader of the
+ * table sees a round's later rows up to this much later than they
+ * ended, and nothing tells it so.
+ */
+export const KEEP_EVERY_MS = 60_000;
+
 /** What a session's part in its quest's run tables is given to work with. */
 export interface BesideDeps {
 	/** The session's quest and record; `questRecordOf` unless given. */
@@ -90,16 +102,29 @@ export interface BesideDeps {
 	readonly worker?: () => boolean;
 	/** Where quests' scratch folders are; this machine's unless given. */
 	readonly workspaces?: () => string;
+	/**
+	 * How long it leaves between two writes; {@link KEEP_EVERY_MS}
+	 * unless given.
+	 */
+	readonly everyMs?: number;
+	/** Now, in epoch milliseconds; the clock's unless given. */
+	readonly now?: () => number;
 }
 
 /** A session's keeping and reading of its quest's run tables. */
 export interface Beside {
 	/**
 	 * Adds `run` to the table this machine keeps beside the record of
-	 * the session's quest; nothing for a session on no quest. It never
-	 * fails.
+	 * the session's quest; nothing for a session on no quest. Done once
+	 * the write that takes it is: at once, or where one was made within
+	 * the pace, at the next. It never fails.
 	 */
 	keep(run: RunRecord, ctx: ExtensionContext | null): Promise<void>;
+	/**
+	 * Writes now the runs that wait for the next write, as a session
+	 * that ends asks; done once they are written. It never fails.
+	 */
+	settle(): Promise<void>;
 	/**
 	 * What the quest's other machines keep of their runs; undefined for
 	 * a session on no quest, or where it couldn't be read.
@@ -116,7 +141,11 @@ export interface Beside {
 /**
  * One session's part: its runs kept a write at a time, so the rows of
  * a round that ends all at once don't each write over the file the one
- * before read, and what went wrong logged once per change.
+ * before read, no more than one write in the pace given, and what
+ * went wrong logged once per change. A session killed inside the pace
+ * leaves the rows that waited out of the table, and nothing says so:
+ * they are in this machine's own store alone, which on a worker goes
+ * when the machine does.
  */
 export function createBeside(deps: BesideDeps = {}): Beside {
 	const record = deps.record ?? questRecordOf;
@@ -136,6 +165,8 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 			));
 	const worker = deps.worker ?? (() => onRoom());
 	const workspaces = deps.workspaces ?? questWorkspacesRoot;
+	const everyMs = deps.everyMs ?? KEEP_EVERY_MS;
+	const now = deps.now ?? Date.now;
 	/** What each quest's log was last told, to tell it once. */
 	const told = new Map<string, string>();
 	/** What a reader is told of each quest's runs the last write left out. */
@@ -149,6 +180,18 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 		readonly at: Promise<QuestRecord | undefined>;
 	}[] = [];
 	let keeping: Promise<void> = Promise.resolve();
+	/** When the last write was asked for; before any time where none was. */
+	let lastWrite = Number.NEGATIVE_INFINITY;
+	/** Whether a write is asked for that has yet to take what waits. */
+	let queued = false;
+	/** The write the runs that wait are held for, where one is. */
+	let due:
+		| {
+				readonly clock: ReturnType<typeof setTimeout>;
+				readonly begin: (write: Promise<void>) => void;
+				readonly done: Promise<void>;
+		  }
+		| undefined;
 
 	/** The quest a session is on now; none where it can't be found. */
 	const questOf = (ctx: ExtensionContext): Promise<QuestRecord | undefined> => {
@@ -230,6 +273,7 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 
 	/** Writes every run waiting, each quest's in one write of its table. */
 	const keepWaiting = async (): Promise<void> => {
+		queued = false;
 		const quests = new Map<string, { at: QuestRecord; runs: RunRecord[] }>();
 		for (const { run, at } of waiting.splice(0)) {
 			const found = await at;
@@ -241,6 +285,44 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 		for (const { at, runs } of quests.values()) await keepFor(at, runs);
 	};
 
+	/** Writes now what waits, behind any write under way. */
+	const writeNow = (): Promise<void> => {
+		const held = due;
+		due = undefined;
+		if (held !== undefined) clearTimeout(held.clock);
+		if (!queued) {
+			queued = true;
+			lastWrite = now();
+			keeping = keeping.then(keepWaiting).catch(() => {
+				// Telemetry: a run that didn't reach the record is still in
+				// this machine's own table, and no run waits on it.
+			});
+		}
+		held?.begin(keeping);
+		return keeping;
+	};
+
+	/** The write that takes what waits: now, or once the pace allows. */
+	const paced = (): Promise<void> => {
+		// A write that has yet to begin takes whatever waits as it does.
+		if (queued) return keeping;
+		// No longer than the pace, whatever the clock says: a machine's
+		// clock set back would hold a run for as long as it was set back.
+		const wait = Math.min(everyMs, lastWrite + everyMs - now());
+		if (wait <= 0) return writeNow();
+		if (due === undefined) {
+			let begin: (write: Promise<void>) => void = () => {};
+			const done = new Promise<void>((resolve) => {
+				begin = resolve;
+			});
+			const clock = setTimeout(writeNow, wait);
+			// A session's end writes what waits; no clock holds it open.
+			clock.unref?.();
+			due = { clock, begin, done };
+		}
+		return due.done;
+	};
+
 	return {
 		keep(run, ctx) {
 			if (ctx === null) return Promise.resolve();
@@ -250,12 +332,9 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 			// of no repository that it was reviewed (the round on #2916).
 			const { change: _change, ...unnamed } = run;
 			waiting.push({ run: worker() ? run : unnamed, at: questOf(ctx) });
-			keeping = keeping.then(keepWaiting).catch(() => {
-				// Telemetry: a run that didn't reach the record is still in
-				// this machine's own table, and no run waits on it.
-			});
-			return keeping;
+			return paced();
 		},
+		settle: () => (due === undefined ? keeping : writeNow()),
 		async unkept(ctx) {
 			try {
 				const at = await record(ctx);

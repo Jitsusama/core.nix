@@ -237,6 +237,21 @@ fn help_of(words: &[&str]) -> String {
         .join(" ")
 }
 
+// A session held on a machine is read the entries of a session it
+// started, beside the person's own login, so the help of `entries`
+// says both are answered.
+#[test]
+fn entries_help_says_a_held_session_is_answered_for_a_session_it_started() {
+    let help = help_of(&["entries", "--help"]);
+    assert!(
+        help.contains(
+            "The person's own login is answered, and a session held on this machine for a \
+             session it started."
+        ),
+        "wanted the help to say who is answered: {help}"
+    );
+}
+
 /// Work that may wait is refused all the same where it is run or
 /// started, and a placing of it too unless only a machine out of reach
 /// would take it, so the flag's help says what it does do under each

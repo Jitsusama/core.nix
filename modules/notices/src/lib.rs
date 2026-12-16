@@ -9,7 +9,8 @@
 //! - [`notice`]: one notice, as held and kept.
 //! - [`judged`]: how far one reaches as it arrives, and whether Quiet
 //!   holds it back.
-//! - [`addressed`]: whether a chat program's notice is to Joel himself.
+//! - [`addressed`]: whether a chat program's notice is to Joel himself,
+//!   a reply in a thread he follows, or one of the many.
 //! - [`held`]: every notice held, and what becomes of each.
 //! - [`front`]: the one in front, which the arrival line shows.
 //! - [`picture`]: a notice's own picture, one sent as pixels written out.

@@ -397,16 +397,6 @@ def test_an_ended_call_lets_the_machine_go_idle(joel: Joel, call: dict[str, Any]
     )
 
 
-def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar(
-    summing: dict[str, str],
-) -> None:
-    """The model's process runs in a scope of its own in background.slice, held to its bar."""
-    group = summing["group"]
-    assert "/background.slice/" in group, f"the model's process runs in {group}"
-    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
-    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
-
-
 def test_a_summary_holds_off_sleep_while_it_runs(interrupted: dict[str, bool]) -> None:
     """While the model's process runs, a delay on sleep is held; it's let go once stopped."""
     assert interrupted["held while summing"], "no delay on sleep was held while the model ran"
@@ -537,10 +527,14 @@ def test_a_call_stopped_isnt_transcribed_again_once_rejoined(
         joel.run("systemctl --user stop call || true")
 
 
-def test_the_models_process_is_told_its_bar_is_its_own_and_may_lift_it(
-    restarted: dict[str, Any],
+def test_the_model_runs_in_a_group_of_its_own_held_to_a_soft_bar_it_may_lift(
+    summing: dict[str, str], restarted: dict[str, Any]
 ) -> None:
-    """A process run as the model's is told it's barred, and its account's write lifts the bar."""
+    """The model's process runs in a scope of its own, held to a bar it's told is its to lift."""
+    group = summing["group"]
+    assert "/background.slice/" in group, f"the model's process runs in {group}"
+    assert group.endswith(".scope"), f"the model's process runs in {group}, no scope of its own"
+    assert summing["bar"] == str(BAR), f"its group's soft bar is {summing['bar']}"
     assert restarted["told"] == "1", "the process isn't told the bar is its own"
     assert restarted["bar"] == str(BAR), f"its group's soft bar is {restarted['bar']}"
     assert restarted["lifted"] == "max", f"its bar after a lift is {restarted['lifted']}"

@@ -1,0 +1,205 @@
+{
+  "things": [
+    {
+      "id": "home:thermostat",
+      "in": "home",
+      "name": "Thermostat",
+      "glyph": "thermostat",
+      "said": {
+        "degrees": "{n} °C",
+        "humidity": "{n}% humidity",
+        "heating": "heating",
+        "cooling": "cooling",
+        "idle": "idle",
+        "setTo": "set to {n}",
+        "between": "{low} to {high}",
+        "occupied": "someone there",
+        "empty": "nobody there",
+        "silent": "not answering",
+        "read": "read {time} ago"
+      }
+    },
+    {
+      "id": "home:television",
+      "in": "home",
+      "name": "Television",
+      "glyph": "television",
+      "said": {
+        "on": "on",
+        "standby": "standby",
+        "showing": "showing {app}",
+        "silent": "not answering",
+        "read": "read {time} ago"
+      }
+    },
+    {
+      "id": "home:game-console",
+      "in": "home",
+      "name": "Game Console",
+      "glyph": "gamepad",
+      "said": {
+        "on": "on",
+        "away": "away",
+        "lastOn": "last on {time} ago",
+        "read": "read {time} ago"
+      }
+    },
+    {
+      "id": "home:mode",
+      "in": "home:thermostat",
+      "name": "Mode",
+      "said": {
+        "chosen": "chosen"
+      }
+    },
+    {
+      "id": "home:mode:off",
+      "in": "home:mode",
+      "name": "Off"
+    },
+    {
+      "id": "home:mode:heat",
+      "in": "home:mode",
+      "name": "Heat"
+    },
+    {
+      "id": "home:mode:cool",
+      "in": "home:mode",
+      "name": "Cool"
+    },
+    {
+      "id": "home:mode:auto",
+      "in": "home:mode",
+      "name": "Auto"
+    },
+    {
+      "id": "home:heat",
+      "in": "home:thermostat",
+      "name": "Heat To"
+    },
+    {
+      "id": "home:cool",
+      "in": "home:thermostat",
+      "name": "Cool To"
+    },
+    {
+      "id": "home:thermostat:temperature",
+      "in": "home:thermostat",
+      "name": "Temperature"
+    },
+    {
+      "id": "home:thermostat:humidity",
+      "in": "home:thermostat",
+      "name": "Humidity"
+    },
+    {
+      "id": "home:address",
+      "in": "home",
+      "name": "Address",
+      "term": "Network/address"
+    },
+    {
+      "id": "home:model",
+      "in": "home",
+      "name": "Model",
+      "term": "Machine/model"
+    },
+    {
+      "id": "home:power",
+      "in": "home:television",
+      "name": "Power"
+    },
+    {
+      "id": "home:power:on",
+      "in": "home:power",
+      "name": "On"
+    },
+    {
+      "id": "home:power:standby",
+      "in": "home:power",
+      "name": "Standby"
+    },
+    {
+      "id": "home:apps",
+      "in": "home:television",
+      "name": "Apps",
+      "said": {
+        "silent": "not answering",
+        "standby": "known once it's on",
+        "unknown": "not known yet"
+      }
+    },
+    {
+      "id": "home:app",
+      "in": "home:apps",
+      "name": "{app}"
+    },
+    {
+      "id": "home:volume",
+      "in": "home:television",
+      "name": "Volume"
+    },
+    {
+      "id": "home:remote",
+      "in": "home:television",
+      "name": "Remote"
+    },
+    {
+      "id": "verb:home-set",
+      "command": "setlocal",
+      "argument": "{control}={value}",
+      "in": "home",
+      "name": "{value}",
+      "verb": "set"
+    },
+    {
+      "id": "verb:home-louder",
+      "command": "setlocal",
+      "argument": "volume+=1",
+      "in": "home:volume",
+      "name": "Louder",
+      "verb": "louder"
+    },
+    {
+      "id": "verb:home-quieter",
+      "command": "setlocal",
+      "argument": "volume-=1",
+      "in": "home:volume",
+      "name": "Quieter",
+      "verb": "quieter"
+    },
+    {
+      "id": "verb:home-resume",
+      "command": "resume",
+      "in": "home:remote",
+      "name": "Play",
+      "verb": "play",
+      "glyph": "resume"
+    },
+    {
+      "id": "verb:home-pause",
+      "command": "pause",
+      "in": "home:remote",
+      "name": "Pause",
+      "verb": "pause",
+      "glyph": "pause"
+    },
+    {
+      "id": "verb:home-open",
+      "command": "open",
+      "in": "home:apps",
+      "name": "Open",
+      "verb": "open"
+    },
+    {
+      "id": "verb:home-close",
+      "command": "close",
+      "in": "home:apps",
+      "name": "Close",
+      "verb": "close",
+      "glyph": "close",
+      "act": "ending",
+      "ends": "close"
+    }
+  ]
+}

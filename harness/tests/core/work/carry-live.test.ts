@@ -115,6 +115,20 @@ describe("carrying a tree's work home", () => {
 		).toBe(false);
 	});
 
+	it("names the files a tree with nothing to bundle keeps uncommitted", async () => {
+		const { leaving } = await twoClones();
+		writeFileSync(join(leaving, "draft.txt"), "not yet\n");
+		const into = folder("handover");
+
+		const outcome = await carryTree(exec, leaving, into, "main-tree");
+
+		expect(outcome).toEqual({
+			kind: "nothing",
+			branch: "main",
+			left: ["draft.txt"],
+		});
+	});
+
 	it("carries the commits of a tree with files not committed, naming what stays", async () => {
 		const { leaving } = await twoClones();
 		writeFileSync(join(leaving, "kept.txt"), "kept\n");
@@ -134,6 +148,35 @@ describe("carrying a tree's work home", () => {
 			JSON.parse(readFileSync(join(into, "main-tree.json"), "utf8")).left,
 			"and the note names the files that stayed as they are on disk",
 		).toEqual(["moved.txt", "draft one.txt"]);
+	});
+});
+
+describe("carrying a tree whose status git can't say", () => {
+	it("refuses it before anything is written, with what git said", async () => {
+		const { leaving } = await twoClones();
+		writeFileSync(join(leaving, "kept.txt"), "kept\n");
+		await git(leaving, "add", "kept.txt");
+		await git(leaving, "commit", "-q", "-m", "unpushed");
+		const into = folder("handover");
+
+		const outcome = await carryTree(
+			(command, args) =>
+				args.includes("status")
+					? Promise.resolve({ code: 128, stdout: "", stderr: "fatal: boom\n" })
+					: exec(command, args),
+			leaving,
+			into,
+			"main-tree",
+		);
+
+		expect(outcome).toEqual({
+			kind: "refused",
+			reason: "git couldn't say what this tree holds: fatal: boom",
+		});
+		expect(
+			existsSync(join(into, "main-tree.bundle")),
+			"and no bundle is written",
+		).toBe(false);
 	});
 });
 

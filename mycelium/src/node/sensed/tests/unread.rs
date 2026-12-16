@@ -3,7 +3,7 @@
 //! next count where it didn't, so a cell that read on meanwhile
 //! reads it.
 
-use super::again::{resting, resting_tray, started_again};
+use super::again::{refusing, resting, resting_tray, started_again};
 use super::*;
 
 /// The senses these cases say: of change 12's state, and of change
@@ -169,20 +169,7 @@ fn a_record_that_moved_since_its_cell_read_it_stands_again_as_one_unread() {
 #[test]
 fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
     let (dir, tray) = resting_tray();
-    let refused = Refused {
-        id: "sense@1".to_owned(),
-        why: "no row of the table opens it".to_owned(),
-        named: None,
-    };
-    let cell = Cell {
-        address: "AAAAAA".to_owned(),
-        taken: Vec::new(),
-        refused: vec![refused],
-        unshown: Vec::new(),
-        fence: crate::declared::Kind::Strict,
-        untold: None,
-    };
-    let refusing = cells(&[("aaaaaa", cell)]);
+    let refusing = refusing("no row of the table opens it", None);
     tray.stand(&refusing, 1_000);
 
     let again = started_again(&dir, &tray, |_| {});
@@ -640,20 +627,8 @@ fn an_ask_only_named_on_past_what_is_set_aside_speaks_for_what_every_cell_may_re
 #[test]
 fn an_ask_only_named_on_past_a_refusal_is_a_word_that_its_reader_has_it() {
     let (dir, tray) = resting_tray();
-    let refused = Refused {
-        id: "sense@1".to_owned(),
-        why: "no row of the table opens it".to_owned(),
-        named: Some("it is not taken".to_owned()),
-    };
-    let cell = Cell {
-        address: "AAAAAA".to_owned(),
-        taken: Vec::new(),
-        refused: vec![refused],
-        unshown: Vec::new(),
-        fence: crate::declared::Kind::Strict,
-        untold: None,
-    };
-    tray.stand(&cells(&[("aaaaaa", cell)]), 1_000);
+    let refusing = refusing("no row of the table opens it", Some("it is not taken"));
+    tray.stand(&refusing, 1_000);
     let named = asked_by_name(&tray, 0);
     assert_eq!(named.len(), 1, "one named is shown it");
     assert_eq!(

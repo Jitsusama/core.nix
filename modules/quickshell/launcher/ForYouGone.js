@@ -439,6 +439,7 @@ function shown(bands, hidden) {
         agent,
         agentAt: lighter < 0 ? now.length : lighter,
         all: left(bands.all),
+        due: left(bands.due),
         look: left(bands.look),
         try: left(bands.try),
         read: left(bands.read)

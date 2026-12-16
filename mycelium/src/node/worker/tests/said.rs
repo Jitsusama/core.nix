@@ -11,11 +11,11 @@ fn lanes() -> Vec<String> {
     (0..64).map(|n| format!("lane{n:02}")).collect()
 }
 
-// Our second round on #891 (F48): the cap was pinned inside one
-// instant alone. No more than 64 are said of in a minute, whatever
-// the sessions; one past them is kept for none, so it is said once
-// the minute is over, to the second, and the one said of longest ago
-// is then forgotten for it and said anew when it next lists any.
+// The cap holds across a minute and not inside one instant alone. No
+// more than 64 are said of in a minute, whatever the sessions; one
+// past them is kept for none, so it is said once the minute is over,
+// to the second, and the one said of longest ago is then forgotten
+// for it and said anew when it next lists any.
 #[tokio::test(start_paused = true)]
 async fn no_more_than_64_sessions_are_said_of_in_a_minute_and_the_next_a_minute_on() {
     let holdings = Holdings::default();
@@ -46,10 +46,9 @@ async fn no_more_than_64_sessions_are_said_of_in_a_minute_and_the_next_a_minute_
     );
 }
 
-// F48 again: a session said of again moves to the back of what is
-// remembered, so the next forgotten is the one said of longest ago,
-// not the one first said of; and a rise is said a minute on, to the
-// second.
+// A session said of again moves to the back of what is remembered,
+// so the next forgotten is the one said of longest ago, not the one
+// first said of; and a rise is said a minute on, to the second.
 #[tokio::test(start_paused = true)]
 async fn a_session_said_of_again_is_the_last_to_be_forgotten() {
     let holdings = Holdings::default();
@@ -72,10 +71,10 @@ async fn a_session_said_of_again_is_the_last_to_be_forgotten() {
     );
 }
 
-// Our second round on #891 (F54): a session's id is its own word, of
-// any length, and was remembered whole for each of 64 sessions. It is
-// remembered by its first 128 bytes, so two that differ only past
-// them are one to the log.
+// A session's id is its own word, of any length, so remembering it
+// whole for each of 64 sessions has no bound. It is remembered by its
+// first 128 bytes, so two that differ only past them are one to the
+// log.
 #[tokio::test(start_paused = true)]
 async fn a_session_is_remembered_by_no_more_than_128_bytes_of_its_id() {
     let holdings = Holdings::default();

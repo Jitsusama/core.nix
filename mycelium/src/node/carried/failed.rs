@@ -7,10 +7,11 @@ use std::{fs, io};
 
 use super::super::asker::Processes;
 use super::super::{
-    CARRIES_AS, FailedHere, HARNESS_UNSAID, HELD_ELSEWHERE, HELD_HERE_WITHIN, STARTED_FROM, Shared,
-    UNSTARTED_HERE, own_program, paced_for_an_agent, starts, stopped_for_an_agent,
+    CARRIES_AS, FailedHere, HELD_HERE_WITHIN, Shared, own_program, paced_for_an_agent, starts,
+    stopped_for_an_agent,
 };
 use super::back::Unbrought;
+use super::whys::{HELD_ELSEWHERE, harness_unsaid, started_from, unstarted};
 use crate::carry::{easing, kept, through};
 use crate::record::Session;
 use crate::store::Store;
@@ -151,10 +152,12 @@ impl<S: Store> Shared<S> {
             let shown = address.escape_debug();
             let word = said.iter().position(|(one, _)| one == id);
             let came = match word.map(|at| said.swap_remove(at).1) {
-                Some(Ok(_)) if !self.opens_on(id, step) => Err(HARNESS_UNSAID.to_owned().into()),
+                Some(Ok(_)) if !self.opens_on(id, step) => {
+                    Err(harness_unsaid(&self.machine).into())
+                }
                 Some(Ok(held)) => self.back_here(id, &handover, held).await,
                 Some(Err(why)) => Err(why.into()),
-                None => Err(STARTED_FROM.to_owned().into()),
+                None => Err(started_from(&self.machine).into()),
             };
             match came {
                 Ok(started) => {
@@ -323,8 +326,9 @@ impl<S: Store> Shared<S> {
         // Unread, the record says nothing, never that it keeps none.
         let carries = kept::read(&self.carries, jiff::Timestamp::MIN).map_err(|error| {
             format!(
-                "this node's record of its carries couldn't be read, so whether one of it \
-                 is on its way can't be told: {error}"
+                "the carries kept on {} couldn't be read ({error}), so whether one of it is \
+                 on its way can't be told",
+                self.machine
             )
         });
         let elsewhere = self.runs_on();
@@ -389,39 +393,43 @@ impl<S: Store> Shared<S> {
         id: &str,
         (carries, elsewhere): (&'a [kept::Kept], &HashMap<String, String>),
     ) -> Result<(&'a kept::Kept, &'a str, Option<fs::File>), String> {
-        if let Some(machine) = elsewhere.get(id).filter(|on| **on != self.machine) {
+        let here = self.machine.as_str();
+        if let Some(machine) = elsewhere.get(id).filter(|on| **on != here) {
             return Err(format!(
-                "it is seen on {machine}, so nothing is started here"
+                "it is seen on {machine}, so nothing is started on {here}"
             ));
         }
         let newest = carries
             .iter()
-            .find(|carry| carry.said("session") == id && carry.said("from") == self.machine)
-            .ok_or(
-                "this node keeps no carry of it from here, so whether one is on its way \
-                    can't be told",
-            )?;
-        let step = kept::failed_at(newest).ok_or(
-            "its newest carry from here isn't kept as failed, so it may be on its way yet",
-        )?;
+            .find(|carry| carry.said("session") == id && carry.said("from") == here)
+            .ok_or_else(|| {
+                format!(
+                    "no carry of it from {here} is kept, so whether one is on its way can't \
+                     be told"
+                )
+            })?;
+        let step = kept::failed_at(newest).ok_or_else(|| {
+            format!(
+                "its newest carry from {here} isn't kept as failed, so it may be on its way yet"
+            )
+        })?;
         if !crate::carry::asked_no_start(step) {
             return Err(format!(
-                "its newest carry from here failed at its {step} step, by which a start may \
-                 have been asked where it went"
+                "its newest carry from {here} failed at its {step} step, by which a start \
+                 may have been asked where it went"
             ));
         }
         if !through::left(handover, id, newest.at) {
-            return Err(
-                "its done file was left before its newest carry from here was ordered, so \
+            return Err(format!(
+                "its done file was left before its newest carry from {here} was ordered, so \
                  it is no word of that carry"
-                    .to_owned(),
-            );
+            ));
         }
         // A carry that holds the done file starts it where it goes,
         // and a word left meanwhile would keep it from that.
         let held = match through::held(handover, id, HELD_HERE_WITHIN) {
             Ok(None) if self.left_to_holder(handover, id) => {
-                return Err(format!("{HELD_ELSEWHERE}, {UNSTARTED_HERE}"));
+                return Err(format!("{HELD_ELSEWHERE}, {}", unstarted(here)));
             }
             Ok(held) => held,
             Err(error) => {
@@ -434,7 +442,7 @@ impl<S: Store> Shared<S> {
         // this was asked for left one the word must not answer
         // (council 000007 of 9 December 2026).
         if !through::unstarted_in(handover).iter().any(|one| one == id) {
-            return Err(STARTED_FROM.to_owned());
+            return Err(started_from(here));
         }
         Ok((newest, step, held))
     }

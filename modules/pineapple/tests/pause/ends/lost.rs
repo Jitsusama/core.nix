@@ -87,6 +87,47 @@ fn lost(name: &str) -> (PathBuf, Machine) {
 }
 
 #[test]
+fn starts_refused_a_look_after_a_pause_was_kept_afresh_are_said_again_from_the_second() {
+    let (state, mut here) = lost("lost-starts");
+    let mut tending = Tending::default();
+    let first = told(&mut tending, &plan(), &state, 2, &mut here);
+    assert!(
+        first.len() == 2 && first[0].starts_with(AFRESH) && first[1] == MISSED,
+        "the look that keeps the pause afresh asks agents' starts, finds them \
+         refused yet and refuses none: {first:#?}"
+    );
+    // Something lets them go before the next ask, and again before
+    // the one after.
+    here.held.clear();
+    let later = told(&mut tending, &plan(), &state, 60_003, &mut here);
+    here.held.clear();
+    let again = told(&mut tending, &plan(), &state, 120_004, &mut here);
+    here.held.clear();
+    let long_after = told(&mut tending, &plan(), &state, 480_010, &mut here);
+    assert_eq!(
+        (
+            later,
+            again.len(),
+            again
+                .first()
+                .map(|line| line.starts_with("<4>") && line.contains(" again, open")),
+            long_after
+        ),
+        (
+            vec!["refused agents' starts, open while a stop stands".to_owned()],
+            1,
+            Some(true),
+            vec!["refused agents' starts again, open while a stop stands".to_owned()]
+        ),
+        "the first refusal a look makes under that pause comes a look after the \
+         one that kept it, and is said as no more than that, the record of what \
+         its press refused being gone; each after it is said refused again, a \
+         minute on as a warning and minutes on plainly"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_stop_said_here_with_nothing_kept_of_what_it_paused_is_held_afresh_for_its_resume() {
     let (state, mut here) = lost("lost-afresh");
     let mut tending = Tending::default();

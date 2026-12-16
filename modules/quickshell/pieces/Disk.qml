@@ -262,6 +262,8 @@ Piece {
     // what either guard cleared last.
     drawer: worst === null ? null : () => Drawers.disk({
         worst: piece.worst,
+        unmeasured: !piece.measuredAt(piece.worst),
+        says: piece.saysOf(piece.worst),
         holders: piece.holders,
         cleared: piece.said.reduce((all, status) => all.concat(status.cleared ?? []), [])
             .sort((one, other) => other.at - one.at)
@@ -367,6 +369,60 @@ Piece {
         return `The guard can't measure ${blindAt}: it ` + (lasted === null
             ? `last had ${shown(unseen.free)} free`
             : `had ${shown(unseen.free)} free ${duration(lasted)} ago`);
+    }
+
+    // What the Disks place says of each disk the guards watch (Machine.qml),
+    // asked here so the place and the row say one thing of a disk. One no
+    // guard measures is said as held: the guard keeps its figures as last
+    // measured, and the place said them as the room now, with what the
+    // guard was doing there and when it would be full.
+    // Whether some guard measures `disk` now. One none does is in `dark`:
+    // held as last measured, or left by a guard gone quiet, and no guard
+    // makes a pass there or says when it fills.
+    function measuredAt(disk) {
+        return !dark.some(one => one.path === disk.path);
+    }
+    // What is held of `disk` once the row says it unmeasured, or null.
+    function heldOf(disk) {
+        return DiskWords.heldOf(disk, { dark: dark, words: unmeasured, now: wall });
+    }
+    // The room of `disk`, beside it: its entry's own, the figure the row
+    // says, and of one held how long ago where that entry's guard says.
+    function roomOf(disk) {
+        const held = heldOf(disk);
+        return DiskWords.roomSaid(shown(disk.free), held !== null,
+            held === null || held.lasted === null ? "" : duration(held.lasted));
+    }
+    // The side of a short disk's row: its room and what the guard is doing
+    // about it (`doing`), or the band it's in where the place has no words
+    // for that. Of a disk no guard measures, its room alone: the guard
+    // makes no pass there.
+    function sideOf(disk, doing) {
+        return measuredAt(disk) ? `${roomOf(disk)} \u00b7 ${doing ?? banded(disk.band)}`
+            : roomOf(disk);
+    }
+    // How many seconds until `disk` is full at its fill's trend, 0 where
+    // its guard gives none or no guard measures it now.
+    function fullIn(disk) {
+        return measuredAt(disk) && typeof disk.full_at === "number"
+            ? disk.full_at - Date.now() / 1000 : 0;
+    }
+    // The guard's own sentence of `disk`, for its drawer: its entry's,
+    // or, of one held by another guard's word over a quiet guard's
+    // figures, that guard's, since the quiet one wrote its while it
+    // measured.
+    function saysOf(disk) {
+        if (heldOf(disk) === null || DiskWords.unmeasured(disk))
+            return disk.says ?? "";
+        return unmeasured.find(word => word.path === disk.path)?.says ?? "";
+    }
+    // The place's headline for the disk that speaks for the rest, in the
+    // place's own words, which `says` fills by the phrase's name; of one
+    // no guard measures, which disk and its room as held, its path a
+    // status's own text and so said in plain characters.
+    function headOf(disk, says) {
+        return heldOf(disk) === null ? says("head", { free: shown(disk.free), mount: disk.path })
+            : `${DiskWords.pathSaid(disk.path)} ${roomOf(disk)}`;
     }
 
     // The time, in wall seconds, for what counts how long a disk has

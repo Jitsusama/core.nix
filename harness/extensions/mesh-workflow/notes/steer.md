@@ -44,6 +44,15 @@ aside as `.bad`. It settles which folders it watches at every
 look, since a quest's address comes and goes with the quest
 ([`lib/mesh/steer.ts`](../../../lib/mesh/steer.ts)).
 
+One word of the machine's doesn't wait for a run's end: what
+`pi-carry` tells a session of its own arrival, met in the run
+its start began. The node's first words open that run to carry
+on, so the word is handed over with no turn of its own and the
+run's next round reads it, or the next run where that one ends
+first: who carried a session begins no second run. Idle, or
+once a run has ended since the session started, it goes as any
+machine's word does.
+
 A steer that also carries an `id` (letters, digits, `.`, `-`
 and `_`, at most 64) opens a talk: what became of it goes, one
 JSON line per change with its `at`, into

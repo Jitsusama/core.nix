@@ -315,8 +315,8 @@ impl SessionStood<'_> {
              named a worker socket in `{}`, as a room's session is, since a fence passes \
              it no hold, reads it as the id of the record `mycelium holds` prints first; \
              where that command says `the hold this runs in wasn't read of its node`, \
-             which it says on its error output and still ends well, any record it prints \
-             may be another hold's, and that reader can't tell its own. One left neither \
+             which it says on its error output, any record it prints may be another \
+             hold's, and that reader can't tell its own. One left neither \
              was told of no hold and can't tell its own either.",
             crate::hold::HELD_SAID,
             crate::hold::start::WORKER_SOCKET_SAID
@@ -414,10 +414,11 @@ mod tests {
     // Councils 000082 (F1, F7, F11 and F17) and 000085 (F3, F13 and
     // F21): the record `mycelium holds` prints first is a room's
     // reader's own only where its node answered it. Where it did
-    // not, the command says so and still ends well, and the notice
-    // said the first record it then prints is another's: it
-    // prints none where the account holds nothing, and nothing said
-    // its words come on the error output of a run that ends well.
+    // not, the command says so, and the notice said the first
+    // record it then prints is another's: it prints none where the
+    // account holds nothing, and nothing said its words come on the
+    // error output. How that run ends is A Held Session's to say,
+    // and the notice says nothing of it.
     // It said after that each record then printed is another's,
     // which our council on it (000088) found untrue off a room.
     #[test]
@@ -427,8 +428,8 @@ mod tests {
         assert!(
             said.contains(
                 "where that command says `the hold this runs in wasn't read of its node`, \
-                 which it says on its error output and still ends well, any record it \
-                 prints may be another hold's, and that reader can't tell its own."
+                 which it says on its error output, any record it prints may be another \
+                 hold's, and that reader can't tell its own."
             ),
             "it says where the words come and what is printed then: {said}"
         );

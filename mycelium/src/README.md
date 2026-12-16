@@ -35,7 +35,12 @@ reader finds the file before reading any.
   are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
+- `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
+- `unlike.rs`: what a machine refused a session because it runs on a
+  worker machine, that one on a machine made for the person is given:
+  the list of those differences, and the day's count of each, kept in
+  a file as each is refused.
 - `machines.rs`, `machines/`: the realm's machines drawn for a person.
 - `builders/`: the builders a machine sends Nix builds to.
 - `offer.rs`, `made.rs`: machines a provider offers, and those made.
@@ -88,9 +93,14 @@ reader finds the file before reading any.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
 - `watching.rs`: a watch of folders that hears only changes.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
-  place holds the reader, and no further than sixteen mebibytes.
-- `heard.rs`: a word another node said, read apart from its record,
-  so that one past reading costs a record read from text only itself.
+  place holds the reader, and no further than sixteen mebibytes, or
+  than a shorter bound its reader gives.
+- `heard.rs`, `heard/`: a word another node said, read apart from
+  its record by a reader of its own: one past reading costs a record
+  read from text only itself, and one of any shape that reads costs
+  no reader its record. A record that keeps a word as it was said
+  keeps it through this too, and each key said and read as none is
+  noted for whatever reads the record whole.
 
 ## Networks and What Waits
 
@@ -105,6 +115,8 @@ reader finds the file before reading any.
 - `sense/`: what a cell asks to be told of an outside source.
 - `receptor.rs`, `stimuli.rs`, `feed.rs`: the cells that bring a
   source in, what they say, and the one cell each change is fed to.
+- `receptor/`: what a node counts of the cells each receptor reads
+  for, which no receptor's file says.
 
 ## The Builds a Machine Runs
 
@@ -115,7 +127,8 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  and a folder short enough for the sockets a test binds beneath it.
+  a folder short enough for the sockets a test binds beneath it, and
+  a shared quest's ledger as another process finds and keeps it.
 
 ## Where a New File Goes
 

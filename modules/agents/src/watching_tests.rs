@@ -1,6 +1,8 @@
 //! The cases of watching.rs, in a file of their own so the two stay
 //! short enough to read: what the watches name, what a claim on a place
-//! outlasts, and a watch asked on a socket answered by the loop.
+//! outlasts, a watch asked on a socket answered by the loop, and a
+//! search answered beside it. A watch's first answer made beside the
+//! loop has its cases in `watching_first_tests.rs`.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -26,10 +28,28 @@ fn no_record(_: &Realm, _: &str) -> Option<serde_json::Value> {
     None
 }
 
-const TIDES: Makers = Makers {
+pub(super) const TIDES: Makers = Makers {
     places: &[("tides", tides)],
     keyed: &[("drawer:tide:", no_record), ("summary:tides", no_record)],
 };
+
+/// The places of `makers` as the loop holds them, telling `shared`'s
+/// watches, with what `case`'s own asks keep.
+pub(super) fn places_of(
+    makers: Makers,
+    watching: &Arc<Watching>,
+    shared: &Arc<Shared>,
+    case: &str,
+) -> Places {
+    Places {
+        watching: Arc::clone(watching),
+        ready: Arc::new(Mutex::new(Ready::of(makers))),
+        asks: crate::asks::tests::asks(case).0,
+        typed: Typed::beside(Path::new("")),
+        measures: Paced::default(),
+        told: Arc::downgrade(shared),
+    }
+}
 
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
@@ -182,20 +202,14 @@ fn looping(
             let _ = stirred.send(());
         },
     );
-    let mut places = Places {
-        watching: Arc::clone(watching),
-        ready: Ready::of(TIDES),
-        asks: crate::asks::tests::asks("watching").0,
-        typed: Typed::beside(Path::new("")),
-        measures: Paced::default(),
-    };
+    let mut places = places_of(TIDES, watching, shared, "watching");
     let (holds, held) = mpsc::channel();
     let serving = Arc::clone(shared);
     thread::spawn(move || {
         let inputs = Inputs::default();
         for () in woken {
             places.serve_moved(&serving, &inputs);
-            if holds.send(!places.ready.is_empty()).is_err() {
+            if holds.send(!kept(&places.ready).is_empty()).is_err() {
                 return;
             }
         }
@@ -271,13 +285,7 @@ fn machines_told_while_no_place_is_on_screen_are_made_from_once_and_then_rest() 
     };
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
     let watching = Arc::new(Watching::of(TIDES));
-    let mut places = Places {
-        watching: Arc::clone(&watching),
-        ready: Ready::of(TIDES),
-        asks: crate::asks::tests::asks("watching-rests").0,
-        typed: Typed::beside(Path::new("")),
-        measures: Paced::default(),
-    };
+    let mut places = places_of(TIDES, &watching, &shared, "watching-rests");
     let mut inputs = Inputs::default();
     let tell = |inputs: &mut Inputs| {
         let told = crate::measured::Told::Machines(json!({"records": []}));
@@ -374,11 +382,11 @@ fn wired(case: &str) -> Wired {
 }
 
 /// The name of a wired daemon's socket in its folder.
-const SOCKET: &str = "agents.sock";
+pub(super) const SOCKET: &str = "agents.sock";
 
 /// One connection to the socket in `folder`: sends what asks it and
 /// reads the answer.
-fn asker(folder: &Path) -> impl FnMut(Value) -> Value + Send + use<> {
+pub(super) fn asker(folder: &Path) -> impl FnMut(Value) -> Value + Send + use<> {
     let mut asking =
         UnixStream::connect(folder.join(SOCKET)).expect("the daemon takes a connection");
     let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
@@ -406,10 +414,12 @@ fn settled(inputs: &mut Inputs, still: &mut Still, paths: &Paths) {
 
 /// A daemon on a socket in a folder of `case`'s own, its loop on a
 /// thread of its own taking each thing heard as main.rs's loop does:
-/// weighed by the places, which answer the searches, then the rows
-/// made where the floor lets them be and what moved served, from the
-/// inputs `held` makes there. Answers what asks it on one connection
-/// and reads the answer, with the folder to take away after.
+/// weighed by the places with the inputs held to be written, then the
+/// rows made where the floor lets them be and what moved served, from
+/// the inputs `held` makes there, read. A search is answered beside
+/// it, on the connection's thread. Answers what asks it on one
+/// connection and reads the answer, with the folder to take away
+/// after; the loop has begun by the time this answers.
 pub(crate) fn daemon(
     case: &str,
     held: impl FnOnce() -> Inputs + Send + 'static,
@@ -421,13 +431,16 @@ pub(crate) fn daemon(
         folder,
     } = wired(case);
     let paths = crate::sources::tests::paths_in(&folder);
+    let (begins, begun) = mpsc::channel();
     thread::spawn(move || {
         let mut inputs = held();
         let (mut still, mut floor) = (Still::default(), Floor::default());
         settled(&mut inputs, &mut still, &paths);
+        let inputs = places.holding(inputs);
+        let _ = begins.send(());
         for one in heard {
             let turn = (&mut still, &mut floor);
-            let made = places.weighed(&mut inputs, vec![one], turn, &paths, turn_at());
+            let (made, inputs) = places.weighed_in(&inputs, vec![one], turn, &paths, turn_at());
             if made.is_some() {
                 drop(inputs.made());
                 places.serve(&shared, &inputs);
@@ -436,107 +449,118 @@ pub(crate) fn daemon(
             }
         }
     });
+    begun.recv().expect("the loop begins");
     (asker(&folder), folder)
 }
 
-/// The loop's turn taken by the case's own hand, so its order is seen:
-/// a search is heard as word that no file landed, nobody's doing, and
-/// is answered as what was heard with it is weighed, of a cell heard
-/// of that same turn, while the making that turn owes is still unmade.
-/// One asked later, as while the rows are made, is answered as the
-/// places are served; and a star is heard as his.
+/// The loop's turn taken by the case's own hand, so what a search
+/// waits for is seen: nothing the loop makes, and its weighing. The case
+/// holds the inputs as the loop's weighing hands them back, read, as the
+/// loop does to the end of a making, and
+/// a search asked then is answered then, of a cell the weighing before
+/// heard of, with the making that weighing owes still unmade and no
+/// loop woken. Answered by the loop, it waited out that making: 6 to 8
+/// ms at home's 161 cells, 465 at five thousand. A star is still heard
+/// as his, and stamps what a standing search is asked again by.
 #[test]
-fn a_search_is_answered_as_the_loop_weighs_what_it_heard_ahead_of_the_making_it_owes() {
+fn a_search_is_answered_while_the_loop_makes_of_what_it_last_weighed() {
     let Wired {
-        shared,
-        mut places,
+        shared: _,
+        places,
         heard,
         folder,
-    } = wired("ahead");
+    } = wired("beside");
     let ask = |ask: Value| {
         let mut asked = asker(&folder);
-        thread::spawn(move || asked(ask))
+        let (answers, answered) = mpsc::channel();
+        thread::spawn(move || answers.send(asked(ask)));
+        answered
     };
-    let search =
-        |words: &str| ask(json!({"id": words, "ask": "search", "place": "cells", "words": words}));
-    let woken = || {
-        heard
-            .recv_timeout(Duration::from_secs(10))
-            .expect("the ask wakes the loop")
-    };
-    let mut inputs = crate::contract::inputs();
     let paths = crate::sources::tests::paths_in(&folder);
     let (mut still, mut floor) = (Still::default(), Floor::default());
-    settled(&mut inputs, &mut still, &paths);
-    // A turn that hears nothing owes no making, so the one below is
-    // owed for what that turn hears.
-    let quiet = places.weighed(
-        &mut inputs,
-        Vec::new(),
-        (&mut still, &mut floor),
-        &paths,
-        turn_at(),
-    );
+    let mut held = crate::contract::inputs();
+    settled(&mut held, &mut still, &paths);
+    let inputs = places.holding(held);
 
-    let finding = search("reef03");
-    let woke = woken();
-    assert!(
-        matches!(&woke, Heard::Files(none) if none.is_empty()),
-        "a search wakes the loop as nobody's doing, which lifts no floor: {woke:?}"
-    );
     let mut fresh = crate::contract::realm()["session"]["s-reef02"].clone();
     fresh["key"] = json!("session:s-reef03");
     fresh["presence"]["addresses"] = json!(["REEF03"]);
     fresh["presence"]["session"] = json!("s-reef03");
-    let said = vec![woke, Heard::Sessions(json!({"changed": [fresh]}))];
+    let said = vec![Heard::Sessions(json!({"changed": [fresh]}))];
+    // The loop's own turn: weighed, and the inputs handed back to it
+    // as it holds them through whatever it then makes.
     let turn = (&mut still, &mut floor);
-    let made = places.weighed(&mut inputs, said, turn, &paths, turn_at());
-    let found = finding.join().expect("the asker ends");
-    assert_eq!(
-        (quiet, made.is_some(), &found["keys"][0]),
-        (None, true, &json!("row:cells:cell:REEF03")),
-        "answered as the turn is weighed, of the cell heard of in it, with the making it \
-         owes still unmade: {found}"
-    );
+    let (made, making) = places.weighed_in(&inputs, said, turn, &paths, turn_at());
+    assert!(made.is_some(), "the turn that heard a cell owes a making");
 
-    let later = search("kelp01");
-    let _ = woken();
-    places.serve(&shared, &inputs);
-    let found = later.join().expect("the asker ends");
+    let finding = ask(json!({"id": "find", "ask": "search", "place": "cells", "words": "reef03"}));
+    let found = finding
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a search asked while the loop holds the inputs to make is answered then");
     assert_eq!(
-        found["keys"][0], "row:cells:cell:KELP01",
-        "one asked while the rows were made is answered as the places are served: {found}"
+        found["keys"][0], "row:cells:cell:REEF03",
+        "of the cell the weighing before heard of, the making it owes still unmade: {found}"
     );
+    assert!(
+        heard.try_recv().is_err(),
+        "and a search wakes no loop, which has nothing to do for it"
+    );
+    drop(making);
+
+    // While the loop weighs, the inputs held to be written, a search
+    // waits, and is answered once the weighing is done; one that would
+    // wait past what it is handed reads nothing.
+    let weighing = written(&inputs);
+    assert!(
+        read_within(&inputs, Duration::from_millis(20)).is_none(),
+        "a search doesn't read what the loop is still taking in, and gives up when told to"
+    );
+    let finding = ask(json!({"id": "wait", "ask": "search", "place": "cells", "words": "kelp01"}));
+    assert!(
+        finding.recv_timeout(Duration::from_millis(50)).is_err(),
+        "it waits behind the weighing"
+    );
+    drop(weighing);
+    let found = finding
+        .recv_timeout(Duration::from_secs(10))
+        .expect("and is answered once the weighing is done");
+    assert_eq!(found["keys"][0], "row:cells:cell:KELP01", "whole: {found}");
 
     let starred = ask(json!({"id": "star", "ask": "favourite", "address": "REEF02"}));
-    let woke = woken();
+    let woke = heard
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a star wakes the loop");
     assert!(
         matches!(woke, Heard::Asked),
         "a star is his doing, which lifts the floor: {woke:?}"
     );
-    let starred = starred.join().expect("the asker ends");
+    let starred = starred
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the star is answered");
     assert_eq!(starred["favourite"], "REEF02", "the star is taken");
     // Reef Survey's row says its star wherever it is found, and nothing
     // was heard of it: the turn that hears the star stamps all the same.
-    let before = inputs.heard_at;
+    let before = read(&inputs).heard_at;
     let turn = (&mut still, &mut floor);
-    let _ = places.weighed(&mut inputs, vec![woke], turn, &paths, turn_at());
+    let _ = places.weighed(&mut written(&inputs), vec![woke], turn, &paths, turn_at());
+    let stamped = read(&inputs).heard_at;
     assert!(
-        inputs.heard_at > before,
+        stamped > before,
         "a star moves the stamp a standing search is asked again by"
     );
-    let stamped = inputs.heard_at;
     let turn = (&mut still, &mut floor);
-    let _ = places.weighed(&mut inputs, vec![Heard::Asked], turn, &paths, turn_at());
+    let asked = vec![Heard::Asked];
+    let _ = places.weighed(&mut written(&inputs), asked, turn, &paths, turn_at());
     assert_eq!(
-        inputs.heard_at, stamped,
+        read(&inputs).heard_at,
+        stamped,
         "and an ask that gave none does not"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
-fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
+fn a_star_and_a_search_asked_on_the_socket_are_answered_from_what_the_loop_holds() {
     let (mut asked, folder) = daemon("asked", crate::contract::inputs);
     let starred = asked(json!({"id": "star", "ask": "favourite", "address": "REEF02"}));
     assert_eq!(
@@ -548,7 +572,7 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
     assert_eq!(
         found["keys"],
         json!(["row:cells:cell:REEF02"]),
-        "the loop answers the search from its realm: {found}"
+        "the search is answered from the inputs the loop holds: {found}"
     );
     assert_eq!(
         found["rows"]["row:cells:cell:REEF02"]["held"]["favourite"], true,
@@ -565,6 +589,36 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
         (unnamed.get("network"), unnamed.get("error")),
         (Some(&Value::Null), None),
         "a name no network goes by is answered as none, and as no error: {unnamed}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The daemon's own places, wired as main.rs wires them, with no loop
+/// taking what is heard: Cells is first answered whole by the watch's
+/// own thread, from the contract's realm as the loop would hold it.
+#[test]
+fn cells_is_first_answered_whole_from_the_loops_inputs_with_no_turn_of_the_loop() {
+    let Wired {
+        places,
+        heard,
+        folder,
+        ..
+    } = wired("first-cells");
+    let _inputs = places.holding(crate::contract::inputs());
+    let mut ask = asker(&folder);
+    let watch = json!({"id": "cells", "ask": "watch", "kind": ["row", "head"],
+        "place": "cells"});
+    let first = ask(watch);
+    let records = first["records"].as_array().map(Vec::as_slice);
+    let keys = records.unwrap_or_default().iter();
+    let keys: Vec<&str> = keys.filter_map(|one| one["key"].as_str()).collect();
+    assert!(
+        keys.contains(&"head:cells") && keys.iter().any(|key| key.starts_with("row:cells:")),
+        "the first answer holds Cells, its headline and its rows: {first}"
+    );
+    assert!(
+        matches!(heard.try_recv(), Ok(Heard::Asked)),
+        "and the loop is woken as by his own ask"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

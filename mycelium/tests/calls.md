@@ -54,5 +54,6 @@ row of a call no source names, a case no test declares, and a count of
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |
+| `start --folder _ -- _` | `a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts` | Said by the machine that would begin it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `starts resume` | unrun EBA482F1 | Its one case names a worker machine; said, it names none. |
 | `unshare _ --from _` | `an_unshare_takes_a_quest_back_from_one_machine_or_stops_its_share` | |

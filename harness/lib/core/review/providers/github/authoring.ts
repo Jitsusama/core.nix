@@ -484,7 +484,17 @@ export function githubAuthoring(exec: Exec): AuthoringFacet {
 			// means unreported, and a commit is the one field a caller might go
 			// and look up.
 			const commit = shaFrom(answered);
-			return { kind: "merged", ...(commit === undefined ? {} : { commit }) };
+			// With no method named, GitHub writes a merge commit, and it
+			// refuses a method it doesn't know, so what reaches here is one
+			// of its three; anything else is left untold.
+			const how = method ?? "merge";
+			return {
+				kind: "merged",
+				...(commit === undefined ? {} : { commit }),
+				...(how === "merge" || how === "squash" || how === "rebase"
+					? { how }
+					: {}),
+			};
 		},
 
 		async rerun(ref: ChangeRef, which?: string): Promise<RerunOutcome> {

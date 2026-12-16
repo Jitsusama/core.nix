@@ -561,17 +561,17 @@ impl Tray {
         after: u64,
         fences: &BTreeMap<String, Kind>,
     ) -> Reply {
-        let Some(open) = self.open.get() else {
+        let Some(open) = self.open() else {
             return Err(
                 "this node has yet to read its table of senses, so it can't say what it \
                  opens to a room"
                     .to_owned(),
             );
         };
-        let ends = matches!(Reads::of(source, Some(open))?, Reads::Changes);
+        let ends = matches!(Reads::of(source, Some(&open))?, Reads::Changes);
         let (open, shut): (Vec<Unit>, Vec<Unit>) = asked(source, units)?
             .into_iter()
-            .partition(|unit| opens_to_machine(open, fences, unit));
+            .partition(|unit| opens_to_machine(&open, fences, unit));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let mut held = self.lock();
         if held.lanes {

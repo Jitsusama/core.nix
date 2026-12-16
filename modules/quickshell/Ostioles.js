@@ -7,13 +7,12 @@
 // is the one he'd reach for. One already on that cell is taken ahead of
 // it, so two never show the one cell for a press.
 //
-// Each ostiole that runs says so in a file of its own under the login's
-// runtime folder, `portal/open/PID`, PID its own process: one line, the
-// process of the terminal that draws it, a space and the cell it shows,
-// with a `-` for either it has none of (modules/portal's stands.rs). A
-// window is tied to one only where that can be told, never guessed, as
-// the agents daemon ties them (portals.rs): a terminal that draws several
-// windows says one process for them all.
+// Each ostiole that runs is listed at the one address (modules/portal/
+// contract, The One Address), with its own process, the process of the
+// terminal that draws it and the cell it shows. A window is tied to one
+// only where that can be told, never guessed, as the agents daemon ties
+// them (portals.rs): a terminal that draws several windows says one
+// process for them all.
 
 // Whether Go To has a window to open on `session` where no ostiole
 // shows it, a new ostiole or with none installed its own, read from its
@@ -34,28 +33,15 @@ function opensOwn(session, viewer) {
     return Array.isArray(words) ? words.length > 0 : Boolean(words);
 }
 
-// One ostiole's line as Sessions lists the folder: its own process, then
-// what its file says. Its parts are read by their place, since Qt's
-// engine names none.
-const line = /^(\d+) (\d+|-) ([0-9A-Z]+|-)$/;
-
-// The ostioles that say they run in a terminal, each { pid, kitty, cell },
-// `cell` "" for one on no cell yet. A line of any other shape is no
-// ostiole's, and one that names no terminal has no window to raise.
-function open(listing) {
-    return String(listing ?? "").split("\n").map(each => line.exec(each))
-        .filter(read => read !== null)
-        .map(([, pid, kitty, cell]) => ({ pid, kitty, cell: cell === "-" ? "" : cell }))
-        .filter(one => one.kitty !== "-");
-}
-
 // The ostioles the one address lists (modules/portal/contract, The One
-// Address: the ostioles daemon's `window` records), each as `open` gives
-// one its file says. A file outlives an ostiole killed outright and any
+// Address: the ostioles daemon's `window` records), each { pid, kitty,
+// cell }, `cell` "" for one on no cell yet. Each also says so in a file
+// of its own (`portal/open/PID`, modules/portal's stands.rs), which
+// nothing here reads: a file outlives an ostiole killed outright and any
 // program of the login can write one, where the daemon lists only a
-// window whose own socket answers it, so what is raised for a press with
-// no cell to ask a window for is chosen from these (a council,
-// 2026-12-15). One whose terminal says no process has no window to raise.
+// window whose own socket answers it (a council, 2026-12-15). What a
+// record says of its terminal and its cell is still that window's own
+// word. One whose terminal says no process has no window to raise.
 function listed(records) {
     return (Array.isArray(records) ? records : [])
         .filter(one => one?.kind === "window" && Number.isInteger(one.process)
@@ -77,6 +63,65 @@ function usedSince(records, at) {
     const second = Math.floor(at / 1000) * 1000;
     return (Array.isArray(records) ? records : []).some(one => one?.kind === "window"
         && Number.isFinite(one.touched) && one.touched > second);
+}
+
+// How long his keys and pointer go unused before the shell is told they
+// are still (Still.qml's monitor of a second): a stretch of use is told
+// ended that long after its last key.
+const STILL_AFTER = 1000;
+// How long after a press a key is taken for the press's own: the key he
+// pressed with is let go inside it, and read as one since, every start
+// he pressed came up behind him.
+const PRESS_LETS_GO = 500;
+
+// His keys and pointer as the shell is told of them at `now`, after
+// `before`: in use, the stretch he is in begun then (`came`), or still,
+// the stretch before ended a monitor's wait ago (`went`).
+function touched(before, inUse, now) {
+    return inUse
+        ? { inUse, came: now, went: before.went }
+        : { inUse, came: before.came, went: now - STILL_AFTER };
+}
+
+// Whether nothing was ever told of his keys: `touch` as it stands until
+// the monitor's first word of them. Not his keys still: read as still,
+// a shell whose word of them never came raised every session over
+// what he typed in, with every check passing (a council, 2026-12-15).
+function unheard(touch) {
+    return touch.came === 0 && touch.went === 0;
+}
+
+// Whether a key or the pointer of his came since `at`, a press of his,
+// as far as `touch` tells at `now`, in whatever window: an ostiole's
+// list says nothing of a browser or an editor he types on in, and the
+// focus nothing of keys that stay where they were (a council,
+// 2026-12-15). Still, the last came as the stretch before ended. In
+// use, one came inside the monitor's wait before now, and where that
+// reaches back to the press it may be the press's own, so it counts
+// only once the stretch began after the press or has outlasted it: a
+// session shown within a second and a half of a press made mid-stretch
+// is raised (the monitor's second and the letting go), and one who
+// types on is caught from then. Nothing heard of them is read as in
+// use from before the press, the most that may be so: a session shown
+// at once is raised all the same, as his Go To must be, and one that
+// comes later is not.
+function touchedSince(touch, at, now) {
+    const last = touch.inUse || unheard(touch)
+        ? Math.max(touch.came, now - STILL_AFTER) : touch.went;
+    return last > at + PRESS_LETS_GO;
+}
+
+// What `touch` told of his keys at `now`, beside a press at `at`, as
+// the journal says it of a session raised: the word a raise went by,
+// so one that lands over him tells a rule that read them wrong from
+// word of them that never came (a council, 2026-12-15).
+function touchSaid(touch, at, now) {
+    if (unheard(touch)) {
+        return `nothing heard of his keys, ${now - at} ms after the press`;
+    }
+    const since = touch.inUse ? touch.came : touch.went;
+    return `his keys ${touch.inUse ? "in use" : "still"} since ${Math.abs(since - at)} ms `
+        + `${since > at ? "after" : "before"} the press`;
 }
 
 // What an answer of the one address holds in a list's place: "" for one
@@ -126,8 +171,8 @@ function once(then) {
 
 // The ostiole `window` draws, among those `running`, or null where none
 // can be told. A window the launcher opened one in names the cell it
-// opened on (`on`): it is the terminal's one such window, or the one file
-// that still says that cell, his having turned no other since. Any other
+// opened on (`on`): it is the terminal's one such window, or the one
+// listed that still says that cell, his having turned no other since. Any other
 // is an ostiole's only as his own terminal's one window.
 function within(window, windows, running) {
     const says = running.filter(one => one.kitty === window.pid);
@@ -142,7 +187,9 @@ function within(window, windows, running) {
 
 // The ostiole a Go To on `address` ends in, { pid, window, shows }, or
 // null where none is open: `window` the id of the window to raise, and
-// `shows` whether it is on that cell already, which asks it nothing.
+// `shows` whether it is on that cell already: it is asked to show it all
+// the same, and with his keys gone is left where it is, where another
+// is not asked at all.
 // `windows` are the desk's, each { id, pid, opened, on, order }, `order`
 // greater the later it was used.
 function chosen(running, windows, address) {

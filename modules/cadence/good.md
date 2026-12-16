@@ -196,7 +196,102 @@ holding a space, as one broken across two lines does, is counted too.
 ## Landings With Nothing to See
 
 - Measures: `landings-nothing-to-see`
-- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
+- Target: 2 pieces in a row, by one session in the last day, that gave him nothing to see. A
+  piece is one landing, or the session's landings in a row that gave him nothing, each merge
+  moving a file the one before did, so a chain of small changes to one place counts once
+  though its first and last share no file. A piece holds at most 15 landings, the length of
+  the chain that was ruled one piece on 15 December. Pieces fill from the newest landing
+  back, so a session that never leaves one file has another piece for every fifteen, the
+  oldest holding what is left over.
+  The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, a program's `good.md`, and anything
+  in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
+  of those still joins them, which is why the line says each piece's landings and how long
+  ago it began.
+  Only core's merges are read, from the mirror cadence keeps, so a change of another
+  repository is a piece of its own, and so is every landing in an hour the mirror doesn't
+  read. A landing that gave him something
+  ends the run and is in no piece of it; the quiet mends after it are a piece in a row, not
+  part of it. A run ends too at the newest landing he has seen: it had reached his machine,
+  what it moved in the harness's folder by his install's move and the rest by a system
+  update, and after that a look its session laid was opened on his own screen, which is
+  read as his opening it. The look is
+  one that stands opened, or that left his list by his opening it, or by his answering it
+  where its file says when he opened it, on this machine or carried from another of his. One
+  cleared, expired or taken back is none, nor is one opened by word from away, nor one
+  answered with no time of his opening it, as a pick sent from away is and a pick made on
+  his screen before his opening it was stamped can be. A look that names who opened it in
+  any other way is none either, and the hour's journal and `cadence landed` say how many
+  were passed over that would else have been one he opened, and each opener their files
+  give, said as what the files give and not as who opened them, with how many give it
+  and the first of those by its id and its session, and what to do, which no count of
+  files settles: an opener the harness's source writes is cadence's to learn, and a file
+  that gives any other names the session to ask whether it wrote it. The openers are said
+  the most given first, among those as many give a name ahead of what is none and then by
+  their words, the first three of them and then how many more there are and how many
+  looks give those: one form whether an opener leads or several are given by as many.
+  Where the looks give three openers or fewer each is said with its count, so none is
+  said one hour and gone the next as a count moves. Where they give more, which three are
+  named moves as a count moves by one, up or down: one look more of an opener only counted
+  can leave the third named out, and one look fewer of any of the three, as when a look
+  leaves the days read, can leave that one out, the first said among them. One that gives
+  way is counted with its looks. In every form the line ends by saying that
+  `cadence landed --format json` gives, for each look it passes over when it is run, the
+  id, the session and the opener as the file holds them. The two don't read the same
+  looks: the hour reads those of sessions with no work named for them and
+  `cadence landed` those of every session, each at its own moment, so the two can say
+  different counts, openers and first looks at once with nothing wrong in either, and a
+  look the hour said can be gone when the command is run. It is a warning and no count
+  rests on it: a look's
+  id, its opener and its session are its file's words, and whoever writes the folder can
+  write as many files as it likes. It can outvote the rest. It can give an opener said as
+  a harness's is, with an id that sorts first, and be counted among the harness's looks
+  and said beside them: any record is said as every record is, and names are said alike
+  that differ only in what a short word doesn't keep. So one file has a session of its
+  choosing named as one to ask and, where the looks give three openers or fewer, a word
+  of its choosing said each hour. Or, among openers as many give, it can give any name
+  where a harness's opener is no name, or a name that sorts ahead of a harness's, so a
+  harness's is only counted. Nor are the openers
+  known a guard against a written file, since one that names no opener is read as his
+  opening it: they tell a word from away from his screen. A
+  look that waits on his answer, opened in the launcher, says when the launcher opened it,
+  and is read by that on the machine it was opened on. That is the launcher's time and no
+  proof of a key of his: the launcher writes it at his press and at an Open a program
+  walked it to alike, so a landing read as seen by it is said as marked opened in the
+  launcher, never as opened by him, until the launcher's record of his presses is read.
+  The mark is the look's file's and no more: the to-do daemon dates a look so for whatever
+  asks it, and any session can write the file, so nothing rests on it but which look is
+  said. A look that
+  only shows is read by the launcher's time
+  too, until a session's clock resolves it and writes its own time over it, so its
+  time can move later between two hours; it is then said as resolved as seen by a
+  session, at its clock's tick or as an answer of his reaches it, since its file holds no
+  stamp of its opening that reads, which that time follows.
+  Any other look's time is a session's clock's and
+  not the launcher's: a minute late
+  at most while a session of his runs, and as late as the next one's start where none does,
+  so such a look opened just before a change reached him can read as opened after it and
+  see it. So can a look carried from another machine, which comes without the launcher's
+  time and with a clock's stamp, or is stamped where it arrives. Where two looks show one
+  landing, the one the launcher dated is the one said, with its own time: the look said
+  for a landing, and how long after the landing it is said to have been opened, can so
+  differ between two hours, which changes no count. A machine rolled back by hand
+  behind a merge still reads as holding it, since no journal says a rollback. A page he
+  opens by a press that is no look leaves no record
+  yet, so a landing he saw only there still counts. A landing seen one hour can count again
+  a later one, once the look's file is gone or the look is pointed at again: the line errs
+  towards counting. The landing a session's run is counted from after, by his having seen
+  it, is said in the hour's journal in the words `cadence landed` says it, with when it
+  reached his machine and which look saw it: the session can have landed since and have a
+  row still, so it isn't said to end a run. The
+  card names the runs past the rule, and `cadence landed` lists every run, saying above
+  them which of the machine's own records it couldn't read and the looks it passed over,
+  and under them each landing a
+  session's run is counted from by his having seen it; what that session landed after it
+  is a row still. It is told of no named work, so it reads every session
+  by pieces and looks, as an hour run by hand does, and says so under any run or seen
+  landing it lists, and as `named_work_read` in its JSON; on the card a session with work
+  named for it is counted apart, by its landings, and no look cuts its run. A
   landing gave him something where its line says what after `For the person:`, and words there
   that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing. Words
   that open `Nothing to try yet`, or `Nothing to try until` something, then a colon and more
@@ -295,11 +390,20 @@ holding a space, as one broken across two lines does, is counted too.
   it is judged: one of now, then one of a machine that is off, then what a link last carried,
   the later first, then a row past the hour. One thing turns that: a link known to have
   carried the machine after its stop was last said, at a time that reads, not ahead of the
-  hour, and over ten minutes after, is over the stop, since the machine ran after it; a stop
-  that says no time stands, and a machine counted on such a link says the stop in its line.
-  A stop that says its time is weighed whatever its own row is over; one that says none, only
-  where its own row is over its room while another has room. A machine that is off is no room
-  for another. Each
+  hour, and over ten minutes after, is over the stop, since the machine ran after it. Every
+  stop is weighed so, whatever its own row is over. One with no time known, none that reads
+  or one over ten minutes ahead of the hour, stands over every such link where its own row is
+  over its room while another has room; elsewhere it stands over a link with no time known
+  alone, and a machine counted past it says in its line that the stop's time isn't known,
+  whatever other stop it passed, or, where every such stop's record says a time, that it is
+  stamped over ten minutes ahead. One ahead of
+  the hour by ten minutes or less stands as one said at the hour. A known wrong: a machine
+  just stopped, noted by a node whose clock is over ten minutes fast, is counted on what a
+  link carried before the stop, for as long as that carry is within the hour and the hour is
+  over ten minutes short of the stamp: an hour at most. A row over its room where
+  its realm has no room for it still says what its
+  node holds on the machine, and never words the line nor unsays a stop. A machine that is
+  off is no room for another, whatever its stop says of when. Each
   node counts its own realm's
   held sessions, so such a machine is set aside only where every row of it says it holds
   nothing, but one that says it is off: a row past the hour that held something still counts
@@ -308,7 +412,15 @@ holding a space, as one broken across two lines does, is counted too.
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no
-  machine, or no node names this machine in such an hour, and the line says which.
+  machine, or no node names this machine in such an hour, and the line says which. A line
+  says the first three things its machine is over, each by twelve letters at most, the last
+  of them «…» where a word is cut, and counts the rest; a word with no letter or digit, or
+  one said twice, takes no place and isn't counted, and two that read alike once cut are each
+  said and counted, however long they are alike. The machines with room, and those left out,
+  are each a machine whatever its name: the first three whose names a line can say are named,
+  uncut, and every other counted, and two whose names read alike are two. Where a machine is
+  over no word a line can say, none of them has a name one can, or the counted machine's own
+  name can't be said, the line says so.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.
@@ -381,6 +493,21 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: he said it hurt, and nobody is fixing it.
+
+## Pains Said Again
+
+- Measures: `pains-said-again`
+- Target: 0 pains in the last day that he had to say again: one saying the same as a pain told
+  closed before he said it, or one whose own words say he has said it before. A floor, since
+  the hearer knows two pains as one by their words and hears one machine's logs. It misses a
+  repeat of under four words of meaning, one said before the hearer's run first saw the
+  closing, and words that say he has said it before in a way the hearer holds no mark for.
+  The row never leads the hour: a day's passing alone moves it, and the hearer sends each
+  pain to its owner itself.
+- Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
+  constant improvement loop. nothing can be out of spec for this."
+- Over costs him: he says a thing twice. A fix told closed didn't hold, or a rule he gave
+  wasn't kept, and he is the one who caught it.
 
 ## Work-System Findings
 
@@ -538,6 +665,17 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 6 Nov 20:5x: "we need to treat token budgets as first class citizens ... this can't be
   a dirty hack, it needs to be clean and integrated and work for all the things"
 - Over costs him: a team's work going on his default key from the hour it starts.
+
+## Machines List Stale
+
+- Measures: `machines-list-stale`
+- Target: 0 lists of rented machines over an hour old.
+- Joel, 15 Dec 00:05, of rented machines left idle and costing: "I have been shouting about
+  this for weeks."
+- Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
+  is asked why. The measure is left unmade only where a pass of spend-watch's, under a
+  watch that beats, says it rents nothing; a stopped watch's last file and a hold's word
+  leave it unjudged.
 
 ## Spent Landing Nothing
 

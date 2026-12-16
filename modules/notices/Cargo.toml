@@ -1,8 +1,10 @@
 # The notices daemon: the session bus's notifications server, holding
 # every notice and its history and serving each to the shell as one
 # record, and each one's rows for the launcher (src/lib.rs says how).
-# senders.json names the desktop's own senders, and those whose notices a
-# reply of their own answers, so none is counted as missed.
+# senders.json names the desktop's own senders, those whose notices a
+# reply of their own answers, so none is counted as missed, those whose
+# critical notice says the machine is about to stop, and those whose
+# notices the daemon says no kind of.
 [package]
 name = "notices"
 version = "0.1.0"

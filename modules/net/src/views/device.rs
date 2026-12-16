@@ -114,7 +114,7 @@ pub fn device(network: &Network, device: &Device, now: u64, pen: &Pen, room: Roo
     if let Some(thermostat) = &device.thermostat {
         blocks.push(super::thermostat::block(thermostat, now, pen, room));
     }
-    blocks.extend(crate::home::place_block(device, pen, room));
+    blocks.extend(crate::home::place_block(network, device, pen, room));
     blocks.extend(said::sections(device, pen, room));
     layout::joined(blocks)
 }
@@ -421,20 +421,29 @@ mod tests {
     }
 
     #[test]
-    fn a_device_in_the_house_names_its_place_there() {
+    fn a_device_in_the_house_ends_its_own_figures_with_its_place_there_on_one_row() {
         let network = network();
-        for (name, place) in [
-            ("thermostat 1", "its place home devices 'thermostat 1'"),
-            ("Living Room", "its place home devices 'Living Room'"),
+        for (name, own) in [
+            ("thermostat 1", "THERMOSTAT"),
+            ("Living Room", "TELEVISION"),
         ] {
+            let place = format!("its place home devices '{name}'");
             let found = find(&network, name).expect("a device in the house");
             for room in ROOMS {
                 let text = device(&network, found, now(), &Pen::plain(), room);
                 assert_eq!(layout::overrun(&text, room), None);
-                let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                let lines: Vec<&str> = text.lines().collect();
+                let at = |line: &str| lines.iter().position(|each| *each == line);
+                let home = at("HOME").unwrap_or_else(|| panic!("{name} has no HOME: {text}"));
+                let sources = lines.iter().position(|each| each.starts_with("FROM "));
+                let row = lines
+                    .get(home + 1)
+                    .map_or(Vec::new(), |row| row.split_whitespace().collect::<Vec<_>>());
                 assert!(
-                    text.contains("HOME") && words.contains(place),
-                    "{name}'s page doesn't lead to its place in the house: {text}"
+                    at(own).is_some_and(|figures| figures < home)
+                        && sources.is_none_or(|sources| home < sources)
+                        && row.join(" ") == place,
+                    "{name}'s page doesn't end its figures with its place, on one row: {text}"
                 );
             }
         }
@@ -709,6 +718,7 @@ mod tests {
             power: Some("on".into()),
             answering: false,
             app: Some(netflix()),
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         let text = device(&network, tv, now(), &Pen::plain(), ROOMS[0]);
@@ -743,6 +753,7 @@ mod tests {
             power: Some("on".into()),
             answering: true,
             app: Some(netflix()),
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         for room in ROOMS {
@@ -770,6 +781,7 @@ mod tests {
             power: None,
             answering: true,
             app: None,
+            apps: Vec::new(),
         });
         let tv = find(&network, "Living Room").expect("the television");
         for room in ROOMS {

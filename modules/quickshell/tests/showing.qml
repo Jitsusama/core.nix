@@ -428,6 +428,7 @@ QtObject {
                     || !source.includes("\n    id: provider\n    searchedThrough: ready\n");
             }), []);
         awaitedCases(view);
+        stillReadCases(view);
         if (failed > 0) {
             console.warn(`${failed} failed`);
             Qt.exit(1);
@@ -475,5 +476,31 @@ QtObject {
         expect("and the launcher tells a terminal those and no others",
             view.includes("        const coming = Showing.awaited(sources, letters);\n")
                 && !view.includes("findingStill"), true);
+    }
+
+    // What a terminal's show says is still being read (Showing.stillRead), so it asks
+    // again: a row whose side waits for its first figure of a watch shows the figure of
+    // the watch before, and a terminal that asked once took it for the one read (a
+    // council over the first-read hold, 2026-12-15).
+    function stillReadCases(view) {
+        const reading = { stillReading: true };
+        const read = { stillReading: false };
+        const rows = (...fields) => fields.map((one, at) => Object.assign({ name: `r${at}` }, one));
+        expect("a look is still read while a provider of a row in it reads on, the row live"
+            + " from it or the collection it opens, and never for another's reading",
+            [Showing.stillRead([reading, read], rows({ live: reading })),
+                Showing.stillRead([reading, read], rows({}, { from: reading })),
+                Showing.stillRead([reading, read], rows({ live: read }, { from: read })),
+                Showing.stillRead([reading], rows({}, {}))],
+            [true, true, false, false]);
+        expect("and while a row's side waits for its first figure, whoever reads",
+            [Showing.stillRead([read], rows({ live: read }, { sideWaits: true })),
+                Showing.stillRead([], rows({ sideWaits: true })),
+                Showing.stillRead([read], [{ sideWaits: false }, null])],
+            [true, true, false]);
+        expect("and the launcher reads the rows a terminal saw by that rule, holding none"
+            + " of its own",
+            [view.includes("        return Showing.stillRead(sources, trail.concat(listed));\n"),
+                view.includes("stillReading === true")], [true, false]);
     }
 }

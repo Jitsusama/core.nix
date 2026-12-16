@@ -286,7 +286,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 		]);
 
 		expect(query).toContain(
-			'p0: repository(owner: "acme", name: "widgets") { defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName } }',
+			'p0: repository(owner: "acme", name: "widgets") { defaultBranchRef { name } pullRequest(number: 7) { state mergedAt baseRefName headRefName title mergeCommit { oid message parents { totalCount } } } }',
 		);
 		expect(query).toContain('p1: repository(owner: "acme", name: "gears")');
 	});
@@ -314,6 +314,7 @@ describe("GitHub's word of a quest's pull requests", () => {
 				onTrunk: true,
 				base: "main",
 				head: "someone/a-change",
+				mergeRead: true,
 			},
 		]);
 	});
@@ -379,6 +380,7 @@ describe("another host's word of a change", () => {
 			onTrunk: true,
 			base: "main",
 			head: "someone/a",
+			mergeRead: true,
 		});
 	});
 
@@ -386,6 +388,7 @@ describe("another host's word of a change", () => {
 		expect(standsOf({ state: "merged" }, NOON)).toEqual({
 			state: "merged",
 			readAt: NOON,
+			mergeRead: true,
 		});
 	});
 

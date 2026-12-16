@@ -9,10 +9,9 @@
 //! What a network spends and holds is its cells' sum, each cell once.
 //! What it holds is said only when every cell has a reading: one
 //! missing makes it "…", never a smaller figure that reads as the whole.
-//! What it spent today sums the cells spend-watch has a figure for,
-//! since a cell that called no model today has none.
+//! What it spent is summed by the same care (`spend_spans.rs`): a sum
+//! short of a cell is a floor, and one over no cell read is unread.
 
-use ready_rows::money::{dollars, maybe_about};
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
@@ -20,6 +19,7 @@ use crate::machines_place;
 use crate::networks_place::{self, Stood};
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
+use crate::spend_spans;
 use crate::spoken::Spoken;
 use crate::standing::Standing;
 use crate::survey::{self, Cell, SpendSeen, Survey};
@@ -32,6 +32,12 @@ pub const DRAWER: &str = "drawer:network:";
 pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let page = Page::of(survey, name)?;
     let mut rows = vec![page.cells(), page.networks(), page.machines(), page.spend()];
+    rows.extend(spend_spans::rows(
+        survey,
+        &page.place,
+        &page.cells,
+        page.seen(),
+    ));
     rows.extend(page.spenders());
     rows.extend(page.footprint());
     rows.push(page.health());
@@ -198,28 +204,37 @@ impl<'s, 'a> Page<'s, 'a> {
         self.survey.costliest(&self.cells)
     }
 
+    /// How spend-watch's collection stands for its AI Spend: a sum over
+    /// no cells is none whatever was read, as its Footprint is, since
+    /// unread is said of cells whose spend is.
+    fn seen(&self) -> SpendSeen {
+        match self.survey.spend_seen {
+            SpendSeen::Unread if self.cells.is_empty() => SpendSeen::Read,
+            seen => seen,
+        }
+    }
+
     fn spend(&self) -> Row {
-        let spent = self.spent();
-        let total: f64 = spent.iter().map(|(_, dollars, _)| dollars).sum();
-        let estimated = spent.iter().any(|(.., estimated)| *estimated);
-        let side = if spent.is_empty() {
-            // A sum over no cells is none whatever was read, as its
-            // Footprint is: unread is said of cells whose spend is.
-            let seen = match self.survey.spend_seen {
-                SpendSeen::Unread if self.cells.is_empty() => SpendSeen::Read,
-                seen => seen,
-            };
-            page::unspent(self.spoken, seen)
-        } else {
-            let spent = maybe_about(dollars(total), estimated);
-            vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
+        let seen = self.seen();
+        let sum = spend_spans::summed(&self.survey.spans, &self.cells, "today");
+        // Of a day read alone: a shared screen is told no amount, nor a
+        // mark in one's place, and a collection that read no day says
+        // none whatever figures it holds, as the spans under it.
+        let sum = sum.filter(|_| seen == SpendSeen::Read);
+        let side = match sum.map(|sum| (sum.amount(), sum.whole())) {
+            Some((Some(spent), _)) => {
+                vec![said(self.spoken.say("agents/today", &[("spent", &spent)]))]
+            }
+            // Short of a cell, with no amount to say as a floor.
+            Some((None, false)) => page::unspent(self.spoken, SpendSeen::Unread),
+            _ => page::unspent(self.spoken, seen),
         };
         self.part("spend").side(side)
     }
 
     /// Spend's figures: its costliest cells, each by what it spent today.
     fn spenders(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.spent())
+        page::spenders(&self.place, &self.spent(), &self.survey.spans)
     }
 
     /// What its cells hold together, processors as cores and memory in
@@ -404,6 +419,76 @@ mod tests {
         &found.unwrap_or_else(|| panic!("the page holds {key}"))["side"]
     }
 
+    // A day's sum and the spans under it read how the collection
+    // stands by one rule.
+    #[test]
+    fn todays_sum_follows_how_the_collection_stands_as_the_spans_under_it_do() {
+        let read = Read::new();
+        let unread = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..read.survey()
+        };
+        let spent = place(&unread, "ties.reef02").expect("the network is listed");
+        assert_eq!(
+            json!([side(&spent, "spend"), side(&spent, "spend:week")]),
+            json!([[{"said": "\u{2026}"}], [{"said": "\u{2026}"}]]),
+            "a collection that read no day says each unread, whatever figures it holds"
+        );
+        let bookless = Survey {
+            spans: spend_spans::Book::bare(None),
+            ..read.survey()
+        };
+        let mail = place(&bookless, "outside.mail").expect("the mail's network is listed");
+        assert_eq!(
+            json!([side(&mail, "spend"), side(&mail, "spend:week")]),
+            json!([[{"said": "none"}], [{"said": "none"}]]),
+            "and a network of no cells spent none over every span, with no book held"
+        );
+    }
+
+    // Unknown is never said as nothing: a network the watch reads no
+    // cell of said none today.
+    #[test]
+    fn ai_spend_today_is_a_floor_or_unread_where_the_watch_has_not_read_every_cell() {
+        let read = Read::new();
+        let today = |spend: &Value| {
+            let survey = Survey {
+                spans: spend_spans::Book::bare(Some(spend)),
+                ..read.survey()
+            };
+            let made = place(&survey, "ties.reef02").expect("the network is listed");
+            side(&made, "spend").clone()
+        };
+        let mut short = read.spend().clone();
+        short["sessionsOver"]["s-reef02"] = Value::Null;
+        // A figure under nothing is none the watch counted.
+        let mut under = read.spend().clone();
+        under["sessionsOver"]["s-reef02"]["today"]["dollars"] = json!(-5.0);
+        let mut cheap = short.clone();
+        for (_, spans) in cheap["sessionsOver"].as_object_mut().into_iter().flatten() {
+            spans["today"]["dollars"] = json!(0.001);
+        }
+        assert_eq!(
+            [
+                today(read.spend()),
+                today(&short),
+                today(&under),
+                today(&cheap),
+                today(&json!({"sessionsOver": {}}))
+            ],
+            [
+                json!([{"said": "$37 today"}]),
+                json!([{"said": "$25+ today"}]),
+                json!([{"said": "$25+ today"}]),
+                json!([{"said": "\u{2026}"}]),
+                json!([{"said": "\u{2026}"}])
+            ],
+            "every cell read is the amount; one unread, or said to have spent less than \
+             nothing, makes it a floor; a floor under \
+             a cent is no amount to say, and with no cell read it is unread, never none"
+        );
+    }
+
     #[test]
     fn its_bridges_and_its_machines_are_places_of_their_own() {
         let read = Read::new();
@@ -478,9 +563,8 @@ mod tests {
     #[test]
     fn a_networks_health_says_all_well_only_of_cells_their_watch_has_answered() {
         let read = Read::new();
-        let health = |cells_read: bool, node_away: bool| {
+        let health = |cells_read: bool| {
             let signs = crate::health::Signs {
-                node_away,
                 cells_read,
                 ..Default::default()
             };
@@ -492,22 +576,11 @@ mod tests {
             side(&mail, "health")[0]["said"].clone()
         };
         assert_eq!(
-            [
-                health(false, false),
-                health(true, false),
-                health(true, true),
-                health(false, true)
-            ],
-            [
-                json!("\u{2026}"),
-                json!("all well"),
-                json!("all well"),
-                json!("\u{2026}")
-            ],
-            "the sessions' watch yet to answer, what the network names is not ruled out \
-             stuck; answered, it names a receptor and no cell, so none is; the node \
-             away, the row keeps what it last said of a list that read, and of one \
-             never read there is no last word to keep"
+            [health(false), health(true)],
+            [json!("\u{2026}"), json!("all well")],
+            "the sessions' list not counted read, what the network names is not ruled \
+             out stuck; counted read, it names a receptor and no cell, so none is. What \
+             counts it read through a node away is surveyed.rs's to hold"
         );
     }
 
@@ -547,10 +620,8 @@ mod tests {
             &json!([{"said": "\u{2026}"}]),
             "a node yet to say a machine has ruled none it runs on out of reach"
         );
-        let unspent = |_: &str| None;
         let unread = Survey {
             spend_seen: SpendSeen::Unread,
-            spent: &unspent,
             ..read.survey()
         };
         let charts = place(&unread, "repo.charts").expect("charts is listed");
@@ -561,7 +632,6 @@ mod tests {
         );
         let shared = Survey {
             spend_seen: SpendSeen::Hidden,
-            spent: &unspent,
             ..read.survey()
         };
         let charts = place(&shared, "repo.charts").expect("charts is listed");
@@ -587,16 +657,19 @@ mod tests {
             let empty = Survey {
                 networks: vec![&adrift],
                 spend_seen,
-                spent: &unspent,
                 ..read.survey()
             };
             let post = place(&empty, "outside.post").expect("the post's network is listed");
-            side(&post, "spend").clone()
+            json!([side(&post, "spend"), side(&post, "spend:week")])
         };
         assert_eq!(
             [seen(SpendSeen::Unread), seen(SpendSeen::Hidden)],
-            [json!([{"said": "none"}]), json!([])],
-            "one with no cell spent none whatever spend-watch read, and shared says nothing"
+            [
+                json!([[{"said": "none"}], [{"said": "none"}]]),
+                json!([[], []])
+            ],
+            "one with no cell spent none, today and over a week, whatever spend-watch \
+             read, and shared says nothing"
         );
     }
 }

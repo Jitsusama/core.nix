@@ -84,7 +84,8 @@ Provider {
 
 
     // Agents as the daemon serves it: eight parts at its top, each stepping
-    // to a place watched while it's held, a cell's page among them
+    // to a place watched while it's held, and ahead of the step once the
+    // selection has rested on its row, a cell's page among them
     // (MyceliumPlaces.qml, modules/agents/contract/README.md). Nothing
     // here sorts, words or lays out a cell (Joel, 2026-11-10: "the daemons
     // need to be the data layer, and they need to serve the launcher").
@@ -96,17 +97,23 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
+        lenderOf: name => provider.source(name)
         leads: row => provider.placeLeads(row)
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
         read: address => provider.heard(address)
         pressSaid: line => Report.say(line)
+        stepSaid: line => Report.say(line)
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
     onSpecChanged: places.lentMoved()
+    // A closed orchestrator served no act holds only its talks, and is a line while it
+    // has none (MyceliumPlaces.qml's beneath): it's made again as its talks come or go.
+    onTalksMovesChanged: places.underMoved()
+    onSaidToChanged: places.underMoved()
 
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,
@@ -192,14 +199,15 @@ Provider {
     }
     // What a closed orchestrator holds beyond its act: its talks, as Talk's field lists
     // them on a cell's page, each read whole in its drawer, so what he said to one and
-    // what it answered is read without reopening it (B3QV1X, 3eb1d1e1). Null for any
-    // other row, which holds what the daemon serves it.
+    // what it answered is read without reopening it (B3QV1X, 3eb1d1e1), and whether it
+    // has none, which one served no act is a line by. Null for any other row, which
+    // holds what the daemon serves it.
     function placeUnder(row) {
         const closed = row?.held?.closed;
         if (!closed)
             return null;
         const said = talking(closed.address, row.name ?? "");
-        return acts => acts.concat(said.rows());
+        return { rows: acts => acts.concat(said.rows()), none: () => !said.any() };
     }
     function placeClosed(ready, key, one, row) {
         const closed = row?.held?.closed;
@@ -277,61 +285,68 @@ Provider {
     // that finds its session as it's pressed and says so where none has come (topGoTo),
     // which is all a Return can do of a session it knows nothing of. Left as served until
     // then, the foot said Answer and a Return stepped into its page (B3QV1X's ruling,
-    // 2026-12-14). The row is owed its Return anew for when its session comes
-    // (answersCome).
+    // 2026-12-14). What it's made of is kept with the row (answersKept), since the
+    // session, what it asks and the row each come to the shell apart, so the row is made
+    // again as any of them comes (answersCome).
     function placeAnswer(ready, key, one, row) {
         if (one.key !== "verb:agent:answer")
             return null;
         const address = String(row?.held?.address ?? "");
-        const asking = sessionAt(address);
-        if (!asking) {
-            answersOwed[address] = answersOwed[address] ?? {};
-            answersOwed[address][ready.place] = answersOwed[address][ready.place] ?? {};
-            answersOwed[address][ready.place][key] = true;
+        const made = answerMade(address);
+        Mycelium.noted(answersKept, ready.place, key, { address: address, line: made });
+        if (made === "unheard")
             return sessionAct({ address: address, unheard: true }, "switch");
-        }
         // One whose ask his words here can't answer, a question with no choices to pick,
         // is gone to, where it asks, its question in sight on its row: one Return answers a
         // session however it asks (Joel, 19 November), and a step into its page answers none.
-        return answerable(asking) ? sessionAct(asking, "talk", one.key)
+        const asking = sessionAt(address);
+        return made === "answers" ? sessionAct(asking, "talk", one.key)
             : sessionAct(asking, "switch");
+    }
+    // What the Return of the cell at `address` is made of now (Mycelium.js's answerMade).
+    function answerMade(address) {
+        const asking = sessionAt(address);
+        return Mycelium.answerMade(asking !== null, asking !== null && answerable(asking));
     }
     // The served act Return does on a cell that leads with its answer and is gone to instead,
     // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
     // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14). One whose
-    // session hasn't come is gone to as well, so its line says Go To until it has.
+    // session hasn't come is gone to as well, so its line says Go To until it has. Read
+    // as the Return is made (answerMade), so the two can't say otherwise of one moment.
     function placeReturns(row, acts) {
         if (acts[0]?.key !== "verb:agent:answer")
             return "";
-        const asking = sessionAt(String(row?.held?.address ?? ""));
-        return asking && answerable(asking) ? "" : "verb:agent:switch";
+        return answerMade(String(row?.held?.address ?? "")) === "answers" ? ""
+            : "verb:agent:switch";
     }
-    // The rows whose Return was made a Go To for want of their session (placeAnswer), by
-    // the session's address, then the place and the key each was made at.
-    readonly property var answersOwed: ({})
-    // A session come since has those rows let go with their acts, so each is made again as
-    // it's next read, its Return what the session asks of him and its drawer's line the
-    // same: the sessions' first hearing lets every row go (onHeardChanged), but a session
-    // heard after the rest came to a row nothing made again. One whose row is no longer
-    // served is owed nothing, so a cell that ended unheard is held for no longer than its
-    // row is.
+    // The rows that lead with an answer, by the place and the key each was made at, each
+    // with its session's address and what its Return was made of (placeAnswer).
+    readonly property var answersKept: ({})
+    // Those whose Return would be made of something else now are let go with their acts,
+    // so each is made again as it's next read, its Return what the session asks of him and
+    // its drawer's line the same: the sessions' first hearing lets every row go
+    // (onHeardChanged), but a session heard after the rest came to a row nothing made
+    // again. Only one whose session was unheard was kept, so a row made with its session
+    // heard and what it asks not yet come, which the daemon tells on another link, stood
+    // as a Go To under a drawer saying Answer until the daemon next told the row (a check
+    // on niri, 2026-12-15). One its place holds no more is forgotten, so a cell that
+    // ended unheard is kept for no longer than its row is.
     function answersCome() {
-        for (const address of Object.keys(answersOwed)) {
-            const owed = answersOwed[address];
-            const come = sessionAt(address) !== null;
-            for (const place of Object.keys(owed)) {
-                const keys = Object.keys(owed[place]);
-                if (come)
-                    places.remadeAt(place, keys);
-                else
-                    for (const key of keys.filter(each => !places.serves(place, each)))
-                        delete owed[place][key];
-                if (come || Object.keys(owed[place]).length === 0)
-                    delete owed[place];
-            }
-            if (Object.keys(owed).length === 0)
-                delete answersOwed[address];
-        }
+        const turned = Mycelium.forgot(answersKept, (one, place, key) =>
+            places.holds(place, key) ? provider.answerMade(one.address) : null);
+        let gone = 0;
+        for (const [place, keys] of turned)
+            gone += places.remadeAt(place, keys);
+        if (gone === 0)
+            return;
+        // A row made again for its Return alone says the line it said before, which tells
+        // the launcher nothing (Provider.qml's changedTo), and one found by typing is in
+        // no list of the top's. Said here, or the launcher listed the row it had, its foot
+        // saying go to, until his next key.
+        Report.say(`rows let go as what their answer is made of came: ${gone}`);
+        provider.changedWhy = "its own rows";
+        provider.changed();
+        provider.changedWhy = "";
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")
@@ -847,6 +862,10 @@ Provider {
         }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
+        // What a session asks comes apart from its row, so a row made before it is made
+        // again as it comes or goes.
+        if (moved.some(key => String(key).startsWith("want:")))
+            answersCome();
         if (!moved.some(rowKey))
             return;
         for (const key of moved) {
@@ -1399,6 +1418,8 @@ Provider {
         });
         return {
             talks: () => served().map(spoken),
+            // Whether there is any, said without wording or making one.
+            any: () => served().length > 0,
             // Each talk shown as a row, in the order they're shown.
             rows: () => served().map(row),
             // The talk `at` in those shown as the row selected while it's picked under the
@@ -1753,6 +1774,19 @@ Provider {
             name: name,
             glyph: Theme.glyph.computer,
             hue: "machine"
+        });
+    }
+    // The place that lists the cells drawing on the budget named `name`,
+    // and the walk to it, under Cells as every lens of them stands, its
+    // row saying `label` until the place's head is read.
+    function budgetLens(name) {
+        return `lens/budget/${Mycelium.part(name)}`;
+    }
+    function budgetCellsWalk(name, label) {
+        return places.pageWalk("cells", budgetLens(name), {
+            key: `lens:budget:${name}`,
+            name: label || name,
+            glyph: Words.glyph("agents:cells")
         });
     }
     function networkCellsWalk(name) {
@@ -4187,7 +4221,11 @@ Provider {
             glyph: spent.glyph,
             hue: spent.hue
         }, spent.verbs), {
-            ask: "which?"
+            ask: "which?",
+            // It says it is Budgets as AI Spend's own row does, so the
+            // doors watch each budget's cells inside it here too
+            // (Doors.qml's budgetSteps).
+            doorBudget: spent.doorBudget
         });
     }
 

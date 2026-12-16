@@ -171,8 +171,8 @@ where it is left none and is named a worker socket in
 fence passes it no hold, as the id of the record `mycelium holds` prints
 first, which its node answers, such a reader being one that can't
 tell its own hold where that command says the hold it runs in
-wasn't read of its node, which it says on standard error and still
-ends well, since any record it then prints may be another hold's; and
+wasn't read of its node, which it says on standard error, since any
+record it then prints may be another hold's; and
 that a reader left neither was told of no hold and can't tell its
 own either. The hold a finding names is
 the node's own reading, which no session shapes, and each session
@@ -649,7 +649,7 @@ start by and too little to tell a session the person asked it, so
 `by` never says the person, and a reader takes anything it doesn't
 know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
-kept of its maker's relay alone), the answer says it too, as
+told of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "surface": "<word>", "from":
 "<machine>"}`: `by`, `at` and `words` as that node said them, `at`
@@ -786,6 +786,73 @@ then ends, or be asked on the one that holds a presence, which goes
 on after. It writes nothing and the node's log says nothing of it:
 no command asks it yet. A node from before this answers it `{"Err":
 "not an ask of the worker socket: ..."}`.
+`{"StartedOwn": {"conversation": "<id>"}}`, from 15 December 2026,
+asks who is joined to a conversation a pi host holds, by that
+conversation's id, and only its host is answered. No node hears a
+hosted conversation begin, since its host begins it at the host's
+own socket: the book keeps no start of one, and this ask is
+answered nothing of a start. What a node does keep of such a
+conversation is its count of the joins said to it (`Joined`, The
+Socket), which is its own reading that the person is at that
+conversation, and it answers that: `{"Ok": {"StartedOwn": {"held":
+"<id>", "by": "unknown", "conversation": "<id>", "joined": <count>,
+"unjoined_since": "<time>"}}}`. `held` is the hold the asking host
+runs in and `by` is `"unknown"` always. The three keys this answer
+begins to say are `conversation`, the id asked of; `joined`, how
+many joins of it stand; and `unjoined_since`, when the last left,
+an RFC 3339 time as the node's clock read it, only where none
+stands and the node kept when. Where the node can't count the joins
+of that conversation, as The Socket says of a hosted session's
+sprout, it leaves `joined` and `unjoined_since` both out and never
+says `joined` 0: no count is nobody proved there, never nobody
+there, and its reader takes it as not the person's. It says none
+of `at`, `asked`, `asked_of`, `typed`, `behind`, `unattended` and
+`relayed_from`. The asker is taken as the conversation's host by
+the proof a host's word for its spawner is taken by (`Spawned`, The
+Socket), one function for both. A presence on this machine says a
+host holds a session as that conversation (`hosted`), and the
+process that connected proves as the host of the session that
+presence is filed under: the kernel names it and when it started,
+that presence and the host's own record say it holds the session,
+it holds the session's log open, no process here may trace another
+of its user, and its node's inspector is shut. The count answered
+is of the host and the id that presence says. A host says itself by
+one key, as the session's owner and as the conversation's host, and
+its own record bears that key. A presence that says two keys proves
+no host, and its asker is refused as any other is. Any other asker
+is refused `{"Err":
+"process <pid> is no pi host this node proved holds conversation
+<id>, so it is not told who is joined to it; ask with no
+`conversation` to read the start of your own hold"}`, the id said
+in 64 characters at the most with each control character escaped.
+No host is told on a machine that runs unattended, on one that
+can't say when a process started, or where a process may trace
+another of its user or open the host's inspector: each refusal
+says which, and ends `; take no count as nobody proved there`,
+the one thing left a host to do. A conversation named in more than
+256 bytes is refused before anything is weighed, in words that end
+`; name it by its id`, a `conversation` that is no string is
+refused as no ask of the worker socket, and `null` reads as none
+named. A host that runs in no hold is refused as any asker in none
+is. The order is: the name's length, the
+machine, the hold, the proof, the count. The proof is one of the
+looks the node takes at its sessions' processes (The Socket), eight
+out at once, and reads only the sessions whose presence names the
+conversation asked of, each by itself: an ask waits ten seconds for
+its look and is refused then, saying when asking again works, and
+the node asks nothing again. It may open a connection, which it
+then ends, or be asked on the one that holds a presence, which goes
+on after. It writes nothing. The node's log says nothing of an
+answer, and says a refusal of the proof's once for each reason and
+again an hour on, kept with the refusals of `Spawned`: `mycelium:
+who is joined to conversation <id> isn't told: <reason>`, the
+reason as the asker read it without what it ends by, and of a
+process that is no host `process <pid> is no pi host this node
+proved holds that conversation`, so no reason kept holds a name an
+asker chose. A node from before this answers the ask as one that
+names nothing, with the start of its asker's own hold, so a reader
+tells such a node by an answer that carries no `conversation`. No
+command asks it yet.
 `{"HeldOwn": {}}` asks the record of the hold its asker runs in,
 found as `EndOwn` finds it and naming none: a session on a worker
 machine may not read the folder of holds, its node's alone, so its
@@ -801,7 +868,8 @@ says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
 `<id>`; a node that answers no record, as one from before the ask,
-is said on standard error and the rest is listed as before. Asked
+is said on standard error, and the rest is listed or refused as A
+Held Session says. Asked
 by a process that is named a worker socket and told no hold in
 `MYCELIUM_HELD` where it asks no worker socket, since a socket was
 named with `--socket`, one stands where the realm's node serves or
@@ -832,6 +900,60 @@ once a minute. Asked after a
 presence, it is refused. `mycelium cells` refuses a read whose realm
 isn't the one it asked of, and, where it reads no more than these, says
 a machine named there as its cell, since no socket answers more.
+
+`{"Entries": {"session": "<id>", ...}}`, a connection's first and
+only ask, reads a session's entries for the session a hold here
+runs, where that session started the one asked for: the ask the
+node's own socket takes of a session, with `after`, `follow`, `last`
+and `before` as there, answered as there, `{"Ok": {"Entering":
+{"machine"}}}`, each `{"Out": ...}` piece and the line that ends
+them, or one `{"Err": "why"}`. The node takes no word of the asker's
+for which session asks. The kernel names the process, the node's
+record of holds names the hold that process runs in, the node lists
+one session in that hold, and its own record of which session each
+hold is for must keep that session alone there, since a presence
+says its own id. A hold that lists no session is refused `no
+session is listed in <hold>, so none is there to read a session's
+entries; ask that session's quest for them`, one that lists more
+than one `more than one session is listed in <hold>, so which of
+them reads can't be told; ask that session's quest for them`, and
+one whose session the record doesn't keep alone `this node's record
+doesn't say session <id> stands alone in <hold>, so it reads no
+session's entries here; ask that session's quest for them`; a
+process in no hold here is refused as every ask of an asker's own
+hold is. The session so proved is judged, and takes its turns, as
+one that asks at the node's own socket: it is read what a start of
+its own began anew and nothing else, each refusal in that socket's
+words. The fence its hold was started in is not weighed, so a
+strict hold is read them too. The node's log says `the session in
+<hold> asks for session <id>'s entries` of an ask that is begun,
+each line about once a minute. Of an ask refused it names the hold
+alone, so no name a session makes up is written there, and counts:
+`an ask for a session's entries made in <hold> was refused`, then
+nothing of that hold for a minute, and the asks refused in it
+meanwhile beside its next line, `, and <n> more since the log last
+said so`. A hold that asks no more has its count said once its
+minute is over, as the next ask of any hold is refused: `<n> asks
+for a session's entries made in <hold> were refused since the log
+last said so`. No more than 16 such lines are said within a minute
+and no more than 64 holds are remembered. An ask or a count past
+either is summed and said in one line as soon as a line may be
+said again: `<n> more asks for a session's entries, made in <m>
+holds, were refused since the log last said so`. Each says `1 ask`,
+`1 hold` and `was` where it counts one. Nothing says a count while
+no ask is refused after it, and a hold pushed out of the 64 and
+remembered anew before the sum is said is counted twice among its
+holds. Of an asker in no hold, and of one in a hold whose id is
+not 64 letters and digits at the most, the log says nothing. Asked
+after a presence
+it is refused `a session's entries are asked on a connection of
+their own`, and the connection stands. A node from before this
+answers `{"Err": "not an ask of the worker socket: ..."}`, which
+`mycelium entries` says as a node started before it read them.
+`mycelium entries` asks it for a session that has no node socket,
+of the worker socket its node named to it and only in the realm
+it is held in, and prints what is answered as it prints a node's
+own answer.
 
 `{"Hyphae": {}}`, a connection's first and only ask, reads the quests
 this node's store holds ([Hyphae](hyphae.md#hyphae)) for a session that has no
@@ -1380,7 +1502,9 @@ the kinds `mycelium cells` lists, `team`, `session`, `machine`,
 `receptor`, `builder`, `formed` and `woven`; for the two that hold
 its node's words of the mesh, `unanswered` and `forage`; for the
 three a need reads to find who works on a thing, `cell`, `tie` and
-`hub`; and for `health`, which
+`hub`; for the two that hold the person's say on a post in their
+name, `bidding` and `arrangement`, which a review reads before it
+posts; and for `health`, which
 says that the node answers and nothing of its sources: any other kind
 is refused as unknown, and `steer`, `update` and `carry` are refused.
 Nothing asked so starts, ends or steers anything. Asked after a
@@ -1453,8 +1577,13 @@ machine has no link with is counted by what the worker machine heard;
 home counts a worker machine's own cells by the messages home holds; and
 a session on a quest kept home holds its subject at home and is no
 holder on a worker machine. A node from before this refuses the three
-kinds as unknown there. The log says which hold read which of the five
-kinds beyond those `mycelium cells` lists, `the worker's session in HOLD
+kinds as unknown there, and one from before 16 December 2026 the two of
+the person's say, which a reader takes as no bidding and no arrangement:
+the review is held for the person. Each of those two is read as the
+node's own socket lists it ([Biddings](biddings.md#biddings),
+[Arrangements](arrangements.md#arrangements)), and none is bid or arranged
+here. The log says which hold read each kind
+beyond those `mycelium cells` lists, `the worker's session in HOLD
 reads its node's KIND records`, and never what they held: once a minute
 for a line, while the node remembers saying it, in a memory of 64 lines
 that these share with other lines this socket says.
@@ -1633,8 +1762,8 @@ quests, so it says to their groups as any session does: a root
 quest's, which every quest under it hears, and a group of one part
 such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
-no hold, invites only to its own quest, the group its `quest`
-field's last part names, and withdraws (`supersedes`) only a message
+no hold, invites only to a group it may say to, never a peer by
+address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
 whose id names its own sender, the name it is from. Beside the
 fields the mesh reads it keeps one, `omni`, where that is an object
 the node writes in 8 KiB or fewer that nests objects and lists no
@@ -2023,7 +2152,8 @@ Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
 and a way to cut a tree, and neither this machine nor the one kept
-as having made it. One of three words must tell of it besides. Its own
+as having made it, which takes a lane with no repository alone, as
+below. One of three words must tell of it besides. Its own
 node's, that no person works there. Or the word of the machine that
 made this one: it is named among the machines that one said it gave
 a quest or that reach one ([A Shared Quest](../a-shared-quest.md#a-shared-quest)), under
@@ -2228,6 +2358,29 @@ kept in
 of this one's holds, so it ends by itself, by the person, by the
 cell that sprouted it or by that machine where no session of it ever
 showed, never because the hold it was asked from is gone.
+
+An `on` that names the machine this node reads for itself as the one
+that made this one, on the reading it says its own `made_by` by, is
+no worker machine beside it, and the lane begins there all the same,
+with no repository: a cell begins a cell wherever it runs, and that
+machine's end of the link takes this one start of a worker ([A
+Link](../a-link.md#a-link)). It names no `folder`, and no `zone` but
+the word `none`, since that machine cuts no tree and the asking
+hold's isn't there; either is refused, `MACHINE made HERE and cuts
+no tree for a sprout, nor is HOLD's tree there, so a lane there
+begins with no repository: ask it there with no folder and no zone`,
+and where no link here reaches that machine, `no link here reaches
+MACHINE, which made HERE, so HOLD sprouts nothing there now: ask
+again once one does`. The start is a sprout's own command, in a
+folder of the sprout's own that machine makes, and it declares
+strict whatever fence the asking hold runs in, so a hold whose lane
+beside would be refused as strict sprouts there too: a person's
+things are on that machine, and its agent fence may open what a
+worker machine's opens none of. It is counted, booked, answered and
+ended as a lane beside is. A machine only kept as having made this
+one, on a looser reading than that, is refused as before, as is a
+run that names either, and neither is among the machines a refusal
+says a sprout could name.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted, below its own hold on this machine
@@ -2632,3 +2785,9 @@ and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of
 a node from before it took one, the command says so, and who to tell of
 the node's build.
+
+A session asks a glimpse of what another daemon serves, on its own
+machine or another, at this socket too: `{"Glimpse": {"on", "of",
+"kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
+"lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
+answers it yet.

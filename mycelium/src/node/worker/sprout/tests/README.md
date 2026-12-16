@@ -26,6 +26,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   with no key beside who asked where that hold counts no terminals.
   A session that answers to another cell than the start counts
   toward is left out of its line.
+- `relayed_asker.rs`: which session asked a lane a machine beside
+  relays, as the machine that takes it keeps it. Of a relay the
+  link's key proved, asked by that link's own end, its line says
+  the session the relaying node said, beside who asked as the
+  start's `made_by` says, when and of which words as this
+  machine reads them itself, and nothing of how the asking hold
+  stood, a name of one letter and of sixty-four both kept; of a
+  relay unproved, or asked by no link's end, of one that names
+  its asker in other letters than a session's, and of one whose
+  command is no sprout's own, nothing.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking
@@ -36,6 +46,17 @@ to an area, each a module of `tests.rs` that shares its helpers:
   it started looser than strict, and strict where the node was
   started as any machine's is, reads no maker and its machine says
   no word of a room.
+- `emptied.rs`: a sprout asked on a cloud machine being emptied. A
+  lane with no repository that names no machine begins on a cloud
+  machine beside it that a sprout there may name, never the one
+  that made its asker's, and the log says why; one that names a
+  folder of its asker's tree or the machine itself, one from a hold
+  that sprouts nothing looser than strict, and one no machine beside
+  takes are refused in words that name no flag and end on what the
+  asker can do. A lane asked on a machine beside begins there as
+  asked; one that tolerates the mark, one on a machine that would
+  only rather not, and one on a worker that costs nothing are left
+  to the judge that places every start.
 - `behind.rs`: what a sprout's line keeps of its asker's word that
   the person is behind it. Kept beside the node's count of the
   asking hold's terminals, at a worker socket and at the node's own,
@@ -78,6 +99,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   the typed word of an asker that may be fenced is dropped by its
   name, the count kept; and a join past the 256 a node keeps is
   refused in words until one leaves. Held to Linux.
+- `maker.rs`: a lane sprouted on the machine that made this one.
+  That machine is among no machines a refusal says a sprout could
+  name, and one only kept as having made this one is refused as its
+  home. Named with no zone or the word for no repository, it is
+  asked the lane as a sprout's own start, strict, in a folder of the
+  sprout's own, from a strict hold too, and booked toward the asking
+  cell; with a zone or a folder, or where no link reaches it, the
+  sprout is refused in a short line that ends on what to ask.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it

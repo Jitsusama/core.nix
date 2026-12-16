@@ -180,6 +180,7 @@ mod waits;
 pub use copies::{script, taken_away};
 use every::Put;
 pub(super) use failed::Failed;
+pub use failed::Landed;
 pub(super) use kept::stands;
 use kept::{Seen, kept_no_longer};
 pub use kept::{end_owed, resume_owed};
@@ -278,13 +279,10 @@ pub struct Carried {
     /// one: it is said as a machine given the stop, and asked again
     /// (`landed`).
     pub of_note: Option<Noted>,
-    /// Whether the machine took what it was given though `failed`
-    /// says why it is asked again: it took Joel's stop on everything
-    /// by the press's road, and only how it took it couldn't be
-    /// noted in the press's record, for want of a lock or a write
-    /// (`UNNOTED` in `later.rs`). Its line says it was given the
-    /// stop, and not that it couldn't be.
-    pub landed: bool,
+    /// Whether the machine holds what `failed` says it couldn't be
+    /// given, or may from an ask of it ([`Landed`]): its line says
+    /// which, and one that holds it is said as given it.
+    pub landed: Landed,
 }
 
 /// What became, at a look, of the carrier's note of what each machine
@@ -298,7 +296,7 @@ pub enum Noted {
     /// there).
     Written,
     /// Kept in mind until now, it is forgotten, no machine being
-    /// left for it to name: no note of the stop is kept, one that
+    /// left for it to name: no note of the stop is kept, any that
     /// stood until now being taken away.
     Forgotten,
 }
@@ -625,6 +623,7 @@ impl Carrier {
             let by_hand = failed
                 .as_ref()
                 .and_then(|failed| node::by_hand(failed, gift, &target, name));
+            let landed = Landed::of_give(failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             note.machines
                 .retain(|(reached, _)| reached.place() != target.place());
@@ -637,7 +636,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: false,
+                landed,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -721,6 +720,7 @@ impl Carrier {
             let by_hand = failed
                 .as_ref()
                 .and_then(|failed| node::by_hand(failed, Gift::Removal, &target, name));
+            let landed = Landed::of_give(failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             carried.push(Carried {
                 name: name.to_owned(),
@@ -730,7 +730,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: false,
+                landed,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

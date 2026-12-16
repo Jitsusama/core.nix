@@ -59,5 +59,5 @@ a folder.
   model shared by it (`measured-disk.nix`), what the kernel answers an
   account asking its own slices for idle cache (`asked-cache.nix`), and a
   pi host's busy command sent to jobs while a session beside it wakes on
-  time, and builds, jobs and agents braked through a call PipeWire hears
-  (`hosts.nix`).
+  time, builds, jobs and agents braked through a call PipeWire hears, and
+  agents' work held to one processor on battery (`hosts.nix`).

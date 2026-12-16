@@ -23,6 +23,7 @@ import {
 	takeHeavyCalls,
 	takeWaitingCalls,
 } from "../leases.ts";
+import { waitsInPresence } from "./carry-tells.ts";
 import { delivered, type MeshState } from "./mesh.ts";
 
 /** Claim what this peer's tool calls change and run, over pi's events. */
@@ -128,6 +129,10 @@ export function watchHeavyWork(m: MeshState) {
 
 	m.pi.on("tool_result", async (event) => {
 		heavyCalls.answered(event.toolCallId, event.content);
+		// Judged a wait, its job's wait may now say a carry loses nothing.
+		if (m.peer && m.waitingCalls.has(event.toolCallId)) {
+			waitsInPresence(m, m.peer);
+		}
 		const content = callNotes.noted(event.toolCallId, event.content);
 		return content ? { content } : undefined;
 	});

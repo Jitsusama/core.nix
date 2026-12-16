@@ -47,6 +47,7 @@ import {
 	unreadOf,
 	whyNot,
 } from "./carry-store.ts";
+import { namedUnwalked } from "./carry-unwalked.ts";
 import { ask } from "./tree-git.ts";
 
 /** A commit a bundle needs before it can be fetched from. */
@@ -88,14 +89,17 @@ export type CarryOutcome =
 	| { kind: "nothing"; branch: string; left: string[] }
 	| { kind: "refused"; reason: string };
 
-/** What bundling a tree did, before any note is written of it. */
+/**
+ * What bundling a tree did, before any note is written of it. It names
+ * no file left uncommitted: a bundle holds commits, and what reads the
+ * tree's status says them ({@link carryTree}).
+ */
 export type BundleOutcome =
-	| { kind: "bundled"; carried: CarriedTree }
+	| { kind: "bundled"; carried: Omit<CarriedTree, "left"> }
 	| {
 			kind: "nothing";
 			branch: string;
 			head: string;
-			left: string[];
 			/** The head, which a remote holds, as something to fetch. */
 			needs: Needed[];
 	  }
@@ -471,9 +475,10 @@ async function stoodAt(
  * branch holds the commit it was cut from as surely as the branch it
  * was cut from does, and a room arriving looks for the commit under
  * the branch named, in its own store. Else a branch of origin's in the
- * tree at `treePath`: one standing at the commit, or the first by
- * name, asked for by name since a person's git may list them another
- * way. Another remote's is named, by the same rule within the first
+ * tree at `treePath`: the one origin's own HEAD names where that holds
+ * the commit, else one standing at it ({@link namedUnwalked}), else
+ * the first by name that holds it, asked for by name since a person's
+ * git may list them another way. Another remote's is named, by the same rule within the first
  * such remote, only where origin holds none of it: a tree arriving is
  * given `origin` alone, and could not fetch it.
  *
@@ -494,6 +499,8 @@ async function neededFrom(
 	const named =
 		asked === undefined ? undefined : await namedByStore(exec, asked, commit);
 	if (typeof named === "string") return { commit, on: `${ORIGIN}/${named}` };
+	const unwalked = await namedUnwalked(exec, treePath, commit);
+	if (unwalked !== undefined) return { commit, on: unwalked };
 	// A remote's HEAD names no branch to fetch, so it is passed over.
 	const holding = linesOf(
 		await ask(exec, treePath, [
@@ -534,20 +541,39 @@ export async function carryTree(
 	into: string,
 	name: string,
 ): Promise<CarryOutcome> {
+	// Read first: a tree whose status git can't say is refused with no
+	// bundle written.
+	const status = await exec("git", [
+		"-C",
+		treePath,
+		"status",
+		"--porcelain",
+		"-z",
+		"--untracked-files=all",
+	]);
+	if (status.code !== 0) {
+		return {
+			kind: "refused",
+			reason: `git couldn't say what this tree holds: ${status.stderr.trim()}`,
+		};
+	}
+	const left = leftOut(status.stdout);
 	const bundled = await bundleTree(exec, treePath, into, name);
 	if (bundled.kind === "refused") return bundled;
 	if (bundled.kind === "nothing") {
-		return { kind: "nothing", branch: bundled.branch, left: bundled.left };
+		return { kind: "nothing", branch: bundled.branch, left };
 	}
+	const carried: CarriedTree = { ...bundled.carried, left };
 	const note = join(into, `${name}.json`);
-	writeFileSync(note, `${JSON.stringify(bundled.carried, null, 2)}\n`);
-	return { kind: "carried", carried: bundled.carried, note };
+	writeFileSync(note, `${JSON.stringify(carried, null, 2)}\n`);
+	return { kind: "carried", carried, note };
 }
 
 /**
  * Bundles the commits in the tree at `treePath` that no remote has into
  * `into` as `<name>.bundle`, saying what it bundled and needs, and writes
- * nothing else: whoever carries it says so in a note of its own. Told
+ * nothing else: whoever carries it says so in a note of its own, and
+ * reads for itself what the tree holds uncommitted. Told
  * the `store` this machine's trees are made from, it also bundles what
  * a remote has and the store lacks ({@link leftOutOf}).
  */
@@ -570,21 +596,6 @@ export async function bundleTree(
 				"This tree is not on a branch, so its commits would have nowhere to go at home. Make one with a branch action first.",
 		};
 	}
-	const status = await exec("git", [
-		"-C",
-		treePath,
-		"status",
-		"--porcelain",
-		"-z",
-		"--untracked-files=all",
-	]);
-	if (status.code !== 0) {
-		return {
-			kind: "refused",
-			reason: `git couldn't say what this tree holds: ${status.stderr.trim()}`,
-		};
-	}
-	const left = leftOut(status.stdout);
 	const head = await ask(exec, treePath, ["rev-parse", "HEAD"]);
 	if (head === undefined) {
 		return { kind: "refused", reason: "git couldn't say what HEAD is." };
@@ -596,7 +607,7 @@ export async function bundleTree(
 			reason: `git couldn't say ${outside.unread}, so what a bundle of ${branch} may leave out isn't known: ${outside.why}`,
 		};
 	}
-	const tree = { treePath, into, name, branch, head, left, store };
+	const tree = { treePath, into, name, branch, head, store };
 	const bundled = await bundledLeaving(exec, tree, outside);
 	if (!("lost" in bundled)) return bundled;
 	// A need only the store could name, which git didn't read. A tree
@@ -625,7 +636,6 @@ interface Bundling {
 	readonly name: string;
 	readonly branch: string;
 	readonly head: string;
-	readonly left: CarriedTree["left"];
 	readonly store: string | undefined;
 }
 
@@ -640,7 +650,7 @@ interface Bundling {
  */
 async function bundledLeaving(
 	exec: Exec,
-	{ treePath, into, name, branch, head, left, store }: Bundling,
+	{ treePath, into, name, branch, head, store }: Bundling,
 	outside: LeftOut,
 	lostBefore?: Lost,
 ): Promise<BundleOutcome | Lost> {
@@ -686,7 +696,7 @@ async function bundledLeaving(
 		const need = await neededFrom(exec, treePath, head, outside.asked);
 		if ("lost" in need) return need;
 		const needs = [need];
-		return unnamed(needs) ?? { kind: "nothing", branch, head, left, needs };
+		return unnamed(needs) ?? { kind: "nothing", branch, head, needs };
 	}
 	// Read before anything is written, so a tree refused leaves no bundle.
 	const needs = await needed(exec, treePath, outside);
@@ -722,16 +732,17 @@ async function bundledLeaving(
 		"--get",
 		"remote.origin.url",
 	]);
-	const carried: CarriedTree = {
-		branch,
-		head,
-		commits,
-		needs,
-		...(origin === undefined ? {} : { origin }),
-		bundle,
-		left,
+	return {
+		kind: "bundled",
+		carried: {
+			branch,
+			head,
+			commits,
+			needs,
+			...(origin === undefined ? {} : { origin }),
+			bundle,
+		},
 	};
-	return { kind: "bundled", carried };
 }
 
 /** What Restore needs of a session carried home. */

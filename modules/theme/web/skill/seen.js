@@ -3,7 +3,10 @@
 // rest.js and words.js each ask it the one question they once answered with a
 // copy of their own, and two of the seven copies had drifted; gate.js and
 // help.js ask it to press Escape on a Keys list, which each once did by a
-// copy of its own that only one test held to a browser. It leaves one
+// copy of its own that only one test held to a browser; column.js asks
+// it where a box is laid, whether it draws edges of its own and which
+// cells of a row share a line, which it read by itself until it met the
+// 500 lines a file here may hold. It leaves one
 // name on the page, webSkill, and answers nothing. It ends without a
 // semicolon, since an eval asked for one expression answers nothing for a
 // statement; whatever runs it and a probe as one text puts a semicolon
@@ -37,7 +40,62 @@
     }
   };
   const rested = atRest();
+  // A box as laid out, before any transform, so a part still arriving by
+  // its motion isn't taken for one the layout moved. An offset is told
+  // from inside the border of what it is an offset in, so each such
+  // border is added on the way out, the body's apart: a browser tells
+  // what stands in a body from outside its border already.
+  const laid = (element) => {
+    if (!(element instanceof HTMLElement)) {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { left: x + scrollX, top: y + scrollY, width, height };
+    }
+    let [left, top] = [0, 0];
+    for (let at = element; at !== null; at = at.offsetParent) {
+      const counted = at === element || at === document.body;
+      left += at.offsetLeft + (counted ? 0 : at.clientLeft);
+      top += at.offsetTop + (counted ? 0 : at.clientTop);
+    }
+    return { left, top, width: element.offsetWidth, height: element.offsetHeight };
+  };
+  // What draws a box's edges whatever holds focus: a fill, or a border
+  // at a side or at its foot. A shadow may be kept for focus.
+  const unpainted = ["rgba(0, 0, 0, 0)", "transparent"];
+  const edged = (style) => {
+    const sides = [style.borderLeftWidth, style.borderRightWidth, style.borderBottomWidth];
+    return (
+      !unpainted.includes(style.backgroundColor) ||
+      sides.some((width) => Number.parseFloat(width) > 0)
+    );
+  };
   globalThis.webSkill = {
+    edged,
+    laid,
+    unpainted,
+    // A box that draws edges of its own: a fill, a border or a shadow.
+    framed: (element) => {
+      const style = getComputedStyle(element);
+      return edged(style) || style.boxShadow !== "none";
+    },
+    // The lines `cells` sit on, each the cells that stand beside one
+    // another, wherever each starts: cards of unlike heights set on
+    // their middles or their feet still share a row.
+    lines: (cells) => {
+      const found = [];
+      for (const cell of cells) {
+        const box = laid(cell);
+        const [top, bottom] = [box.top, box.top + box.height];
+        const line = found.find((held) => top < held.bottom - 2 && bottom > held.top + 2);
+        if (line === undefined) {
+          found.push({ top, bottom, cells: [cell] });
+        } else {
+          line.top = Math.min(line.top, top);
+          line.bottom = Math.max(line.bottom, bottom);
+          line.cells.push(cell);
+        }
+      }
+      return found.map((line) => line.cells);
+    },
     // Text kept for a screen reader alone, clipped to a pixel, isn't shown:
     // `element` or a box round it, up to `root`, is clipped away. A wrapper
     // laid out as its children (display: contents) has no box to be clipped

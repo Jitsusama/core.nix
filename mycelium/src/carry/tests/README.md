@@ -7,6 +7,25 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   refused, says `told`, and the look before any is told does not,
   in a carry an orchestrator orders and in the person's own. The
   hands that ask a node write a look said `told` as it was made.
+- `arrival_ended.rs`: what a carry does once its wait for a start
+  to run has run out on an arrival that still runs and has no done
+  file to begin from, on a machine asked each start first. It asks
+  that arrival ended, once, by its session and the hold its start
+  was answered with, and fails at its answer step saying what it
+  ended, why, and that its own node starts the session again once
+  the other says none began. One that wasn't ended is waited for
+  afresh, the carry saying why. None is ended whose done file that
+  machine holds or can't be told of, on a machine served at once,
+  that the look before its end sees run, or whose look before it
+  fails; of two that still run only the one with no done file is.
+- `arrival_runs.rs`: what a carry does once its wait for a start to
+  run has run out. It asks after each start not seen to run, by its
+  session and the hold its start was answered with, and waits afresh
+  while the no it is answered is one of a hold that runs, saying
+  whose and who says so. It goes through once those waited for run,
+  and fails on any other no or once the wait gives no more. A start
+  whose pi ended
+  there is asked after by none, nor is any once its node stopped.
 - `clock_ahead.rs`: why a told carry dated ahead of the judging
   machine's clock lets no arrival start, held whole. The clock is
   said by the name of the machine the judging is handed, on osprey.

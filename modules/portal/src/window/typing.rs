@@ -177,7 +177,7 @@ mod tests {
             answer,
         };
         assert_eq!(
-            by(&Told::Outside(asked)),
+            by(&Told::Outside(crate::door::Outside::Show(asked))),
             "what was asked from outside",
             "a caller at the door"
         );

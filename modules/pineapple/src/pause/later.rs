@@ -83,12 +83,17 @@ pub(super) enum Unasked {
     /// being typed, which a later look finds done.
     Held,
     /// The pause folder's lock couldn't be opened or asked for, and
-    /// why: nothing was sent, and no other machine fares better this
-    /// look.
-    Shut(String),
-    /// The machine couldn't be noted as asked, so nothing was sent,
-    /// and why.
-    Unsent(String),
+    /// why: nothing was sent. With it, whether the record named the
+    /// machine as asked before this, so that it may hold the stop
+    /// from an ask before: by the read that found the stop standing,
+    /// made with no lock, none being had. The record errs toward
+    /// naming a machine: it names one as asked ahead of each ask,
+    /// and keeps it so where the note after couldn't be made.
+    Shut(String, bool),
+    /// The machine couldn't be noted as asked, so nothing was sent:
+    /// why, and whether the record named it as asked before this,
+    /// read under the lock.
+    Unsent(String, bool),
 }
 
 /// How a machine that was asked the stop took it.
@@ -101,6 +106,17 @@ pub(super) struct Asked {
     /// answered, that a resume undoes it, where they did: nothing
     /// is noted then of how the machine took the stop.
     pub unsure: Option<Unsure>,
+    /// Whether the machine holds the stop for certain though `took`
+    /// names a step that failed: it answered that it holds it, and
+    /// only noting that failed ([`UNNOTED`]).
+    pub landed: bool,
+    /// Whether the press's record named the machine as asked before
+    /// this ask, read under the lock ahead of it. The note after
+    /// goes by the same read, so the machine's line and the record
+    /// agree on whether it was named before this ask. Where the
+    /// note after can't be made the record names it from this ask
+    /// on, which the line's reason says.
+    pub before: bool,
 }
 
 /// Why how a machine took the stop wasn't noted once it answered.
@@ -152,11 +168,13 @@ pub(super) fn asked(
         begun.since,
         begun.sent,
     );
+    let mut landed = false;
     let unsure = match end(state, name, (machine, &one), &begun, runs) {
         Ok(true) => None,
         Ok(false) => return Err(Unasked::Nothing),
         Err(Unnoted::Unsure(why)) => Some(why),
         Err(Unnoted::Told(why)) => {
+            landed = one.recorded;
             one.failed.push(why);
             None
         }
@@ -165,6 +183,8 @@ pub(super) fn asked(
         took: one,
         fell,
         unsure,
+        landed,
+        before: begun.was_asked,
     })
 }
 
@@ -175,13 +195,16 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     // this stop, and a resume typed while a machine before this one
     // was asked holds the lock through each machine it asks. A stop
     // resumed so is none to ask, and its look left no stop alone.
-    if both::standing(state, name).is_none() {
+    let Some(unlocked) = both::standing(state, name) else {
         return Err(Unasked::Nothing);
-    }
+    };
     let held = match try_lock(state) {
         Ok(Some(held)) => held,
         Ok(None) => return Err(Unasked::Held),
-        Err(why) => return Err(Unasked::Shut(why.to_string())),
+        Err(why) => {
+            let before = named_asked(&unlocked.paused, machine);
+            return Err(Unasked::Shut(why.to_string(), before));
+        }
     };
     let Some(both::Stop {
         id,
@@ -198,7 +221,7 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
     let since = paused["at"].as_u64().unwrap_or_default();
     let sent = reach::now_from(runs, since).max(paused["sent"].as_u64().unwrap_or_default());
     paused["sent"] = json!(sent);
-    let was_asked = entry(&paused, machine).is_some_and(|kept| kept["asked"] == json!(true));
+    let was_asked = named_asked(&paused, machine);
     note(&mut paused, machine, true, false);
     let noted = write_paused(state, &id, &paused);
     drop(held);
@@ -210,16 +233,18 @@ fn begin(state: &Path, name: &str, machine: &Reached, runs: &dyn Runs) -> Result
             sent,
             was_asked,
         }),
-        Err(why) => Err(Unasked::Unsent(format!(
-            "couldn't note that it is asked, so it wasn't asked to stop: {why}"
-        ))),
+        Err(why) => {
+            let why = format!("couldn't note that it is asked, so it wasn't asked to stop: {why}");
+            Err(Unasked::Unsent(why, was_asked))
+        }
     }
 }
 
 /// What a machine's line says where how it took the stop couldn't be
-/// noted, ahead of why.
-const UNNOTED: &str = "couldn't note how it took the stop, so it stays named as asked, which a \
-                       resume undoes, and is asked again";
+/// noted, ahead of why. When it is asked again is its line's opening
+/// to say (`carry/look.rs`).
+pub(super) const UNNOTED: &str =
+    "couldn't note how it took the stop, so it stays named as asked, which a resume undoes";
 
 /// Notes under the lock, taken again, how `machine` took the stop it
 /// was `begun` to be asked and `one` says, in the record as it reads
@@ -310,6 +335,12 @@ fn same(kept: &Value, machine: &Reached) -> bool {
 fn entry<'a>(paused: &'a Value, machine: &Reached) -> Option<&'a Value> {
     let machines = paused["machines"].as_array()?;
     machines.iter().find(|kept| same(kept, machine))
+}
+
+/// Whether `paused`, a press's record, names `machine` as asked in
+/// its realm.
+fn named_asked(paused: &Value, machine: &Reached) -> bool {
+    entry(paused, machine).is_some_and(|kept| kept["asked"] == json!(true))
 }
 
 /// Whether `paused`, a press's record, says `machine` holds the stop
@@ -403,6 +434,26 @@ mod tests {
 
     use super::{RETAKES, hold, holds, lacking, note, retake};
     use crate::pause::reach::Reached;
+
+    #[test]
+    fn a_press_records_entry_whose_realm_is_no_text_reads_as_the_machine_in_no_realm() {
+        let paused = json!({"machines": [
+            {"machine": "mac", "realm": 3, "asked": true, "holds": false},
+            {"machine": "mini", "realm": "work", "asked": true, "holds": false},
+        ]});
+        let read = lacking(&paused).into_iter();
+        assert_eq!(
+            read.map(|(one, _)| (one.machine, one.realm))
+                .collect::<Vec<_>>(),
+            [
+                ("mac".to_owned(), None),
+                ("mini".to_owned(), Some("work".to_owned()))
+            ],
+            "a press's record is read entry by entry: one whose realm is no text is \
+             its machine in no realm, read beside the entries that follow it, where \
+             a carrier's note is read whole or not at all"
+        );
+    }
 
     /// Each machine `paused` says lacks the stop, by name, with how
     /// it is told.

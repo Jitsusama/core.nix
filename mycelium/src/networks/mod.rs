@@ -452,6 +452,10 @@ pub struct Cell {
     /// is one whose node said no count, knowing none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wanted: Option<u64>,
+    /// How many cells sense a receptor's source and how often its node
+    /// fed them, as it counts: boxed, since no other cell has them.
+    #[serde(flatten)]
+    pub counted: Option<Box<crate::receptor::fed::Counted>>,
     /// What a builder takes, boxed, as every session's cell carries
     /// none and ten thousand of them would hold its room for nothing.
     #[serde(skip_serializing_if = "Option::is_none")]

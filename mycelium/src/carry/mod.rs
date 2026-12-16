@@ -30,8 +30,10 @@
 //! says its starts weren't taken is `untaken`'s. What a carried
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make. What a carry says of the
-//! sessions that hadn't carried when its patience ended is `late`'s.
+//! sessions that hadn't carried when its patience ended is `late`'s,
+//! and how it waits for each start to run there is `answer`'s.
 
+mod answer;
 mod arrival;
 pub mod cell;
 pub mod chain;
@@ -55,12 +57,14 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub use self::answer::Arriving;
+pub(crate) use self::answer::HOLD_RUNS;
+use self::answer::answered;
 pub(crate) use self::arrival::arriving;
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
 pub use self::untaken::Untaken;
-use crate::link::dial::quoted;
 use crate::placement::Need;
 use crate::record::{Session, State};
 pub use crate::share::crossing::Uncrossed;
@@ -550,6 +554,25 @@ pub trait Hands {
     /// Gives what is waited for next a patience of its own, whatever the
     /// waits before it spent.
     fn wait_afresh(&mut self);
+    /// What the node of `to` says no with, asked whether the arrival
+    /// of `one`, started there, began no session: its own words of
+    /// what it keeps, as only it can say whether the hold that start
+    /// made still runs. Nothing where nothing here can ask that node,
+    /// or it said yes, or nothing.
+    fn arrival_said(&mut self, _to: &str, _one: &Arrived) -> Option<String> {
+        None
+    }
+    /// Asks the node of `to` to end the hold the arrival of `one`,
+    /// started there, runs in, as the node that relayed that start
+    /// may.
+    ///
+    /// # Errors
+    ///
+    /// When it wasn't ended, with why: always, where nothing here
+    /// can ask that node.
+    fn end_arrival(&mut self, to: &str, _one: &Arrived) -> Result<(), String> {
+        Err(format!("nothing here asks {to}'s node to end an arrival"))
+    }
     /// What of `quest` has yet to reach `to`, as this machine last kept
     /// it, where it can tell: its files `to` hasn't said it holds, and
     /// how far those crossing in pieces were asked for. None where it
@@ -1337,7 +1360,7 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// of the carry's own: the sessions here have as long to end after
 /// it as before it, and the starts there as long to run. A machine
 /// asked each start first is asked so with no such wait, and what it
-/// never came to hold is said after ([`unheld`]). What this carry
+/// never came to hold is said after ([`answer::unheld`]). What this carry
 /// itself gave `to` of the quest is taken back where the wait fails
 /// ([`gift_said`]), and stands from the moment the step is done
 /// ([`Hands::gift_stands`]), before any start is asked: a failed
@@ -1573,242 +1596,6 @@ fn named(ids: &[String], quest: &str, sessions: &[Session]) -> String {
 fn of_sessions<'a>(ids: impl Iterator<Item = &'a String>, sessions: &[Session]) -> String {
     let told = ids.filter(|id| of_id(sessions, id).is_some());
     told.map(String::as_str).collect::<Vec<_>>().join(", ")
-}
-
-/// What is said, in the carry's line and as a log line too, of the done
-/// files among `done` that `to`, asked each start first, hasn't said it
-/// holds as a wait for its starts ends, for the starts still `silent`
-/// alone: which, that an arrival on `to` may have nothing whole to begin
-/// from, and how a person takes up again on `here` one of `sessions`, which
-/// this carry told, once it has ended there. What `to` holds is the
-/// ledger's word as last kept, which a start seen to run there has outrun,
-/// so one that runs is offered no way back, which would run it on two
-/// machines; and of the rest it is no proof, so it is said as what may be.
-/// The quest's own work is no session's and its start is never seen to run,
-/// so its done file is named wherever it is owed. Where what `to` holds
-/// can't be told, that is said, with why. Nothing where it holds each. Led
-/// by `; `, to follow why the wait failed.
-fn unheld(
-    hands: &mut impl Hands,
-    (quest, here, to): (&str, &str, &str),
-    watched: Option<Watched<'_>>,
-    silent: &[&Arrived],
-) -> String {
-    let Some((done, sessions)) = watched else {
-        return String::new();
-    };
-    let still = |id: &String| id == quest || silent.iter().any(|one| one.session == *id);
-    let each = || done.iter().map(|one| one.session.clone()).collect();
-    let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
-        Ok(owed) => (owed, None),
-        Err(why) => (each(), Some(why)),
-    };
-    let owed: Vec<String> = owed.into_iter().filter(still).collect();
-    if owed.is_empty() {
-        return String::new();
-    }
-    let names = named(&owed, quest, sessions);
-    let ids = of_sessions(owed.iter(), sessions);
-    let back = if ids.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "; should it never run, take up again where it ended a session that has ended \
-             on {here}, with {BACK_HERE}, by its id: {ids}"
-        )
-    };
-    let why = match untold {
-        Some(why) => format!("whether {to} holds the done file of {names} can't be told ({why})"),
-        None => {
-            format!("{to} hasn't said it holds the done file of {names} as it stands on {here}")
-        }
-    };
-    let said = format!("{why}, so its arrival on {to} may have nothing whole to begin from{back}");
-    hands.note(&said);
-    format!("; {said}")
-}
-
-/// Waits until each of `arrived` runs on `to`, as the node there says
-/// it: its own session, busy or idle there. A start that landed only
-/// holds the arrival, which may still fail before pi takes the session
-/// up, so until then the session runs nowhere. Those that never run
-/// are named, each with where to see why: its start, joined by words
-/// quoted for a shell, then escaped for the log as the far node chose
-/// them, while it may still be held, and the node log there, which
-/// alone says once the hold went, as it does with a pi that ended there
-/// or an arrival that exited. One with no record there at all may still
-/// be arriving, its trees slower than the wait, as nothing here tells a
-/// held start that lives from one that went, so it is said to be maybe
-/// arriving, with how to look again, though the carry still fails, as
-/// it can't say the session runs. One seen running on any
-/// look has run there, so a link to `to` that drops between looks, which
-/// reads each of its sessions out of reach, doesn't fail it after; one
-/// out of reach and never seen running is named as one whose running
-/// can't be told, not as one that ended. One parked there under the
-/// hold its start made has run there too, though another machine's link
-/// lists it as ended, since only a pi that took the session up parks it,
-/// and that hold keeps it to wake; a park under any other hold, or none,
-/// is left from before and says nothing of this start, so it is said as
-/// one with no record there, maybe still arriving. A look that
-/// fails, as at a node too busy to answer, is one more wait, judged by
-/// the last look that read, and said in the end where the last look
-/// failed. A wait cut short as `here`'s node stops says only that, as
-/// nothing follows from it of the starts. It names that node by its
-/// machine's name. With nothing started there, there is nothing to
-/// look for. Once each has run, it answers how many of them were
-/// parked there, never seen running.
-///
-/// A start there runs once its work has reached it, so the wait is for
-/// nothing only while nothing of `quest` moves toward `to`: it begins
-/// again whenever a look finds it moved ([`Crossed`]), saying to
-/// `waiting` what has yet to cross, and one that fails says what still
-/// had. It begins again only while a start may still come up: once
-/// every start not seen to run has a pi that ended there ([`died`]),
-/// nothing that crosses is waited for, and the wait it has left runs
-/// out.
-///
-/// Where `to` was asked each start first, `watched` is each done
-/// file the carry started from with the sessions it told, and a wait
-/// that fails, or that the stop of `here`'s node cuts short, says
-/// which of those files `to` never said it holds, of the starts
-/// still silent ([`unheld`]).
-fn answered(
-    hands: &mut impl Hands,
-    (quest, here, to): (&str, &str, &str),
-    (arrived, watched): (&[Arrived], Option<Watched<'_>>),
-    waiting: &mut impl FnMut(String),
-) -> Result<usize, String> {
-    if arrived.is_empty() {
-        return Ok(0);
-    }
-    let mut running: BTreeSet<&str> = BTreeSet::new();
-    let mut parks: BTreeSet<&str> = BTreeSet::new();
-    let mut there: Vec<Session> = Vec::new();
-    let mut crossed = Crossed::default();
-    loop {
-        let unread = match hands.sessions() {
-            Ok(looked) => {
-                there = looked;
-                None
-            }
-            Err(error) => Some(error),
-        };
-        for one in arrived {
-            let Some(there) = record_there(&there, to, one) else {
-                continue;
-            };
-            if runs(there) {
-                running.insert(one.session.as_str());
-            } else if parked(there, None) && there.held.as_deref() == Some(one.held.as_str()) {
-                parks.insert(one.session.as_str());
-            }
-        }
-        let silent: Vec<&Arrived> = arrived
-            .iter()
-            .filter(|one| {
-                !running.contains(one.session.as_str()) && !parks.contains(one.session.as_str())
-            })
-            .collect();
-        if silent.is_empty() {
-            return Ok(parks.difference(&running).count());
-        }
-        let (moved, say) = crossed.look(hands.owed(quest, to));
-        // A start whose pi has ended there waits for nothing that crosses.
-        let awaited = silent
-            .iter()
-            .any(|one| !died(one, record_there(&there, to, one)));
-        if moved && awaited {
-            hands.wait_afresh();
-        }
-        // Nor is it said to be waited for, where no start waits.
-        if let Some(owed) = crossed.last.filter(|_| say && awaited) {
-            waiting(format!(
-                "{} still to reach {to}, which a session started there may wait for",
-                owed_said(quest, owed)
-            ));
-        }
-        if !hands.wait() {
-            if hands.stopped() {
-                let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
-                let unheld = unheld(hands, (quest, here, to), watched, &silent);
-                return Err(format!(
-                    "{} started on {to}, but {here}'s node stopped before it could see them run, \
-                     so look with `mycelium sessions` once it is back{unheld}",
-                    addresses.join(", ")
-                ));
-            }
-            let each: Vec<String> = silent
-                .iter()
-                .map(|one| never_ran(one, record_there(&there, to, one), to))
-                .collect();
-            let unread = unread
-                .map(|error| format!("; the last look at what runs failed: {error}"))
-                .unwrap_or_default();
-            let owed = crossed.ended_said(quest, to);
-            let unheld = unheld(hands, (quest, here, to), watched, &silent);
-            return Err(format!(
-                "{}{unread}{owed}{unheld}; a carry asked again carries only the quest's \
-                 trees and won't say whether they run, so look with `mycelium sessions`",
-                each.join("; ")
-            ));
-        }
-    }
-}
-
-/// The record on `to`, among `there`, of the session `one` started as.
-fn record_there<'a>(there: &'a [Session], to: &str, one: &Arrived) -> Option<&'a Session> {
-    there
-        .iter()
-        .find(|session| session.machine == to && session_id(session) == Some(one.session.as_str()))
-}
-
-/// Whether `one`'s pi has ended where it started, its record there
-/// being `there`: ended, not parked, under the hold its start made. A
-/// park, or an end under another hold, is left from an earlier stay and
-/// says nothing of this start.
-fn died(one: &Arrived, there: Option<&Session>) -> bool {
-    there.is_some_and(|there| {
-        !parked(there, None)
-            && there.state == State::Ended
-            && there.held.as_deref() == Some(one.held.as_str())
-    })
-}
-
-/// What is said of `one`, started on `to` and never seen to run there
-/// within its wait, its record there being `there`: where to see why.
-fn never_ran(one: &Arrived, there: Option<&Session>, to: &str) -> String {
-    let attach: Vec<String> = one
-        .attach
-        .iter()
-        .map(|word| crate::declared::controls_escaped(&quoted(word)))
-        .collect();
-    // A park here is under another hold than this start's, or it would
-    // have run, so it says nothing of this start; nor does an end under
-    // another hold, a pi of an earlier stay there.
-    let ended = died(one, there);
-    let there = there.filter(|there| !parked(there, None));
-    match there.map(|there| there.state) {
-        Some(State::Ended) if ended => format!(
-            "{} started on {to} but its pi there has ended, its start with it, so {to}'s \
-             node log says why",
-            one.address
-        ),
-        Some(State::Unreachable) => format!(
-            "{} started on {to}, but {to} is out of reach, so whether it runs there can't \
-             be told; once {to} is back, join its start with `{}` to see, or, once it has \
-             gone, read {to}'s node log",
-            one.address,
-            attach.join(" ")
-        ),
-        _ => format!(
-            "{} started on {to} but isn't running there yet, and may still be arriving, as \
-             its trees can take longer than this wait, so look again with `mycelium \
-             sessions`; join its start with `{}` to see how it goes, or, once it has gone, \
-             read {to}'s node log",
-            one.address,
-            attach.join(" ")
-        ),
-    }
 }
 
 /// How many looks pass, at the least, between two lines saying what of
@@ -3107,9 +2894,10 @@ mod tests {
 
     use super::cell::Brought;
     use super::{
-        Asked, Carried, Crossed, Done, Failed, Hands, Lent, Moved, OWED_SAID_EVERY, Ordered,
-        PI_CARRY, Refused, Saying, Step, Stood, Told, Uncrossed, Untaken, carry, carry_told,
-        ended_said, failed_at, ground, owed_said, runs_on, session_id, unordered_arrival,
+        Arrived, Asked, Carried, Crossed, Done, Failed, Hands, Lent, Moved, OWED_SAID_EVERY,
+        Ordered, PI_CARRY, Refused, Saying, Step, Stood, Told, Uncrossed, Untaken, carry,
+        carry_told, ended_said, failed_at, ground, owed_said, runs_on, session_id,
+        unordered_arrival,
     };
     use crate::mesh::HELD_AS;
     use crate::placement::Need;
@@ -3117,6 +2905,8 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod arrival_ended;
+    mod arrival_runs;
     mod clock_ahead;
     mod clock_back;
     mod failed_here;
@@ -3172,6 +2962,9 @@ mod tests {
         Kept(String),
     }
 
+    /// More asks after an arrival than any case's carry makes.
+    const ASKED_MOST: usize = 64;
+
     /// What the carry's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
@@ -3180,6 +2973,9 @@ mod tests {
         Stops,
         /// It stops while the carry waits for done files to be held.
         StopsHolding,
+        /// It stops in the wait begun afresh once the carry has asked
+        /// after an arrival, a look into that wait.
+        StopsAsked,
     }
 
     /// A realm as a carry sees it: its machines, its sessions, and what
@@ -3279,6 +3075,16 @@ mod tests {
         /// The sessions, by id, that start there but never run, as one
         /// whose arrival fails after it was held.
         silent: BTreeSet<String>,
+        /// What each ask after a start's arrival is answered no with,
+        /// in turn, the last for every ask after; nothing where there
+        /// is none.
+        arrival_said: Vec<Option<String>>,
+        /// Each start asked after, by its session's id and its hold.
+        asked_arrival: Vec<(String, String)>,
+        /// Why no arrival asked to end is ended, where none is.
+        unended: Option<String>,
+        /// Each arrival asked to end, by its session's id and its hold.
+        ended_arrival: Vec<(String, String)>,
         /// The sessions, by id, whose record once started reads on wren
         /// rather than the machine its start needs.
         astray: BTreeSet<String>,
@@ -3803,6 +3609,26 @@ mod tests {
             self.patience = self.afresh;
             self.waiting = Waiting::ForAnswer;
         }
+        fn arrival_said(&mut self, _to: &str, one: &Arrived) -> Option<String> {
+            let asked = (one.session.clone(), one.held.clone());
+            self.asked_arrival.push(asked);
+            // A carry that asks without end fails its case, where it
+            // would keep it from ending.
+            assert!(
+                self.asked_arrival.len() <= ASKED_MOST,
+                "a carry asked after an arrival over {ASKED_MOST} times, and waits on"
+            );
+            if self.arrival_said.len() > 1 {
+                self.arrival_said.remove(0)
+            } else {
+                self.arrival_said.first().cloned().flatten()
+            }
+        }
+        fn end_arrival(&mut self, _to: &str, one: &Arrived) -> Result<(), String> {
+            self.ended_arrival
+                .push((one.session.clone(), one.held.clone()));
+            self.unended.clone().map_or(Ok(()), Err)
+        }
         fn owed(&mut self, _quest: &str, _to: &str) -> Option<Uncrossed> {
             if self.owed.len() > 1 {
                 Some(self.owed.remove(0))
@@ -3872,6 +3698,7 @@ mod tests {
                 Node::Stays => false,
                 Node::Stops => self.waiting == Waiting::ForAnswer,
                 Node::StopsHolding => self.holds_afresh > 0,
+                Node::StopsAsked => !self.asked_arrival.is_empty() && self.patience < self.afresh,
             }
         }
         fn clock(&self) -> Clock {

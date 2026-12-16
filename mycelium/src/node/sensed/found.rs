@@ -136,7 +136,8 @@ impl Tray {
         now: i64,
         by: Sayer,
     ) -> Result<Found, String> {
-        let reads = Reads::of(source, self.open.get())?;
+        let open = self.open();
+        let reads = Reads::of(source, open.as_deref())?;
         if lines.len() > changes::MOST_AT_ONCE {
             return Err(format!(
                 "at most {} lines are taken at once",

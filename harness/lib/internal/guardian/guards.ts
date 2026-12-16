@@ -207,7 +207,8 @@ export const GUARDS = {
 	githubCli: declare({
 		name: "github-cli",
 		class: "form",
-		description: "Holds gh bodies to the shapes the guardians can read",
+		description:
+			"Holds gh bodies to the shapes the guardians can read, and a merge to review_offer",
 		defaultMode: "block",
 		groups: ["github"],
 	}),
@@ -306,6 +307,17 @@ export const GUARDS = {
 		description: "Asks before ending another session's hold on your word",
 		defaultMode: "block",
 		groups: ["send"],
+	}),
+	// Nobody chose to start a cell a need started, so nobody watches what
+	// it spends: a refusal a retry could talk past would be no bound, and
+	// a mode set for other guards or other sessions must not lift it.
+	needCellSpend: declare({
+		name: "need-cell-spend",
+		class: "safety",
+		description:
+			"Refuses the tool calls of a cell a need started once it has spent what such a cell may",
+		defaultMode: "block",
+		pinned: true,
 	}),
 	questRecord: declare({
 		name: "quest-record",

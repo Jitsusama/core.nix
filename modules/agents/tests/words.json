@@ -316,7 +316,14 @@
         "someone": "an agent",
         "asking": "{by} asked for {program}",
         "outside": "agents start again only at your own word: Return on Let Them Start in the launcher, or `mycelium starts resume` at your own prompt · no walk and no session starts them",
-        "unanswered": "the node didn't answer in time, so they may start already"
+        "unanswered": "the node didn't answer in time, so they may start already",
+        "noNode": "this machine runs no node",
+        "unreached": "the node couldn't be reached, so the stop stands",
+        "notYours": "the node didn't take the ask as yours, so the stop stands",
+        "unchanged": "the node couldn't lift the stop",
+        "refused": "the node refused, so the stop stands",
+        "unread": "the node's answer couldn't be read, so they may start already",
+        "untold": "this press couldn't be proved yours, so the stop stands"
       },
       "tells": {
         "stopped": "You stopped every session an agent asks to start. Sessions you start yourself still start."
@@ -834,10 +841,18 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "earlier": "what a cell spent before its session began isn't counted",
+        "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
+        "noReading": "the spend watch has no reading now",
         "overUsual": "{share}% over the usual",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "thisHour": "{spent} this hour",
         "underUsual": "{share}% under the usual",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "unvouched": "nothing says it still runs",
         "week": "week {share}%"
       },
       "term": "Agents/AI spend",
@@ -963,6 +978,11 @@
       "term": "Network/traffic"
     },
     {
+      "id": "agents:footprint:up-since",
+      "in": "agents:footprint",
+      "name": "Up Since"
+    },
+    {
       "id": "agents:footprint:processes",
       "in": "agents:footprint",
       "name": "Processes"
@@ -1051,6 +1071,16 @@
       "id": "agents:folder",
       "in": "agents",
       "name": "Folder"
+    },
+    {
+      "id": "agents:quest-id",
+      "in": "agents",
+      "name": "Quest Id"
+    },
+    {
+      "id": "agents:starts-in",
+      "in": "agents",
+      "name": "Starts In"
     },
     {
       "command": "answer",
@@ -1197,7 +1227,9 @@
       "name": "Links",
       "said": {
         "down": "{count} down",
-        "good": "all up"
+        "dropped": "{count} dropped today",
+        "good": "all up",
+        "refused": "{count} refused"
       },
       "term": "Agents/link"
     },
@@ -1231,7 +1263,9 @@
       "in": "agents:health",
       "name": "Carried",
       "said": {
-        "good": "none today"
+        "good": "none from here today",
+        "here": "{count} from here today",
+        "others": "carries kept by another machine's node are not counted yet"
       }
     },
     {
@@ -1372,6 +1406,8 @@
         "machines:step",
         "machines:reboot",
         "machines:measured",
+        "machines:link-drops",
+        "machines:link-refused",
         "machines:processor",
         "machines:accelerators",
         "machines:system",
@@ -1491,6 +1527,16 @@
       "id": "machines:measured",
       "in": "machines",
       "name": "Measured"
+    },
+    {
+      "id": "machines:link-drops",
+      "in": "machines",
+      "name": "Link Drops"
+    },
+    {
+      "id": "machines:link-refused",
+      "in": "machines",
+      "name": "Link Refused"
     },
     {
       "id": "machines:processor",

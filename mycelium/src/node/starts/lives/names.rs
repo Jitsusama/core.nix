@@ -38,6 +38,7 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
+use super::ended::EndedOn;
 use super::first::{self, NamedFirst};
 use super::{Hold, hold_of, landed, landed_as};
 use crate::declared::Kind;
@@ -59,16 +60,21 @@ const _: () = assert!(
 /// presence's own word, so one longer is kept nowhere.
 const ID_MOST: usize = crate::wire::Secret::SESSION_MOST;
 
-/// A naming as the book's file says it, on a line of its own.
+/// What the book's file says on a line of its own, apart from a
+/// start's: a naming, or how a hold ended ([`super::ended`]).
 #[derive(Debug, Serialize, Deserialize)]
-pub(in crate::node::starts) struct Line {
-    names: Names,
+#[serde(rename_all = "lowercase")]
+pub(in crate::node::starts) enum Line {
+    /// A session names a hold.
+    Names(Names),
+    /// A hold a start began ended.
+    Ended(EndedOn),
 }
 
 /// The hold named and the session that names it, with the session
 /// whose place on the start it took, where it took one.
 #[derive(Debug, Serialize, Deserialize)]
-struct Names {
+pub(in crate::node::starts) struct Names {
     machine: String,
     held: String,
     session: String,
@@ -174,7 +180,7 @@ fn tells_back(start: &mut Kept, session: &str, old: Option<&str>) {
 impl Book {
     /// The newest start of `hold`, to change: the one past the
     /// bound, else the last within it.
-    fn newest_of(&mut self, hold: &Hold) -> Option<&mut Kept> {
+    pub(super) fn newest_of(&mut self, hold: &Hold) -> Option<&mut Kept> {
         if self.past.kept.contains_key(hold) {
             return self.past.kept.get_mut(hold);
         }
@@ -182,16 +188,25 @@ impl Book {
         self.kept.iter_mut().rev().find(landed_so)
     }
 
+    /// Reads back what the file says on a line of its own: a
+    /// naming, or how a hold ended ([`Book::ended_back`]).
+    pub(in crate::node::starts) fn said_back(&mut self, line: Line) {
+        match line {
+            Line::Names(names) => self.named_back(names),
+            Line::Ended(on) => self.ended_back(on),
+        }
+    }
+
     /// Reads back a naming the file holds: its session is kept on
     /// the newest start of its hold read so far, as [`Starts::names`]
     /// kept it when it wrote the line.
-    pub(in crate::node::starts) fn named_back(&mut self, line: Line) {
+    fn named_back(&mut self, names: Names) {
         let Names {
             machine,
             held,
             session,
             in_place_of,
-        } = line.names;
+        } = names;
         if !kept_id(&session) {
             return;
         }
@@ -352,7 +367,7 @@ impl Starts {
                 in_place_of: in_place_of.clone(),
             };
             // Words alone, which are always a line.
-            let line = serde_json::to_string(&Line { names }).unwrap_or_default();
+            let line = serde_json::to_string(&Line::Names(names)).unwrap_or_default();
             lines.push_str(&line);
             lines.push('\n');
         }

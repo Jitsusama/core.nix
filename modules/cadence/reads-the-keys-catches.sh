@@ -14,11 +14,14 @@ check=$1
 shift
 files=("$@")
 budgets=2
+collection=3
 standing=5
 status=6
 config=7
 daemon=8
 cadence=9
+listed=10
+rent=11
 work=$(mktemp -d)
 
 if ! bash "$check" "${files[@]}" 2>"$work/said"; then
@@ -89,8 +92,8 @@ refused serialized-in-another-file "$status" \
   '1i impl Serialize for crate::standing::Allowance {}' "$hand"
 # Allowance's derive is the one between Total's opening and its own.
 allowance_derive='/^pub struct Total {$/,/^pub struct Allowance {$/'
-refused derive-dropped "$standing" \
-  "$allowance_derive"'s/^#\[derive(\(.*\), Serialize)\]$/#[derive(\1)]/' \
+derive_dropped='s/^#\[derive(\(.*\), Serialize)\]$/#[derive(\1)]/'
+refused derive-dropped "$standing" "$allowance_derive$derive_dropped" \
   "Allowance no longer derives Serialize"
 refused written-elsewhere "$daemon" \
   's/writer\.write(&config\.runtime()?,/writer.write(\&config.runtime()?.join("v2"),/' \
@@ -114,3 +117,81 @@ refused read-from-another-folder "$budgets" \
   's|join("spend-watch/budgets.json")|join("spend/budgets.json")|' "$gone"
 refused read-at-another-version "$budgets" \
   's/^const VERSION: u32 = 1;$/const VERSION: u32 = 2;/' "$gone: const VERSION"
+# The rent the measure of the machines' list reads.
+refused rent-renamed "$collection" \
+  '/^    pub rent: Option<crate::rent_kept::Rent>,$/i\    #[serde(rename = "rented")]' \
+  "$attributes"
+rent_field='    pub rent: Option<crate::rent_kept::Rent>,'
+refused rent-field-renamed "$collection" \
+  "s/^$rent_field\$/    pub rented: Option<crate::rent_kept::Rent>,/" \
+  "Collection $gone: $rent_field"
+refused rent-struct-renamed "$rent" \
+  '/^pub struct Rent {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+refused seen-renamed "$rent" 's/^    pub seen: String,$/    pub listed: String,/' \
+  "Rent $gone:     pub seen: String,"
+refused unread-renamed "$rent" \
+  '/^    pub unread: bool,$/i\    #[serde(rename = "unsummed")]' "$attributes"
+refused rent-serialized-by-hand "$rent" '1i impl serde::Serialize for Rent {}' "$hand"
+refused measure-reads-another-key "$listed" 's/rent\.get("seen")/rent.get("listed")/' \
+  "$gone:     let seen = rent.get"
+refused seen-renamed-by-serde "$rent" \
+  '/^    pub seen: String,$/i\    #[serde(rename = "listed")]' "$attributes"
+refused collection-struct-renamed "$collection" \
+  '/^pub struct Collection {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+refused collection-serialized-by-hand "$collection" \
+  '1i impl serde::Serialize for Collection {}' "$hand"
+refused measure-reads-another-rent "$listed" 's/read\.get("rent")/read.get("rented")/' \
+  "$gone:     let rent = read.get"
+refused measure-reads-another-mark "$listed" 's/rent\.get("unread")/rent.get("unsummed")/' \
+  "$gone:     rent.get"
+# The hours rent that is read always says, a hold's own key, and the
+# finding a hold from before that key writes alone.
+refused hours-renamed "$rent" 's/^    pub hours: Vec<f64>,$/    pub last: Vec<f64>,/' \
+  "Rent $gone:     pub hours: Vec<f64>,"
+refused measure-reads-other-hours "$listed" 's/rent\.get("hours")/rent.get("last")/' \
+  "$gone:     let hours = rent.get"
+refused hold-renamed "$collection" 's/^    pub hold: bool,$/    pub held: bool,/' \
+  "Collection $gone:     pub hold: bool,"
+refused measure-reads-another-hold "$listed" 's/read\.get("hold")/read.get("held")/' \
+  "$gone:     read.get"
+refused findings-renamed "$collection" \
+  '/^    pub findings: Vec<Line>,$/i\    #[serde(rename = "found")]' "$attributes"
+refused finding-key-renamed "$collection" \
+  '/^pub struct Line {$/,/^}/s/^    pub key: String,$/    pub id: String,/' \
+  "Line $gone:     pub key: String,"
+refused measure-reads-another-hold-finding "$listed" \
+  's/^const HELD: &str = "held";$/const HELD: &str = "hold";/' "$gone: const HELD"
+# The measure's own reads of the findings and of a finding's key, and
+# the struct a finding is written from (round 000541, F11, F18). The
+# first changes the hold's read alone, on its own line, and is caught by
+# that line's words: unanchored, it changed the pass's read of the
+# findings too, whose guard said enough to pass it (round 000585, F6).
+refused measure-reads-other-findings "$listed" \
+  '/\.and_then(Value::as_array);$/s/read\.get("findings")/read.get("found")/' \
+  "$gone:     let findings = read.get(\"findings\").and_then"
+refused measure-reads-another-finding-key "$listed" 's/one\.get("key")/one.get("id")/' \
+  "$gone:     let finding = |one"
+# Each derive is found by the struct it stands two lines above, the
+# serde attribute between them, and not by a comment's prose, which may
+# be reworded (round 000572, F10).
+above='/^#\[derive(.*, Serialize)\]$/{N;N;/\npub struct'
+underived='{$/s/, Serialize)\]/)]/}'
+refused line-derive-dropped "$collection" "$above Line $underived" \
+  "Line no longer derives Serialize"
+refused collection-derive-dropped "$collection" "$above Collection $underived" \
+  "Collection no longer derives Serialize"
+refused rent-derive-dropped "$rent" "$above Rent $underived" \
+  "Rent no longer derives Serialize"
+refused line-struct-renamed "$collection" \
+  '/^pub struct Line {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
+# What says a pass rents nothing: each of the measure's three reads,
+# changed on its own line alone.
+refused pass-told-by-another-hold "$listed" \
+  's/^    let hold = read\.get("hold");$/    let hold = read.get("held");/' \
+  "$gone:     let hold = read.get"
+refused pass-told-by-other-findings "$listed" \
+  's/^    let findings = read\.get("findings");$/    let findings = read.get("found");/' \
+  "$gone:     let findings = read.get(\"findings\");"
+refused pass-told-by-another-rent "$listed" \
+  's/read\.get("rent")\.is_none()/read.get("rented").is_none()/' \
+  "$gone:     findings.is_some_and(Value::is_array) && read.get"

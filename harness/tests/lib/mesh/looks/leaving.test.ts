@@ -233,6 +233,32 @@ describe("an opened look with choices", () => {
 		expect(stampOpenedLooks(dir, t0), "stamped once").toBe(0);
 	});
 
+	// cadence reads a look that stands opened by the earlier of the time
+	// the launcher opened it and this stamp (modules/cadence's
+	// to_see/known.rs), so a stamp that dropped the launcher's time would
+	// date every such look a minute late, or by the next session's start.
+	it("keeps the time the launcher opened it beside the stamp", () => {
+		const look = pointAt(dir, picking, who, t0);
+		const file = join(dir, `${look.id}.json`);
+		const laid: Record<string, unknown> = JSON.parse(
+			readFileSync(file, "utf8"),
+		);
+		// As the to-do daemon's settle-look writes an Open in the launcher.
+		const opened = {
+			...laid,
+			state: "opened",
+			how: "opened",
+			resolvedAt: t0.toISOString(),
+		};
+		writeFileSync(file, JSON.stringify(opened));
+
+		expect(stampOpenedLooks(dir, later)).toBe(1);
+		expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+			...opened,
+			openedAt: later.toISOString(),
+		});
+	});
+
 	it("expires a day after it was opened, for its owner, and not before", () => {
 		const look = pointAt(dir, picking, who, t0);
 		openLook(dir, look.id, later);

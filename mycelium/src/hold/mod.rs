@@ -33,6 +33,8 @@
 //! - [`fence`]: the fence its node says it started a hold in
 //! - [`kept_path`]: which folders of a plain run's path it keeps
 //! - [`kit`]: the realm's kit as a node carries it
+//! - [`listed`]: what `mycelium holds` lists, and says of a folder of
+//!   holds it can't read
 //! - [`modes`]: what the program asked of its terminal, for one joining
 //! - [`title`]: the window title the program set last, for one joining
 //! - [`environment`]: the person's environment now, given to each start
@@ -54,6 +56,8 @@
 //! the title it set last, then the program's output as it came.
 
 pub mod attach;
+#[cfg(test)]
+pub mod counted;
 pub mod end;
 pub mod environment;
 pub mod fence;
@@ -62,6 +66,7 @@ pub mod joins;
 pub mod journal;
 pub mod kept_path;
 pub mod kit;
+pub mod listed;
 pub mod modes;
 pub mod named;
 pub mod outcome;
@@ -433,6 +438,8 @@ fn read_whole(path: &Path) -> Option<(Vec<u8>, fs::Metadata)> {
 /// keeps this folder through a boot.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
+    #[cfg(test)]
+    counted::listed(dir);
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -553,6 +560,7 @@ mod record_tests;
 #[cfg(test)]
 mod tests {
     mod kit_followed;
+    mod start_ends;
 
     use super::*;
     use notify::event::{AccessKind, AccessMode, CreateKind, EventKind, ModifyKind};

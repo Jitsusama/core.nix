@@ -19,10 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPackageConfigSync } from "../../../../lib/internal/config/loader.ts";
 import { deltaTokens } from "../../../../lib/internal/sandbox/delta-token.ts";
 import { toldChangeHost } from "../../../../lib/internal/workplace/change-host.ts";
-import {
-	LINKS_ON_DISK,
-	type LinkReader,
-} from "../../../../lib/internal/workplace/config-links.ts";
+import { LINKS_ON_DISK } from "../../../../lib/internal/workplace/config-links.ts";
 import {
 	ownConfig,
 	ownConfigPath,
@@ -227,34 +224,39 @@ describe("the home folder's own config", () => {
 	});
 
 	// What a command lays while the file is read is judged by the look
-	// after the read: a second walk of the links.
+	// after the read: the plain file is read, and its folder is a link
+	// out, a config standing past it, by the time the read is done.
 	it("tells nothing where a folder on the way became a link out while the file was read", () => {
 		laid(file);
 		const outside = join(root, "writable");
-		mkdirSync(outside);
-		// Each walk asks first where the home leads, and a walk that
-		// finds no link asks nothing more: the second ask opens the look
-		// after the read.
-		let asks = 0;
-		const moved: LinkReader = {
-			...LINKS_ON_DISK,
-			leads: (path) => {
-				asks += 1;
-				if (asks === 2) {
-					rmSync(dirname(file), { recursive: true });
-					symlinkSync(outside, dirname(file));
-				}
-				return LINKS_ON_DISK.leads(path);
-			},
+		laid(join(outside, "config.json"));
+		const swapped = (path: string) => {
+			const loaded = loadPackageConfigSync(path);
+			rmSync(dirname(file), { recursive: true });
+			symlinkSync(outside, dirname(file));
+			return loaded;
 		};
+
 		expect(
-			strayed(ownConfig(home, moved)),
+			strayed(ownConfig(home, LINKS_ON_DISK, swapped)),
 			"a link laid after the first look must leave the config strayed",
 		).toBe(true);
-		expect(
-			asks,
-			"the links must be walked again after the read",
-		).toBeGreaterThan(1);
+	});
+
+	// A link out with no config past it is a machine that names
+	// nothing, as a home whose settings folder is a checkout's link is:
+	// nothing was read, so nothing a command wrote was trusted.
+	it("names nothing, and is no stray, where a folder on the way is a link out to a folder holding no config", () => {
+		const outside = join(root, "writable");
+		mkdirSync(outside);
+		mkdirSync(dirname(dirname(file)), { recursive: true });
+		symlinkSync(outside, dirname(file));
+
+		const own = ownConfig(home);
+
+		expect(strayed(own), "a link past which no config stands").toBe(false);
+		expect(own).toMatchObject({ ok: true });
+		expect(toldChangeHost(home)).toBeUndefined();
 	});
 
 	it("says why in fixed words that end on what mends it", () => {

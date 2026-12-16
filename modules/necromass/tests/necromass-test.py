@@ -63,6 +63,10 @@ TOO_DEEP = "[" * 100_000 + "]" * 100_000
 LAST_MOMENT = "9999-12-31T23:59:59.999999+00:00"
 # A record that says nothing of how its session closed, as one that died leaves.
 KNOWN = {"quest": QUEST}
+# The most a line of the harness's record of readings takes with its break, and how much
+# of a day of it is read from its end.
+READING_AT_MOST = 1024
+READINGS_AT_MOST = 4 * 1024 * 1024
 PARENT = "/home/joel/.pi/agent/sessions/--home-joel-src--/2026-11-29T19-00-00-000Z_parent.jsonl"
 
 
@@ -91,6 +95,19 @@ def typed(at: str, text: str) -> dict[str, object]:
 def brought(at: str, text: str, kind: str = "mesh") -> dict[str, object]:
     """Make a peer's word, as the mesh brings it, or another kind of work brought."""
     return entry("custom_message", at, customType=kind, content=text, display=True)
+
+
+def reading(session: str, at: str, **rest: object) -> dict[str, object]:
+    """Make one saying of a session's reading of its own record, as the harness keeps it."""
+    said = {"kind": "reading", "session": session, "cell": "SJ9KW9", "at": at, "when": "idle"}
+    counts = {"undelivered": 1, "open": 3, "landings": 0, "reached": 0, "merged_only": 0}
+    return said | counts | {"mission": "stated", "unanswered": 0} | rest
+
+
+def as_long_as(line: dict[str, object], length: int) -> bytes:
+    """Write a line of the record that runs to `length` bytes with its break."""
+    bare = len(json.dumps(line | {"pad": ""})) + 1
+    return json.dumps(line | {"pad": "x" * (length - bare)}).encode() + b"\n"
 
 
 def closed_as(reason: object, **rest: object) -> dict[str, object]:
@@ -185,6 +202,21 @@ class Machine:
         path = self.root / "state" / folder / f"{name}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(held))
+
+    def told(
+        self, day: str, *lines: Mapping[str, object] | bytes, realm: str | None = None
+    ) -> None:
+        """Add lines to a day of the harness's record of readings; bytes go in as they are."""
+        state = self.root / "state" / (f"realms/{realm}" if realm else "")
+        (state / "readings").mkdir(parents=True, exist_ok=True)
+        with (state / "readings" / f"{day}.jsonl").open("ab") as record:
+            for line in lines:
+                said = line if isinstance(line, bytes) else json.dumps(line).encode() + b"\n"
+                record.write(said)
+
+    def readings(self) -> dict[str, object]:
+        """Give the last reading each session's one line carries."""
+        return {str(line["session"]): line["last_reading"] for line in self.humus()}
 
     def process(
         self, pid: int, comm: bytes, script: str = "other.ts", line: bytes | None = None
@@ -368,6 +400,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
         "how": "landed",
         "end_reason": "quit",
         "ended_by": None,
+        "last_reading": None,
         "earlier": None,
         "turns": 4,
         "eaten_usd": 6.5,
@@ -1224,6 +1257,8 @@ def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
     held |= {"trees": [tree | {"machine": "a-room", "path": "/trees/a-tree", "repo": "a:repo"}]}
     # It was seen to have ended a day after its log's last entry.
     held |= {"ended": "2026-11-30T20:00:00+00:00"}
+    # And what it was last told of its record, from a day the harness no longer keeps.
+    held |= {"last_reading": {"at": "2026-11-29T19:59:00.000Z", "undelivered": 1, "open": 2}}
     later = of_it | held | {"log_bytes": log.stat().st_size}
     days = (("2026-11-27", soonest), ("2026-11-28", sooner), ("2026-11-30", later))
     for name, line in days:
@@ -1241,6 +1276,92 @@ def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
     # version's words: the first's word for what it couldn't tell is left unsaid.
     assert (newest["v"], newest["how"]) == (3, "landed"), newest
     assert newest["earlier"] == {"ended": "2026-11-28T09:00:00+00:00", "how": None}, newest
+
+
+def a_line_carries_the_last_its_session_was_told_of_its_record(machine: Machine) -> None:
+    for session in ("told", "untold", "a-week-on", "too-late", "in-a-realm"):
+        machine.ended(session, closed_as("quit"))
+    last = reading("told", "2026-11-29T19:30:00.000Z", undelivered=0, open=1)
+    machine.told("2026-11-28", reading("told", "2026-11-28T10:00:00.000Z", open=9))
+    machine.told(
+        "2026-11-29",
+        last,
+        # The harness's copy of a carried session's last, said when the first was.
+        last,
+        # One said before it that the file holds after it: the last is told by its time.
+        reading("told", "2026-11-29T19:10:00.000Z", open=4),
+        reading("untold-of-here", "2026-11-29T19:45:00.000Z", open=7),
+        reading("in-a-realm", "2026-11-29T19:00:00.000Z", open=8),
+    )
+    # A further realm's own record holds what was said after.
+    machine.told("2026-11-29", reading("in-a-realm", "2026-11-29T19:05:00Z", open=5), realm="work")
+    # It is looked for a week before the session's last write, and no further.
+    machine.told("2026-11-22", reading("a-week-on", "2026-11-22T00:00:00.000Z", open=2))
+    machine.told("2026-11-21", reading("too-late", "2026-11-21T23:59:59.000Z", open=2))
+    machine.sweep()
+    assert machine.readings() == {
+        "told": {"at": "2026-11-29T19:30:00.000Z", "undelivered": 0, "open": 1},
+        "untold": None,
+        "a-week-on": {"at": "2026-11-22T00:00:00.000Z", "undelivered": 1, "open": 2},
+        "too-late": None,
+        "in-a-realm": {"at": "2026-11-29T19:05:00Z", "undelivered": 1, "open": 5},
+    }, machine.readings()
+    # A log read where it lies, as a cloud machine's is, is given that machine's record.
+    log = machine.root / "sessions/--home-joel-src--/2026-11-29T19-50-00-000Z_told.jsonl"
+    asked = machine.run("write", str(log), "--json", machine="a-cloud-machine")
+    assert asked.returncode == 0, asked.stderr
+    assert json.loads(asked.stdout)["line"]["last_reading"] == machine.readings()["told"]
+
+
+def a_reading_that_isnt_one_says_nothing(machine: Machine) -> None:
+    machine.ended("plain", closed_as("quit"))
+    later = iter(f"2026-11-29T19:{minute}:00.000Z" for minute in range(31, 60))
+    longest = reading("plain", "2026-11-29T19:30:00.000Z", open=2)
+    machine.told(
+        "2026-11-29",
+        reading("plain", "2026-11-29T19:00:00.000Z", open=6),
+        # As long as the harness writes one, and one byte longer, which it never does.
+        as_long_as(longest, READING_AT_MOST),
+        as_long_as(reading("plain", next(later)), READING_AT_MOST + 1),
+        as_long_as(reading("plain", next(later)), 3 * READING_AT_MOST),
+        json.dumps([reading("plain", next(later))]).encode() + b"\n",
+        reading("plain", next(later), kind="landing"),
+        reading("plain", next(later), open=-1),
+        reading("plain", next(later), open=True),
+        reading("plain", next(later), undelivered=0.5),
+        reading("plain", "soon"),
+        reading("plain", LAST_MOMENT),
+        {name: said for name, said in reading("plain", next(later)).items() if name != "open"},
+        TOO_DEEP.encode() + b"\n",
+        b'{"kind":"reading","session":"plain","at":"2026-11-29T19:5\n',
+        b"\xff\xfe\n",
+        # The last a crash cut short of its break, whole as it otherwise is.
+        json.dumps(reading("plain", next(later))).encode(),
+    )
+    machine.sweep()
+    kept = {"at": "2026-11-29T19:30:00.000Z", "undelivered": 1, "open": 2}
+    assert machine.readings() == {"plain": kept}, machine.readings()
+
+
+def a_day_too_long_to_read_whole_gives_no_older_reading(machine: Machine) -> None:
+    for session in ("early", "late"):
+        machine.ended(session, closed_as("quit"))
+    machine.told("2026-11-28", reading("early", "2026-11-28T10:00:00.000Z", open=9))
+    other = as_long_as(reading("another", "2026-11-29T19:20:00.000Z"), READING_AT_MOST)
+    machine.told(
+        "2026-11-29",
+        reading("early", "2026-11-29T19:10:00.000Z", open=4),
+        reading("late", "2026-11-29T19:10:00.000Z", open=4),
+        *([other] * (READINGS_AT_MOST // READING_AT_MOST)),
+        reading("late", "2026-11-29T19:40:00.000Z", open=1),
+    )
+    machine.sweep()
+    # What the day's unread start said of one may be later than a day before says, so it
+    # is told nothing rather than the older; one the day's end names is told that.
+    assert machine.readings() == {
+        "early": None,
+        "late": {"at": "2026-11-29T19:40:00.000Z", "undelivered": 1, "open": 1},
+    }, machine.readings()
 
 
 def an_older_lines_path_is_kept_only_from_this_version(machine: Machine) -> None:
@@ -1328,6 +1449,8 @@ def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
     assert line == answered["line"], (line, answered)
     told = (line["machine"], line["cell"], line["hypha"], line["how"], line["ended_by"])
     assert told == (elsewhere, "FAR", None, "lost", None), line
+    # The state it is given holds no reading of the session, and its line says none.
+    assert (unkept["last_reading"], line["last_reading"]) == (None, None), line
     assert (line["ended"], line["end_reason"]) == ("2026-11-29T20:00:00+00:00", "no close"), line
     # Told the cell, its hypha, who ended it and when, the line says each.
     known = ("--cell=B8F3A2E4", f"--hypha={QUEST}", "--ended-by=its owner")
@@ -1560,6 +1683,9 @@ def main() -> None:
         a_line_an_older_version_wrote_is_written_anew,
         a_line_written_anew_keeps_what_the_older_held,
         an_older_lines_path_is_kept_only_from_this_version,
+        a_line_carries_the_last_its_session_was_told_of_its_record,
+        a_reading_that_isnt_one_says_nothing,
+        a_day_too_long_to_read_whole_gives_no_older_reading,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
         a_log_from_elsewhere_is_carried_on_by_one_beside_it,

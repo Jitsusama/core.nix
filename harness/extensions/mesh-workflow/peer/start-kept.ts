@@ -11,7 +11,6 @@ import {
 	personLastWroteAt,
 } from "../../../lib/internal/session/driven.ts";
 import { showWants } from "../../../lib/internal/session/wants.ts";
-import { waitsOf } from "../../../lib/jobs/waits.ts";
 import { MESH_SESSION_ENV } from "../../../lib/mesh/hand.ts";
 import { ownLeases } from "../../../lib/mesh/lease.ts";
 import {
@@ -25,6 +24,7 @@ import { createActs } from "../acts.ts";
 import { type Entry, saidIn } from "../glances.ts";
 import { markOwnerRunning, sayToDos, settleFromVerdicts } from "../wait.ts";
 import { keepOwnChanges } from "./bus.ts";
+import { waitsInPresence } from "./carry-tells.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import type { HeavyWork } from "./heavy.ts";
@@ -66,10 +66,7 @@ export function pickUpKept(
 		peer.setUsage(usageFromLog(branch, new Date()));
 	}
 	// The jobs its host noted before this peer was made, as at a reload.
-	if (m.pi.events) {
-		const waits = waitsOf(m.pi.events, peer.session);
-		if (waits) peer.setWaits(waits);
-	}
+	waitsInPresence(m, peer);
 	m.hideWants?.();
 	m.hideWants = showWants();
 	for (const landing of m.unlanded.splice(0)) peer.landed(landing);

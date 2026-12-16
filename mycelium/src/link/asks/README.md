@@ -12,6 +12,15 @@ folder for each thing asked.
   piece at a time until it ends, and answered at this end where it
   can't cross or the other end is too old for it; and what the other
   end answers a start or says of a run is handed to its asker.
+- `biddings.rs`: a bidding the other end's node keeps, told for
+  this machine's node to keep beside its own. Whose is taken, how
+  long one may be, how many wait on the node, what is said of one
+  let go, the giving of each to the node at its socket, for a link
+  the node keeps and for one the machine that made this one
+  dialled, and the count of those the
+  node keeps none of. What an end tells the other of the biddings
+  its own node keeps is in `biddings/told.rs`, and the tests of both
+  are in `biddings/`.
 - `builds.rs`: a build one machine asks another to take, and an
   update asked of it. How a take is framed and when it is answered
   here instead, why an end is passed no build, how an end weighed as
@@ -87,6 +96,10 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `unlike.rs`: the asks an end answers no because the other end is
+  a worker's, counted on this machine as refusals a machine made for
+  the person wouldn't meet. Which ask is which kind, and the counting
+  of one as it is refused; the count itself is the crate's `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
   line's place alone reached, where there are any, which each

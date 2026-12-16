@@ -68,10 +68,10 @@ fn kept(case: &str, file: &'static str) -> (PathBuf, impl Fn(&str) -> String) {
 /// crate's, the line it was cut from stood on again after.
 fn head_cut(repo: &Path) -> String {
     use crate::tests::{commit, git_in};
-    git_in(repo, &["checkout", "-q", "-b", "head"]);
+    git_in(repo, &["checkout", "-q", "-b", "topic"]);
     fs::write(repo.join("w"), "").unwrap();
     git_in(repo, &["add", "w"]);
-    let head = commit(repo, "head");
+    let head = commit(repo, "topic");
     git_in(repo, &["checkout", "-q", "-"]);
     head
 }

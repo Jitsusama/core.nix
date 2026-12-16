@@ -1,0 +1,70 @@
+# The rules and domains biome.jsonc turns off, or lowers beneath the
+# level its preset gives them, each as where it holds (all, or an
+# override's includes as JSON writes them), its group and name, and
+# its level, as they stood on 15 December. lint-rules-stay-on.test.ts
+# holds the config to these lines, and the list only shrinks. The
+# config says why beside each.
+["**/*.page.js"] suspicious/noUnusedExpressions off
+all complexity/noExcessiveCognitiveComplexity off
+all complexity/noExcessiveLinesPerFunction off
+all complexity/noImplicitCoercions off
+all complexity/noUselessUndefined off
+all complexity/noVoid off
+all complexity/useArrayFind off
+all complexity/useMaxParams off
+all complexity/useSimplifiedLogicExpression off
+all correctness/noNodejsModules off
+all correctness/noProcessGlobal off
+all correctness/noUndeclaredDependencies off
+all correctness/noUnresolvedImports off
+all domains/next none
+all domains/qwik none
+all domains/react none
+all domains/solid none
+all domains/vue none
+all performance/noAwaitInLoops off
+all performance/noBarrelFile off
+all performance/noDelete off
+all performance/noNamespaceImport off
+all performance/noReExportAll off
+all performance/useTopLevelRegex off
+all security/noSecrets off
+all style/noContinue off
+all style/noDefaultExport off
+all style/noExcessiveClassesPerFile off
+all style/noExcessiveLinesPerFile off
+all style/noExportedImports off
+all style/noIncrementDecrement off
+all style/noMagicNumbers off
+all style/noNegationElse off
+all style/noNestedTernary off
+all style/noParameterAssign off
+all style/noProcessEnv off
+all style/noTernary off
+all style/useAtIndex off
+all style/useBlockStatements off
+all style/useConsistentEnumValueType off
+all style/useConsistentMethodSignatures off
+all style/useConsistentTypeDefinitions off
+all style/useDefaultParameterLast off
+all style/useDefaultSwitchClause off
+all style/useDestructuring off
+all style/useErrorCause off
+all style/useExplicitLengthCheck off
+all style/useExportsLast off
+all style/useForOf off
+all style/useNamingConvention off
+all style/useNumericSeparators off
+all suspicious/noBitwiseOperators off
+all suspicious/noEmptyBlockStatements off
+all suspicious/noEqualsToNull off
+all suspicious/noMisplacedAssertion off
+all suspicious/noShadow off
+all suspicious/noUnnecessaryConditions off
+all suspicious/useArraySortCompare off
+all suspicious/useAwait off
+["scripts/**"] suspicious/noConsole off
+["tests/core/browser/pages/**"] a11y/noNoninteractiveElementInteractions off
+["tests/core/browser/pages/**"] a11y/noStaticElementInteractions off
+["tests/core/browser/pages/**"] suspicious/noAlert off
+["tests/core/browser/pages/**"] suspicious/noDocumentCookie off

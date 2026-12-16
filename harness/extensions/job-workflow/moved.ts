@@ -177,6 +177,62 @@ export function keepUnsaid(
 	return true;
 }
 
+/**
+ * The running jobs of `jobs` whose work any machine takes up, each as
+ * a move's record names it and none of them handed on: the close of
+ * the carry that asks stops them here.
+ */
+function takenUpAnywhere(jobs: Pick<Jobs, "list">): CarriedJob[] {
+	const left: CarriedJob[] = [];
+	for (const { id, state, spec } of jobs.list()) {
+		if (state !== "running") continue;
+		const work = spec.carry?.anywhere?.();
+		if (work === undefined) continue;
+		const call = spec.toolCallId;
+		const named = { id, kind: spec.kind, label: spec.label };
+		left.push({ ...named, ...(call ? { toolCallId: call } : {}), work });
+	}
+	return left;
+}
+
+/**
+ * Write, before a carry to another machine copies the log, the end of
+ * each job its close stops and the results not yet said, as a carry's
+ * record: the session's start where it lands says each
+ * (lib/jobs/leaving.ts). A job of `jobs` whose work any machine takes
+ * up is left in it as that work, and the start there runs it again
+ * under its id. Returns how to take the record back, as one taken up,
+ * for a carry that didn't go: the session still runs here, its jobs
+ * with it, and a later start on this log would say ends that never
+ * were and run again what never stopped. Nothing where there is
+ * nothing to write, or the log can't be written, which leaves both as
+ * they were.
+ */
+export function leaveBehind(
+	jobs: Pick<Jobs, "list">,
+	outbox: Pick<Outbox, "waiting">,
+	ends: readonly JobResult[],
+	append: (type: string, data: { readonly at: number }) => void,
+	now: number,
+): (() => void) | undefined {
+	const results = [...outbox.waiting(), ...ends];
+	const left: Carried = { at: now, jobs: takenUpAnywhere(jobs), results };
+	if (left.jobs.length === 0 && results.length === 0) return undefined;
+	try {
+		append(CARRIED_ENTRY, left);
+	} catch {
+		// A log that can't be written keeps nothing for where it lands.
+		return undefined;
+	}
+	return () => {
+		try {
+			append(TAKEN_ENTRY, { at: now });
+		} catch {
+			// The carry's refusal still goes; a start here says them once.
+		}
+	};
+}
+
 /** Say on `bus` the jobs `session` carried away, once their record is written. */
 export function sayCarried(
 	bus: { emit(channel: string, data: unknown): void },

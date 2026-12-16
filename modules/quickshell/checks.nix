@@ -28,6 +28,7 @@ let
     ./checks/files.nix
     ./checks/heat.nix
     ./checks/home.nix
+    ./checks/home-devices.nix
     ./checks/keep-awake.nix
     ./checks/location.nix
     ./checks/looks.nix
