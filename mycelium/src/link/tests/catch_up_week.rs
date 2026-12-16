@@ -346,7 +346,9 @@ async fn a_first_catch_up_to_a_new_worker_takes_what_a_session_come_there_is_owe
 // two hours. What a session come there is owed is owed all the
 // same, so the first link names it in the record it leaves and the
 // next judges each as a word it is handed. Tern says its hello and
-// leaves. Over the link after, the answer of ninety minutes and
+// leaves, which fails skiff's link as it opens or ends it at its
+// first reading, as the two fall: the record names the two lines
+// either way. Over the link after, the answer of ninety minutes and
 // the line said to the session half an hour before go once tern's
 // lane says the name, and none before it; the line of half an hour
 // before that names a group goes at no time.
@@ -369,18 +371,25 @@ async fn a_new_workers_first_link_ended_before_its_catch_up_leaves_the_next_what
     let ended = tokio::time::timeout(PATIENCE, first).await;
     assert!(
         matches!(ended, Ok(Ok(_))),
-        "the first link ends as tern leaves it: {ended:?}"
+        "the first link ends once tern leaves it, failed or not: {ended:?}"
     );
     assert!(
         skiff.linked_until("tern").is_some(),
         "the first link, ended before a catch-up of its own, left tern linked"
+    );
+    let all = [&answer, &theirs, &talk];
+    let handed = skiff.held_back("tern", 0);
+    assert_eq!(
+        all.map(|id| handed.contains(id)),
+        [true, true, false],
+        "the first link's record names the answer and the line for the session, and not \
+         the line that names a group: {handed:?} of {ended:?}"
     );
 
     let (mut far_writing, mut lines, mut early) = skiff_linked_to_a_new_worker(&skiff).await;
     let marker = ago(0, 3);
     said(&skiff, &marker, "#nobody");
     early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
-    let all = [&answer, &theirs, &talk];
     assert_eq!(
         all.map(|id| among(&early, id)),
         [false; 3],
