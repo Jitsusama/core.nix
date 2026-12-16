@@ -1008,6 +1008,11 @@ naming anything else, a document with no quest, or a quest beside
 `after` is refused, as is one asked after a presence. Nothing asked
 so starts, ends or steers anything.
 
+`{"Chemosense": {"words", "most"}}`, a connection's first and only
+ask, asks which of those quests say a need's words, and is answered
+as the node's own socket answers it, to a hold that reads the quests
+and to no other ([Chemosense](chemosense.md#chemosense)).
+
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
 in and to the fence this node said it started that hold in, judged as
