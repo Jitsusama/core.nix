@@ -10994,7 +10994,17 @@ changes nothing that runs. An act is never placed: it runs on the
 machine named or nowhere, counts for no cores, and no machine is
 made for it. One handed on to another machine counts as a run handed
 on to it does, from before that machine answers until the act says
-how it ended, so that machine isn't let go under it.
+how it ended, so that machine isn't let go under it. One the node
+itself asks for a session of a worker machine, through its worker
+socket ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), says
+the address of that session, which the node proved there. One that
+came over a link runs on this machine, where its link's end pinned
+it, whatever machine it names, but for one a worker this node
+dialled asks of one other machine: that is handed on to the machine
+named over this node's link, counted among the runs this node takes
+for that worker, and kept here `from` the worker, `on` the machine
+named ([A Link](a-link.md#a-link), a worker's run).
 
 The machine named runs the words it declares, as its node's own
 account, through no launcher, no fence and no shell, in `/`, with
