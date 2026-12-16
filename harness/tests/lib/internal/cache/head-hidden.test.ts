@@ -21,7 +21,10 @@ function logged(entries: readonly unknown[]) {
 /** Start a session on `pi` whose log holds `entries`. */
 async function start(pi: FakePi, entries: readonly unknown[]): Promise<void> {
 	for (const handler of pi.recorded.handlers.get("session_start") ?? [])
-		await handler({ type: "session_start", reason: "startup" }, logged(entries));
+		await handler(
+			{ type: "session_start", reason: "startup" },
+			logged(entries),
+		);
 }
 
 /** The entry a session that hid `names` for `owner` wrote to its log. */

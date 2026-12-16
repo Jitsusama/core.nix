@@ -1,8 +1,9 @@
 # Cache
 
-The model's prompt cache: what its prices make a compaction cost, and
+The model's prompt cache: what its prices make a compaction cost,
 keeping an idle session's hour-long entry warm, for
-`compaction-workflow` and the pi host's parked sessions.
+`compaction-workflow` and the pi host's parked sessions, and keeping
+the head of a running session's request as it was sent.
 
 ## Files
 
@@ -14,6 +15,9 @@ keeping an idle session's hour-long entry warm, for
 - **`calls.ts`**: whether a call is on, asked through `calls/`, for
   work that would cut into one, such as a warm's upload, counting one
   it can't tell as none.
+- **`head-hidden.ts`**: the declarations a session's requests leave
+  out, kept in its log as its head first left them out, so a restart
+  onto code that hides other names moves no tool the provider cached.
 - **`retention.ts`**: the hour's retention a session asks for where
   its environment names none, which `compaction-workflow` sets as it
   loads.
