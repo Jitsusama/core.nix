@@ -17,30 +17,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
-import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { tellHeldThrough } from "../../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
-import {
-	keepProposed,
-	ownChangesBeside,
-} from "../../../../lib/mesh/looks/own-changes.ts";
-import {
-	keepStands,
-	ownChanges,
-} from "../../../../lib/mesh/looks/own-landed.ts";
+import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepOfCommit,
 	trunkHeldDir,
 } from "../../../../lib/mesh/looks/trunk-held.ts";
 import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
-import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
+import { keepStanding } from "../../../support/kept-changes.ts";
+import { aHomeEachCase } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
-
-type Asked = Parameters<typeof handle>[3];
+import { theirSession } from "../support/their-session.ts";
 
 const NOON = Date.parse("2026-12-08T12:00:00Z");
 const MINUTE = 60_000;
@@ -99,28 +87,10 @@ async function kestrelHolds(made: number): Promise<void> {
  * main at `mergedAt`.
  */
 const quest = async (mergedAt: number, shown = true) => {
-	const sessionManager = SessionManager.inMemory(root);
-	sessionManager.appendMessage({
-		role: "user",
-		content: "make it so",
-		timestamp: Date.now(),
-	});
-	const ctx = {
-		cwd: root,
-		hasUI: false,
-		sessionManager,
-	} as unknown as Parameters<typeof handle>[2];
-	const state = createQuestState({ questsRoot: join(root, "quests") });
-	const { row } = rowsHeard(shown);
-	tellHeldThrough(ctx, () => {});
-	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
+	const { state, act, row } = theirSession(root, ["make it so"], shown);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
-	const looks = ownChangesBeside(stateDir("looks"));
-	keepProposed(looks, id, [PULL]);
-	const change = ownChanges(looks, id).find((one) => one.url === PULL);
-	if (change === undefined) throw new Error("the change is not kept");
-	keepStands(change, {
+	keepStanding(ownChangesBeside(stateDir("looks")), id, PULL, {
 		state: "merged",
 		mergedAt,
 		onTrunk: true,
@@ -138,7 +108,7 @@ describe("concluding a quest of theirs that merged a change", () => {
 
 		const held = await concludes();
 
-		expect(held.ok).toBe(false);
+		expect(held).toMatchObject({ ok: false });
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
 			said: "Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",

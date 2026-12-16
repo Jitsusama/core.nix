@@ -25,11 +25,8 @@ import {
 	openTurnStore,
 } from "../../../lib/core/observability/ledger/index.ts";
 import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
-import {
-	keepStands,
-	ownChanges,
-	type Stands,
-} from "../../../lib/mesh/looks/own-landed.ts";
+import { ownChanges, type Stands } from "../../../lib/mesh/looks/own-landed.ts";
+import { keepStanding } from "../../support/kept-changes.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
 const HOUR = 3_600_000;
@@ -56,11 +53,10 @@ function standing(
 	url: string,
 	stands: Omit<Stands, "readAt">,
 ): void {
-	const changes = join(dir, "own-changes");
-	keepProposed(changes, quest, [url]);
-	const change = ownChanges(changes, quest).find((one) => one.url === url);
-	if (change === undefined) throw new Error(`${url} is not kept`);
-	keepStands(change, { ...stands, readAt: NOW - HOUR });
+	keepStanding(join(dir, "own-changes"), quest, url, {
+		...stands,
+		readAt: NOW - HOUR,
+	});
 }
 
 /** A change merged onto trunk at `at`. */

@@ -106,7 +106,9 @@ pub fn listed(
 }
 
 /// `sweep`'s list, listed again while it may yet say an app, until `by`,
-/// `again` called before each list again.
+/// `again` called before each list again. A list due once `by` has passed,
+/// as one after the last wait is, isn't made: it could ask nothing, and
+/// would put "no time" in place of what the TV last said.
 fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut()) -> Sweep {
     loop {
         let heard = sweep();
@@ -114,23 +116,27 @@ fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut
             return heard;
         }
         again();
+        if Instant::now() >= by {
+            return heard;
+        }
     }
 }
 
 /// Whether a list in which the TV said nothing of any app may say one if
-/// asked again: an id went unasked, or failed for a reason the TV doesn't
-/// give at each ask, as a timeout, a connection not made, a 5xx, a 408, a
-/// 425 or a 429, which a TV just woken may give while it's busy
-/// (`open::said_for_good`). Every id's reason counts, not the first's
-/// alone. A list that heard an app, or that the TV hasn't one, is its
-/// answer, as is one refused or answered otherwise at every id.
+/// asked again: an id failed for a reason the TV doesn't give at each ask,
+/// as a timeout, a connection not made, a 5xx, a 408, a 425 or a 429,
+/// which a TV just woken may give while it's busy (`open::said_for_good`),
+/// or ids went unasked with none failing, as a list out of time leaves
+/// them. Every id's reason counts, not the first's alone. A list that
+/// heard an app, or that the TV hasn't one, is its answer, as is one
+/// refused or answered otherwise at every id it asked: `found` stops
+/// asking once each share has failed so, and those it left unasked would
+/// be answered the same.
 fn may_pass(sweep: &Sweep) -> bool {
+    let later = |(_, why): &(String, String)| !open::said_for_good(why);
     sweep.silence(LISTED).is_some()
-        && (!sweep.unasked.is_empty()
-            || sweep
-                .unsure
-                .iter()
-                .any(|(_, why)| !open::said_for_good(why)))
+        && (sweep.unsure.iter().any(later)
+            || (sweep.unsure.is_empty() && !sweep.unasked.is_empty()))
 }
 
 #[cfg(test)]

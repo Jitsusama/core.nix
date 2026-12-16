@@ -124,14 +124,26 @@ QtObject {
 
     // What a session's ask says beyond its row, the want the agents daemon
     // serves for it: its first, or the one beside it that For You names.
+    // With it goes the title of the session that asks. One the daemon
+    // keeps while its session is unheard has no session to read, so its
+    // record says all three, as its row in For You is made of it alone
+    // (Now.qml's unheardRow): read as a session's, its letter threw as
+    // the launcher showed it (a gate on main, 2026-12-16).
     function wantOf(thing) {
+        const kept = thing.item.unheard ?? null;
+        if (kept !== null) {
+            const title = String(kept.title || kept.address);
+            return { title, line: String(kept.said || kept.asked || title), want: kept };
+        }
         const session = thing.item.cell();
         const beside = now.besideAsks.find(each => each.session.address === session.address
             && ForYouAsks.wantNamed(session.address, each.one.wants, each.one.since) === thing.is);
         if (beside)
-            return { line: String(beside.one.said || session.title), want: beside.one };
+            return { title: session.title, line: String(beside.one.said || session.title),
+                want: beside.one };
         const agents = now.source("agents");
-        return { line: String(agents?.askedOf?.(session.address) || session.title),
+        return { title: session.title,
+            line: String(agents?.askedOf?.(session.address) || session.title),
             want: agents?.wantOf(session.address) ?? null };
     }
 
@@ -147,11 +159,10 @@ QtObject {
     // in it, and nothing where it has neither.
     function saysOf(thing) {
         if (thing.from === "session") {
-            const session = thing.item.cell();
             const asked = wantOf(thing);
             const parts = asked.want?.parts ?? {};
-            return { triggered: session.title, is: asked.line,
-                holds: String(parts.holdsUp || session.title),
+            return { triggered: asked.title, is: asked.line,
+                holds: String(parts.holdsUp || asked.title),
                 led: String(parts.ledTo
                     || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want))),
                 since: thing.since };

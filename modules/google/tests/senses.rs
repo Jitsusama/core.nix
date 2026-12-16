@@ -107,9 +107,20 @@ fn answer(records: &[Value], read: Option<i64>) -> Value {
 /// google-senses run with `args`, `wanted` on its input and what
 /// `surroundings` sets.
 fn run(args: &[&str], wanted: &[&str], surroundings: &[(&str, &Path)]) -> Output {
+    started(args, wanted, surroundings, &std::env::temp_dir())
+}
+
+/// The same, started in the folder `within`.
+fn started(
+    args: &[&str],
+    wanted: &[&str],
+    surroundings: &[(&str, &Path)],
+    within: &Path,
+) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_google-senses"));
     command
         .args(args)
+        .current_dir(within)
         .env_remove("MYCELIUM_ACCOUNT")
         .env_remove("STATE_DIRECTORY")
         .env_remove("XDG_RUNTIME_DIR")
@@ -139,6 +150,37 @@ fn read(folder: &Folder, wanted: &[&str]) -> Output {
             ("MYCELIUM_ACCOUNT", Path::new(DECLARED)),
             ("STATE_DIRECTORY", &folder.state()),
         ],
+    )
+}
+
+/// A piece of mail's record of `kind`, as the daemon tells one, planted
+/// with words no reading may hold.
+fn letter(kind: &str, id: &str, thread: &str, at: i64, done: bool) -> Value {
+    let mut told = json!({
+        "id": id, "from": "planted sender", "address": "sender@planted.example",
+        "to": "planted reader", "cc": "", "others": ["other@planted.example"],
+        "subject": "planted subject", "at": at,
+        "page": format!("https://mail.google.com/mail/u/0/#inbox/{thread}"),
+        "body": "planted words", "attachments": [{"name": "planted.pdf"}],
+    });
+    if done {
+        told["done"] = json!({"how": "read", "at": at});
+    }
+    if kind == "lately" {
+        told["sent"] = json!(true);
+        told["went"] = json!(["planted reader"]);
+    }
+    json!({"key": format!("{kind}:{id}"), "kind": kind, kind: told})
+}
+
+/// google-senses reading `wanted` of the mail `work` from the daemon in
+/// `folder`, as its unit runs it: with the account and no folder.
+fn read_mail(folder: &Folder, wanted: &[&str]) -> Output {
+    let socket = folder.socket();
+    run(
+        &["read-mail", "work", socket.to_str().expect("a plain path")],
+        wanted,
+        &[("MYCELIUM_ACCOUNT", Path::new(DECLARED))],
     )
 }
 
@@ -226,6 +268,138 @@ fn each_wanted_unit_is_said_from_the_daemons_meetings_and_no_word_of_one() {
         .map(|entry| entry.expect("an entry").file_name())
         .collect();
     assert_eq!(kept, ["calendar.json"], "the marks alone are kept, whole");
+}
+
+#[test]
+fn each_wanted_unit_of_the_mail_is_said_and_no_word_of_a_piece() {
+    let folder = Folder::new();
+    // Noon on Wed 16 Dec 2026, in milliseconds.
+    let noon = 1_797_422_400_000;
+    let records = vec![
+        letter("mail", "m1", "19b2c3d4e5f60718", noon, false),
+        letter("mail", "m2", "29b2c3d4e5f60718", noon + 60_000, true),
+        letter("lately", "m3", "19b2c3d4e5f60718", noon - 60_000, false),
+        account("ready", Some("Someone@Work.Example")),
+    ];
+    let asked = daemon(&folder.socket(), answer(&records, Some(noon)));
+    let wanted = [
+        "mail/work",
+        "mail/work/threads/19B2C3D4E5F60718",
+        "mail/work/threads/29B2C3D4E5F60718",
+        "mail/work/threads/NEVER",
+        "mail/home/inbox",
+        "calendar/work/events",
+    ];
+    let output = read_mail(&folder, &wanted);
+    assert!(
+        output.status.success(),
+        "it ended {:?}: {}",
+        output.status,
+        erred(&output)
+    );
+    let ask = asked
+        .recv_timeout(Duration::from_secs(10))
+        .expect("it asked");
+    assert_eq!(ask["ask"], "list");
+    assert_eq!(ask["kind"], json!(["mail", "lately", "account"]));
+
+    assert_eq!(
+        lines(&output),
+        [
+            json!({"unit": "mail/work/inbox", "fields": {
+                "waiting": 1, "latest": "2026-12-16T12:00:00Z", "thread": "19B2C3D4E5F60718",
+            }}),
+            json!({"unit": wanted[1], "fields": {
+                "messages": 2, "latest": "2026-12-16T12:00:00Z", "from": "other",
+                "state": "waiting",
+            }}),
+            json!({"unit": wanted[2], "fields": {
+                "messages": 1, "latest": "2026-12-16T12:01:00Z", "from": "other",
+                "state": "quiet",
+            }}),
+            json!({"unit": wanted[3], "fields": {"state": "none"}}),
+        ]
+    );
+    for written in [wrote(&output), erred(&output)] {
+        let lower = written.to_lowercase();
+        assert!(
+            !lower.contains("planted") && !lower.contains("someone@"),
+            "a word of a piece or the account was written: {written}"
+        );
+    }
+    assert!(
+        !folder.state().join("calendar.json").exists(),
+        "the mail kept marks"
+    );
+}
+
+#[test]
+fn nothing_is_said_of_the_mail_of_an_account_the_machine_didnt_declare() {
+    let noon = 1_797_422_400_000;
+    let piece = letter("mail", "m1", "19b2c3d4e5f60718", noon, false);
+    let cases = [
+        (account("ready", Some("someone@home.example")), Some(noon)),
+        (account("ready", None), Some(noon)),
+        (account("signedOut", Some(DECLARED)), Some(noon)),
+        (account("none", None), Some(noon)),
+        (account("ready", Some(DECLARED)), None),
+    ];
+    for (account, read) in cases {
+        let folder = Folder::new();
+        let records = vec![piece.clone(), account.clone()];
+        let _asked = daemon(&folder.socket(), answer(&records, read));
+        let output = read_mail(&folder, &["mail/work/inbox"]);
+        assert_eq!(
+            output.status.code(),
+            Some(75),
+            "{account}: {}",
+            erred(&output)
+        );
+        assert_eq!(wrote(&output), "", "{account}");
+        let told = erred(&output).to_lowercase();
+        assert!(
+            !told.contains("planted") && !told.contains("someone@"),
+            "{told}"
+        );
+    }
+    let folder = Folder::new();
+    let socket = folder.socket();
+    let undeclared = run(
+        &["read-mail", "work", socket.to_str().expect("a plain path")],
+        &[],
+        &[],
+    );
+    assert_eq!(undeclared.status.code(), Some(78), "{}", erred(&undeclared));
+}
+
+#[test]
+fn a_socket_is_never_looked_for_in_the_folder_it_was_started_in() {
+    let folder = Folder::new();
+    let records = vec![account("ready", Some(DECLARED))];
+    let asked = daemon(&folder.socket(), answer(&records, Some(now())));
+    let state = folder.state();
+    let declared = ("MYCELIUM_ACCOUNT", Path::new(DECLARED));
+    let kept = ("STATE_DIRECTORY", state.as_path());
+    for verb in ["read", "read-mail"] {
+        for runtime in [None, Some(""), Some(".")] {
+            let mut surroundings = vec![declared, kept];
+            surroundings.extend(runtime.map(|runtime| ("XDG_RUNTIME_DIR", Path::new(runtime))));
+            let output = started(
+                &[verb, "work", "google.sock"],
+                &["calendar/work/events", "mail/work/inbox"],
+                &surroundings,
+                &folder.0,
+            );
+            assert_eq!(
+                output.status.code(),
+                Some(69),
+                "{verb} {runtime:?}: {}",
+                erred(&output)
+            );
+            assert_eq!(wrote(&output), "");
+        }
+    }
+    assert!(asked.try_recv().is_err(), "the socket beside it was asked");
 }
 
 #[test]
@@ -402,6 +576,8 @@ fn it_reads_only_as_its_unit_runs_it() {
         &["read", "work"][..],
         &["read", "work", socket, "more"],
         &["write", "work", socket],
+        &["read-mail", "work"],
+        &["read-mail", "work", socket, "more"],
     ] {
         let output = run(args, &[], &[declared, kept]);
         assert_eq!(

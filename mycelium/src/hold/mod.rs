@@ -56,6 +56,8 @@
 //! the title it set last, then the program's output as it came.
 
 pub mod attach;
+#[cfg(test)]
+pub mod counted;
 pub mod end;
 pub mod environment;
 pub mod fence;
@@ -436,6 +438,8 @@ fn read_whole(path: &Path) -> Option<(Vec<u8>, fs::Metadata)> {
 /// keeps this folder through a boot.
 #[must_use]
 pub fn held(dir: &Path) -> Vec<Held> {
+    #[cfg(test)]
+    counted::listed(dir);
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };

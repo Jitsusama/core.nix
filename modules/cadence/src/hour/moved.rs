@@ -7,7 +7,7 @@ use std::io;
 use std::path::Path;
 use std::process::Output;
 
-use crate::{clone, unasked};
+use crate::clone;
 
 /// Whether the change `merge` merged, its second parent, changed after a
 /// round read `witness`, asked of a `clone` cadence keeps its own
@@ -123,14 +123,12 @@ pub(super) const MAIN: &str = "+refs/heads/main:refs/remotes/cadence/main";
 /// looks for none in it or above it, with no account or system config, so
 /// no setting of Joel's, a rename limit or a diff driver, turns what it
 /// judges, and a link that stalls gives up in half a minute rather than
-/// holding the card. It never asks for a password, as [`unasked::git`]
-/// runs it: the hour runs unattended, so a remote wanting one fails at
-/// once rather than opening a prompt on the desktop. Upkeep is git's own,
-/// as cadence owns its clones.
+/// holding the card. It never asks for a password and reads each commit
+/// as itself, as [`clone::git`] runs it: the hour runs unattended, so a
+/// remote wanting one fails at once rather than opening a prompt on the
+/// desktop. Upkeep is git's own, as cadence owns its clones.
 fn run(dir: &Path, args: &[&str]) -> io::Result<Output> {
-    unasked::git()
-        .arg("--git-dir")
-        .arg(dir)
+    clone::git(dir)
         .args([
             "-c",
             "http.lowSpeedLimit=1000",
@@ -138,8 +136,6 @@ fn run(dir: &Path, args: &[&str]) -> io::Result<Output> {
             "http.lowSpeedTime=30",
         ])
         .args(args)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .map_err(|err| io::Error::other(format!("git didn't start: {err}")))
 }
@@ -404,9 +400,11 @@ pub(super) mod tests {
         // What git would obey in a clone that stands goes before git is
         // asked anything of it, each time: here, another's repository
         // named as this one's own.
+        // The one named is no repository, so git asked before the sweep
+        // would fail, and the read with it.
         std::fs::write(
             fresh.join("commondir"),
-            dir.join(".git").as_os_str().as_encoded_bytes(),
+            root.path().join("nowhere").as_os_str().as_encoded_bytes(),
         )
         .expect("a repository named in the clone");
         assert_eq!(
