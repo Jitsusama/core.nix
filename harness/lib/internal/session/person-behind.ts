@@ -57,6 +57,7 @@ import {
 	type SaidBehind,
 } from "../../mesh/started-own.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
+import { zonedTimeOf } from "../../mesh/zoned-time.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
@@ -187,10 +188,22 @@ function personsLines(
 	args: readonly string[],
 	doubted: boolean,
 ): string[] {
+	return personsOwn(branch, args, doubted).map(([text]) => text);
+}
+
+/**
+ * Each line {@link personsLines} reads as the person's own, beside the
+ * log entry that holds it.
+ */
+function personsOwn(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): [text: string, entry: unknown][] {
 	const kept = handedIn(branch);
 	const starts = [startWords(args), ...kept];
 	let unread = doubted && kept.length === 0;
-	return branch.flatMap((entry) => {
+	return branch.flatMap((entry): [string, unknown][] => {
 		const text = userTextOf(entry);
 		if (text === undefined || !isPersonsOwnText(text)) return [];
 		const first = unread;
@@ -200,8 +213,21 @@ function personsLines(
 				takeStartWords({ ...start, later: [...start.later] }, text),
 			)
 			? []
-			: [text];
+			: [[text, entry]];
 	});
+}
+
+/**
+ * When a log entry was written, in milliseconds, or nothing where its
+ * date can't be read: pi has dated entries by a count of milliseconds
+ * and by an ISO time, and a time with no zone is none, since two
+ * machines would read it as different instants.
+ */
+function writtenAt(entry: unknown): number | undefined {
+	const dated = isRecord(entry) ? entry.timestamp : undefined;
+	const at =
+		typeof dated === "number" ? dated : Date.parse(zonedTimeOf(dated) ?? "");
+	return Number.isFinite(at) ? at : undefined;
 }
 
 /**
@@ -248,6 +274,37 @@ export function personSpokeIn(
 	const rolled = rolledFrom(branch)?.carried[SPOKE_CARRY];
 	if (typeof rolled === "boolean") return rolled;
 	return !doubted && drivenBeforeRoll(branch);
+}
+
+/**
+ * Whether the person said anything to `session` after the instant
+ * `since`, in milliseconds: a line of their own in its log dated
+ * later, read as {@link personSpokeIn} reads one, or their own ask of
+ * its start, counted later by the node that says so. A line whose date
+ * can't be read is not after anything, and a start a cell said they
+ * were behind is that cell's word, so neither counts.
+ *
+ * What they bid of a post on a change holds until they say otherwise,
+ * and a line typed to the session since is their newer say
+ * (extensions/review-integration/posting.ts).
+ */
+export async function personSaidSince(
+	session: SessionRef,
+	reads: BehindReads,
+	since: number,
+): Promise<boolean> {
+	const env = reads.env ?? process.env;
+	if (env.SUBAGENT_RUN_ID || noPersonHere()) return false;
+	const lines = personsOwn(
+		reads.branch,
+		reads.args ?? commandLine(),
+		nodeToAsk(env) !== undefined,
+	);
+	if (lines.some(([, entry]) => (writtenAt(entry) ?? 0) > since)) return true;
+	// Asked of the node where it hasn't said yet, and kept as it is.
+	await personBehind(session, reads);
+	const start = kept(session).start;
+	return start !== undefined && !("cell" in start) && start.at > since;
 }
 
 /** What {@link personBehind} reads a session by. */

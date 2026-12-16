@@ -29,6 +29,16 @@
  * and told to say so to its orchestrator; it is never told to have
  * the person type. What goes is written down for them
  * (lib/core/review/posting/posted.ts).
+ *
+ * Before the list, on a change that isn't their own, their node is
+ * asked what they bid of a post on it and what they arranged with its
+ * author ({@link biddenFor}): their own press at a surface the node
+ * proves, which no session and no peer can make. A bidding or an
+ * arrangement that says post lets it go, whoever is behind the
+ * session; one that says show or decline holds it, until they say
+ * anything to the session after it, which is their newer say. A
+ * session in the strict sandbox reads strangers' text, so what it
+ * would post is not theirs to have bid on, and its node is not asked.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -39,6 +49,12 @@ import type {
 } from "../../lib/core/review/index.ts";
 import type { Marked } from "../../lib/core/review/posting/as-shown.ts";
 import type { Act } from "../../lib/core/review/posting/asked-acts.ts";
+import {
+	arrangedBy,
+	type Bidden,
+	type BiddenOn,
+	biddenBy,
+} from "../../lib/core/review/posting/bidden.ts";
 import {
 	takesItsOwnYes,
 	yesKey,
@@ -51,13 +67,21 @@ import {
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
+import { STRICT, sandboxName } from "../../lib/internal/sandbox/sandbox.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
 	type Behind,
+	type BehindReads,
 	personBehind,
+	personSaidSince,
 } from "../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
+import {
+	arrangementAt,
+	biddingAt,
+	biddingSockets,
+} from "../../lib/mesh/biddings.ts";
 import { touchedPaths } from "./changed-paths.ts";
 import { loadReviewConfig } from "./config.ts";
 import { type Answer, messageOf, refuse } from "./tools/shared.ts";
@@ -73,6 +97,8 @@ export type PostingHere =
 			readonly own?: true;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
+			/** Their bidding or arrangement, where that lets the post go. */
+			readonly bidden?: BiddenOn;
 			/** Why the change can't be told from the person's own, where it can't. */
 			readonly untold?: string;
 			/** The change's page, where its host gave one. */
@@ -82,7 +108,9 @@ export type PostingHere =
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
 function postedOn(posting: PostingHere & { may: true }): PostedOn {
-	return posting.behind ?? { by: posting.own ? "own" : "list" };
+	return (
+		posting.bidden ?? posting.behind ?? { by: posting.own ? "own" : "list" }
+	);
 }
 
 /**
@@ -281,33 +309,97 @@ export async function postingFor(
 	const author = proposal.author.id;
 	const page = proposal.url ? { page: proposal.url } : {};
 	const said = await byTheList(bound, proposal);
+	// Their own change needs no say of theirs, so none is asked for.
+	if (said.may && said.own) return { ...said, author, ...page };
+	const reads = { branch: session.sessionManager.getEntries() };
+	const untold =
+		!said.may && said.untold !== undefined ? { untold: said.untold } : {};
+	// An approval they took back is theirs to ask for again, however
+	// the session was told to go on: a word from away is no line.
+	const back =
+		asking.draft?.verdict === "approve"
+			? takenBackOf(reads.branch, proposal.url || bound.target.change.label)
+			: undefined;
+	const takenBack = (at: string): PostingHere => ({
+		may: false,
+		why: `The person took back this session's approval of this change at ${at} and has written nothing here since, so it is not approved again. Say so in your reply, and approve it only once they ask.`,
+	});
+	// What they bid of this change, or arranged with its author, is
+	// read before the list: it is their say of this very post.
+	const bidden = await biddenFor(bound, session, proposal, reads);
+	if (bidden?.says === "hold") return { may: false, why: bidden.why };
+	if (bidden !== undefined) {
+		if (back !== undefined) return takenBack(back);
+		return { may: true, bidden: bidden.on, author, ...page, ...untold };
+	}
 	if (said.may) return { ...said, author, ...page };
 	const listed = said;
 	// Past the list, the one question: whether the person is behind
 	// this session, by its whole log and its node's word of its start.
-	const behind = await personBehind(session, {
-		branch: session.sessionManager.getEntries(),
-	});
+	const behind = await personBehind(session, reads);
 	if (behind !== undefined) {
-		// An approval they took back is theirs to ask for again, however
-		// the session was told to go on: a word from away is no line.
-		const back =
-			asking.draft?.verdict === "approve"
-				? takenBackOf(
-						session.sessionManager.getEntries(),
-						proposal.url || bound.target.change.label,
-					)
-				: undefined;
-		if (back !== undefined) {
-			return {
-				may: false,
-				why: `The person took back this session's approval of this change at ${back} and has written nothing here since, so it is not approved again. Say so in your reply, and approve it only once they ask.`,
-			};
-		}
-		const untold = listed.untold === undefined ? {} : { untold: listed.untold };
+		if (back !== undefined) return takenBack(back);
 		return { may: true, behind, author, ...page, ...untold };
 	}
 	return { may: false, why: `${listed.why} ${NOBODY_BEHIND}` };
+}
+
+/**
+ * What the person's own say at their node means for a post on
+ * `proposal`, a change they did not write: their bidding on it, read
+ * first since it names the change itself, or else their arrangement
+ * with its author for its repository. Nothing where the node holds
+ * neither, where no node says, in the strict sandbox, and where what
+ * holds the post is older than something they said to the session
+ * since: the rule is then the one it was.
+ */
+async function biddenFor(
+	bound: BoundTarget,
+	session: ExtensionContext,
+	proposal: Change,
+	reads: BehindReads,
+): Promise<Bidden | undefined> {
+	if (bound.target.kind !== "change" || sandboxName() === STRICT) {
+		return undefined;
+	}
+	const sockets = biddingSockets();
+	if (sockets.length === 0) return undefined;
+	// Held unless a say of theirs to this session is the newer one.
+	const standing = async (one: Bidden | undefined) =>
+		one?.says === "hold" && (await personSaidSince(session, reads, one.since))
+			? undefined
+			: one;
+	// Spelled as the row they pressed spelled it: its page, else its label.
+	const change = proposal.url || bound.target.change.label;
+	const bidding = await biddingAt(sockets, change);
+	if (bidding !== undefined) return standing(biddenBy(bidding));
+	const of = arrangedOf(bound, proposal);
+	const arrangement =
+		of === undefined ? undefined : await arrangementAt(sockets, of);
+	if (arrangement === undefined) return undefined;
+	return standing(await arrangedBy(arrangement, () => touchedPaths(bound)));
+}
+
+/**
+ * Whose requests in which repository an arrangement for `proposal` is
+ * kept by: its host as its page names it, its author as that host
+ * names them, and its repository as its key says after its provider's
+ * prefix. Nothing for a change with no page, since no host is named.
+ */
+function arrangedOf(
+	bound: BoundTarget,
+	proposal: Change,
+): { host: string; author: string; repository: string } | undefined {
+	const author = proposal.author.id.trim();
+	const key = bound.repo.key;
+	const repository = key.slice(key.indexOf(":") + 1);
+	if (!proposal.url || author === "" || repository === "") return undefined;
+	try {
+		return { host: new URL(proposal.url).hostname, author, repository };
+	} catch {
+		// A page that is no address names no host.
+		return undefined;
+	}
 }
 
 /** A change as a typed line is held to it: its label, and its page where its host gives one. */

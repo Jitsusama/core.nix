@@ -119,6 +119,61 @@ the change, it can't be told from the person's own and nothing
 is posted; the refusal carries the host's own reason, so a
 passing fault isn't read as the rule.
 
+Before the list, on a change that is not the person's own, their
+machine's node is asked what they said of this very post
+(`lib/mesh/biddings.ts`, `lib/core/review/posting/bidden.ts`). A
+node keeps two says of theirs, each only of a press at a surface it
+proves, so no session and no peer can make one: a bidding on one
+change, and an arrangement with one author for one repository,
+narrowed to paths or not. The node of the machine they pressed at
+tells each bidding to the machines it made, so a session on a
+machine made for agents reads at its own node what they pressed at
+their desk (Joel, 10 December: "cloud machines and non cloud
+machines need to be treated the same").
+
+- A bidding that says `post` lets a review, a remark on a line, a
+  reply and a reaction go, on any author's change and whoever is
+  behind the session.
+- A bidding that says `show` holds them: the refusal tells the
+  session to finish the review whole, show it as a document and say
+  it is held for their press (Joel, 14 December: "if i say it should
+  give me an overview before posting, it should wait on me"). One
+  that says `decline` holds them too, and tells the session to
+  write for the person alone.
+- With no bidding on the change, an arrangement that stands for its
+  host, author and repository, the names read in any case, does the
+  same with its `post` and its `show`, where every path the change
+  touches lies in or under one of the arrangement's paths. The host
+  is the one the change's page names, and the repository its key
+  after its provider's prefix.
+- What holds a post gives way to what they say after it: a line of
+  their own in the session's log dated later, or their own ask of
+  its start counted later, and the rule is then the one below. A
+  start a cell asked, saying they were behind it, is the cell's
+  word and lifts nothing.
+- Their own change is never asked about, and neither is anything in
+  a session whose commands run in the strict sandbox: it reads
+  strangers' text, so what it would post is not theirs to have bid
+  on.
+
+No node, a node that knows no such kind, no record and a record
+that doesn't read whole all say nothing, and the rule is the one
+below. A post either say lets go is written down as going on it
+(`bidding` or `arrangement`, with its surface and its time), and an
+approval it lets go is told as a landing, as one the person behind
+a session lets go is, since a bidding stands for later reviews of
+the change too.
+
+Known wrong, 16 December. A worker machine's node serves a session
+neither kind yet, so a session there reads nothing said. No link
+carries an arrangement, so a worker machine's node keeps none.
+Nothing asks a node to keep either say yet: the launcher's press
+is not built. A bidding names a change and no head of it, so one
+that says `post` lets every later review of that change go until
+it lapses or they bid again. And what gives way to a later line is
+read from the session's own log, which the session's shell can
+write, as whether they are behind it is.
+
 Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session
 (`lib/internal/session/person-behind.ts`). They are where its log
