@@ -11,7 +11,9 @@
  * the word an order holds of its room, which reaches the carry's own
  * looks only through that same hand-over, and the note a carry gives
  * of what it leaves here, which is told only through the one its
- * state hands it and counted in this machine's own store.
+ * state hands it and counted in this machine's own store. And so
+ * does what a person's Carry asks of the jobs' keeper, which is asked
+ * only through what that state hands its pausing.
  */
 
 import {
@@ -36,6 +38,7 @@ import {
 	turnedAway,
 } from "../../../lib/internal/session/turned-away.ts";
 import { treeRecordDir } from "../../../lib/internal/work-records.ts";
+import { answerLeaveEnds, type LeftEnd } from "../../../lib/jobs/leaving.ts";
 import { memoryDbPath, openMemoryStore } from "../../../lib/memory/index.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { FROM_PERSON } from "../../../lib/mesh/steer-who.ts";
@@ -86,9 +89,13 @@ afterEach(() => {
 /**
  * The session started with a quest loaded, steered through its inbox,
  * whose close does nothing, so it stays open once it carried. It is
- * idle unless `isIdle` says otherwise.
+ * idle unless `isIdle` says otherwise. `early` hears its bus from
+ * before it starts, as another extension does.
  */
-async function carriedSession(isIdle: () => boolean = () => true) {
+async function carriedSession(
+	isIdle: () => boolean = () => true,
+	early?: Parameters<typeof startSession>[5],
+) {
 	mkdirSync(sessionRegistryDir(), { recursive: true });
 	writeFileSync(
 		loaded(),
@@ -125,6 +132,10 @@ async function carriedSession(isIdle: () => boolean = () => true) {
 			// Plain pi's close, which never lands here.
 			shutdown: () => {},
 		},
+		[],
+		undefined,
+		undefined,
+		early,
 	);
 	let steers = 0;
 	const steered = (body: Record<string, string>) => {
@@ -257,6 +268,34 @@ describe("a session its own mesh carried, whose close failed and whose node then
 
 		expect(one.aborts(), "times the run was stopped").toBeGreaterThan(0);
 		expect(turnedAway(session)).toContain("was carried to skiff");
+	}, 30_000);
+});
+
+describe("a whole session a person's Carry carries", () => {
+	// The keeper is another extension's, so it is asked on the bus, and
+	// a bus nobody asks reads the same as a session with no jobs.
+	it("asks the jobs' keeper for its waits' ends before it carries, and takes them back once its node says it never left", async () => {
+		const asked: [string, readonly LeftEnd[], boolean][] = [];
+		let back = 0;
+		const one = await carriedSession(undefined, (_emit, on) => {
+			answerLeaveEnds({ on } as never, (of, ends) => {
+				asked.push([of, ends, existsSync(doneFile())]);
+				return () => {
+					back += 1;
+				};
+			});
+		});
+
+		await one.carriedBy(CARRY, 1);
+		const before = back;
+		nodeSaysFailed();
+		await one.fire("agent_start");
+
+		expect(asked, "once, of this session, before its done file").toEqual([
+			[session, [], false],
+		]);
+		expect(before, "kept while it is held as carried").toBe(0);
+		expect(back, "taken back once it never left").toBe(1);
 	}, 30_000);
 });
 
