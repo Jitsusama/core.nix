@@ -55,11 +55,11 @@
  * whose `pi-carry` is; tell a landed archive from one still being
  * written where its done file gives it no size, which is a hand's
  * copy, since a share lands a file whole or not at all; lay one for
- * an arrival that wasn't the session's newest here; keep two pis of
- * one session from asking at once, where the second lays over the
- * first what the first laid; or end the row that keeps the machine
- * left from being stopped, which only the machine that emptied it
- * holds and no late laying reaches.
+ * an arrival that wasn't the session's newest here; or keep two pis
+ * of one session from asking at once, where the second lays over
+ * the first what the first laid. The row that keeps the machine left
+ * from being stopped is not this file's to end: the machine that
+ * emptied it reads `laid` and `scratchLate` and ends its own.
  */
 
 import { execFile } from "node:child_process";
@@ -463,8 +463,7 @@ function laidIn(scratch: unknown): ScratchLaid | undefined {
  * and never the machine's own, or nothing where it names none: what
  * was laid, or what it still lacks and where that is, as its arrival
  * would have told it (scratch-told.ts); what a hand does where it
- * wasn't laid; that the machine it left may be held back still; and
- * that the same is still owed home, where it is.
+ * wasn't laid; and that the same is still owed home, where it is.
  */
 export function laidLateSaid(
 	session: string,
@@ -475,7 +474,6 @@ export function laidLateSaid(
 	const late = lateOf(record);
 	const laid = laidIn(record.scratch);
 	if (late === undefined || laid === undefined) return undefined;
-	const archive = scratchArchiveOf(session);
 	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says the archive of that scratch landed after the session started here`;
 	const lacks = scratchLacks(laid)
 		? [scratchLacksSaid(session, laid, from, arrivalRecordOf(scratch, session))]
@@ -484,7 +482,6 @@ export function laidLateSaid(
 		? [
 				`${opening} and was laid at ${late.at}: ${counted(laid.files, "file")}, ${counted(laid.bytes, "byte")}. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
 				...lacks,
-				`Where ${from} was being emptied, the machine that empties it may hold it back still: nothing there reads a late laying yet, so the row of its stayed-needed.tsv that names ${from}, this session and "all of it" or "${archive}" is ended by hand, by a row of the same three whose why begins "laid:".`,
 			]
 		: [
 				`${opening} and was read at ${late.at}, and wasn't laid to its end. That record is a file a command could have written.`,
