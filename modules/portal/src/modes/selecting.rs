@@ -174,7 +174,8 @@ impl Modes {
                 [vec![lines], self.yanks(now)].concat()
             }
             // Vim's own takes no count either: one typed is spent.
-            KeyCode::Char('o') if plain => vec![Does::OtherEnd],
+            // Its O is its o where no block is selected, and none is.
+            KeyCode::Char('o' | 'O') if plain => vec![Does::OtherEnd],
             // What's selected is sought and no word, and the
             // selection ends, as his editor's two do while it selects.
             KeyCode::Char(way @ ('*' | '#')) if plain => {
