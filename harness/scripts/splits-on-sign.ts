@@ -17,7 +17,9 @@
  *
  * Each start is counted once, by the cell and the millisecond its node
  * counted it at: a started session that makes a second hypha with none
- * loaded says the same start again.
+ * loaded says the same start again. A hypha that says the cell and no
+ * time, as one made by a session on a build from before the times were
+ * written, is a start of the day it was made, on no telling it says.
  *
  * What is read is words a session wrote in a README, so each is taken
  * only in the shape the harness writes it, an address and two times,
@@ -47,9 +49,11 @@ export interface SplitHypha {
 	readonly hypha: string;
 	/** The cell its node counted the start toward. */
 	readonly from: string;
-	/** When the node counted the start: a UTC ISO time. */
-	readonly at: string;
-	/** When that cell was last told the signs before the start, where it says. */
+	/** The UTC day of the start: the day it was counted, else the day the hypha was made. */
+	readonly day: string;
+	/** When the node counted the start, where it says: a UTC ISO time. */
+	readonly at?: string;
+	/** When that cell was last told the signs before the start, where it says both. */
 	readonly told?: string;
 	/** Each machine a session of the hypha ran on, in order of name. */
 	readonly machines: readonly string[];
@@ -84,10 +88,17 @@ function machinesOf(dir: string): string[] {
 		.sort((a, b) => a.localeCompare(b));
 }
 
+/** The day `said` is, as a hypha says the day it was made, or nothing. */
+function writtenDay(said: unknown): string | undefined {
+	const day = said instanceof Date ? said.toISOString().slice(0, 10) : said;
+	return typeof day === "string" && DAY.test(day) ? day : undefined;
+}
+
 /**
- * Every hypha under `questsRoot` that says the cell it split from and
- * when the start was counted, in order of id. One that says either out
- * of shape is left out; a telling out of shape is no telling.
+ * Every hypha under `questsRoot` that says the cell it split from, in
+ * order of id, with when the start was counted where it says. One that
+ * says the cell or the time out of shape is left out; a telling out of
+ * shape is no telling.
  */
 export function splitHyphae(questsRoot: string): SplitHypha[] {
 	const { quests } = discoverQuests(questsRoot).index;
@@ -95,14 +106,20 @@ export function splitHyphae(questsRoot: string): SplitHypha[] {
 		.flatMap(([hypha, entry]): SplitHypha[] => {
 			const extra = entry.doc.frontMatter._extra;
 			const from = splitFromOf(extra?.[SPLIT_FROM]);
-			const at = writtenTime(extra?.["split-at"]);
-			if (from === undefined || at === undefined) return [];
-			const told = writtenTime(extra?.["split-told"]);
+			const saidAt = extra?.["split-at"];
+			const at = writtenTime(saidAt);
+			if (from === undefined) return [];
+			if (saidAt !== undefined && at === undefined) return [];
+			const day = at?.slice(0, 10) ?? writtenDay(entry.doc.frontMatter.started);
+			if (day === undefined) return [];
+			const told =
+				at === undefined ? undefined : writtenTime(extra?.["split-told"]);
 			return [
 				{
 					hypha,
 					from,
-					at,
+					day,
+					...(at === undefined ? {} : { at }),
 					...(told === undefined ? {} : { told }),
 					machines: machinesOf(entry.dir),
 				},
@@ -112,9 +129,10 @@ export function splitHyphae(questsRoot: string): SplitHypha[] {
 }
 
 /**
- * The starts among `hyphae` counted in the UTC `day`, each once, in
- * the order they were counted. A start several hyphae say is the first
- * of them by id, with the telling any of them says.
+ * The starts among `hyphae` of the UTC `day`, each once, in the order
+ * they were counted, those that say no time first. A start several
+ * hyphae say is the first of them by id, with the telling any of them
+ * says; a hypha that says no time is a start of its own.
  */
 export function splitsOn(
 	hyphae: readonly SplitHypha[],
@@ -123,37 +141,42 @@ export function splitsOn(
 	const starts = new Map<string, SplitHypha>();
 	const ordered = [...hyphae].sort((a, b) => a.hypha.localeCompare(b.hypha));
 	for (const one of ordered) {
-		if (!one.at.startsWith(day)) continue;
-		const key = `${one.from} ${one.at}`;
+		if (one.day !== day) continue;
+		const key = one.at === undefined ? one.hypha : `${one.from} ${one.at}`;
 		const first = starts.get(key);
 		if (first === undefined) starts.set(key, one);
 		else if (first.told === undefined && one.told !== undefined) {
 			starts.set(key, { ...first, told: one.told });
 		}
 	}
-	return [...starts.values()].sort(
-		(a, b) => Date.parse(a.at) - Date.parse(b.at),
-	);
+	const counted = (one: SplitHypha): number =>
+		one.at === undefined ? Date.parse(one.day) - 1 : Date.parse(one.at);
+	return [...starts.values()].sort((a, b) => counted(a) - counted(b));
 }
 
-/** The section saying `day`'s `starts`: both counts, then each raw line. */
+/** The section saying `day`'s `starts`: the counts, then a raw line for each. */
 export function formatSplits(
 	day: string,
 	starts: readonly SplitHypha[],
 ): string {
 	const onSign = starts.filter((one) => one.told !== undefined);
 	const them = onSign.length === 1 ? "its maker was" : "their makers were";
-	const lines = onSign.map(
+	const timeless = starts.filter((one) => one.at === undefined).length;
+	const undated =
+		timeless === 0
+			? ""
+			: ` ${timeless} of the ${starts.length} ${timeless === 1 ? "says" : "say"} no time or telling and ${timeless === 1 ? "is" : "are"} counted by the day ${timeless === 1 ? "its hypha was" : "their hyphae were"} made.`;
+	const lines = starts.map(
 		(one) =>
-			`hypha ${one.hypha} split-from ${one.from} split-told ${one.told} split-at ${one.at} on ${one.machines.join(", ") || "no machine it names"}`,
+			`hypha ${one.hypha} split-from ${one.from} split-told ${one.told ?? "none said"} split-at ${one.at ?? "none said"} on ${one.machines.join(", ") || "no machine it names"}`,
 	);
 	return [
 		"## Cells Started by Cells",
 		"",
-		`On ${day} UTC, by the hyphae this machine keeps: ${starts.length} cells were started by a cell, ${onSign.length} of them after ${them} told ${onSign.length === 1 ? "its" : "their"} work had outgrown one cell, with no word of the person's behind the start.`,
+		`On ${day} UTC, by the hyphae this machine keeps: ${starts.length} cells were started by a cell, ${onSign.length} of them after ${them} told ${onSign.length === 1 ? "its" : "their"} work had outgrown one cell, with no word of the person's behind the start.${undated}`,
 		"",
 		...(lines.length > 0 ? [...lines, ""] : []),
-		"Known wrong: it counts short. A maker told again before the hypha was made, one that ended or moved by then, and a started session that made no hypha of its own leave no telling; a hypha made from a seed says neither time; and a lead's word is told from no record, so a start a lead asked for counts.",
+		"Known wrong: it counts short. A maker told again before the hypha was made, one that ended or moved by then, and a started session that made no hypha of its own leave no telling; a hypha made from a seed, or by a session on a build from before 16 December 2026, says neither time; and a lead's word is told from no record, so a start a lead asked for counts.",
 		"",
 	].join("\n");
 }
