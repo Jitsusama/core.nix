@@ -159,7 +159,13 @@ async fn a_session_its_node_kept_is_named_in_an_away_as_the_node_goes_and_not_sa
         linked_having_presented(&kestrel, dir.path(), &sessions, true).await;
 
     let before = now();
-    goes_with(&kestrel, node, dir.path(), &[("lane01", kept), ("lane02", own)]).await;
+    goes_with(
+        &kestrel,
+        node,
+        dir.path(),
+        &[("lane01", kept), ("lane02", own)],
+    )
+    .await;
     let said = said_until(&mut lines, |frame| names_away(frame, "lane01")).await;
     assert_eq!(
         named_away(&said).concat(),
