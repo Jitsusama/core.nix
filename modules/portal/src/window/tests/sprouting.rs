@@ -577,8 +577,8 @@ fn a_sprout_refused_is_one_journal_entry_with_its_seconds_and_why() {
     opened.window.clock = || NOW + 50;
     let full = ["not sprouted", "kestrel takes no more for now"];
     hears_sprouted(&mut opened, Err(full.map(str::to_owned).to_vec()));
-    let why = "not sprouted \u{b7} kestrel takes no more for now";
-    assert_eq!(ends_told(&heard), [refused(50, why)], "a start refused");
+    let over = "not sprouted \u{b7} kestrel takes no more for now";
+    assert_eq!(ends_told(&heard), [refused(50, over)], "a start refused");
     // Work with nowhere to begin is asked again with no repository,
     // which is no end; refused again, it is one, counted from his
     // own ask and not from the window's.
@@ -591,4 +591,9 @@ fn a_sprout_refused_is_one_journal_entry_with_its_seconds_and_why() {
     let why = format!("{} \u{b7} {}", UNPLACED[0], UNPLACED[1]);
     let told = ends_told(&heard);
     assert_eq!(told, [refused(9, &why)], "one refused a second time");
+    // A clock set back meanwhile counts no seconds, never fewer.
+    runs(&mut opened, "Sprout mend it");
+    opened.window.clock = || NOW;
+    hears_sprouted(&mut opened, Err(full.map(str::to_owned).to_vec()));
+    assert_eq!(ends_told(&heard), [refused(0, over)], "a clock set back");
 }
