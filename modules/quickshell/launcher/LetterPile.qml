@@ -156,7 +156,10 @@ QtObject {
     // holds up where its want carries them apart (`parts`, as LNDDM0 and
     // this agreed them, 2026-12-16), and else what led to it only as its
     // whole question does past its own line (Letters.ledBy), holding up
-    // its session. The options its parts list, and the one it would
+    // its session. A thing to do that blocks any holds up its session, or
+    // what it says it does where others wait on that session, as one
+    // standing not presenting says how many (NotPresenting.js's toDo).
+    // The options its parts list, and the one it would
     // choose, are said under what led to it only where it serves no
     // answers, which are its rows (Letters.labelled); and the one it would
     // choose not there either where a row of its agrees to it, so it's
@@ -183,12 +186,13 @@ QtObject {
         }
         if (thing.from === "todo") {
             const each = thing.item.toDo;
-            const session = WaitingOnYou.session(each);
+            // Its cell, as For You stands it under one: the session behind it.
+            const session = thing.item.cell();
             const steps = (Array.isArray(each.steps) ? each.steps : [])
                 .map((step, at) => `${at + 1}. ${step}`);
             return { triggered: WaitingOnYou.questOf(each) || session?.title || each.title,
                 is: each.title, holds: Number(thing.item.thing.blocks ?? 0) > 0
-                    ? session?.title ?? "" : "",
+                    ? String(each.holds || session?.title || "") : "",
                 led: [String(each.why ?? "")].concat(steps).filter(part => part !== "")
                     .join("\n"), since: thing.since };
         }

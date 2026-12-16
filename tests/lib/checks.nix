@@ -5,10 +5,12 @@
   bareDarwin,
   bareNixos,
   evaluates,
+  holds,
   macosTools,
   onLinux,
   onMacos,
   pkgs,
+  self,
   ...
 }:
 let
@@ -28,6 +30,30 @@ in
           vm-helpers-test.py vm-pytest-test.py
         touch $out
       '';
+
+  # A machine repository reads core by the flake's outputs, never by a path
+  # into its source (docs/architecture.md), while core's own modules call
+  # the files beside them. So nothing else here reads the three outputs
+  # given for what such a repository read by a path, the helper for VM
+  # tests in this folder among them, and one could break with every other
+  # check passing, seen first when that repository next moved its lock.
+  # Nothing is built: the command is compared as a derivation with the one
+  # modules/calls builds, and the kit's folder is listed.
+  the-flake-gives-what-machines-read =
+    let
+      built = pkgs.callPackage ../../modules/calls/package.nix { };
+    in
+    holds "the-flake-gives-what-machines-read"
+      "One of these is untrue: lib.aCallIsOn of a package set is the a-call-is-on modules/calls builds; lib.terminalKit is a folder holding the terminal kit's Cargo.toml and src and nothing else; lib.pytestVmTest of a package set is a function."
+      (
+        (self.lib.aCallIsOn pkgs).drvPath == built.drvPath
+        &&
+          builtins.readDir self.lib.terminalKit == {
+            "Cargo.toml" = "regular";
+            src = "directory";
+          }
+        && builtins.isFunction (self.lib.pytestVmTest pkgs)
+      );
 
   # The halves of core.lib.evaluates that every machine core checks passes,
   # and that a repository built on core relies on: a machine that warns

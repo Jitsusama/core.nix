@@ -361,6 +361,7 @@
     "launcher/Order.js"
     "launcher/Subnets.js"
   ];
+  "launcher/NotPresenting.js" = [ "launcher/Order.js" ];
   "launcher/NoticeAsks.qml" = [
     "launcher/ActsSaid.js"
     "launcher/Awaited.js"
@@ -391,6 +392,7 @@
     "launcher/Looks.js"
     "launcher/Moment.js"
     "launcher/NeedsYou.js"
+    "launcher/NotPresenting.js"
     "launcher/NowGroups.js"
     "launcher/Order.js"
     "launcher/PlaceRow.js"
@@ -509,6 +511,10 @@
   "launcher/Spend.qml" = [
     "Fuzzy.js"
     "launcher/SpendNow.js"
+  ];
+  "launcher/StartsLeft.qml" = [
+    "Kept.js"
+    "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];

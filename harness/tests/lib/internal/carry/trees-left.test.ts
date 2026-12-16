@@ -107,6 +107,7 @@ function here(steers = folder(made, "steer")) {
 	const warned: string[] = [];
 	const handed = arrivingHere({
 		session: SESSION,
+		quest: folder(made, "quest"),
 		registry: folder(made, "registry"),
 		steers,
 		records: folder(made, "records"),
