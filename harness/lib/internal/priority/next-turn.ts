@@ -7,7 +7,6 @@
  */
 
 import { noun } from "../../ui/count.ts";
-import { wordsOf } from "../shell/steps.ts";
 import { NOBODY } from "./awaited.ts";
 import {
 	BUILDS_BESIDE_VMS,
@@ -38,7 +37,6 @@ import {
 } from "./job.ts";
 import {
 	CLASS_OF,
-	elsewhereKindOf,
 	type Kind,
 	LIGHT_GIB,
 	NEEDS_GIB,
@@ -102,14 +100,11 @@ const rank = (job: Job) =>
  * 0.4 GB at most yet waited 14,016 s on memory, a third of each one's
  * time to its result (80ECO2). A sent `nix-offload there
  * --here-when-idle` stays held: idle by CPU, it may build here while
- * memory is short. A sent `elsewhere run` goes too: it is sent only
- * while elsewhere places its kind on another machine, and never beside
- * an idle-only build (send.ts).
+ * memory is short.
  */
 function startsPressed(job: Job): boolean {
 	if (job.sent !== true) return lightAndQuick(job);
 	if (runsChangedChecks(job.what)) return true;
-	if (elsewhereKindOf(wordsOf(job.what)) !== undefined) return true;
 	return lightAndQuick(job);
 }
 
@@ -399,8 +394,11 @@ function memoryWaitedMs(job: Job, now: number): number {
  * rules would take away the same (turned-away.ts). 33: a job's outcome
  * says the machine its sender said its run went to, which a keeper on
  * older rules would give up unread at each of its turns (sent-to.ts).
+ * 34: 16 is taken back, since core.nix deleted `elsewhere` (f9813c8b):
+ * a run of it is made here, so one a session on older code marks sent
+ * waits on memory as other work does.
  */
-export const RULES_VERSION = 33;
+export const RULES_VERSION = 34;
 
 /**
  * The job to start now, if any: the first waiting in order that its
