@@ -376,9 +376,10 @@ pub const HOME: [&str; 19] = [
 /// what it `owns`, as the node reads a session's quest.
 #[must_use]
 pub fn quest_of(body: &Value) -> Option<&str> {
-    body["quest"]
-        .as_str()
-        .or_else(|| strings(&body["owns"]).find(|owned| owned.starts_with("QEST-")))
+    body["quest"].as_str().or_else(|| {
+        strings(&body["owns"])
+            .find(|owned| owned.starts_with("QEST-") || owned.starts_with("HYPH-"))
+    })
 }
 
 /// How far a worker reads a session of the machine that tells it.

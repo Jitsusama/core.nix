@@ -1811,13 +1811,14 @@ fn marked(mark: &Path) -> bool {
     !matches!(mark.try_exists(), Ok(false))
 }
 
-/// Whether `id` is a quest's: `QEST-`, a date and six letters or digits.
+/// Whether `id` is a quest's: `QEST-`, or `HYPH-` as a hypha's id is read
+/// from 16 Dec 2026, a date and six letters or digits.
 #[must_use]
 pub fn is_quest(id: &str) -> bool {
     let parts: Vec<&str> = id.split('-').collect();
     matches!(
         parts.as_slice(),
-        ["QEST", date, short]
+        ["QEST" | "HYPH", date, short]
             if date.len() == 8
                 && date.bytes().all(|byte| byte.is_ascii_digit())
                 && short.len() == 6

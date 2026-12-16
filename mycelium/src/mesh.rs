@@ -454,9 +454,11 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         step: said.step,
         since: said.since,
         orchestrated_by: said.orchestrated_by,
-        quest: said
-            .quest
-            .or_else(|| said.owns.into_iter().find(|owned| owned.starts_with(QUEST))),
+        quest: said.quest.or_else(|| {
+            said.owns
+                .into_iter()
+                .find(|owned| QUEST.iter().any(|begins| owned.starts_with(*begins)))
+        }),
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
@@ -691,9 +693,10 @@ pub fn viewed_by(presence: &Value) -> Option<Vec<String>> {
     view.filter(|view| !view.is_empty())
 }
 
-/// How a quest's id begins, which an older presence names among what it
-/// owns, before presences said their quest.
-const QUEST: &str = "QEST-";
+/// How a quest's id begins, under the prefix it was minted with or a
+/// hypha's own, which an older presence names among what it owns, before
+/// presences said their quest.
+const QUEST: [&str; 2] = ["QEST-", "HYPH-"];
 
 #[derive(Deserialize)]
 struct Sent {
