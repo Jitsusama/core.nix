@@ -88,3 +88,68 @@ of it is carried stiff, which the theme's check holds each drawing to
 with its fore legs out and its rump high, and sits square to him as she
 answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
+
+## The Side of a Window Past the Screen's Edge
+
+Joel's columns are the screen's width less a gap each side, and the gaps
+are as wide as she is. niri lays the next column a gap past the one in
+view, so its near side is at the screen's very edge: the strip she
+climbs beside the window in view is that window's side and the side of
+the one out of sight alike. Her routes took either, whichever the search
+came to first, and on the one out of sight she climbed with her paws to
+the screen's edge and leapt the gap at its top (Joel, 16 December: "i
+still see the cat climbing up the side of the screen instead of the
+window often"). A side is one she can hang by only where some of its
+window shows (`MarginCatLedges.js`'s `hangs()`): her routes from the
+floor and across a gap, her way up from under the screen, the corners
+and feet she catches between workspaces, a corner grabbed in a fall and
+the side she's taken to hang by when a walk is cut short all ask it.
+Caught in a lane between two windows that both show, she still keeps the
+side she's drawn turned to.
+
+Down such a side to a seat on the floor she drops the last of it, and
+she walked the floor from there a quarter turn round, as she had hung:
+she drops on her feet now. And a seat on the floor was taken for one on
+the tops, so she walked the top to over it and then straight down the
+window's face; she goes round by a side.
+
+## A Workspace Going Up or Down Under Her
+
+Joel, 16 December: "the cat still stays fixed on the screen when moving
+workspaces instead of staying fixed on the window it is perched on, same
+with the dog & mail &etc". Two things were behind it.
+
+Under three fingers niri holds a screen's workspaces between two, and
+said nothing of it till they lifted, so she, the puppy, her toys and the
+mail stayed on the glass as her window went. niri is patched to say it
+(`modules/niri/says-a-dragged-switch.patch`): how far below its rest the
+workspace in front is drawn, and how fast, while his fingers hold it and
+once more as they lift. The windows daemon keeps that word beside a
+dragged view's and the shell hands it on (`Niri.switchDragged`). All of
+them are drawn that far down (`MarginCatCarried.js`'s `liftHeard()` and
+`dragFrame()`; the screen's `lifted`). Let go, it springs to nought from
+where it was and as fast, and where he let go onto another workspace it
+adds to the move that workspace's word sets off: niri's spring is
+linear, so the two together are the one slide niri draws. The word of
+his letting go and the word of the next workspace come by two watches
+and in either order, so a lift still held as the workspace changes is
+let go as it was last said, and a word of its letting go that comes
+after is dropped. The patched niri runs from his next sign-in after the
+update that carries it; until then nothing is said and nothing changes.
+
+By a key she has always ridden her window off and walked in over the
+next. What stood beside her did not: her play was halted, so the yarn
+and the puppy faded where they stood on the glass, and the ledge's mail
+went at once. They ride off now with the workspace she left, drawn as
+far off as niri's slide has carried it (`MarginCatStacked.js`'s
+`leftBy()`; the screen's `rodeOff`), and are dropped once the slide has
+them out of sight. The ledge is told the ground under it slides
+(`doing.sliding`, true through a held swipe too) and is to hold its row
+as it lay for that long.
+
+Known wrong, and owed: a second change of workspace before the first
+slide is done drops what was riding off where it is; under the
+launcher's card they go at once, as no frame of the slide is asked
+there; asleep, in the overview or on a workspace two screens share she
+is still held to the glass; and nothing rides in with the window she
+arrives on, where the puppy's following begins as it did.

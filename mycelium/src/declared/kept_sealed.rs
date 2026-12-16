@@ -100,7 +100,10 @@ mod tests {
     /// A folder, and a configuration in it that runs `one --`.
     fn declared_one() -> (tempfile::TempDir, PathBuf) {
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let file = folder.path().join("declared.json");
+        // Its way is said as it leads, past any link, so the file is
+        // named as the folder itself is.
+        let real = folder.path().canonicalize().expect("the folder");
+        let file = real.join("declared.json");
         declaring(&file, &["one", "--"]);
         (folder, file)
     }

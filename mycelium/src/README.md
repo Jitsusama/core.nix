@@ -37,7 +37,7 @@ reader finds the file before reading any.
   `own_health.rs`: one measured fact each.
 - `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
-- `unlike.rs`: what a machine refused a session because it runs on a
+- `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a
   worker machine, that one on a machine made for the person is given:
   the list of those differences, and the day's count of each, kept in
   a file as each is refused.

@@ -1900,8 +1900,8 @@ impl Drop for Keeping {
 /// Hands a start the other end, the machine `from`, asks of `here` to
 /// this machine's node at `node`, pinned to this machine, so nothing is
 /// made for it here, and as relayed, since `from`'s node already judged,
-/// counted and booked it; `proven` says this end's key proved `from`,
-/// and `made` that `from` is the machine kept as having made this one.
+/// counted and booked it; `proven` says this end's key or its node's
+/// dial proved `from`, and `made` that `from` made this machine.
 ///
 /// Where no node was there to be asked it, so that nothing of the
 /// start left this link, it answers that apart ([`NoNode`]), in the

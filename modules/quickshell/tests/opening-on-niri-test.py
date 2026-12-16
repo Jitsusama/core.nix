@@ -321,6 +321,13 @@ class CastsStandIn:
         # Set once the places watch, which says the casts, is answered: before that the shell
         # may still be hearing niri itself, which says them at once.
         self.casts_watched = threading.Event()
+        # Set once the windows watch is answered, on the connection whose hello has the shell
+        # leave niri's own stream (Niri.qml's standIn). Each of the shell's watches connects
+        # by itself, so the places watch can be the stand-in's while niri's stream is still
+        # about to stand in for the windows': the screen read shared as the daemon dropped,
+        # then unshared once that stream said its casts, and a chord said between drew its
+        # place as kept (twice red on 16 December 2026, at 5fa31179e0d2 and 73e47701f70b).
+        self.windows_watched = threading.Event()
         self.listening = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listening.bind(str(path))
         self.listening.listen()
@@ -356,6 +363,7 @@ class CastsStandIn:
                     continue
                 kind = asked.get("kind")
                 casts = asked.get("ask") == "watch" and isinstance(kind, list) and "cast" in kind
+                windows = asked.get("ask") == "watch" and kind == "window"
                 with self.sending:
                     said: Json = {"id": asked.get("id"), "records": []}
                     if asked.get("ask") == "hello":
@@ -366,6 +374,8 @@ class CastsStandIn:
                         self.watching.append(client)
                 if casts:
                     self.casts_watched.set()
+                if windows:
+                    self.windows_watched.set()
         with self.sending:
             if client in self.watching:
                 self.watching.remove(client)
@@ -420,6 +430,8 @@ def casts_stood_in(shell: Shell, *, said: bool) -> Iterator[CastsStandIn]:
         stood = CastsStandIn(windows_socket(), said=said)
         waited = stood.casts_watched.wait(launcher_on_niri.WAITING.total_seconds())
         assert waited, f"the shell never watched the stand-in's casts:\n{shell.tail()}"
+        waited = stood.windows_watched.wait(launcher_on_niri.WAITING.total_seconds())
+        assert waited, f"the shell never watched the stand-in's windows:\n{shell.tail()}"
         read_shared(shell, shared=not said)
         yield stood
     finally:

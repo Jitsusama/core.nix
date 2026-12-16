@@ -48,14 +48,14 @@ fn listed(dir: &Path) -> Vec<Value> {
 
 /// What `kept` says stands for `change` at `now`, as a reader of its
 /// records finds it: by the change its fields say, the interface's
-/// own three taken off.
+/// own three and the machine that told it taken off.
 fn of(kept: &Biddings, change: &str, now: Timestamp) -> Option<Bidding> {
     kept.records(now)
         .into_values()
         .filter_map(|record| {
             let mut fields = record.value();
             let said = fields.as_object_mut()?;
-            said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
+            said.retain(|name, _| !["key", "kind", "heard", "from"].contains(&name.as_str()));
             serde_json::from_value::<Bidding>(fields).ok()
         })
         .find(|bid| bid.change == change)
