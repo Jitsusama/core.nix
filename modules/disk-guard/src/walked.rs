@@ -35,6 +35,12 @@
 //! it. A root is opened once, before any is walked, so what a walk
 //! stops at and what it walks is the one folder, whatever is put at
 //! its path meanwhile.
+//!
+//! A walk keeps only so much at once (`Most`), so that no tree an
+//! account can make beneath a root grows the guard without end: what
+//! it keeps in mind of files of several names, clones and folders, and
+//! the entries of the folders it holds listed. What lies past either
+//! is laid to no class and said, never counted twice.
 
 pub mod records;
 
@@ -100,8 +106,14 @@ pub trait Folders {
     /// The disk `folder` is on, as its free space is shared: one for
     /// every filesystem that shares it.
     fn disk(&self, folder: &Self::Folder) -> io::Result<u64>;
-    /// Every entry of `folder`.
-    fn list(&self, folder: &Self::Folder) -> io::Result<Vec<Entry>>;
+    /// Every entry of `folder`, where it holds no more than `room`:
+    /// one that holds more answers `wide` and lists none, since a
+    /// folder is listed whole to be walked in its names' order.
+    fn list(&self, folder: &Self::Folder, room: usize) -> io::Result<Vec<Entry>>;
+    /// How much a walk of these folders keeps at once.
+    fn most(&self) -> Most {
+        MOST
+    }
     /// What a walk of these folders says of its figures: a filesystem
     /// that doesn't say which files share bytes says so in its own.
     fn says(&self) -> &'static str {
@@ -125,6 +137,43 @@ pub struct Walked {
     pub roots: usize,
     pub read: usize,
 }
+
+/// How much a walk keeps at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Most {
+    /// The files of several names, clones and folders it keeps in
+    /// mind, so that each is counted once: some twenty to forty bytes
+    /// each.
+    pub minded: usize,
+    /// The entries of the folders it holds listed at once: every
+    /// root's until it is walked, and each folder's on the way down,
+    /// over a hundred bytes each.
+    pub listed: usize,
+}
+
+/// What this machine's walk keeps at once: a few hundred megabytes at
+/// the most, where a count of two million files kept some twenty.
+pub const MOST: Most = Most {
+    minded: 8_000_000,
+    listed: 2_000_000,
+};
+
+/// Why a folder that holds more entries than a walk has room to list
+/// isn't walked.
+const WIDE: &str = "it holds more entries than a walk lists at once";
+
+/// The error a folder's listing ends with where it holds more than the
+/// room given it.
+#[must_use]
+pub fn wide() -> io::Error {
+    io::Error::other(WIDE)
+}
+
+/// Why a folder met with as much in mind as a walk keeps isn't walked
+/// into: forgotten, one reached again by another name would be counted
+/// twice.
+const MINDFUL: &str = "the walk had as many files of several names, clones and folders \
+                       in mind as it keeps, and one it forgot could be counted twice";
 
 /// How deep beneath a root a walk goes: each folder on the way down is
 /// held open, and a Mac lets a command hold 256 files open.
@@ -196,6 +245,13 @@ struct Walk<'a, F: Folders> {
     named: HashSet<(u64, u64)>,
     unread: Vec<Unread>,
     files: u64,
+    most: Most,
+    /// How many entries of folders are held listed now.
+    listed: usize,
+    /// The files of several names and the copies of clones met with as
+    /// much in mind as a walk keeps, and the most they hold: laid to
+    /// no class.
+    forgot: (u64, u64),
 }
 
 /// A walk stopped before its end.
@@ -216,8 +272,17 @@ impl<F: Folders> Walk<'_, F> {
     /// before shared as much. What it shares with no copy of its clone
     /// is laid nowhere.
     fn tally(&mut self, device: u64, entry: &Entry, place: usize) {
-        if entry.links > 1 && !self.named.insert((device, entry.id)) {
-            return;
+        if entry.links > 1 {
+            let known = (device, entry.id);
+            if self.named.contains(&known) {
+                return;
+            }
+            if self.mindful() {
+                self.forgot.0 += 1;
+                self.forgot.1 += entry.allocated;
+                return;
+            }
+            self.named.insert(known);
         }
         self.files += 1;
         let private = entry
@@ -229,11 +294,21 @@ impl<F: Folders> Walk<'_, F> {
             self.unread[self.places[place].class].shared += shares;
             return;
         };
+        if !self.clones.contains_key(&(device, clone)) && self.mindful() {
+            self.forgot.0 += 1;
+            self.forgot.1 += shares;
+            return;
+        }
         let (first, most) = self.clones.entry((device, clone)).or_insert((place, 0));
         if shares > *most {
             self.places[*first].bytes += shares - *most;
             *most = shares;
         }
+    }
+
+    /// Whether the walk has as much in mind as it keeps.
+    fn mindful(&self) -> bool {
+        self.named.len() + self.clones.len() + self.entered.len() >= self.most.minded
     }
 
     fn missed(&mut self, class: usize, path: PathBuf, why: String) {
@@ -273,12 +348,18 @@ impl<F: Folders> Walk<'_, F> {
         if self.stops.contains_key(&known) {
             return Err(None);
         }
-        if !self.entered.insert(known) {
+        if self.entered.contains(&known) {
             self.again.0 += 1;
             self.again.1.get_or_insert_with(|| path.to_owned());
             return Err(None);
         }
-        let entries = self.folders.list(&inner).map_err(unread)?;
+        if self.mindful() {
+            return Err(Some(MINDFUL.to_owned()));
+        }
+        self.entered.insert(known);
+        let room = self.most.listed.saturating_sub(self.listed);
+        let entries = self.folders.list(&inner, room).map_err(unread)?;
+        self.listed += entries.len();
         Ok((inner, entries))
     }
 
@@ -325,7 +406,9 @@ impl<F: Folders> Walk<'_, F> {
                         } else {
                             place
                         };
+                        let listed = entries.len();
                         self.walk((&inner, entries), &child, place, false, depth + 1)?;
+                        self.listed = self.listed.saturating_sub(listed);
                     }
                     Err(None) => {}
                     Err(Some(why)) => self.missed(class, child, why),
@@ -376,6 +459,53 @@ fn renamed(name: &str, root: &Path, kept: &Path) -> String {
     )
 }
 
+/// Each root the `classes` declare, opened through `folders` in the
+/// order declared, here and nowhere after, none where it lies on
+/// another disk than `on`; and how many entries the folders among
+/// them hold listed until each is walked.
+fn opened<F: Folders>(
+    folders: &F,
+    classes: &BTreeMap<String, crate::config::Class>,
+    on: u64,
+) -> (Vec<Opened<F::Folder>>, usize) {
+    let most = folders.most().listed;
+    let mut listed = 0;
+    let roots = classes.values().flat_map(|class| &class.roots);
+    let opened = roots.map(|root| {
+        let found = root_of(folders, root, on, most.saturating_sub(listed));
+        if let Ok(Some(found)) = &found {
+            listed += found.listed();
+        }
+        found
+    });
+    (opened.collect(), listed)
+}
+
+/// What a walk says of the folders it didn't walk again, and of what
+/// it met with as much in mind as it keeps.
+fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let (met, Some(first)) = &walk.again {
+        notes.push(format!(
+            "{met} of the folders beneath the roots have the number of one walked before \
+             and weren't walked again, the first {}: a folder mounted at two places is \
+             counted where it was first met, and one that only shares a number is in no \
+             class",
+            first.display()
+        ));
+    }
+    if let (met @ 1.., bytes) = walk.forgot {
+        notes.push(format!(
+            "{met} files of several names or copies of a clone, holding up to {}, were \
+             met with {} files, clones and folders in mind, as many as a walk keeps: \
+             they are laid to no class, since one forgotten could be counted twice",
+            crate::units::shown(bytes),
+            walk.most.minded
+        ));
+    }
+    notes
+}
+
 /// Counts what of `classes` lies on the disk `on` through `folders`,
 /// as `who` (the guard that walks), `swaps` the swap files the kernel
 /// lists, which no class is laid: none where `stop` said to stop
@@ -389,24 +519,26 @@ pub fn count<F: Folders>(
     stop: &dyn Fn() -> bool,
 ) -> Option<Walked> {
     let declared = || classes.values().flat_map(|class| &class.roots);
-    // Each root is opened here and nowhere after.
-    let opened: Vec<_> = declared().map(|root| root_of(folders, root, on)).collect();
+    let most = folders.most();
+    let (opened, listed) = opened(folders, classes, on);
     let mut stops = HashMap::new();
     for (root, opened) in declared().zip(&opened) {
         if let Ok(Some(found)) = opened {
             stops.insert(found.known(folders), root.as_path());
         }
     }
-    let listed = swaps.iter().filter_map(|swap| {
-        let found = root_of(folders, swap, on).ok()??;
+    let swapped = swaps.iter().filter_map(|swap| {
+        let room = most.listed.saturating_sub(listed);
+        let found = root_of(folders, swap, on, room).ok()??;
         Some(found.known(folders))
     });
+    let swapped = swapped.collect();
     let mut walk = Walk {
         folders,
         on,
         roots: declared().map(PathBuf::as_path).collect(),
         stops,
-        swapped: listed.collect(),
+        swapped,
         entered: HashSet::new(),
         again: (0, None),
         stop,
@@ -415,6 +547,9 @@ pub fn count<F: Folders>(
         named: HashSet::new(),
         unread: classes.values().map(|_| Unread::default()).collect(),
         files: 0,
+        most,
+        listed,
+        forgot: (0, 0),
     };
     let mut opened = opened.into_iter();
     let mut notes = vec![folders.says().to_owned()];
@@ -433,6 +568,7 @@ pub fn count<F: Folders>(
                 Ok(None) => continue,
                 Ok(Some(found)) => {
                     let known = found.known(folders);
+                    let listed = found.listed();
                     let kept = walk.stops.get(&known).copied();
                     match (
                         kept.filter(|kept| !std::ptr::eq(*kept, root.as_path())),
@@ -448,6 +584,8 @@ pub fn count<F: Folders>(
                         }
                         (None, Root::File(device, entry)) => walk.tally(device, &entry, place),
                     }
+                    // Walked or passed by, it is held listed no more.
+                    walk.listed = walk.listed.saturating_sub(listed);
                 }
                 Err(error) => {
                     if let Some(why) = refused(&error) {
@@ -467,15 +605,7 @@ pub fn count<F: Folders>(
         }
         counted.push(fate);
     }
-    if let (met, Some(first)) = &walk.again {
-        notes.push(format!(
-            "{met} of the folders beneath the roots have the number of one walked before \
-             and weren't walked again, the first {}: a folder mounted at two places is \
-             counted where it was first met, and one that only shares a number is in no \
-             class",
-            first.display()
-        ));
-    }
+    notes.extend(passed_by(&walk));
     let files = walk.files;
     Some(Walked {
         classes: said(classes, walk, &counted, who, &mut notes),
@@ -554,6 +684,9 @@ fn said<F: Folders>(
     said
 }
 
+/// A root as it opened: none where it lies on another disk.
+type Opened<F> = io::Result<Option<Root<F>>>;
+
 /// What a root is.
 enum Root<F> {
     /// A folder, and what it holds.
@@ -563,6 +696,14 @@ enum Root<F> {
 }
 
 impl<T> Root<T> {
+    /// How many entries it holds listed.
+    fn listed(&self) -> usize {
+        match self {
+            Self::Folder(_, entries) => entries.len(),
+            Self::File(..) => 0,
+        }
+    }
+
     /// What it is by whatever name it is reached.
     fn known<F: Folders<Folder = T>>(&self, folders: &F) -> (u64, u64) {
         match self {
@@ -597,12 +738,13 @@ fn declared_on<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<bool
 
 /// Opens and reads the root `path`, a folder by itself and a file
 /// through the folder it is in: none where it lies on another disk than
-/// `on`. A folder that opens and can't be listed isn't read.
-fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<Root<F::Folder>>> {
+/// `on`. A folder that opens and can't be listed, or holds more than
+/// the `room` there is to list it in, isn't read.
+fn root_of<F: Folders>(folders: &F, path: &Path, on: u64, room: usize) -> Opened<F::Folder> {
     let no_folder = match folders.root(path) {
         Ok(folder) if folders.disk(&folder)? != on => return Ok(None),
         Ok(folder) => {
-            let entries = folders.list(&folder)?;
+            let entries = folders.list(&folder, room)?;
             return Ok(Some(Root::Folder(folder, entries)));
         }
         Err(error) => error,
@@ -618,7 +760,7 @@ fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<R
     }
     let within = folders.root(parent)?;
     let found = folders
-        .list(&within)?
+        .list(&within, room)?
         .into_iter()
         .find(|entry| entry.name == name);
     match found {

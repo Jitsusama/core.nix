@@ -90,8 +90,8 @@ impl Folders for Here {
         crate::pool::pool_held(&folder.fd)
     }
 
-    fn list(&self, folder: &Folder) -> io::Result<Vec<Entry>> {
-        reader::list(folder)
+    fn list(&self, folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
+        reader::list(folder, room)
     }
 
     fn says(&self) -> &'static str {
@@ -102,7 +102,10 @@ impl Folders for Here {
 /// Counts the disk the open folder `on` is on, which `path` named, by
 /// walking each of `declared`'s roots that lie on it, as `who`, laying
 /// the swap files the kernel lists (`swaps`) to none: none where `stop`
-/// said to stop before the walk's end. The disk is the handle's, so
+/// said to stop before the walk's end. The disk is held for the walk
+/// beneath the `state` folder, as a count of a disk's trees holds its
+/// own, so two counts of one disk never walk it together and the
+/// second is answered that one is under way. The disk is the handle's, so
 /// whoever asked what kind of disk that is asked of the one walked,
 /// whatever `path` has come to name since. A class with no root on
 /// this disk is another disk's, and a disk no class has a root on isn't
@@ -113,11 +116,14 @@ pub fn disk(
     path: &Path,
     declared: &BTreeMap<String, Class>,
     swaps: &[std::path::PathBuf],
+    state: &Path,
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
     let disk = crate::pool::pool_held(on)?;
+    // Held until this returns.
+    let _held = crate::counting::alone(&state.join("account"), disk)?;
     let Some(Walked {
         classes,
         notes,

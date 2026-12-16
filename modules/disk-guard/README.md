@@ -4112,6 +4112,16 @@ let go thirty days on, as any disk's not counted since is.
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
   held open.
+- **One count of a disk at a time.** A walk holds its disk by the lock a count of a disk's
+  trees holds its own by, a file beneath the state folder's `account`, so a second count of
+  the disk is answered that one is under way and walks nothing.
+- **What it keeps at once.** So that no tree an account makes beneath a root grows the guard
+  without end, a walk keeps eight million files of several names, clones and folders in mind
+  and holds two million entries of folders listed, a few hundred megabytes at the most where
+  a count of two million files kept some twenty. A file of several names or a clone's copy
+  met past the first is laid to no class, and a folder met past it, or wider than the room
+  left to list it, isn't walked: the count's notes say how many, how much at most, and the
+  first folder.
 
 For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
 given and the roots read.

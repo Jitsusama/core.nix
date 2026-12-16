@@ -30,6 +30,11 @@ fn filled(path: &Path) {
     file.sync_all().unwrap();
 }
 
+/// A state folder of a count's own to hold its disk under.
+fn state() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
+}
+
 /// Whether `error` is a walk's refusal of a disk no class has a root
 /// on, and no other failure.
 fn refuses_a_disk_of_no_root(error: &std::io::Error) -> bool {
@@ -53,8 +58,15 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted =
-        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
+    let counted = disk_guard::walked::disk(
+        &opened(&dir),
+        &dir,
+        &classes,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     let counted = counted.unwrap().unwrap();
     assert_eq!(
         counted.walked_of.as_deref(),
@@ -94,8 +106,15 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
         ("never".to_owned(), class(&elsewhere.join("never/made"))),
         ("proc".to_owned(), class(elsewhere)),
     ]);
-    let counted =
-        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
+    let counted = disk_guard::walked::disk(
+        &opened(&dir),
+        &dir,
+        &classes,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     let counted = counted.unwrap().unwrap();
     let named: Vec<_> = counted
         .classes
@@ -121,7 +140,15 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
     );
     let other = BTreeMap::from([("here".to_owned(), class(&dir))]);
     let asked = opened(elsewhere);
-    let counted = disk_guard::walked::disk(&asked, elsewhere, &other, &[], "this case", &|| false);
+    let counted = disk_guard::walked::disk(
+        &asked,
+        elsewhere,
+        &other,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     assert!(
         counted.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {counted:?}"
@@ -149,8 +176,15 @@ fn this_machine_s_walk_goes_through_no_link() {
         ("past".to_owned(), class(&dir.join("link/inner"))),
         ("real".to_owned(), class(&real)),
     ]);
-    let counted =
-        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
+    let counted = disk_guard::walked::disk(
+        &opened(&dir),
+        &dir,
+        &classes,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(real.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted
@@ -176,8 +210,15 @@ fn this_machine_s_walk_goes_through_no_link() {
         counted.notes
     );
     let none = BTreeMap::new();
-    let classless =
-        disk_guard::walked::disk(&opened(&dir), &dir, &none, &[], "this case", &|| false);
+    let classless = disk_guard::walked::disk(
+        &opened(&dir),
+        &dir,
+        &none,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     assert!(
         classless.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {classless:?}"
@@ -196,7 +237,15 @@ fn this_machine_s_walk_counts_the_disk_it_was_handed_whatever_the_name_says_sinc
     filled(&dir.join("file"));
     let classes = BTreeMap::from([("here".to_owned(), class(&dir))]);
     let (asked, named) = (opened(&dir), Path::new("/dev"));
-    let counted = disk_guard::walked::disk(&asked, named, &classes, &[], "this case", &|| false);
+    let counted = disk_guard::walked::disk(
+        &asked,
+        named,
+        &classes,
+        &[],
+        state().path(),
+        "this case",
+        &|| false,
+    );
     let here = disk_guard::pool::pool(&dir).unwrap();
     assert_ne!(
         disk_guard::pool::pool(named).ok(),
@@ -209,5 +258,45 @@ fn this_machine_s_walk_counts_the_disk_it_was_handed_whatever_the_name_says_sinc
             .ok(),
         Some(Some((here, 1))),
         "the walk counted the disk its name says, where no class has a root"
+    );
+}
+
+#[test]
+fn this_machine_s_walk_stands_aside_while_another_count_holds_its_disk() {
+    use disk_guard::counting::said::{Answer, answer};
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    fs::create_dir(dir.join("a")).unwrap();
+    filled(&dir.join("a/file"));
+    let classes = BTreeMap::from([("a".to_owned(), class(&dir.join("a")))]);
+    let state = state();
+    let count = || {
+        let asked = opened(&dir);
+        disk_guard::walked::disk(
+            &asked,
+            &dir,
+            &classes,
+            &[],
+            state.path(),
+            "this case",
+            &|| false,
+        )
+    };
+    let first = count().unwrap().unwrap();
+    // The lock that count left, held as a count under way holds it.
+    let folder = state.path().join(format!("account/{:016x}", first.disk));
+    let lock = fs::File::open(folder.join("lock")).unwrap();
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive).unwrap();
+    let second = count().unwrap_err();
+    assert_eq!(
+        answer(&second),
+        Some(Answer::UnderWay),
+        "a walk of a disk another count holds wasn't answered as one under way: {second}"
+    );
+    drop(lock);
+    let third = count();
+    assert!(
+        matches!(third, Ok(Some(_))),
+        "a walk didn't count its disk once the other count let it go: {third:?}"
     );
 }

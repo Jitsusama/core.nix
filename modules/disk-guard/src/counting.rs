@@ -561,6 +561,35 @@ fn emptied(folder: &Path) {
     }
 }
 
+/// Holds the disk numbered `disk` for one count of it, in the folder
+/// of its own beneath `account` that the count's working files are
+/// kept in: the folder, and the lock, held until it is dropped and let
+/// go by the kernel however its holder ends. A disk another count
+/// holds is answered as under way, of whichever kind either count is.
+///
+/// # Errors
+///
+/// Where another count holds the disk, or the folder or its lock
+/// can't be made.
+pub fn alone(account: &Path, disk: u64) -> io::Result<(PathBuf, fs::File)> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let folder = account.join(format!("{disk:016x}"));
+    // The guard's own working files, which nothing else reads: made
+    // the machine's alone, and one made otherwise closed.
+    let mut closed = fs::DirBuilder::new();
+    closed.recursive(true).mode(0o700).create(&folder)?;
+    fs::set_permissions(account, fs::Permissions::from_mode(0o700))?;
+    let lock = fs::File::create(folder.join(LOCK))?;
+    // One another count holds is said as that, since a file a writer
+    // holds a lease on refuses its open with the same error.
+    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
+    locked.map_err(|held| match held {
+        rustix::io::Errno::WOULDBLOCK => said::under_way(),
+        other => other.into(),
+    })?;
+    Ok((folder, lock))
+}
+
 /// What the class roots and swap files of one disk are on it.
 #[cfg(target_os = "linux")]
 struct Marked {
@@ -645,7 +674,6 @@ pub fn disk(
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<crate::accounting::Counted>> {
     use crate::accounting::{Counted, SWAP};
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let walk = crate::disk_reads::Walk::start();
     // One handle says the disk's pool, its sysfs folder and the folder
     // its trees are searched through, so the disk watched, marked and
@@ -682,21 +710,8 @@ pub fn disk(
     // the subvolumes placed file by file read again.
     let declared_as = fingerprint(&format!("{names:?} {marks:?}"));
     let account = state.join("account");
-    let folder = account.join(format!("{disk:016x}"));
-    // The guard's own working files, which nothing else reads: made
-    // the machine's alone, and one made otherwise closed.
-    let mut closed = fs::DirBuilder::new();
-    closed.recursive(true).mode(0o700).create(&folder)?;
-    fs::set_permissions(&account, fs::Permissions::from_mode(0o700))?;
-    let lock = fs::File::create(folder.join(LOCK))?;
-    // Held until this returns; the kernel lets it go however that is.
-    // One another count holds is said as that, since a file a writer
-    // holds a lease on refuses its open with the same error.
-    let locked = rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive);
-    locked.map_err(|held| match held {
-        rustix::io::Errno::WOULDBLOCK => said::under_way(),
-        other => other.into(),
-    })?;
+    // Held until this returns.
+    let (folder, _lock) = alone(&account, disk)?;
     // Any folder of the disk serves a search, so a root that is a
     // file is searched through the folder it was found in. It is held
     // to the file's disk besides: one on another disk would have that
