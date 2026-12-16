@@ -5,64 +5,18 @@
 //! counted by itself. A stand-in answers as a node does, each kind
 //! with the fields the command asks it for.
 
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use std::sync::{Arc, Mutex};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-/// What a stand-in node holds: each kind it serves and that kind's
-/// records. A kind it holds none of it refuses, in a node's words.
-type Held = Map<String, Value>;
+mod one_line;
+mod socket_home;
+mod vita_node;
 
-/// A socket at `path` answering the daemon interface's hello and each
-/// list of a kind `held` holds, refusing any other kind as a node
-/// refuses one it doesn't serve; with every list it was asked.
-fn stand_in(path: &Path, held: Held) -> Arc<Mutex<Vec<Value>>> {
-    let listener = UnixListener::bind(path).expect("a socket");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let heard = asked.clone();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
-            let mut writing = stream.try_clone().expect("the socket clones");
-            for line in BufReader::new(stream).lines() {
-                let Ok(line) = line else { break };
-                let ask: Value = serde_json::from_str(&line).expect("a line of JSON is asked");
-                let answer = answered(&held, &ask);
-                heard.lock().expect("what was asked").push(ask);
-                if writeln!(writing, "{answer}").is_err() {
-                    break;
-                }
-            }
-        }
-    });
-    asked
-}
-
-/// What a node holding `held` answers `ask`.
-fn answered(held: &Held, ask: &Value) -> Value {
-    let id = ask["id"].clone();
-    if ask["ask"] == "hello" {
-        return json!({"id": id, "version": 1, "domain": "node", "state": "answering", "kinds": {}});
-    }
-    let kind = ask["kind"].as_str().unwrap_or_default();
-    match held.get(kind) {
-        Some(records) if ask["ask"] == "list" => json!({"id": id, "records": records, "took": 0}),
-        _ => json!({"id": id, "error": {
-            "code": "unknown-kind", "message": format!("this node holds no \"{kind}\""),
-        }}),
-    }
-}
-
-/// A home with a socket's path in it.
-fn home() -> (tempfile::TempDir, PathBuf) {
-    let home = tempfile::tempdir().expect("a home");
-    let socket = home.path().join("stand-in.sock");
-    (home, socket)
-}
+use one_line::line;
+use socket_home::home;
+use vita_node::{Held, stand_in};
 
 /// What `mycelium vita` and `words` did, asked of the node at `socket`.
 fn vita(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
@@ -84,12 +38,6 @@ fn vita(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
         .expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
-}
-
-/// The one line of JSON `printed` is.
-fn line(printed: &str) -> Value {
-    assert_eq!(printed.lines().count(), 1, "one line is printed: {printed}");
-    serde_json::from_str(printed).expect("a line of JSON")
 }
 
 /// The instant `hours` hours before now, as a node writes one.
@@ -476,7 +424,7 @@ fn the_node_is_asked_once_for_only_the_fields_the_count_reads() {
     let asked = stand_in(&socket, realm());
 
     let (ran, _) = vita(home.path(), &socket, &["-o", "json"]);
-    assert!(ran.status.success());
+    assert!(ran.status.success(), "the count is read: {ran:?}");
     let asked = asked.lock().expect("what was asked");
     assert_eq!(
         asked.iter().filter(|ask| ask["ask"] == "hello").count(),
