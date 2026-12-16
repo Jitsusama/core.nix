@@ -237,7 +237,15 @@ shipped and tested.
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
-  (the folder `spawn` would open it in) and `updated`. What a
+  (the folder `spawn` would open it in) and `updated`. A quest
+  a worker machine left behind also says `leftBehind`: the machine it
+  was found `on`, when it was last `written` where the node
+  still says, and when home's node had it `takenUp`. It is one
+  that began on a worker machine, that no living session names
+  and that went a day with no write, by the node's one read of
+  the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
+  asked once a pass; its priority stands, no file of it changes,
+  and where the node gives no answer no quest says `leftBehind`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
@@ -977,6 +985,13 @@ while it waits its turn leaves without running.
   moved before then, and a started session that makes no quest
   of its own leave no `split-told`; and a lead's word is told
   from no record, so a start a lead asked for counts.
+
+  Only the first: a `split-said` entry of the session's log keeps
+  that it was said, written once the quest is, so a quest made
+  once that one was let go counts the start no second time and a
+  create that was refused leaves the next quest the first. On a machine with both a seed
+  and a worker socket the node's word is written as the quest is
+  made, and the seed's cell is kept only where the node named none.
 - The hypha a sprout's start made from its seed is retired when
   its session quits with nothing written under it
   (`sessions/seeded-hypha-end.ts`): no tree, no other session, no
@@ -988,7 +1003,8 @@ while it waits its turn leaves without running.
   cell that asked its start and nobody behind it, and its log
   holds no line of the person's: a start they asked, one whose
   asking cell said they were behind it, and one no node vouches
-  for all leave it standing. A reload, a park, a swap and a
+  for all leave it standing, as does a close of it that waits on
+  their word, held on a row or left by them to stay open. A reload, a park, a swap and a
   signal that takes the session away close nothing, nor does a
   session with no record of how it ended; a pi that is killed
   runs none of this, and no sweep takes what it leaves.
@@ -1005,9 +1021,25 @@ while it waits its turn leaves without running.
   It is named by its hypha's address, or by its session's own
   where it has no hypha: that one ends with its session, and
   reads as an asker that ended once the session's presence names
-  its end (`lib/mesh/own-flow.ts`).
+  its end (`lib/mesh/own-flow.ts`). A machine the person sits at
+  has no node to ask, so there the hypha names the cell its
+  sprout's seed says the session came from, as `split-from`
+  takes it: the word of whoever started pi, which no node
+  vouches for.
   A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. Where a
+  nothing and no quest above it names an address. A hypha made
+  before its record named a cell says no `asker`, so the cell
+  its `split-from` names is read as its asker
+  (`lib/internal/quest/fields/asker.ts`), and the session's own
+  record and end go by that. `split-from` is written also for a
+  start the person asked through a cell, so as such a hypha
+  closes on a worker machine its node is asked once more who
+  asked the session's start, and it is held as theirs where the
+  node may say they did or gives no answer: the stricter of the
+  two readings. And a hypha a cell asked for is held as theirs
+  where a line of their own stands in the log of the session
+  that closes it, so work they took up after it was made is not
+  closed without them. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged
@@ -1045,7 +1077,14 @@ while it waits its turn leaves without running.
   its Journey line counts them ("Concluded the quest, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
-  person, seals as before.
+  person, seals as before. A conclude held with nothing open
+  but a merge that is not yet on their machines is kept beside
+  the hypha's record of what it proposed
+  (`../../lib/mesh/looks/awaited.ts`),
+  so its session need not wait to ask again: once it has gone
+  and the merge is delivered, the machine's turn at hyphae
+  nobody is on concludes it
+  (`../mesh-workflow/peer/delivery-closes.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
@@ -1060,8 +1099,7 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
-  `mesh_end` on a parked session wakes it rather than signalling
-  nothing. Before it ends, the session is asked once to write its
+  Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,
   unless its log already ends on one. The ask starts a turn, and

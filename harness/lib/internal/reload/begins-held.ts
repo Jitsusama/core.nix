@@ -38,10 +38,10 @@
  * word, or the sound seats there (a hold begun in a tree's folder,
  * which comes back where it was) stay too, on this code for good.
  *
- * A seat the idle clock parks is held to the same, since its wake
- * begins the same way (session/worker-clock.ts). Not held: one
- * its person parks. Not
- * seen: a tree's folder and its name are the session's own to make,
+ * A seat that parks is held to the same, since its wake begins the
+ * same way: one the idle clock parks (session/worker-clock.ts) and
+ * one its person parks (park-workflow's worker-asked.ts).
+ * Not seen: a tree's folder and its name are the session's own to make,
  * so a seat can make itself look vouched for; it then follows as
  * every seat did before this, and harms no seat but itself. Nor is
  * the holder's launcher itself seen from inside the fence: the word
@@ -81,6 +81,17 @@ export function beginsSaid(seat: Begun): string {
 	const said = (folder: string | undefined) =>
 		folder ?? "a folder it can't read";
 	return `its hold was begun in ${said(seat.heldIn)}, its conversation was made in ${said(made)}, it runs in ${said(seat.folder)}, and its launcher said no word that a start by its id begins where the conversation was made`;
+}
+
+/**
+ * The folder `seat`'s hold was begun in, where its node said and its
+ * conversation is known to have been made in another: where a start
+ * by its id would begin instead.
+ */
+export function begunApart(seat: Begun): string | undefined {
+	const made = madeIn(seat.record);
+	if (seat.heldIn === undefined || made === undefined) return undefined;
+	return bare(seat.heldIn) === bare(made) ? undefined : seat.heldIn;
 }
 
 /** What a seat's start made again is judged by. */

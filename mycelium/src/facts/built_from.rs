@@ -136,7 +136,7 @@ impl BuiltFrom {
         Some(Self { commit, since })
     }
 
-    /// What the build the link `link` names says the harness was
+    /// What the build the link `sources` name says the harness was
     /// built from, and since when the link names it: the commit its
     /// file says where that file stands, and otherwise the one the
     /// link's own target is named by ([`named_by`]). None where no
@@ -146,12 +146,15 @@ impl BuiltFrom {
     /// stands and is not read as a commit, or its way ends outside
     /// the build ([`stands_at`]), the log then told why as it is of
     /// the system's files: a file that stands is the build's word,
-    /// and its name is never read past it. It says what the next
-    /// session there starts under, and nothing of a session that
-    /// runs there.
+    /// and its name is never read past it. It says the build the
+    /// link names: the next session there starts under it only
+    /// where whatever starts that session starts it on what the
+    /// link names, and a launcher that passes that build over for
+    /// another is asked nothing here. It says nothing of a session
+    /// that runs there.
     ///
-    /// All of it is read `within` the wait its measure's sources
-    /// say for a read that may not answer, a second on a machine
+    /// All of it is read within the wait `sources` say for a read
+    /// that may not answer, a second on a machine
     /// ([`super::Sources::reads_within`]), or none is said
     /// ([`Reads::within`]): the link
     /// and its build are read on a thread of its own, so a place
@@ -164,8 +167,18 @@ impl BuiltFrom {
     /// measure tells the log nothing of it. Measures made at once
     /// each wait for a reading of their own, side by side, and
     /// none is begun while one known to be late is out.
-    pub(super) fn starts_under(files: &SystemFiles, within: Duration) -> Option<Self> {
-        Self::starts_under_by(&files.harness, within, Looked::at)
+    pub(super) fn starts_under(sources: &super::Sources) -> Option<Self> {
+        Self::starts_under_from(sources, Looked::at)
+    }
+
+    /// [`Self::starts_under`] of the link `sources` name, waited
+    /// for as long as they say, and read by `look` where that is
+    /// another than the system's own way ([`Looked::at`]).
+    pub(super) fn starts_under_from(
+        sources: &super::Sources,
+        look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
+    ) -> Option<Self> {
+        Self::starts_under_by(&sources.system.harness, sources.reads_within, look)
     }
 
     /// [`Self::starts_under`] of `link`, read by `look` where that

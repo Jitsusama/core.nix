@@ -63,7 +63,7 @@ import type { Receiver } from "./attention.ts";
 import { heldAsSaid } from "./held-as-said.ts";
 import { takeHeldAtStart } from "./kept-holding.ts";
 import type { LandingKeeper } from "./landing-history.ts";
-import { overNow, type SaidLoad } from "./load.ts";
+import { type SaidLoad, tellsAnew } from "./load.ts";
 import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
@@ -211,6 +211,12 @@ export interface Peer {
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
 	/**
+	 * The acts it holds for its person's word, longest standing first:
+	 * what an end for good takes back, since nobody is left to do them
+	 * (asks-ended.ts). A question or a blocked line is no such act.
+	 */
+	readonly asks: readonly Want[];
+	/**
 	 * The live peer it left its quest's address to, since that peer
 	 * already signed with it (see address.ts).
 	 */
@@ -300,6 +306,12 @@ export interface Peer {
 	 */
 	end(): void;
 	/**
+	 * Say the end its session is making was chosen, by the session or
+	 * its person, in every presence from here: said once what it held
+	 * for its person's word is settled, and before {@link end}.
+	 */
+	chooseEnd(): void;
+	/**
 	 * Say the step a run is on: the tool it is running, and what the call
 	 * is about (see step.ts). Said at most once every STEP_MS, since the
 	 * desktop watches presence and a run starts a tool every few seconds;
@@ -315,9 +327,10 @@ export interface Peer {
 	/** What the mesh took of its hour and its day, carried in from its last presence. */
 	readonly load: SaidLoad | undefined;
 	/**
-	 * Keep this load (load.ts), said with the next presence written, and
-	 * at once where it puts the hour over a bar or back within them, so
-	 * a sender reads it before it sends the next.
+	 * Keep this load (load.ts), said with the next presence written for
+	 * another reason, and at once where it tells a reader something it
+	 * acts on (`tellsAnew`), so a sender reads it before it sends the
+	 * next. A count that only moved lays no presence.
 	 */
 	setLoad(load: SaidLoad): void;
 	/**
@@ -647,6 +660,8 @@ export function localPeer(at: Surroundings): Peer {
 	const began = beganKept(before, at, now());
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
+	// Whether the end it is making was chosen, once it has said so.
+	let endChosen = false;
 	// The file its holder wakes it on, while it's parked.
 	let wakeFile: string | undefined;
 	let scopes: string[] = [];
@@ -863,6 +878,9 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let usage = carriedUsage(before?.usage, new Date(now()));
 	let load = before?.load;
+	// The load its presence last carried, which a count that only moved
+	// leaves standing (see publish).
+	let loadSaid = load;
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
@@ -919,6 +937,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			began,
 			...(ended ? { ended } : {}),
+			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
 			...(busy && step ? { step: stepName(step) } : {}),
@@ -944,7 +963,7 @@ export function localPeer(at: Surroundings): Peer {
 					}
 				: {}),
 			...(usage ? { usage } : {}),
-			...(load ? { load } : {}),
+			...(loadSaid ? { load: loadSaid } : {}),
 			// An ended session runs nothing, whatever its job host last said.
 			...(waits.length > 0 && !ended ? { waits } : {}),
 			// An ended session carries nothing and refuses nothing more.
@@ -1023,11 +1042,13 @@ export function localPeer(at: Surroundings): Peer {
 			...stepsToSay(at.carryFailedSteps),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
-		const text = JSON.stringify(said);
-		if (text === published) return;
+		if (JSON.stringify(said) === published) return;
+		// Laid for another reason, it says the load as it stands.
+		const whole = load ? { ...said, load } : said;
 		try {
-			at.presences.publish({ ...said, at: new Date().toISOString() });
-			published = text;
+			at.presences.publish({ ...whole, at: new Date().toISOString() });
+			loadSaid = load;
+			published = JSON.stringify(whole);
 		} catch {
 			// Unpublished, this peer still hears its groups until it ends;
 			// it is only other senders who cannot see it there.
@@ -1273,6 +1294,11 @@ export function localPeer(at: Surroundings): Peer {
 		get wants() {
 			return shownFirst(personal());
 		},
+		get asks() {
+			return personal()
+				.filter((one) => one.kind === "approval")
+				.sort((one, other) => Date.parse(one.since) - Date.parse(other.since));
+		},
 		get senses() {
 			return [...senses.values()];
 		},
@@ -1286,9 +1312,10 @@ export function localPeer(at: Surroundings): Peer {
 			return load;
 		},
 		setLoad(next) {
-			const was = overNow(load, now()).length > 0;
 			load = next;
-			if (overNow(next, now()).length > 0 !== was) publish();
+			if (!tellsAnew(loadSaid, next)) return;
+			loadSaid = next;
+			publish();
 		},
 		setWaits(next) {
 			waits = waitsToSay(next);
@@ -1481,6 +1508,11 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			publish();
+		},
+		chooseEnd() {
+			if (endChosen) return;
+			endChosen = true;
 			publish();
 		},
 		setStep(tool, detail = "") {

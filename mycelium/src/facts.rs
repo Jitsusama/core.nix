@@ -677,7 +677,7 @@ pub struct Machine {
     )]
     pub unplaced: Option<Box<Unplaced>>,
     /// Whether its node's build reads a hypha's id under `HYPH`
-    /// ([`TakesHyph`]), as its node alone says; left out where not.
+    /// ([`TakesHyph`]): its node's word alone, none once put back.
     #[serde(
         default,
         skip_serializing_if = "TakesHyph::is_unread",
@@ -1177,7 +1177,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system, sources.reads_within),
+        starts_under: BuiltFrom::starts_under(sources),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),

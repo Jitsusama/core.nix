@@ -220,18 +220,13 @@ fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &s
 }
 
 /// The one session the node lists as running in `hold` here, by an
-/// address, which is the cell a sprout from it counts toward; or why
-/// there is none to count it toward.
+/// address, which is the cell an ask from it counts toward; or why
+/// which cell asks can't be told, in the one line every ask from that
+/// hold is refused in ([`lanes::untold`]).
 pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
-    listed_in(shared, hold).map_err(|several| {
-        if several {
-            format!(
-                "more than one session is listed in {hold}, so whose sprout it is can't be told"
-            )
-        } else {
-            format!("no session is listed in {hold}, so no cell is there to sprout")
-        }
-    })
+    let sessions = shared.lock().state.sessions();
+    let listed = lanes::listed_on(&sessions, &shared.machine, hold).cloned();
+    listed.map_err(|several| lanes::untold(&sessions, &shared.machine, hold, several))
 }
 
 /// That one session; or whether the node lists several there, where

@@ -200,7 +200,10 @@ A look laid again over the one it replaces, opening the same thing,
 its file reading the same and offering the same choices, is said on
 that raising in place: his launcher rings for a new raising, so it
 rings for none, and a look that waited beneath another stays beneath
-it. A raising's count holds his pick to what he read, so one that
+it. So is one laid again with a thread, without one or on another:
+a thread only folds a session's looks, he is shown none of it, and
+the look folds from then on the thread it was last laid with. A
+raising's count holds his pick to what he read, so one that
 opens or offers something else, or whose file reads otherwise, is a
 new ask, raised as one. Two looks laid again in other words, each over
 the other, rang him five times in twenty-two minutes (14 December).
