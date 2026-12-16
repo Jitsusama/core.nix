@@ -40,7 +40,8 @@ dialled from both ends, as cloud machines given each other's lines
 are. With none the realm is a star: a worker links the person's node
 alone. Two workers that dial each other take each other's link over
 again and again, and a link that began again counts what it sent
-anew, so the workers' bytes read low there.
+anew, so the workers' bytes read low there. The table counts those
+takeovers from the workers' logs, all summed; a star has none.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \

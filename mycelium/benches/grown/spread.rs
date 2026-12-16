@@ -212,6 +212,33 @@ impl Spread {
         ))
     }
 
+    /// How many times the workers' nodes say a newer link with a
+    /// machine took over the link they held with it, all summed. Two
+    /// workers that dial each other each arrive at the other as a
+    /// newer link, so each takes the other's over and is dialled
+    /// again (`src/link/takeover.rs`). It has no bound: the code
+    /// names none.
+    pub fn took_over(&self) -> Measure {
+        let taken: usize = (self.workers.iter())
+            .map(|(home, _)| {
+                // A worker's node that wrote no log said none taken.
+                let log = fs::read_to_string(home.log()).unwrap_or_default();
+                log.lines().filter(|line| taken_over(line)).count()
+            })
+            .sum();
+        Measure::said(
+            "workers",
+            "links a newer link with the same machine took over, all summed",
+            home::to_f64(taken),
+            "",
+        )
+        .noted(format!(
+            "in {:.0} s since the nodes started, by {} workers' logs",
+            self.begun.elapsed().as_secs_f64(),
+            self.workers.len()
+        ))
+    }
+
     /// How many links the person's node says ended, and what its log
     /// said just before the first: a link that ends takes its
     /// machine's cells out of reach until another is dialled.
@@ -315,6 +342,12 @@ impl Spread {
 /// Whether `line` of a node's log says a link ended or failed.
 fn link_gone(line: &str) -> bool {
     line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
+}
+
+/// Whether `line` of a node's log says a newer link with a machine
+/// took over the one it held with it.
+fn taken_over(line: &str) -> bool {
+    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
 }
 
 /// Which worker `line` names, by the number its machine is named
