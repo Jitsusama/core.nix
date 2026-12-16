@@ -6,7 +6,7 @@
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	CHECKS_CARRIED_MOST,
 	CHECKS_WATCH_MS,
@@ -21,40 +21,18 @@ import type {
 import {
 	announceJobHost,
 	type Job,
-	type JobOutcome,
 	type JobSpec,
 	jobStopReason,
 } from "../../../lib/jobs/index.ts";
 import { announceSenseWatcher } from "../../../lib/mesh/sense-watch.ts";
+import { fakeJobs } from "../../support/fake-job.ts";
 import { quietFor, until } from "../../support/until.ts";
 
 /** How often the watches here look, and how many looks count as quiet. */
 const LOOK_MS = 5;
 const A_FEW_LOOKS = 12;
 
-const controllers: AbortController[] = [];
-const disposers: (() => void)[] = [];
-
-afterEach(() => {
-	for (const controller of controllers.splice(0))
-		controller.abort(jobStopReason("session"));
-	for (const dispose of disposers.splice(0)) dispose();
-});
-
-/** A job, recording what it says. */
-function fakeJob(id: string) {
-	const controller = new AbortController();
-	controllers.push(controller);
-	const outcomes: JobOutcome[] = [];
-	const job: Job = {
-		id,
-		signal: controller.signal,
-		finish: (outcome) => outcomes.push(outcome),
-		onDelivered: () => {},
-		withdraw: () => false,
-	};
-	return { job, outcomes, controller };
-}
+const { fakeJob, disposers } = fakeJobs();
 
 const rollup = (state: ChecksRollup["state"]): ChecksRollup => ({
 	state,

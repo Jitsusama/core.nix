@@ -122,20 +122,7 @@ it("finds the change a watch from another machine names, and reads its checks", 
 it("asks for word of the change by its provider's unit", async () => {
 	const stub = activate(RUNNING);
 	const bus = stub.pi.events as unknown as EventBus;
-	const stops: AbortController[] = [];
-	announceJobHost(bus, {
-		start(): Job {
-			const stop = new AbortController();
-			stops.push(stop);
-			return {
-				id: `j${stops.length}`,
-				signal: stop.signal,
-				finish: () => {},
-				onDelivered: () => {},
-				withdraw: () => false,
-			};
-		},
-	});
+	const { stops } = hosting(bus);
 	const asked: string[] = [];
 	announceSenseWatcher(bus, () => ({
 		watch(said) {

@@ -523,6 +523,30 @@ function clocksOf(here: TakingHere) {
 }
 
 /**
+ * Give a taken-up watch's place back where its job is stopped before
+ * the watch is armed, since nothing armed would hear the stop; true
+ * where it was stopped before it began, and nothing more is to run.
+ */
+function stoppedUnarmed(
+	job: Job,
+	armed: () => boolean,
+	leave: () => void,
+): boolean {
+	if (job.signal.aborted) {
+		leave();
+		return true;
+	}
+	job.signal.addEventListener(
+		"abort",
+		() => {
+			if (!armed()) leave();
+		},
+		{ once: true },
+	);
+	return false;
+}
+
+/**
  * Watch on, here, the checks a move carried in, under the job id it had
  * and to the deadline it started with; nothing when the work is not a
  * watch this version can read, when this session already watches that
@@ -564,18 +588,7 @@ export function takeUpChecks(
 			handed: () => carry?.handed(),
 		},
 		start: (job) => {
-			// Stopped before it began: the listener below would never hear.
-			if (job.signal.aborted) {
-				leave();
-				return;
-			}
-			job.signal.addEventListener(
-				"abort",
-				() => {
-					if (armed === undefined) leave();
-				},
-				{ once: true },
-			);
+			if (stoppedUnarmed(job, () => armed !== undefined, leave)) return;
 			const cannot = (why: string) => {
 				leave();
 				job.finish({
@@ -660,18 +673,7 @@ export function takeUpChecksUnit(
 			handed: () => carry.handed(),
 		},
 		start: (job) => {
-			// Stopped before it began: the listener below would never hear.
-			if (job.signal.aborted) {
-				leave();
-				return;
-			}
-			job.signal.addEventListener(
-				"abort",
-				() => {
-					if (armed === undefined) leave();
-				},
-				{ once: true },
-			);
+			if (stoppedUnarmed(job, () => armed !== undefined, leave)) return;
 			const cannot = (said: string) => {
 				leave();
 				job.finish({
