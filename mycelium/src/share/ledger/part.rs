@@ -12,15 +12,19 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use super::Ledger;
 
 /// A part of a ledger: one of its maps, or one machine's column of
-/// a map by machine. It reads and changes as what it holds does, and
-/// is written and read as that alone, so a ledger's file names no
-/// part.
+/// a map by machine. A copy of a ledger holds each part the ledger
+/// does, the same one in memory, and a part is copied only as one of
+/// its holders changes it: a word a worker says of what it holds
+/// changes one column of a ledger that may be some megabytes, and
+/// copies that column alone. It reads and changes as what it holds
+/// does, and is written and read as that alone, so a ledger's file
+/// names no part.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Part<T>(Arc<T>);
 
-impl<T: Clone> Clone for Part<T> {
+impl<T> Clone for Part<T> {
     fn clone(&self) -> Self {
-        Self(Arc::new(T::clone(&self.0)))
+        Self(Arc::clone(&self.0))
     }
 }
 

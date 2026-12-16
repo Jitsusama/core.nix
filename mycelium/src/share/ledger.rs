@@ -948,8 +948,9 @@ pub struct Looked {
 
 impl Looked {
     /// The ledger held still, and copied for changing: the one copy a
-    /// holder that changes it makes. One held anew, which nothing else
-    /// keeps, is handed over as it is.
+    /// holder that changes it makes, which shares each part with the
+    /// ledger read until the holder changes that part ([`Part`]). One
+    /// held anew, which nothing else keeps, is handed over as it is.
     #[must_use]
     pub fn to_change(self) -> Held {
         let ledger = Arc::try_unwrap(self.ledger).unwrap_or_else(|read| copy_of(&read));
