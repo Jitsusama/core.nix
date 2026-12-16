@@ -120,7 +120,7 @@ impl Watched {
 
 impl Guard {
     /// The pool `path` lies on, as the step's thread looks it up
-    /// at each look the guide lists as held beside a folder's
+    /// at each look the README lists as held beside a folder's
     /// first: held as out for as long as the look is, as that one
     /// and the step's measures are. The looks it lists as held by
     /// nothing ask the machine themselves. A look that won't answer holds the
