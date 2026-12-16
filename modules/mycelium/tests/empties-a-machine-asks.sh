@@ -204,8 +204,8 @@ run --all
 ends 0 "an empty list of what stands"
 says "moved skiff to osprey" "an empty list of what stands"
 passed_over "no quest" "it has no quest" '{}' -
-passed_over "a second of its quest beside it" \
-	"its quest has another session on this machine" '{}' Q-ONE "$beside"
+whole="its quest goes whole, and tern of it on this machine isn't named: name it too"
+passed_over "a second of its quest beside it" "$whole" '{}' Q-ONE "$beside"
 passed_over "a second of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
@@ -241,8 +241,7 @@ asked_beside "an ended one of its quest that says no presence" "$unsaid_elsewher
 parked='{"state":"ended","presence":{"state":"parked"}}'
 parked_beside=$(session tern kestrel Q-ONE "$parked")
 parked_elsewhere=$(session tern heron Q-ONE "$parked")
-passed_over "a parked one of its quest beside it" \
-	"its quest has another session on this machine" '{}' Q-ONE "$parked_beside"
+passed_over "a parked one of its quest beside it" "$whole" '{}' Q-ONE "$parked_beside"
 passed_over "a parked one of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
 

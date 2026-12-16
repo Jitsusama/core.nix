@@ -20,7 +20,10 @@ import {
 	withSession,
 } from "../../../lib/core/session/index.ts";
 import { teePersists } from "../../../lib/internal/shell/kept.ts";
-import type { Spawned } from "../../../lib/internal/shell/spawner-register.ts";
+import type {
+	Spawned,
+	Told,
+} from "../../../lib/internal/shell/spawner-register.ts";
 import { SPAWNER_VARIABLE } from "../../../lib/internal/shell/spawner-variable.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import {
@@ -101,8 +104,8 @@ describe("the agent's bash for a conversation", () => {
 	) {
 		const program = spawnerStandIn();
 		const register = vi.fn<
-			(spawned: Spawned, session: string) => Promise<void>
-		>(async () => undefined);
+			(spawned: Spawned, session: string) => Promise<Told>
+		>(async () => "taken");
 		const bash = agentBash(root, {}, { kind: "none" }, conversation, {
 			env: { [SPAWNER_VARIABLE]: "on" },
 			program: "/run/pi-spawner",

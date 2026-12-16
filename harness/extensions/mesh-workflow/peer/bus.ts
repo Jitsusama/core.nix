@@ -21,6 +21,10 @@ import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
 import {
+	isOwnFlowAsk,
+	OWN_FLOW_ASK,
+} from "../../../lib/internal/session/own-flow-ask.ts";
+import {
 	isOwnOnMeshAsk,
 	OWN_ON_MESH_ASK,
 } from "../../../lib/internal/session/own-on-mesh.ts";
@@ -62,6 +66,12 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import {
+	askedUnanswered,
+	questGroupIn,
+	thereToRead,
+	webOf,
+} from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
@@ -420,6 +430,18 @@ export function onBus(m: MeshState, f: Handing) {
 		if (data.check !== true && f.hearingNow()) {
 			data.refusals.push(STILL_HEARING);
 		}
+		// A worker machine's node wakes a parked session each time what it
+		// senses moves (shown there on 16 December, 40 seconds after the
+		// move), and that wake is a turn, where the same word reaching it
+		// awake starts none. Until a day's count says what those turns
+		// cost, the clock parks none that holds a sense. Its person's Park
+		// is theirs.
+		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
+		if (sensed !== undefined) {
+			data.refusals.push(
+				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
+			);
+		}
 		// An orchestrator with sessions at work under it has their findings
 		// coming, and passing them on is its work.
 		const working = ledAtWork(m.peer);
@@ -474,6 +496,40 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+	});
+
+	// A session's flow reading asks the same of its flow: the cells live
+	// on its mission, there to read what is put to them, and what holds
+	// it on the mesh.
+	m.pi.events?.on(OWN_FLOW_ASK, (data: unknown) => {
+		if (!isOwnFlowAsk(data) || !m.peer || data.session !== m.peer.session)
+			return;
+		const one = m.peer;
+		const own = ownOnMesh(one);
+		const now = Date.now();
+		const live = m.live;
+		const others = thereToRead(
+			m.presences.all(),
+			one.session,
+			live && ((session: string) => live.has(session)),
+		);
+		data.cell = one.signature;
+		data.web = webOf(
+			{
+				questGroup: questGroupIn(one.scopes),
+				...(data.asker === undefined ? {} : { asker: data.asker }),
+			},
+			others,
+		);
+		data.questions = putHereUnanswered(
+			own.messages,
+			own.aliases,
+			own.addresses,
+			now,
+		).length;
+		data.asked = askedUnanswered(own.messages, own.aliases, own.addresses, now);
+		data.waits = waitsNamed(own.leases, now);
+		data.paused = one.paused;
 	});
 
 	/**

@@ -24,9 +24,19 @@ let
     "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
     "${program}/scripts/pi-recall.ts"
   ];
+  # The words of the same copy's reader of one session's entries
+  # (scripts/pi-record.ts), which a node runs for each ask for them
+  # (../../mycelium/node-readers/entries.nix), named as the reader of
+  # a search is.
+  entriesWords = lib.init words ++ [ "${program}/scripts/pi-record.ts" ];
 in
 lib.extendDerivation true {
-  inherit words;
+  inherit words entriesWords;
+  # The reader of a session's entries as one program, for the same
+  # link and by the same reasoning as `command` below.
+  entriesCommand = writeShellScript "pi-record-reader" ''
+    exec ${lib.escapeShellArgs entriesWords} "$@"
+  '';
   # Those words as one program, for a home to lay a link to where its
   # system links its packages (home.nix): a node handed the link runs
   # whichever reader the last switch laid, and no word of the node moves

@@ -142,6 +142,22 @@ closes() {
 		END { exit !found }' "$WORK/out" || fail "$2: no line it said ends «$1»"
 }
 
+# It said the first words on a line before any line with the second.
+before() {
+	awk -v first="$1" -v second="$2" '
+		!a && index($0, first) { a = NR }
+		!b && index($0, second) { b = NR }
+		END { exit !(a && b && a < b) }' "$WORK/out" ||
+		fail "$3: it didn't say «$1» before it said «$2»"
+}
+
+# It said these words on as many lines.
+said_times() {
+	local times
+	times=$(grep -cF -- "$1" "$WORK/out") || times=0
+	((times == $2)) || fail "$3: it said «$1» $times times, not $2"
+}
+
 # What LAYS over the session of an address in the list, as a filter.
 later() {
 	printf '.Ok.Sessions |= map(if .address == "%s" then . * %s else . end)\n' "$1" "$2"
