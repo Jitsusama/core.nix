@@ -1,0 +1,7 @@
+{
+	"name": "SORE_WINDOW_MS",
+	"where": "lib/internal/pain/sore.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "How far back a pain's meetings are counted toward sore: five of one signature within a day, in whatever sessions, is a cause a cell should mend, where five in a month is noise."
+}

@@ -57,10 +57,10 @@
 //! by saying none. A cell that reads strangers' text is told no
 //! more on a worker than here: a unit asked for a cell the ask says
 //! runs strictly fenced, or with no fence said, as an older worker
-//! asks, is judged at the strictest
-//! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]).
-//! Each unit not open so is answered as shut, for the worker to tell
-//! its cell so. Only the end of a link this node
+//! asks, is judged at the strictest ([`Open::opens`](crate::sense::Open::opens)
+//! of [`Kind::Strict`]). A unit its source says stays here is open to no worker at any
+//! fence ([`Sources::stays`](crate::sense::Sources::stays)). Each unit not open so is
+//! answered as shut, for the worker to tell its cell so. Only the end of a link this node
 //! dialled by its own program, which releases the machine, and knew
 //! its name before its hello, hands a fence on: a make of its booked
 //! that very name, or the place the program was given, as by a line
@@ -474,9 +474,10 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
 /// writes itself: where the table names it, for a cell in an agent's
 /// fence or none, whose reach the worker's own table judged; and where
 /// it opens it to the strictest, for a strict cell or one with no fence
-/// said.
+/// said; and never one its source says stays here, at any fence.
 fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
+        _ if open.sources().stays(unit) => false,
         Some(Kind::None | Kind::Fence) => open.names(unit),
         Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
     }

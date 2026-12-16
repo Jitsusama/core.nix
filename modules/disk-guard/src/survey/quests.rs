@@ -38,15 +38,21 @@ pub(super) fn offer_quests(
         rosters,
         shared,
         machine,
+        temp_keeps,
+        live_temp_keeps,
         ..
     } = source
     else {
         return;
     };
+    let keeps = crate::scratch::TempKeeps {
+        left: temp_keeps.0.as_secs_f64(),
+        live: live_temp_keeps.0.as_secs_f64(),
+    };
     let resting = (rosters.as_deref(), world.parks.get(name));
     let worked = Worked::read(sessions.as_deref(), resting, world);
     let here = Here::read(machine.as_deref());
-    let held = offer_workspaces(path, quests, (&worked, &here), shared, world, offers);
+    let held = offer_workspaces(path, quests, (&worked, &here), keeps, shared, world, offers);
     world.carried.add(held);
 }
 
