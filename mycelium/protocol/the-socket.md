@@ -2104,9 +2104,9 @@ an hour that are its own; where the link or its build gives a
 measure's reading no answer within a second, for that measure and
 each after it until that reading ends, which the node's log is
 told as it is of a work disk not read in time; where that reading
-can't be begun or ends with no answer, which no log is told; from
-a node built before the word; and where a node hears a word that
-names no commit whole. A node told
+can't be begun or ends with no answer, of which the measure tells
+no log; from a node built before the word; and where a node hears
+a word that names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
 nothing, with its first hop as the link says it, in quotes and

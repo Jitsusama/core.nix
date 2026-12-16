@@ -1,8 +1,11 @@
 //! A read of one of this machine's disks held to a bound, so a disk
 //! that doesn't answer costs a measure that bound and no more: the
-//! read is made on a thread of its own, one at a time for each
-//! folder read, and the log is told of a folder's reads that
-//! weren't done in time once in a while, however many there are.
+//! read is made on a thread of its own, none begun for a folder
+//! while one of it is known to be out, and the log is told of a
+//! folder's reads that weren't done in time once in a while,
+//! however many there are. The list of them is held to look and
+//! to note alone, never through a wait, so measures made at once
+//! wait side by side and none for another.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -57,11 +60,19 @@ impl<Read: Send + 'static> Reads<Read> {
     /// knows as `what`, or none where it isn't done within `within`
     /// of `now`, when it is asked. The read is made on a thread of
     /// its own, which a disk that never answers holds for as long.
-    /// So while a read of `folder` is out none is said and no other
-    /// is begun, the measure not held at all; once it is found ended
-    /// what it came to is let go, and the disk is read anew. A read
-    /// that ends with no answer, as where no thread can be begun, is
-    /// none said and nothing out.
+    /// So while a read of `folder` is known to be out none is said
+    /// and no other is begun, the measure not held at all; once it
+    /// is found ended what it came to is let go, and the disk is
+    /// read anew. A read that ends with no answer, as where no
+    /// thread can be begun, is none said and nothing out.
+    ///
+    /// The list is held to look and to note, never while a read is
+    /// waited for: measures made at once of one folder each begin a
+    /// read and wait for their own, side by side. Where more than
+    /// one isn't done in time the first is the one known as out,
+    /// and the others' are let go to end by themselves, so a disk
+    /// that stops answering holds as many threads as measures were
+    /// made of it at once, and one from then on.
     ///
     /// The log is told as a read isn't done in time and as that
     /// read is found ended, and of one folder no more than that in
@@ -77,22 +88,8 @@ impl<Read: Send + 'static> Reads<Read> {
         (within, now): (Duration, Instant),
         read: impl FnOnce() -> Read + Send + 'static,
     ) -> Option<Read> {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let at = folder.display();
-        if let Some(of) = kept.get_mut(folder)
-            && let Some((late, waited, told)) = &of.out
-        {
-            if matches!(late.try_recv(), Err(TryRecvError::Empty)) {
-                return None;
-            }
-            let (waited, told) = (said_wait(*waited), *told);
-            of.out = None;
-            if told {
-                said!(
-                    "the read of {what} at {at} that wasn't done within {waited} has ended, \
-                     so it is read anew"
-                );
-            }
+        if self.out_still(what, folder) {
+            return None;
         }
         let (answers, answer) = mpsc::channel();
         drop(std::thread::Builder::new().spawn(move || drop(answers.send(read()))));
@@ -100,51 +97,85 @@ impl<Read: Send + 'static> Reads<Read> {
             Ok(read) => Some(read),
             Err(RecvTimeoutError::Disconnected) => None,
             Err(RecvTimeoutError::Timeout) => {
-                let unsaid = match kept.get_mut(folder) {
-                    None => Some(0),
-                    Some(of) if now.duration_since(of.told) < BETWEEN => {
-                        of.unsaid = of.unsaid.saturating_add(1);
-                        None
-                    }
-                    Some(of) => Some(std::mem::take(&mut of.unsaid)),
-                };
-                if let Some(unsaid) = unsaid {
-                    let waited = said_wait(within);
-                    let untold = match unsaid {
-                        0 => String::new(),
-                        unsaid => format!(
-                            "; reads of it that weren't done in time since the log was last \
-                             told of one, and went untold: {unsaid}"
-                        ),
-                    };
-                    said!(
-                        "{what} at {at} wasn't read within {waited}, so its measure says none \
-                         of it and begins no other read until that one ends{untold}"
-                    );
-                }
-                let of = kept.entry(folder.to_owned()).or_insert(Kept {
-                    out: None,
-                    told: now,
-                    unsaid: 0,
-                });
-                if unsaid.is_some() {
-                    of.told = now;
-                }
-                of.out = Some((answer, within, unsaid.is_some()));
+                self.note_out(what, folder, (within, now), answer);
                 None
             }
         }
     }
 
-    /// Notes a read of `folder` as the one out. A stand-in: its
-    /// cases come first, and what they ask for is laid after them.
+    /// Whether a read of `folder` known to be out is out still. One
+    /// found ended is let go, and the log told so where it was told
+    /// of that read.
+    fn out_still(&self, what: &str, folder: &Path) -> bool {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(of) = kept.get_mut(folder) else {
+            return false;
+        };
+        let Some((late, waited, told)) = &of.out else {
+            return false;
+        };
+        if matches!(late.try_recv(), Err(TryRecvError::Empty)) {
+            return true;
+        }
+        let (waited, told) = (said_wait(*waited), *told);
+        of.out = None;
+        if told {
+            let at = folder.display();
+            said!(
+                "the read of {what} at {at} that wasn't done within {waited} has ended, so it \
+                 is read anew"
+            );
+        }
+        false
+    }
+
+    /// Notes the read of `folder` that wasn't done within `within`
+    /// of `now` as the one out, `answer` being where its answer
+    /// comes, and tells the log where it is due a line. Where a
+    /// read of `folder` is known to be out already, as one a
+    /// measure made beside this one noted first, this one is let
+    /// go and nothing is told or counted.
     pub(in crate::facts) fn note_out(
         &self,
-        _what: &str,
-        _folder: &Path,
-        _asked: (Duration, Instant),
-        _answer: Receiver<Read>,
+        what: &str,
+        folder: &Path,
+        (within, now): (Duration, Instant),
+        answer: Receiver<Read>,
     ) {
-        todo!("the first of the reads late at once noted as the one out")
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.get(folder).is_some_and(|of| of.out.is_some()) {
+            return;
+        }
+        let unsaid = match kept.get_mut(folder) {
+            None => Some(0),
+            Some(of) if now.duration_since(of.told) < BETWEEN => {
+                of.unsaid = of.unsaid.saturating_add(1);
+                None
+            }
+            Some(of) => Some(std::mem::take(&mut of.unsaid)),
+        };
+        if let Some(unsaid) = unsaid {
+            let (at, waited) = (folder.display(), said_wait(within));
+            let untold = match unsaid {
+                0 => String::new(),
+                unsaid => format!(
+                    "; reads of it that weren't done in time since the log was last told of \
+                     one, and went untold: {unsaid}"
+                ),
+            };
+            said!(
+                "{what} at {at} wasn't read within {waited}, so its measure says none of it \
+                 and begins no other read until that one ends{untold}"
+            );
+        }
+        let of = kept.entry(folder.to_owned()).or_insert(Kept {
+            out: None,
+            told: now,
+            unsaid: 0,
+        });
+        if unsaid.is_some() {
+            of.told = now;
+        }
+        of.out = Some((answer, within, unsaid.is_some()));
     }
 }
