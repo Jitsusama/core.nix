@@ -400,6 +400,31 @@ describe("watching checks where the node senses the change", () => {
 		expect([seen.looks - then, outcomes.length]).toEqual([0, 0]);
 	});
 
+	// A forge that can't be read is asked on the half minute until it
+	// is: word that the checks still run would else put a watch that
+	// reads nothing on the slow clock, and a look that reads it again
+	// would else leave it on the half minute for its two hours.
+	it("keeps to the half minute while its forge can't be read, whatever the node says, and slows once it is", async () => {
+		const { bus, outcomes } = recordingHost();
+		const asked = sensing(bus);
+		let looks = 0;
+		sensed(bus, {
+			read: async () => {
+				looks += 1;
+				if (looks <= 3) throw new Error("the forge answered nothing");
+				return rollup("pending");
+			},
+		});
+
+		asked[0]?.heard.word(told({ checks: ["failing"], state: ["open"] }));
+		await until("a look that failed", () => looks >= 1);
+		asked[0]?.heard.word(told({ checks: ["pending"], state: ["open"] }));
+		await until("the forge to be read", () => looks >= 4, ENDS_WITHIN_MS);
+		await quietFor(POLL_MS, 6);
+
+		expect([looks, outcomes.length]).toEqual([4, 0]);
+	});
+
 	it("still looks on a clock of its own, for word that never comes", async () => {
 		const { bus, outcomes } = recordingHost();
 		sensing(bus);
