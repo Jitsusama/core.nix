@@ -244,48 +244,21 @@ describe("an entry said lean", () => {
 	// A number, a yes or no and a nothing are a few bytes each, and
 	// most calls are given one: left out, most calls read as short.
 	it("keeps of a call each thing given that is a number, a yes or no or nothing, and none that is a list", () => {
+		const plain = { path: "a.rs", offset: 0, limit: null, far: true, by: 1.5 };
+		const call = { type: "toolCall", id: "call-1", name: "read" };
+		const given = { ...plain, paths: ["a.rs"], within: { from: 1 } };
 		const lean = leanEntry({
 			type: "message",
 			id: "e3",
 			message: {
 				role: "assistant",
-				content: [
-					{
-						type: "toolCall",
-						id: "call-1",
-						name: "read",
-						arguments: {
-							path: "a.rs",
-							offset: 0,
-							limit: null,
-							whole: false,
-							far: true,
-							ratio: 1.5,
-							paths: ["a.rs"],
-							within: { from: 1 },
-						},
-					},
-				],
+				content: [{ ...call, arguments: given }],
 			},
 		});
 
 		expect(lean.message).toEqual({
 			role: "assistant",
-			content: [
-				{
-					type: "toolCall",
-					id: "call-1",
-					name: "read",
-					arguments: {
-						path: "a.rs",
-						offset: 0,
-						limit: null,
-						whole: false,
-						far: true,
-						ratio: 1.5,
-					},
-				},
-			],
+			content: [{ ...call, arguments: plain }],
 		});
 	});
 
