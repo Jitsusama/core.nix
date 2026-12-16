@@ -58,6 +58,22 @@ input pipeline or screen. No unit or running host is installed yet.
   write, keeping attended, quest and launch. Each end is one line in the
   host's journal (endedLine): the conversation's mesh address, its id,
   and why, naming the viewer or caller that asked.
+- tended.ts: tenders, the host's side of a session that runs with no
+  screen of pi's and is tended from the hold its node started it in
+  (../tender/). A tender asks `tend` for one conversation on a
+  connection it keeps open, of the host and never of a child. The
+  roster is watched for it: a conversation that ends, or is let go,
+  has its tender told `ended` and its connection ended, so the hold
+  ends with it; one that becomes another has its tender told `became`,
+  and is tended under its new id. A tender's connection that closes
+  while the host runs on means its hold has gone, so the host closes
+  that conversation as a caller's `close` would, and journals why. A
+  host that is stopping closes every connection and ends nothing for
+  it: the tender asks again of the host that starts next. A `tend` of
+  what the host doesn't hold is refused `not-held`, and a later tender
+  of one conversation takes the earlier one's place, which is told
+  `replaced`. Left wrong: a tender killed while no host listens leaves
+  its conversation held with no hold, as any hosted session is.
 - resume-held.ts: what a start does with each hold it begins with.
   resumeHeld resumes them alone until one has resumed, then
   RESUME_AT_ONCE at a time, in the order `heldOrder` keeps, which a

@@ -10,6 +10,8 @@ extensions and dispatch every callback within its conversation.
 - engine/: conversation ownership and pi's durable agent adapter.
 - screen/: one persistent pi screen per conversation, which viewers join.
 - service/: socket protocol, transport and the persistent restart roster.
+- tender/: the light program a hold keeps for a session that runs here
+  with no screen of pi's, so the hold lasts as long as the session.
 
 Service transport and persistent screens are separate pieces built beside
 the engine. The engine's first landing owns identity, environment and the
