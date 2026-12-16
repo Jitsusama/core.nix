@@ -47,9 +47,9 @@
  * since it is never parked for long. `PI_PARK=off` and a line `stay` in the switch
  * ({@link switchStays}) hold one nobody asked for by hand.
  *
- * Off unless the switch, or `PI_PARK`, turns it on, and only where a
- * holder said where its wake file is, since a session that parks where
- * no holder will wake it is a session ended.
+ * Off unless the switch, or `PI_PARK`, turns it on (a worker machine's
+ * own rule is park-workflow's worker-clock.ts), and only where a holder
+ * will wake it, since a session parked where none will is one ended.
  *
  * A park lasts only as long as the boot it was written in. The holder
  * and its wake file go with the machine, so a marker from before the

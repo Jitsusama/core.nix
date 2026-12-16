@@ -251,6 +251,23 @@ describe("a worker machine's session, idle", () => {
 		expect(exits).toEqual([]);
 	});
 
+	it("is held to home's rule where a holder runs it directly, so no switch parks none", () => {
+		// Told a worker socket, and yet no session its node keeps: its
+		// holder named a wake file and runs this very pi.
+		writeFileSync(
+			join(folder, "held.json"),
+			JSON.stringify({ pid: process.pid }),
+		);
+		const { clock, watched } = clocked({
+			...WORKER,
+			MYCELIUM_WAKE: join(folder, "held.wake"),
+		});
+
+		clock.at += 86_400_000;
+		expect(watched.look()).toBe("parking is off");
+		expect(kept).toBe(0);
+	});
+
 	it("is not parked on a node that wouldn't wake it for a message, which is asked again half an hour on", async () => {
 		unwoken = OLD_NODE;
 		const { clock, watched } = clocked();

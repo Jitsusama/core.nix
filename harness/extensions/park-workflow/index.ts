@@ -3,7 +3,7 @@
  * it waits, for its holder to start it again when something needs it.
  *
  * Off unless the switch or `PI_PARK` turns it on, or the session runs on
- * a worker machine whose switch doesn't say off, and only for a session
+ * a worker machine with no switch written, and only for a session
  * a holder keeps (`MYCELIUM_HELD`), since a parked pi with nobody to wake
  * it has simply ended. See lib/internal/session/park.ts for the contract
  * with the holder and the mesh.

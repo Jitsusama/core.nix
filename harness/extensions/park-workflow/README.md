@@ -70,7 +70,8 @@ the session's presence, so read the two together.
 
 ## Turning It On
 
-It is off until one of these turns it on:
+At home it is off until one of these turns it on. On a worker
+machine it is on where no switch is written, as the second says:
 
 - **The switch,** at
   `~/.local/state/pi/agentic-harness.pi/park-workflow/switch` (under
@@ -88,18 +89,33 @@ It is off until one of these turns it on:
   usual time, since the person may be reading it and would wait out
   its wake at their next key. On macOS every conversation keeps the
   usual limit until a Mac's host survives a park.
-- **On a worker machine** the switch is the machine's own, and until
-  16 December it parked none there but a session it named. Every
-  session there now parks by the same rules, with no switch written:
-  half an hour idle, ten minutes once its pi is over a day old, two
-  where the switch names it. A line `off` parks none but those it
-  names, so one machine can be kept out or tried a session at a
-  time. A worker machine is made by the hour and nobody writes its
-  switch: on 15 December the 24 sessions of one rested 407 hours
-  between them and every one held its process, and at 14:58Z on
-  16 December 180 idle sessions on 11 of them did. What else holds the clock
-  there is said below, with how a session there parks through its
-  node.
+- **On a worker machine,** which here is a session its machine's
+  node keeps (it is told the node's worker socket and no holder runs
+  it directly), the switch is the machine's own, and until 16
+  December it parked none there but a session it named. A machine
+  with no switch written now parks every session by the same rules:
+  half an hour idle, ten minutes once its pi is over a day old. A
+  worker machine is made by the hour and nobody writes its switch:
+  on 15 December the 24 sessions of one rested 407 hours between
+  them and every one held its process, and at 14:58Z on 16 December
+  180 idle sessions on 11 of them did.
+  A switch that stands there is believed only for what it says
+  outright, since what it fails to say can no longer mean go. A
+  session it names parks after two minutes, whatever else it says.
+  A line `off` parks no other, though `on` or `PI_PARK=on` stand
+  beside it: it is the one stop a machine's keeper can write while
+  sessions run, so `off` with names tries a machine a session at a
+  time. A line `on`, or `PI_PARK=on`, parks every session. A switch
+  that says none of these (read empty as it is rewritten, `off`
+  mistyped, another session's name alone) parks none, and so does
+  one that can't be read. `off` stops the parks not yet asked of
+  the node: a session whose node has marked its hold, and which a
+  sense, a joined window or a typed line holds meanwhile, still
+  parks when that lifts. Nothing stops every worker machine at
+  once but a revert laid on each: `off` is written machine by
+  machine, and a session parked stays so until a message wakes it.
+  What else holds the clock there is said below, with how a session
+  there parks through its node.
 - **A line its person wrote,** typed to it or sent from the
   launcher, has a background host's conversation wait as one a
   window views does for the hour after it: its usual half hour idle

@@ -27,6 +27,7 @@
  * park: woken, the session would do what it was started not to.
  */
 
+import { readFileSync } from "node:fs";
 import { beginsElsewhere } from "../../lib/internal/reload/begins-held.ts";
 import {
 	type BeginsCarried,
@@ -35,10 +36,11 @@ import {
 import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
 import {
 	flagsLost,
+	NAMED_PARK_AFTER_MS,
 	PARK_AFTER_MS,
 	PARK_ENV,
 	parkAfterMs,
-	switchOff,
+	parkSwitch,
 } from "../../lib/internal/session/park.ts";
 
 /** Why the clock parks no session nothing vouches the wake's folder of. */
@@ -116,28 +118,59 @@ export function wakeAstray(
 }
 
 /**
+ * The lines of the switch at `path`, read once: nothing where no
+ * switch is written, and `unread` where one stands that can't be
+ * read.
+ */
+function switchSays(path: string): readonly string[] | "unread" | undefined {
+	try {
+		return readFileSync(path, "utf8")
+			.split("\n")
+			.map((line) => line.trim())
+			.filter((line) => line !== "");
+	} catch (error) {
+		const none =
+			error instanceof Error && "code" in error && error.code === "ENOENT";
+		return none ? undefined : "unread";
+	}
+}
+
+/**
  * How long `session` waits idle before it parks, or nothing while
- * parking is off for it: what its switch and `PI_PARK` say of it
- * (`parkAfterMs`), and on a worker machine, where they say nothing of
- * it, the half hour a line `on` gives it, unless the switch says `off`
- * or `PI_PARK` does. A worker machine is made by the hour
- * and nobody writes its switch, so a rule that parks only where one
- * says `on` parks on the machine somebody switched by hand and leaves
- * the rest holding: at 14:58Z on 16 December 180 idle sessions on 11
- * worker machines each held its process. A switch that stands and can't be
- * read is taken to say `off`, failing shut.
+ * parking is off for it. Off a worker machine that is what its switch
+ * and `PI_PARK` say (`parkAfterMs`). On one, a machine with no switch
+ * written parks by the usual half hour: a worker machine is made by
+ * the hour and nobody writes its switch, so a rule that parks only
+ * where one says `on` parks on the machine somebody switched by hand
+ * and leaves the rest holding (at 14:58Z on 16 December 180 idle
+ * sessions on 11 worker machines each held its process).
+ *
+ * With parking the default there, what a switch fails to say can no
+ * longer mean go. So a switch that stands is believed only for what
+ * it says outright: a session it names parks, whatever else it says;
+ * `off` parks no other, though `on` or `PI_PARK=on` stand beside it,
+ * being the one stop a machine's keeper can write while sessions run;
+ * `on`, or `PI_PARK=on`, parks every session. One that says none of
+ * those (read empty as it is rewritten, `off` mistyped, another
+ * session's name alone) parks none, and so does one that can't be
+ * read. `PI_PARK=off` keeps its session out whatever the switch says.
  */
 export function idleWaitMs(
 	session: string,
 	env: NodeJS.ProcessEnv,
-	switchPath: string | undefined,
+	switchPath: string = parkSwitch(),
 	worker: boolean,
 ): number | undefined {
-	const said = parkAfterMs(session, env, switchPath);
-	if (said !== undefined || !worker) return said;
-	return env[PARK_ENV] === "off" || switchOff(switchPath)
-		? undefined
-		: PARK_AFTER_MS;
+	if (!worker) return parkAfterMs(session, env, switchPath);
+	if (env[PARK_ENV] === "off") return undefined;
+	const says = switchSays(switchPath);
+	if (says === undefined) return PARK_AFTER_MS;
+	if (says === "unread") return undefined;
+	if (session !== "" && says.includes(session)) return NAMED_PARK_AFTER_MS;
+	if (says.includes("off")) return undefined;
+	return says.includes("on") || env[PARK_ENV] === "on"
+		? PARK_AFTER_MS
+		: undefined;
 }
 
 /**
