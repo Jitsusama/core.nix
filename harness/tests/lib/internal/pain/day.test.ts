@@ -14,7 +14,7 @@ import { BODY_SIGN, BODY_WORDS, pain } from "../../../support/pain-scratch.ts";
 
 const folder = scratchFolder("pain-day-");
 
-const GATEWAY_WORDS = "The Tool Gateway is not reachable:";
+const GATEWAY_WORDS = "The search index is not reachable:";
 const GATEWAY_SIGN = signOf("failed", "search", GATEWAY_WORDS);
 
 /** The second seeded pain, a tool that failed, met `hoursAgo` before noon. */

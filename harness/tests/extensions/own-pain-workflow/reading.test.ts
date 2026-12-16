@@ -194,7 +194,7 @@ describe("what is told, and how", () => {
 		for (let met = 0; met < 5; met++) {
 			await one.says(
 				"tool_execution_end",
-				ended("search", "The Tool Gateway is not reachable: no token.", true),
+				ended("search", "The search index is not reachable: no token.", true),
 			);
 		}
 

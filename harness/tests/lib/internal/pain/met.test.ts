@@ -85,13 +85,13 @@ describe("what a finished call comes to", () => {
 		expect(
 			painOf(
 				errored(
-					"grokt_bulk_search",
-					"The Tool Gateway is not reachable: no Tool Gateway token is lent in /run/lent now.",
+					"code_bulk_search",
+					"The search index is not reachable: no token for it is lent in /run/lent now.",
 				),
 			),
 		).toMatchObject({
 			kind: "failed",
-			words: "The Tool Gateway is not reachable:",
+			words: "The search index is not reachable:",
 		});
 	});
 
@@ -218,13 +218,13 @@ describe("a pain's signature", () => {
 	});
 
 	it("differs by tool and by kind", () => {
-		const text = "The Tool Gateway is not reachable: no token is lent.";
+		const text = "The search index is not reachable: no token is lent.";
 
-		expect(painOf(errored("grokt_search_code", text))?.sign).not.toBe(
-			painOf(errored("grokt_bulk_search", text))?.sign,
+		expect(painOf(errored("code_search", text))?.sign).not.toBe(
+			painOf(errored("code_bulk_search", text))?.sign,
 		);
-		expect(painOf(unrun("grokt_search_code", text))?.sign).not.toBe(
-			painOf(errored("grokt_search_code", text))?.sign,
+		expect(painOf(unrun("code_search", text))?.sign).not.toBe(
+			painOf(errored("code_search", text))?.sign,
 		);
 	});
 
