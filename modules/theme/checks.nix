@@ -201,6 +201,7 @@ let
   puppyPoses = [
     "puppyBearingA"
     "puppyBearingAOn"
+    "puppyBearingAbout"
     "puppyBearingB"
     "puppyBearingBOn"
     "puppyBearingC"
@@ -242,6 +243,10 @@ let
     "puppyPostingCOn"
     "puppyPostingD"
     "puppyPostingDOn"
+    "puppyRushingA"
+    "puppyRushingB"
+    "puppyRushingC"
+    "puppyRushingD"
     "puppyScratchingA"
     "puppyScratchingB"
     "puppySettling"
