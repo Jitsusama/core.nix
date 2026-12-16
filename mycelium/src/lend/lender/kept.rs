@@ -39,7 +39,11 @@ const MOST: u64 = 1 << 20;
 /// What the file says.
 #[derive(Serialize, Deserialize)]
 struct Kept {
-    /// What may be lent, as a lend file says it.
+    /// What may be lent, as a lend file says it: read as the object
+    /// the file holds ([`crate::heard::word`]), so a map of the name
+    /// the library keeps for a word's text is that map, which is no
+    /// lend, and never whatever lend the text under it would read as.
+    #[serde(deserialize_with = "crate::heard::word")]
     lend: serde_json::Value,
     /// The key it came with.
     key: Key,
