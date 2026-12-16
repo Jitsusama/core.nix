@@ -960,7 +960,7 @@ pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
 percent), Agents' Slice, Traffic, Queue, What Holds Disk, The Node
 Itself (`footprint:node`: the side and drawer its row in
 `footprint/node` has, under the part's name, or "…" of a machine that
-says no `node`) and Up Since
+says no `node` or is out of reach) and Up Since
 (`footprint:up-since`, when the node's `booted` says it booted, as a
 moment; "…" of a machine that says no boot, is out of reach, or says
 a boot after its own measure). Traffic
@@ -1294,20 +1294,26 @@ What the mycelium node itself takes of each machine, from the key
 `node` of the machine's record: `processor` (a share of one core),
 `read` and `written` (bytes a minute at storage), `read_calls` and
 `read_calls_bytes` (a minute), `memory` (bytes resident), `sent` (bytes
-its links sent in the last hour), `disk` (bytes its state holds),
+its links sent in the last hour, with `received` beside it once a node
+counts that), `disk` (bytes its state holds),
 `seconds` (what the rates span), `busy_sessions` and `bar` (the most a
 node at rest may take of `processor`, `read` and `written`). A key the
 record leaves out wasn't read and says "…", never nought; a key this
 doesn't name is passed over. A figure is held to its bar only where
 `busy_sessions` is 0: a node with a session busy, or one that doesn't
-say, is held to none.
+say, is held to none; a figure at its bar isn't over it, and a bar of
+nought holds a figure to nothing. A share below nought, or a count of
+bytes that isn't whole, is read as left out. What its links sent is a
+least by the node's own word, so it wears a plus by its number wherever
+it is said ("3.20+ MB sent in the last hour").
 
-The part `row:footprint:node` sums processor, memory, sent and disk
-over the reached machines whose `node` says all four ("0.326 cores ·
-206 MB memory · 45.7 MB sent in the last hour · 43.4 MB on disk"). While
-that's fewer than the machines reached, each sum is a floor and wears a
-plus by its number ("0.326+ cores"), and the side ends "3 of 5 machines
-read". Where any node at rest is over its bar the side leads, in
+The part `row:footprint:node` sums processor, memory, sent and disk,
+each over the reached machines whose `node` says it ("0.326+ cores ·
+247+ MB memory · 45.7+ MB sent in the last hour · 43.4+ MB on disk").
+A sum that fewer machines say than the node reaches is a floor and
+wears the plus ("0.326+ cores"); one no machine says is "…"; and while
+some reached say no `node` the side ends with how many do ("4 of 5
+machines read"). Where any node at rest is over its bar the side leads, in
 `warning`, with how many ("1 over at rest"), and the three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
@@ -1323,8 +1329,9 @@ none, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led in `warning` by what is furthest over its
 bar where one is. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
-Read, Written, Read Calls, Sent, Received (which no node counts yet,
-so "…"), Disk, Busy Sessions, Measured Over and Bar at Rest.
+Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
+of a node that doesn't count it), Disk, Busy Sessions, Measured Over
+and Bar at Rest.
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least

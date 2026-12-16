@@ -7167,7 +7167,7 @@
           },
           {
             "name": "Sent",
-            "said": "1.50 MB in the last hour"
+            "said": "1.50+ MB in the last hour"
           },
           {
             "name": "Received",
@@ -7209,7 +7209,7 @@
         },
         {
           "keep": 2,
-          "said": "1.50 MB sent in the last hour"
+          "said": "1.50+ MB sent in the last hour"
         },
         {
           "keep": 1,
@@ -8427,7 +8427,7 @@
         },
         {
           "keep": 3,
-          "said": "206+ MB memory"
+          "said": "247+ MB memory"
         },
         {
           "keep": 2,
@@ -8439,7 +8439,7 @@
         },
         {
           "keep": 0,
-          "said": "3 of 5 machines read"
+          "said": "4 of 5 machines read"
         }
       ]
     }
