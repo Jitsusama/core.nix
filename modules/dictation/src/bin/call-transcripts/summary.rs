@@ -87,7 +87,10 @@ const MOST_COMES: usize = 3;
 
 /// How many of the lines a part's answer names are asked about for
 /// those, so a model that names every line costs a part no more than
-/// this many copies and verdicts.
+/// this many lines copied, twice where a copy isn't the line's, and
+/// judged. A line too short to quote is never asked about and isn't
+/// counted: agreement is often a few words, named before the
+/// sentence that says what was agreed.
 const MOST_COMES_TRIED: usize = 5;
 
 /// How many of a line's words a quote may skip between two it keeps, as
@@ -281,7 +284,11 @@ pub fn summarize_as(
         // a few minutes of it, most often its last.
         let answer = ask(&call.comes_prompt(part), PICK_TOKENS)?;
         let mut comes = 0;
-        for index in chosen_of(&answer, part).into_iter().take(MOST_COMES_TRIED) {
+        let named = chosen_of(&answer, part).into_iter();
+        for index in named
+            .filter(|&index| call.says_enough(index))
+            .take(MOST_COMES_TRIED)
+        {
             if comes == MOST_COMES {
                 break;
             }
@@ -396,6 +403,12 @@ impl Call<'_> {
         }
     }
 
+    /// Whether the line `index` has the words to be quoted, so the
+    /// model is asked about it at all.
+    fn says_enough(&self, index: usize) -> bool {
+        self.said[index].text.split_whitespace().count() >= FEWEST_WORDS
+    }
+
     /// The line `index` as a quote to keep, or nothing when the model
     /// finds no point in it, its copy isn't the line's, the words are
     /// someone else's, or they aren't worth keeping.
@@ -406,7 +419,7 @@ impl Call<'_> {
         kind: Kind,
     ) -> Result<Option<String>, String> {
         let line = &self.said[index];
-        if line.text.split_whitespace().count() < FEWEST_WORDS {
+        if !self.says_enough(index) {
             return Ok(None);
         }
         let most = kind.most_words();
@@ -646,9 +659,20 @@ fn seconds(stamp: &str) -> u64 {
         .fold(0, |sum, part| sum * 60 + part.parse::<u64>().unwrap_or(0))
 }
 
-/// Whether a quote question was answered that the line makes no point.
+/// Whether a quote question was answered that the line makes no point:
+/// the word alone, in bold or with a full stop as Gemma sometimes
+/// writes it, or in capitals with its reason after. A copy that opens
+/// on the word as the line says it (None of this ships until...) is a
+/// copy, since a sentence asked for whole starts where it starts.
 fn none(answer: &str) -> bool {
-    answer.is_empty() || answer.to_uppercase().starts_with("NONE")
+    let answer = answer
+        .trim()
+        .trim_matches(['"', '*', '\u{201c}', '\u{201d}']);
+    let alone = answer.trim().trim_end_matches('.');
+    let more = answer.strip_prefix("NONE");
+    alone.is_empty()
+        || alone.eq_ignore_ascii_case("none")
+        || more.is_some_and(|rest| !rest.starts_with(char::is_alphabetic))
 }
 
 /// Whether a quote calls its own speaker by name, as in "Joel, you keep
@@ -736,7 +760,9 @@ fn plain_words(text: &str) -> Vec<String> {
 /// `MOST_SKIPPED` of its words apart unless the answer marks a gap with
 /// an ellipsis, and words left out between show as an ellipsis, so
 /// nothing reads as said that wasn't. Past `most` words it is cut short
-/// and marked so.
+/// and marked so, and what the answer says past them isn't looked for:
+/// a copy that ran on until its room ended inside a word was lost whole
+/// for that last piece of one.
 fn quoted(text: &str, answer: &str, most: usize) -> Option<Quote> {
     let answer = answer.trim().trim_matches(['"', '\u{201c}', '\u{201d}']);
     // Each word wanted, and whether the answer left words out before it.
@@ -753,6 +779,8 @@ fn quoted(text: &str, answer: &str, most: usize) -> Option<Quote> {
     if want.len() < 3 {
         return None;
     }
+    let ran_on = want.len() > most;
+    want.truncate(most);
     let spans = spans(text);
     let line = plain_words(text);
     // Of every place the words are found, the closest together, so a
@@ -774,8 +802,9 @@ fn quoted(text: &str, answer: &str, most: usize) -> Option<Quote> {
             Some(picked)
         })
         .min_by_key(|picked| picked[picked.len() - 1] - picked[0])?;
-    let tail = if found.len() > most { " ..." } else { "" };
-    let found = &found[..found.len().min(most)];
+    // Marked as cut short only where the line itself goes on.
+    let goes_on = found[found.len() - 1] + 1 < line.len();
+    let tail = if ran_on && goes_on { " ..." } else { "" };
     // Someone else's words told inside the quote count too: on the Chad
     // call a quote ran on into "She's like your 50th percentile".
     let reported = reported(&line[found[0].saturating_sub(REPORT_REACH)..found[0]])
