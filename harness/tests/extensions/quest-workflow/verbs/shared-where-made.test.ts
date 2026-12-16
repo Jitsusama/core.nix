@@ -380,7 +380,7 @@ describe("a create on a room", () => {
 		expect(readFileSync(asked, "utf8")).toBe(
 			`share ${above.id}\nshare ${made}\n`,
 		);
-		expect(result.message).toMatch(/^Created subquest /);
+		expect(result.message).toMatch(/^Germinated ramus /);
 		expect(
 			result.message.endsWith(
 				`. Shared from this room as it was made, as its node says: "${made} is shared here"`,

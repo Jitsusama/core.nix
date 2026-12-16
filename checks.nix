@@ -650,7 +650,6 @@ gather {
     ./modules/disko/checks.nix
     ./modules/du/checks.nix
     ./modules/eero/checks.nix
-    ./modules/elsewhere/checks.nix
     ./modules/ergodox/checks.nix
     ./modules/file-link-keys/checks.nix
     ./modules/find/checks.nix
@@ -713,6 +712,7 @@ gather {
     ./modules/mycelium/checks.nix
     ./modules/mycelium/empties/checks.nix
     ./modules/mycelium-built-from/checks.nix
+    ./modules/mycelium-keeps-up/checks.nix
     ./modules/mycelium/sense-reader/checks.nix
     ./modules/name-lookups/checks.nix
     ./modules/name-service/checks.nix
@@ -744,6 +744,7 @@ gather {
     ./modules/pi/fence-display/checks.nix
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
+    ./modules/pi/harness-whole/checks.nix
     ./modules/pi/recall-reader/checks.nix
     ./modules/pi-keys/checks.nix
     ./modules/pi-packages/checks.nix
@@ -764,6 +765,7 @@ gather {
     ./modules/ready-rows/checks.nix
     ./modules/receptor-say/checks.nix
     ./modules/repos/checks.nix
+    ./modules/rests-on-battery/checks.nix
     ./modules/rhythm/checks.nix
     ./modules/ripgrep/checks.nix
     ./modules/sccache/checks.nix

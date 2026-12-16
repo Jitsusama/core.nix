@@ -16,7 +16,16 @@ import {
 	CARRIED_ENTRY,
 	TAKEN_ENTRY,
 } from "../../../extensions/job-workflow/moved.ts";
+import {
+	takeUpTimer,
+	timerCarry,
+} from "../../../extensions/shell-workflow/timer-again.ts";
 import type { CarriedShell } from "../../../lib/internal/shell/carried.ts";
+import {
+	TIMER_WORK,
+	type TimerWork,
+} from "../../../lib/internal/shell/timer-work.ts";
+import { JOBS_TAKEN_UP } from "../../../lib/jobs/host.ts";
 import { findJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
 import { leaveEnds } from "../../../lib/jobs/leaving.ts";
 import { takesUpCarried } from "../../../lib/jobs/take-up.ts";
@@ -233,6 +242,122 @@ describe("a job whose work any machine takes up, as a carry leaves it", () => {
 		expect(waitsOf(none.session.events, "s1")?.[0]).not.toHaveProperty(
 			"laidAgain",
 		);
+	});
+});
+
+describe("a timer's call, as a carry leaves it", () => {
+	/** Cut as a job's label is, so nothing in it reads whole as a wait. */
+	const LABEL = "sleep 3420; date -u +%FT%TZ; echo ...";
+	const TIMER: TimerWork = {
+		kind: TIMER_WORK,
+		command: 'sleep 3420; date -u +%FT%TZ; echo "the hourly count is due"',
+		startedAt: 1_000_000,
+	};
+
+	/** A session whose bash handed one timer to its job host. */
+	async function sleeping() {
+		const session = activate();
+		await session.fire("session_start", { reason: "startup" });
+		const job = findJobHost(session.events)?.start({
+			kind: "shell",
+			label: LABEL,
+			toolCallId: "call-1",
+			carry: timerCarry(TIMER, () => undefined),
+		});
+		return { session, id: job?.id };
+	}
+
+	it("is said as one a carry loses nothing of, though its label is cut short and its shell isn't kept", async () => {
+		const { session, id } = await sleeping();
+
+		expect(waitsOf(session.events, "s1")).toEqual([
+			expect.objectContaining({ job: id, label: LABEL, laidAgain: true }),
+		]);
+		expect(findJobHost(session.events)?.running?.()).toEqual([
+			{ id, kind: "shell", label: LABEL, again: true },
+		]);
+	});
+
+	it("holds no carry that leaves the machine, and still holds a move within it", async () => {
+		// Said laid again and then refused each order, a mover orders it
+		// for ever (our own council, 16 December).
+		const { session, id } = await sleeping();
+		const host = findJobHost(session.events);
+
+		expect(host?.holds?.(undefined, true)).toEqual([]);
+		expect(host?.holds?.()).toEqual([{ id, kind: "shell", label: LABEL }]);
+	});
+
+	it("is left as its command and first start, and run again under its id with the sleep it has left", async () => {
+		const { session, id } = await sleeping();
+
+		expect(leaveEnds(session.events, "s1", [])).toBeTypeOf("function");
+		expect(entries(session, CARRIED_ENTRY)).toEqual([
+			{
+				at: expect.any(Number),
+				jobs: [
+					{
+						id,
+						kind: "shell",
+						label: LABEL,
+						toolCallId: "call-1",
+						work: TIMER,
+					},
+				],
+				results: [],
+			},
+		]);
+
+		// Opened where it landed, a thousand seconds after its first start.
+		const landed = activate(logOf(session));
+		const ran: string[] = [];
+		const takenUp: unknown[] = [];
+		landed.events.on(JOBS_TAKEN_UP, (said) => void takenUp.push(said));
+		takesUpCarried(landed.events, TIMER_WORK, (work) =>
+			takeUpTimer(work, {
+				label: () => LABEL,
+				session: () => "s1",
+				now: () => TIMER.startedAt + 1_000_000,
+				run: (command) => {
+					ran.push(command);
+					return new Promise(() => {});
+				},
+			}),
+		);
+		await landed.fire("session_start", { reason: "startup" });
+
+		expect(ran).toEqual([
+			'sleep 2420; date -u +%FT%TZ; echo "the hourly count is due"',
+		]);
+		expect(findJobHost(landed.events)?.running?.()).toEqual([
+			{ id, kind: "shell", label: LABEL, again: true },
+		]);
+		expect(takenUp, "said as a job that only waits").toEqual([
+			{
+				jobId: id,
+				kind: "shell",
+				label: LABEL,
+				toolCallId: "call-1",
+				waits: true,
+			},
+		]);
+		expect(landed.said, "no end is said, so no turn is spent").toEqual([]);
+		expect(
+			waitsOf(landed.events, "s1"),
+			"and it goes on again as it came",
+		).toEqual([expect.objectContaining({ job: id, laidAgain: true })]);
+	});
+
+	it("is said as stopped where the machine it lands on runs no timer again", async () => {
+		const { session } = await sleeping();
+		leaveEnds(session.events, "s1", []);
+
+		// A harness from before this, or a record that reads as no timer.
+		const landed = activate(logOf(session));
+		await landed.fire("session_start", { reason: "startup" });
+
+		expect(findJobHost(landed.events)?.running?.()).toEqual([]);
+		expect(landed.said.join("\n"), "so the session is told").toContain(LABEL);
 	});
 });
 

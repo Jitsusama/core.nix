@@ -2,16 +2,19 @@
 //! just woken says nothing of its apps for some seconds after its page
 //! says it's on, so the list is asked again while its page says on and
 //! what kept it silent may pass, and once only otherwise, so a TV in
-//! standby, off or not the TV fails in seconds. How each app is asked,
-//! and what its answer says, is apps.rs's.
+//! standby, off or not the TV fails in seconds, said as what its page
+//! said. How each app is asked, and what its answer says, is apps.rs's.
 
 use std::net::IpAddr;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use terminal_kit::{Context, Failure};
+use terminal_kit::{Context, Exit, Failure};
 
-use super::super::{allowed_before, away, off_home_now, reached, said, television, unanswered};
+use super::super::power::Stands;
+use super::super::{
+    allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
+};
 use super::{LISTED, Sweep, agent, answer, asked, found, known, open, order, plain_id, view};
 use crate::model::{Device, Network};
 
@@ -30,21 +33,23 @@ const RELISTED: Duration = Duration::from_millis(500);
 /// answers at the TV's address is a stranger's, so nothing is asked. A
 /// TV silent of its apps is listed again only while its own page says
 /// it's on, as one just woken does; one in standby, off or not the TV is
-/// listed once, so its failure comes in seconds.
+/// listed once, so its failure comes in seconds. A box whose answer isn't
+/// a TV's page isn't asked at all, as an act refuses it; one whose page
+/// is a TV's but gives another hardware address, as a TV on a cable does,
+/// is believed when it lists its apps.
 pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
     let mac = television(device, allowed_before)?;
     let address = reached(device)?;
     if off_home_now(network) {
         return Err(away(format!("{} can't be asked", device.name)));
     }
-    let warms = if open::says_on(mac, address) {
-        WARMS
-    } else {
-        Duration::ZERO
-    };
-    let sweep = listed(context, device, &agent(), address, warms);
+    let stands = open::stands(mac, address);
+    if let Stands::Stranger(Some(what)) = &stands {
+        return Err(stranger(device, Some(what.clone())));
+    }
+    let sweep = listed(context, device, &agent(), address, warms_for(&stands));
     if let Some(why) = sweep.silence(LISTED) {
-        return Err(unanswered(device, &why));
+        return Err(unlisted(device, stands, &why));
     }
     let unsaid = sweep.unsaid().count();
     let mut apps = sweep.apps;
@@ -56,12 +61,51 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     )
 }
 
+/// How long a TV silent of its apps is listed again, by what its own page
+/// said: only one saying it's on may be one just woken.
+fn warms_for(stands: &Stands) -> Duration {
+    if *stands == Stands::On {
+        WARMS
+    } else {
+        Duration::ZERO
+    }
+}
+
+/// Why the TV's apps weren't listed, `why` its last list said none, in
+/// words that agree with what its own page said: one saying it's on is
+/// tried again, as a wake would change nothing; one that isn't the TV is
+/// said so; one in standby or silent is offered its wake. An act whose
+/// TV's page said on says its silence so too.
+pub(super) fn unlisted(device: &Device, stands: Stands, why: &str) -> Failure {
+    match stands {
+        Stands::On => Failure::new(
+            Exit::TryAgain,
+            format!("{} said none of its apps", device.name),
+        )
+        .because(format!(
+            "{why}; its page says it's on, and one just woken can take a minute to say them"
+        ))
+        .try_this(format!("home devices {} apps", word_for(device))),
+        Stands::Stranger(what) => stranger(device, what),
+        Stands::Standby | Stands::Silent(_) | Stands::Unsent(_) | Stands::Unpowered => {
+            unanswered(device, why)
+        }
+    }
+}
+
+/// When a list begun `now` stops starting asks: `LISTED` on, but not past
+/// `by`, the wait's end, unless that comes before `first`, the first
+/// list's own `LISTED`, so a TV listed once has that whole.
+fn bound(now: Instant, by: Instant, first: Instant) -> Instant {
+    (now + LISTED).min(by.max(first))
+}
+
 /// The apps of the TV at `address` as `found` hears them, the command's
 /// way: listed again for `warms` while it says nothing of any and may
 /// yet, a wait shown from the second list on, since the first takes about
 /// a second and a TV just woken says its apps only some seconds later.
-/// No list runs past `warms` or the first list's `LISTED`, whichever is
-/// later, so that is the longest it takes.
+/// No list starts an ask past `warms` or the first list's `LISTED`,
+/// whichever is later; an ask begun just before runs its own time on.
 pub fn listed(
     context: &Context,
     device: &Device,
@@ -70,13 +114,14 @@ pub fn listed(
     warms: Duration,
 ) -> Sweep {
     let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-    let (by, first) = (Instant::now() + warms, Instant::now() + LISTED);
+    let began = Instant::now();
+    let (by, first) = (began + warms, began + LISTED);
     let mut waiting = None;
     let sweep = heard_by(
         by,
         || {
-            let bound = (Instant::now() + LISTED).min(by.max(first));
-            found(&ids, bound, |id| asked(agent, address, id))
+            let until = bound(Instant::now(), by, first);
+            found(&ids, until, |id| asked(agent, address, id))
         },
         || {
             if waiting.is_none() {
@@ -91,14 +136,15 @@ pub fn listed(
         },
     );
     // The wait is shown only where the TV was listed again, which only a
-    // TV whose page said it's on is, so its failure says so.
+    // TV whose page said it's on is, so its failure says so, and the
+    // seconds it took, as a list answered for good ends it early.
     if let Some(waiting) = waiting {
         let _ = match sweep.silence(LISTED) {
             None => waiting.done(&format!("{} said its apps", device.name)),
             Some(_) => waiting.failed(&format!(
                 "{} said it's on but said none of its apps in {} seconds",
                 device.name,
-                warms.as_secs()
+                began.elapsed().as_secs()
             )),
         };
     }

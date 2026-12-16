@@ -4,6 +4,17 @@ How fast the node is, each bench a program of its own that prints what it
 measured. They run on the machine at hand, so a figure is only as quiet as
 that machine was; each prints its load beside it.
 
+- `grown/`: how a whole node holds up as its realm grows to thousands
+  of live cells: the real node run as its own process, stand-in cells
+  that call no model, a recorded day's traffic scaled to them, and each
+  part's time and memory beside its bound, ending in a count of the
+  most cells held with every part inside its bound. `--a-machine`
+  spreads the realm over workers' nodes linked to the person's.
+
+```sh
+nix develop -c cargo bench --bench grown -- --cells 500,2000 --hold 3600 --out grown.json
+```
+
 - `heard.rs`: how long a post takes from being written into the mesh's
   folders, as a pi session writes one, to being heard by a watch on the
   node's socket. `--across` writes the posts on a second machine's

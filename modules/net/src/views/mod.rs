@@ -562,8 +562,11 @@ mod tests {
         assert_eq!(failure.exit, Exit::Usage, "{failure:?}");
         assert_eq!(
             failure.why.as_deref(),
-            Some(&*format!("10.0.0.40 on Study{ITEMS}10.0.0.23 on Hall")),
-            "each isn't told by where it is alone: {failure:?}"
+            Some(&*format!(
+                "10.0.0.40 on Study, id mac:02:00:00:00:00:03{ITEMS}\
+                 10.0.0.23 on Hall, id mac:02:00:00:00:00:05"
+            )),
+            "each isn't told by where it is and the id a try line reads: {failure:?}"
         );
         assert_eq!(
             failure.then.as_deref(),
@@ -577,32 +580,34 @@ mod tests {
     }
 
     #[test]
-    fn devices_sharing_an_address_too_are_told_apart_by_their_ids() {
+    fn an_id_two_devices_bear_is_refused_and_each_named_by_an_address_alone() {
         let mut network = network();
-        let first = network
-            .devices
-            .iter()
-            .position(|device| device.id == "mac:02:00:00:00:00:03")
-            .expect("the first phone");
         let second = network
             .devices
             .iter()
             .position(|device| device.id == "mac:02:00:00:00:00:05")
             .expect("the second phone");
-        network.devices[second].addresses = network.devices[first].addresses.clone();
-        let failure = find(&network, "phone 1").expect_err("two phones are called phone 1");
+        let id = "mac:02:00:00:00:00:03";
+        network.devices[second].id = id.to_owned();
+        let failure = find(&network, id).expect_err("two phones bear the id");
         assert_eq!(
-            failure.why.as_deref(),
-            Some(&*format!(
-                "10.0.0.40 on Study, id mac:02:00:00:00:00:03{ITEMS}\
-                 10.0.0.40 on Hall, id mac:02:00:00:00:00:05"
-            )),
-            "a shared address doesn't add each one's id: {failure:?}"
+            (failure.exit, failure.why.as_deref()),
+            (
+                Exit::Usage,
+                Some(&*format!("10.0.0.40, id {id}{ITEMS}10.0.0.23, id {id}"))
+            ),
+            "a shared id reached one of its bearers, or took the other's link: {failure:?}"
         );
         assert_eq!(
-            failure.then.as_deref(),
-            Some("net devices mac:02:00:00:00:00:03"),
-            "{failure:?}"
+            naming(&network, &network.devices[second]),
+            "10.0.0.23",
+            "the second phone isn't named by the address that picks it out"
+        );
+        network.devices[second].addresses.clear();
+        assert_eq!(
+            naming(&network, &network.devices[second]),
+            id,
+            "with no address of its own, its word isn't the id find refuses"
         );
     }
 
@@ -635,6 +640,24 @@ mod tests {
             Some("net devices 'phone 1'"),
             "the first phone's id chose for the reader: {failure:?}"
         );
+        let failure = find(&network, "pho").expect_err("pho isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices 'phone 1'"),
+            "a shared name isn't offered for a word it starts with: {failure:?}"
+        );
+        let mut network = network;
+        for device in &mut network.devices {
+            if device.name == "phone 1" {
+                device.name = "phone\u{2800}1".to_owned();
+            }
+        }
+        let failure = find(&network, "phone\u{2800}11").expect_err("it isn't a device");
+        assert_eq!(
+            failure.then.as_deref(),
+            Some("net devices"),
+            "a shared name drawn as another, or the first one's id, was offered: {failure:?}"
+        );
     }
 
     #[test]
@@ -645,13 +668,14 @@ mod tests {
             .iter()
             .position(|device| device.name == "Study")
             .expect("the study's eero");
-        network.devices[study].name = "Stu\u{200b}dy".to_owned();
+        // Its y is Cyrillic, which draws as the Latin one.
+        network.devices[study].name = "Stud\u{443}".to_owned();
         let id = network.devices[study].id.clone();
-        let failure = find(&network, "Stu\u{200b}dyy").expect_err("it isn't a device");
+        let failure = find(&network, "Stud\u{443}y").expect_err("it isn't a device");
         assert_eq!(
             failure.then,
             Some(format!("net devices {id}")),
-            "a name with a blank of no width was offered: {failure:?}"
+            "a name that may draw as another device's was offered: {failure:?}"
         );
     }
 

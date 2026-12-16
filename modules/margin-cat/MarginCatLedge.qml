@@ -111,6 +111,10 @@ Item {
     // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
     readonly property bool about: stands.puppy !== null
+    // Whether the puppy has just come to her or looks up at her from its
+    // seat, the two moments her screen has her look over at it, so the
+    // two are in one scene.
+    readonly property bool hails: beat === "hails" || beat === "looks"
     // Whether the puppy stands at rest with its bag on and the pile in it.
     readonly property bool packed: showing === null && stands.puppy?.set === "laden"
     // The ledge as it lies on the side it's on, and as it would on
@@ -201,7 +205,7 @@ Item {
         // she sits and it stands there packed, with no step of its own,
         // and it walks to her along the top (Rounds.follows).
         const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
-            packed ? stands.puppy : stands.puppy && { x: Mail.NOSES, faces: -1 }) : null;
+            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }) : null;
         const set = Letters.draws(lay, onward !== null && packed);
         if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
             drawnAt = set.drawn;
@@ -368,12 +372,14 @@ Item {
             tones: Theme.tone
         }
 
-        // The bag, its mouth to her, over the puppy as its nose goes in
-        // and as it goes by behind, and under the letter it sits holding
-        // out, which is his to see whole.
+        // The bag, its mouth to her: over the pile, so a letter under its
+        // lip is hidden, and behind the puppy and the letter in its jaws,
+        // since it came down the puppy's far side and lies there (Joel,
+        // 2026-12-16: "the mailbag is smaller than the letters"; the
+        // bigger one would hide the puppy that stood behind it).
         Drawn {
             x: ledge.put(ledge.bagAt)
-            z: ledge.stands.offers ? 0 : 3
+            z: 0
             rows: ledge.bagAt < 0 ? []
                 : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
             tones: Theme.tone

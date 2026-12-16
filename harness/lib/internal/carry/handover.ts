@@ -117,6 +117,14 @@ export interface Handover {
 	 * and `noneToLay`.
 	 */
 	readonly scratch?: unknown;
+	/**
+	 * The trees its carry was given and left where they stood, each
+	 * with why and the commit it stood at (trees-left.ts); absent from
+	 * older harnesses and where it left none. It is not judged with the
+	 * rest, so one that doesn't hold up never turns the done file away:
+	 * the machine it lands on reads it through `treesLeftIn`.
+	 */
+	readonly treesLeft?: unknown;
 }
 
 /**
@@ -308,7 +316,7 @@ function isPlain(value: unknown): value is string {
 }
 
 /** A folder within home, or a whole path, never climbing out of where it names. */
-function isPlace(value: unknown): value is string {
+export function isPlace(value: unknown): value is string {
 	if (typeof value !== "string") return false;
 	if (value !== "~" && !value.startsWith("~/") && !value.startsWith("/")) {
 		return false;
