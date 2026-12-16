@@ -581,18 +581,19 @@ fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result
 /// has wanted its person, and what its want points him at where
 /// that is a look, with what the look offers him, which is all that
 /// tells a look that asks nothing of him from one he answers
-/// (looks/shows.rs).
-pub const WAITS: [&str; 9] = [
-    "here",
-    "wants.kind",
-    "wants.since",
-    "wants.said",
-    "wants.asked",
-    "wants.ask.look",
-    "wants.ask.choices",
-    "wants.ask.raised",
-    "wants.ask.allowOther",
-];
+/// (looks/shows.rs). They are whether it runs `here` and the eight
+/// of [`LINES`] a look is read from, its want's kind to whether it
+/// takes his words, said once there so the two asks can't come to
+/// read a look differently.
+pub const WAITS: [&str; 9] = {
+    let mut fields = ["here"; 9];
+    let mut next = 1;
+    while next < fields.len() {
+        fields[next] = LINES[next + 3];
+        next += 1;
+    }
+    fields
+};
 
 /// Every session the node holds, each with since when it has wanted
 /// its person (`wants.since`), the look its want points him at with
