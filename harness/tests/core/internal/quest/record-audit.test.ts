@@ -181,6 +181,22 @@ describe("auditQuestRecord", () => {
 		expect(audit.uncited).toContain("attachments/notes.md");
 	});
 
+	// His words can name a file or hold a link, and neither is the
+	// record's own citation.
+	it("keeps the person's lines without reading them for citations", () => {
+		const lines = "attachments/journey/lines-2026-12-16-from-osprey.md";
+		put(
+			lines,
+			"see [the chart](attachments/gone.png) and attachments/notes.md\n",
+		);
+		put("attachments/notes.md");
+		const audit = auditQuestRecord(questDir);
+		expect(audit.strays).toEqual([]);
+		expect(audit.broken.map((link) => link.document)).not.toContain(lines);
+		expect(audit.uncited).toContain("attachments/notes.md");
+		expect(audit.uncited).not.toContain(lines);
+	});
+
 	it("calls a record with only uncited attachments sound", () => {
 		put("plans/PLAN-20260924-RUE4Q4.md", "See `attachments/runs/`.\n");
 		put("attachments/lonely.md");

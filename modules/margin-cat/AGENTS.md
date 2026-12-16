@@ -539,9 +539,9 @@ Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of
 drawing held and then swapped for the next. Now it's brought from each into the next, as he
 asked of everything on 14 Dec ("things don't ever just pop into view, I want them to be
 brought in"): down into the bow through two drawings, wagging in it, up from it three
-quarters round to sit, looking up after her as she hops, then up, turned about in that
-drawing shown each way, and off, never stood side on between (16 Dec: "natural flow"). By
-her no drawing of it shows a third of a second, and none under two frames.
+quarters round to sit, looking up after her as she hops, then up, turned about through
+its head square on, and off, never stood side on between (16 Dec: "natural flow"). Her
+eyes go to it as it nears her, and after it a while as it goes.
 
 Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies disappearing at a window
 edge instead of a screen edge". At play it never comes out of open desktop at her top's

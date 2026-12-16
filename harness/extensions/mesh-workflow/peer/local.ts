@@ -41,7 +41,7 @@ import { strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
-import { openNeedDoor } from "./need-door.ts";
+import { openNeedRoad } from "./need-road.ts";
 import { nodeWordServed } from "./vouched.ts";
 import type { Waits } from "./waits.ts";
 
@@ -249,5 +249,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 				: undefined;
 		},
 	);
-	openNeedDoor(m.pi, local);
+	openNeedRoad(m.pi, local);
 }
