@@ -36,8 +36,9 @@ sandbox its hour-long tokens.
   `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
   names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
   that runs a stranger's code; a name of another shape, or a named
-  file that isn't there, grants nothing, never the machine's own
-  file. A file that says `"network": false` closes the network to
+  file that isn't there or can't be taken, grants nothing, never
+  the machine's own file, and closes the network, which the file
+  its launcher meant may have closed. A file that says `"network": false` closes the network to
   every strict command under it: landrun is told of no network, so
   Landlock refuses TCP, and the command runs in a network namespace
   of its own, bubblewrap's, since a datagram leaves under Landlock
@@ -49,7 +50,8 @@ sandbox its hour-long tokens.
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),
   through a reader a test may stand in for, and a served sandbox
-  takes no grant. The agent fence reads the same file and binds back
+  takes no grant, though a network the file closes is closed to it
+  too. The agent fence reads the same file and binds back
   only what its own mounts hide (`../fence/fence-grants.ts`): an entry
   below the runtime folder, and a device below `/dev`. Of `/dev`
   only a single device file is laid (`grantArgs`), never a folder, a
