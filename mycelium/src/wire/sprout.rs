@@ -184,4 +184,51 @@ mod tests {
             "wanted nothing written beyond what was said"
         );
     }
+
+    // A window that draws a session itself asks for one pi draws
+    // nothing of, and a node that takes the sprout on to another
+    // writes that as it read it.
+    #[test]
+    fn a_sprout_says_its_session_has_no_screen_of_pis_and_is_written_as_it_was_read() {
+        let said = json!({"words": ["make", "tea"], "screen": "none"});
+        let read = serde_json::from_value::<Sprout>(said.clone());
+        let read = read.expect("a sprout may say its session has no screen of pi's");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted the word written back under its key"
+        );
+    }
+
+    // A word read as nothing would start a session pi draws where
+    // one it doesn't was asked for, or the other way about, so any
+    // word but the one is no sprout, and its refusal says the one.
+    #[test]
+    fn a_sprout_whose_screen_is_any_word_but_none_is_refused_naming_the_one_it_takes() {
+        for (other, what) in [
+            (json!("pi"), "another string"),
+            (json!(""), "another string"),
+            (json!("None"), "another string"),
+            (json!(true), "a boolean"),
+            (json!(null), "null"),
+            (json!(0), "a number"),
+            (json!(["none"]), "a list"),
+            (json!({"none": true}), "an object"),
+        ] {
+            let said = json!({"words": ["make", "tea"], "screen": other});
+            let refused = serde_json::from_value::<Sprout>(said.clone())
+                .expect_err("a screen that isn't the one word is no sprout")
+                .to_string();
+            assert_eq!(
+                refused,
+                format!(
+                    "`screen` takes the one value \"none\", for a session with no screen of \
+                     pi's, and this is {what}: say \"none\", or leave it out for a session pi \
+                     draws"
+                ),
+                "of {said}"
+            );
+            assert!(refused.len() < 240, "one short line: {refused}");
+        }
+    }
 }

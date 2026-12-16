@@ -747,6 +747,13 @@ reader.
   failure with `-o json`; and one from before what was typed too
   asked once more for that alone at its own socket, and once at a
   worker's
+- `sprouted_screenless.rs`: `mycelium sprout --screen none`, which
+  asks for a session with no screen of pi's. Said to the node's own
+  socket alone, and only where its asker said it; from a worker's
+  session, and with any word but the one, refused by the command
+  before a socket is asked; and a node from before the word asked
+  once, the command ending on what its asker can ask until then, and
+  printing the same as a failure with `-o json`
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the
