@@ -1,8 +1,9 @@
 //! A machine whose work disk is nearly full: what the look says of it.
 //!
 //! A carried session writes on the work disk of the machine it lands
-//! on, so a look carries to none that says more than seven tenths of
-//! that disk used. Each case eases skiff, over its limit, and holds
+//! on, so a look carries to none that says seven tenths of that disk
+//! used: placement refuses new work there, and the look says a byte
+//! past it in words of its own. Each case eases skiff, over its limit, and holds
 //! where its one session goes, or the whole of why it goes nowhere.
 
 use super::*;
@@ -31,12 +32,18 @@ fn beside(others: &[Machine]) -> Choice {
 }
 
 #[test]
-fn a_machine_takes_a_carried_session_until_its_work_disk_is_past_seven_tenths_used() {
-    let at = having_used(machine("tern", 4.6), SEVEN_TENTHS);
+fn a_machine_takes_a_carried_session_until_seven_tenths_of_its_work_disk_is_used() {
+    let under = having_used(machine("tern", 4.6), SEVEN_TENTHS - 1);
     assert_eq!(
-        carries(&beside(&[at])),
+        carries(&beside(&[under])),
         Some(("s1", "tern")),
-        "with seven tenths of its work disk used and no more, tern takes it"
+        "a byte short of seven tenths of its work disk used, tern takes it"
+    );
+    let at = having_used(machine("tern", 4.6), SEVEN_TENTHS);
+    let why = why_not(&beside(&[at])).to_owned();
+    assert!(
+        why.contains("its work disk is 70% used and takes no new work from 70%"),
+        "at seven tenths tern takes none, refused as placement refuses new work there: {why}"
     );
     let past = having_used(machine("tern", 4.6), SEVEN_TENTHS + 1);
     assert_eq!(
