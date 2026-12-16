@@ -75,15 +75,19 @@ fn outcome(how: &Value) -> Outcome {
 /// `kept` holds for it, and answers the holds it asked that of, in
 /// the order it asked. The one place these tests ask it.
 fn looks(starts: &Starts, machine: &str, kept: &[(&str, Ended)]) -> Vec<String> {
-    _ = (starts, machine, kept);
-    todo!("the book looks at no hold that ended untold yet")
+    let asked = std::cell::RefCell::new(Vec::new());
+    starts.looks_once(machine, |held| {
+        asked.borrow_mut().push(held.to_owned());
+        let of_it = |(of, _): &&(&str, Ended)| *of == held;
+        kept.iter().find(of_it).map(|(_, ended)| *ended)
+    });
+    asked.into_inner()
 }
 
 /// How a hold ended as the book reads it of the outcome its holder
 /// `kept` alone, as a line says it, or null where it reads none.
 fn kept_alone(kept: &Outcome) -> Value {
-    _ = kept;
-    todo!("the book reads no end of an outcome alone yet")
+    serde_json::to_value(Ended::kept(kept)).expect("an end, or none")
 }
 
 /// An end four seconds after a hold began, its program leaving
