@@ -1431,7 +1431,7 @@ fn a_scratch_is_opened_only_as_the_account_handed_in() {
 
 /// What skiff says in its own facts of the runs it takes for the
 /// rooms beside it.
-fn says_beside(link: &Shared<Memory>) -> Value {
+pub(super) fn says_beside(link: &Shared<Memory>) -> Value {
     let facts = serde_json::to_value(link.measure()).expect("its facts write");
     facts["beside"].clone()
 }

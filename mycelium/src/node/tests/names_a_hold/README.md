@@ -24,3 +24,16 @@ that book and says from it.
   told; and a watch of the kind is told as the book keeps a start.
   No case asks the kind over a socket, and none has a holder end:
   the book is told of the end by hand.
+- `relayed.rs`: how the holds of relayed starts ended, as a node
+  says them and is told them. To the end of its link with the
+  machine that relayed the starts it says the ends of the holds
+  those starts began on it, by each hold's newest start, the newest
+  sixty-four with how many more stand unsaid, and how many say none
+  yet; to a client and to an asker not proved that end it says
+  none. Told by the end of its link with the machine the holds
+  ended on, it keeps each on the start it counted, as it keeps one
+  of its own, once; a telling past its bounds or from no proved end
+  is refused whole; and an end the book's file takes no line of is
+  answered as failed and kept while the node runs. Each book is its
+  file laid before the node is made; no case has two nodes or a
+  link between them.

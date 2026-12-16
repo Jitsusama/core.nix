@@ -2001,11 +2001,26 @@ The lines are:
     the answer, since an update takes minutes; a switch there restarts
     the link, which then ends the wait.
 15. `{"Run": {"ask", "run"}}`: run a command on the other end's machine,
-    as a `"Run"` request says it. The other end takes it only if its
-    membership proved which machine asked, as for an update, or, for
-    a run a worker machine takes of a sibling machine, once this node's
-    own dial of a line of its SSH file reached that machine (see what a
-    worker is asked, below). It hands it to its own node's socket pinned
+    as a `"Run"` request says it. The other end takes it only where
+    its link proved which machine asked: by the key the link came in
+    by, or by that end's own node's dial of a line of its SSH file,
+    one a hand wrote or one whose name a way that node keeps bears
+    out, which no way it keeps speaks against. A hand's line holds
+    its far end to the place written, by a host key as far as the
+    options SSH dials with say, and to the name first said over it,
+    whatever name its file gives the line. Of two machines only one
+    dials, so either asks the other. A link that came in by no
+    pinned key, a dial that pins no name, a provider's program, and a
+    line of the file written from the ways a node holds whose name
+    no way bears out prove nothing, and a run asked over one is
+    refused `HERE runs only what is asked over a
+    link that proved who asks, by a key pinned to its name or by
+    HERE's own dial of a line of its SSH file, which this one didn't:
+    ask from a machine linked so`; the far end of such a ways-written
+    line is told, in place of those last words, what it waits on. A
+    run a worker machine takes of a sibling machine is weighed apart
+    (see what a worker is asked, below). It hands it to its own
+    node's socket pinned
     to its machine, its `from` the asking machine and, where it says no
     `by`, as a strictly fenced agent's, a sibling machine's so whatever
     it says; otherwise it refuses. Its `quest`, where it says one, is
@@ -4745,8 +4760,8 @@ Three seams shape a link:
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
-  asked and asks nothing back, but for the lane a session on it
-  sprouts on this machine: a start whose command is a sprout's own
+  asked and asks nothing back, but for a run, said below, and for
+  the lane a session on it sprouts on this machine: a start whose command is a sprout's own
   word for word, that declares the strict fence and begins in a
   sprout's own folder, naming no zone and marking no carry. It is
   handed to this machine's node as relayed from the worker and said
@@ -4755,10 +4770,65 @@ Three seams shape a link:
   worker's end of it for its starter (frame 18,
   `{"Starter": address}`). The machine that keeps copies, a worker
   by its way in too, is let neither. Each other of a worker's
-  starts, and its steers, updates, carries, ends, runs and takes
-  are refused (what it asks: a carry to a worker is Carrying a
-  Quest's to judge), a start in words that name the one taken; its
-  follows are ignored,
+  starts, and its steers, updates, carries, ends and takes are
+  refused (what it asks: a carry to a worker is Carrying a Quest's
+  to judge), a start in words that name the one taken, and so is a
+  run an end
+  asks that is weighed as a worker by what the two machines declare
+  and not by its way in, where it is no machine beside, as
+  `<machine> runs nothing for a worker`. What the machine that keeps
+  copies of the quests this machine shares asks is let go unanswered,
+  a run with the rest. A run a worker by its way in asks
+  of the machine that dialled it is handed to that machine's node as
+  a strictly fenced agent's, whatever it says of who asks: asked by
+  no person, declaring no fence, its `from` the worker, and marked
+  by none of `proven`, `made` and `made_alike`. What it needs,
+  prefers and tolerates of a machine, its quest, whether it
+  `may_wait` and how long it `lasts` go on as said. One that names a
+  machine isn't pinned to this one, so that node places it as it
+  places a run asked there, on its own machine or on another it
+  reaches; one that names none is pinned to this machine, as every
+  other run asked over a link is. One that names an act goes by the
+  act's road there. One fed its asker's input is refused as `<machine> feeds no
+  run that a worker it dialled asks yet, so nothing was started: ask
+  it again with no input, its command reading what it needs itself`,
+  one naming a folder as `<machine> runs what a worker it dialled
+  asks only where its own node puts it, and this names a folder: ask
+  it again naming none, and it begins in a scratch <machine> keeps
+  for its quest or for <worker>`, and one whose link reaches no node
+  as `<machine> runs nothing over this link`. The log says each: `run:
+  let <worker>, a worker this machine dialled, run as a strictly
+  fenced agent's: "<how its command begins>"`, or `run: refused a
+  run <worker>, a worker this machine dialled, asked: <why>`. The
+  node says strict again of a run that comes from a machine it keeps
+  as its worker by an asker it judges the person's, as a link's end
+  is where a person works, so nothing the end left out makes one
+  looser, and counts it with the runs it takes for machines beside
+  (a sibling's run, below): four at once for one worker and eight for all, one
+  past either refused as `a run "<worker>" asked of <machine>, which
+  dialled it, isn't taken: <machine> runs 4 for it already, the most
+  it runs at once for one machine it dialled: ask it again once one
+  of them ends`, or `<machine> runs 8 already for other machines,
+  the most it runs at once for them all`. It keeps its place until
+  it ends or its asker lets go. A worker's run is placed on
+  no machine but one that says it runs Linux, by a need of the
+  system `linux` that the link's end adds as it hands the run on,
+  whatever the node keeps of that worker, and that the node adds to
+  one it takes so where none is there, which the run carries
+  wherever it is sent on: a strictly fenced command on a Mac has written a session's
+  files that the session's unfenced holder then ran, and a session
+  on a worker reads strangers' text, so until a Mac's fence is read
+  to close those files a worker's run reaches no Mac, and none that
+  hasn't said its system. One naming a machine known to say another
+  system, the one that dialled it among them, is refused as `a run
+  "<worker>" asked of <machine>, which dialled it, isn't taken: it
+  would run on <named>, which runs <system>, and <machine> runs what
+  a machine it dialled asks on linux machines alone: ask it of a
+  machine that runs linux`; any other is placed nowhere for the need,
+  as `<named> hasn't said system linux`. An act is never placed, and
+  runs the words the machine that dialled it declares. A node where no person works runs
+  nothing asked from another machine but its maker's and a machine
+  beside's, a worker's among what it refuses. Its follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one whose own id a session
   living or parked here or through another link answers to. Any other
