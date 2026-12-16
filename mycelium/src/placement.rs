@@ -63,6 +63,7 @@ mod lends;
 mod newest;
 mod said;
 mod saturation;
+mod unkept;
 pub use asked::{asked_on, emptied_for};
 use fill::{fills, tightest};
 use lends::cores_of;
@@ -70,6 +71,7 @@ use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
+pub use unkept::Unkept;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
 /// only work that names it.
@@ -1306,33 +1308,6 @@ impl Kits {
                     .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
             },
             None => Newness::Unheard,
-        }
-    }
-}
-
-/// Kits newly heard, to be kept in the file their [`Kits`] reads.
-#[derive(Debug)]
-#[must_use]
-pub struct Unkept {
-    file: std::path::PathBuf,
-    lines: String,
-}
-
-impl Unkept {
-    /// Appends them to their file. One it can't keep there is said, and
-    /// heard while the node runs.
-    pub fn keep(self) {
-        use std::io::Write as _;
-        let kept = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut kept| kept.write_all(self.lines.as_bytes()));
-        if let Err(error) = kept {
-            said!(
-                "the kits this node heard aren't kept past it in {}: {error}",
-                self.file.display()
-            );
         }
     }
 }

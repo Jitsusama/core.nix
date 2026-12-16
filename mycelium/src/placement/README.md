@@ -15,3 +15,5 @@ What `../placement.rs` keeps apart from itself for its length:
   reads.
 - `saturation.rs`: whether a machine's processors are saturated, as
   its own node judges them from one measure to the next.
+- `unkept.rs`: kits newly heard, on their way into the file a node
+  keeps them in.
