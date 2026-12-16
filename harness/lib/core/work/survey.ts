@@ -14,6 +14,29 @@
  * needs the broker's permission to look.
  */
 
+import { pinnedCommit, type TreeIdentity } from "./tree.ts";
+
+/**
+ * Where each snapshot among `records` was pinned, asked by a path as
+ * `at` spells one, and nothing for a tree no record pins: what tells a
+ * survey that a snapshot holding only files deleted and not staged
+ * still sits at its commit, and so holds nothing its commit doesn't.
+ * Only a record that pins a commit has its path spelled, since `at`
+ * may read the disk and a machine files thousands of other records.
+ */
+export function pinsAt(
+	records: readonly { path: string; identity: TreeIdentity }[],
+	at: (path: string) => string,
+): (path: string) => string | undefined {
+	const pins = new Map(
+		records.flatMap((one) => {
+			const pin = pinnedCommit(one.identity);
+			return pin === undefined ? [] : [[at(one.path), pin] as const];
+		}),
+	);
+	return (path) => pins.get(at(path));
+}
+
 /** What the caller knows when asking where to survey. */
 export interface SurveyRequest {
 	/** A held tree's key, or a path inside a checkout. Optional. */

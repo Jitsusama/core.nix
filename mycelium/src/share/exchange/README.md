@@ -9,6 +9,11 @@ in its own `tests`, under `tests/`, and:
   the mark that word writes, held to the names and the count that
   word is held to, and taken out where that machine next names it
   not.
+- `begun_listed.rs`: the marks of the quests workers began, read:
+  whether any worker began one quest, asked of the disk for that
+  quest alone, and every worker's marks listed once, for a reader
+  that asks of many quests and answers each by the one listing, one
+  worker's listed again where that reader read its gifts since.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
@@ -22,6 +27,11 @@ in its own `tests`, under `tests/`, and:
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
   them.
+- `given_kept.rs`: who was given what, read: a mark's bytes, the
+  machines that have a folder of marks and the names in one, each
+  kept between asks by the stamp the system gives it, one keeping a
+  state folder, so a look opens a mark or lists a folder only where
+  it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `made_here.rs`: the quests a worker machine keeps that nothing

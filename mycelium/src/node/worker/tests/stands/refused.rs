@@ -3,7 +3,7 @@
 //! once more as its hold's pace ends, saying so, whichever other
 //! cell the store took it for.
 
-use super::super::presence;
+use super::on_own_quest as presence;
 use super::unsaid::{booked, hangs_up, later, presents, told, told_to};
 use super::{connects, says};
 use crate::node::Shared;
@@ -55,7 +55,7 @@ async fn what_the_store_refused_the_books_cells_is_told_them_as_the_pace_ends() 
     for (to, text) in &said[1..] {
         assert!(text.contains(AGAIN), "{to} reads why it is late: {text}");
         assert!(
-            text.contains("for the last 5 min"),
+            text.contains("has run a program 300 s"),
             "{to} reads it as it was written: {text}"
         );
     }
@@ -158,7 +158,7 @@ async fn a_five_minute_telling_the_store_refused_each_cell_is_tried_whole() {
     for (to, text) in &said {
         assert!(!text.contains(AGAIN), "{to} reads it as a first: {text}");
         assert!(
-            text.contains("for the last 10 min"),
+            text.contains("has run a program 600 s"),
             "{to} reads it as written now: {text}"
         );
     }

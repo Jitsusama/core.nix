@@ -66,7 +66,11 @@ timer does, beside the learning sensor's count, and writes both as one
 report. It audits the last day against the day before, with the
 sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
-running pi knows which they are.
+running pi knows which they are. A day's report ends by counting the
+cells a cell started in the last whole UTC day, by the hyphae the
+machine keeps, and how many of them came after their maker was told
+its work had outgrown one cell (`scripts/splits-on-sign.ts`, which
+prints the same for any day with `--day`).
 
 ## What the Spend Delivered
 

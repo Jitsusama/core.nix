@@ -1,12 +1,5 @@
 /** Private Unix listener and bounded viewer transport; session work stays in the engine. */
-import { chmod, lstat, mkdir, unlink } from "node:fs/promises";
-import {
-	createConnection,
-	createServer,
-	type Server,
-	type Socket,
-} from "node:net";
-import { dirname, isAbsolute } from "node:path";
+import { createServer, type Socket } from "node:net";
 import { withSession } from "../../lib/core/session/index.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { ATTACH_SLOW_MS, secondsSince } from "./attach-waits.ts";
@@ -23,6 +16,7 @@ import {
 	listingChildren,
 	passedOn,
 } from "./children.ts";
+import { claimSocket } from "./claim-socket.ts";
 import {
 	askedBy,
 	type ControlBackend,
@@ -43,14 +37,12 @@ import { leftToJoinAgain, restartingTail } from "./restarting-tail.ts";
 // How far behind a connection may fall: well past any one drawing, so it
 // holds what a window that stopped reading costs, not a drawing's length.
 const MAX_QUEUED_BYTES = 32 * 1024 * 1024;
-const SOCKET_MODE = 0o600;
 /**
  * How long a restarting host waits for its viewers to take the frame
  * saying so before it closes on them, well inside the 30 s a client
  * holds keys for after it.
  */
 const RESTART_FLUSH_MS = 2_000;
-const DIRECTORY_MODE = 0o700;
 
 /** One viewer's connection to a persistent Terminal, not the session itself. */
 export interface ViewerConnection {
@@ -104,20 +96,6 @@ export interface WatchBridge {
 	follow(send: (line: unknown) => void): () => void;
 }
 
-async function privateDirectory(path: string) {
-	await mkdir(path, { mode: DIRECTORY_MODE, recursive: true });
-	const info = await lstat(path);
-	if (
-		!info.isDirectory() ||
-		info.isSymbolicLink() ||
-		info.uid !== process.getuid?.() ||
-		(info.mode & 0o777) !== DIRECTORY_MODE
-	)
-		throw new Error(
-			"Host socket directory must be owned by this user with mode 0700",
-		);
-}
-
 /**
  * End a connection once what was written to it has gone, or after
  * RESTART_FLUSH_MS, whichever comes first.
@@ -134,44 +112,12 @@ function endWhenWritten(socket: Socket): Promise<void> {
 	});
 }
 
-function errorCode(error: unknown): unknown {
-	return error instanceof Error && "code" in error ? error.code : undefined;
-}
-
-function bind(server: Server, path: string) {
-	return new Promise<void>((resolve, reject) => {
-		server.once("error", reject);
-		server.listen(path, () => {
-			server.off("error", reject);
-			resolve();
-		});
-	});
-}
-
 /**
- * Whether the path is this user's socket with nothing answering it: what a
- * host killed with SIGKILL, or lost with the machine, leaves behind. A live
- * socket, another user's, or anything that is not a socket is never stale.
- */
-async function abandoned(path: string): Promise<boolean> {
-	const info = await lstat(path);
-	if (!info.isSocket() || info.uid !== process.getuid?.()) return false;
-	return new Promise((resolve) => {
-		const probe = createConnection(path);
-		probe.once("connect", () => {
-			probe.destroy();
-			resolve(false);
-		});
-		probe.once("error", (error) => {
-			resolve(errorCode(error) === "ECONNREFUSED");
-		});
-	});
-}
-
-/**
- * Listen, taking over only a socket nothing answers. The caller must hold
- * the key's roster lock first, so no other host can bind between the probe
- * and the unlink. Stop detaches viewers, not sessions.
+ * Listen, taking over only a socket nothing answers (claim-socket.ts).
+ * The caller must hold the key's roster lock first, so no other host
+ * can bind between the probe and the unlink. A connection made before
+ * the socket is private is held and taken once it is. Stop detaches
+ * viewers, not sessions.
  */
 export async function listenControl(options: {
 	path: string;
@@ -197,9 +143,6 @@ export async function listenControl(options: {
 	/** What a watch follows; without one, a watch is refused. */
 	watch?: WatchBridge;
 }) {
-	if (!isAbsolute(options.path))
-		throw new Error("Host socket path must be absolute");
-	await privateDirectory(dirname(options.path));
 	// A list names every conversation, whichever thread runs it.
 	const backend = options.children
 		? listingChildren(options.backend, options.children)
@@ -216,12 +159,7 @@ export async function listenControl(options: {
 	// has been sent: a close lets it go first, since a child's close of its
 	// conversation ends the child before it is answered.
 	const answering = new Map<Socket, Promise<void>>();
-	let ready = false;
-	const server = createServer((socket) => {
-		if (!ready) {
-			socket.destroy();
-			return;
-		}
+	const take = (socket: Socket) => {
 		sockets.add(socket);
 		const frames = jsonLines();
 		let viewer: ViewerConnection | undefined;
@@ -705,19 +643,32 @@ export async function listenControl(options: {
 		socket.on("error", (error) => {
 			options.report(error);
 		});
+	};
+	// A connection made between the bind and the socket being made
+	// private is this user's, whose folder nobody else enters: it is held
+	// and taken once the host is ready, since a client tries again a
+	// socket that refuses it and ends at one that resets it. On 16
+	// December a window that attached as its host started ended so.
+	let taking: "not yet" | "now" | "no more" = "not yet";
+	const early: Socket[] = [];
+	const unheard = () => {
+		// One that fails while held has left: it is passed over, not taken.
+	};
+	const server = createServer((socket) => {
+		if (taking === "now") take(socket);
+		else if (taking === "no more") socket.destroy();
+		else early.push(socket.on("error", unheard));
 	});
 	try {
-		try {
-			await bind(server, options.path);
-		} catch (error) {
-			if (errorCode(error) !== "EADDRINUSE" || !(await abandoned(options.path)))
-				throw error;
-			await unlink(options.path);
-			await bind(server, options.path);
+		await claimSocket(server, options.path);
+		taking = "now";
+		for (const socket of early.splice(0)) {
+			socket.off("error", unheard);
+			if (!socket.destroyed) take(socket);
 		}
-		await chmod(options.path, SOCKET_MODE);
-		ready = true;
 	} catch (error) {
+		taking = "no more";
+		for (const socket of early.splice(0)) socket.destroy();
 		if (server.listening) server.close();
 		throw error;
 	}
@@ -725,7 +676,7 @@ export async function listenControl(options: {
 	// Stops taking connections at once; settles once every one has ended.
 	let listening: Promise<void> | undefined;
 	const stopListening = () => {
-		ready = false;
+		taking = "no more";
 		listening ??= new Promise<void>((resolve, reject) => {
 			server.close((error) => (error ? reject(error) : resolve()));
 		});

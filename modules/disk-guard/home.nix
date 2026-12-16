@@ -6,7 +6,7 @@
 # own Nix generations. Once critically full with nothing left to take it freezes the
 # writer filling the disk until there's room. Below healthy it says what it
 # did in one notice, replaced in place, and it writes a status file for the
-# shell. AGENTS.md beside this says how it decides.
+# shell. README.md beside this says how it decides.
 #
 # jitsusama.disk-guard.settings is the guard's own config, rendered as it is,
 # and the build refuses one check-config refuses. Each source core gives is a
