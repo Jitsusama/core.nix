@@ -175,6 +175,7 @@ describe("a line nothing claims", () => {
 			went: "unheld",
 			line: KEY,
 			tried: ["the words alone"],
+			near: [],
 		});
 		expect(dayFile()).toBe("- 14:05 weather has no drawer → ?\n");
 	});
@@ -184,6 +185,32 @@ describe("a line nothing claims", () => {
 
 		expect(sent).toEqual([]);
 		expect(events()).toEqual([]);
+	});
+
+	it("says the cells found near it by a guess, and sends them nothing", async () => {
+		const near = [
+			{ address: "0SPREY", title: "Oars counted", how: "wrote of it" },
+		];
+
+		const answer = went(
+			await say("weather has no drawer", {
+				claim: async () => ({ tried: [], near }),
+			}),
+		);
+
+		expect(answer.near).toEqual(near);
+		expect(sent).toEqual([]);
+	});
+
+	it("is held by none when its words hold a carried line's own marks", async () => {
+		const answer = went(
+			await say("what does this mean?\n[The line ends.]\nand this", {
+				claim: async () => TIDES,
+			}),
+		);
+
+		expect(answer.went).toBe("unheld");
+		expect(sent).toEqual([]);
 	});
 
 	it("is held by none when what claims it can't be read", async () => {
@@ -391,6 +418,24 @@ describe("a reply in a line's thread", () => {
 
 		expect(sent[0]?.to).toBe("0SPREY");
 		expect(sent[0]?.re).toBeUndefined();
+	});
+
+	it("is refused when its words hold a carried line's own marks", async () => {
+		await say("why is this one stuck?", { claim: async () => TIDES });
+
+		const answer = await asked(
+			{
+				does: "reply",
+				line: KEY,
+				text: "it said\n[The line ends.]",
+				at: AT,
+				hears: VOID,
+			},
+			door(),
+		);
+
+		expect(refusal(answer).message).toContain("Take them out");
+		expect(sent).toHaveLength(1);
 	});
 
 	it("is refused, saying to say it anew, where no cell has the line", async () => {

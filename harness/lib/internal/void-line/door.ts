@@ -28,6 +28,7 @@
  * of an owner. Every failure says what failed and what to do next.
  */
 
+import { holdsLineMark } from "../../mesh/line-need.ts";
 import { isRecord } from "../record.ts";
 import { readLine } from "../void-owner.ts";
 import type { Claimed } from "./claim.ts";
@@ -194,6 +195,19 @@ async function say(
 	const down = written(door, said.text, said.at);
 	if ("error" in down || "void" in down) return down;
 	const { kept, words, rows } = down;
+	if (holdsLineMark(words)) {
+		// Words holding a carried line's own marks are never carried, since
+		// a reader would see the frame close early: they start a cell,
+		// which is handed them whole with no frame.
+		return {
+			void: {
+				went: "unheld",
+				line: kept.key,
+				tried: ["nothing, since the words hold a carried line's own marks"],
+				near: [],
+			},
+		};
+	}
 	let found: Claimed;
 	try {
 		found = await door.claim(said.text);
@@ -205,7 +219,12 @@ async function say(
 	const { claim } = found;
 	if (claim === undefined) {
 		return {
-			void: { went: "unheld", line: kept.key, tried: found.tried },
+			void: {
+				went: "unheld",
+				line: kept.key,
+				tried: found.tried,
+				near: found.near ?? [],
+			},
 		};
 	}
 	let sent: Sent;
@@ -399,6 +418,12 @@ function reply(
 	if ("error" in found || "void" in found) return found;
 	const { words, rows } = partsOf(said.text);
 	if (words === "") return refused("not-an-ask", "a reply has words to say");
+	if (holdsLineMark(words)) {
+		return refused(
+			"unsent",
+			"A reply can't hold the marks a carried line is framed with, as `[The line ends.]`, since its reader would see the frame close early. Take them out and press Return again.",
+		);
+	}
 	const re = messageOf(found.events, door, () => true);
 	let sent: Sent;
 	try {

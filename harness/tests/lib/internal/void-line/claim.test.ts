@@ -57,7 +57,7 @@ describe("a cell he names", () => {
 		expect(claim).toEqual({
 			address: "0SPREY",
 			title: "Oars counted",
-			how: "he named it in his words",
+			how: "is named in his words",
 		});
 	});
 
@@ -143,6 +143,31 @@ describe("what claims nothing", () => {
 			claimOf("the oars are counted wrong before a skiff leaves", sources())
 				.claim,
 		).toBeUndefined();
+	});
+
+	it("is said as near the line where a guess finds a live cell", () => {
+		const found = claimOf(
+			line(
+				"weather has no drawer",
+				"pi session: Oars Are Counted Before a Skiff Leaves · 0SPREY",
+			),
+			sources(),
+		);
+
+		expect(found.claim).toBeUndefined();
+		expect(found.near?.map((cell) => cell.address)).toEqual(["0SPREY"]);
+	});
+
+	it("is not said as near once its session is gone", () => {
+		const found = claimOf(
+			line(
+				"weather has no drawer",
+				"pi session: Oars Are Counted Before a Skiff Leaves · 0SPREY",
+			),
+			sources({}),
+		);
+
+		expect(found.near).toEqual([]);
 	});
 
 	it("is a pi window he happened to say it over", () => {

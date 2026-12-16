@@ -50,7 +50,7 @@ function carried(line: Carried): string {
  */
 export function claimedText(line: Carried, time: string, how: string): string {
 	return [
-		`The person said this into the void at ${time} and a program sent it straight to you, since your cell ${how}; no session read or reworded it. ${ANSWER_IT}`,
+		`The person said this into the void at ${time} and a program sent it straight to you (why you: your cell ${how}); no session read or reworded it. ${ANSWER_IT}`,
 		carried(line),
 	].join("\n");
 }

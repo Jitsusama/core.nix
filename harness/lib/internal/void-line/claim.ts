@@ -33,7 +33,7 @@ export interface Claim {
 	readonly address: string;
 	/** What the cell is for: its quest's title, or the node's for one he named. */
 	readonly title: string;
-	/** How it claims the line, as a clause after "it". */
+	/** How it claims the line, said after "why you:". */
 	readonly how: string;
 }
 
@@ -50,7 +50,16 @@ export interface ClaimSources extends Sources {
 export interface Claimed {
 	readonly claim?: Claim;
 	readonly tried: readonly string[];
+	/**
+	 * Where nothing claims the line, the live cells found near it by a
+	 * guess no program can check, best first: for the cell started for
+	 * the line to weigh against his words, never to route by.
+	 */
+	readonly near?: readonly Claim[];
 }
+
+/** The most cells said to be near a line nothing claims. */
+const MOST_NEAR = 3;
 
 /**
  * An address as he would write one: six capitals and digits standing
@@ -108,7 +117,7 @@ export function claimOf(line: string, sources: ClaimSources): Claimed {
 			.map((address) => ({
 				address,
 				title: address,
-				how: "he named it in his words",
+				how: "is named in his words",
 			})),
 	);
 	if (named) return { claim: named, tried };
@@ -121,6 +130,7 @@ export function claimOf(line: string, sources: ClaimSources): Claimed {
 		line,
 		...links.map((link) => `\n\nAttached:\n- tab: a link he said · ${link}`),
 	];
+	const near = new Map<string, Claim>();
 	for (const [at, each] of lines.entries()) {
 		const placed = placeLine(each, sources);
 		const claim = live([
@@ -129,8 +139,20 @@ export function claimOf(line: string, sources: ClaimSources): Claimed {
 		]);
 		if (claim) return { claim, tried };
 		tried.push(...placed.tried);
+		for (const guess of placed.candidates) {
+			if (guess.claim || near.has(guess.address)) continue;
+			if (sources.listed(guess.address) === undefined) continue;
+			near.set(guess.address, {
+				address: guess.address,
+				title: guess.title,
+				how: guess.how,
+			});
+		}
 	}
-	return { tried: [...new Set(tried)] };
+	return {
+		tried: [...new Set(tried)],
+		near: [...near.values()].slice(0, MOST_NEAR),
+	};
 }
 
 /** The quests holding a Slack link as an alias: its thread or its message. */

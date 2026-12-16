@@ -37,7 +37,9 @@ describe("what the cell that claims a line is sent", () => {
 
 		expect(first).toContain("into the void at 14:05");
 		expect(first).toContain("a program sent it straight to you");
-		expect(first).toContain("since your cell holds quay/skiff#41 as an alias");
+		expect(first).toContain(
+			"(why you: your cell holds quay/skiff#41 as an alias)",
+		);
 		expect(first).toContain("«not mine»");
 	});
 
@@ -49,7 +51,11 @@ describe("what the cell that claims a line is sent", () => {
 	});
 
 	it("says nothing of the launcher where it attached nothing", () => {
-		const bare = claimedText({ ...LINE, rows: [] }, "14:05", "he named it");
+		const bare = claimedText(
+			{ ...LINE, rows: [] },
+			"14:05",
+			"is named in his words",
+		);
 
 		expect(bare.endsWith("[The line ends.]")).toBe(true);
 	});
