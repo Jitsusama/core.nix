@@ -78,6 +78,9 @@ struct Held {
     /// What the judge of a hold that presents nothing keeps beside
     /// each close ([`unsaid::Judge`]).
     judge: unsaid::Judge,
+    /// How often each hold said each refusal of its harness's today
+    /// ([`unlike::Says`]).
+    unlike_said: unlike::Says,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -287,7 +290,13 @@ pub(super) async fn serve<S: Store>(
             let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {
+        Ok(
+            Asked::Send { .. }
+            | Asked::End { .. }
+            | Asked::Leases { .. }
+            | Asked::Tidies(_)
+            | Asked::Unlike(_),
+        ) => {
             let _ = write(&mut writing, &Reply::Err(OPENS_WITH.to_owned())).await;
         }
         Err(error) => {
@@ -385,6 +394,7 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
+                    Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)
@@ -614,6 +624,21 @@ impl<S: Store> Present<'_, S> {
     /// node's own folder, where it says one.
     fn unlike(&self, kind: Kind, holding: &Holding) {
         unlike::counted(self.shared, kind, holding.first.as_deref());
+    }
+
+    /// Counts the refusal `saying` names, which the harness of the
+    /// session this connection holds made itself, where the hold its
+    /// process runs in is within its bound ([`unlike::Says`]): a
+    /// process in no hold this node knows is held to its session's.
+    fn says_unlike(&self, saying: &unlike::Saying) -> Reply {
+        let holding = self
+            .holdings
+            .of(self.id)
+            .ok_or_else(|| "no presence is held on this connection".to_owned())?;
+        let hold = self.hold().unwrap_or_else(|| holding.session.clone());
+        let now = jiff::Timestamp::now().as_second();
+        let takes = |kind| self.holdings.lock().unlike_said.takes(&hold, kind, now);
+        unlike::said(self.shared, saying, holding.first.as_deref(), takes)
     }
 }
 

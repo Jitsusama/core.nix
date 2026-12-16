@@ -178,11 +178,12 @@ in
       );
 
   # One look builds the check at a new green and asks for the input there
-  # once it passes, or at a later look whatever the green then is, but
-  # not while the green is behind it; two reds running are kept, told
-  # once and left, and so is an ask that fails twice, while one refused
-  # is asked again, and given up once that has gone on for a pace, so
-  # the green after it is built; the pace, the Mac's
+  # once it passes, or at a later look whatever the green then is, and
+  # gives a pass up where the green is behind it; two reds running are
+  # kept, told once and left, and so is an ask that fails twice, while
+  # one refused is asked again, and given up once refusals that follow
+  # each other have gone on for a pace, so the green after it is
+  # built; the pace, the Mac's
   # floors, a cargo, a held lock, a person's hold and someone at the
   # keys are each a wait kept once; what it can't read builds and asks
   # nothing; and, over git itself, a green the remote's main doesn't
@@ -197,7 +198,7 @@ in
         ];
       }
       ''
-        $BASH ${./keeps-up-test.sh} ${./keeps-up.sh}
+        $BASH ${./keeps-up-test.sh} ${./keeps-up.sh} ${../update-to-main/src/line.rs}
         touch $out
       '';
 }

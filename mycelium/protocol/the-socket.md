@@ -3562,20 +3562,20 @@ each start keeps what it declared in its line in the book, as
 Work naming `{"cores": count}` is placed by the heavy runs each
 machine's queue has in hand (its room's `in_hand`, above). A machine's
 cores are those it declares work may use (`declared.cores`), else
-those it shows. Taken on it are the greater of two figures, never
-their sum: the cores its runs in hand said, running and waiting, and
-its cores busy now, the share `cpu.busy` of those it shows, counted
-whole and one below none read as none busy, so a run in hand isn't
-counted twice while work nobody said still counts, and part of a busy
-core takes none. Where a run running said no cores the two are summed
-instead, since the cores busy may all be its own. A machine that
-declares its cores counts none busy: its share is of the processors
-its host lists, a count it doesn't say. The machine has the cores
-where those taken and the count asked are no more than its cores. That
-is the rule by which a machine's own queue turns a run away, reading
-the cores busy where the queue reads its load, and the queue's word is
-still the last: a run placed by this may be turned away there, and one
-placed without it is no more likely to be taken.
+those it shows. Its cores busy are the share `cpu.busy` of those it
+shows, counted whole and one below none read as none; a machine that
+declares its cores counts no cores busy, its share being its host's.
+On a machine that costs money, counts them, none busy too, and isn't
+lent whole, taken are those busy and those its runs waiting said, one
+at the least while a run is in hand. It has the cores where taken and
+asked are no more than its cores, fewer are busy than half of them
+rounded down (five sixths for an ask of one, and one at the least),
+and no run waits there unless one core is asked, as its door lets a
+run in by its load. On any other, taken are the greater of what its
+runs in hand said and its cores busy, summed where a run running said
+no cores, and it has the cores where taken and asked are no more than
+its cores. A machine's own queue has the last word: a run placed by
+this may be turned away there.
 
 A machine hasn't said where it says no cores; where its room says no
 runs in hand, or wasn't said within three minutes of now, before or
