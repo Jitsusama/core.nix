@@ -436,6 +436,23 @@ fn at_a_terminal_a_worker_machine_s_page_sets_what_it_read_elsewhere_in_a_table_
 }
 
 #[test]
+fn at_a_terminal_a_status_or_priority_with_no_other_word_is_said_as_the_record_wrote_it() {
+    let odd = concat!(
+        r#"{"documents":[],"heard":1796115600000,"id":"QEST-20261118-SKIFFS","kind":"hypha","#,
+        r#""parent":null,"priority":"moored","status":"adrift","title":"Skiffs Adrift"}"#
+    );
+
+    let (code, shown) = at_a_terminal(&[odd], &["list"], 100);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        "ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
+         QEST-20261118-SKIFFS  adrift  moored      1 Dec  Skiffs Adrift\n"
+    );
+}
+
+#[test]
 fn the_list_s_help_says_what_a_terminal_leaves_out_and_that_a_pipe_gets_every_row() {
     let (home, socket) = node_with(&[]);
 
