@@ -51,14 +51,14 @@ const places = () => placesIn(folder(made, "packed"), QUEST);
 /** The name of part `n` of the session's scratch. */
 const named = (n: number) => `${SESSION}.scratch.${n}.tar`;
 
-/** Packs the scratch at `at` for a carry that may pack parts. */
+/** Packs the scratch at `at` for a carry that may pack parts, or not. */
 const packed = (
 	at: { readonly scratch: string; readonly into: string },
 	limits: Parameters<typeof packedWhole>[3] = {},
-	parts: string | undefined = MACHINE,
+	may = true,
 ) =>
 	packedWhole(
-		{ scratch: at.scratch, session: { id: SESSION }, parts },
+		{ scratch: at.scratch, session: { id: SESSION }, ...(may && { parts: MACHINE }) },
 		at.into,
 		[[], []],
 		{ one: ONE, part: PART, disk: ROOMY, ...limits },
@@ -144,7 +144,11 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 		const went = await packed(at, { part: { bytes: 8192, entries: 2 } });
 
 		const parts = partsOf(went?.said);
-		expect(parts.map((one) => one.file)).toEqual([named(1), named(2), named(3)]);
+		expect(parts.map((one) => one.file)).toEqual([
+			named(1),
+			named(2),
+			named(3),
+		]);
 		const held = parts.map((one) =>
 			Object.keys(heldIn(join(partsIn(at.scratch), one.file))),
 		);
@@ -188,7 +192,7 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 	it("goes in the one archive, what is past it staying, on a carry that may pack none", async () => {
 		const at = large();
 
-		const went = await packed(at, {}, undefined);
+		const went = await packed(at, {}, false);
 
 		expect(went?.said).toMatchObject({
 			file: ARCHIVE,
@@ -212,7 +216,7 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 			files: 1,
 			stayedNeeded: 2,
 			partsNot:
-				"its parts, 10752 bytes in 2, would take the disk it leaves past 70 hundredths",
+				"its 2 parts, 10752 bytes in all, would take the disk it leaves past 70 hundredths",
 		});
 		expect(went?.placed).toEqual([ARCHIVE]);
 		expect(existsSync(join(at.scratch, "bulk")), "a folder for parts").toBe(
@@ -237,7 +241,11 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 	it("takes out the parts an earlier carry of its session left, and no other's", async () => {
 		const at = large();
 		wrote(at.scratch, `bulk/${MACHINE}/${named(9)}`, "an earlier carry's\n");
-		wrote(at.scratch, `bulk/${MACHINE}/01b2-other.scratch.1.tar`, "another's\n");
+		wrote(
+			at.scratch,
+			`bulk/${MACHINE}/01b2-other.scratch.1.tar`,
+			"another's\n",
+		);
 
 		await packed(at);
 

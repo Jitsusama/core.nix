@@ -59,6 +59,12 @@ describe("an ordered carry put back where it was taken from", () => {
 		expect(readBack({ ...ORDERED, takes })).toEqual({ ...ORDERED, takes });
 	});
 
+	it("keeps its node's word that its bulk road reaches the machine", () => {
+		const reached: OrderedCarry = { ...ORDERED, bulk: true };
+
+		expect(readBack(reached)).toEqual(reached);
+	});
+
 	it("leaves out what is read again as it is taken", () => {
 		const taken: OrderedCarry = {
 			...ORDERED,

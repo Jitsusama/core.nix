@@ -118,6 +118,31 @@ describe("a carry an orchestrator ordered or a node chose", () => {
 		expect(taking("")?.takes, "an empty word is still a word").toBe("");
 	});
 
+	// Its node says, where it is so, that its road for large files
+	// reaches the machine it goes to, which lets its scratch go in parts
+	// (lib/internal/carry/scratch-parts-packed.ts): only a plain yes is one.
+	it("keeps its node's word that its bulk road reaches the machine, where that is exactly true", () => {
+		const ordered = {
+			act: "ordered-carry",
+			to: "tern",
+			why: "skiff is to be emptied",
+			by: "WCJQSG",
+			from: "WCJQSG",
+		};
+		const reaching = (bulk: unknown) =>
+			steerFrom(JSON.stringify({ ...ordered, bulk }), "f")?.ordered;
+
+		expect(reaching(true)).toEqual({
+			to: "tern",
+			why: "skiff is to be emptied",
+			by: "WCJQSG",
+			bulk: true,
+		});
+		for (const bulk of [false, "true", 1, null, { reaches: true }]) {
+			expect(reaching(bulk), JSON.stringify(bulk)).not.toHaveProperty("bulk");
+		}
+	});
+
 	// The order gains the time its file was put and, where the session
 	// asked the carry of itself, that mark: the word stays through both.
 	it("keeps that word beside the time its file was put and the mark of its own asking", () => {
