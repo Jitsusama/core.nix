@@ -135,6 +135,26 @@ export function noneToLay(handover: Handover): ScratchLaid | undefined {
 }
 
 /**
+ * What an arrival says of a scratch `handover` says went in parts,
+ * or nothing where it names none. A scratch past one archive's
+ * bounds goes in parts by a road of the node's own, which a later
+ * harness packs and lays; this one lays none, and a session told
+ * nothing would take its labs for come. So the scratch is said not
+ * laid, whole and needed, whatever else its done file says of it.
+ */
+export function partsUnlaid(handover: Handover): ScratchLaid | undefined {
+	const { scratch } = handover;
+	if (!isRecord(scratch) || scratch.parts === undefined) return undefined;
+	const { parts } = scratch;
+	if (Array.isArray(parts) && parts.length === 0) return undefined;
+	const count = Array.isArray(parts) ? parts.length : undefined;
+	const counted =
+		count === undefined ? "parts" : `${count} part${count === 1 ? "" : "s"}`;
+	const why = `it went in ${counted}, which this machine's harness lays none of`;
+	return { laid: false, files: 0, bytes: 0, ...saidOf([{ path: "./", why }]) };
+}
+
+/**
  * `laid` with what `handover` says stayed where its scratch was
  * packed, where it says any: whoever turns the machine it left down
  * reads the arrival's word alone, and what the packing left is only

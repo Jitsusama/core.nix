@@ -17,6 +17,7 @@ import {
 	archiveNamedIn,
 	layScratch,
 	noneToLay,
+	partsUnlaid,
 	withPacked,
 } from "./scratch-laid.ts";
 import { treesLeftIn } from "./trees-left.ts";
@@ -44,7 +45,9 @@ export function layBeside(
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
- * nothing is told as none to lay; one that says nothing of a
+ * nothing is told as none to lay; one that says it went in parts,
+ * which a later harness packs, is told as not laid; one that says
+ * nothing of a
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
  * arrival waited for the archive as for any file its done file names
@@ -55,7 +58,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
 	const laid =
 		name === undefined
-			? noneToLay(handover)
+			? (partsUnlaid(handover) ?? noneToLay(handover))
 			: layScratch({
 					archive: join(arriving.from, name),
 					scratch: arriving.scratch,
