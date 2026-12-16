@@ -246,6 +246,16 @@ impl Looked {
             since: pointed(link),
         })
     }
+
+    /// [`Self::at`], the build's file found by `stands`. A
+    /// stand-in: its cases come first, and what they ask for is
+    /// laid after them.
+    pub(super) fn at_by(
+        _link: &Path,
+        _stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
+    ) -> Option<Self> {
+        todo!("a build's file read where a look handed in found it")
+    }
 }
 
 /// The file a build of the harness names its commit in: the commit
@@ -306,7 +316,7 @@ fn is_link(path: &Path) -> bool {
 /// where the way leads chooses which. So what another may lay at
 /// the end of a link is never said as this machine's word, and a
 /// build half laid is not read by its name.
-fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
+pub(super) fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
     let unread = |error: io::Error| Unread::from(format!("can't be read: {error}"));
     let build = match link.canonicalize() {
         Ok(build) => build,
@@ -369,7 +379,7 @@ fn told<R>(
 /// be a line of its own. The place a line says is where the way
 /// ended when that line was first said: a way moved to another end
 /// within the hour is told again only once the hour turns.
-struct Unread {
+pub(super) struct Unread {
     why: String,
     ends: Option<PathBuf>,
 }
