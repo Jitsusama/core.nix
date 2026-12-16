@@ -16,15 +16,18 @@
 //!
 //! Only what the modem measured of the line and how it registered is
 //! kept (`KEPT`), each field and row held short, and the log's entries
-//! held short without the hardware or IP addresses in them, in any of the
-//! forms they're written in (`unaddressed`): the record is readable
-//! by every account on the machine, and its serial, hardware addresses,
-//! the addresses it was leased and its provider's file names say who and
-//! where the line is, not how it did. No more than `READS_A_DAY` reads
-//! are kept in a day's file, counting those it held before the shaper
-//! last started, and each page kept prints to `MOST_KEPT` bytes at most,
-//! so whatever answers at the address writes about 50 MiB a day at worst
-//! and can't fill the disk.
+//! held short without the hardware or IP addresses or file names in them,
+//! in any of the forms they're written in (`unaddressed`): the record is
+//! readable by every account on the machine, and its serial, hardware
+//! addresses, the addresses it was leased and its provider's file names
+//! say who and where the line is, not how it did. No more than
+//! `READS_A_DAY` reads are kept in a day's file, counting those it held
+//! before the shaper last started, and loss asks for `LOSS_A_DAY` of them
+//! at most, so the five-minute reads go on through a long fault; the first
+//! read refused of each kind is said, so a quiet modem isn't taken for a
+//! reader that stopped. Each page kept prints to `MOST_KEPT` bytes at
+//! most, so whatever answers at the address writes about 50 MiB a day at
+//! worst and can't fill the disk.
 //!
 //! Long because its tests, near half of it, walk each bound a stranger at
 //! the address meets, and the forms an address in the log is written in.
@@ -105,16 +108,20 @@ const KEPT: [(&str, &str); 7] = [
 /// The fields kept of each of the log's entries.
 const LOGGED: &str = "index time type priority event";
 /// The most rows kept of a page: a CODA bonds 32 downstream channels at
-/// most, and the log holds twenty entries.
+/// most, and the log holds twenty entries, newest first, so a longer one
+/// keeps its newest.
 const MOST_ROWS: usize = 40;
-/// The most characters kept of a field: a CODA's longest measure, its
-/// uptime, is a dozen.
-const LONGEST_FIELD: usize = 32;
+/// The most characters kept of a field: a CODA's longest seen, the state
+/// of its key exchange (`bpiStatus`), is 32 while all is well and longer
+/// while it authorizes again, which is when it's wanted whole.
+const LONGEST_FIELD: usize = 64;
 /// The most characters kept of a log entry's event: its longest seen on
 /// 15 December was 150 with its addresses.
 const LONGEST_EVENT: usize = 200;
 /// What an address in a log event is said as.
 const SAID: &str = "(an address)";
+/// What a file's name in a log event is said as.
+const FILED: &str = "(a file)";
 /// The most bytes an address is read to: an IPv6 address ending in IPv4's
 /// form, the longest written, is 45.
 const LONGEST_ADDRESS: usize = 45;
@@ -122,8 +129,12 @@ const LONGEST_ADDRESS: usize = 45;
 /// logged on 15 December ended with them.
 const ADDRESSES: &str = ";CM-MAC=";
 /// The most reads kept in a day's file: one each five minutes is 288, and
-/// loss asks for more only while the line fails.
+/// loss asks for more while the line fails.
 const READS_A_DAY: u32 = 400;
+/// The most of a day's reads loss may ask for: what `READS_A_DAY` holds
+/// past one each five minutes, so a day of loss, which asks once a minute,
+/// leaves those. Without it, 140 minutes of loss spent the day.
+const LOSS_A_DAY: u32 = 112;
 /// A day in ms, as the record's files are each a UTC day's.
 const MS_A_DAY: u64 = 86_400_000;
 /// The modem's log, kept only when it differs from the last kept.
@@ -242,8 +253,8 @@ fn measured(name: &str, page: &Value) -> Value {
 
 /// What of the modem's log is kept: each entry's index, time, kind and
 /// priority held short as a page's fields are, and its event cut where
-/// its hardware addresses begin, any other address in it said as one,
-/// and made short, within `MOST_KEPT`. The event is cut before it's made
+/// its hardware addresses begin, within `MOST_KEPT`; in each, an address
+/// or a file's name is said as one. The event is cut before it's made
 /// short, so a long one can't carry its addresses into what's kept.
 fn logged(log: &Value) -> Value {
     let mut kept = rows(log, LOGGED, usize::MAX);
@@ -256,7 +267,7 @@ fn logged(log: &Value) -> Value {
                         .map_or(event.as_str(), |at| &event[..at]);
                     *event = unaddressed(said, LONGEST_EVENT);
                 }
-                Value::String(text) => *text = text.chars().take(LONGEST_FIELD).collect(),
+                Value::String(text) => *text = unaddressed(text, LONGEST_FIELD),
                 _ => {}
             }
         }
@@ -267,9 +278,10 @@ fn logged(log: &Value) -> Value {
 /// `text` with each address in it said as one: a hardware address of six
 /// pairs of hex digits joined by colons or dashes, of three fours joined
 /// by dots, or of twelve hex digits standing alone, and an IP address, of
-/// four numbers joined by dots or of hex joined by colons. It's read only
-/// until `longest` characters are said, so a page past any real log costs
-/// no more to read than one.
+/// four numbers joined by dots or of hex joined by colons; and each file's
+/// name (`filed_at`), as a provider's config file's is in every DHCP
+/// renewal a CODA logs. It's read only until `longest` characters are
+/// said, so a page past any real log costs no more to read than one.
 fn unaddressed(text: &str, longest: usize) -> String {
     let bytes = text.as_bytes();
     let mut said = String::with_capacity(text.len().min(longest));
@@ -279,6 +291,10 @@ fn unaddressed(text: &str, longest: usize) -> String {
         if let Some(width) = address_at(bytes, at) {
             said.push_str(SAID);
             count += SAID.len();
+            at += width;
+        } else if let Some(width) = filed_at(bytes, at) {
+            said.push_str(FILED);
+            count += FILED.len();
             at += width;
         } else {
             // A char past ASCII is copied whole: an address is ASCII, so
@@ -345,6 +361,30 @@ fn address_at(bytes: &[u8], at: usize) -> Option<usize> {
     let wide = (six.windows(2).any(|pair| pair == b"::") && six.iter().any(u8::is_ascii_digit))
         || groups > 6;
     (wide && alone(six.len(), b":")).then_some(six.len())
+}
+
+/// How many of `bytes` a file's name starting at `at` takes, or none: a
+/// word, at the start or after a space, ending in a dot and two to four
+/// letters, with two characters or more before the dot, as
+/// `file-modem.cfg` or a server's `www.example.net` does. A version or a
+/// number ends in a digit, and `e.g.` has one letter before its dot, so
+/// they're kept; what ends the word as a sentence's dot or comma does
+/// isn't the name's.
+fn filed_at(bytes: &[u8], at: usize) -> Option<usize> {
+    let before = at.checked_sub(1).and_then(|before| bytes.get(before));
+    if before.is_some_and(|byte| !byte.is_ascii_whitespace()) {
+        return None;
+    }
+    let mut word = run(bytes.get(at..)?, |byte| !byte.is_ascii_whitespace());
+    while let Some((last, shorter)) = word.split_last()
+        && b".,;:)".contains(last)
+    {
+        word = shorter;
+    }
+    let dot = word.iter().rposition(|byte| *byte == b'.')?;
+    let (name, kind) = (&word[..dot], &word[dot + 1..]);
+    (name.len() >= 2 && (2..=4).contains(&kind.len()) && kind.iter().all(u8::is_ascii_alphabetic))
+        .then_some(word.len())
 }
 
 /// `bytes` without the dots that end them: a dot that ends a sentence
@@ -415,14 +455,25 @@ fn changed(written: &mut Option<Value>, log: Value) -> Option<Value> {
     Some(log)
 }
 
-/// How many of the record's `lines` are the modem's reads.
-pub fn kept_reads(lines: impl BufRead) -> u32 {
-    let reads = lines
-        .lines()
-        .map_while(Result::ok)
-        .filter(|line| line.contains("\"modem\":"))
-        .count();
-    u32::try_from(reads).unwrap_or(u32::MAX)
+/// The record's line for a read made `at`, in ms, for the reason `asked`,
+/// that was refused: the first of its kind in a day, past which the
+/// modem's lines of that kind stop until the day ends. Without it a
+/// reader of the day couldn't tell the quiet from a reader that stopped.
+pub fn refused(at: u64, asked: &str) -> Value {
+    json!({ "at": at, "asked": asked, "refused": true })
+}
+
+/// How many of the record's `lines` are the modem's reads, and how many
+/// of those loss asked for.
+pub fn kept_reads(lines: impl BufRead) -> (u32, u32) {
+    let (mut reads, mut losses) = (0_u32, 0_u32);
+    for line in lines.lines().map_while(Result::ok) {
+        if line.contains("\"modem\":") {
+            reads = reads.saturating_add(1);
+            losses = losses.saturating_add(u32::from(line.contains("\"asked\":\"loss\"")));
+        }
+    }
+    (reads, losses)
 }
 
 /// The last reflector probes, lost or not, saying when enough are lost to
@@ -461,11 +512,13 @@ impl Reader {
             // Today's file is counted here rather than by the recording,
             // which a day's 60 MB would hold back from its first probe.
             let today = super::day_file(&folder, std::time::SystemTime::now());
-            let reads = std::fs::File::open(today)
-                .map_or(0, |file| kept_reads(std::io::BufReader::new(file)));
+            let (reads, losses) = std::fs::File::open(today)
+                .map_or((0, 0), |file| kept_reads(std::io::BufReader::new(file)));
             let day = Day {
                 day: super::now_ms() / MS_A_DAY,
                 reads,
+                losses,
+                ..Day::default()
             };
             reading(&at, day, (&asked, &tell));
         });
@@ -483,21 +536,53 @@ impl Reader {
     }
 }
 
-/// The reads kept in one of the record's days, by its count since 1970.
+/// The reads kept in one of the record's days, by its count since 1970:
+/// all of them, those loss asked for, and whether a refusal of a loss's
+/// read or a due one has been said since this started.
+#[derive(Default)]
 struct Day {
     day: u64,
     reads: u32,
+    losses: u32,
+    loss_said: bool,
+    due_said: bool,
+}
+
+/// What became of a read asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Read {
+    Kept,
+    /// Refused, `first` where it's the first of its kind refused since
+    /// the day began or this started, which is said.
+    Refused {
+        first: bool,
+    },
 }
 
 impl Day {
-    /// Whether a read made on `day` is kept: one of the first
-    /// `READS_A_DAY` in its day's file.
-    fn read(&mut self, day: u64) -> bool {
+    /// Whether a read made on `day`, which `loss` asked for or not, is
+    /// kept: one of the first `READS_A_DAY` in its day's file, and of
+    /// loss's, one of its first `LOSS_A_DAY`.
+    fn read(&mut self, day: u64, loss: bool) -> Read {
         if day != self.day {
-            *self = Day { day, reads: 0 };
+            *self = Day {
+                day,
+                ..Day::default()
+            };
         }
-        self.reads = self.reads.saturating_add(1);
-        self.reads <= READS_A_DAY
+        if self.reads < READS_A_DAY && (!loss || self.losses < LOSS_A_DAY) {
+            self.reads += 1;
+            self.losses += u32::from(loss);
+            return Read::Kept;
+        }
+        let said = if loss {
+            &mut self.loss_said
+        } else {
+            &mut self.due_said
+        };
+        Read::Refused {
+            first: !std::mem::replace(said, true),
+        }
     }
 }
 
@@ -516,8 +601,15 @@ fn reading(at: &str, mut day: Day, (asked, tell): (&Receiver<()>, &Sender<Value>
             Err(RecvTimeoutError::Disconnected) => return,
         };
         last = Some(Instant::now());
-        if !day.read(super::now_ms() / MS_A_DAY) {
-            continue;
+        match day.read(super::now_ms() / MS_A_DAY, why == "loss") {
+            Read::Kept => {}
+            Read::Refused { first: false } => continue,
+            Read::Refused { first: true } => {
+                if tell.send(refused(super::now_ms(), why)).is_err() {
+                    return;
+                }
+                continue;
+            }
         }
         let pages = PAGES
             .iter()
@@ -602,6 +694,11 @@ mod tests {
         );
         let unchanged = line(1_700_000_000_000, "due", pages, None);
         assert!(unchanged.get("log").is_none(), "an unchanged log was kept");
+        let refusal = refused(1_700_000_000_000, "loss").to_string();
+        assert!(
+            crate::replay::parse(&refusal).is_none() && kept_reads(refusal.as_bytes()) == (0, 0),
+            "a refused read's line was read as a sample or counted as a read"
+        );
     }
 
     #[test]
@@ -673,7 +770,11 @@ mod tests {
                            CM-MAC=02:00:00:00:00:e0;CMTS-MAC=02:00:00:00:00:e1;CM-QOS=1.1;",
                 "owner": "someone",
             },
-            { "index": 2, "event": "MAC Addr: 02-00-00-00-00-E1 lost" },
+            {
+                "index": 2,
+                "type": "02:00:00:00:00:e5",
+                "event": "MAC Addr: 02-00-00-00-00-E1 lost",
+            },
             { "index": 3, "event": "é".repeat(300) },
             {
                 "index": 4,
@@ -683,6 +784,17 @@ mod tests {
                 "event": "Lease 10.0.0.7. Router fe80::200:ff:fe00:e2 dotted 0200.0000.00e3 \
                            bare 0200000000E4 kept 10:58:59 v1.1 CM-QOS 123456789012345 \
                            999.0.0.1 dead:beef mapped ::ffff:10.0.0.8.",
+            },
+            // A CODA's own words, as modules/net/contract/modem holds them.
+            {
+                "index": 5,
+                "event": "DHCP Renew - lease parameters tftp file-modem.cfg modified;\
+                           CM-MAC=02:00:00:00:10:01;CMTS-MAC=02:00:00:00:10:02;",
+            },
+            {
+                "index": 6,
+                "event": "SW file bac1020000000010.bin from www.example.net, failed. \
+                           P1.6hi N/A. e.g. v3.1 ok.",
             },
         ]);
         let kept = logged(&log);
@@ -696,8 +808,21 @@ mod tests {
             "an entry's addresses or a field not logged were kept"
         );
         assert_eq!(
-            kept[1]["event"], "MAC Addr: (an address) lost",
-            "an address inside an event was kept"
+            (&kept[1]["event"], &kept[1]["type"]),
+            (
+                &json!("MAC Addr: (an address) lost"),
+                &json!("(an address)")
+            ),
+            "an address inside an event, or in a field beside it, was kept"
+        );
+        assert_eq!(
+            (&kept[4]["event"], &kept[5]["event"]),
+            (
+                &json!("DHCP Renew - lease parameters tftp (a file) modified"),
+                &json!("SW file (a file) from (a file), failed. P1.6hi N/A. e.g. v3.1 ok.")
+            ),
+            "a file's or a server's name was kept, or a word, a version or a code was taken \
+             for one"
         );
         assert_eq!(
             kept[2]["event"],
@@ -722,20 +847,67 @@ mod tests {
 
     #[test]
     fn no_more_than_a_day_s_reads_are_kept_until_the_day_passes() {
-        let mut day = Day { day: 7, reads: 0 };
-        let kept = (0..READS_A_DAY + 5).filter(|_| day.read(7)).count();
+        let mut day = Day {
+            day: 7,
+            ..Day::default()
+        };
+        let kept = (0..READS_A_DAY + 5)
+            .filter(|_| day.read(7, false) == Read::Kept)
+            .count();
         assert_eq!(
             kept,
             usize::try_from(READS_A_DAY).expect("a count"),
             "reads past a day's were kept"
         );
-        assert!(day.read(8), "a read the next day wasn't kept");
+        assert_eq!(
+            day.read(8, false),
+            Read::Kept,
+            "a read the next day wasn't kept"
+        );
         let mut restarted = Day {
             day: 7,
             reads: READS_A_DAY - 1,
+            ..Day::default()
         };
-        assert!(restarted.read(7), "the day's last read wasn't kept");
-        assert!(!restarted.read(7), "a restart kept a read past the day's");
+        let reads = [restarted.read(7, false), restarted.read(7, false)];
+        assert_eq!(
+            reads,
+            [Read::Kept, Read::Refused { first: true }],
+            "a restart kept a read past the day's, or the day's last wasn't kept"
+        );
+    }
+
+    // A day of loss asks once a minute, which would spend the day in 140
+    // minutes and leave the rest of it with no read at all.
+    #[test]
+    fn loss_spends_only_its_own_share_of_a_day_and_its_first_refusal_is_said() {
+        let mut day = Day {
+            day: 7,
+            ..Day::default()
+        };
+        let losses: Vec<Read> = (0..LOSS_A_DAY + 3).map(|_| day.read(7, true)).collect();
+        let kept = losses.iter().filter(|read| **read == Read::Kept).count();
+        assert_eq!(
+            (kept, losses[kept], losses[kept + 1]),
+            (
+                usize::try_from(LOSS_A_DAY).expect("a count"),
+                Read::Refused { first: true },
+                Read::Refused { first: false }
+            ),
+            "loss kept past its share, or its first refusal wasn't said once"
+        );
+        let due = (0..READS_A_DAY)
+            .filter(|_| day.read(7, false) == Read::Kept)
+            .count();
+        assert_eq!(
+            due,
+            usize::try_from(READS_A_DAY - LOSS_A_DAY).expect("a count"),
+            "the five-minute reads didn't have the rest of the day once loss spent its share"
+        );
+        assert!(
+            due >= 288,
+            "a day past loss's share holds fewer than one read each five minutes"
+        );
     }
 
     #[test]
@@ -749,8 +921,9 @@ mod tests {
         );
         assert_eq!(
             kept_reads(file.as_bytes()),
-            2,
-            "a sample, a network named modem or a cut line was counted, or a read wasn't"
+            (2, 1),
+            "a sample, a network named modem or a cut line was counted, or a read or a \
+             loss's wasn't"
         );
     }
 
@@ -866,6 +1039,67 @@ mod tests {
             ),
             None,
             "a page let out a byte at a time was read"
+        );
+    }
+
+    // What a read keeps, through the reader as it runs: a modem that
+    // answers every page with its serial, its addresses and a measure.
+    #[test]
+    fn a_read_keeps_each_page_s_measures_and_never_the_modem_s_serial_or_addresses() {
+        let answer = format!(
+            "{HEAD}{}",
+            json!([{
+                "systemUptime": "150h:12m:09s",
+                "snr": "40.366",
+                "serialNumber": "SERIAL0001",
+                "wanIp": "10.0.0.7",
+                "event": "DHCP Renew;CM-MAC=02:00:00:00:00:e0;",
+            }])
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let at = listener.local_addr().expect("its address").to_string();
+        // Seven pages and the log, each asked once.
+        let serving = thread::spawn(move || {
+            for _ in 0..=PAGES.len() {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
+                let mut ask = Vec::new();
+                let mut piece = [0; 512];
+                while !ask.ends_with(b"\r\n\r\n") {
+                    match stream.read(&mut piece) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => ask.extend_from_slice(&piece[..n]),
+                    }
+                }
+                let _ = stream.write_all(answer.as_bytes());
+            }
+        });
+        let reader = Reader::start(at, PathBuf::from("/no/record"));
+        let read = reader
+            .told
+            .recv_timeout(Duration::from_secs(30))
+            .expect("a read");
+        serving.join().expect("the stand-in ended");
+        let text = read.to_string();
+        assert_eq!(
+            (
+                &read["modem"]["system"],
+                &read["modem"]["down"],
+                &read["log"]
+            ),
+            (
+                &json!([{ "systemUptime": "150h:12m:09s" }]),
+                &json!([{ "snr": "40.366" }]),
+                &json!([{ "event": "DHCP Renew" }])
+            ),
+            "a read didn't keep its pages' measures and its log's event: {text}"
+        );
+        assert!(
+            ["SERIAL0001", "10.0.0.7", "02:00:00:00:00:e0"]
+                .iter()
+                .all(|who| !text.contains(who)),
+            "a read kept the modem's serial or an address: {text}"
         );
     }
 

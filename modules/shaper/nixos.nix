@@ -725,7 +725,9 @@ in
   # needs a raw socket and nothing else. It runs as a user of its own rather
   # than a dynamic one, whose state systemd keeps in a folder only root can
   # open: the days are replayed by the machine's user, and hold delays to
-  # public resolvers, what the link carried and a modem's measures, no more.
+  # public resolvers, what the link carried, a modem's measures and, as the
+  # name each stay's first line gives its network, its router's hardware
+  # address, which the replays tell networks apart by.
   config.users.users.shaper-record = {
     isSystemUser = true;
     group = "shaper-record";
