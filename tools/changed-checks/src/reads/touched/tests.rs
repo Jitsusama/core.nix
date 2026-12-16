@@ -1,37 +1,7 @@
 use super::*;
-use crate::scratch::Scratch;
+use crate::scratch::{Scratch, git_in};
 
 use Touched::{Added, Changed, Input, Removed};
-
-/// What a case's git is run with: no user's or system's config, and a
-/// name to commit by.
-const ALONE: [(&str, &str); 6] = [
-    ("GIT_CONFIG_GLOBAL", "/dev/null"),
-    ("GIT_CONFIG_NOSYSTEM", "1"),
-    ("GIT_AUTHOR_NAME", "t"),
-    ("GIT_AUTHOR_EMAIL", "t@t"),
-    ("GIT_COMMITTER_NAME", "t"),
-    ("GIT_COMMITTER_EMAIL", "t@t"),
-];
-
-/// Runs git in `repo` with no user's or system's config, so a case reads
-/// the same wherever it runs, and gives what it printed.
-fn git_in(repo: &Path, arguments: &[&str]) -> String {
-    let ran = std::process::Command::new("git")
-        .arg("-C")
-        .arg(repo)
-        .args(arguments)
-        .envs(ALONE)
-        // Run under a hook, git names its own repository in these, and
-        // the cases would make their commits there.
-        .env_remove("GIT_DIR")
-        .env_remove("GIT_WORK_TREE")
-        .env_remove("GIT_INDEX_FILE")
-        .output()
-        .expect("git ran");
-    assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
-    String::from_utf8_lossy(&ran.stdout).trim().to_owned()
-}
 
 /// A repo of two commits, and each: the first holds `held/in/file` and
 /// the file `plain`, and the second adds `:held/file` and `came/file`.
