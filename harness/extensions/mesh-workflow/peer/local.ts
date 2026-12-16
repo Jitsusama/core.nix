@@ -37,6 +37,7 @@ import { asksHeldTrue } from "../tools/asks-true.ts";
 import { loggedIn } from "../tools/logged.ts";
 import { needSentOn } from "../tools/need-sent-on.ts";
 import { startCellFor, startsAtAWorkersDoor } from "../tools/need-start.ts";
+import { strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
@@ -175,6 +176,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					...(m.paths.quests ? { quests: m.paths.quests } : {}),
 					asks: join(m.paths.mesh, "asks"),
 					bearings: bearingsIn(m.paths.mesh),
+					recalls: m.paths.mesh,
 					asksRun,
 					...(m.waiting ? { waiting: m.waiting } : {}),
 				}
@@ -195,6 +197,9 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 			now.stops.some((stop) => !stop.shadow)
 		);
 	};
+	// This peer's own overload, counted as it hears and put as a need
+	// by the same road, under the same stop.
+	m.strained = strainHearer(local, { dir: m.paths.mesh, stopStands });
 	m.needOn = async (message) => {
 		const at = local();
 		if (!at || stopStands()) return undefined;

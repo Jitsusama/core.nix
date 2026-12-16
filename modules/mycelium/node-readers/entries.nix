@@ -47,7 +47,9 @@ in
       and never a checkout: the node runs the reader outside any session's
       fence, so a reader in a folder a fenced command can write is one that
       command can rewrite and have the node run. The switch warns of each
-      word that names a path outside the store and /run/current-system.
+      word that names a path outside the store and /run/current-system,
+      but for one under /etc/profiles/per-user, where the system lays an
+      account's packages as links only root repoints.
       On Linux, where no switch restarts the node, it takes hold at the
       node's next start (systemctl --user restart mycelium).
     '';

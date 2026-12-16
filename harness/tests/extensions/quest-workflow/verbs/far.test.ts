@@ -608,7 +608,7 @@ describe("the quest tool on a machine with a node to ask", () => {
 		const answer = refused(await run({ action: "show", id: QUEST }));
 
 		expect(asked).toHaveLength(1);
-		expect(answer.guidance).toContain(`No quest with id "${QUEST}"`);
+		expect(answer.guidance).toContain(`No hypha with id "${QUEST}"`);
 		expect(answer.guidance).not.toContain("node");
 	});
 
@@ -672,6 +672,6 @@ describe("the quest tool on a machine with a node to ask", () => {
 		const answer = refused(await run({ action: "show", id: QUEST }));
 
 		expect(asked).toEqual([]);
-		expect(answer.guidance).toContain(`No quest with id "${QUEST}"`);
+		expect(answer.guidance).toContain(`No hypha with id "${QUEST}"`);
 	});
 });
