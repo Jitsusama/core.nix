@@ -55,6 +55,52 @@ let
   script = unit: builtins.unsafeDiscardStringContext unit.script;
   said = config.systemd.services.node-said;
   published = config.systemd.services.host-key-published;
+  # The mycelium this core builds, which a made machine's node is.
+  mycelium = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # A stand-in mycelium that says the words it was given, a line each,
+  # for the test running all node-starts.nix makes of the node's start.
+  saying = pkgs.writeShellApplication {
+    name = "mycelium";
+    text = ''printf '%s\n' "$@"'';
+  };
+  # The node's start over that stand-in, built to write `feeds`.
+  nodeStartsSaying =
+    feeds:
+    import ./node-starts.nix {
+      inherit pkgs feeds;
+      mycelium = saying;
+    };
+  # Stand-in builds of mycelium in the store for the node's start's
+  # tests: the machine's own, a trial and the build it replaced, each
+  # saying which it is, whether its start was counted and which build
+  # it was told is the unit's own.
+  startStandIn =
+    which:
+    pkgs.writeShellScriptBin "mycelium" ''
+      echo "${which} counted=''${MYCELIUM_START_COUNTED-} own=''${MYCELIUM_OWN_BUILD-}"
+    '';
+  startStandIns = "${startStandIn "pin"} ${startStandIn "trial"} ${startStandIn "old"}";
+  # The network mycelium guards by name whatever a node says, read from
+  # its source, or none once it names none; a source saying it in a
+  # shape this can't read stops the check, rather than leaving the
+  # start's word untried against it.
+  alwaysGuarded =
+    let
+      source = builtins.readFile ../../mycelium/src/guarded.rs;
+      named = lib.concatMap (
+        line:
+        let
+          found = builtins.match ''const ALWAYS: &str = "([a-zA-Z0-9._-]+)";'' line;
+        in
+        if found == null then [ ] else found
+      ) (lib.splitString "\n" source);
+    in
+    if lib.length named == 1 then
+      lib.head named
+    else if lib.hasInfix "const ALWAYS" source then
+      throw "a-nodes-start-names-the-guarded-network can't read the one network mycelium/src/guarded.rs names as `const ALWAYS`"
+    else
+      "";
   # What node-keys asks the metadata with, written here word for word
   # rather than built from attribute.nix, so attribute.nix losing -q,
   # --noproxy or its time limit, or asking elsewhere, fails the hold.
@@ -96,6 +142,143 @@ onLinux {
           ${lib.getExe (nodeSaidOver '',"system":"later"'')}
         touch $out
       '';
+
+  # The node of a made machine starts on what root kept and on nothing
+  # else: in the kept realm, under the kept name, lending from the kept
+  # maker alone, writing the feeds it was built with in their order and
+  # none where built with none, and not at all before anything is kept
+  # or where the realm or the maker is no plain name
+  # (modules/gcp-node/a-made-machines-node-starts-on-what-root-kept.sh).
+  a-made-machines-node-starts-on-what-root-kept =
+    pkgs.runCommandLocal "a-made-machines-node-starts-on-what-root-kept" { }
+      ''
+        LOCALE_ARCHIVE=${config.i18n.glibcLocales}/lib/locale/locale-archive \
+        LANG=${config.i18n.defaultLocale} \
+          ${lib.getExe pkgs.bash} ${./a-made-machines-node-starts-on-what-root-kept.sh} \
+          ${
+            lib.getExe (nodeStartsSaying [
+              "first=/run/first-feed"
+              "second=/var/lib/second-feed"
+            ])
+          } \
+          ${lib.getExe (nodeStartsSaying [ ])}
+        touch $out
+      '';
+
+  # A made machine's node keeps the maker its metadata names as its
+  # record of who made it: written where none stands, laid anew with the
+  # mark taken away where a link's hello kept it on its first word, left
+  # where the image wrote it, and never written for a maker that isn't a
+  # plain name
+  # (modules/gcp-node/a-node-keeps-its-maker-from-its-metadata.sh).
+  a-node-keeps-its-maker-from-its-metadata =
+    pkgs.runCommandLocal "a-node-keeps-its-maker-from-its-metadata" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-node-keeps-its-maker-from-its-metadata.sh} \
+          ${lib.getExe (import ./node-maker.nix { inherit pkgs; })}
+        touch $out
+      '';
+
+  # The node's start gives the node the room's reader, by --recalls-with
+  # and a JSON list of its one word, and the entries' reader by
+  # --entries-with, each only where the unit names it by a store path of
+  # plain names and the mycelium that starts, the build taken where there
+  # is one, knows that word, since an unknown word stops the node
+  # starting
+  # (modules/gcp-node/a-node-gives-its-reader-to-a-mycelium-that-knows-it.sh).
+  a-node-gives-its-reader-to-a-mycelium-that-knows-it =
+    let
+      knowing = pkgs.writeShellScriptBin "mycelium" ''
+        for word in "$@"; do
+          [[ $word != --help ]] || { echo '      --recalls-with <JSON>'; exit 0; }
+        done
+        printf 'taken %s\n' "$@"
+      '';
+    in
+    pkgs.runCommandLocal "a-node-gives-its-reader-to-a-mycelium-that-knows-it" { } ''
+      begins=${./a-nodes-start-begins.sh} \
+      ${lib.getExe pkgs.bash} ${./a-node-gives-its-reader-to-a-mycelium-that-knows-it.sh} \
+        ${./node-starts.sh} ${knowing}
+      touch $out
+    '';
+
+  # The node's start names the network it was built to name, by one
+  # --guards and its name, the one mycelium guards by name whatever a
+  # node says while its source names one, only to a mycelium whose help
+  # knows the word whole, and names none where it was built to name
+  # none; and this core's mycelium takes the word and its node says as
+  # it starts that it guards that network
+  # (modules/gcp-node/a-nodes-start-names-the-guarded-network.sh).
+  a-nodes-start-names-the-guarded-network =
+    pkgs.runCommandLocal "a-nodes-start-names-the-guarded-network" { }
+      ''
+        begins=${./a-nodes-start-begins.sh} \
+        ${lib.getExe pkgs.bash} ${./a-nodes-start-names-the-guarded-network.sh} \
+          ${./node-starts.sh} ${lib.getExe mycelium} '${alwaysGuarded}'
+        touch $out
+      '';
+
+  # The node's start tells the node the taints file root lays, by
+  # --vias-taints and the file, only where the unit names it by an
+  # absolute path of plain names and the mycelium that starts knows the
+  # word, asking once beside a reader, since an unknown word stops the
+  # node starting (modules/gcp-node/a-node-reads-the-taints-root-lays.sh).
+  a-node-reads-the-taints-root-lays = pkgs.runCommandLocal "a-node-reads-the-taints-root-lays" { } ''
+    begins=${./a-nodes-start-begins.sh} \
+    ${lib.getExe pkgs.bash} ${./a-node-reads-the-taints-root-lays.sh} ${./node-starts.sh}
+    touch $out
+  '';
+
+  # The node's start counts a build of mycelium on trial and points back
+  # one that never committed: the first start beside mycelium.was is
+  # counted, the second points links/mycelium back at what .was names, or
+  # at the machine's own where it names no build, leaving
+  # mycelium.pointed-back naming the trial, a mycelium.started left with
+  # no .was is taken away, each start counted says so to the node, and
+  # every start tells it the unit's own build
+  # (modules/gcp-node/a-node-points-back-a-build-that-never-committed.sh).
+  a-node-points-back-a-build-that-never-committed =
+    pkgs.runCommandLocal "a-node-points-back-a-build-that-never-committed"
+      { nativeBuildInputs = [ pkgs.diffutils ]; }
+      ''
+        begins=${./a-nodes-start-begins.sh} \
+        ${lib.getExe pkgs.bash} ${./a-node-points-back-a-build-that-never-committed.sh} \
+          ${./node-starts.sh} ${startStandIns}
+        touch $out
+      '';
+
+  # The node's start runs a build it took only while a key its unit
+  # names now signs it, by nix's own check against a store of the
+  # test's, so taking a key out of the unit withdraws the builds it let
+  # in (modules/gcp-node/a-node-starts-no-build-its-keys-dont-sign.sh).
+  a-node-starts-no-build-its-keys-dont-sign =
+    let
+      registered = pkgs.closureInfo {
+        rootPaths = [
+          (startStandIn "trial")
+          (startStandIn "old")
+        ];
+      };
+    in
+    pkgs.runCommandLocal "a-node-starts-no-build-its-keys-dont-sign"
+      { nativeBuildInputs = [ pkgs.nix ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-node-starts-no-build-its-keys-dont-sign.sh} \
+          ${./node-starts.sh} ${startStandIns} ${registered}/registration
+        touch $out
+      '';
+
+  # The node's start gives the node, after its own words, only the
+  # siblings the room bar's file names, each word whole with its value's
+  # shape, and starts with none of the file's words where it is of any
+  # other shape, the ways' known hosts beside the bar's and the
+  # machine's five ssh options last either way
+  # (modules/gcp-node/a-node-takes-only-the-bars-words.sh).
+  a-node-takes-only-the-bars-words = pkgs.runCommandLocal "a-node-takes-only-the-bars-words" { } ''
+    ${lib.getExe pkgs.bash} ${./a-node-takes-only-the-bars-words.sh} \
+      ${./node-starts.sh} ${lib.getExe saying}
+    touch $out
+  '';
 
   # What root keeps of the metadata is kept on the boot disk, never in
   # /run, which a reset clears, so metadata changed and the VM reset

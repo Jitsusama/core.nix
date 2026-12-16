@@ -680,6 +680,17 @@
       # them (modules/gcp-image/image.nix).
       lib.gcpImagePublished = import ./modules/gcp-image/image.nix;
 
+      # How it starts the node on such a machine: `core.lib.nodeStarts pkgs
+      # { mycelium, guards, feeds }` is mycelium-node, which the machine's
+      # mycelium account runs, told the mycelium it becomes, the network
+      # its node guards by name, or none, and where each feed its lender
+      # sends is written (modules/gcp-node/node-starts.nix); and
+      # `nodeStartsWrittenIn` is the script it is built from, for a test
+      # outside core that runs its text against a mycelium of its own.
+      lib.nodeStarts =
+        pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
+      lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
+
       # How a repository built on core reads what the provider of cloud
       # machines is written to make, to hold it to a table of its own, as
       # a price for each machine type and kind of disk: the files
