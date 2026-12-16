@@ -8,8 +8,15 @@
  * machines stood so, one 168 lines behind the log that came.
  */
 
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	HOLDS_MORE,
@@ -36,7 +43,7 @@ const message = (text: string) =>
 
 /** A log of `session` at `path`, holding each of `said` as a message. */
 function logAt(path: string, session = SESSION, ...said: string[]): string {
-	mkdirSync(join(path, ".."), { recursive: true });
+	mkdirSync(dirname(path), { recursive: true });
 	writeFileSync(
 		path,
 		[
@@ -47,6 +54,16 @@ function logAt(path: string, session = SESSION, ...said: string[]): string {
 	);
 	return path;
 }
+
+/** Why a file named as the session's log and shut is said, as a pattern. */
+const UNREAD =
+	"it is named as a log of the session and couldn't be read \\(EACCES: .+\\), so whether it is one isn't known";
+/** Why a name that can't be looked at is said, as a pattern. */
+const UNLOOKED =
+	"it couldn't be looked at \\(EACCES: .+\\), so whether it is, or holds, an older log of the session isn't known";
+/** What is said of the place at `path` that couldn't be seen, and `why`. */
+const saidOf = (path: string, why: string) =>
+	expect.stringMatching(new RegExp(`^${path}: ${why}$`, "u"));
 
 describe("an older log of a session lying directly in pi's store", () => {
 	it("is put aside beside itself, as one in a folder beneath the store is", () => {
@@ -128,4 +145,66 @@ describe("an older log of a session lying directly in pi's store", () => {
 		);
 		expect(existsSync(placed), "the placed one stands").toBe(true);
 	});
+
+	// A link is whoever made it's word of where a log lies, so it is no
+	// log of the store's own and is never renamed.
+	it("is passed by where it is a link to a log of the session, or no plain file", () => {
+		const store = folder(made, "store");
+		const placed = logAt(join(store, "--scratch--", NAME), SESSION, "one");
+		const elsewhere = logAt(join(folder(made, "else"), NAME), SESSION, "one");
+		symlinkSync(elsewhere, join(store, NAME));
+		mkdirSync(join(store, `2026-10-01_${SESSION}.jsonl`));
+
+		expect(olderLogsAside(SESSION, placed, store, NOW)).toEqual({
+			aside: [],
+			kept: [],
+			unseen: [],
+		});
+		expect(readdirSync(store).sort()).toEqual(
+			["--scratch--", `2026-10-01_${SESSION}.jsonl`, NAME].sort(),
+		);
+	});
+
+	it.skipIf(process.getuid?.() === 0)(
+		"is said once where it is named as the session's and couldn't be read",
+		() => {
+			const store = folder(made, "store");
+			const placed = logAt(join(store, "--scratch--", NAME), SESSION, "one");
+			const shut = logAt(join(store, NAME), SESSION, "one");
+			const others = logAt(join(store, "2026-11-07_other.jsonl"), "other");
+			chmodSync(shut, 0o000);
+			chmodSync(others, 0o000);
+
+			const older = olderLogsAside(SESSION, placed, store, NOW);
+
+			expect(older.unseen).toEqual([saidOf(shut, UNREAD)]);
+			expect([older.aside, older.kept]).toEqual([[], []]);
+		},
+	);
+
+	// The store's top is looked at once for a file and a folder both.
+	it.skipIf(process.getuid?.() === 0)(
+		"says each name once where the store lists its names and lets none be looked at",
+		() => {
+			const store = folder(made, "store");
+			const placed = logAt(join(folder(made, "placed"), NAME), SESSION, "one");
+			const top = logAt(join(store, NAME), SESSION, "one");
+			const beneath = join(store, "--b--");
+			mkdirSync(beneath);
+			chmodSync(store, 0o400);
+
+			try {
+				const older = olderLogsAside(SESSION, placed, store, NOW);
+
+				expect(older.unseen).toEqual([
+					saidOf(beneath, UNLOOKED),
+					saidOf(top, UNLOOKED),
+				]);
+				expect([older.aside, older.kept]).toEqual([[], []]);
+			} finally {
+				// So the folder can be taken out whatever failed above.
+				chmodSync(store, 0o700);
+			}
+		},
+	);
 });
