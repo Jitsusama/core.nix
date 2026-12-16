@@ -11,7 +11,9 @@
  * or lead for a cell that stands with no end by design. The session
  * with the quest loaded states it as the cell, any other as its
  * starter, and the newest statement is the one read. With none of the
- * three it reads what is stated and says how to state one.
+ * three it reads what is stated and says how to state one. `limit`
+ * alone states the stretch of quiet after which its cell is told that
+ * nothing flows to it (`stateStretch` below).
  *
  * It asks nothing of a quest that states none and judges no
  * statement. What it refuses is a statement a node could not say
@@ -71,7 +73,13 @@ import {
 } from "../../../lib/internal/quest/fields/mission.ts";
 import { readsCold } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
+import { isRecord } from "../../../lib/internal/record.ts";
 import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
+import {
+	MOST_STRETCH_HOURS,
+	STRETCH_FIELD,
+	STRETCH_HOURS,
+} from "../../../lib/mesh/own-flow.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
@@ -141,19 +149,22 @@ export function mission(
 	const note = given(params.note);
 	const until = given(params.until);
 	const role = given(params.role);
-	if (note === undefined && until === undefined && role === undefined) {
-		return read(target);
-	}
-	const said = saidOf(note, until, role);
-	if ("refused" in said) return refuse(said.refused);
+	const alone = note === undefined && until === undefined && role === undefined;
 	// A session's own quest waits unloaded while a slow disk finds it.
 	const own = target.loaded || state.pendingQuest?.questId === target.questId;
-	return stateIt(
-		target,
-		said,
-		{ own, session: from.session },
-		wordOf(given(params.reason), from.log),
-	);
+	const by: Stating = { own, session: from.session };
+	const word = wordOf(given(params.reason), from.log);
+	if (params.limit !== undefined) {
+		return alone
+			? stateStretch(target, params.limit, by, word.quote)
+			: refuse(
+					"State the stretch in a call of its own: `limit` alone, with `reason` where its own cell lengthens it.",
+				);
+	}
+	if (alone) return read(target);
+	const said = saidOf(note, until, role);
+	if ("refused" in said) return refuse(said.refused);
+	return stateIt(target, said, by, word);
 }
 
 /** The session that states a mission: whether the quest is the one it has loaded, and its id. */
@@ -323,6 +334,8 @@ function stateIt(
 		stated = { purpose, end };
 		const next = withMission(fm._extra, stated, by, new Date().toISOString());
 		if (next === undefined) return undefined;
+		// A mission that stands is read for no stretch, so none lies on.
+		if ("standing" in end) delete next[STRETCH_FIELD];
 		on = changedOn(before, stated, by, word);
 		if (on === undefined) {
 			held = before;
@@ -366,6 +379,108 @@ function stateIt(
 	);
 }
 
+/** Whether `hours` is a stretch a mission may state. */
+const isStretch = (hours: unknown): hours is number =>
+	typeof hours === "number" &&
+	Number.isSafeInteger(hours) &&
+	hours >= 1 &&
+	hours <= MOST_STRETCH_HOURS;
+
+/** The stretch `extra` states in hours, or the day where it states none. */
+function stretchStated(extra: unknown): number {
+	const stated = isRecord(extra) ? extra[STRETCH_FIELD] : undefined;
+	return isStretch(stated) ? stated : STRETCH_HOURS;
+}
+
+/** Whether `extra` states a mission that stands, whole or in part. */
+function standsIn(extra: unknown): boolean {
+	const stated = missionFrom(extra);
+	return stated === undefined
+		? isRecord(extra) && "standing" in extra
+		: "standing" in stated.end;
+}
+
+/** A stretch as a sentence says it: «2 hours of quiet». */
+const quiet = (hours: number) => `${count(hours, "hour")} of quiet`;
+
+/**
+ * State `hours` as the stretch of quiet after which the cell of
+ * `target` is told that nothing flows to it (lib/mesh/own-flow.ts),
+ * which only a hand's edit of the README wrote until 16 December
+ * 2026, so every mission ran on the day.
+ *
+ * Whoever started it states it freely, as it states the mission,
+ * and its own cell shortens it freely, since a cell that asks to be
+ * told sooner harms nobody. Lengthening its own is the one change
+ * that waits on `word`: a cell that could write itself a month of
+ * quiet would never be told, which is what the stretch is for. With
+ * none it is told to name what it waits on, which holds it whatever
+ * its stretch. The word is kept in the Journey and never weighed,
+ * as a mission's is. A mission that stands is read for no stretch,
+ * so none is kept for one.
+ */
+function stateStretch(
+	target: Address,
+	hours: number,
+	by: Stating,
+	word: string | undefined,
+): QuestResult {
+	const id = target.questId;
+	if (!isStretch(hours)) {
+		return refuse(
+			`A stretch is whole hours of quiet from 1 to ${MOST_STRETCH_HOURS}, and ${hours} is not.`,
+		);
+	}
+	let before = STRETCH_HOURS;
+	let cell = by.own;
+	let stands = false;
+	let held = false;
+	const outcome = mutateQuestFrontMatter(target.questDir, (fm) => {
+		const { session } = by;
+		cell =
+			by.own ||
+			(session !== undefined && fm.sessions.some((one) => one.id === session));
+		stands = standsIn(fm._extra);
+		before = stretchStated(fm._extra);
+		held = cell && hours > before && word === undefined;
+		if (stands || held || hours === before) return undefined;
+		return { ...fm, _extra: { ...fm._extra, [STRETCH_FIELD]: hours } };
+	});
+	if (!outcome.ok) return refuse(outcome.guidance);
+	if (stands) {
+		return refuse(
+			`${id}'s mission stands with no end, so no stretch of quiet is read for its cell and none is kept.`,
+		);
+	}
+	if (held) {
+		return refuse(
+			`${id}'s stretch stands at ${count(before, "hour")}. Its own cell lengthens it only with \`reason\`, the word of who asked for it; a cell that waits on something names the wait, which holds it whatever its stretch.`,
+		);
+	}
+	if (hours === before) {
+		return ok(`${id} already states that stretch; nothing is written.`);
+	}
+	const who = whoOf(cell ? "cell" : "starter");
+	const read = `It read ${count(before, "hour")}.`;
+	const onWord =
+		cell && hours > before && word !== undefined
+			? ` On the word: ${quoted(word)}.`
+			: "";
+	appendJourneyByPath(
+		target.questDir,
+		`Stretch stated by ${who}: ${quiet(hours)}. ${read}${onWord}`,
+	);
+	return ok(
+		`${id} states its stretch, by ${who}: its cell is told that nothing flows to it after ${quiet(hours)}. ${read}`,
+	);
+}
+
+/** What a reading says of the stretch `extra` sets, or nothing for a mission that stands. */
+const stretchRead = (extra: unknown) =>
+	standsIn(extra)
+		? ""
+		: ` Its cell is told that nothing flows to it after ${quiet(stretchStated(extra))}; \`limit\` alone states other hours.`;
+
 /** What `target`'s README states of its mission, and how to state one where it states none. */
 function read(target: Address): QuestResult {
 	const extra = extraOf(target.questDir);
@@ -381,7 +496,7 @@ function read(target: Address): QuestResult {
 				? "never anew since"
 				: `anew ${count(stated.changes, "time")} since the first`;
 		return ok(
-			`${target.questId}'s mission: ${missionSaid(stated)}. Stated by ${whoOf(stated.by)} at ${stated.at}, ${anew}. ${ANEW}`,
+			`${target.questId}'s mission: ${missionSaid(stated)}. Stated by ${whoOf(stated.by)} at ${stated.at}, ${anew}.${stretchRead(extra)} ${ANEW}`,
 		);
 	}
 	const held = lying(extra);
