@@ -75,6 +75,7 @@ import { ARGS_FD } from "./fence-command.ts";
 import { keptConfigHome } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
 import { dockerHoldsCredentials } from "./fence-docker.ts";
+import { gatewayKeyVariables } from "./fence-gateway-key.ts";
 import { offloadHidden } from "./fence-grant-folder.ts";
 import {
 	hiddenHome,
@@ -849,6 +850,7 @@ function macFenceText(
 			].join("; "),
 			profile,
 			sandboxExec,
+			gatewayKeyVariables(home, place.env),
 		),
 	};
 }

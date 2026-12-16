@@ -30,6 +30,7 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { quoted } from "../sandbox/sandbox-shell.ts";
+import { gatewayKeyUnset, OWN_KEY_VARIABLES } from "./fence-gateway-key.ts";
 
 /** Where macOS keeps sandbox-exec, the one program trusted to run it. */
 export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -567,17 +568,21 @@ const REFUSED = 126;
  * The profile is first tried on `true`, and one that doesn't apply
  * exits 126 saying so, so nothing runs unfenced because the profile
  * failed (ISXEG8, 16 November). The SSH agent's socket goes unnamed,
- * since a Mac has no proxy that signs only for named hosts.
+ * since a Mac has no proxy that signs only for named hosts, and so
+ * does the model gateway's key, under `withheld` and under what a
+ * budget laid (`fence-gateway-key.ts`).
  */
 export function seatbeltText(
 	command: string,
 	profile: string,
 	sandboxExec: string = SANDBOX_EXEC,
+	withheld: readonly string[] = OWN_KEY_VARIABLES,
 ): string {
 	const run = (words: string) =>
 		`${quoted(sandboxExec)} -p ${quoted(profile)} ${words}`;
 	return [
 		"unset SSH_AUTH_SOCK",
+		gatewayKeyUnset(withheld),
 		`${run("/usr/bin/true")} || { echo "pi-fence: sandbox-exec didn't apply the fence's profile, so nothing runs (pi may already run inside a sandbox, which a reload checks again)" >&2; exit ${REFUSED}; }`,
 		`exec ${run(`/bin/bash -c ${quoted(command)}`)}`,
 	].join("\n");

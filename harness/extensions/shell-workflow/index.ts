@@ -44,6 +44,7 @@ import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
+import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
 	routedDelta,
 	routedPackedRefs,
@@ -398,7 +399,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				: []),
 			...(sandbox.kind === "fence"
 				? [
-						"Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. The work, the network and the environment are as they were. A `nix-offload there ...` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.",
+						`Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. ${ENVIRONMENT_SAID} A \`nix-offload there ...\` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.`,
 						...(sandbox.note ? [sandbox.note] : []),
 						// Asked of the road this bash holds, so a session with none,
 						// or on a machine that lacks one of its programs, is told of none.

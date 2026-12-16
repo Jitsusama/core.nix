@@ -22,9 +22,19 @@ would miss what another binds over it.
   the private keys it empties, and where it keeps pi's own file tools
   from.
 - **`fence-command.ts`**: the shell text that runs a command in the
-  fence, with every variable exported but those naming the desktop,
-  its doors to Nix, SSH's agent and GitHub, and the fence's own
-  `wl-copy` and `wl-paste` ahead on the path.
+  fence, with every variable exported but those naming the desktop
+  and those holding the model gateway's key, its doors to Nix, SSH's
+  agent and GitHub, and the fence's own `wl-copy` and `wl-paste`
+  ahead on the path.
+- **`fence-gateway-key.ts`**: the variables the model gateway's key
+  goes under, which no command in the agent fence is handed on Linux
+  or a Mac: the harness's own two, those `keyVariables` in the
+  config's `host` section tells of a launcher, and those a budget
+  laid, read from `PI_BUDGET_KEYS` by the shell as the command
+  starts. A `pi` typed in a fenced shell finds no key, so where no
+  model relay on loopback holds it, the subagent tool is how a fenced
+  session has another pi answer. The sentence a fenced session is
+  told of its environment is kept here too.
 - **`fence-args-file.ts`**: bubblewrap's arguments in a file it
   reads through `--args`, and the git folders the after-check guards
   in another, among the fence's copies in the runtime folder, so a
