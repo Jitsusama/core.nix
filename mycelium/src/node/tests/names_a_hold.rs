@@ -11,6 +11,8 @@ use super::*;
 
 // And how a hold the node began ended, as it tells the book.
 mod ended;
+// And the first session to name a hold, told to who asked for it.
+mod first;
 // And what a node's daemon interface lists of the book's starts.
 mod listed;
 // And how the holds of relayed starts ended, as it says and is told.
@@ -102,8 +104,9 @@ async fn a_naming_is_said_in_the_books_file_once_on_a_line_of_its_own() {
 }
 
 // The tests that take a start's line from the book's file pass over
-// a naming's line by how it opens, so the line the node writes must
-// open so: this holds that reader and the node's writer together.
+// a naming's line and a first session's by how each opens, so the
+// lines the node writes must open so: this holds that reader and
+// the node's writer together.
 #[tokio::test]
 async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -119,16 +122,23 @@ async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it()
         1,
         "wanted one naming in the file, as the node writes it: {book}"
     );
+    let first = |line: &&str| line.contains("\"first\"");
+    assert_eq!(
+        book.lines().filter(first).count(),
+        1,
+        "wanted one first session in the file, as the node writes it: {book}"
+    );
     let read: Vec<&str> = starts_said(&book).collect();
     assert_eq!(
-        read.len() + 1,
+        read.len() + 2,
         book.lines().count(),
-        "wanted one line passed over, the naming's: {book}"
+        "wanted two lines passed over, the naming's and the first's: {book}"
     );
+    let passed_over = |line: &&str| named(line) || first(line);
     assert_eq!(
-        read.iter().copied().filter(named).count(),
+        read.iter().copied().filter(passed_over).count(),
         0,
-        "wanted no naming among the lines read as starts: {read:?}"
+        "wanted neither among the lines read as starts: {read:?}"
     );
 }
 
