@@ -87,10 +87,9 @@ pub(super) fn looks_while(
     run: &[&str],
     kept: &[(&str, Ended)],
 ) -> Vec<String> {
-    // The book is told of no holder that runs.
-    let _ = run;
     let asked = std::cell::RefCell::new(Vec::new());
-    starts.looks_once(machine, |held| {
+    let runs = |held: &str| run.contains(&held);
+    starts.looks(machine, runs, |held| {
         asked.borrow_mut().push(held.to_owned());
         let of_it = |(of, _): &&(&str, Ended)| *of == held;
         kept.iter().find(of_it).map(|(_, ended)| *ended)
