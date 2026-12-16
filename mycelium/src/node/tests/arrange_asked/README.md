@@ -9,5 +9,5 @@ a reader can hold:
   it, whatever `from` the arrangement says itself; any other client
   of its socket is refused, as is a name that is no
   machine's, one that reads as no arrangement and one of another
-  person, each refusal opening `no arrangement is kept: ` and under
+  person, each refusal opening `no arrangement is kept:` and under
   240 letters.
