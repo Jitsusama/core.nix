@@ -319,6 +319,40 @@ async fn a_makers_answer_past_a_bound_is_left_out_whole_and_the_maker_said_silen
     }
 }
 
+// A machine is said with what its node said or with why it said
+// nothing, one of the two. A reader that took the rows of an answer
+// holding both would say as a machine's records what the same answer
+// calls silent, so one holding both, or neither, is no answer.
+#[tokio::test]
+async fn a_makers_answer_that_says_both_or_neither_is_no_answer_and_the_maker_said_silent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut lines, mut writing) = dialled(&machine, &carry(true)).await;
+    let one = |one: Value| json!({"Ok": {"Chemosense": {"machines": [one]}}});
+    let neither_one = [
+        one(json!({"machine": "osprey", "said": ospreys(), "silent": "it is busy"})),
+        one(json!({"machine": "osprey"})),
+    ];
+    for (ask, answer) in neither_one.iter().enumerate() {
+        let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+        handed(&mut lines, &mut read).await;
+        said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
+
+        let reply = read.await.expect("the asker's run");
+
+        let machines = &reply["Ok"]["Chemosense"]["machines"];
+        assert!(machines[0]["said"].is_object(), "its own stand: {reply}");
+        assert_eq!(
+            machines[1],
+            json!({
+                "machine": "osprey",
+                "silent": "osprey answered a chemosense past its bounds, so none of it is said",
+            }),
+            "answer {ask} is no machine's records: {reply}"
+        );
+    }
+}
+
 // A maker that says nothing costs a session none of its own node's
 // rows: why it said nothing stands in its place, on one line.
 #[tokio::test]
