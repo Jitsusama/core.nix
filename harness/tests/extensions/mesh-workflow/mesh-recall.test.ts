@@ -117,7 +117,7 @@ function leftOn(id: string): void {
 }
 
 describe("mesh_recall", () => {
-	it("names the record that holds it, its passage and the cell on its quest now", async () => {
+	it("names the record that holds it, its passage and the cell on its hypha now", async () => {
 		repackQuest();
 		cellOn(REPACK, "5HJZ8Z");
 		const { tools } = await startSession();
@@ -204,7 +204,7 @@ describe("mesh_recall", () => {
 		expect(JSON.parse(keptRecall()).found).toHaveLength(1);
 	});
 
-	it("says the other cells on the asker's own quest too", async () => {
+	it("says the other cells on the asker's own hypha too", async () => {
 		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
 		cellOn(OWN, "5HJZ8Z");
 		const { tools } = await startSession();
@@ -212,7 +212,7 @@ describe("mesh_recall", () => {
 		const said = await recalling(tools, "night repack stopped");
 
 		expect(said).toContain(
-			"This cell's own quest. Also saying they are on it now: 5HJZ8Z.",
+			"This cell's own hypha. Also saying they are on it now: 5HJZ8Z.",
 		);
 	});
 
@@ -260,7 +260,7 @@ describe("mesh_recall", () => {
 		const said = await recalling(tools, "zeppelin mooring");
 
 		expect(said).toContain("No record holds zeppelin mooring in one passage");
-		expect(said).toContain("1 quest's record was read on this machine");
+		expect(said).toContain("1 hypha's record was read on this machine");
 		expect(said).toContain("No record read says zeppelin, mooring.");
 		expect(said).toContain("mesh_send to need");
 	});

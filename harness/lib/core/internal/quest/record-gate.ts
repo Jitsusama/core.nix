@@ -128,7 +128,7 @@ function judgeWrite(
 			reason:
 				`This writes into ${rel}, the lines the person typed that ${place.quest} ` +
 				"holds whole, which only the harness writes, as each is read. Set what " +
-				"stands against a line with `quest lines` instead: its words are never rewritten.",
+				"stands against a line with `hypha lines` instead: its words are never rewritten.",
 		};
 	}
 

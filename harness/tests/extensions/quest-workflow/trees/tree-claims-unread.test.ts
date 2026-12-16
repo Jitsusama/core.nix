@@ -48,31 +48,31 @@ function asked(): TreeClaims {
 	return claims;
 }
 
-describe("why a quest holder's claims may leave a tree out", () => {
-	it("is nothing where every quest of a store it has walked reads", () => {
+describe("why a hypha holder's claims may leave a tree out", () => {
+	it("is nothing where every hypha of a store it has walked reads", () => {
 		quest("QEST-20260731-AAAAAA", readme("active", "QEST-20260731-AAAAAA"));
 		discoverQuests(root);
 
 		expect(asked().unread).toBeUndefined();
 	});
 
-	it("is a quest left out of the reading, as one whose README won't parse", () => {
+	it("is a hypha left out of the reading, as one whose README won't parse", () => {
 		quest("QEST-20260731-AAAAAA", readme("active", "QEST-20260731-AAAAAA"));
 		quest("QEST-20260731-BBBBBB", "---\nid: QEST-20260731-BBBBBB\n");
 		discoverQuests(root);
 
 		expect(asked().unread).toBe(
-			"a quest was left out of the reading of the quests",
+			"a hypha was left out of the reading of the hyphae",
 		);
 	});
 
-	it("is a store a host hasn't walked, whose quests are in no claim it answers at once", () => {
+	it("is a store a host hasn't walked, whose hyphae are in no claim it answers at once", () => {
 		quest("QEST-20260731-AAAAAA", readme("active", "QEST-20260731-AAAAAA"));
 		const host = installTestHost();
 
 		try {
 			expect(asked().unread).toBe(
-				"a store of quests is unread by this session",
+				"a store of hyphae is unread by this session",
 			);
 		} finally {
 			host.dispose();

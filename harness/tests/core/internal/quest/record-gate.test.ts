@@ -37,7 +37,7 @@ describe("judgeRecordWrite", () => {
 		}
 	});
 
-	it("sends a new document through quest draft", () => {
+	it("sends a new document through hypha draft", () => {
 		const refusal = judge({
 			path: q("plans/PLAN-20260924-NEW001.md"),
 			via: "tool",
@@ -54,7 +54,7 @@ describe("judgeRecordWrite", () => {
 		}
 	});
 
-	it("sends a hand write to the Journey through quest journal", () => {
+	it("sends a hand write to the Journey through hypha journal", () => {
 		const files = [
 			"JOURNEY.md",
 			// A machine's file for a day, another machine's included: a hand
@@ -79,7 +79,7 @@ describe("judgeRecordWrite", () => {
 		for (const via of ["tool", "bash"] as const) {
 			const refusal = judge({ path: q(rel), via, exists: true });
 			expect(refusal?.rule, via).toBe("lines-by-hand");
-			expect(refusal?.reason, via).toContain("`quest lines`");
+			expect(refusal?.reason, via).toContain("`hypha lines`");
 		}
 		expect(judge({ path: q(rel), effect: "remove" })?.rule).toBe(
 			"document-removed",
@@ -94,7 +94,7 @@ describe("judgeRecordWrite", () => {
 		}
 	});
 
-	it("keeps documents, the README, record folders and the quest from being removed", () => {
+	it("keeps documents, the README, record folders and the hypha from being removed", () => {
 		const cases: [string, string][] = [
 			["JOURNEY.md", "document-removed"],
 			["attachments/journey.md", "document-removed"],
@@ -154,7 +154,7 @@ describe("judgeRecordWrite", () => {
 		expect(refusal?.reason).toContain("raw data");
 	});
 
-	it("judges any quest's folder, not only one that is loaded", () => {
+	it("judges any hypha's folder, not only one that is loaded", () => {
 		expect(
 			judge({ path: "/quests/QEST-20260101-OTHER1/scratch/x.txt" })?.instead,
 		).toBe("/cache/ws/QEST-20260101-OTHER1/scratch/x.txt");

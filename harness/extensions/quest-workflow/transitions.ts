@@ -338,7 +338,7 @@ function lines(state: QuestState, params: QuestToolParams): QuestResult {
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; a quest holds the person's lines. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; a hypha holds the person's lines. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	const answer = linesAnswer(target.questId, target.questDir, params, {

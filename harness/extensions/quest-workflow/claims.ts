@@ -199,8 +199,8 @@ function noteUnread(
 	unwalked: boolean,
 ): void {
 	let why = whyRealmsUnlisted("data");
-	if (leftOut) why ??= "a quest was left out of the reading of the quests";
-	if (unwalked) why ??= "a store of quests is unread by this session";
+	if (leftOut) why ??= "a hypha was left out of the reading of the hyphae";
+	if (unwalked) why ??= "a store of hyphae is unread by this session";
 	if (why !== undefined) claims.unread ??= why;
 }
 

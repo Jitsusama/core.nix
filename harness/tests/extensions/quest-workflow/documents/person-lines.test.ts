@@ -76,7 +76,7 @@ const LIVE = {
 	note: "rudder-check --full-lock",
 } as const;
 
-describe("reading a quest's lines", () => {
+describe("reading a hypha's lines", () => {
 	it("says each as he typed it, how it came and what stands against it", async () => {
 		const { run, id } = await questWithLine();
 
@@ -93,24 +93,24 @@ describe("reading a quest's lines", () => {
 		);
 	});
 
-	it("says a quest that holds none holds none", async () => {
+	it("says a hypha that holds none holds none", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		const run = (params: Parameters<typeof handle>[3]) =>
 			handle(state, fakePi(), fakeCtx(), params);
-		succeeded(await run({ action: "create", title: "An Empty Quest" }));
+		succeeded(await run({ action: "create", title: "An Empty Hypha" }));
 
 		const { message } = succeeded(await run({ action: "lines" }));
 
 		expect(message).toBe(`${state.questId} holds no line of the person's.`);
 	});
 
-	it("is counted on the quest's own page", async () => {
+	it("is counted on the hypha's own page", async () => {
 		const { run } = await questWithLine();
 
 		const { message } = succeeded(await run({ action: "show" }));
 
 		expect(message).toContain(
-			"Lines of the person's: 1 held whole, 1 with nothing live against them, 0 live. `quest lines` reads them.",
+			"Lines of the person's: 1 held whole, 1 with nothing live against them, 0 live. `hypha lines` reads them.",
 		);
 	});
 });
@@ -166,7 +166,7 @@ describe("setting what stands against a line", () => {
 
 	it.each([
 		["merged, which is no state", { status: "merged" }, "live or dropped"],
-		["a line the quest doesn't hold", { query: "0123456789" }, "holds no line"],
+		["a line the hypha doesn't hold", { query: "0123456789" }, "holds no line"],
 		["no line named", { query: undefined }, "Name the line by `query`"],
 	])("refuses %s", async (_what, over, why) => {
 		const { run, dir } = await questWithLine();
