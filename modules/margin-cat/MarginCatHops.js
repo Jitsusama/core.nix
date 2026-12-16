@@ -22,9 +22,8 @@ const CLEAR = 4;
 // How far in from its square's edge its nose is, the way it faces.
 const NOSE = 3;
 // How far a hop rises over the higher of its two tops, as its jump over
-// a gap does: its paws as hers do and its body half that, its air
-// drawings standing low in their square (Follows.LEAPS).
-const RISES = Follows.LEAPS.rises - Follows.LEAPS.lifts;
+// a gap does (Follows.LEAPS).
+const RISES = Follows.LEAPS.rises;
 // The longest a hop may take, in ms: beside a window's side it takes what
 // its height gives, and across to a floating window it's an arc that's
 // seen whole. And how far across such an arc goes: never under two of its

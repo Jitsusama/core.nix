@@ -746,7 +746,12 @@ names no session at all, as a sprout's does, whose pi makes its own
 id, the hold's own session is the seat the node took first in that
 hold (the `end` kind, The Daemon Interface): the one seated there
 before every other still seated there, at a look that seated no
-other there, and no conversation a host runs. A command reads as
+other there, and no conversation a host runs. The node takes a
+session so at each look, a minute apart, and as it keeps a
+`Presence` said here by a process in that hold, where no hold has
+the session yet and its id says it began within fifteen minutes:
+so the pi a hold was started for is that hold's own before it can
+name anything. A command reads as
 naming a session by its words alone: a word that opens `--session=`
 or `--session-id=`, or that follows either flag said bare, names one
 wherever it stands, a word that is data to its program too, and a
@@ -761,10 +766,12 @@ mints the session's id into the command it keeps, for a sprout
 too, would close. One costs the session a hold was started for
 its asker and gives nothing: named again while it is not that
 hold's first seat, it marks its hold. That is so before a look
-seated it, as in its first minute, and for the hold's whole life
-where it is never seated there, or is seated at one look with
-another or after another, a host's conversation too, that stays
-seated there. The others leave a hold unmarked for a session it
+or a presence the node keeps takes it, and for the hold's whole
+life where neither does, since the node first saw it more than
+fifteen minutes after its id says it began, or took it at one
+look with another or after another, a host's conversation too,
+that stays held there.
+The others leave a hold unmarked for a session it
 was not started for, and each gives a program already inside that
 hold its own hold's name for that session, no other hold's. A
 clock set back between two looks makes the later seat the first,
@@ -809,73 +816,17 @@ then ends, or be asked on the one that holds a presence, which goes
 on after. It writes nothing and the node's log says nothing of it:
 no command asks it yet. A node from before this answers it `{"Err":
 "not an ask of the worker socket: ..."}`.
-`{"StartedOwn": {"conversation": "<id>"}}`
-asks who is joined to a conversation a pi host holds, by that
-conversation's id, and only its host is answered. No node hears a
-hosted conversation begin, since its host begins it at the host's
-own socket: the book keeps no start of one, and this ask is
-answered nothing of a start. What a node does keep of such a
-conversation is its count of the joins said to it (`Joined`, The
-Socket), which is its own reading that the person is at that
-conversation, and it answers that: `{"Ok": {"StartedOwn": {"held":
-"<id>", "by": "unknown", "conversation": "<id>", "joined": <count>,
-"unjoined_since": "<time>"}}}`. `held` is the hold the asking host
-runs in and `by` is `"unknown"` always. The three keys this answer
-begins to say are `conversation`, the id asked of; `joined`, how
-many joins of it stand; and `unjoined_since`, when the last left,
-an RFC 3339 time as the node's clock read it, only where none
-stands and the node kept when. Where the node can't count the joins
-of that conversation, as The Socket says of a hosted session's
-sprout, it leaves `joined` and `unjoined_since` both out and never
-says `joined` 0: no count is nobody proved there, never nobody
-there, and its reader takes it as not the person's. It says none
-of `at`, `asked`, `asked_of`, `typed`, `behind`, `unattended` and
-`relayed_from`. The asker is taken as the conversation's host by
-the proof a host's word for its spawner is taken by (`Spawned`, The
-Socket), one function for both. A presence on this machine says a
-host holds a session as that conversation (`hosted`), and the
-process that connected proves as the host of the session that
-presence is filed under: the kernel names it and when it started,
-that presence and the host's own record say it holds the session,
-it holds the session's log open, no process here may trace another
-of its user, and its node's inspector is shut. The count answered
-is of the host and the id that presence says. A host says itself by
-one key, as the session's owner and as the conversation's host, and
-its own record bears that key. A presence that says two keys proves
-no host, and its asker is refused as any other is. Any other asker
-is refused `{"Err":
-"process <pid> is no pi host this node proved holds conversation
-<id>, so it is not told who is joined to it; ask with no
-`conversation` to read the start of your own hold"}`, the id said
-in 64 characters at the most with each control character escaped.
-No host is told on a machine that runs unattended, on one that
-can't say when a process started, or where a process may trace
-another of its user or open the host's inspector: each refusal
-says which, and ends `; take no count as nobody proved there`,
-the one thing left a host to do. A conversation named in more than
-256 bytes is refused before anything is weighed, in words that end
-`; name it by its id`, a `conversation` that is no string is
-refused as no ask of the worker socket, and `null` reads as none
-named. A host that runs in no hold is refused as any asker in none
-is. The order is: the name's length, the
-machine, the hold, the proof, the count. The proof is one of the
-looks the node takes at its sessions' processes (The Socket), eight
-out at once, and reads only the sessions whose presence names the
-conversation asked of, each by itself: an ask waits ten seconds for
-its look and is refused then, saying when asking again works, and
-the node asks nothing again. It may open a connection, which it
-then ends, or be asked on the one that holds a presence, which goes
-on after. It writes nothing. The node's log says nothing of an
-answer, and says a refusal of the proof's once for each reason and
-again an hour on, kept with the refusals of `Spawned`: `mycelium:
-who is joined to conversation <id> isn't told: <reason>`, the
-reason as the asker read it without what it ends by, and of a
-process that is no host `process <pid> is no pi host this node
-proved holds that conversation`, so no reason kept holds a name an
-asker chose. A node from before this answers the ask as one that
-names nothing, with the start of its asker's own hold, so a reader
-tells such a node by an answer that carries no `conversation`. No
-command asks it yet.
+It names nothing a node reads: whatever an ask of it names, a
+`conversation` among them, is passed over, and the ask is answered
+the start of its asker's own hold. So no node tells who is joined
+to a conversation a pi host holds, and no answer says a
+`conversation`. A node from before this read a `conversation` so
+named as one a pi host holds: it answered the process it proved
+that host `{"Ok": {"StartedOwn": {"held": "<id>", "by": "unknown",
+"conversation": "<id>", "joined": <count>, "unjoined_since":
+"<time>"}}}`, the last two left out where it couldn't count, and
+refused every other asker `{"Err": "why"}`. A reader tells such a
+node by an answer that carries `conversation`. No ask names one.
 `{"HeldOwn": {}}` asks the record of the hold its asker runs in,
 found as `EndOwn` finds it and naming none: a session on a worker
 machine may not read the folder of holds, its node's alone, so its

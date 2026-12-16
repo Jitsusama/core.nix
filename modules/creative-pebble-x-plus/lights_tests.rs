@@ -280,3 +280,53 @@ fn it_waits_to_go_out_only_while_lit_unlocked_and_quiet() {
     lights.lit = Some(false);
     assert_eq!(lights.until_quiet(), None);
 }
+
+#[test]
+fn speakers_that_don_t_answer_are_left_twice_as_long_each_time_up_to_five_minutes() {
+    let waits: Vec<u64> = (0..12).map(|asks| patience(asks).as_secs()).collect();
+    assert_eq!(waits, [1, 2, 4, 8, 16, 32, 64, 128, 256, 300, 300, 300]);
+    assert_eq!(patience(u32::MAX), LEFT_ALONE, "however often they don't");
+}
+
+#[test]
+fn speakers_that_don_t_answer_are_let_go_and_asked_again_only_once_their_wait_is_over() {
+    let mut lights = lights();
+    lights.speakers = Some(Speakers {
+        file: File::open("/dev/null").unwrap(),
+    });
+    let silent = io::Error::new(ErrorKind::TimedOut, "they didn't answer");
+    lights.leave("switch the Pebble X Plus's lighting", &silent);
+    assert!(lights.speakers.is_none(), "they were still held open");
+    assert!(lights.resting(), "they'd be asked again at once");
+    assert!(
+        lights
+            .until_due()
+            .is_some_and(|left| left <= Duration::from_secs(1)),
+        "nothing wakes it to ask again within the first second: {:?}",
+        lights.until_due()
+    );
+    lights.leave("switch the Pebble X Plus's lighting", &silent);
+    assert!(
+        lights
+            .until_due()
+            .is_some_and(|left| left > Duration::from_secs(1) && left <= Duration::from_secs(2)),
+        "a second ask unanswered waited {:?}, not two seconds",
+        lights.until_due()
+    );
+    lights.again = Instant::now().checked_sub(Duration::from_secs(1));
+    assert!(!lights.resting(), "its wait over, they're still left alone");
+    assert_eq!(
+        lights.until_due(),
+        Some(Duration::ZERO),
+        "its wait over, nothing is due"
+    );
+}
+
+#[test]
+fn the_wait_to_ask_again_never_puts_off_the_lighting_going_out() {
+    let mut lights = lights();
+    lights.lit = Some(true);
+    lights.active = Instant::now().checked_sub(lights.idle).unwrap();
+    lights.again = Some(Instant::now() + LEFT_ALONE);
+    assert_eq!(lights.until_due(), Some(Duration::ZERO));
+}
