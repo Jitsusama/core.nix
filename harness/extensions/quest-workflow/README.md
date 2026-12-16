@@ -285,7 +285,7 @@ shipped and tested.
   released here. A tree moved between machines stands so wherever
   its path is the same on both, since only cutting or adopting one
   writes a record. It gets a plain release and no more
-  (`verbs/tree-moved.ts`), since only its path says the folder
+  (`verbs/tree-ended.ts`), since only its path says the folder
   here is the tree the quest cut: force isn't taken for it, its
   provider is never told its work has ended, and one its provider
   refuses is answered with what to do that needs nobody's word.

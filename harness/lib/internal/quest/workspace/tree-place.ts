@@ -71,7 +71,7 @@ export function treesHere(
  *
  * The folder is known to be that tree by its path alone. So what a
  * record of this machine's would allow beyond a plain release is
- * withheld (the quest workflow's tree-moved.ts).
+ * withheld (the quest workflow's tree-ended.ts).
  */
 export function standsHereUnrecorded(
 	tree: QuestTree,

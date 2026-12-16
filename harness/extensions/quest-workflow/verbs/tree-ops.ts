@@ -51,23 +51,21 @@ import {
 import {
 	askedWhoElse,
 	atItsEnd,
+	blockedMoved,
+	forceUntaken,
 	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
+	noForce,
 	type PruneSaid,
 	prunesSaid,
+	releasedFromHere,
 	sessionsWithin,
 	unsaidEnded,
 	type Within,
 	whyItStands,
 	whyWithheld,
 } from "./tree-ended.ts";
-import {
-	blockedMoved,
-	forceUntaken,
-	noForce,
-	releasedFromHere,
-} from "./tree-moved.ts";
 
 /**
  * A tree-add or tree-adopt answer, with the tree's repo rules said
@@ -479,7 +477,7 @@ export async function treeRelease(
 	if (!chosen.ok) return refuse(chosen.reason);
 	const target = chosen.tree;
 	// A tree moved here under the record of the machine it left gets a
-	// plain release and no more (tree-moved.ts), and no record goes.
+	// plain release and no more (tree-ended.ts), and no record goes.
 	const moved = standsHereUnrecorded(target, listing.trees);
 	const refused = moved
 		? forceUntaken(target, params.force === true)
