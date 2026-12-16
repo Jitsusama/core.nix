@@ -102,7 +102,8 @@ pub struct Chemosensed {
 
 /// One machine asked. `machine` and `silent` are the asking node's
 /// words; what stands under `said` is the answering node's. Exactly
-/// one of `said` and `silent` is there.
+/// one of `said` and `silent` is there, and one read with both or
+/// with neither is no answer: neither wins ([`Self::only_said`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OneMachine {
     /// The machine, by the name the link that answered knows it by,
@@ -127,6 +128,14 @@ impl OneMachine {
             said: Some(said),
             silent: None,
         }
+    }
+
+    /// What it said, where it says that and no why beside it. One
+    /// that says both would have its rows read as a machine's records
+    /// by the answer that calls it silent, so it says nothing here.
+    #[must_use]
+    pub fn only_said(self) -> Option<OneSaid> {
+        self.said.filter(|_| self.silent.is_none())
     }
 
     /// `machine`, which said nothing, and `why`.
@@ -182,7 +191,8 @@ fn is_none<T: Default + PartialEq>(count: &T) -> bool {
 pub struct Row {
     /// The quest's id, as its record says it.
     pub quest: String,
-    /// Its title as its hypha says it, or null.
+    /// Its title as its hypha says it, at most [`Row::TITLE`]
+    /// characters of it on one line, or null.
     pub title: Option<String>,
     /// The document, by the name the quest's hypha names it or its
     /// attachments' list does.
@@ -195,4 +205,6 @@ pub struct Row {
 impl Row {
     /// The most characters a passage holds.
     pub const PASSAGE: usize = 360;
+    /// The most characters a title holds.
+    pub const TITLE: usize = 200;
 }

@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
-use crate::idle::{dated, resting, routes, step_due};
+use crate::idle::{dated, resting, routes, step_due, wait_holds};
 use crate::mesh::{ORCHESTRATION, Rosters, led_by};
 
 mod classes;
@@ -138,6 +138,10 @@ struct Cell<'a> {
     at: Option<i64>,
     next: Option<&'a str>,
     wanting: bool,
+    /// When its strip last named what it waits on, where it names it
+    /// (see `mesh::named_wait`): while that wait holds it waits, as
+    /// idle.rs leaves it unwoken (see `wait_holds`).
+    waits: Option<i64>,
     /// Whom it is orchestrated by: the one the node names, else the one
     /// orchestration it hears that isn't its own (see `led_by`), in the
     /// group's letters.
@@ -259,6 +263,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
             .as_str()
             .filter(|next| !next.trim().is_empty()),
         wanting: !presence["wanting"].is_null(),
+        waits: crate::mesh::named_wait(&presence["strip"]),
         orchestrator: session["orchestrated_by"]
             .as_str()
             .filter(|o| !o.is_empty())
@@ -428,7 +433,7 @@ pub fn cells_since(
     let unread = if parsed.is_empty() || parsed.len() < answers.len() {
         Some("a realm's node didn't name its sessions")
     } else if quests.is_none() {
-        Some("the quests' READMEs couldn't be read")
+        Some("the hyphae's READMEs couldn't be read")
     } else {
         *cell_less = less;
         *with_cells = with;
@@ -442,23 +447,23 @@ pub fn cells_since(
         ),
         (
             "cells-parked-done",
-            "cells parked on a quest already concluded or retired",
+            "cells parked on a hypha already concluded or retired",
             parked_done,
         ),
         (
             UNTAKEN,
-            "driving and active quests no cell has taken up, a parent's children as one \
+            "driving and active hyphae no cell has taken up, a parent's children as one \
              line, each to start, bench or close",
             never,
         ),
         (
             "quests-cells-ended",
-            "driving and active quests whose every cell has ended, one not parked",
+            "driving and active hyphae whose every cell has ended, one not parked",
             ended,
         ),
         (
             "quests-parked-past-start",
-            "driving and active quests whose cells all parked past a step's start",
+            "driving and active hyphae whose cells all parked past a step's start",
             past_start,
         ),
     ]
@@ -711,6 +716,7 @@ impl Owners<'_> {
 /// at `now` in its zone, each with whom its line goes to (see
 /// `Owners::of_cell`) and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
+/// cell whose strip names a wait that still holds waits on that; a
 /// quest that routes is idle by design, and one that rests was parked there
 /// by its cell save while its dated step is due; and a step dated ahead counts
 /// its idle time from its start, as idle.rs wakes it. A quest that another
@@ -727,6 +733,7 @@ fn idle(
 ) -> Vec<String> {
     all.iter()
         .filter(|c| c.state == "idle" && !c.parked() && !c.wanting)
+        .filter(|c| !wait_holds(c.waits, now))
         .filter_map(|c| {
             let next = c.next.filter(|next| !next.contains("Joel"))?;
             let at = c.at?;
@@ -779,7 +786,7 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
                 .or(c.quest_status)?;
             matches!(status, "concluded" | "retired").then(|| {
                 format!(
-                    "{} parked, its quest {status} · {}",
+                    "{} parked, its hypha {status} · {}",
                     c.address,
                     owners.of_cell(c)
                 )
@@ -1399,19 +1406,19 @@ pub(super) mod tests {
                 attached: Vec::new(),
                 written: None,
             }),
-            "a session's status was read as the quest's, or a field was lost"
+            "a session's status was read as the hypha's, or a field was lost"
         );
         assert_eq!(
             quest("no frontmatter"),
             None,
-            "a README with no id said a quest"
+            "a README with no id said a hypha"
         );
         for q in ["", "\"", "'"] {
             let side = quest(&format!(
                 "---\nid: {q}QEST-2{q}\nkind: {q}sidequest{q}\nparent: {q}QEST-1{q}\n\
                  status: {q}active{q}\npriority: {q}driving{q}\nrealm: {q}work{q}\n---\n"
             ))
-            .expect("a quest");
+            .expect("a hypha");
             assert_eq!(
                 (
                     side.id.as_str(),
@@ -1535,7 +1542,7 @@ pub(super) mod tests {
                 "HHHHHH driving, every cell ended · ORCH",
                 "PPPPPP driving, every cell ended · ORCH",
             ],
-            "a quest a sidequest's live cell carries, one or two deep or by a short id, \
+            "a hypha a sidequest's live cell carries, one or two deep or by a short id, \
              counted, or one a subquest's, an ended, concluded, benched or other realm's \
              sidequest's cell runs or a parked successor holds didn't, or a parent cycle \
              didn't end"
@@ -1543,7 +1550,7 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
             Vec::<String>::new(),
-            "a quest with no cell of its own wasn't carried by its sidequest's"
+            "a hypha with no cell of its own wasn't carried by its sidequest's"
         );
     }
 
@@ -1575,6 +1582,48 @@ pub(super) mod tests {
         assert!(
             (idle.now - 1.0).abs() < f64::EPSILON && idle.target == Some(0.0),
             "its count and target: {idle:?}"
+        );
+    }
+
+    /// A cell that says on its strip what it waits on isn't one idle with
+    /// a step nobody holds while that wait holds: under two hours old, in
+    /// words, with a moment that reads. On 16 December HJFE43, resting on
+    /// a merged change until a laptop update carried it, was named idle.
+    #[test]
+    fn an_idle_cell_whose_strip_names_a_wait_counts_only_once_the_wait_no_longer_holds() {
+        let named = |address: &str, strip: Value| {
+            let mut c = cell(address, "idle", address);
+            c["at"] = json!(at(600));
+            c["doing"] = json!({"next": "read it at home"});
+            c["presence"]["strip"] = strip;
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let wait =
+            |text: &str, minutes: i64| json!({"waitingOn": {"text": text, "at": at(minutes)}});
+        let answers = [answer(&[
+            named("AAAAAA", wait("a laptop update that holds my merge", 119)),
+            named("BBBBBB", wait("a laptop update that holds my merge", 120)),
+            named("CCCCCC", wait(" ", 5)),
+            named("DDDDDD", json!({"waitingOn": {"text": "a laptop update"}})),
+            named("EEEEEE", json!({"now": {"text": "resting", "at": at(5)}})),
+            named("FFFFFF", wait("a laptop update that holds my merge", -2)),
+            orch(),
+        ])];
+        let all = cells(&answers, Some(&[]), HERE, &zone(), NOW, "FALLBACK");
+        let mut idle = measure(&all, "cells-idle").behind.clone();
+        idle.sort();
+        assert_eq!(
+            idle,
+            [
+                "BBBBBB idle 600 min: read it at home · ORCH",
+                "CCCCCC idle 600 min: read it at home · ORCH",
+                "DDDDDD idle 600 min: read it at home · ORCH",
+                "EEEEEE idle 600 min: read it at home · ORCH",
+                "FFFFFF idle 600 min: read it at home · ORCH",
+            ],
+            "a cell whose wait holds was named idle, or one whose wait is two hours old, \
+             blank, undated, another line's or stamped two minutes ahead wasn't"
         );
     }
 
@@ -1746,12 +1795,12 @@ pub(super) mod tests {
             idle("PPPPPP", "Judge it at Thu 14 09:00, over the spell"),
             idle("SSSSSS", "Judge it at Fri 15 02:30, over the spell"),
             idle("TTTTTT", "Judge it at Fri 15 02:50, over the spell"),
-            idle("QQQQQQ", "Judge it at Fri 15 02:30, its quest parked"),
-            idle("VVVVVV", "Judge it at Thu 14 09:00, its quest parked"),
+            idle("QQQQQQ", "Judge it at Fri 15 02:30, its hypha parked"),
+            idle("VVVVVV", "Judge it at Thu 14 09:00, its hypha parked"),
             idle("DDDDDD", "Land the hubs by Fri 15 23:00"),
             far,
             near,
-            idle("EEEEEE", "merge it, its quest ended"),
+            idle("EEEEEE", "merge it, its hypha ended"),
             orch(),
         ])];
         let mut router = quest_of("RRRRRR", "active", "driving", None);
@@ -1767,14 +1816,14 @@ pub(super) mod tests {
             [
                 "PPPPPP idle 90 min: Judge it at Thu 14 09:00, over the spell · ORCH",
                 "SSSSSS idle 30 min: Judge it at Fri 15 02:30, over the spell · ORCH",
-                "QQQQQQ idle 30 min: Judge it at Fri 15 02:30, its quest parked · ORCH",
+                "QQQQQQ idle 30 min: Judge it at Fri 15 02:30, its hypha parked · ORCH",
                 "DDDDDD idle 90 min: Land the hubs by Fri 15 23:00 · ORCH",
                 "FFFFFF on yonder idle 90 min: spawn the streams · ORCH",
                 "NNNNNN idle 90 min: merge it · ORCH",
-                "EEEEEE idle 90 min: merge it, its quest ended · ORCH",
+                "EEEEEE idle 90 min: merge it, its hypha ended · ORCH",
             ],
-            "a router or a parked quest's cell counted, a step dated ahead counted, a due \
-             date or a start passed left out, a parked quest's start or an ended one's \
+            "a router or a parked hypha's cell counted, a step dated ahead counted, a due \
+             date or a start passed left out, a parked hypha's start or an ended one's \
              cell left out, one parked past its step's two hours counted, or a cell's \
              machine misnamed"
         );
@@ -1802,10 +1851,10 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
             [
-                "AAAAAA parked, its quest concluded · PARENT",
-                "BBBBBB parked, its quest retired · FALLBACK"
+                "AAAAAA parked, its hypha concluded · PARENT",
+                "BBBBBB parked, its hypha retired · FALLBACK"
             ],
-            "a parked cell on a quest still open counted, or an owner was wrong"
+            "a parked cell on a hypha still open counted, or an owner was wrong"
         );
     }
 
@@ -1833,13 +1882,13 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
             ["1 child of PARENT active with no cell: AAAAAA driving · PARENT"],
-            "a quest with no cell was missed, or one benched, running, done or in a \
+            "a hypha with no cell was missed, or one benched, running, done or in a \
              realm not read counted"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             ["BBBBBB active, every cell ended · ORCH"],
-            "a quest whose cells all ended was missed, or not given its orchestrator"
+            "a hypha whose cells all ended was missed, or not given its orchestrator"
         );
     }
 
@@ -1950,14 +1999,14 @@ pub(super) mod tests {
             )
         };
         let quests = [
-            quest(&readme("AAAAAA", "01a2-carrier", "active")).expect("a quest"),
-            quest(&readme("BBBBBB", "01a2-left", "detached")).expect("a quest"),
+            quest(&readme("AAAAAA", "01a2-carrier", "active")).expect("a hypha"),
+            quest(&readme("BBBBBB", "01a2-left", "detached")).expect("a hypha"),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
             ["BBBBBB driving, no cell the node knows · FALLBACK"],
-            "a quest a live session is attached to was named untaken, or one whose \
+            "a hypha a live session is attached to was named untaken, or one whose \
              session detached counted as taken"
         );
     }
@@ -2045,10 +2094,10 @@ pub(super) mod tests {
             ],
             "a parent's children weren't one line to its cell, a driving one saying so, \
              one benched, put off, ended or in a move was among them, or a subquest, a \
-             sidequest or one naming its parent in another case wasn't; a quest whose \
+             sidequest or one naming its parent in another case wasn't; a hypha whose \
              name a cell at work keeps, in any case or as its own address, counted, or \
              one an ended cell or one on a machine the node lost keeps didn't; or a \
-             quest written within half an hour, or a minute ahead, counted, or one at \
+             hypha written within half an hour, or a minute ahead, counted, or one at \
              or past them didn't"
         );
         assert_eq!(
@@ -2059,13 +2108,13 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             ["OOOOOO driving, every cell ended · FALLBK"],
-            "a quest whose cell ended while it was in a move, or beside a cell at \
+            "a hypha whose cell ended while it was in a move, or beside a cell at \
              work that keeps its name, was said, or one out of its move wasn't"
         );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
             ["PPPPPP driving, parked past its start: Judge it at Fri 15 02:30 · FALLBK"],
-            "a quest parked past its start went unsaid for a README written lately"
+            "a hypha parked past its start went unsaid for a README written lately"
         );
     }
 
@@ -2093,13 +2142,13 @@ pub(super) mod tests {
         assert_eq!(
             read(&mut cell_less),
             [Vec::new(), ended.clone()],
-            "a quest no cell ran at the last read was spared for a README written \
+            "a hypha no cell ran at the last read was spared for a README written \
              since, or one first read with no cell wasn't"
         );
         assert_eq!(
             cell_less,
             ["QEST-20261116-AAAAAA", "QEST-20261116-BBBBBB"],
-            "the quests no cell runs weren't left for the next read, one spared \
+            "the hyphae no cell runs weren't left for the next read, one spared \
              among them, or one a cell runs was"
         );
         assert_eq!(
@@ -2108,14 +2157,14 @@ pub(super) mod tests {
                 vec!["BBBBBB driving, no cell the node knows · F".to_owned()],
                 ended
             ],
-            "a quest spared at the last read was spared again"
+            "a hypha spared at the last read was spared again"
         );
         let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
         let unread = cells_after(&[err], &quests, &mut cell_less);
         assert_eq!(
             (measure(&unread, UNTAKEN).target, cell_less.len()),
             (None, 2),
-            "a read whose node didn't answer forgot the quests no cell ran"
+            "a read whose node didn't answer forgot the hyphae no cell ran"
         );
     }
 
@@ -2147,8 +2196,8 @@ pub(super) mod tests {
                     "QEST-20261116-BBBBBB BBBBB1".to_owned()
                 ]
             ),
-            "a quest no cell ever took up was spared its first read, or the cells that \
-             ran or were parked on a quest weren't kept beside it for the next"
+            "a hypha no cell ever took up was spared its first read, or the cells that \
+             ran or were parked on a hypha weren't kept beside it for the next"
         );
         let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
         let unread = cells_since(
@@ -2163,7 +2212,7 @@ pub(super) mod tests {
         assert_eq!(
             (measure(&unread, UNTAKEN).target, with.len()),
             (None, 2),
-            "a read whose node didn't answer forgot the quests a cell sat on"
+            "a read whose node didn't answer forgot the hyphae a cell sat on"
         );
         assert_eq!(
             (
@@ -2172,14 +2221,14 @@ pub(super) mod tests {
                 with.len()
             ),
             (vec![said("CCCCCC")], 3, 0),
-            "a quest whose cell ran or was parked at the last read and is listed \
+            "a hypha whose cell ran or was parked at the last read and is listed \
              nowhere at this one was said, one said before was spared, or the two \
-             weren't kept as quests no cell runs for the next read"
+             weren't kept as hyphae no cell runs for the next read"
         );
         assert_eq!(
             read(&elsewhere, &mut cell_less, &mut with),
             ["AAAAAA", "BBBBBB", "CCCCCC"].map(said),
-            "a quest spared at the last read, its cell listed nowhere, was spared again"
+            "a hypha spared at the last read, its cell listed nowhere, was spared again"
         );
     }
 
@@ -2226,8 +2275,8 @@ pub(super) mod tests {
                     "QEST-20261116-CCCCCC CCCCC1".to_owned(),
                 ]
             ),
-            "a quest with a cell at work was said, one with a cell ended beside one parked \
-             wasn't, or an ended cell was kept as one that sat on its quest"
+            "a hypha with a cell at work was said, one with a cell ended beside one parked \
+             wasn't, or an ended cell was kept as one that sat on its hypha"
         );
         assert_eq!(
             (
@@ -2236,7 +2285,7 @@ pub(super) mod tests {
                 with.len()
             ),
             ([vec!["CCCCCC".to_owned()], vec!["BBBBBB".to_owned()]], 3, 0),
-            "a quest whose cell left the list was said for an older cell still listed as \
+            "a hypha whose cell left the list was said for an older cell still listed as \
              ended, one whose cell is listed as ended was spared, or one said at the last \
              read lost its line when its cells left the list"
         );
@@ -2246,7 +2295,7 @@ pub(super) mod tests {
                 vec!["CCCCCC".to_owned()],
                 vec!["AAAAAA".to_owned(), "BBBBBB".to_owned()]
             ],
-            "a quest spared for a cell that left the list was spared a second read"
+            "a hypha spared for a cell that left the list was spared a second read"
         );
     }
 
@@ -2269,19 +2318,19 @@ pub(super) mod tests {
         assert_eq!(
             (read(&[parked], &mut cell_less), cell_less.clone()),
             (Vec::new(), Vec::new()),
-            "a quest whose cells all parked was said ended, or was kept as one no cell ran"
+            "a hypha whose cells all parked was said ended, or was kept as one no cell ran"
         );
         let ended = [cell("AAAAA1", "ended", "AAAAAA")];
         assert_eq!(
             (read(&ended, &mut cell_less), cell_less.clone()),
             (Vec::new(), vec!["QEST-20261116-AAAAAA".to_owned()]),
-            "a quest parked at the last read wasn't spared the read its cell ended in a \
+            "a hypha parked at the last read wasn't spared the read its cell ended in a \
              move, or wasn't kept for the next"
         );
         assert_eq!(
             read(&ended, &mut cell_less),
             ["AAAAAA driving, every cell ended · F"],
-            "a quest spared at the last read was spared again"
+            "a hypha spared at the last read was spared again"
         );
     }
 
@@ -2312,19 +2361,19 @@ pub(super) mod tests {
                 cell_less.clone()
             ),
             (Vec::new(), Vec::new()),
-            "a quest whose two cells parked was said ended, or kept as one no cell ran"
+            "a hypha whose two cells parked was said ended, or kept as one no cell ran"
         );
         let mixed = [parked("AAAAA1"), cell("AAAAA2", "ended", "AAAAAA")];
         assert_eq!(
             (read(&mixed, &mut cell_less), cell_less.clone()),
             (Vec::new(), vec!["QEST-20261116-AAAAAA".to_owned()]),
-            "a quest in a move with one cell ended beside one parked wasn't spared its \
+            "a hypha in a move with one cell ended beside one parked wasn't spared its \
              first read, or wasn't kept for the next"
         );
         assert_eq!(
             read(&mixed, &mut cell_less),
             ["AAAAAA driving, every cell ended · AAAAA1"],
-            "a quest with a cell ended beside one parked was spared again, or its line \
+            "a hypha with a cell ended beside one parked was spared again, or its line \
              left the parked cell"
         );
     }
@@ -2378,7 +2427,7 @@ pub(super) mod tests {
                 "HHHHHH driving, parked past its start: Judge it at Fri 15 03:00 · HHHHHH",
                 "JJJJJJ driving, parked past its start: Judge it at Fri 15 01:00 · JJJJJ2",
             ],
-            "a parked quest counted before its step started, with no dated step, on a \
+            "a parked hypha counted before its step started, with no dated step, on a \
              step waiting on Joel or beside a cell that ended; or one was missed whose \
              start passed long ago, this moment, or on another of its parked cells; or, \
              no cell going by its orchestrator, the cell whose step started wasn't asked"
@@ -2390,7 +2439,7 @@ pub(super) mod tests {
                 "KKKKKK driving, every cell ended · KKKKK1",
                 "LLLLLL driving, every cell ended · LLLLL2",
             ],
-            "a quest whose cells are all parked was said ended, or one with a cell \
+            "a hypha whose cells are all parked was said ended, or one with a cell \
              ended and not parked was missed; or, no cell going by its orchestrator, \
              its line left the parked cell beside the ended one, the one whose step \
              started before one with none"
@@ -2445,23 +2494,23 @@ pub(super) mod tests {
         assert_eq!(
             behind("quests-cells-ended"),
             ["DDDDDD driving, every cell ended · ORCH"],
-            "a quest with a cell ended and not parked was missed, or a parked or busy one \
+            "a hypha with a cell ended and not parked was missed, or a parked or busy one \
              was said ended"
         );
         assert_eq!(
             behind("quests-without-cells"),
             Vec::<String>::new(),
-            "a quest with a parked cell was said to have none"
+            "a hypha with a parked cell was said to have none"
         );
         assert_eq!(
             behind("quests-parked-past-start"),
             ["AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
-            "a quest parked past its start went unnamed while its cells were called idle"
+            "a hypha parked past its start went unnamed while its cells were called idle"
         );
         assert_eq!(
             behind("cells-parked-done"),
-            ["CCCCCC parked, its quest concluded · ORCH"],
-            "a cell parked on a quest done went unnamed while it was called idle"
+            ["CCCCCC parked, its hypha concluded · ORCH"],
+            "a cell parked on a hypha done went unnamed while it was called idle"
         );
     }
 
@@ -2562,10 +2611,10 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
             [
-                "AAAAAA parked, its quest concluded · F",
-                "BBBBBB parked, its quest retired · F"
+                "AAAAAA parked, its hypha concluded · F",
+                "BBBBBB parked, its hypha retired · F"
             ],
-            "a quest concluded after its cell parked was read from the cell's old status, \
+            "a hypha concluded after its cell parked was read from the cell's old status, \
              or a cell's word went unheard where no README speaks"
         );
     }
@@ -2714,14 +2763,14 @@ pub(super) mod tests {
                 "NNNNNN · TOPPPP",
             ],
             "an idle cell's line went to a name no cell goes by, stopped short of a cell \
-             four quests up, passed the nearest cell for one above it, left its quest's \
+             four hyphae up, passed the nearest cell for one above it, left its hypha's \
              parent untried where its orchestrator is a label, or left the hour's \
              orchestrator where the tree or nothing names it; or a parent cycle didn't \
              end at the cell"
         );
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
-            ["EEEEEE parked, its quest concluded · EEEEEE"],
+            ["EEEEEE parked, its hypha concluded · EEEEEE"],
             "a parked cell's line went to a name no cell goes by"
         );
         assert_eq!(
@@ -2730,7 +2779,7 @@ pub(super) mod tests {
                 "1LABEL active, no cell the node knows · FALLBK",
                 "1 child of LABEL active with no cell: ZZZZZZ driving · LABEL",
             ],
-            "a quest with no cell to ask left the name its tree gives it, or one nothing \
+            "a hypha with no cell to ask left the name its tree gives it, or one nothing \
              names left the hour's orchestrator"
         );
     }
@@ -2827,14 +2876,14 @@ pub(super) mod tests {
             ],
             "a cell naming no orchestrator wasn't laid to the one orchestration it hears, \
              whatever letters the group has it in; or one it hears outranked the one it \
-             names; or it was laid to one of two, to its own by its address, its quest \
+             names; or it was laid to one of two, to its own by its address, its hypha \
              or an address it keeps, or to a group that is no orchestration's, one whose \
              name carries words or runs longer than an address among them"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             ["ZZZZZZ driving, every cell ended · GONE99"],
-            "a quest whose ended cell heard an orchestration no cell goes by wasn't laid \
+            "a hypha whose ended cell heard an orchestration no cell goes by wasn't laid \
              to its name, in capitals as an address is written"
         );
     }
@@ -3009,8 +3058,8 @@ pub(super) mod tests {
              didn't climb past an ended one to the cell above it, missed a cell by a name \
              its presence keeps or in another case, passed a parked cell, which a \
              question wakes, went to a cell that only lists a name before the cell named \
-             by it, or lists it from another quest, or went to the cell itself by a name \
-             it keeps, or to the one other cell keeping that name from another quest; or \
+             by it, or lists it from another hypha, or went to the cell itself by a name \
+             it keeps, or to the one other cell keeping that name from another hypha; or \
              a host's cell waking was climbed past, or one long gone wasn't"
         );
     }
@@ -3098,16 +3147,16 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             ["XXXXXX driving, every cell ended · TOPPPP"],
-            "a quest's line stayed with a label though a cell is above it"
+            "a hypha's line stayed with a label though a cell is above it"
         );
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
             ["1 child of MIDDLE active with no cell: YYYYYY driving · TOPPPP"],
-            "a quest's line didn't climb to the cell two quests up"
+            "a hypha's line didn't climb to the cell two hyphae up"
         );
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
-            ["LLLLLL parked, its quest concluded · FALLBK"],
+            ["LLLLLL parked, its hypha concluded · FALLBK"],
             "a cell on a machine the node lost was asked of itself"
         );
     }
@@ -3202,13 +3251,12 @@ pub(super) mod tests {
                 "LLLLLL · LLLLLL",
                 "MMMMMM · HEIR08",
             ],
-            "a line went to one of two cells keeping a name from two quests, passed the \
-             first of two keeping it on one, passed the cell keeping an ended cell's name \
-             on that cell's quest or a sidequest beneath it, whatever case its README \
-             names its parent in, took one on a subquest there, on a sidequest of \
-             another quest or two beneath, went to a cell on no quest, or missed a name \
-             kept, or a quest climbed from, in another case; or an ended cell kept a \
-             name, or split one"
+            "a line went to one of two cells keeping a name from two hyphae, passed the first of \
+             two keeping it on one, passed the cell keeping an ended cell's name on that cell's \
+             hypha or an anastomosis beneath it, whatever case its README names its parent in, \
+             took one on a subquest there, on a sidequest of another hypha or two beneath, went to \
+             a cell on no hypha, or missed a name kept, or a hypha climbed from, in another case; \
+             or an ended cell kept a name, or split one"
         );
     }
 
@@ -3285,7 +3333,7 @@ pub(super) mod tests {
                 "1 child of SEATH1 active with no cell: CHLDH1 · SEATH1",
             ],
             "a line laid to a name woke its parked cell though a cell beside it on its \
-             quest runs, or went to the earlier of two that run, or left the named \
+             hypha runs, or went to the earlier of two that run, or left the named \
              cell where the two are level; or it went to that cell's helper, heard or \
              told by the head's own word that it heads, to a cell on a machine the \
              node lost, or to one that ended"
@@ -3360,7 +3408,7 @@ pub(super) mod tests {
                 "EEEEEE driving, parked past its start: Judge it at Fri 15 02:30 · EEEEE2",
                 "FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
             ],
-            "a quest's line went to a cell of its own by a name that cell keeps or its \
+            "a hypha's line went to a cell of its own by a name that cell keeps or its \
              own address, left the parked cell whose step started where only a label is \
              above it, or left the hour's orchestrator where nothing names anyone; or \
              it went to a parked cell on a machine the node lost, alone or ahead of \
@@ -3399,7 +3447,7 @@ pub(super) mod tests {
             cells(&[answer(&[])], None, HERE, &zone(), NOW, "F")
                 .iter()
                 .all(|m| m.target.is_none()),
-            "with no quest store a cells measure read judged"
+            "with no hypha store a cells measure read judged"
         );
     }
 

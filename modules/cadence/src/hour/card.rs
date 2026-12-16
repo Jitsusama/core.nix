@@ -1367,7 +1367,7 @@ mod tests {
                 kept.sends,
                 kept.heavy_through
             ),
-            "the hour forgot what it saw of a hold on core's switches, of the quests no \
+            "the hour forgot what it saw of a hold on core's switches, of the hyphae no \
              cell ran or those one sat on, of when a build last left for a builder, or \
              where it stopped counting heavy runs"
         );
@@ -1391,7 +1391,7 @@ mod tests {
                 kept.sends,
                 kept.heavy_through
             ),
-            "hour.json lost what the hour saw of a hold, of the quests no cell ran or \
+            "hour.json lost what the hour saw of a hold, of the hyphae no cell ran or \
              those one sat on, of when a build last left for a builder, or where it \
              stopped counting heavy runs"
         );

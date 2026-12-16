@@ -21,3 +21,8 @@ says what the flag gives by no word that begins as its older one.
 it: one a machine's queue turned away asked of another, the runs
 asked once, what a first refusal for cores or memory busy now ends
 with, and the flag that tolerates a taint read each time it is said.
+
+`send_flags.rs` holds the cases of the flag by which a send is said
+for a program that is no session: taken in place of a session's
+name, refused beside one and beside another realm, and a label no
+node takes refused as it is typed.

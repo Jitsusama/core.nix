@@ -153,7 +153,7 @@ if [ ! -d "$folder" ]; then
     exit 77
 fi
 [ -e "$folder/$path" ] || [ -L "$folder/$path" ] || {
-    said "the file isn't in the quest's folder here yet" "$later"
+    said "the file isn't in the hypha's folder here yet" "$later"
     exit 66
 }
 real=$(realpath -e -- "$folder/$path" 2> /dev/null) || real=

@@ -1582,10 +1582,13 @@ asked, eased or a session's of itself.
 
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other
-machine, runs no step: it asks this machine's node the daemon's
-`carry` with that `why` (The Daemon Interface), which a program on
-the machine that made two machines for agents does to have a session
-carried between them. Typed so from the person's own login it is the
+machine, or on this one where no session runs the command (no pi
+names one in `PI_SESSION_ID`), runs no step: it asks this machine's
+node the daemon's `carry` with that `why` (The Daemon Interface),
+and the node judges who asks. A program on the machine that made
+two machines for agents does so to have a session carried between
+them, and the unit a machine declares to have its own carried off
+it. Typed so from the person's own login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
 two machines made for agents, it is refused as an agent's carry,
 but for the one unit a machine declares its sessions leave by

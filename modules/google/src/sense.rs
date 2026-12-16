@@ -33,6 +33,12 @@
 //! it, since a machine's table keeps units from the machines it made
 //! by that part and no finer: a table that keeps `calendar/WORD` at
 //! home can still let this one unit leave. It reads and keeps no mark.
+//! Where the calendar can't be told, `near` is `unknown` with no
+//! `since`: the daemon last heard Google more than fifteen minutes ago,
+//! so a meeting made or moved since isn't held, or the calendar
+//! couldn't be read at all ([`untold`]). A cell holding off for a
+//! meeting would else go on reading the last `no` said, and it is on
+//! another machine, where it can't see that the reader has stopped.
 //!
 //! Only times, counts, those words and the units' own ids leave: a line
 //! is built from a meeting's id, its two times, its count of people and
@@ -71,6 +77,12 @@ const WEEK: i64 = 7 * 24 * 3_600_000;
 /// How near a meeting's start counts as soon, in the state's
 /// milliseconds: ten minutes.
 const SOON: i64 = 10 * 60_000;
+
+/// How long since the daemon heard Google the calendar it holds still
+/// tells whether a meeting is near, in the state's milliseconds:
+/// fifteen minutes, past any one look that failed and short of the
+/// notice a meeting is commonly made with.
+const STALE: i64 = 15 * 60_000;
 
 /// The longest an id of a unit may be, as mycelium takes one.
 const LONGEST_ID: usize = 32;
@@ -337,7 +349,7 @@ pub fn lines(
                 }
                 (None, None) => None,
             },
-            Some(Wanted::Near) => Some(near(events, now)),
+            Some(Wanted::Near) => Some(near(events, now, heard)),
             None => None,
         };
         if let Some(fields) = fields {
@@ -379,8 +391,13 @@ fn calendar(events: &[Event], now: i64, moved: Option<i64>) -> Value {
 /// before its start to its end, and those that touch run as one, so
 /// `since` is when the run that reaches now began, or, with none near,
 /// when the last run ended; unsaid where no meeting held has begun to
-/// be near yet. No count, id or other time is said.
-fn near(events: &[Event], now: i64) -> Value {
+/// be near yet. No count, id or other time is said. Where Google was
+/// last heard more than [`STALE`] before `now`, the meetings held may
+/// no longer be the calendar, and whether one is near is unknown.
+fn near(events: &[Event], now: i64, heard: i64) -> Value {
+    if now - heard > STALE {
+        return json!({"near": "unknown"});
+    }
     let mut spans: Vec<(i64, i64)> = events
         .iter()
         .filter(|event| !event.all_day && event.answer != Some(Answer::No))
@@ -403,6 +420,24 @@ fn near(events: &[Event], now: i64) -> Value {
         fields["since"] = json!(since);
     }
     fields
+}
+
+/// What a round that couldn't read the calendar still says: that
+/// whether a meeting is near is unknown, for each unit wanted that asks
+/// only that. None where a unit of the calendar itself is wanted too,
+/// or nothing read here is: that round says nothing and fails, as the
+/// node counts on to say the source is failing.
+pub fn untold(units: &[String], word: &str) -> Option<Vec<Value>> {
+    let read: Vec<(&String, Wanted)> = units
+        .iter()
+        .filter_map(|unit| Some((unit, wanted(unit, word)?)))
+        .collect();
+    let alone = !read.is_empty() && read.iter().all(|(_, wanted)| *wanted == Wanted::Near);
+    alone.then(|| {
+        read.iter()
+            .map(|(unit, _)| json!({"unit": unit, "fields": {"near": "unknown"}}))
+            .collect()
+    })
 }
 
 /// One meeting's fields.
