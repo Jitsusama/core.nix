@@ -26225,6 +26225,8 @@ mod tests {
     mod chemosense;
     // And which networks it says it was started to guard.
     mod guards;
+    // And which hyphae it says it took up from the workers that began them.
+    pub(in crate::node) mod taken_up;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
     // And a document past one answer, asked of it a piece an ask.
