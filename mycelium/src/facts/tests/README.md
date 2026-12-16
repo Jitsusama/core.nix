@@ -21,8 +21,11 @@ The tests of what a machine says of itself past those in
   last ten minutes of the counts that node keeps beside its socket,
   and the bytes of its links of the last hour; counts that span under
   a minute say no rate, a count not read or gone backwards is left
-  out and never said as nought, and counts no longer kept, or none,
-  say nothing. A record keeps a word heard in that shape, passes over
+  out and never said as nought, and counts no longer kept, dated
+  ahead of the clock, or none, say nothing. A count made a moment
+  late is still of the ten minutes, a share of a core is never
+  rounded up, and counts made before a clock was set back move no
+  rate. A record keeps a word heard in that shape, passes over
   a key it doesn't know, and reads any other as none said, which
   costs the record only itself.
 - `says_what_it_was_built_from.rs`: what a machine says its system

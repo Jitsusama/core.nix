@@ -9,7 +9,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::super::{Machine, Sources, measure, measure_in};
-use super::says_what_it_was_built_from::heard_from_text;
+use super::says_what_it_was_built_from::{heard_from_text, said_with};
 
 /// The bar a node at rest is held to, as it rides with the counts.
 fn bar() -> Value {
@@ -156,6 +156,58 @@ fn counts_that_span_under_a_minute_say_no_rate() {
     );
 }
 
+// Counts fall a moment over a minute apart, so the ten minutes take
+// in a count made up to half a minute late and say how long they
+// came to; one older still moves no rate. A share of a core is said
+// in the whole thousandths it comes to and never rounded up, so one
+// said under the bar is under it: 4.96% is said as 4.9%, not as 5%.
+#[test]
+fn counts_made_a_moment_late_are_still_the_ten_minutes_and_a_share_is_never_rounded_up() {
+    let home = tempfile::tempdir().expect("a folder");
+    let at = now();
+    let counted = json!({
+        "since": at - 900,
+        "counts": [
+            {"at": at - 640, "processor": 0, "read": 0},
+            {"at": at - 605, "processor": 1_000, "read": 6_050},
+            {"at": at, "processor": 30_008_001_000_u64, "read": 12_100},
+        ],
+    });
+    assert_eq!(
+        node(home.path(), &counted.to_string()),
+        json!({
+            "since": at - 900, "seconds": 605, "processor": 0.049, "read": 600,
+            "bar": bar(),
+        }),
+        "the rates of the 605 seconds its last ten counts span"
+    );
+}
+
+// A clock set back leaves counts dated later than those made after
+// them. No span can be made across the setting, so the rates are of
+// the counts made since it, each later than the one before.
+#[test]
+fn counts_made_before_a_clock_was_set_back_move_no_rate() {
+    let home = tempfile::tempdir().expect("a folder");
+    let at = now();
+    let counted = json!({
+        "since": at - 300,
+        "counts": [
+            {"at": at - 30, "processor": 0, "read": 0, "busy_sessions": 9},
+            {"at": at - 60, "processor": 3_000_000_000_u64, "read": 300, "busy_sessions": 2},
+            {"at": at, "processor": 9_000_000_000_u64, "read": 900, "busy_sessions": 1},
+        ],
+    });
+    assert_eq!(
+        node(home.path(), &counted.to_string()),
+        json!({
+            "since": at - 300, "seconds": 60, "processor": 0.1, "read": 600,
+            "busy_sessions": 2, "bar": bar(),
+        }),
+        "the minute counted since the clock was set, and nothing from before it"
+    );
+}
+
 // A count its node couldn't read is left out of what the machine
 // says, never said as nought: one the newest count lacks, one the
 // oldest of the ten minutes lacks, and one that went backwards, as a
@@ -186,8 +238,10 @@ fn a_count_not_read_is_left_out_and_the_rest_are_said() {
 // where what it keeps isn't its counts, where it keeps none in them,
 // and once it has stopped keeping them: its newest count three
 // minutes old still speaks, and one a second older says nothing,
-// never what was once so. Nor does a machine measured to stand in
-// for another say the counts of the node beside it.
+// never what was once so; nor do counts dated further ahead of the
+// clock than that, which would else never grow old. Nor does a
+// machine measured to stand in for another say the counts of the
+// node beside it.
 #[test]
 fn a_node_that_keeps_no_counts_or_stopped_keeping_them_says_nothing() {
     let home = tempfile::tempdir().expect("a folder");
@@ -224,6 +278,11 @@ fn a_node_that_keeps_no_counts_or_stopped_keeping_them_says_nothing() {
         node(home.path(), &kept(181)),
         Value::Null,
         "counts no longer kept say nothing"
+    );
+    assert_eq!(
+        node(home.path(), &kept(-185)),
+        Value::Null,
+        "nor do counts dated ahead of the clock that reads them"
     );
     assert_eq!(
         serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record")["node"],
@@ -263,9 +322,10 @@ fn what_a_node_takes_is_said_again_as_heard_and_one_in_no_shape_known_costs_only
         json!("busy"),
         json!([1, 2]),
         json!({"since": "then"}),
-        json!({"since": 1, "processor": "most of one"}),
-        json!({"since": 1, "processor": -0.5}),
-        json!({"since": 1, "bar": 0.05}),
+        json!({"since": 1, "seconds": 1, "processor": "most of one"}),
+        json!({"since": 1, "seconds": 1, "processor": -0.5}),
+        json!({"since": 1, "seconds": 1, "bar": 0.05}),
+        json!({"since": 1, "seconds": 1, "bar": {"processor": -1.0, "read": 1, "written": 1}}),
     ] {
         assert_eq!(
             heard_from_text("node", &unknown.to_string()),
@@ -273,9 +333,24 @@ fn what_a_node_takes_is_said_again_as_heard_and_one_in_no_shape_known_costs_only
             "{unknown} is no word known here, and the machine is read all the same"
         );
     }
-    let null: Machine = serde_json::from_str(&super::says_what_it_was_built_from::said_with(
-        "node", "null",
-    ))
-    .expect("a record that says nothing of its node");
-    assert!(null.misread.is_empty(), "and a null is no word misread");
+    let read = |word: &str| -> Machine {
+        serde_json::from_str(&said_with("node", word)).expect("a record read all the same")
+    };
+    for unknown in [
+        "0.197",
+        "{\"since\": 1, \"seconds\": 1, \"processor\": -0.5}",
+    ] {
+        assert_eq!(
+            read(unknown).misread,
+            ["node"],
+            "{unknown} is noted as a word of its node this build didn't read"
+        );
+    }
+    let few = "{\"since\": 1, \"seconds\": 1}";
+    for known in [few, "null"] {
+        assert!(
+            read(known).misread.is_empty(),
+            "and {known} is no word misread"
+        );
+    }
 }
