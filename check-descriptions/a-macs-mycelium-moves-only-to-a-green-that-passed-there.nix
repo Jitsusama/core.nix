@@ -7,8 +7,11 @@
   hold, a main it can't read, battery, a disk or memory under its floor, a cargo running and a
   lock another holds are each a wait kept once in the record, as is each of those it can't read;
   a lock whose holder is gone or that is older than a build may run is taken, and one another
-  took during the build is left; someone at the Mac holds the ask and not the build; an ask that
-  ends badly is asked once more, then kept and told; a file named held holds every look; a
-  remote naming no commit, wrong words, a record it can't write or a link among what it keeps
-  build nothing; and, over git itself, a green on a side branch is neither built nor read
+  took during the build is left; someone at the Mac holds the ask and not the build, and what
+  passed is asked for at a later look whatever the green then is; an ask refused or unanswered is
+  asked again at each look, and one that fails is asked once more, then kept and told; a file
+  named held holds every look and the ask of one it is laid under; a remote naming no commit,
+  wrong words, a record it can't write or a link among what it keeps build nothing; and, over git
+  itself, a green on a side branch is neither built nor read, a main that moved is read again
+  with no tree, and a green behind what it asked for isn't built
 ''

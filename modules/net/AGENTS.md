@@ -677,8 +677,10 @@ offers `power standby` again, never the bare key or a wake.
   is refused as not saying it's on, apart from one saying standby; a
   cabled TV, saying only its Wi-Fi address, is refused, as the daemon
   doesn't look at one. The app is named by its name, in any case, or
-  its id, and looked for among those the TV says it has, listed as
-  above, so only an id it owns to is sent. Ids `apps.txt` lists under
+  its id, and looked for among those the TV says it has: the ids a look
+  heard it names, with their app's others, asked once, else every app,
+  listed as above, the daemon's under the TV's turn listed once, so only
+  an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
   each id. A close of an app named by its name and found idle exits

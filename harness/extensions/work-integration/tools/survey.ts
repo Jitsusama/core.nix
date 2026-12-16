@@ -52,7 +52,7 @@ import {
 	strandedDir,
 	strandedTrees,
 } from "../../../lib/core/work/stranded.ts";
-import { surveyTarget } from "../../../lib/core/work/survey.ts";
+import { pinsAt, surveyTarget } from "../../../lib/core/work/survey.ts";
 import {
 	KEPT_UNASKED,
 	type OrphanPlan,
@@ -222,6 +222,7 @@ async function treesLeftBehind(
 			// way no further tree is walked for this answer.
 			stillAsking: () =>
 				signal?.aborted !== true && Date.now() - began < TIDY_ASKING_MS,
+			pinnedAt: pinsAt(broker.filed(), resolved),
 			from,
 		})
 	).map((tree) => ({
@@ -461,8 +462,8 @@ async function surveyRepo(
 		// Who holds what was read before the trees were asked, and the
 		// asking takes up to two minutes, so it is read again before any
 		// tree goes: one a quest or a session took up meanwhile stays.
-		// Whether a tree is still clean is git's to say as it removes it,
-		// which it refuses of one that isn't.
+		// Whether a tree is still clean is git's to say as it removes it;
+		// of a snapshot offered for its deleted files, reclaim's own read.
 		const held =
 			orphans.reclaimable.length === 0 ? [] : await heldNow(pi, treeBroker());
 		const within = heldWithin(

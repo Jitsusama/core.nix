@@ -123,6 +123,12 @@ pub enum Heard {
     Held,
     /// No session running or parked says a presence under the address.
     Unheard,
+    /// A presence is said under the address, by none of the sessions
+    /// that stood under it as its ask was last made: that session ended
+    /// and another began there, which says the ask again seconds on, if
+    /// at all. Its ask stands as one whose session came back without
+    /// it, from now.
+    Anew,
 }
 
 /// One ask kept.
@@ -412,7 +418,8 @@ impl Kept {
     /// is unheard; where that session is heard without it, it is let
     /// go at once, he having answered in its window or it having taken
     /// the ask back, unless the session was unheard until then, which
-    /// keeps it for `BACK_FOR_MS`. One whose answer is owed is never
+    /// keeps it for `BACK_FOR_MS`, as does another session having begun
+    /// under its address (`Heard::Anew`). One whose answer is owed is never
     /// let go for being asked no more, but a yes past `YES_STANDS_MS`,
     /// which is said: one to a question is handed its session as words
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
@@ -443,6 +450,10 @@ impl Kept {
                 one.back_at = None;
                 one.taken = false;
                 return true;
+            }
+            if stands == Heard::Anew {
+                one.unheard = true;
+                one.taken = false;
             }
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => false,
@@ -1150,6 +1161,25 @@ mod tests {
         assert!(
             unheard.is_empty(),
             "an ask let go came back as its session went: {unheard:?}"
+        );
+    }
+
+    #[test]
+    fn an_ask_stands_a_while_once_another_session_begins_under_its_address() {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
+        let anew = served(&mut kept, &[], Heard::Anew, NOON + 1_000);
+        assert_eq!(
+            (anew.len(), &anew[0]["unheard"], kept.wait(NOON + 1_000)),
+            (1, &json!(true), Some(Duration::from_secs(30))),
+            "an ask whose session ended as another began left, or nothing waits to let it go"
+        );
+        let within = served(&mut kept, &[], Heard::Without, NOON + 30_999);
+        let past = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+        assert_eq!(
+            (within.len(), past.len()),
+            (1, 0),
+            "it stands as long as one whose session came back without it, and no longer"
         );
     }
 

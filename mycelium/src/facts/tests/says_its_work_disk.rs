@@ -19,6 +19,8 @@ pub(super) mod gives_up;
 mod in_time;
 // How often the log is told that a disk's read wasn't done in time.
 mod paced;
+// What measures made at once cost one another: nothing.
+mod side_by_side;
 mod under_a_second;
 
 /// What tells the log of a work disk said in a way that isn't read.

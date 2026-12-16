@@ -59,8 +59,8 @@ impl WorkDisk {
     /// that disk's size are read of what was opened. All of it is
     /// read within a second ([`WITHIN`]) or none is said
     /// ([`in_time::Reads::within`]), so a disk that doesn't answer
-    /// holds a measure that long once, and no measure after it
-    /// while that read is out.
+    /// holds each measure made of it at once that long, and no
+    /// measure after them while a read of theirs is out.
     pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
         Self::read_by(home, record, folder)
     }

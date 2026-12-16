@@ -30,6 +30,7 @@ import {
 } from "../../lib/internal/secrets/secrets.ts";
 import { runOrHandOff as handOff } from "../../lib/jobs/hand-off.ts";
 import type { CarriedWork, JobCarry } from "../../lib/jobs/index.ts";
+import { timerCarry, timerWorkOf } from "./timer-again.ts";
 
 /** Longest label a job is given, from the command's first line. */
 const LABEL_CHARS = 60;
@@ -62,6 +63,8 @@ export interface Call<T> {
 	readonly session: string;
 	/** How a move carries the command run under `signal`, if it can. */
 	readonly carryOf?: (signal: AbortSignal) => JobCarry | undefined;
+	/** The call's time limit in seconds, where it was given one. */
+	readonly timeout?: number;
 }
 
 /**
@@ -109,16 +112,25 @@ function holdsOutputBack(command: string): boolean {
 export async function runOrHandOff<T>(
 	call: Call<T>,
 ): Promise<AgentToolResult<T | undefined>> {
-	const { command, carryOf, ...rest } = call;
+	const { command, carryOf, timeout, ...rest } = call;
 	const dumps = dumpsEnvironment(command);
+	const shellCarry = carryOf
+		? (signal: AbortSignal) =>
+				dumps ? dumpCarried(carryOf(signal)) : carryOf(signal)
+		: undefined;
+	// A command that is only a timer is one any machine runs again, with
+	// the sleep it has left by then (timer-again.ts).
+	const timer = timerWorkOf(command, (call.now ?? Date.now)(), timeout);
 	return await handOff({
 		...rest,
-		...(carryOf
+		...(timer
 			? {
 					carryOf: (signal: AbortSignal) =>
-						dumps ? dumpCarried(carryOf(signal)) : carryOf(signal),
+						timerCarry(timer, () => shellCarry?.(signal)),
 				}
-			: {}),
+			: shellCarry
+				? { carryOf: shellCarry }
+				: {}),
 		// Its end is read as the command started, a printed environment as one.
 		input: { command },
 		kind: "shell",
