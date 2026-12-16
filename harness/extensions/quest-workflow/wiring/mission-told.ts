@@ -16,6 +16,21 @@
  * said as its README states it, and one stated from outside the quest
  * as that session's ask, since any session may state another quest's.
  *
+ * A cell's own is said as what it weighs everything that comes in
+ * against (Joel, 16 December 2026: «everything that comes in, they
+ * evaluate against that»). It used to be told to state its mission
+ * anew wherever its work had moved past it, so the mission followed
+ * the work; now what lies beyond it goes to the network as a need,
+ * and the mission changes only on a new word from who asked for the
+ * cell (../verbs/mission.ts). A line of the person's is never left
+ * undone for it: where no cell takes the need, it is done here.
+ *
+ * The line that asks for a mission says how long each half may be.
+ * It said no bound, and the tool's parameters said `until` was a
+ * date to find by and `role` a Cast's, so on one machine on 16
+ * December a new cell's statement was refused 11 times for its
+ * length and 14 times for giving a purpose alone.
+ *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
  * was told while the README can't be read (a hand's edit half saved),
@@ -28,6 +43,7 @@ import { join } from "node:path";
 import { stampOf } from "../../../lib/internal/files/stamped-read.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import {
+	MISSION_MOST_BYTES,
 	missionFrom,
 	missionSaid,
 } from "../../../lib/internal/quest/fields/mission.ts";
@@ -95,14 +111,13 @@ function stampAt(path: string): string {
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW =
-	"Where this quest's work is this session's own, state it once, when you next act on the quest, with `quest mission`: `note` the purpose in one sentence, and either `until` what ends it or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.";
+const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`quest mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
 
 const ANEW = "state it anew with `quest mission`";
 
 /** How a mission is to be taken, by who stated it. */
 const TAKEN = {
-	cell: `Stated by its cell. Work to it, and where the work has moved past it ${ANEW}.`,
+	cell: `Stated by its cell. Work to it, and weigh what comes in against it. What a peer's message or a need asks beyond it is not this cell's: say so, and put it to the network as a need (mesh_send to: need) in the words it came in. A line the person writes that asks beyond it goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here. The mission changes only on a new word from who asked for this cell: then ${ANEW}, giving \`reason\` that word as it was said.`,
 	starter: `Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
 } as const;
 

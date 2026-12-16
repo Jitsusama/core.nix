@@ -27,7 +27,9 @@ const envGuard = createEnvGuard();
 const PURPOSE = "Keep the gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const HOW =
-	"Where this quest's work is this session's own, state it once, when you next act on the quest, with `quest mission`: `note` the purpose in one sentence, and either `until` what ends it or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.";
+	"Where this quest's work is this session's own, state it now, before other work, with `quest mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.";
+const WEIGH =
+	"Work to it, and weigh what comes in against it. What a peer's message or a need asks beyond it is not this cell's: say so, and put it to the network as a need (mesh_send to: need) in the words it came in. A line the person writes that asks beyond it goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here. The mission changes only on a new word from who asked for this cell: then state it anew with `quest mission`, giving `reason` that word as it was said.";
 const ANEW = "state it anew with `quest mission`";
 
 beforeEach(() => {
@@ -65,7 +67,7 @@ describe("what a session is told of its quest's mission", () => {
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 
 		expect(told()).toBe(
-			`${id}'s mission, as its README states it: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell. Work to it, and where the work has moved past it ${ANEW}.`,
+			`${id}'s mission, as its README states it: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell. ${WEIGH}`,
 		);
 	});
 

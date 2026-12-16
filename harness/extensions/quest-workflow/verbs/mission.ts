@@ -17,6 +17,23 @@
  * statement. What it refuses is a statement a node could not say
  * whole: a text past the bound, an end both said and standing, a
  * standing that is none of the three.
+ *
+ * And a cell's own mission, once stated, resists change (Joel, 16
+ * December 2026: «when every cell has a particular purpose and that
+ * purpose is resistant to change»). Until then a cell was told to
+ * state it anew wherever its work had moved past it, so a mission
+ * followed the work: 14 of the 44 stated on one machine's mesh had
+ * been reworded by their own cells, each on no word but its own. So
+ * a cell that changes the mission it stated gives `reason` the new
+ * word that changes it, as it was said, and that word is looked for
+ * in what came in to its session since it last stated one
+ * (lib/internal/session/word-came-in.ts). With none, nothing is
+ * written and the cell is told where work beyond its mission goes:
+ * to the network, as a need. What that gives the person: a cell they
+ * open is still what they made it for, and each change shows the
+ * word that made it. A session not on the quest states it freely,
+ * being whoever asked, and a cell takes as its own, once, a mission
+ * stated from outside.
  */
 
 import { readFileSync } from "node:fs";
@@ -26,6 +43,7 @@ import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/fro
 import {
 	isStanding,
 	MISSION_FIELDS,
+	MISSION_MOST_BYTES,
 	type Mission,
 	type MissionEnd,
 	missionFrom,
@@ -35,6 +53,7 @@ import {
 	withMission,
 } from "../../../lib/internal/quest/fields/mission.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
+import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
@@ -46,12 +65,24 @@ import {
 } from "./shared.ts";
 
 /** How one is stated, said wherever none reads. */
-const HOW =
-	"To state one: `note` what its cell is for, in one sentence, and either `until` what ends it or `role` keeper, owner or lead for a cell that stands with no end.";
+const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+
+/**
+ * What a create answers the session it puts on the quest it made:
+ * that session is the quest's cell, and a cell says what it is for
+ * and what ends it before it does anything else. Told only as a
+ * standing line a turn later, 22 of the 43 quests made on 16 December
+ * stated one and 4 of the 51 made the two days before.
+ */
+export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`quest mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
 const ANEW =
-	"To state it anew, give `note`, `until` or `role` again; what is not given is kept.";
+	"It changes only on a new word from who asked for its cell: to state it anew, give `note`, `until` or `role` again, what is not given being kept, and as its cell give `reason` that word as it was said.";
+
+/** Where work beyond a mission goes: the way a held change ends on. */
+const BEYOND =
+	"or put work past it to the network as a need (mesh_send to: need).";
 
 /** The mission fields `extra` holds, by name, as a sentence lists them. */
 function lying(extra: Record<string, unknown>): string {
@@ -67,10 +98,15 @@ const given = (said: string | undefined) =>
 const whoOf = (by: Mission["by"]) =>
 	by === "cell" ? "its cell" : "its starter";
 
-/** State or read the mission of the quest `id` names, else the loaded one. */
+/**
+ * State or read the mission of the quest `id` names, else the loaded
+ * one. `log` is the session's own, where a cell's new word is looked
+ * for.
+ */
 export function mission(
 	state: QuestState,
 	params: QuestToolParams,
+	log: readonly unknown[] = [],
 ): QuestResult {
 	const target = addressOf(state, params.id, { focused: false });
 	if ("refusal" in target) return refuse(target.refusal);
@@ -87,9 +123,60 @@ export function mission(
 	}
 	const said = saidOf(note, until, role);
 	if ("refused" in said) return refuse(said.refused);
+	const word = wordOf(given(params.reason), log);
+	if ("refused" in word) return refuse(word.refused);
 	// A session's own quest waits unloaded while a slow disk finds it.
 	const own = target.loaded || state.pendingQuest?.questId === target.questId;
-	return stateIt(target, said, own ? "cell" : "starter");
+	return stateIt(target, said, own ? "cell" : "starter", word);
+}
+
+/** The word a cell says changed its mission, and the log it is looked for in. */
+interface Word {
+	/** The word on one line as a Journey keeps it, or nothing where none is given. */
+	readonly quote?: string;
+	readonly log: readonly unknown[];
+}
+
+/** `reason` as a Journey keeps it beside `log`, or why it can't be kept. */
+function wordOf(
+	reason: string | undefined,
+	log: readonly unknown[],
+): Word | { readonly refused: string } {
+	if (reason === undefined) return { log };
+	const quote = missionLine(reason);
+	return "refused" in quote
+		? {
+				refused: `The word that changes it can't be kept: ${quote.refused}, the one that changes it.`,
+			}
+		: { quote: quote.line, log };
+}
+
+/**
+ * Whether a change to a mission `before` by `by` waits on a word:
+ * only a cell changing what a cell stated does, and only while what
+ * `word` quotes came in nowhere since.
+ */
+function waitsOnWord(
+	before: Mission | undefined,
+	by: Mission["by"],
+	word: Word,
+): before is Mission {
+	if (before?.by !== "cell" || by !== "cell") return false;
+	return (
+		word.quote === undefined || !wordCameIn(word.log, before.at, word.quote)
+	);
+}
+
+/**
+ * Why the mission `held` of the quest `id` stands, and what to do
+ * instead. Short, and ending on a way: a session in the middle of its
+ * work skims a long refusal, and what a word is and where it reads is
+ * said in the line a cell is told of its mission (mission-told.ts).
+ */
+function heldSaid(id: string, held: Mission, quoted: boolean) {
+	return quoted
+		? `${id}'s mission stands: \`reason\` quotes words nobody said to this cell since ${held.at}. Quote the word as it was said, ${BEYOND}`
+		: `${id}'s mission, stated at ${held.at}, changes only on a new word from who asked for this cell. Give \`reason\` that word as it was said, ${BEYOND}`;
 }
 
 /** What a call says of a mission: either half may be left unsaid. */
@@ -141,10 +228,17 @@ function saidOf(
 /**
  * Write `said` as `target`'s mission, a half left unsaid kept from
  * the one that stands, as `by`: its cell where the quest is this
- * session's own, its starter otherwise.
+ * session's own, its starter otherwise. A cell's change to its own
+ * waits on `word`.
  */
-function stateIt(target: Address, said: Said, by: Mission["by"]): QuestResult {
+function stateIt(
+	target: Address,
+	said: Said,
+	by: Mission["by"],
+	word: Word,
+): QuestResult {
 	let before: Mission | undefined;
+	let held: Mission | undefined;
 	let left = "";
 	let stated: Stated | undefined;
 	let changes: number | undefined;
@@ -157,6 +251,10 @@ function stateIt(target: Address, said: Said, by: Mission["by"]): QuestResult {
 		stated = { purpose, end };
 		const next = withMission(fm._extra, stated, by, new Date().toISOString());
 		if (next === undefined) return undefined;
+		if (waitsOnWord(before, by, word)) {
+			held = before;
+			return undefined;
+		}
 		changes = Number(next["mission-changes"]);
 		return { ...fm, _extra: next };
 	});
@@ -165,6 +263,9 @@ function stateIt(target: Address, said: Said, by: Mission["by"]): QuestResult {
 		return refuse(
 			`${target.questId} states no mission yet, so give both: \`note\` what its cell is for, and \`until\` what ends it or \`role\` keeper, owner or lead.`,
 		);
+	}
+	if (held !== undefined) {
+		return refuse(heldSaid(target.questId, held, word.quote !== undefined));
 	}
 	if (changes === undefined) {
 		return ok(
@@ -177,10 +278,15 @@ function stateIt(target: Address, said: Said, by: Mission["by"]): QuestResult {
 		left === ""
 			? ""
 			: ` It takes the place of ${left}, which a hand left and which read as no mission.`;
+	// Said only where the change waited on it: a starter's is its own word.
+	const onWord =
+		before?.by === "cell" && by === "cell" && word.quote !== undefined
+			? ` On the word: ${JSON.stringify(word.quote)}.`
+			: "";
 	const line =
 		before === undefined
 			? `by ${who}: ${now}.${took}`
-			: `anew by ${who}, change ${changes}: ${now}. It read: ${missionSaid(before)}.`;
+			: `anew by ${who}, change ${changes}: ${now}. It read: ${missionSaid(before)}.${onWord}`;
 	appendJourneyByPath(target.questDir, `Mission stated ${line}`);
 	return ok(
 		before === undefined

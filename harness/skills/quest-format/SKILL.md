@@ -307,7 +307,9 @@ Field semantics:
   `mission-changes` say who stated it last, when and how often
   anew. Set all of them with the quest tool's `mission` (`note`
   the purpose, `until` or `role` the end), never by hand: a
-  statement in part reads as none. It is not the README's
+  statement in part reads as none. A cell changes the one it
+  stated only with `reason`, the new word from who asked for it,
+  as it was said. It is not the README's
   Purpose section, which says why the quest exists.
 
 Documents under a quest carry their own smaller

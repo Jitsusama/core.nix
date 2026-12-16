@@ -17,6 +17,37 @@ const envGuard = createEnvGuard();
 
 const PURPOSE = "Keep the harness's gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
+const ANEW =
+	"It changes only on a new word from who asked for its cell: to state it anew, give `note`, `until` or `role` again, what is not given being kept, and as its cell give `reason` that word as it was said.";
+
+/**
+ * The most characters a refusal written new may run to, by the
+ * mycelium lead's ruling of 16 December 2026: a session in the
+ * middle of its work skims a longer one.
+ */
+const HELD_MOST = 240;
+
+/** What the session's log holds, as its context hands it over. */
+let log: unknown[];
+
+/** A line a person writes in the session's window, a second from now. */
+function typed(text: string) {
+	log.push({
+		type: "message",
+		timestamp: new Date(Date.now() + 1000).toISOString(),
+		message: { role: "user", content: [{ type: "text", text }] },
+	});
+}
+
+/** A peer's message as the session's log keeps it, `afterMs` from now. */
+function peerSaid(text: string, afterMs: number) {
+	log.push({
+		type: "custom_message",
+		customType: "mesh",
+		timestamp: new Date(Date.now() + afterMs).toISOString(),
+		content: text,
+	});
+}
 
 function fakeCtx() {
 	return {
@@ -24,13 +55,14 @@ function fakeCtx() {
 		sessionManager: {
 			getSessionId: () => undefined,
 			isPersisted: () => false,
-			getEntries: () => [],
+			getEntries: () => log,
 		},
 	} as unknown as Parameters<typeof handle>[2];
 }
 
 beforeEach(() => {
 	envGuard.enter();
+	log = [];
 	tmpRoot = mkdtempSync(join(tmpdir(), "mission-"));
 });
 afterEach(() => {
@@ -52,6 +84,35 @@ async function loadedQuest() {
 	const journey = () => journeyOf(join(readme, ".."));
 	return { state, run, id, readme, stated, journey };
 }
+
+describe("a quest made by the session that becomes its cell", () => {
+	const FIRST =
+		"It states no mission yet. State it now, before other work: `quest mission` with `note` what this cell is for, in one sentence of at most 240 bytes and in the words of who asked for it where they said it so, and `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end.";
+
+	it("answers with how to state its mission first", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+
+		const made = succeeded(
+			await handle(state, fakePi(), fakeCtx(), {
+				action: "create",
+				title: "Gate Quest",
+			}),
+		);
+
+		expect(made.message).toMatch(/^Created sidequest /u);
+		expect(made.message.endsWith(`. ${FIRST}`), made.message).toBe(true);
+	});
+
+	it("says nothing of a mission where the session stays on its own quest", async () => {
+		const { run } = await loadedQuest();
+
+		const made = succeeded(
+			await run({ action: "create", title: "A Follow-Up" }),
+		);
+
+		expect(made.message).not.toContain("states no mission");
+	});
+});
 
 describe("stating a quest's mission", () => {
 	it("writes what its cell is for and what ends it, as the cell, and journals it", async () => {
@@ -115,9 +176,15 @@ describe("stating a quest's mission", () => {
 	it("counts one stated anew, and says what it read before", async () => {
 		const { run, id, stated, journey } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		typed("you own the gates from now, there is no end to that");
 
 		const anew = succeeded(
-			await run({ action: "mission", note: PURPOSE, role: "owner" }),
+			await run({
+				action: "mission",
+				note: PURPOSE,
+				role: "owner",
+				reason: "you own the gates from now",
+			}),
 		);
 
 		expect(stated()).toMatchObject({
@@ -125,20 +192,114 @@ describe("stating a quest's mission", () => {
 			"mission-changes": 1,
 		});
 		expect(stated()).not.toHaveProperty("done-when");
+		const SAID = `change 1: "${PURPOSE}"; standing, as its owner. It read: "${PURPOSE}"; done when "${UNTIL}". On the word: "you own the gates from now".`;
 		expect(anew.message).toBe(
-			`${id} states its mission anew, by its cell, change 1: "${PURPOSE}"; standing, as its owner. It read: "${PURPOSE}"; done when "${UNTIL}".`,
+			`${id} states its mission anew, by its cell, ${SAID}`,
 		);
-		expect(journey()).toContain(
-			`Mission stated anew by its cell, change 1: "${PURPOSE}"; standing, as its owner. It read: "${PURPOSE}"; done when "${UNTIL}".`,
+		expect(journey()).toContain(`Mission stated anew by its cell, ${SAID}`);
+	});
+
+	it("holds a cell's own mission where no new word changed it, and says where the work goes", async () => {
+		const { run, id, stated, journey } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		const before = stated();
+
+		const held = refused(
+			await run({ action: "mission", note: "Rebuild the net instead" }),
 		);
+
+		expect(held.guidance).toBe(
+			`⊘ ${id}'s mission, stated at ${String(before["mission-at"])}, changes only on a new word from who asked for this cell. Give \`reason\` that word as it was said, or put work past it to the network as a need (mesh_send to: need).`,
+		);
+		expect(held.guidance.length).toBeLessThanOrEqual(HELD_MOST);
+		expect(stated()).toEqual(before);
+		expect(journey().split("Mission stated")).toHaveLength(2);
+	});
+
+	it("holds it on a peer's line of before it was stated, and takes one of after", async () => {
+		const LEAD = "you lead the net from here on";
+		const { run, stated } = await loadedQuest();
+		peerSaid(`[Mesh message] ${LEAD}, and the gates with it`, -60_000);
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		const anew = {
+			action: "mission",
+			note: "Lead the net and its gates",
+			role: "lead",
+			reason: LEAD,
+		} as const;
+
+		const held = refused(await run(anew));
+		peerSaid(`[Mesh message] as I said: ${LEAD}.`, 1000);
+		succeeded(await run(anew));
+
+		expect(held.guidance).toContain("mission stands");
+		expect(stated()).toMatchObject({
+			purpose: "Lead the net and its gates",
+			standing: "lead",
+			"mission-changes": 1,
+		});
+	});
+
+	it("holds it where the word it quotes came in nowhere since", async () => {
+		const { run, id, stated } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		typed("how are the gates today?");
+		const before = stated();
+
+		const held = refused(
+			await run({
+				action: "mission",
+				note: "Rebuild the net instead",
+				reason: "the work has moved past the gates",
+			}),
+		);
+
+		expect(held.guidance).toBe(
+			`⊘ ${id}'s mission stands: \`reason\` quotes words nobody said to this cell since ${String(before["mission-at"])}. Quote the word as it was said, or put work past it to the network as a need (mesh_send to: need).`,
+		);
+		expect(held.guidance.length).toBeLessThanOrEqual(HELD_MOST);
+		expect(stated()).toEqual(before);
+	});
+
+	it("lets a cell take as its own a mission stated from outside the quest", async () => {
+		const { state, run, id, stated } = await loadedQuest();
+		succeeded(await run({ action: "unload" }));
+		succeeded(await run({ action: "create", title: "Another Quest" }));
+		succeeded(
+			await run({ action: "mission", id, note: PURPOSE, until: UNTIL }),
+		);
+		succeeded(await run({ action: "load", id }));
+
+		succeeded(await run({ action: "mission", until: "the net is green" }));
+
+		expect(state.questId).toBe(id);
+		expect(stated()).toMatchObject({
+			"done-when": "the net is green",
+			"mission-by": "cell",
+			"mission-changes": 1,
+		});
 	});
 
 	it("keeps the half not said again where a mission stands", async () => {
 		const { run, stated } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 
-		succeeded(await run({ action: "mission", until: "the net is green" }));
-		succeeded(await run({ action: "mission", note: "Land what passes" }));
+		typed("done once the net is green; just land what passes");
+		succeeded(
+			await run({
+				action: "mission",
+				until: "the net is green",
+				reason: "done once the net is green",
+			}),
+		);
+		typed("just land what passes, nothing more");
+		succeeded(
+			await run({
+				action: "mission",
+				note: "Land what passes",
+				reason: "just land what passes, nothing more",
+			}),
+		);
 
 		expect(stated()).toMatchObject({
 			purpose: "Land what passes",
@@ -337,7 +498,7 @@ describe("reading a quest's mission", () => {
 		const read = succeeded(await run({ action: "mission" }));
 
 		expect(read.message).toBe(
-			`${id} states no mission. To state one: \`note\` what its cell is for, in one sentence, and either \`until\` what ends it or \`role\` keeper, owner or lead for a cell that stands with no end.`,
+			`${id} states no mission. To state one: \`note\` what its cell is for, in one sentence of at most 240 bytes, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`,
 		);
 	});
 
@@ -358,7 +519,7 @@ describe("reading a quest's mission", () => {
 		const read = succeeded(await run({ action: "mission" }));
 
 		expect(read.message).toBe(
-			`${id}'s mission: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell at ${String(stated()["mission-at"])}, never anew since. To state it anew, give \`note\`, \`until\` or \`role\` again; what is not given is kept.`,
+			`${id}'s mission: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell at ${String(stated()["mission-at"])}, never anew since. ${ANEW}`,
 		);
 	});
 
@@ -376,12 +537,19 @@ describe("reading a quest's mission", () => {
 	it("says the one stated, who stated it, when and how often anew", async () => {
 		const { run, id, stated } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
-		succeeded(await run({ action: "mission", role: "lead" }));
+		typed("lead the gates from here on");
+		succeeded(
+			await run({
+				action: "mission",
+				role: "lead",
+				reason: "lead the gates from here on",
+			}),
+		);
 
 		const read = succeeded(await run({ action: "mission" }));
 
 		expect(read.message).toBe(
-			`${id}'s mission: "${PURPOSE}"; standing, as its lead. Stated by its cell at ${String(stated()["mission-at"])}, anew 1 time since the first. To state it anew, give \`note\`, \`until\` or \`role\` again; what is not given is kept.`,
+			`${id}'s mission: "${PURPOSE}"; standing, as its lead. Stated by its cell at ${String(stated()["mission-at"])}, anew 1 time since the first. ${ANEW}`,
 		);
 	});
 
