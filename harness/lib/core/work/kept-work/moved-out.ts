@@ -8,14 +8,17 @@
  * is somebody's work no commit holds, and until 16 December nothing
  * ever took one. Here each is listed for the rule in `goes.ts`:
  *
- * - made when anything was last moved into it: the newest of its own
- *   date and its record's, so a tree taken in parts counts from its
- *   last part;
+ * - made when its record was last written, which each part of a tree
+ *   moved into it writes anew, so a tree taken in parts counts from
+ *   its last part; by the folder's own date only where no record
+ *   stands, since a removal that failed part-way moves that date and
+ *   would start its days again;
  * - named by the tree it came from, its folder's name less the eight
  *   characters setting it aside added, which a hypha that still lists
  *   that tree is known by;
  * - staying while the tree it came from still stands set aside, whose
- *   take may move more into it, and while a process works in it.
+ *   take may move more into it, while a process works in it, and
+ *   where nothing can say whether one does.
  *
  * One goes under the mark a take of a tree makes
  * (`../set-aside/taken.ts`), so no take moves a file into a folder as
@@ -62,7 +65,9 @@ async function staysFor(
 	if (isOwnFolder(join(ask.dir, name))) {
 		return "the tree it was moved out of still stands set aside";
 	}
-	if (ask.busyAmong === undefined) return undefined;
+	if (ask.busyAmong === undefined) {
+		return "nothing was given to say whether a process works in it";
+	}
 	const real = realpathSync(join(ask.keptOut, name));
 	const busy = await ask.busyAmong([real]);
 	if (busy === undefined) {
@@ -106,16 +111,13 @@ export function movedOutKept(ask: MovedOutAsk): KeptWork[] {
 	}
 	return names.map((name) => {
 		const folder = join(ask.keptOut, name);
-		const dates = [writtenAt(folder), writtenAt(`${folder}${MOVED}`)].filter(
-			(at) => at !== undefined,
-		);
 		const moved = movedTo(folder);
 		return {
 			kind: "folder",
 			name: folder,
 			// No date at all, as of a folder gone since the listing, is no
 			// number, which stays.
-			madeAt: dates.length === 0 ? Number.NaN : Math.max(...dates),
+			madeAt: writtenAt(`${folder}${MOVED}`) ?? writtenAt(folder) ?? Number.NaN,
 			tree: name.replace(ASIDE_SUFFIX, ""),
 			...(moved === undefined
 				? {}

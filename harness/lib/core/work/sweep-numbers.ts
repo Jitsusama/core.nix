@@ -139,6 +139,12 @@ export const SWEEP_NUMBERS = {
 	 * line the journal must carry whole, so a backlog goes a few a run.
 	 */
 	keptWorkTakes: 5,
+	/**
+	 * How many minutes one sweep spends on kept work before it begins
+	 * no other taking: a tree's removal may run ten, and the run must
+	 * end, logged and stamped, inside its unit's two hours.
+	 */
+	keptWorkMinutes: 10,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */

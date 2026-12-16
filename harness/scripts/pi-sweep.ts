@@ -490,18 +490,26 @@ export async function sweepOutside({
 		lockWaitMs: OUTSIDE_LOCK_WAIT_MS,
 		listsMerged: true,
 		told: (why) => tell(`sweep ${why}`),
-	}).finally(() => call.stop());
+	}).catch((error: unknown) => {
+		call.stop();
+		throw error;
+	});
+	const hadItsTurn = end === "ran" || end === "partly";
+	// Work kept for ended sessions goes once past its days, paced as an
+	// idle take is and under the same watch for a call, which stops
+	// only after it (sweep-kept-work.ts). It never rejects.
+	const kept = hadItsTurn
+		? await takeKeptWorkAndLog({
+				living: () => livingHyphae(questsRoot),
+				between: () => pauseBetweenIdleTakes(ioPressure),
+				standsDownFor: () => standsDownNow(call, env),
+			})
+		: [];
+	call.stop();
+	for (const line of kept) tell(line);
 	// Last, once every take of a run that had its turn is made, so no
 	// tree goes by a row ended this run (sweep-rows.ts).
-	if (end === "ran" || end === "partly") {
-		// Work kept for ended sessions goes once past its days, paced as
-		// an idle take is (sweep-kept-work.ts).
-		const kept = await takeKeptWorkAndLog({
-			living: () => livingHyphae(questsRoot),
-			between: () => pauseBetweenIdleTakes(ioPressure),
-			standsDownFor: () => standsDownNow(call, env),
-		});
-		for (const line of kept) tell(line);
+	if (hadItsTurn) {
 		const rows = await endRowsAndLog();
 		for (const line of rows.lines) tell(line);
 		if (rows.trouble !== undefined) troubles.push(rows.trouble);

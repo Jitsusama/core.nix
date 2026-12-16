@@ -14,19 +14,30 @@
  * folder of the work state folder ({@link ASIDE_CHECKOUTS}), and the
  * refs made before the notes were are found once from the sweep's own
  * log, which names the checkout of every one ({@link notesFromLog}).
- * A note goes when its checkout does, or once its repository holds no
- * such ref.
+ * A note goes once its repository holds no such ref, or once its
+ * checkout is gone from a folder that still stands; where that folder
+ * is gone too, as on a disk not mounted this hour, the note waits.
+ *
+ * A repository's refs are named a run before any of them goes: a note
+ * says whether a run has read its repository whole, and until one has
+ * every ref there is listed and none taken ({@link AsideRefs.named}).
+ * So a repository git couldn't list at a machine's first run still
+ * has its own.
  *
  * Each ref is listed for the rule in `goes.ts`: made at the moment
  * its own name carries, since a ref keeps no date of its own; kept
  * for the hyphae its commit's record says claimed its tree, where it
  * names any; and taken by deleting the ref only while it still names
- * the commit that was read. The commit then stands in the repository
+ * the commit that was read, and never through a symbolic ref laid
+ * there to the branch it names. The commit then stands in the repository
  * until git's own collection prunes it, two weeks on by git's default,
  * and can be named again by hand until then; after that it can't.
  *
  * A git that failed is never read as a repository with no ref: its
- * note stays and the failure is said.
+ * note stays and the failure is said. Nor is an answer that can't be
+ * parted whole into refs, as one whose record holds the bytes the
+ * fields are parted by: a record cut short there would read as
+ * naming nobody, so no ref of that repository is judged.
  */
 
 import { createHash } from "node:crypto";
@@ -39,7 +50,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { isHyphaId } from "../../../internal/quest/creation/id.ts";
 import { writeWhole } from "../../../internal/write-whole.ts";
@@ -74,6 +85,36 @@ const STAMP = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-/;
 export interface AsideRefs {
 	readonly things: KeptWork[];
 	readonly unread: { checkout: string; why: string }[];
+	/** The checkouts whose notes went, their repository gone or holding no ref. */
+	readonly dropped: string[];
+	/**
+	 * Says each repository read whole this run, for the first time,
+	 * as one whose refs a run has named: asked once the run has said
+	 * what it listed, so the refs there may go at a run after it.
+	 */
+	named(): void;
+}
+
+/** A note as it is kept: its checkout, and whether a run read it whole. */
+interface Note {
+	readonly checkout: string;
+	readonly listed?: true;
+}
+
+/** The note a file holds, or nothing where it holds none whole. */
+function noteIn(file: string): Note | undefined {
+	try {
+		const said: unknown = JSON.parse(readFileSync(file, "utf8"));
+		if (typeof said !== "object" || said === null) return undefined;
+		const checkout: unknown = Reflect.get(said, "checkout");
+		if (typeof checkout !== "string") return undefined;
+		return Reflect.get(said, "listed") === true
+			? { checkout, listed: true }
+			: { checkout };
+	} catch {
+		// Not there, half written, or a hand's: it names no checkout.
+		return undefined;
+	}
 }
 
 /** The note file of `checkout`, under `dir`. */
@@ -85,12 +126,14 @@ function noteFile(dir: string, checkout: string): string {
 /**
  * Note, under `dir`, that the repository of `checkout` holds a ref
  * under `refs/pi-aside/`, so a later sweep reads it there. Written
- * whole; a note already there is left as it is.
+ * whole; a note already there that names it is left as it is, and
+ * one that names nothing, as a write cut short leaves, is written
+ * again.
  */
 export function noteAsideCheckout(dir: string, checkout: string): void {
 	mkdirSync(dir, { recursive: true });
 	const file = noteFile(dir, checkout);
-	if (lstatSync(file, { throwIfNoEntry: false }) !== undefined) return;
+	if (noteIn(file)?.checkout === checkout) return;
 	writeWhole(file, `${JSON.stringify({ checkout })}\n`);
 }
 
@@ -123,8 +166,15 @@ export async function notesFromLog(
 	}
 	const found = new Set<string>();
 	if (lstatSync(log, { throwIfNoEntry: false })?.isFile()) {
+		const input = createReadStream(log, "utf8");
+		// Kept, since a reading that failed may end the lines below as
+		// one that reached the log's end would.
+		let failed: Error | undefined;
+		input.once("error", (error) => {
+			failed = error;
+		});
 		const lines = createInterface({
-			input: createReadStream(log, "utf8"),
+			input,
 			crlfDelay: Number.POSITIVE_INFINITY,
 		});
 		for await (const line of lines) {
@@ -135,6 +185,7 @@ export async function notesFromLog(
 				// A line cut short by a run that died names nothing whole.
 			}
 		}
+		if (failed !== undefined) throw failed;
 	}
 	for (const checkout of found) noteAsideCheckout(dir, checkout);
 	mkdirSync(dir, { recursive: true });
@@ -143,7 +194,7 @@ export async function notesFromLog(
 }
 
 /** The checkouts noted under `dir`, each with its note's file. */
-function noted(dir: string): { file: string; checkout: string }[] {
+function noted(dir: string): (Note & { file: string })[] {
 	let names: string[];
 	try {
 		names = readdirSync(dir).filter((name) => name.endsWith(".json"));
@@ -151,21 +202,11 @@ function noted(dir: string): { file: string; checkout: string }[] {
 		// No folder yet: no work was ever put aside.
 		return [];
 	}
-	const notes: { file: string; checkout: string }[] = [];
-	for (const name of names.sort()) {
+	return names.sort().flatMap((name) => {
 		const file = join(dir, name);
-		try {
-			const said: unknown = JSON.parse(readFileSync(file, "utf8"));
-			const checkout =
-				typeof said === "object" && said !== null
-					? Reflect.get(said, "checkout")
-					: undefined;
-			if (typeof checkout === "string") notes.push({ file, checkout });
-		} catch {
-			// Half written, or a hand's: it names no checkout to read.
-		}
-	}
-	return notes;
+		const note = noteIn(file);
+		return note === undefined ? [] : [{ ...note, file }];
+	});
 }
 
 /** When the ref `ref` was made, by its own name; no number where it carries none. */
@@ -206,22 +247,84 @@ function said(result: {
 	return words === "" ? `git ended ${result.code}` : words;
 }
 
+/** Whether `path` is a folder, not a link to one. */
+function isOwnFolder(path: string): boolean {
+	return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+/**
+ * The refs git's answer `listed` names, each with its commit and its
+ * record, or nothing where the answer can't be parted whole: a part
+ * that is no ref with its two fields, or a ref named twice, as a
+ * record holding the parting bytes would leave.
+ */
+function parted(
+	listed: string,
+): { ref: string; commit: string; record: string }[] | undefined {
+	const parts = listed.split(END);
+	// What follows the last ref's end is a line's end and nothing more.
+	if (parts.pop()?.trim() !== "") return undefined;
+	const refs = new Map<
+		string,
+		{ ref: string; commit: string; record: string }
+	>();
+	for (const part of parts) {
+		const fields = part.replace(/^\n/, "").split(FIELD);
+		const [ref = "", commit = "", record = ""] = fields;
+		if (
+			fields.length !== 3 ||
+			!ref.startsWith(ASIDE) ||
+			!/^[0-9a-f]{40,64}$/.test(commit) ||
+			refs.has(ref)
+		) {
+			return undefined;
+		}
+		refs.set(ref, { ref, commit, record });
+	}
+	return [...refs.values()];
+}
+
 /**
  * Every ref under `refs/pi-aside/` in the repositories noted under
  * `dir`, as kept work, read by `exec`'s git, one call a repository.
- * A note whose checkout is gone, or whose repository holds no such
- * ref, is removed; one git couldn't list is said in `unread` and
- * stays.
+ * A note whose repository holds no such ref is removed, and so is one
+ * whose checkout is gone from a folder that still stands; one git
+ * couldn't list, or whose answer can't be parted, is said in `unread`
+ * and stays. A ref in a repository no run has read whole before is
+ * marked to be listed first.
  */
 export async function asideRefsKept(
 	dir: string,
 	exec: Exec,
 ): Promise<AsideRefs> {
-	const refs: AsideRefs = { things: [], unread: [] };
-	for (const { file, checkout } of noted(dir)) {
-		if (!lstatSync(checkout, { throwIfNoEntry: false })?.isDirectory()) {
-			// Its repository went, and every ref in it with it.
-			rmSync(file, { force: true });
+	const firstRead: Note[] = [];
+	const refs: AsideRefs = {
+		things: [],
+		unread: [],
+		dropped: [],
+		named: () => {
+			for (const { checkout } of firstRead) {
+				try {
+					writeWhole(
+						noteFile(dir, checkout),
+						`${JSON.stringify({ checkout, listed: true })}\n`,
+					);
+				} catch {
+					// Unwritten, so its refs are listed again and none goes.
+				}
+			}
+		},
+	};
+	const drop = (file: string, checkout: string) => {
+		rmSync(file, { force: true });
+		refs.dropped.push(checkout);
+	};
+	for (const { file, checkout, listed: named } of noted(dir)) {
+		if (!isOwnFolder(checkout)) {
+			// Its repository went, and every ref in it with it, where the
+			// folder it lay in stands without it. Where that is gone too
+			// the whole disk may be away, and the note waits for it.
+			if (isOwnFolder(dirname(checkout))) drop(file, checkout);
 			continue;
 		}
 		const listed = await exec("git", [
@@ -235,28 +338,36 @@ export async function asideRefsKept(
 			refs.unread.push({ checkout, why: said(listed) });
 			continue;
 		}
-		const each = listed.stdout
-			.split(END)
-			.map((one) => one.replace(/^\n/, "").split(FIELD))
-			.filter((fields) => fields[0]?.startsWith(ASIDE));
-		if (each.length === 0) {
-			rmSync(file, { force: true });
+		const each = parted(listed.stdout);
+		if (each === undefined) {
+			refs.unread.push({
+				checkout,
+				why: "git's list of them can't be parted whole into refs",
+			});
 			continue;
 		}
-		for (const [ref = "", commit = "", record = ""] of each) {
+		if (each.length === 0) {
+			drop(file, checkout);
+			continue;
+		}
+		if (named !== true) firstRead.push({ checkout });
+		for (const { ref, commit, record } of each) {
 			refs.things.push({
 				kind: "ref",
 				name: `${ref} in ${checkout}`,
 				madeAt: madeAt(ref),
 				commit,
 				...claimedBy(record),
+				...(named === true ? {} : { listsFirst: true as const }),
 				take: async () => {
 					// Only while it names what was read: one moved since is
-					// another's work by now.
+					// another's work by now. Never through a symbolic ref,
+					// which would take the branch it names in its place.
 					const gone = await exec("git", [
 						"-C",
 						checkout,
 						"update-ref",
+						"--no-deref",
 						"-d",
 						ref,
 						commit,

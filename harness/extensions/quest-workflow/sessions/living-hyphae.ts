@@ -41,7 +41,12 @@ import {
 	type RecordsRead,
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
-import { anyLeftOut, liveQuests, storesOf } from "../claims.ts";
+import {
+	anyLeftOut,
+	liveQuests,
+	storesOf,
+	whyQuestsUnread,
+} from "../claims.ts";
 
 /** What the reading reads beside the hyphae, given in tests. */
 export interface LivingSight {
@@ -153,6 +158,12 @@ export async function livingHyphae(
 	questsRoot: string,
 	sight: LivingSight = {},
 ): Promise<LivingRead> {
+	// Here a hypha that goes unread is one whose kept work goes, so a
+	// root that isn't there, or a store that won't list, is no whole
+	// reading of nobody: the sweep asked this before it began, and its
+	// disk may have gone since.
+	const unseen = whyQuestsUnread(questsRoot);
+	if (unseen !== undefined) return { unread: unseen };
 	const stores = storesOf(questsRoot);
 	const read = await hyphaeLastLiving(
 		stores,

@@ -15,8 +15,19 @@
  *
  * A machine's first run of it takes nothing. It names each thing
  * that would go, the first few in the journal and each in the log,
- * and leaves a mark beside the notes; the run after takes them. A
- * mark that can't be written has the next run list again.
+ * and leaves a mark beside the notes saying when; the run after
+ * takes them. Each run whose reading of living hyphae was whole
+ * writes the mark anew, and a run that finds it older than the week
+ * a session counts as living lists again and takes none: a machine
+ * off that long reads every hypha as left until its sessions are
+ * back, and the run after has them. A mark that can't be written
+ * has the next run list again. A repository's refs have a first run
+ * of their own (`aside-refs.ts`), so one git couldn't list when the
+ * machine's mark was made is still named before any ref in it goes.
+ *
+ * Each taking is logged as it begins, so a run that dies in one
+ * leaves a word of it, and the run begins none once it has spent
+ * its minutes.
  *
  * Only the sweeper outside every host runs it, since only that one
  * paces what it removes, and only in a run that had its turn. A
@@ -24,9 +35,10 @@
  * went that shouldn't, and a run after this one asks again.
  */
 
-import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Exec } from "../../lib/core/exec/index.ts";
+import type { SweptAside } from "../../lib/core/work/events.ts";
 import {
 	ASIDE_CHECKOUTS,
 	asideRefsKept,
@@ -42,10 +54,15 @@ import {
 import { movedOutKept } from "../../lib/core/work/kept-work/moved-out.ts";
 import { KEPT_OUT } from "../../lib/core/work/set-aside/folders.ts";
 import { oneLine, strandedDir } from "../../lib/core/work/stranded.ts";
+import {
+	SESSIONLESS_HYPHA_MS,
+	SWEEP_NUMBERS,
+} from "../../lib/core/work/sweep-numbers.ts";
 import { earlierTreesKept } from "../../lib/internal/carry/earlier-kept.ts";
 import { roomShared, stateDir } from "../../lib/internal/paths.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir } from "../../lib/internal/work-records.ts";
+import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { count } from "../../lib/ui/count.ts";
 import { logSweep } from "./sweep.ts";
 import { useSigns } from "./use-signs.ts";
@@ -69,6 +86,8 @@ export interface KeptWorkRun {
 	 * where it is a room, and nothing where it is none.
 	 */
 	returned?: string;
+	/** The room's folder of trees, which a tree put aside names its place under. */
+	roomTrees?: string;
 	/** Writes one line to the sweep's log. */
 	log?: (line: Record<string, unknown>) => void;
 	/** Now, in milliseconds since the epoch. */
@@ -78,8 +97,36 @@ export interface KeptWorkRun {
 /** A mebibyte, in bytes. */
 const MIB = 1024 * 1024;
 
-/** The file, beside the notes, whose standing says this machine's first run was made. */
+/**
+ * The file, beside the notes, that says when a run last judged the
+ * kept work with its reading whole; none before a machine's first.
+ */
 const LISTED = ".listed";
+
+/** How far ahead of the clock a mark may say and still stand. */
+const AHEAD_MS = 60_000;
+
+/** Why a run only lists: the machine's first, or its first in over a week. */
+type Lists = "first" | "gap";
+
+/**
+ * Why the run at `now` only lists, by the mark at `mark`, or nothing
+ * where it may take: no mark that says a moment is a first run, and
+ * one from over a week ago, or from ahead of the clock, is a gap.
+ */
+function listsBy(mark: string, now: number): Lists | undefined {
+	let at: number;
+	try {
+		if (!lstatSync(mark).isFile()) return "first";
+		at = Number(readFileSync(mark, "utf8").trim());
+	} catch {
+		// No mark, or one that can't be read: no run is known.
+		return "first";
+	}
+	if (!Number.isFinite(at) || at <= 0) return "first";
+	const since = now - at;
+	return since > SESSIONLESS_HYPHA_MS || since < -AHEAD_MS ? "gap" : undefined;
+}
 
 /** The most things a first run's journal line names; the log names each. */
 const LISTED_SAID = 5;
@@ -92,10 +139,12 @@ const LISTED_SAID = 5;
  * checkout too.
  */
 export function noteAsides(
-	asides: readonly { checkout?: unknown }[],
+	asides: readonly Pick<SweptAside, "checkout">[],
 	state: string = stateDir("work"),
 ): void {
 	for (const { checkout } of asides) {
+		// Typed a string, and still looked at: what a provider's
+		// module hands a sweep is checked nowhere else.
 		if (typeof checkout !== "string") continue;
 		try {
 			noteAsideCheckout(join(state, ASIDE_CHECKOUTS), checkout);
@@ -122,8 +171,19 @@ function listedOne(one: TookKept): string {
 	return `the ${one.kind} ${one.name}${at}, kept ${one.days} days`;
 }
 
+/** Why the things a run listed were not taken, as its line opens them. */
+function listedBecause(lists: Lists | undefined): string {
+	if (lists === "first") {
+		return "this machine's first run of the rule takes none and names what would go";
+	}
+	if (lists === "gap") {
+		return `no run judged kept work here for over ${SWEEP_NUMBERS.sessionlessHyphaDays} days, so this one takes none and names what would go`;
+	}
+	return "what lies in a repository no run had read is named this run and not taken";
+}
+
 /** What stands and what stays, as the journal says it in one line. */
-function standsLine(said: KeptWorkSaid): string {
+function standsLine(said: KeptWorkSaid, lists: Lists | undefined): string {
 	const parts = [
 		`${count(said.stands, "piece")} of work kept for ended sessions ${said.stands === 1 ? "stands" : "stand"}, each kept ${said.days} days from its making`,
 		`${said.due} past that`,
@@ -138,7 +198,7 @@ function standsLine(said: KeptWorkSaid): string {
 	if (said.listed !== undefined && said.listed.length > 0) {
 		const unnamed = said.listed.length - LISTED_SAID + (said.listedMore ?? 0);
 		parts.push(
-			`this machine's first run of the rule takes none and names what would go, each in sweep.log: ${said.listed.slice(0, LISTED_SAID).map(listedOne).join("; ")}${unnamed > 0 ? `; and ${unnamed} more` : ""}`,
+			`${listedBecause(lists)}, each in sweep.log: ${said.listed.slice(0, LISTED_SAID).map(listedOne).join("; ")}${unnamed > 0 ? `; and ${unnamed} more` : ""}`,
 			"a run after this one takes them",
 		);
 	}
@@ -162,6 +222,13 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 	const log = run.log ?? logSweep;
 	const notes = join(state, ASIDE_CHECKOUTS);
 	const lines: string[] = [];
+	const now = run.now ?? Date.now();
+	const began = performance.now();
+	const minutes = SWEEP_NUMBERS.keptWorkMinutes;
+	const late = () =>
+		performance.now() - began > minutes * 60_000
+			? `the ${minutes} minutes a run gives kept work`
+			: undefined;
 	try {
 		const fromLog = await notesFromLog(notes, join(state, "sweep.log"));
 		const refs = await asideRefsKept(
@@ -174,45 +241,66 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 			keptOut: join(dirname(trees), KEPT_OUT),
 			busyAmong,
 		});
-		const returned = run.returned ?? roomShared()?.aside;
+		const room = roomShared();
+		const returned = run.returned ?? room?.aside;
+		const roomTrees = run.roomTrees ?? room?.trees;
 		const earlier =
 			returned === undefined
 				? []
-				: earlierTreesKept({ aside: returned, busyAmong });
+				: earlierTreesKept({
+						aside: returned,
+						busyAmong,
+						...(roomTrees === undefined ? {} : { trees: roomTrees }),
+					});
 		const mark = join(notes, LISTED);
-		const first = lstatSync(mark, { throwIfNoEntry: false })?.isFile() !== true;
+		const lists = listsBy(mark, now);
 		const said = await keptWorkGoes({
 			things: [...refs.things, ...folders, ...earlier],
 			living: run.living,
-			...(first ? { lists: true } : {}),
-			...(run.now === undefined ? {} : { now: run.now }),
+			now,
+			...(lists === undefined ? {} : { lists: true }),
 			...(run.between ? { between: run.between } : {}),
-			...(run.standsDownFor ? { standsDownFor: run.standsDownFor } : {}),
+			standsDownFor: () => run.standsDownFor?.() ?? late(),
+			// Before anything of it goes, so a run that dies in the
+			// taking leaves a word of what it was taking.
+			taking: (thing) => log({ keptWorkTaking: thing }),
 		});
 		for (const took of said.took) lines.push(tookLine(took, said.days));
-		if (said.stands > 0) lines.push(standsLine(said));
+		if (said.stands > 0) lines.push(standsLine(said, lists));
 		for (const { checkout, why } of refs.unread) {
 			lines.push(
 				`couldn't list the refs that hold ended trees' work in ${oneLine(checkout)} (${oneLine(why)}), so none of them is judged; a run after this one asks again`,
 			);
 		}
-		if (said.stands > 0 || refs.unread.length > 0 || fromLog !== undefined) {
+		if (
+			said.stands > 0 ||
+			refs.unread.length > 0 ||
+			refs.dropped.length > 0 ||
+			fromLog !== undefined
+		) {
 			log({
 				keptWork: said,
 				...(refs.unread.length > 0 ? { keptWorkUnread: refs.unread } : {}),
+				...(refs.dropped.length > 0
+					? { keptWorkNotesDropped: refs.dropped }
+					: {}),
 				...(fromLog === undefined ? {} : { keptWorkNotedFromLog: fromLog }),
 			});
 		}
-		if (first) {
+		// Only a run whose reading of living hyphae was whole named what
+		// would go: one that wasn't kept every thing that names a hypha
+		// unjudged, so it is no run a taking may follow.
+		if (said.unread === undefined) {
+			refs.named();
 			try {
 				mkdirSync(notes, { recursive: true });
-				writeFileSync(mark, "", { flag: "wx" });
+				writeWhole(mark, `${now}\n`);
 			} catch (error) {
 				const why = oneLine(
 					error instanceof Error ? error.message : String(error),
 				);
 				lines.push(
-					`couldn't mark this machine's first run of the rule as made (${why}), so the run after this one lists again and takes none`,
+					`couldn't mark this run of the rule as made (${why}), so a run after this one may list again and take none`,
 				);
 			}
 		}

@@ -17,9 +17,10 @@
  * where that is later, so one somebody went back to and committed in
  * starts its thirty days again. It stays a run more while a process
  * works in it or holds a file of it open, a session's folder lies in
- * it, or the machine can't say; and past its days while a living
- * hypha lists a tree of its place's name, as the rule reads any
- * thing that names a tree.
+ * it, the machine can't say, or its git moved since it was listed;
+ * and past its days while a living hypha lists the tree at the place
+ * it was put aside from, which is the carried session's own tree by
+ * then.
  *
  * It is removed through the folder for trees put aside held open, by
  * its one name in it, so a link put above that folder since leads
@@ -29,7 +30,7 @@
  */
 
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { treeMovedAt } from "../../core/work/in-use.ts";
 import type { KeptWork } from "../../core/work/kept-work/goes.ts";
 import { removeNamedIn } from "../files/remove-tree.ts";
@@ -42,6 +43,11 @@ const EARLIER = /^(.+)\.earlier-(\d{1,16})$/;
 export interface EarlierKeptAsk {
 	/** The room's folder for trees put aside. */
 	readonly aside: string;
+	/**
+	 * The room's folder of trees, which a tree's place is said under;
+	 * where none is given no hypha's tree is read as one's place.
+	 */
+	readonly trees?: string;
 	/** The paths among those given that something works in; nothing where the machine can't say. */
 	readonly busyAmong?: (
 		paths: readonly string[],
@@ -55,12 +61,19 @@ function isOwnFolder(path: string): boolean {
 	return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
 }
 
-/** Why the tree at `path` stays this run, or nothing. */
+/**
+ * Why the tree at `path`, listed as made at `listed`, stays this run,
+ * or nothing.
+ */
 async function staysFor(
 	ask: EarlierKeptAsk,
 	path: string,
+	listed: number,
 ): Promise<string | undefined> {
-	if (ask.busyAmong === undefined) return undefined;
+	if (treeMovedAt(path) > listed) return "its git moved since it was listed";
+	if (ask.busyAmong === undefined) {
+		return "nothing was given to say whether a process works in it";
+	}
 	const real = realpathSync(path);
 	const busy = await ask.busyAmong([real]);
 	if (busy === undefined) {
@@ -71,7 +84,10 @@ async function staysFor(
 
 /** Remove the tree named `name` in the folder for trees put aside. */
 function take(ask: EarlierKeptAsk, name: string): void {
-	const folder = heldFolder(ask.aside, ask.open ?? OPEN_FILES);
+	const folder = heldFolder(
+		ask.aside,
+		ask.open === undefined ? OPEN_FILES : ask.open,
+	);
 	if (folder === undefined) {
 		throw new Error(
 			`the folder for trees put aside, ${ask.aside}, ${NOT_HELD}`,
@@ -107,15 +123,23 @@ export function earlierTreesKept(ask: EarlierKeptAsk): KeptWork[] {
 		if (named === null) return [];
 		const [, place = "", moment = ""] = named;
 		const path = join(ask.aside, name);
+		const madeAt = Math.max(Number(moment), treeMovedAt(path));
+		const trees = ask.trees;
 		return [
 			{
 				kind: "tree",
 				name: path,
-				madeAt: Math.max(Number(moment), treeMovedAt(path)),
-				// Its place among the room's trees, whose last part is the
-				// name a hypha lists the tree by.
-				tree: place.split("+").at(-1) ?? place,
-				staysFor: () => staysFor(ask, path),
+				madeAt,
+				// Its place is said as putting aside wrote it, so a path is
+				// compared written the same way and none is parted at a
+				// plus its own name holds.
+				...(trees === undefined
+					? {}
+					: {
+							keptFrom: (tree: string) =>
+								relative(trees, tree).split(sep).join("+") === place,
+						}),
+				staysFor: () => staysFor(ask, path, madeAt),
 				take: () => take(ask, name),
 			},
 		];

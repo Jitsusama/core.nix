@@ -24,11 +24,16 @@
  * - a thing that names nobody is judged by its days alone, as the
  *   ruling says: no record says whose it was, so no reading could
  *   keep it;
- * - a thing its lister says something works in stays this run.
+ * - a thing whose record says it was claimed and lists no hypha, or
+ *   fewer than claimed it, stays until a hand takes it;
+ * - a thing its lister says something works in stays this run, asked
+ *   before the run's pause and again after it, so last before it goes.
  *
  * A run told it only lists takes nothing: it names each thing that
  * would go, so a machine's first run of the rule says what it is
- * about to lose a run before any of it goes.
+ * about to lose a run before any of it goes. Each taking is told to
+ * `taking` before it is made, so a run that dies in one leaves a
+ * word of it.
  *
  * One run takes {@link SWEEP_NUMBERS.keptWorkTakes} at most, the
  * oldest first, and says each by name, with its size and commit where
@@ -56,8 +61,18 @@ export interface KeptWork {
 	readonly hyphae?: readonly string[];
 	/** Set where its record names more hyphae than it lists, so it stays. */
 	readonly hyphaeMore?: true;
+	/**
+	 * Set where no run has named it yet, as a ref in a repository first
+	 * read this run: past its days it is listed, and not taken.
+	 */
+	readonly listsFirst?: true;
 	/** The name of the tree it came from, which a hypha may still list a tree by. */
 	readonly tree?: string;
+	/**
+	 * Whether `path`, a tree a living hypha lists, is the place this
+	 * was kept from, where its lister can say that closer than a name.
+	 */
+	keptFrom?(path: string): boolean;
 	/** The commit it names, whole. */
 	readonly commit?: string;
 	readonly files?: number;
@@ -96,6 +111,8 @@ export interface KeptWorkAsk {
 	standsDownFor?(): string | undefined;
 	/** The pause a paced run makes before each take. */
 	between?(): Promise<void>;
+	/** Told of each thing as its taking begins, before anything of it goes. */
+	taking?(thing: TookKept): void;
 }
 
 /** One thing a run took, as its line says it. */
@@ -143,13 +160,16 @@ const LISTED_SAID = 200;
 /**
  * Why the thing stays for a hypha that lives, by what `read` says, or
  * nothing where no living hypha is its own. One that names nobody, by
- * hypha or by tree, is never kept here.
+ * hypha or by tree, is never kept here; one claimed by more than it
+ * lists always is, asked first, since it may list none at all.
  */
 function livesFor(thing: KeptWork, read: LivingRead): string | undefined {
-	const named = thing.hyphae !== undefined && thing.hyphae.length > 0;
-	if (!named && thing.tree === undefined) return undefined;
 	if (thing.hyphaeMore) {
 		return "its record names more hyphae than it lists, so none can be read as ended";
+	}
+	const named = thing.hyphae !== undefined && thing.hyphae.length > 0;
+	if (!named && thing.tree === undefined && thing.keptFrom === undefined) {
+		return undefined;
 	}
 	if ("unread" in read) {
 		return `which hyphae have a living session couldn't be read whole (${read.unread})`;
@@ -163,6 +183,9 @@ function livesFor(thing: KeptWork, read: LivingRead): string | undefined {
 			hypha.trees.some((tree) => basename(tree) === thing.tree)
 		) {
 			return `${hypha.id}, which has a living session, lists a tree of its name`;
+		}
+		if (hypha.trees.some((tree) => thing.keptFrom?.(tree) === true)) {
+			return `${hypha.id}, which has a living session, lists the tree at its place`;
 		}
 	}
 	return undefined;
@@ -223,7 +246,8 @@ export async function keptWorkGoes(ask: KeptWorkAsk): Promise<KeptWorkSaid> {
 			keep(thing, lives);
 			continue;
 		}
-		if (said.listed !== undefined) {
+		if (ask.lists || thing.listsFirst) {
+			said.listed ??= [];
 			wouldGo += 1;
 			if (said.listed.length < LISTED_SAID) said.listed.push(sayOf(thing));
 			continue;
@@ -238,17 +262,33 @@ export async function keptWorkGoes(ask: KeptWorkAsk): Promise<KeptWorkSaid> {
 			left += 1;
 			continue;
 		}
+		let begun = false;
 		try {
-			const busy = await thing.staysFor?.();
+			// Asked before the pause, so a thing that stays costs the run
+			// none, and again after it, so what the thing says of itself
+			// is said the moment before it goes and not half a minute sooner.
+			let busy = await thing.staysFor?.();
+			if (busy === undefined && ask.between !== undefined) {
+				await ask.between();
+				busy = await thing.staysFor?.();
+			}
 			if (busy !== undefined) {
 				keep(thing, busy);
 				continue;
 			}
-			await ask.between?.();
+			ask.taking?.(sayOf(thing));
+			begun = true;
 			await thing.take();
 		} catch (error) {
 			const why = error instanceof Error ? error.message : String(error);
-			keep(thing, `it wouldn't go (${why})`);
+			// A ref goes whole or not at all; a folder's removal that
+			// failed may have taken part of it first.
+			keep(
+				thing,
+				begun && thing.kind !== "ref"
+					? `it wouldn't go whole, and part of it may be gone (${why})`
+					: `it wouldn't go (${why})`,
+			);
 			continue;
 		}
 		said.took.push(sayOf(thing));
