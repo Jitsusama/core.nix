@@ -3545,7 +3545,15 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
         }
         ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand | ErrorKind::MissingSubcommand => {
             let (_, mut group, alone) = reached(&words());
-            helped::group(&mut group, alone, &Environment::here())
+            let environment = Environment::here();
+            if alone {
+                return helped::group(&mut group, &environment);
+            }
+            // Its line went on and named none of its commands. Said where
+            // nobody reads any more, it was still asked wrongly.
+            let said = helped::drawn(&mut group, environment.stderr, &environment);
+            let _ = io::stderr().lock().write_all(said.as_bytes());
+            ExitCode::from(Exit::Usage.code())
         }
         _ => {
             let words = words();

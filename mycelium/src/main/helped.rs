@@ -21,7 +21,7 @@ use std::process::ExitCode;
 use clap::builder::{Resettable, Styles};
 use clap::{CommandFactory as _, FromArgMatches as _, Parser as _};
 use terminal_kit::layout::wrapped;
-use terminal_kit::{Colour, Environment, Exit, Ink, Pen};
+use terminal_kit::{Colour, Environment, Ink, Pen};
 
 use super::{Action, HELP_WIDTH, tabled};
 
@@ -320,33 +320,33 @@ fn laid(said: &[(&str, String)], cells: usize) -> String {
 /// with none of them.
 pub(super) fn bare() -> ExitCode {
     let root = super::Command::command().help_template(headed());
-    group(&mut every_help_laid(root), true, &Environment::here())
+    group(&mut every_help_laid(root), &Environment::here())
 }
 
-/// Ends with the help of `group`, a command typed with none of its own.
-/// Typed `alone`, nothing after it, it is what was asked: on stdout,
-/// inked where the kit would ink stdout, ending done, since only a leaf
-/// acts and a help starts nothing. Where its line went on and still
-/// named none, the line asked wrongly: on stderr, ending 64.
-pub(super) fn group(group: &mut clap::Command, alone: bool, environment: &Environment) -> ExitCode {
+/// Ends with the help of `group`, a command typed alone, with none of
+/// its own and nothing after it. It is what was asked: on stdout, inked
+/// where the kit would ink stdout, ending done, since only a leaf acts
+/// and a help starts nothing.
+pub(super) fn group(group: &mut clap::Command, environment: &Environment) -> ExitCode {
+    let said = drawn(group, environment.stdout, environment);
+    // Said where nobody reads any more, it was still answered.
+    let _ = io::stdout().lock().write_all(said.as_bytes());
+    ExitCode::SUCCESS
+}
+
+/// The help of `group`, a command typed with none of its own, as it is
+/// said where `terminal` says whether one reads it: inked where the kit
+/// would ink there. A group whose line went on and still named none
+/// asked wrongly, and the command says this where its mistakes go.
+pub(super) fn drawn(
+    group: &mut clap::Command,
+    terminal: bool,
+    environment: &Environment,
+) -> String {
     let help = group.render_help();
-    let terminal = if alone {
-        environment.stdout
-    } else {
-        environment.stderr
-    };
-    let inks = Pen::new(Ink::decide(terminal, Colour::Auto, environment), None).inks();
-    let said = if inks {
+    if Pen::new(Ink::decide(terminal, Colour::Auto, environment), None).inks() {
         help.ansi().to_string()
     } else {
         help.to_string()
-    };
-    // Said where nobody reads any more, it was still answered.
-    if alone {
-        let _ = io::stdout().lock().write_all(said.as_bytes());
-        ExitCode::SUCCESS
-    } else {
-        let _ = io::stderr().lock().write_all(said.as_bytes());
-        ExitCode::from(Exit::Usage.code())
     }
 }
