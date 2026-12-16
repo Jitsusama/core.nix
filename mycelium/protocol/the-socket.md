@@ -899,10 +899,12 @@ there until the session's own program writes the file over. A reader
 that takes a session as a hold's by its `held` is sure of it on a
 worker machine and only narrowed on one account, and the harness
 knows the session a start of its own began by the id it named in
-that start's command alone, holding its presence to no `held`. The
-cure is the one owed below for `heldAs` and the four beside it, a
-presence said on a socket there too and kept by the process that
-said it; it is unbuilt. A
+that start's command alone, holding its presence to no `held`. No
+cure is owed for it: a presence said on a socket there too would
+prove no more, since the node would keep it as a file in the folder
+every process of its own account may write, and can't tell its own
+write there from another's. So on one account `held` narrows which
+hold a session runs in and is never proof of it. A
 held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
@@ -1135,8 +1137,12 @@ another machine was on no link, and is read as that machine's all
 the same, `returningAs` and all: whoever can write that folder,
 which is every session where node and sessions are one account, can
 make such a row say a return no link said. The same stands of
-`heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and one cure
-is owed for the five. An end that hears a `returning` beside a
+`heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and no cure
+is owed for the five, as none is for `held` above: where only the
+node may write that folder, as on a worker machine, each is a link's
+word, and where node and sessions are one account each narrows what
+is so and is never proof of it. An end that hears a `returning`
+beside a
 presence writes it so, and an end says it beside the presence of
 each session a hold on its machine keeps (A Link, frame 4). A
 session a boot ended that is not back has no presence for an end to
