@@ -10,7 +10,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type Static, Type } from "@sinclair/typebox";
 import { loadOnce } from "../../../lib/internal/process/single-flight.ts";
 import { takesUpCarried } from "../../../lib/jobs/take-up.ts";
-import { CHECKS_WORK, takeUpChecks } from "../checks-job.ts";
+import {
+	CHECKS_UNIT_WORK,
+	CHECKS_WORK,
+	takeUpChecks,
+	takeUpChecksUnit,
+} from "../checks-job.ts";
 import type { Answer } from "./shared.ts";
 import { renderAnswer, renderInvocation } from "./view.ts";
 
@@ -90,6 +95,17 @@ export function registerSeeTool(pi: ExtensionAPI): void {
 			reading: async (target) => {
 				const { checksReading } = await seeModule();
 				return checksReading(pi, target);
+			},
+		}),
+	);
+	// And one a move from another machine carried in, found again here
+	// from the change's name.
+	takesUpCarried(pi.events, CHECKS_UNIT_WORK, (work) =>
+		takeUpChecksUnit(work, {
+			bus: pi.events,
+			found: async (unit) => {
+				const { checksFound } = await seeModule();
+				return checksFound(pi, unit);
 			},
 		}),
 	);

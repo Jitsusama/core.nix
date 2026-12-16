@@ -49,16 +49,21 @@ next look, at whatever the green then is, and two reds running are kept,
 with the failed tests' names, and told. What passed is asked for at a
 later look whatever the green then is, with nothing built again. One the
 green is behind is the ref taken back from under it: that pass is given
-up, kept in the record once, and never asked for, the green being
-weighed as any other inside the pace that pass began. An ask
+up, kept in the record and told once, and never asked for, the green
+being weighed as any other inside the pace that pass began; a ref two
+builders set out of order reads the same, and costs the Mac a build six
+hours on. An ask
 update-to-main refuses, or doesn't answer before a switch begins, is put
 off and asked again at each look. A refusal may be for good, as of a
 commit behind what the Mac now runs, and what passed is asked for ahead
 of every newer green, so one put off at each ask for six hours is given
-up, kept and told with update-to-main's last words, and the green after
+up, kept and told with the why update-to-main gave, and the green after
 it is built. The six hours are of refusals: looks that asked nothing, as
-with someone at the Mac all day, refused nothing, so a put-off whose last
-refusal is over an hour old begins anew. An ask that fails is
+with someone at the Mac all day, refused nothing, so the time from one
+refusal to the next counts for an hour at the most. Six refusals at the
+least follow the first, then, and no gap throws the count away: a Mac
+asked only in bits, between a person's hours at it, gives the commit up
+too, in days where one left alone gives it up in six hours. An ask that fails is
 a switch that went back, and so is one whose daemon stops answering
 after it said a switch began, which is the daemon reloaded under it: it
 is asked once more, then kept and told. It builds nothing within six hours
@@ -116,7 +121,8 @@ green passed that didn't or lay a file there that git would run:
   (the commit, when, how it ended, the minutes, the disk and memory it
   began with and the failed tests' names), each `asked`, each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
-  twice or given up, with whether a switch began (`switch_began`);
+  twice or given up, with whether its last ask said a switch began
+  (`switch_began`);
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log` and
   `logs/<commit>.tell.log`, the build's words, update-to-main's and the
   telling's answer, for thirty days;

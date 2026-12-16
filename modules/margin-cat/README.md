@@ -193,8 +193,8 @@ each fore leg going with the hind leg across from it, its trunk dipping as a
 pair lands, its head nodding, its ear flopping and its tail wagging, so no part
 of it is carried stiff, which the theme's check holds each drawing to
 (`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
-with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn is drawn at her size too, a third bigger than it was.
+with its fore legs out and its rump high, and sits turned three quarters
+her way as she answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
 By her each pose of it was once one drawing held and then swapped for
@@ -202,6 +202,16 @@ the next (Joel, 2026-12-15 19:39Z: "i want more attention on the dog"):
 it stood, held one bow most of a second, was sat a frame later and sat
 frozen a second more, then faced the other way mid-trot. The guide says
 how it's brought from each into the next now.
+
+Up from its bow, and up from its sit, it stood side on for a drawing
+before it turned, so in a quarter of a second it swung side on, three
+quarters round and side on again (Joel, 16 December: "the puppy needs
+more attention on the quality of its animations and natural flow of what
+it does"). It rises from each straight into its stand three quarters
+round (`puppyTurning`) now: from its bow to sit by her, and from its sit
+to turn the other way and go, 70 ms sooner off. Known wrong: between that
+drawing facing her and facing away there's none of it square on, so its
+turn about is still one mirrored step.
 
 Until 2026-12-16 it came out from behind the end of her room and went
 back behind it, which on a top that ends out in the screen was a puppy
@@ -284,6 +294,31 @@ it falls through a window lower down that it meets on its way, and one
 floating over the side it falls down; the puppy on his mail round still
 goes behind his room's edge, where at play he bounds or drops in (The
 Puppy's Visit at Play).
+
+## Her Butterfly
+
+At rest it perches side on, its wings shut upright over its back. Its
+body and its two feelers were drawn in the outline's dark, which the
+gap's ground swallows, so what showed was a pale shape with no head; and
+flying, its wings-up drawing was one pale slab a side with a line down
+the middle, as a beetle's wing cases are from above (Joel, 16 December:
+"the butterfly looks better, but still not good enough. it often still
+reminds me of a beetle").
+
+Perched, it has a teal body under its wings now, two feet, and two short
+feelers with a lighter tip each reaching out before its head; its fore
+wing is rounder and a row taller, over a hind wing shown whole. Wings up,
+it is drawn as its other two beats are, an upper and a lower wing a side
+with a waist between, only narrower, so no drawing of its beat is a slab.
+
+Shown the drawings with nothing said of what they are, one reader took
+the perched one for a butterfly or a moth first (60 in a hundred, a snail
+or a sprout after), a second took the three of its beat for one (80 in a
+hundred, the narrow one alone "a small X, a bow tie"), and a third, at
+his laptop's size, was sure or fairly sure of each but the narrow one.
+None said a beetle. Known wrong: perched, its body and feet can read as a
+stem it sits on; and whether it is a butterfly to him is his to say, so
+that stays owed.
 
 ## The Drawings Between Her Poses
 
