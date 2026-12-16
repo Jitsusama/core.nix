@@ -1503,6 +1503,7 @@ fn failure(why: &str) -> String {
 #[cfg(test)]
 mod tests {
     mod read_anew;
+    mod read_once;
 
     use super::*;
     use crate::declared::Kind;
