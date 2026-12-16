@@ -143,7 +143,8 @@ const PI_WINDOW = "\u03c0 - ";
  * quest is its whole id, under the prefix it was made with or the one a
  * hypha's id takes next, or its six letters and digits alone (85PKB2).
  */
-const START_WORLD = /^\u03c0 - (?:(?:QEST|HYPH)-\d{8}-[0-9A-Z]+|[0-9A-Z]{6}) [0-9A-Z]+ (?<title>.+)$/u;
+const START_WORLD =
+  /^\u03c0 - (?:(?:QEST|HYPH)-\d{8}-[0-9A-Z]+|[0-9A-Z]{6}) [0-9A-Z]+ (?<title>.+)$/u;
 
 /** What splits a repository's key into its parts, and a branch into its. */
 const REPO_PARTS = /[:/]/u;
