@@ -5,7 +5,7 @@
 #[cfg(target_os = "linux")]
 use crate::anchor::Dir;
 use crate::daemon::{Guard, Hearing, Senses};
-use crate::moments::Power;
+use crate::moments::Powers;
 use crate::notices::Change;
 use crate::socket::{self, Reply, Request, Responder, Server};
 use crate::vouch;
@@ -350,10 +350,11 @@ pub fn steps(
     // step held that move already: a disk a failed step measured with
     // room again kept its notice of being full for good.
     let mut told_by: Option<crate::daemon::Status> = None;
+    let mut powers = Powers::default();
     loop {
         let stepped = crate::sys::tick().and_then(|tick| {
             let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
-            guard.step(&tick, &desk.senses())?;
+            guard.step(&tick, &desk.senses(&mut powers))?;
             let after = guard.status(tick.wall);
             let newer = crate::notices::change(before, &after);
             let change = crate::notices::to_tell(newer, untold.take(), &after);
@@ -734,22 +735,21 @@ pub trait Desk {
 
     /// What the machine is doing, read from it unless the desk says
     /// otherwise, as a test's does: read, a busy machine's stalls would
-    /// decide what the guard spares.
-    fn senses(&mut self) -> Senses {
-        senses(self.saving())
+    /// decide what the guard spares. `powers` holds what the last look
+    /// read of the machine's power.
+    fn senses(&mut self, powers: &mut Powers) -> Senses {
+        senses(self.saving(), powers)
     }
 }
 
 /// What the machine is doing, with `saver` saying whether its person
 /// asked to save power. What can't be read is taken as least in the way:
-/// a machine with no supplies to read is taken as on the charger, and no stall to read
-/// is no stall.
-pub fn senses(saver: bool) -> Senses {
+/// no stall to read is no stall, and power that can't be read is what
+/// `powers` last read, or the charger where it never has.
+pub fn senses(saver: bool, powers: &mut Powers) -> Senses {
+    let power = crate::sys::power(Path::new("/sys/class/power_supply")).ok();
     Senses {
-        power: crate::sys::power(Path::new("/sys/class/power_supply")).unwrap_or(Power {
-            on_charger: true,
-            battery: None,
-        }),
+        power: powers.taking(power),
         saver,
         pressure: crate::sys::pressure(Path::new("/proc/pressure")).unwrap_or_default(),
     }

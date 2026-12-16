@@ -358,7 +358,7 @@ impl Desk for Fake {
     /// On the charger and stalled on nothing, whatever the machine running
     /// the tests is doing: on 8 November a builder swamped on its disk had
     /// the guard here hold its routine work.
-    fn senses(&mut self) -> Senses {
+    fn senses(&mut self, _: &mut disk_guard::moments::Powers) -> Senses {
         Senses {
             power: Power {
                 on_charger: true,
@@ -829,7 +829,7 @@ fn a_stop_the_loop_takes_between_steps_is_never_left_for() {
 
 #[test]
 fn this_machine_can_be_sensed() {
-    let senses = senses(true);
+    let senses = senses(true, &mut disk_guard::moments::Powers::default());
     assert!(senses.saver);
     assert!(senses.pressure.io.some >= 0.0);
 }

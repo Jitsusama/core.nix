@@ -331,6 +331,59 @@ fn power_comes_from_any_system_supply_and_the_systems_battery() {
     );
 }
 
+// A desktop shows a USB port that can give power as a supply of the
+// system's, offline for good: read as off the charger with no battery,
+// its routine work waited for a charger that never comes.
+#[test]
+fn a_machine_with_no_battery_is_on_mains_whatever_its_supplies_read() {
+    let root = tempfile::tempdir().unwrap();
+    text(root.path(), "ucsi-source-psy-USBC000:001/type", "USB\n");
+    text(root.path(), "ucsi-source-psy-USBC000:001/scope", "System\n");
+    text(root.path(), "ucsi-source-psy-USBC000:001/online", "0\n");
+    assert_eq!(
+        power(root.path()).unwrap(),
+        Power {
+            on_charger: true,
+            battery: None
+        }
+    );
+}
+
+// One supply that couldn't be read failed the whole reading, which was
+// then taken as a desktop's: a headset's battery leaving as the guard
+// looked, or a battery whose charge refused a read, put a laptop on its
+// battery to its routine work for that look.
+#[test]
+fn a_supply_that_left_says_nothing_and_a_battery_unread_is_a_battery_still() {
+    let root = tempfile::tempdir().unwrap();
+    supplies(root.path(), "0\n", "0\n", "40\n");
+    let on_battery = |battery| Power {
+        on_charger: false,
+        battery,
+    };
+    // Listed, and gone before its kind was read.
+    fs::create_dir(root.path().join("hidpp_battery_1")).unwrap();
+    let left = power(root.path()).unwrap();
+    // A charge that won't read, as a folder in its place won't.
+    fs::remove_file(root.path().join("BAT0/capacity")).unwrap();
+    fs::create_dir(root.path().join("BAT0/capacity")).unwrap();
+    let unread = power(root.path()).unwrap();
+    assert_eq!(
+        [left, unread],
+        [on_battery(Some(40)), on_battery(None)],
+        "a laptop off its charger, beside a supply that left and then with a charge unread"
+    );
+    // A kind that won't read for another reason says nothing of the
+    // machine, so the reading fails and the last one stands.
+    fs::remove_file(root.path().join("BAT0/type")).unwrap();
+    fs::create_dir(root.path().join("BAT0/type")).unwrap();
+    assert!(
+        power(root.path()).is_err(),
+        "a reading with the battery's kind unread: {:?}",
+        power(root.path())
+    );
+}
+
 #[test]
 fn a_machine_with_no_supplies_is_on_mains() {
     let root = tempfile::tempdir().unwrap();

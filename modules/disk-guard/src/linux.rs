@@ -433,22 +433,34 @@ pub fn pressure(proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
 /// charger is online, so only the supplies' own online state counts: 1,
 /// or the 2 a USB supply reads on a contract whose voltage is
 /// programmed, since routine work waits for a charger and one misread
-/// would leave it waiting for good. A machine with no supplies at all
-/// is a desktop, taken as on the charger.
+/// would leave it waiting for good. A machine with no battery is a
+/// desktop, on the charger whatever its supplies read: a USB port that
+/// can give power reads offline on one for good. A supply gone since
+/// it was listed, as a headset's battery goes, says nothing; a battery
+/// whose charge won't read is a battery still, so a laptop is never
+/// taken for a desktop by it; and a supply whose kind won't read for
+/// any other reason fails the reading, which then says nothing new.
 pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
     let read = |path: PathBuf| fs::read_to_string(path).map(|text| text.trim().to_owned());
-    let (mut sources, mut online, mut charges) = (0, false, Vec::new());
+    let left = |error: &io::Error| {
+        error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ENODEV)
+    };
+    let (mut batteries, mut online, mut charges) = (0, false, Vec::new());
     for supply in fs::read_dir(supplies)? {
         let supply = supply?.path();
         if read(supply.join("scope")).is_ok_and(|scope| scope == "Device") {
             continue;
         }
-        if read(supply.join("type"))? == "Battery" {
-            if let Ok(charge) = read(supply.join("capacity"))?.parse::<u8>() {
-                charges.push(charge);
-            }
+        let kind = match read(supply.join("type")) {
+            Ok(kind) => kind,
+            Err(error) if left(&error) => continue,
+            Err(error) => return Err(error),
+        };
+        if kind == "Battery" {
+            batteries += 1;
+            let charge = read(supply.join("capacity")).ok();
+            charges.extend(charge.and_then(|charge| charge.parse::<u8>().ok()));
         } else {
-            sources += 1;
             online |= read(supply.join("online")).is_ok_and(|state| state == "1" || state == "2");
         }
     }
@@ -458,7 +470,7 @@ pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
         .checked_div(charges.len())
         .and_then(|mean| u8::try_from(mean).ok());
     Ok(crate::moments::Power {
-        on_charger: online || (sources == 0 && battery.is_none()),
+        on_charger: online || batteries == 0,
         battery,
     })
 }

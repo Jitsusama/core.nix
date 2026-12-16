@@ -34,3 +34,29 @@ battery as on a charger, with no bound. The store's listing, its
 read after a count the bound let run among it, and deduplicating
 still wait for the charger.
 `src/daemon/routine.rs` holds the bound and what the status says.
+
+## Where the Power Is Read From
+
+Routine work waits for the charger, so a wrong reading of the power either starts it
+on a battery or leaves it waiting for good. Four things keep the reading honest.
+
+- A reading that fails says nothing new. The guard goes by the last look that could
+  read, and takes a machine as on the charger only where none ever has. Before, one
+  failed look read as a desktop on mains and started upkeep, the night's count and
+  deduplicating on a battery.
+- A supply that left between being listed and being read, as a headset's battery does,
+  is passed over, where it used to fail the whole reading. A battery whose charge won't
+  read is a battery still, with no charge to say. A supply whose kind won't read for
+  any other reason fails the reading.
+- A Linux machine with no battery is on mains whatever its supplies read. A desktop's
+  USB port that can give power shows as a supply of the system's, offline for good, and
+  read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
+  reads as off the charger with no battery, since `pmset` says so itself.
+- The first look off the charger after one on it is not yet taken. A dock or a USB
+  supply settling its contract anew reads so for a moment, and that look stopped a count
+  or a deduplication under way, the deduplication to begin again from its start. A
+  second look off the charger is taken.
+
+Not handled: a system battery the kernel takes away for a look and gives back, as some
+do on waking, reads for that look as a machine with none.
+`src/moments.rs` holds what a look takes of the power, and `src/linux.rs` the reading.

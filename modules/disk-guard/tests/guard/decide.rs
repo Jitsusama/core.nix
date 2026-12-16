@@ -47,6 +47,64 @@ fn situation(band: Band, free: u64, fill: &Fill) -> Situation<'_> {
     }
 }
 
+fn power(on_charger: bool, battery: u8) -> Power {
+    Power {
+        on_charger,
+        battery: Some(battery),
+    }
+}
+
+// A power reading that failed was taken as on the charger: one look
+// that couldn't read, on a laptop on its battery, started the routine
+// work that waits for the charger.
+#[test]
+fn a_power_reading_that_fails_is_taken_as_the_last_that_did_not() {
+    let mut powers = disk_guard::moments::Powers::default();
+    let (battery, charger) = (power(false, 40), power(true, 90));
+    let on_mains = Power {
+        on_charger: true,
+        battery: None,
+    };
+    let taken = [
+        powers.taking(None),
+        powers.taking(Some(battery)),
+        powers.taking(None),
+        powers.taking(Some(charger)),
+        powers.taking(None),
+    ];
+    assert_eq!(
+        taken,
+        [on_mains, battery, battery, charger, charger],
+        "the power gone by at each look: unread at first, on a battery, unread, on the \
+         charger, unread"
+    );
+}
+
+// A dock settling its contract anew reads the charger gone for a look:
+// taken at once, that look stopped a count or a deduplication under
+// way, and the deduplication began again from its start.
+#[test]
+fn one_look_off_the_charger_is_not_yet_the_charger_gone() {
+    let mut powers = disk_guard::moments::Powers::default();
+    let (on, off) = (power(true, 90), power(false, 89));
+    let looks = [on, off, on, off, off, off, on, off, off];
+    let taken = looks.map(|look| powers.taking(Some(look)));
+    assert_eq!(
+        taken,
+        [on, on, on, on, off, off, on, on, off],
+        "the power gone by at each of nine looks: a drop of one look twice over, each \
+         followed by the charger back or gone for good"
+    );
+    // A look that can't read between the two keeps the first in mind.
+    let mut powers = disk_guard::moments::Powers::default();
+    let unread = [Some(on), Some(off), None, Some(off)].map(|look| powers.taking(look));
+    assert_eq!(
+        unread,
+        [on, on, on, off],
+        "the power gone by where a look between two off the charger couldn't read"
+    );
+}
+
 #[test]
 fn a_steady_fill_is_measured_as_its_rate() {
     let (fill, _) = filling(500 * GIB, 100e6, 600);

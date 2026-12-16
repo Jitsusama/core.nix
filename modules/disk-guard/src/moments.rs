@@ -43,3 +43,43 @@ pub struct Power {
     pub on_charger: bool,
     pub battery: Option<u8>,
 }
+
+/// The machine's power as each look takes it: what the look read, or
+/// what the last look taken did. Before any could read, a machine is
+/// taken as on the charger, least in the way, as one with no supplies
+/// to read is. After one has, a reading that fails says nothing new:
+/// taken as on the charger, one failed look would start on a battery
+/// the routine work that waits for the charger. And the first look off
+/// the charger after one on it is not yet taken, since a dock or a USB
+/// supply settling its contract anew reads so for a moment, and a count
+/// or a deduplication under way would be stopped by it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Powers {
+    taken: Option<Power>,
+    /// Whether the last look read the charger gone and wasn't taken.
+    gone: bool,
+}
+
+impl Powers {
+    /// The power to go by, a look having `read` it or failed to.
+    pub fn taking(&mut self, read: Option<Power>) -> Power {
+        let on_mains = Power {
+            on_charger: true,
+            battery: None,
+        };
+        let Some(read) = read else {
+            return self.taken.unwrap_or(on_mains);
+        };
+        if let Some(taken) = self.taken
+            && taken.on_charger
+            && !read.on_charger
+            && !self.gone
+        {
+            self.gone = true;
+            return taken;
+        }
+        self.gone = false;
+        self.taken = Some(read);
+        read
+    }
+}
