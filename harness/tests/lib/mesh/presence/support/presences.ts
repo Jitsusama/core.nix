@@ -3,12 +3,30 @@
  * as another peer would publish it, and the surroundings this session's
  * own peer runs in, all under one temporary root.
  */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterEach, beforeEach } from "vitest";
 import type { Surroundings } from "../../../../../lib/mesh/peer.ts";
 import {
 	createPresences,
 	type Presence,
 } from "../../../../../lib/mesh/presence.ts";
+
+/**
+ * A folder of its own for each test of the file that asks, made before
+ * the test and removed after it: the answer names the running test's.
+ */
+export const rootEachTest = (prefix: string): (() => string) => {
+	let root = "";
+	beforeEach(() => {
+		root = mkdtempSync(join(tmpdir(), prefix));
+	});
+	afterEach(() => {
+		rmSync(root, { recursive: true, force: true });
+	});
+	return () => root;
+};
 
 /** This session's id, as pi gives it. */
 export const session = "01a15f3a-2255-7463-9909-afa624b025fe";
