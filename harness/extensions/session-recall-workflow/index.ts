@@ -26,6 +26,15 @@
  * log of hundreds of megabytes never holds it whole; each read says in
  * the journal how much it read and how long it took, since a large log
  * costs seconds.
+ *
+ * A call reads back until the logs it has read pass 10,000 entries or
+ * a gibibyte, and begins no older log after that: one wide recall once
+ * read 50,530 entries and left about 8.3 GiB of logs in a machine's
+ * page cache. Its answer names the entry it stopped at, and a call
+ * that names that entry as `olderThan` goes on from there under the
+ * same bound. Where a read stopped is remembered only while the
+ * session's extension lives, and never taken from the call: the same
+ * search asked again names it afresh.
  */
 
 import { performance } from "node:perf_hooks";
@@ -42,15 +51,16 @@ import { answerCompactionStatus } from "../../lib/compaction/status.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
 import {
-	answer,
-	askedBy,
-	markEntries,
 	PAGE_CHARS,
 	RECALL_TOOL,
 	type Recalled,
 	type RecallRequest,
 } from "../../lib/internal/logs/recall.ts";
-import { markedOnDisk } from "../../lib/internal/logs/recall-on-disk.ts";
+import {
+	type OnDisk,
+	type Resume,
+	recallOverDisk,
+} from "../../lib/internal/logs/recall-on-disk.ts";
 import { count } from "../../lib/ui/count.ts";
 import { recallSection } from "./status.ts";
 
@@ -78,22 +88,31 @@ interface RecallDetails {
  * Recall over `branch` and the history it left on disk. The logs on
  * disk are read a line at a time and only what the answer shows is
  * kept, so nothing of them outlives this call; a read of any is said
- * in the journal, its size and time.
+ * in the journal, its size and time, and where it stopped at its
+ * bound. With `resume` it goes on from where an earlier read stopped.
  */
 function recallWhole(
 	sessionId: string,
 	branch: readonly unknown[],
 	params: RecallRequest,
-): Recalled {
-	const asked = askedBy(params);
+	resume?: Resume,
+): { readonly recalled: Recalled; readonly disk: OnDisk } {
 	const started = performance.now();
-	const disk = markedOnDisk(branch, asked);
+	const { recalled, disk } = recallOverDisk(
+		branch,
+		params,
+		resume ? { resume } : {},
+	);
 	if (disk.bytes > 0) {
 		const ms = Math.round(performance.now() - started);
 		const again =
 			disk.readAgain > 0 ? `, ${disk.readAgain} read a second time` : "";
+		// A path comes from the log, so it is quoted, as below.
+		const stopped = disk.stopped
+			? `; it stopped at its bound, leaving ${JSON.stringify(disk.stopped.resume.from.parentSession)} unread`
+			: "";
 		process.stderr.write(
-			`session-recall-workflow: conversation ${sessionId} read ${(disk.bytes / MIB).toFixed(1)} MiB from ${count(disk.logs, "log")} on disk, ${count(disk.entries, "entry", "entries")}${again}, in ${ms} ms\n`,
+			`session-recall-workflow: conversation ${sessionId} read ${(disk.bytes / MIB).toFixed(1)} MiB from ${count(disk.logs, "log")} on disk, ${count(disk.entries, "entry", "entries")}${again}, in ${ms} ms${stopped}\n`,
 		);
 	}
 	// The path comes from the log, so it is quoted: a newline in it
@@ -102,13 +121,34 @@ function recallWhole(
 		process.stderr.write(
 			`session-recall-workflow: conversation ${sessionId} found no history in ${JSON.stringify(disk.unread.path)} (${disk.unread.reason}), so recall searched no history older than it\n`,
 		);
-	// The branch is pi's own entries, as the session manager holds them.
-	const own = markEntries(branch as Parameters<typeof markEntries>[0], asked);
-	return answer([...disk.marked, ...own], params, asked);
+	return { recalled, disk };
 }
 
 /** Bytes in a mebibyte, for the journal's read size. */
 const MIB = 1024 * 1024;
+
+/** How many stopped reads a session remembers, the newest kept. */
+const STOPS_KEPT = 8;
+
+/** Remember where a read stopped, by the entry its answer named. */
+function remember(stops: Map<string, Resume>, disk: OnDisk): void {
+	if (!disk.stopped) return;
+	stops.delete(disk.stopped.said.id);
+	stops.set(disk.stopped.said.id, disk.stopped.resume);
+	for (const oldest of stops.keys()) {
+		if (stops.size <= STOPS_KEPT) break;
+		stops.delete(oldest);
+	}
+}
+
+/** What a call is told when no read it could go on from stopped at `id`. */
+function neverStoppedAt(id: string): string {
+	return (
+		`No read of this session's log stopped at ${JSON.stringify(id)} since ` +
+		"the session last began. Ask again without olderThan: an answer " +
+		"that stops at its bound names the entry to go on from."
+	);
+}
 
 /** The bounded answer, with anything left out stored and cited. */
 function answerOf(recalled: Recalled, ctx: ExtensionContext): string {
@@ -125,7 +165,7 @@ function answerOf(recalled: Recalled, ctx: ExtensionContext): string {
 					"Narrow the query, or read one entry by entryId, rather than " +
 					"paging through everything.",
 				budget: PAGE_BUDGET_BYTES,
-				...(recalled.more ? { trailer: recalled.more, elided: true } : {}),
+				...trailerOf(recalled.more, recalled.stopped),
 			});
 		case "entry":
 			return citeListing(store, {
@@ -141,7 +181,22 @@ function answerOf(recalled: Recalled, ctx: ExtensionContext): string {
 	}
 }
 
+/** What follows a page: the hits it left, and where its read stopped. */
+function trailerOf(
+	more: string | undefined,
+	stopped: string | undefined,
+): { trailer?: string; elided?: boolean } {
+	const said = [more, stopped].filter((part) => part !== undefined);
+	if (said.length === 0) return {};
+	return {
+		trailer: said.join("\n\n"),
+		...(more === undefined ? {} : { elided: true }),
+	};
+}
+
 export default function sessionRecall(pi: ExtensionAPI) {
+	// Where this session's reads stopped, by the entry each answer named.
+	const stops = new Map<string, Resume>();
 	pi.registerTool({
 		name: RECALL_TOOL,
 		label: "Session Recall",
@@ -149,7 +204,9 @@ export default function sessionRecall(pi: ExtensionAPI) {
 			"Search this session's complete log, including what a compaction " +
 			"dropped from the context, or read one entry of it by id. A search " +
 			"matches any of the query's words, rarer words ranking higher, and " +
-			"shows each hit under the entry id that reads it in full.",
+			"shows each hit under the entry id that reads it in full. A call " +
+			"reads back at most 10,000 entries or a gibibyte of older logs, " +
+			"and its answer says where it stopped.",
 		promptSnippet:
 			"Search this session's own log, or read an entry by id, to recover what a compaction dropped.",
 		promptGuidelines: [
@@ -174,13 +231,29 @@ export default function sessionRecall(pi: ExtensionAPI) {
 						"1-based page of hits, when an answer says more entries match.",
 				}),
 			),
+			olderThan: Type.Optional(
+				Type.String({
+					description:
+						"The entry id an answer said its read stopped at: the same query or entryId is then read in the logs older than it.",
+				}),
+			),
 		}),
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-			const recalled = recallWhole(
+			const from = params.olderThan?.trim();
+			const resume = from ? stops.get(from) : undefined;
+			if (from && !resume) {
+				return {
+					content: [{ type: "text", text: neverStoppedAt(from) }],
+					details: { kind: "none" } satisfies RecallDetails,
+				};
+			}
+			const { recalled, disk } = recallWhole(
 				ctx.sessionManager.getSessionId(),
 				ctx.sessionManager.getBranch(),
 				params,
+				resume,
 			);
+			remember(stops, disk);
 			return {
 				content: [{ type: "text", text: answerOf(recalled, ctx) }],
 				details: {

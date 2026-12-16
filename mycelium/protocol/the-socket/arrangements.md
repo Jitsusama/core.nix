@@ -121,6 +121,11 @@ A reader lists or watches the kind `arrangement`
 ([The Daemon Interface](the-daemon-interface.md#the-daemon-interface)):
 one record for each arrangement kept, ended ones among them, the
 arrangement's ten fields beside the interface's own, heard at `at`.
+A record of one a link brought says `from` too, the machine that
+told it, as the file does below; one made at this node says none.
+`from` moves while a record stands, and `hello` names it so. A
+reader built before it that refuses a field it doesn't know reads
+such a record as no arrangement, the request held for the person.
 A reader finds an author's by the `host`, `author` and `person`
 fields, folding ASCII case, and parses no key; it posts under one
 only where `state` is `stands` and `mode` is `post`. No record for an
@@ -131,8 +136,61 @@ the kind there, as here
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
 December 2026; a strict one reads none.
 
-An arrangement is written at a socket alone. No link carries one,
-and a worker machine's node keeps none of its own asking: nothing an
-agent runs is a surface the node proves. So a session on a worker
-machine that reads for an arrangement finds none today, and every
-request there is held for the person.
+A link's end hands its node an arrangement the machine at its other
+end told it with `{"Arranged": {"from", "arrangement"}}`: `from` is
+that machine, and `arrangement` the arrangement's ten fields as it
+told them. It is answered `{"Arrangement": {…}}`, the arrangement the
+node then holds for that author and repository: the one handed, with
+`from`, where it stands over the one held by the order above,
+written to the file first, and else the one held, which stays. The
+node keeps the person and the `at` it was told with, and the machine
+that told it, whatever `from` the arrangement told says itself: its
+file lays that one out with `from` beside the arrangement's ten
+fields, and one with no `from` was made at this node. A node built
+before `from` reads such an entry as no arrangement and leaves it
+out; it is told again as the link next opens.
+
+The node takes it from whom it takes a bidding a link heard
+([Biddings](biddings.md#biddings)): its own process, where it keeps
+its links, and the end of its link with the machine its record says
+made it. It refuses any other asker `no arrangement is kept: an
+arrangement a link heard is handed this node only by a link's end in
+its own process or the end of its link with the machine that made it,
+never by another client of its socket`, its log saying so once a run.
+It refuses, each opening `no arrangement is kept: `:
+
+- one handed in a name that is no machine's, before it asks who hands
+  it, the name never said back: `` `from` names no machine: a machine's
+  name is 1 to 255 letters, digits, `-`, `_` and `@` ``;
+- one that reads as no arrangement:
+  `what "<from>" told reads as no arrangement (<why>)`, `<why>` shown
+  by its first 140 letters, each that ends a line or draws nothing a
+  blank, so the refusal whole is under 240 letters where the
+  machine's name is 34 or fewer;
+- one of another person: `what "<from>" told is "<person>"'s, and this
+  node keeps its one person's alone`;
+- one that says it was made more than 300 seconds past the node's
+  clock, which kept would stand over every ending made after it where
+  the clock is right, since none lapses: `it says it was made more
+  than 300 seconds past this node's clock; set the clock of the
+  machine it was made at, or this one's, and it is kept when told
+  again`;
+- one past the most with none ended: `1024 are kept and none of them
+  is ended; end one this node keeps, and it is kept when told again`;
+- one the file can't take, as an ask at the socket is refused.
+
+A link's end asks it, of each arrangement the other end told that it
+takes: an end the node keeps, and an end the other machine dialled
+where that machine made this one. An end the node keeps tells the
+other end each arrangement made at the node, an ended one as any (A
+Link, frame 38): one a link brought is told to no machine, so an
+arrangement goes one link from the node it was made at and no
+further, and nothing a machine tells wakes a link. So what the person
+arranges at the machine their worker machines are made from reaches
+each one it dials and is kept there as that machine's, where each
+session but a strict one reads it, and an ending made there reaches
+them the same way. One made at a machine that dialled none of its
+links reaches no other: an end the other machine dialled tells none
+yet, and takes none from a machine beside its own. A worker machine's
+node keeps none of its own asking: nothing an agent runs is a surface
+the node proves.

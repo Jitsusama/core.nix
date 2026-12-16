@@ -38,8 +38,14 @@ import {
 // The node's link is a fixed path of a room's image; here it is the
 // test's own, named as each test makes it. The harness under test runs
 // from this checkout, which no node laid, so it is read as one laid
-// beside the test's (`runs`), as a seat's is on a room.
-const laid = vi.hoisted(() => ({ link: "", runs: "" }));
+// beside the test's (`runs`), as a seat's is on a room. Where its hold
+// was begun is the test's to say (`heldIn`), so the node stood in for
+// hears only what a seat asks of its start.
+const laid = vi.hoisted(() => ({
+	link: "",
+	runs: "",
+	heldIn: undefined as string | undefined,
+}));
 vi.mock(
 	"../../../lib/internal/reload/laid.ts",
 	async (
@@ -55,6 +61,7 @@ vi.mock(
 			},
 			laidElsewhere: (_running: string, link?: string) =>
 				real.laidElsewhere(laid.runs, link),
+			askHeldIn: async () => laid.heldIn,
 		};
 	},
 );
@@ -103,6 +110,7 @@ beforeEach(() => {
 	}
 	laid.link = join(dir, "node-harness");
 	laid.runs = join(dir, "store", "was");
+	laid.heldIn = undefined;
 	symlinkSync(now, laid.link);
 	// As a seat's own pi: no command of another pi's started it.
 	vi.stubEnv("PI_BASH_CALL", undefined);

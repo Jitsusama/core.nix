@@ -66,7 +66,7 @@ function when(at) {
 // to go (E6N55C, 2026-12-15: "people wait on him there"), then the one
 // that has waited longest, one saying no time after every one that does,
 // and those alike in the order they came. An ask he has answered
-// (`answered`, answeredBy's) is none of it, though its session asks still.
+// (`answered`, withSession's) is none of it, though its session asks still.
 function pile(things) {
     const named = {};
     const once = (things ?? []).filter(thing => {
@@ -83,22 +83,83 @@ function pile(things) {
         Order.smaller(thing => thing.since)));
 }
 
-// Whether he has answered the ask `want` names, which says `says` (TalkAnswers.js's
-// asksOf) where it says: one of the answers the shell keeps for its session (`list`,
-// Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's sameAsk tells it,
-// stands answered, which it does once the node has put it in the session's inbox, and
-// isn't one its session said it took nothing of. So the ask leaves the pile at the
-// node's word and never at his Return (E6N55C, 2026-12-16: "at the node's word that
-// his answer is in the session's inbox, not at his Return; a failed send leaves the
-// card with why on the foot"), whichever row or place gave the answer, and is back
-// where its session took nothing of it, asks something else or asks again. For You's
-// count reads the same test, so the two can't part (Y2YBTS and 0AC8C136, the same
-// day).
-function answeredBy(list, want, says) {
-    const toIt = one => one?.want === want
-        && (says === undefined || one.says === undefined || one.says === says);
-    return typeof want === "string" && want !== "" && (list ?? []).some(one => toIt(one)
-        && one.stage === "answered" && one.untaken !== true);
+// How long an ask stays its session's after that session is first heard to have taken
+// his answer. Its want says it's written to (`writtenTo`) before its receipt is written,
+// but the two reach the shell by two roads, the want by the node and a link's pace, ten
+// seconds where it moves alone, the receipt by its inbox, and nothing orders them
+// (LNDDM0, 2026-12-16: "keep a taken answer out a few seconds more"). Without it the
+// letter came back between the two and left again, the blink E6N55C ruled out the same
+// day; a reply that ends inside it has its letter back that much late, nothing worse.
+const TAKEN_HOLDS_MS = 20_000;
+
+function takenHolds() {
+    return TAKEN_HOLDS_MS;
+}
+
+// Whether what a session asks (`asked`: its want's id, what it `says` as TalkAnswers.js's
+// asksOf has it, and its `writtenTo`) waits on that session and on him no more, at
+// `nowMs`. It does while the want says he has written to it, in the card, a Talk or its
+// own window, which its session says until its reply settles the ask (LNDDM0 and VV0WMB,
+// 2026-12-16). And while one of the answers the shell keeps for the session
+// (`heard.list`, Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's
+// sameAsk tells it, stands answered, which it does once the node has put it in the
+// session's inbox, isn't one its session took nothing of, and is yet to be taken or was
+// first heard taken (`heard.took`, when, by the talk it named) inside TAKEN_HOLDS_MS.
+// So the ask leaves the pile at the node's word and never at his
+// Return (E6N55C, 2026-12-16: "at the node's word that his answer is in the session's
+// inbox, not at his Return; a failed send leaves the card with why on the foot"),
+// whichever row or place gave the answer, and is back where its session took nothing
+// of it, asks something else, or took it and asks the same again: its count of
+// raisings doesn't move then, so only the answer's being taken and the want's saying
+// written to no more tell that from the ask he answered. For You's count reads the
+// same test, so the two can't part (Y2YBTS and 0AC8C136, the same day).
+function withSession(heard, asked, nowMs) {
+    if (typeof asked?.writtenTo === "string" && asked.writtenTo !== "") {
+        return true;
+    }
+    const since = one => heard.took?.[one.talk];
+    return putTo(heard, asked)
+        .some(one => since(one) === undefined || nowMs - since(one) < TAKEN_HOLDS_MS);
+}
+
+// The answers kept for a session (`heard.list`) that are to the very ask `asked`
+// names and stand answered, but for one its session took nothing of, newest first.
+function putTo(heard, asked) {
+    const toIt = one => one?.want === asked.want
+        && (asked.says === undefined || one.says === undefined || one.says === asked.says);
+    return typeof asked?.want === "string" && asked.want !== ""
+        ? (heard?.list ?? []).filter(one => toIt(one) && one.stage === "answered"
+            && one.untaken !== true) : [];
+}
+
+// His newest answer to the very ask `asked` names that its session said it took, or
+// null: for an ask that is his again (withSession says no), the one it asks again past.
+function answeredBefore(heard, asked) {
+    return putTo(heard, asked).find(one => heard.took?.[one.talk] !== undefined) ?? null;
+}
+
+// The most letters of his own words a letter says back to him.
+const OWN_SAID = 60;
+
+// The line a letter says last under what led to it where he answered this very ask
+// `before` and its session, having taken that, asks it again: what he answered, an
+// answer by its label and his `own` words in quotes, cut at a whole word, and when
+// (`clock` says a time as the launcher does), so the card that returns says so
+// (E6N55C, 2026-12-16: "A card that comes back after he answered it, saying nothing
+// of that, will read to him as a card that ignored him"). It stands apart, as the
+// lines its session labelled do, and is `kept` where what led to it is cut. None
+// where no such answer is kept, as after the shell started again.
+function againSaid(before, tells, clock) {
+    if (before === null) {
+        return [];
+    }
+    const all = oneLine(before.words);
+    const ends = all.lastIndexOf(" ", OWN_SAID);
+    const brief = all.length <= OWN_SAID ? all
+        : `${all.slice(0, ends > 0 ? ends : OWN_SAID)}\u2026`;
+    const said = filled(before.own === true ? tells.answeredOwn : tells.answered,
+        { part: before.own === true ? brief : all, clock: clock(before.at) });
+    return [{ said, hung: false, apart: true, kept: true }];
 }
 
 // The names of the pile as it's held while the launcher is open: those it
@@ -290,7 +351,8 @@ function standsSaid(letter, said) {
 // where its source left what led to it out, that it did
 // (`left`); how it `stands`; and `when`, the time it has waited since
 // with how long ago, which what began says it began. `since` is that
-// time said as the launcher says one (sinceSaid), "" with none.
+// time said as the launcher says one (sinceSaid), "" with none. And how
+// many of its last lines the head `keeps` whole where it cuts the rest.
 function headSaid(letter, said, since) {
     const flowed = part => String(part ?? "").replace(BLANKS, " ").trim();
     const own = flowed(letter.led);
@@ -306,7 +368,8 @@ function headSaid(letter, said, since) {
         stands: standsSaid(letter, said),
         when: began ? filled(said.began, { ago: since }) : since,
         hung: lines.map(line => line.hung === true),
-        apart: lines.map((line, at) => at > 0 && line.apart === true)
+        apart: lines.map((line, at) => at > 0 && line.apart === true),
+        keeps: lines.length - 1 - lines.map(line => line.kept === true).lastIndexOf(false)
     };
 }
 

@@ -266,13 +266,13 @@ pub fn quests(picture: &Picture, period: Period) -> Report {
     if !concluded.is_empty() {
         let spent: f64 = concluded.iter().map(|row| row.dollars).sum();
         notes.push(format!(
-            "{} concluded quests cost {} together.",
+            "{} autolysed hyphae cost {} together.",
             concluded.len(),
             dollars(spent)
         ));
     }
     Report {
-        title: format!("Quests {}", period.name()),
+        title: format!("Hyphae {}", period.name()),
         period: period.id().into(),
         from: Zone::iso_day(from),
         to: Zone::iso_day(to),

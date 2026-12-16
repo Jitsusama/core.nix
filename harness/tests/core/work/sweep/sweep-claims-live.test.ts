@@ -432,6 +432,43 @@ describe("trees a live quest claims until spent", () => {
 		expect(existsSync(spent), `${spent} is kept`).toBe(true);
 	});
 
+	// A host's sweep asks over the handle of the load that started it,
+	// which pi refuses once that load has ended: the ask comes before
+	// anything is judged, so a run with a dead handle takes no tree as
+	// if nobody held it. It began, so it rests the machine as any run
+	// does where a rest is asked for, which none is here.
+	it("fails with nothing taken where its holders can't be asked, and takes the same tree once they can", async () => {
+		const { memory, lockPath, cut } = await setUp();
+		const spent = await cut("spent", ["-b", "spent", "@", "main"]);
+		const stale = "This extension ctx is stale after session replacement";
+
+		const unheard = sweepEndedTrees({
+			exec,
+			memory,
+			claims: async () => {
+				throw new Error(stale);
+			},
+			lockPath,
+			facts: machine,
+		});
+
+		await expect(unheard, "how the run ended").rejects.toThrow(stale);
+		expect(existsSync(spent), `${spent}, ended and merged, stands`).toBe(true);
+
+		const heard = await sweepEndedTrees({
+			exec,
+			memory,
+			claims: async () => [],
+			lockPath,
+			facts: machine,
+		});
+
+		expect(
+			heard.taken.map((taken) => taken.path),
+			"what a run whose holders answered took",
+		).toEqual([spent]);
+	});
+
 	it("leaves another provider's tree that is no snapshot, claimed until spent, held for good", async () => {
 		const { memory, lockPath, elsewhereTree } = await setUp();
 		const world = elsewhereTree("world");

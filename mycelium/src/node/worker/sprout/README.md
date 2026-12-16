@@ -36,6 +36,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
+- `regrow.rs`: a regrow a session asks of another session of its
+  machine, refused of a hold the node says runs strictly fenced. It
+  is no sprout, and is asked as one is, from a hold the node started.
 - `within.rs`: the folder a lane below its asker's hold begins in,
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.

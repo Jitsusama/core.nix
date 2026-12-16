@@ -64,6 +64,44 @@ function runsIn(kinds: Record<string, unknown>): number {
 		: 0;
 }
 
+/** A machine as a node lists it: its name, and what it says it refused. */
+interface Listed {
+	readonly name: string;
+	readonly unlike: unknown;
+}
+
+/**
+ * The machines in `printed`, as `mycelium machines -o json` prints
+ * them, or undefined where it lists none.
+ */
+function machinesIn(printed: string | undefined): Listed[] | undefined {
+	let answer: unknown;
+	try {
+		answer = JSON.parse(printed ?? "");
+	} catch {
+		return undefined;
+	}
+	const ok = isRecord(answer) ? answer.Ok : undefined;
+	const machines = isRecord(ok) ? ok.Machines : undefined;
+	if (!Array.isArray(machines)) return undefined;
+	return machines.flatMap((machine) =>
+		isRecord(machine) && typeof machine.name === "string"
+			? [{ name: machine.name, unlike: machine.unlike }]
+			: [],
+	);
+}
+
+/**
+ * The names of the machines in `printed`, as `mycelium machines -o
+ * json` prints them, or undefined where it lists none.
+ */
+export function machineNames(
+	printed: string | undefined,
+): ReadonlySet<string> | undefined {
+	const machines = machinesIn(printed);
+	return machines && new Set(machines.map((machine) => machine.name));
+}
+
 /**
  * What the machines in `printed`, as `mycelium machines -o json`
  * prints them, say they refused on `day`, each machine under the
@@ -75,20 +113,12 @@ export function refusedThere(
 	day: string,
 	named: (machine: string) => string,
 ): RefusedThere | undefined {
-	let answer: unknown;
-	try {
-		answer = JSON.parse(printed ?? "");
-	} catch {
-		return undefined;
-	}
-	const ok = isRecord(answer) ? answer.Ok : undefined;
-	const machines = isRecord(ok) ? ok.Machines : undefined;
-	if (!Array.isArray(machines)) return undefined;
+	const machines = machinesIn(printed);
+	if (machines === undefined) return undefined;
 	const by = new Map<string, number>();
 	let counted = 0;
 	let uncounted = 0;
 	for (const machine of machines) {
-		if (!isRecord(machine) || typeof machine.name !== "string") continue;
 		const kinds = kindsOn(machine.unlike, day);
 		if (kinds === undefined) {
 			uncounted += 1;

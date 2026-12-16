@@ -2,9 +2,10 @@
  * What a session's own sweep asks the library for where it paces its
  * takes, and what it says of a paced run: bounded where no sweeper
  * outside the hosts has said it starts, as it was where one has, and
- * told why a holder's claims couldn't all be read. The library's sweep
- * is stood in for, so only what the extension hands it and writes of
- * its outcome is read here.
+ * told why a holder's claims couldn't all be read. Its line also says
+ * the boot it judged by. The library's sweep and the machine's boot
+ * are stood in for, so only what the extension hands the sweep and
+ * writes of its outcome is read here.
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -35,6 +36,16 @@ const handed: {
 
 /** What the next stood-in sweep's outcome holds beyond nothing taken. */
 let more: Record<string, unknown> = {};
+
+/** When the stood-in machine says it booted. */
+const boot = vi.hoisted(() => ({ at: undefined as number | undefined }));
+
+vi.mock("../../../lib/internal/machine/booted.ts", async (original) => ({
+	...(await original<
+		typeof import("../../../lib/internal/machine/booted.ts")
+	>()),
+	machineBooted: () => boot.at,
+}));
 
 vi.mock("../../../lib/internal/calls/probe.ts", () => ({
 	askCall: async () => false,
@@ -70,6 +81,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	handed.length = 0;
 	more = {};
+	boot.at = Date.parse("2026-12-05T03:49:19Z");
 	host = installTestHost();
 });
 
@@ -149,6 +161,21 @@ describe("a session's own sweep", () => {
 		await firstSweep();
 
 		expect(line()).toMatchObject({ pacedLeft: 3, pacedUnread: unread });
+	});
+
+	it.each([
+		[
+			"when the machine says it booted",
+			1796442559000,
+			"2026-12-05T03:49:19.000Z",
+		],
+		["that the machine says no boot, as null", undefined, null],
+	])("says %s, the boot its run judged by", async (_, at, booted) => {
+		boot.at = at;
+
+		await firstSweep();
+
+		expect(line()).toMatchObject({ booted });
 	});
 });
 
