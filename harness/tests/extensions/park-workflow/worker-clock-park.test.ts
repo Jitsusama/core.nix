@@ -9,7 +9,13 @@
  * Park is room-park.test.ts's.
  */
 
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
@@ -76,9 +82,21 @@ beforeEach(() => {
 	wakesAsked = 0;
 	joined = undefined;
 	joinsAsked = 0;
+	// No switch is written, as on a worker machine nobody switched: what
+	// holds the clock there is shown as such a machine meets it.
 	writeFileSync(join(folder, "session.jsonl"), "");
-	writeFileSync(parkSwitch(folder), "on\n");
 });
+
+/**
+ * Have the machine's switch say `line`: nothing written where it is
+ * undefined, and a switch that stands and can't be read where it is
+ * `unread`, as a folder in its place is.
+ */
+function switched(line: string | undefined): void {
+	rmSync(parkSwitch(folder), { recursive: true, force: true });
+	if (line === "unread") mkdirSync(parkSwitch(folder));
+	else if (line !== undefined) writeFileSync(parkSwitch(folder), line);
+}
 
 afterEach(() => {
 	rmSync(folder, { recursive: true, force: true });
@@ -144,11 +162,6 @@ describe("a worker machine's session, idle", () => {
 		{ switched: "says on", line: "on\n", afterMs: PARK_AFTER_MS },
 		{ switched: "isn't written", line: undefined, afterMs: PARK_AFTER_MS },
 		{
-			switched: "names another alone",
-			line: `${OTHER}\n`,
-			afterMs: PARK_AFTER_MS,
-		},
-		{
 			switched: "names it",
 			line: `${SESSION}\n`,
 			afterMs: NAMED_PARK_AFTER_MS,
@@ -161,8 +174,7 @@ describe("a worker machine's session, idle", () => {
 	])(
 		"is parked by the clock where its switch $switched, once idle that rule's wait",
 		async ({ line, afterMs }) => {
-			if (line === undefined) rmSync(parkSwitch(folder));
-			else writeFileSync(parkSwitch(folder), line);
+			switched(line);
 			const { clock, watched } = clocked();
 
 			clock.at += afterMs - 1;
@@ -196,6 +208,28 @@ describe("a worker machine's session, idle", () => {
 			env: WORKER,
 			line: `off\n${OTHER}\n`,
 		},
+		// A switch that stands and doesn't say `on`, `off` or its name may
+		// be one half written or mistyped, so it parks none.
+		{
+			how: "its switch names another alone",
+			env: WORKER,
+			line: `${OTHER}\n`,
+		},
+		{ how: "its switch stands empty", env: WORKER, line: "" },
+		{
+			how: "its switch says a word it doesn't know",
+			env: WORKER,
+			line: "of\n",
+		},
+		{ how: "its switch can't be read", env: WORKER, line: "unread" },
+		// `off` is the one stop a machine's keeper has, so nothing but a
+		// session's own name outranks it.
+		{ how: "its switch says on and off", env: WORKER, line: "on\noff\n" },
+		{
+			how: "its switch says off and PI_PARK says on",
+			env: { ...WORKER, PI_PARK: "on" },
+			line: "off\n",
+		},
 		{
 			how: "PI_PARK says off",
 			env: { ...WORKER, PI_PARK: "off" },
@@ -207,8 +241,7 @@ describe("a worker machine's session, idle", () => {
 			line: undefined,
 		},
 	])("is never parked by the clock where $how", ({ env, line }) => {
-		if (line === undefined) rmSync(parkSwitch(folder));
-		else writeFileSync(parkSwitch(folder), line);
+		switched(line);
 		const { clock, watched } = clocked(env);
 
 		// A day idle, far past every rule's wait.
