@@ -274,11 +274,16 @@ async function carryAll(
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [one.tree] : [],
 	);
+	// Only a tree that went is passed over where it lies in the scratch:
+	// one this carry left there is a checkout like any other, and named.
+	const went = trees.flatMap((one) =>
+		one.kind === "carried" ? [one.path] : [],
+	);
 	const scratch =
 		carrying.scratch === undefined
 			? undefined
 			: await watch.step("scratch", () =>
-					packedBeside(carrying.scratch, stage.folder, session.id, paths),
+					packedBeside(carrying.scratch, stage.folder, session.id, went),
 				);
 	const said: StandingHandover = {
 		session: session.id,
