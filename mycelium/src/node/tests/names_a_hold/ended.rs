@@ -13,6 +13,10 @@ use crate::hold::outcome;
 const HERE: &str = "3d9c41e7";
 const TORN: &str = "b70a2c55";
 
+/// A hold skiff's book began on skiff that ends after its node
+/// first judged its sessions.
+const LATER: &str = "91f0e6a4";
+
 /// The outcome a holder keeps of the hold `held`, whose program
 /// left with `code` four seconds after the hold began.
 fn left_with(held: &str, code: i32) -> outcome::Outcome {
@@ -163,5 +167,50 @@ async fn a_hold_a_session_names_at_a_nodes_first_judgement_says_no_end() {
         ended_in(&book, HERE),
         None,
         "the hold a session named at the first judgement says no end"
+    );
+}
+
+// A node tells its book of a hold as the hold's holder ends, and a
+// holder outlives its node. So a hold that ended while no node ran
+// was told by nobody: a node started again reads, at its first
+// judgement and at none after, what the holder of each hold its
+// book says no end and no session of kept.
+#[tokio::test]
+async fn a_node_started_again_says_at_its_first_judgement_the_holds_that_ended_untold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = dir.path().join("starts.jsonl");
+    let held = dir.path().join("held");
+    fs::create_dir_all(&held).expect("the folder of its holds");
+    let processes = || Processes::Folder("/nowhere/proc".into());
+    let before = holding_skiff(dir.path(), Memory::default(), None, processes());
+    for hold in [HERE, TORN, LATER] {
+        began(&before, the_persons(), ("skiff", hold));
+    }
+    drop(before);
+    outcome::write(&held, &left_with(HERE, 78)).expect("how its program ended is kept");
+    fs::write(outcome::path(&held, TORN), "{").expect("an outcome cut short");
+    let mut again = holding_skiff(dir.path(), Memory::default(), None, processes());
+    again.held = held;
+
+    again.read_sessions();
+
+    assert_eq!(
+        ended_in(&book, HERE),
+        Some(json!({"machine": "skiff", "held": HERE, "after_ms": 4000, "exit": 78})),
+        "the hold that ended while no node ran says how, by what its holder kept"
+    );
+    assert_eq!(
+        ended_in(&book, TORN),
+        None,
+        "a hold whose outcome doesn't read says no end"
+    );
+
+    outcome::write(&again.held, &left_with(LATER, 1)).expect("how its program ended is kept");
+    again.read_sessions();
+
+    assert_eq!(
+        ended_in(&book, LATER),
+        None,
+        "the node looked once: a hold that ends from then on is told by its holder"
     );
 }
