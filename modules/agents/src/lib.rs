@@ -100,6 +100,7 @@
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
 //! - `delivered`: what a cell's own quest delivered, on its page.
 //! - `last_spoke`: when Joel last wrote in a cell, on its drawer.
+//! - `cell_ask`: a cell's ask said whole: its age, its parts, his line to it.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
 //! - `holds`: what each held session takes of this machine, by its scope.
@@ -116,6 +117,7 @@ pub mod carried;
 pub mod carried_place;
 pub mod carries;
 pub mod causes;
+pub mod cell_ask;
 pub mod cell_page;
 pub mod cell_row;
 pub mod cell_spend;

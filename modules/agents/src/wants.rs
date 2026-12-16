@@ -40,7 +40,7 @@ use crate::session::{Lives, Session};
 mod bid;
 pub mod kept;
 mod own_words;
-mod parts;
+pub(crate) mod parts;
 mod summed;
 
 /// The kind of a session's want record.
@@ -940,7 +940,7 @@ pub fn records(
 /// else under that name says nothing, and none is read on another
 /// kind, since a presence is another program's writing and what is
 /// served here orders and ages his list.
-fn first_since(wants: &Value) -> Option<&str> {
+pub(crate) fn first_since(wants: &Value) -> Option<&str> {
     let first = wants["firstSince"].as_str()?;
     let since = wants["since"].as_str().map(|since| json!(since))?;
     let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
@@ -953,7 +953,7 @@ fn first_since(wants: &Value) -> Option<&str> {
 /// name says nothing, and none is read on another kind, for the reason
 /// `first_since` gives: what is served here keeps an ask out of his
 /// pile.
-fn written_to(wants: &Value) -> Option<&str> {
+pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     let came = wants["writtenTo"].as_str()?;
     clock::ms_of(&json!(came))?;
     (wants["kind"] == "question").then_some(came)

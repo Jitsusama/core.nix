@@ -506,7 +506,10 @@ pub fn stood(
     if said_unreachable(session) {
         return Standing::Unreachable;
     }
-    if !put_off && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
+    // An ask he has written to its session about waits on the session's
+    // reply, not on him (`cell_ask.rs`).
+    let asks = !put_off && !crate::cell_ask::written_to(session);
+    if asks && session.stands_to_joel(joel_can, jobs) == Stands::Needs {
         return Standing::Needs;
     }
     if out_of_reach(session) {

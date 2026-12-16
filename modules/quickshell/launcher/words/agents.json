@@ -748,7 +748,8 @@
         "eyebrow": "on {realm} \u00b7 cells",
         "toFind": "{count} more \u00b7 type to find",
         "toReopen": "{count} to reopen",
-        "lastAsked": "last asked: {ask}"
+        "lastAsked": "last asked: {ask}",
+        "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
@@ -964,6 +965,10 @@
     { "id": "agents:this-turn", "in": "agents", "name": "This Turn" },
     { "id": "agents:since", "in": "agents", "name": "Since" },
     { "id": "agents:last-spoke", "in": "agents", "name": "Last Spoke" },
+    { "id": "agents:ask-led-to", "in": "agents", "name": "Led to It" },
+    { "id": "agents:ask-options", "in": "agents", "name": "Options" },
+    { "id": "agents:ask-choice", "in": "agents", "name": "Its Choice" },
+    { "id": "agents:ask-holds-up", "in": "agents", "name": "Holds Up" },
     { "id": "agents:mission", "in": "agents", "name": "Mission" },
     { "id": "agents:plan", "in": "agents", "name": "Plan", "term": "Agents/plan" },
     { "id": "agents:tree", "in": "agents", "name": "Tree" },

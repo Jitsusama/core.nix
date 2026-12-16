@@ -285,8 +285,24 @@ and its folder's name), the door finds no row of Code's.
   says it, while the cell stands as it would wanting nothing. A put-off
   has no undo, so typing the cell's name finds what it asks on its row.
   One stuck says why instead, and one out of reach what it last asked.
+- `note`, of a cell he has written to about its ask: one item,
+  "written to {time} · waiting for its reply", `at` when his line came
+  and `as` `moment`, never ahead of the realm's moment. It is read by
+  the one function For You's record of a want is made with: a question
+  whose `writtenTo` is text that reads as a time, for as long as the
+  presence says it. The cell then stands as it would wanting nothing
+  and is counted so, and its page's Standing row carries the same
+  `note`. One stuck says why instead; one ended or out of reach says
+  nothing of his line. What the shell alone knows, an answer of his
+  put and not yet taken, is not read: a cell he answered from the
+  launcher counts as needing him until its session says his line came.
 - `note`, of an ended cell: where it ran, its machine and its repository
   or folder, as Recent's row of it said.
+- `side`, of a cell that needs him: how long it has asked is counted
+  from when it first asked, where its want says it asks the same thing
+  again (`firstSince`: a question's, a time earlier than this
+  asking's `since`), on every row of the cell and on its page's
+  Standing row; else from this asking's `since`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
   `at` where it says one: when its machine last wrote of it, which is
@@ -382,7 +398,7 @@ one until Reopen ends in an ostiole too.
 
 | Standing  | Said        | Reads from                                             | Hue     |
 | --------- | ----------- | ------------------------------------------------------ | ------- |
-| needs you | "needs you" | a want that is Joel's to answer now, and not put off   | alert   |
+| needs you | "needs you" | a want that is Joel's to answer now, not put off, not written to | alert |
 | stuck     | "stuck"     | the node's `stuck`, else the two facts below           | warning |
 | paused    | "paused"    | Joel's own pause                                       | muted   |
 | moving    | "moving"    | in a turn, or its job in line                          | none    |
@@ -875,7 +891,14 @@ On a cell's page as the daemon makes it today:
   that says a bare count, words that are no time, a time at or before
   1970 began, or one more than a minute ahead of the daemon's clock;
   up to a minute ahead is another machine's clock running fast, and
-  is said as written.
+  is said as written. Where its want says parts apart from its line
+  (`parts`: `ledTo`, `options`, `recommended`, `holdsUp`), the drawer
+  says each that is said as a fact of its own words (`words`), named
+  Led to It, Options, Its Choice and Holds Up in that order, straight
+  after Needs You For, and first where the drawer says no such fact. A
+  part the want doesn't say has no fact, never the unread mark, and an
+  ask for a secret says none. Each is held to one line and its length
+  as For You's record holds it.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
