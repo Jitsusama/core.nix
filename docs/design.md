@@ -3989,7 +3989,36 @@ What each studio round settled, newest first, with the reason.
   store ends with his login, so past a log-out or a reboot the ask
   still comes back saying when he answered; keeping it across those
   needs a keeper outside his login and is not built.
-
+- **What came in a call knocks once as the call ends** (2026-12-16,
+  at Joel's word the day before, "silence the bell in calls for
+  sure"). A message that came while he was in a call made no sound
+  and none after: the shell played a knock through the calls
+  program, which swallowed it where a call was on, and a knock held
+  is never made later, so he left a call to letters nothing had told
+  him of. The shell now holds the knock itself while a call is heard
+  on this machine, by the file the arrival line holds a card by
+  (`CallHeard.qml`), and asks the calls program nothing: the journal
+  says each such knock was held since a call is on, and the notices
+  daemon is told of none. What the call held waits, once each, what
+  chimed and what came of his kind needs beside it, and as the call
+  ends one knock is made for those of them the shell still holds
+  unread, so one he read in the call, or that left, makes none. That
+  knock is made as any is: his locked screen, his away mark, still
+  keys and another knock's two seconds hold it, and one held then is
+  never made later; the daemon is told which notices it sounded for.
+  His safe word's knock sounds in a call as anywhere and waits for
+  nothing. Asking the calls program was what told the daemon of a
+  knock nobody heard, in the two seconds before a call is heard here
+  and in a call on another machine, and left the shell not knowing
+  which knock was made, so it could make none at the end. Known
+  wrong: a call on another of his machines holds no knock here,
+  where the calls program asked them too; a keeper that dies in a
+  call is read as the call's end ten seconds on, and knocks once
+  then; what came of his kind needs and chimed for nothing, as a
+  line behind a conversation's one knock, is knocked for at the
+  call's end though it would have been silent with no call; and the
+  notices' own taking, which hands the knock what came, is still
+  read and not run.
 - **A conversation knocks once while its letter lies unread**
   (2026-12-16). Two people writing direct messages in runs made ten
   knocks in eighteen minutes on Joel's laptop that afternoon, twelve
@@ -4047,10 +4076,9 @@ What each studio round settled, newest first, with the reason.
   two people who go by one name; read is what the daemon is told,
   so one he read on his phone knocks again only once the program's
   daemon says so, a round later, or the half hour is up; sounded is
-  that the shell started its player, not that a speaker played; and
-  until the shell says a call held a knock, one a call swallowed
-  would be said as sounded, which is why the shell's ask lands with
-  its one knock at a call's end and not before.
+  that the shell started its player, not that a speaker played. A
+  knock a call holds is no longer said as sounded: the shell holds
+  it itself and knocks once as the call ends (the decision above).
 - **The knock's line says what it's for, and what knocks is held by
   a check** (2026-12-16, mending what the reviews of the meeting's
   knock and of the ask for quiet channels left for the shell). The
@@ -4070,9 +4098,7 @@ What each studio round settled, newest first, with the reason.
   screen, and one let through before its answer knocks, its card
   up. Known wrong: one heard inside another's burst is named by no
   line, as its knock makes no sound; his safe word's line names no
-  notice, nor one that chimes heard with it; a knock made while a
-  call is on is said as knocked though the calls program let no
-  sound play, so a count of lines is over by those; how the taking
+  notice, nor one that chimes heard with it; how the taking
   works out that one came, which numbers it gathers and that it
   hands them to the knock are still read, not run, since no check
   loads the notices' own taking; and one held at both ends is told to the shell as
@@ -4231,9 +4257,8 @@ What each studio round settled, newest first, with the reason.
   that lifts, and one whose call he was in before its start knocks
   when he leaves it inside those five minutes; two of one name
   starting within ten minutes knock once; the daemon forgets what
-  it knocked for when it restarts; any call on holds it, not only
-  the meeting's own, and where the calls program can't tell whether
-  one is on it knocks; the journal's line for the knock still says
+  it knocked for when it restarts; any call heard on this machine
+  holds it, not only the meeting's own; the journal's line for the knock still says
   it was for a message to him; and that the shell knocks for a
   raise is read, not run by a check, as it was for Slack's, though
   here a reminder still open makes that the usual way; the first

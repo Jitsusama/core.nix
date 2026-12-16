@@ -19,6 +19,25 @@ describe("what the mesh holds of a session, for its own reading", () => {
 			cell: "7M6JKG",
 			unanswered: [],
 			waits: 0,
+			sought: { count: 0, by: 0 },
+		});
+	});
+
+	it("counts the questions and findings put to it by address in the hour, and the cells that put them", async () => {
+		peer("session-w", ["WCJQSG"], []);
+		peer("session-x", ["XL4N3E"], []);
+		const { emit } = await startSession();
+		const put = (from: string, intent: "question" | "finding" | "fyi") =>
+			fromElsewhere({ from, to: ["@7M6JKG"], intent, text: "a word" });
+		put("XL4N3E", "question");
+		put("XL4N3E", "finding");
+		put("WCJQSG", "question");
+		put("WCJQSG", "fyi");
+		fromElsewhere({ from: "WCJQSG", intent: "question", text: "to everyone" });
+
+		expect(askOwnOnMesh({ emit }, session)?.sought).toEqual({
+			count: 3,
+			by: 2,
 		});
 	});
 

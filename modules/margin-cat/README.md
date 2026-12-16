@@ -207,14 +207,14 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. The
-three are drawn low in their square, legs folded flat and the bag
-pressed to its back, ten rows clear over each as her leap's have: on
+its trot, flatter and sooner from its gallop, then its landing. Its
+pack hangs across its trunk, so nothing stands over its head and the
+three have eleven rows clear over each with a letter in its jaws: on
 his laptop a top window's top is one of its squares under the screen's,
-and it rises all the same. It leaves five pixels up, its bag where its
-trot had it, and climbs half her arc more (`Follows.LEAPS`), so its
-paws clear what hers do and its bag comes to the screen's edge at the
-tuck and is never cut off by it. While
+and it rises its whole arc all the same (`Follows.LEAPS`), from the
+ground up with no step as it leaves, held where it would pass those
+rows so its head is never cut off. A case reads the rows off the
+drawings, so a redrawn pack can't leave the rule behind. While
 she walks it trails her at her walk's pace (`Trots.hers`): two of its
 pixels a frame on his laptop's screen and three on his desk's, where a
 pixel of its is two thirds of one, its trot's drawings turning by the
