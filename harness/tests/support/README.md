@@ -11,11 +11,7 @@ to, a fake pi for handing to an extension, a turn's end as pi says it
 to an extension, a throwaway git repository per test, a stub
 review provider, a carry held as carried whose session's mark says it never left, the machine's disk read as a room's or as no room's, a runtime of its own for job-workflow, jobs as a job host hands them out that are stopped when their case ends, a sense watcher, job host and
 clock a case of a watch for word drives by hand, a stand-in for a
-node's worker socket with a link opened to it, the words by which a
-program a test starts reaches a socket from inside its folder, however
-long the folder's path, the entry that tells a process started with an
-environment of its own where the run keeps its sockets' short names, a
-stand-in server listening at a path by its socket's name, a
+node's worker socket with a link opened to it, a
 scratch folder a test
 and the lines of the firings file kept in one, and a two-session host for
 conversation isolation tests.
@@ -23,3 +19,9 @@ conversation isolation tests.
 Also here: a folder of session logs written as pi writes its own, for
 the tests of what is read back of them, and a quest's own change kept
 as its record keeps it, standing as a test says.
+
+`sockets/` holds what a test needs where its folder may lie deeper
+than a Unix address holds: a stand-in server listening by its socket's
+name, the entry a process started with an environment of its own takes
+to find the run's short names, and the words by which a program a test
+starts reaches a socket from inside its folder.

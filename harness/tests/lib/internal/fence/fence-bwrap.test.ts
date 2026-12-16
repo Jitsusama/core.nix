@@ -36,7 +36,7 @@ import { routedPackedRefs } from "../../../../lib/internal/fence/fence-git-route
 import { gitRun } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
-import { CONNECT_FROM_ITS_FOLDER } from "../../../support/socket-from-its-folder.ts";
+import { CONNECT_FROM_ITS_FOLDER } from "../../../support/sockets/from-its-folder.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();

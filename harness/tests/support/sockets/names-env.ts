@@ -7,7 +7,7 @@
  * written.
  */
 
-import { SOCKET_NAMES } from "../setup/temp-root.ts";
+import { SOCKET_NAMES } from "../../setup/temp-root.ts";
 
 /** The run's folder of socket names, as an environment's own entry. */
 export function socketNamesEnv(): Record<string, string> {

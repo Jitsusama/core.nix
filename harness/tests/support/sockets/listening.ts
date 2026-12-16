@@ -5,7 +5,7 @@
  */
 
 import type { Server } from "node:net";
-import { socketName } from "../../lib/internal/socket-name.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 /** Resolves once `server` listens at `path`. */
 export function listening(server: Server, path: string): Promise<void> {

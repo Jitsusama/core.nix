@@ -15,7 +15,7 @@ import {
 } from "../../../host/service/protocol.ts";
 import { serveHost } from "../../../host/service/serve.ts";
 import { gone } from "../../support/processes.ts";
-import { socketNamesEnv } from "../../support/socket-names-env.ts";
+import { socketNamesEnv } from "../../support/sockets/names-env.ts";
 
 // The net is process-wide, so the worker keeps its own handling; the
 // killed host sets it in its own process, where it belongs.

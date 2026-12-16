@@ -21,7 +21,7 @@ import {
 	withQuestLock,
 } from "../../../lib/internal/quest/io.ts";
 import { journalIn } from "../../../lib/internal/quest/write-journal.ts";
-import { listening } from "../../support/listening.ts";
+import { listening } from "../../support/sockets/listening.ts";
 
 let dir: string;
 
