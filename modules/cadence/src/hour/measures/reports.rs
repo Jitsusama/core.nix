@@ -48,62 +48,88 @@ pub const REPORTS_SINCE: i64 = 3 * 24 * 3600;
 /// about it, since a session puts the look up as it finishes writing.
 const LOOK_BEFORE: i64 = 3600;
 
-/// The looks sessions carry in their presences, as each realm's node
-/// names its sessions (`{"Ok": {"Sessions": [...]}}`, each with its
-/// `presence.looks`), each given its session's quest where it names none.
-/// A look laid on another machine is on Joel's list by its session's
-/// presence and never reaches this machine's look folder: on 16 December
-/// a worker machine's report, put to him with four choices since 10:30Z,
-/// was counted as asked nothing, and no look laid on a worker had reached
-/// home's folder since 1 December. A realm whose node gave no such answer
-/// carries none, so its sessions' reports are judged by the folder alone,
-/// as every report was before.
-fn carried_looks(sessions: &[(String, String)]) -> Vec<Value> {
-    sessions
-        .iter()
-        .filter_map(|(_, answer)| serde_json::from_str::<Value>(answer).ok())
-        .flat_map(|answer| {
-            let all = answer["Ok"]["Sessions"]
-                .as_array()
-                .cloned()
-                .unwrap_or_default();
-            all.into_iter().flat_map(|session| {
-                let quest = session["quest"].clone();
-                let looks = session["presence"]["looks"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
-                looks
-                    .into_iter()
-                    .filter(Value::is_object)
-                    .map(move |mut look| {
-                        if look["quest"].is_null() {
-                            look["quest"] = quest.clone();
-                        }
-                        look
-                    })
-            })
+/// The states a presence says a look in while it stands on his list: one
+/// he is done with is said no more.
+const STANDS: [&str; 2] = ["waiting", "opened"];
+
+/// The looks a session carries in its presence that stand on Joel's list,
+/// as a realm's node names the session (`presence.looks`). A look laid on
+/// another machine is on his list by its session's presence and never
+/// reaches this machine's look folder: on 16 December a worker machine's
+/// report, put to him with four choices since 10:30Z, was counted as asked
+/// nothing, and no look laid on a worker had reached home's folder since
+/// 1 December.
+///
+/// Only what his list shows is carried, as the launcher reads a presence
+/// (`LookStands.js`, and the portal's `looks.rs`): a look of a session
+/// that runs or is parked, which says its `id`, its `title` and its
+/// `target`, in a state that stands. An ended session's presence is as it
+/// last wrote it, so its looks would wait for good. Each is its session's
+/// quest's, whatever quest it claims, and asks something only where it
+/// says so: a presence is its session's own word, and any session can
+/// still put a look that names a report it never wrote.
+fn carried(session: &Value) -> Vec<Value> {
+    let gone = session["state"].as_str() == Some("ended")
+        && session["presence"]["state"].as_str() != Some("parked");
+    if gone {
+        return Vec::new();
+    }
+    let says = |look: &Value, field: &str| {
+        look[field]
+            .as_str()
+            .is_some_and(|said| !said.trim().is_empty())
+    };
+    session["presence"]["looks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|&look| {
+            ["id", "title", "target"]
+                .iter()
+                .all(|&field| says(look, field))
+        })
+        .filter(|look| look["state"].as_str().is_some_and(|s| STANDS.contains(&s)))
+        .map(|look| {
+            let asks = look["asks"] == Value::Bool(true);
+            let mut look = look.clone();
+            look["quest"] = session["quest"].clone();
+            look["asks"] = Value::Bool(asks);
+            look
         })
         .collect()
 }
 
-/// This machine's looks, `here`, with those the sessions carry that it
-/// doesn't hold, by their `id`: a session of this machine carries the look
-/// its folder holds, and the folder's says what became of it, answered or
-/// taken back, where a presence may still say it waits. A carried look
-/// with no `id` is added, as nothing says it is one held here.
+/// This machine's looks, `here`, with those the sessions of each realm
+/// carry that it doesn't hold, by their `id` and `target` together: a
+/// session of this machine carries the look its folder holds, and the
+/// folder's says what became of it, answered or taken back, where a
+/// presence may still say it waits. One that says a held look's `id` over
+/// something else is a look of its own, as the portal reads it. None
+/// where `here` is none, so a folder that couldn't be read stays an
+/// unread list whatever the sessions carry.
+///
+/// A realm whose node gave no answer naming its sessions adds none, so
+/// while a node is down the reports its worker machines' sessions put to
+/// him are judged by the folder alone, as every report was before, and
+/// count as asked nothing.
 #[must_use]
-pub fn with_carried(mut here: Vec<Value>, sessions: &[(String, String)]) -> Vec<Value> {
-    let carried: Vec<Value> = carried_looks(sessions)
-        .into_iter()
-        .filter(|look| {
-            look["id"]
-                .as_str()
-                .is_none_or(|id| !here.iter().any(|held| held["id"].as_str() == Some(id)))
-        })
-        .collect();
-    here.extend(carried);
-    here
+pub fn with_carried(here: Option<Vec<Value>>, sessions: &[(String, String)]) -> Option<Vec<Value>> {
+    let mut all = here?;
+    let named = sessions
+        .iter()
+        .filter_map(|(_, answer)| serde_json::from_str::<Value>(answer).ok());
+    for answer in named {
+        let listed = answer["Ok"]["Sessions"].as_array();
+        for look in listed.into_iter().flatten().flat_map(carried) {
+            let held = all
+                .iter()
+                .any(|held| held["id"] == look["id"] && held["target"] == look["target"]);
+            if !held {
+                all.push(look);
+            }
+        }
+    }
+    Some(all)
 }
 
 /// Reports and reviews still in draft, written at least 2 hours ago and in
@@ -294,47 +320,83 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_look_a_session_on_another_machine_carries_asks_joel_as_one_in_the_folder_does() {
+    /// The file of the report no carried look puts to him, and of the one a
+    /// look names as its worker machine holds it.
+    const P: &str = "/r/RPRT-PPPPPP.md";
+    const MINE: &str = "/world/node/share/quests/QEST-20261116-MMMMMM/reports/RPRT-MMMMMM.md";
+
+    /// A look as a presence says one, 8 hours ago.
+    fn standing(id: &str, target: &str, asks: bool, state: &str) -> Value {
+        json!({"id": id, "title": "A report to read", "kind": "file", "target": target,
+               "at": at(8 * 60), "asks": asks, "state": state})
+    }
+
+    /// Four drafted reports, their quests, and the looks a worker machine's
+    /// sessions carry of them, as `with_carried` reads them beside an empty
+    /// folder: every way a presence says a look, or says none.
+    fn a_worker_s_day() -> ([Report; 4], [Quest; 4], Vec<Value>) {
         let drafted = |short: &str| Report {
             id: format!("RPRT-{short}"),
             quest: format!("QEST-20261116-{short}"),
             stage: "draft".to_owned(),
             written: NOW - 9 * 3600,
         };
-        let reports = [drafted("MMMMMM"), drafted("NNNNNN"), drafted("PPPPPP")];
+        let reports = [
+            drafted("MMMMMM"),
+            drafted("NNNNNN"),
+            drafted("PPPPPP"),
+            drafted("UUUUUU"),
+        ];
         let quests = [
             quest_of("MMMMMM", "active", "driving", None),
             quest_of("NNNNNN", "active", "driving", None),
             quest_of("PPPPPP", "active", "driving", None),
+            quest_of("UUUUUU", "active", "driving", None),
         ];
+        let (p, mine) = (P, MINE);
         // NW0KRT's look of 16 December as home's node named it: under its
         // session's presence, its target the report's file as the worker
         // machine holds it, and no quest of its own.
         let work = json!({"Ok": {"Sessions": [
-            {"address": "MMMMMM", "machine": "a-worker", "quest": "QEST-20261116-MMMMMM",
+            {"address": "MMMMMM", "machine": "a-worker", "state": "idle",
+             "quest": "QEST-20261116-MMMMMM",
              "presence": {"looks": [
                  {"act": "Read and Decide", "asks": true, "at": at(30 * 60), "kind": "file",
-                  "state": "waiting", "choices": [{"value": "yes"}],
-                  "target": "/world/node/share/quests/QEST-20261116-MMMMMM/reports/RPRT-MMMMMM.md"}]}},
+                  "id": "m-1", "title": "The trial's report", "state": "waiting",
+                  "choices": [{"value": "yes"}], "target": mine}]}},
             // A look about the quest's pull request, laid after the report
             // was written: it is its session's quest's.
             {"address": "NNNNNN", "quest": "QEST-20261116-NNNNNN",
+             "presence": {"looks": [standing("n-1", "https://a/pr/3", true, "waiting"),
+                                    7, "a look"]}},
+            // A quest a look claims is not taken: it is its session's.
+            {"address": "OTHERS", "quest": "QEST-20261116-OTHERS",
              "presence": {"looks": [
-                 {"asks": true, "at": at(8 * 60), "kind": "pr", "state": "waiting",
-                  "target": "https://a/pr/3"},
-                 7, "a look"]}},
-            // One that names a quest keeps it, whatever its session's is.
-            {"address": "OTHERS", "quest": "QEST-20261116-PPPPPP",
+                 {"id": "o-1", "title": "A change", "asks": true, "at": at(8 * 60),
+                  "kind": "pr", "state": "waiting", "quest": "QEST-20261116-PPPPPP",
+                  "target": "https://a/pr/4"}]}},
+            // One he opened that asked nothing puts nothing to him, and one
+            // that doesn't say whether it asks is read as asking nothing.
+            {"address": "OPENED", "quest": "QEST-20261116-PPPPPP",
              "presence": {"looks": [
-                 {"asks": true, "at": at(8 * 60), "kind": "pr", "state": "waiting",
-                  "quest": "QEST-20261116-OTHERS", "target": "https://a/pr/4"}]}},
-            // One that asked nothing and was seen puts nothing to him,
-            // carried or held here.
-            {"address": "SEENIT", "quest": "QEST-20261116-PPPPPP",
+                 standing("p-1", p, false, "opened"),
+                 {"id": "p-2", "title": "A report", "at": at(8 * 60), "kind": "file",
+                  "state": "opened", "target": p}]}},
+            // An ended session's presence is as it last wrote it; a parked
+            // one's looks still stand on his list.
+            {"address": "ENDED0", "state": "ended", "quest": "QEST-20261116-PPPPPP",
+             "presence": {"looks": [standing("p-3", p, true, "waiting")]}},
+            {"address": "PARKED", "state": "ended", "quest": "QEST-20261116-UUUUUU",
+             "presence": {"state": "parked",
+                          "looks": [standing("u-1", "/r/RPRT-UUUUUU.md", true, "waiting")]}},
+            // What his list never shows: no id, no title, or done with.
+            {"address": "UNSEEN", "quest": "QEST-20261116-PPPPPP",
              "presence": {"looks": [
-                 {"asks": false, "at": at(8 * 60), "kind": "file", "state": "resolved",
-                  "target": "/r/RPRT-PPPPPP.md"}]}},
+                 {"title": "A report", "asks": true, "at": at(8 * 60), "kind": "file",
+                  "state": "waiting", "target": p},
+                 {"id": "p-4", "title": " ", "asks": true, "at": at(8 * 60), "kind": "file",
+                  "state": "waiting", "target": p},
+                 standing("p-5", p, true, "resolved")]}},
             {"address": "NOLOOK", "quest": "QEST-20261116-PPPPPP", "presence": {}},
             {"address": "ODDONE", "presence": {"looks": "none"}},
             {"address": "BARE00"}]}});
@@ -347,37 +409,67 @@ mod tests {
                 json!({"Err": "no such realm"}).to_string(),
             ),
         ];
-        let carried = carried_looks(&sessions);
+        let carried = with_carried(Some(Vec::new()), &sessions).expect("a list that was read");
+        (reports, quests, carried)
+    }
+
+    #[test]
+    fn a_session_carries_the_looks_his_list_shows_of_it_as_its_quest_s() {
+        let (_, _, carried) = a_worker_s_day();
+        let (p, mine) = (P, MINE);
         assert_eq!(
             carried
                 .iter()
-                .map(|look| (look["quest"].as_str(), look["target"].as_str()))
+                .map(|look| {
+                    (
+                        look["quest"].as_str(),
+                        look["target"].as_str(),
+                        look["asks"].as_bool(),
+                    )
+                })
                 .collect::<Vec<_>>(),
             [
+                (Some("QEST-20261116-MMMMMM"), Some(mine), Some(true)),
                 (
-                    Some("QEST-20261116-MMMMMM"),
-                    Some("/world/node/share/quests/QEST-20261116-MMMMMM/reports/RPRT-MMMMMM.md")
+                    Some("QEST-20261116-NNNNNN"),
+                    Some("https://a/pr/3"),
+                    Some(true)
                 ),
-                (Some("QEST-20261116-NNNNNN"), Some("https://a/pr/3")),
-                (Some("QEST-20261116-OTHERS"), Some("https://a/pr/4")),
-                (Some("QEST-20261116-PPPPPP"), Some("/r/RPRT-PPPPPP.md")),
+                (
+                    Some("QEST-20261116-OTHERS"),
+                    Some("https://a/pr/4"),
+                    Some(true)
+                ),
+                (Some("QEST-20261116-PPPPPP"), Some(p), Some(false)),
+                (Some("QEST-20261116-PPPPPP"), Some(p), Some(false)),
+                (
+                    Some("QEST-20261116-UUUUUU"),
+                    Some("/r/RPRT-UUUUUU.md"),
+                    Some(true)
+                ),
             ],
-            "a carried look was lost, one that is no look was kept, or a look's quest \
-             isn't its own where it names one and its session's where it names none"
+            "a look that stands on his list was lost, or one of an ended session, one his \
+             list never shows or what is no look was kept, or a look's quest isn't its \
+             session's, or one that doesn't say it asks reads as asking"
         );
+    }
+
+    #[test]
+    fn a_look_a_session_on_another_machine_carries_asks_joel_as_one_in_the_folder_does() {
+        let (reports, quests, carried) = a_worker_s_day();
         let asked_nothing =
             |looks: &[Value]| unasked(&reports, Some(looks), Some(&quests), NOW, "FALLBACK").behind;
         assert_eq!(
             asked_nothing(&carried),
             ["PPPPPP's RPRT-PPPPPP, drafted 9 h ago, asked nothing · FALLBACK"],
             "a report a carried look names, or one whose quest's session carries a look \
-             laid since it was written, still counted, or the one whose only look asked \
-             nothing and was seen didn't"
+             laid since it was written, still counted, or the one no look his list shows \
+             asks about didn't"
         );
         assert_eq!(
             asked_nothing(&[]).len(),
-            3,
-            "by the folder alone, which holds none of them, each of the three counts"
+            4,
+            "by the folder alone, which holds none of them, each of the four counts"
         );
     }
 
@@ -401,44 +493,54 @@ mod tests {
             quest_of("SSSSSS", "active", "driving", None),
             quest_of("TTTTTT", "active", "driving", None),
         ];
-        let look = |id: Option<&str>, report: &str, asks: bool, state: &str| {
-            let mut said = json!({"target": format!("/r/RPRT-{report}.md"), "at": at(8 * 60),
-                                  "asks": asks, "state": state});
-            if let Some(id) = id {
-                said["id"] = json!(id);
-            }
-            said
+        let look = |id: &str, report: &str, asks: bool, state: &str| {
+            standing(id, &format!("/r/RPRT-{report}.md"), asks, state)
         };
         // The folder says the first was seen and asked nothing; its
         // session's presence, written before, still says it waits.
         let here = vec![
-            look(Some("l-1"), "QQQQQQ", false, "resolved"),
-            look(Some("l-4"), "TTTTTT", true, "resolved"),
+            look("l-1", "QQQQQQ", false, "resolved"),
+            look("l-4", "TTTTTT", true, "resolved"),
         ];
+        // The third says a held look's id over another report: its own look.
         let work = json!({"Ok": {"Sessions": [
             {"address": "QQQQQQ", "quest": "QEST-20261116-QQQQQQ", "presence": {"looks": [
-                look(Some("l-1"), "QQQQQQ", false, "waiting")]}},
+                look("l-1", "QQQQQQ", false, "waiting")]}},
             {"address": "RRRRRR", "quest": "QEST-20261116-RRRRRR", "presence": {"looks": [
-                look(Some("l-2"), "RRRRRR", true, "waiting")]}},
+                look("l-2", "RRRRRR", true, "waiting")]}},
             {"address": "SSSSSS", "quest": "QEST-20261116-SSSSSS", "presence": {"looks": [
-                look(None, "SSSSSS", true, "waiting")]}}]}});
+                look("l-4", "SSSSSS", true, "waiting")]}}]}});
         let sessions = [
             ("work".to_owned(), work.to_string()),
             ("personal".to_owned(), "the node didn't answer".to_owned()),
+            // A session two realms name carries its look once.
+            ("lab".to_owned(), work.to_string()),
         ];
-        let all = with_carried(here.clone(), &sessions);
+        let all = with_carried(Some(here.clone()), &sessions).expect("a list that was read");
         assert_eq!(
             all.iter()
-                .map(|look| (look["id"].as_str(), look["state"].as_str()))
+                .map(|look| {
+                    (
+                        look["id"].as_str(),
+                        look["target"].as_str(),
+                        look["state"].as_str(),
+                    )
+                })
                 .collect::<Vec<_>>(),
             [
-                (Some("l-1"), Some("resolved")),
-                (Some("l-4"), Some("resolved")),
-                (Some("l-2"), Some("waiting")),
-                (None, Some("waiting")),
+                (Some("l-1"), Some("/r/RPRT-QQQQQQ.md"), Some("resolved")),
+                (Some("l-4"), Some("/r/RPRT-TTTTTT.md"), Some("resolved")),
+                (Some("l-2"), Some("/r/RPRT-RRRRRR.md"), Some("waiting")),
+                (Some("l-4"), Some("/r/RPRT-SSSSSS.md"), Some("waiting")),
             ],
             "a look held here was added again from its session's presence, or the \
-             presence's word of it was taken over the folder's, or a carried look was lost"
+             presence's word of it was taken over the folder's, or a carried look was \
+             lost or said twice, or one saying a held id over something else was dropped"
+        );
+        assert_eq!(
+            with_carried(None, &sessions),
+            None,
+            "a folder that couldn't be read gave a list to judge by"
         );
         assert_eq!(
             unasked(&reports, Some(&all), Some(&quests), NOW, "FALLBACK").behind,
@@ -454,7 +556,7 @@ mod tests {
                 json!({"Ok": {"Machines": []}}).to_string(),
             ),
         ];
-        let alone = with_carried(here.clone(), &unanswered);
+        let alone = with_carried(Some(here.clone()), &unanswered).expect("a list that was read");
         assert_eq!(
             alone, here,
             "an answer that names no session changed the looks"

@@ -560,8 +560,10 @@ fn read_realms(
     measures.push(measures::mapped(exit, &out, fallback));
     // A look laid on another machine never reaches this folder: it is on
     // his list by its session's presence, which each realm's node names.
-    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"))
-        .map(|here| measures::with_carried(here, &sessions));
+    let looks = measures::with_carried(
+        looks(&state_home.join("pi/agentic-harness.pi/looks")),
+        &sessions,
+    );
     measures.push(measures::unasked(
         // The measure judges the last 3 days alone, so older files
         // aren't opened.
