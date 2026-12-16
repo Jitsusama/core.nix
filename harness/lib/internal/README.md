@@ -198,8 +198,9 @@ no caller reads by.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
-  queue times, the host its changes live on and the launcher's
-  command that prints a host's key. The package holds no place's
+  queue times, the build tools and the large repositories whose work
+  the queue orders (`heavy.ts`), the host its changes live on and the
+  launcher's command that prints a host's key. The package holds no place's
   names, so a machine told nothing does without. The host and the
   command are read from the home folder's own config alone
   (`own-config.ts`), and only where no link on the way to that file
