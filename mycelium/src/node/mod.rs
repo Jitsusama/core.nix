@@ -191,6 +191,8 @@ mod run_dialled;
 mod run_temporary;
 mod secret;
 mod secret_asks;
+mod seen_on;
+use seen_on::sightings_of;
 mod sensed;
 mod sensing;
 mod session_made;
@@ -1905,62 +1907,6 @@ fn recorded_quest<'a>(
         address: &session.address,
     };
     Some((known, ordered::quest_of(known, quests).ok()?))
-}
-
-/// Where `sessions`, and the sessions other machines ran that were let go
-/// here as `gone`, are seen, for judging carries: each running or parked,
-/// by its pi session's id where its presence names one, on its machine;
-/// each ended, on every machine it is seen ended on; and each quest, on
-/// every machine a session of it runs or is parked on, with when that
-/// session was begun where its id says ([`kept::begun`]) and that is no
-/// further past `now`, in milliseconds since the epoch, than
-/// [`kept::BEGUN_AHEAD`]. A session seen running anywhere isn't taken as
-/// ended, though another sighting says it is.
-fn sightings_of(sessions: Vec<Session>, gone: &[store::Presence], now: i64) -> kept::Sightings {
-    let pi_id = |presence: &serde_json::Value, id: &str| {
-        presence
-            .get("session")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or(id)
-            .to_owned()
-    };
-    let mut sightings = kept::Sightings::default();
-    for one in gone {
-        if let Some(machine) = &one.elsewhere {
-            sightings
-                .ended_on
-                .entry(pi_id(&one.body, &one.session))
-                .or_default()
-                .insert(machine.clone());
-        }
-    }
-    for session in sessions {
-        let id = pi_id(&session.presence, &session.id);
-        if !stands(&session) {
-            if session.state == SessionState::Ended {
-                sightings
-                    .ended_on
-                    .entry(id)
-                    .or_default()
-                    .insert(session.machine);
-            }
-            continue;
-        }
-        let ahead = i64::try_from(kept::BEGUN_AHEAD.as_millis())
-            .map_or(i64::MAX, |slack| now.saturating_add(slack));
-        let begun = kept::begun(&id).filter(|begun| *begun <= ahead);
-        if let (Some(quest), Some(begun)) = (&session.quest, begun) {
-            sightings
-                .quest_on
-                .entry(quest.clone())
-                .or_default()
-                .push((session.machine.clone(), begun));
-        }
-        sightings.runs_on.insert(id, session.machine);
-    }
-    let running = &sightings.runs_on;
-    sightings.ended_on.retain(|id, _| !running.contains_key(id));
-    sightings
 }
 
 /// Waits until `told` says its records changed, or forever where there is
@@ -7767,7 +7713,7 @@ struct MadeFrom {
     /// always was.
     heard: Vec<i64>,
     /// The sessions, each as it goes by here.
-    sessions: Vec<Session>,
+    sessions: Vec<Arc<Session>>,
     /// The teams' records.
     teams: Arc<BTreeMap<String, serde_json::Value>>,
 }
@@ -9836,10 +9782,11 @@ fn since_unlisted(unlisted: Option<&asker::Unlisted>) -> String {
 
 /// The machine and hold of each of `sessions` that names one, which the
 /// book's starters are held to ([`starts::Starters::but_shared`]).
-fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
-    sessions
-        .iter()
-        .filter_map(|session| Some((session.machine.as_str(), session.held.as_deref()?)))
+fn claims<'a>(
+    sessions: impl IntoIterator<Item = &'a Session>,
+) -> impl Iterator<Item = (&'a str, &'a str)> {
+    let each = sessions.into_iter();
+    each.filter_map(|session| Some((session.machine.as_str(), session.held.as_deref()?)))
 }
 
 /// How many sessions the log names of those that claim one hold.
@@ -9904,20 +9851,20 @@ fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<fo
     // The book names a hold's starter only where one living session
     // claims it, as each reader of it that judges an end or a
     // reopening does.
-    let sessions = inner.state.sessions();
-    let starters = starts.starters().but_shared(claims(&sessions));
+    let sessions = inner.state.shared_sessions();
+    let each = || sessions.iter().map(AsRef::as_ref);
+    let starters = starts.starters().but_shared(claims(each()));
     // Judged of every session held, whatever machine runs it, so a
     // cell here is told of its double elsewhere, and the one the book
     // started holds the quest's purpose.
-    let doubled = hub::doubles(&sessions, |session| {
+    let doubled = hub::doubles(each(), |session| {
         session
             .held
             .as_deref()
             .and_then(|held| starters.of(&session.machine, held))
             .is_some()
     });
-    let mut cells: Vec<forage::Cell> = sessions
-        .into_iter()
+    let mut cells: Vec<forage::Cell> = each()
         .filter(|session| session.machine == machine)
         .filter_map(|session| {
             let started = session
@@ -9930,7 +9877,7 @@ fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<fo
                 .as_str()
                 .filter(|address| forage::is_address(address))
                 .map(str::to_owned);
-            let quest = session.quest?;
+            let quest = session.quest.clone()?;
             // Only a living one of a double is told it: one parked or
             // ended keeps its own purpose and names none.
             let double = doubled
@@ -9944,13 +9891,12 @@ fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<fo
                     .filter(|double| double.holder != session.id)
                     .map(|double| double.holder_address.clone()),
                 quest,
-                address: session.address,
-                session: session.id,
+                address: session.address.clone(),
+                session: session.id.clone(),
                 started_by_book: started.is_some(),
                 started_by: started.or_else(|| {
-                    session
-                        .orchestrated_by
-                        .filter(|address| forage::is_address(address))
+                    let by = session.orchestrated_by.as_ref();
+                    by.filter(|address| forage::is_address(address)).cloned()
                 }),
                 split_from,
                 split_into: forage::addresses(&lineage["split_into"]),
@@ -10738,7 +10684,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now().as_millisecond();
         let inner = self.lock();
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        for session in inner.state.sessions() {
+        for session in inner.state.each_session() {
             let mut addresses: Vec<String> = session.presence["addresses"]
                 .as_array()
                 .into_iter()
@@ -12457,7 +12403,7 @@ impl<S: Store> Shared<S> {
     /// quest, for judging carries, with the sessions other machines ran
     /// that it let go as ended.
     fn sightings(&self) -> kept::Sightings {
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
         sightings_of(
             sessions,
             &self.store.gone(),
@@ -12470,7 +12416,7 @@ impl<S: Store> Shared<S> {
     /// quest, since another session of the quest doesn't show the trees
     /// this one left were taken.
     fn runs_on(&self) -> HashMap<String, String> {
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
         sightings_of(sessions, &[], jiff::Timestamp::now().as_millisecond()).runs_on
     }
 
@@ -12836,7 +12782,8 @@ impl<S: Store> Shared<S> {
                 Some((address, quest))
             })
             .collect();
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
+        let each = sessions.iter().map(AsRef::as_ref);
         let timeless = std::cell::Cell::new(false);
         let heard = |time: &str| {
             millis_read(time).unwrap_or_else(|| {
@@ -12844,7 +12791,7 @@ impl<S: Store> Shared<S> {
                 millis_at(time)
             })
         };
-        let teams = team::teams(&sessions, &quests, parked, &self.machine, heard)
+        let teams = team::teams(each, &quests, parked, &self.machine, heard)
             .into_iter()
             .map(|(id, heard, fields)| {
                 let record = daemon::record(team::KIND, &id, heard, fields);
@@ -13085,8 +13032,8 @@ impl<S: Store> Shared<S> {
     /// arrived named as it goes by, each titled as the cell it is named
     /// for is.
     fn woven_records_of(&self, weave: &woven::Weave) -> BTreeMap<String, daemon::Record> {
-        let mut sessions = self.lock().state.sessions();
-        let own = self.arrivals.own(&sessions);
+        let mut sessions = self.lock().state.shared_sessions();
+        let own = self.arrivals.own(sessions.iter().map(AsRef::as_ref));
         // Named as they stand as cells, so each network's first cell is
         // found as the cell records name it and titled as they title it.
         self.arrivals.named(&mut sessions);
@@ -13096,7 +13043,8 @@ impl<S: Store> Shared<S> {
             let standing = standing::standing(session, here, &parked, &self.boot);
             network::lean(session, &self.machine, standing)
         };
-        woven::records(weave, &own, &woven::titles(weave, &sessions, read))
+        let titles = woven::titles(weave, sessions.iter().map(AsRef::as_ref), read);
+        woven::records(weave, &own, &titles)
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
@@ -13239,10 +13187,10 @@ impl<S: Store> Shared<S> {
             || Arc::new(self.team_records()),
             |telling| self.teams_told(telling),
         );
-        let mut sessions = self.lock().state.sessions();
+        let mut sessions = self.lock().state.shared_sessions();
         self.arrivals.named(&mut sessions);
         let mut timeless = false;
-        let heard = |session: &Session| {
+        let heard = |session: &Arc<Session>| {
             millis_read(&session.at).unwrap_or_else(|| {
                 timeless = true;
                 millis_at(&session.at)
@@ -13253,7 +13201,7 @@ impl<S: Store> Shared<S> {
             telling.unread(timeless);
         }
         MadeFrom {
-            standing: sessions.iter().map(standing).collect(),
+            standing: sessions.iter().map(|one| standing(one)).collect(),
             heard,
             sessions,
             teams,
@@ -13316,7 +13264,7 @@ impl<S: Store> Shared<S> {
     }
 
     fn event_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
         sessions
             .iter()
             .flat_map(|session| {
@@ -13695,12 +13643,13 @@ impl<S: Store> Shared<S> {
     /// judgement just listed as held, the jobs queued and the sessions
     /// as last judged: a file read, so asked off the node's loop.
     fn holds_work(&self, held: &[hold::Held]) -> bool {
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
         let now = jiff::Timestamp::now().as_second();
         let queued = place::queue()
             .map(|queue| room::queued_by(&queue, now))
             .unwrap_or_default();
-        awake::at_work(&self.machine, held, &sessions, &queued)
+        let each = sessions.iter().map(AsRef::as_ref);
+        awake::at_work(&self.machine, held, each, &queued)
     }
 
     /// What the node does each minute: it measures this machine, hands its
