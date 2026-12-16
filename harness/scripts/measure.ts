@@ -13,7 +13,8 @@
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
  * week's measure is the audit's week and the sensor over the same
- * seven days, by ISO week.
+ * seven days, by ISO week. Last come the waits on one named cell or
+ * machine over those seven days (`waits-on-one.ts`), a row a day.
  *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
@@ -52,11 +53,14 @@ import {
 	openLedgerReader,
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
+import { backupIndexPath } from "../lib/internal/logs/session-logs.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { renderWaits } from "../lib/mesh/waits-on-one.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
+import { count as waitsOnOne } from "./waits-on-one.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
 const SENSED_DAYS = 7;
@@ -161,6 +165,15 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
+	const waits = renderWaits(
+		waitsOnOne({
+			mesh: stateDir("mesh-workflow"),
+			sessions: sessionsDir(),
+			index: backupIndexPath(),
+			now: opts.now,
+			days: SENSED_DAYS,
+		}),
+	).replace(/^#/gm, "##");
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -180,6 +193,8 @@ export async function measure(opts: {
 		theVoid.trimEnd(),
 		"",
 		sensed.trimEnd(),
+		"",
+		waits.trimEnd(),
 		"",
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
