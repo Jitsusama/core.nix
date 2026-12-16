@@ -5,8 +5,7 @@
  * says a change found merged that nobody said landed.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +21,7 @@ import {
 	sayLanded,
 } from "../../../lib/internal/session/landings.ts";
 import { landingKept } from "../../../lib/mesh/landing-history.ts";
+import { keepCarried } from "../../../lib/mesh/looks/carried.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	keepProposed,
@@ -29,15 +29,20 @@ import {
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
+import {
+	folder,
+	removeAll,
+} from "../../lib/internal/carry/support/machines.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const PULL = "https://github.com/acme/widgets/pull/1";
 
+const made: string[] = [];
 let dir: string;
 let looks: string;
 let sessions: string;
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "own-landed-wiring-"));
+	dir = folder(made, "own-landed-wiring");
 	looks = join(dir, "looks");
 	sessions = join(dir, "sessions");
 	mkdirSync(looks);
@@ -47,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
-	rmSync(dir, { recursive: true, force: true });
+	removeAll(made);
 });
 
 /** The session whose mesh this is. */
@@ -146,6 +151,35 @@ describe("a change of the quest's found merged that nobody said landed", () => {
 				{ ref: "widgets#1", url: PULL, onto: "main", untold: true },
 			]),
 		);
+	});
+});
+
+describe("a change a carry brought into the quest's record, found merged", () => {
+	it("is said by nobody here where it merged before it came, and kept as carried", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Date.parse("2026-12-08T11:45:00Z"));
+		const [change] = ownChanges(ownChangesBeside(looks), QUEST);
+		if (change === undefined) throw new Error("the quest keeps no change");
+		// It came ten minutes after the merge GitHub answers with.
+		keepCarried(change.file, Date.parse("2026-12-08T11:40:00Z"));
+		const { m } = mesh("MERGED");
+		const landed: Landing[] = [];
+		onLanded(m.pi.events, (one) => landed.push(one));
+		const judged = change.file.replace(/\.json$/, ".told");
+
+		keepLooksClock(m, peer);
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		await vi.waitFor(() => expect(kept()).toBe("merged"));
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		clearInterval(m.looksClock);
+		vi.useRealTimers();
+
+		await vi.waitFor(() =>
+			expect(JSON.parse(readFileSync(judged, "utf8"))).toMatchObject({
+				how: "carried",
+			}),
+		);
+		expect(landed, "nothing is said of it here").toEqual([]);
 	});
 });
 
