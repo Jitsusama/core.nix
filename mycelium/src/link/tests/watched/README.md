@@ -1,0 +1,9 @@
+# Who Shows a Session: The Cases Kept Apart
+
+What `../watched.rs` keeps apart from itself, each a module of it:
+
+- `unjoined.rs`: a held session told to an end that is no worker, by
+  what its holder counts of the terminals joined to it. One a
+  terminal is joined to, one whose holder says no count, and what a
+  session nobody is joined to says that is no word for a viewer to
+  draw each keep the pace.
