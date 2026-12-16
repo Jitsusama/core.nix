@@ -638,6 +638,43 @@ mod tests {
         );
     }
 
+    // A day with none said again is within its target, and the card says
+    // nothing behind most rows within theirs: the week's count was never
+    // seen on a quiet day.
+    #[test]
+    fn the_card_says_the_weeks_said_again_on_a_quiet_day_and_the_latest_on_one_line() {
+        let long = "the \"bar\" is too tight\nagain ".repeat(8);
+        let quiet = said(&json!({
+            "again": 0, "again_week": 3, "again_of": {"FIX001": 3}, "again_latest": long
+        }));
+        let shown = crate::hour::lines::shown_lines(Class::Pains, &[&quiet]);
+        assert_eq!(
+            shown.get(1..3),
+            Some(
+                [
+                    "  3 in the week".to_owned(),
+                    "  by whose closing didn't hold, or who was sent it: FIX001 3".to_owned(),
+                ]
+                .as_slice()
+            ),
+            "the week's count and its cells weren't on the card of a quiet day: {shown:?}"
+        );
+        let latest = shown.get(3).map_or("", String::as_str);
+        let words = latest
+            .strip_prefix("  the latest: \"")
+            .and_then(|rest| rest.strip_suffix(" ...\""));
+        assert!(
+            shown.len() == 4
+                && words.is_some_and(|words| {
+                    words.starts_with("the 'bar' is too tight again the 'bar'")
+                        && !words.contains(['"', '\n'])
+                        && words.chars().count() <= QUOTED
+                }),
+            "the latest wasn't one line of his words, cut and said to be, its quotes \
+             unable to close the card's: {latest:?}"
+        );
+    }
+
     #[test]
     fn a_summary_that_cant_say_the_pains_said_again_leaves_them_unjudged() {
         let uncounted = json!({"at": (NOW - 60) * 1000, "open": 0}).to_string();
