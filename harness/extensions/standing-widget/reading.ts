@@ -14,6 +14,12 @@
  * where the record holds no line of its last reading writes that line
  * there again, unchanged, under its own time: the last reading of a
  * session is found on the machine its log lies on.
+ *
+ * What the quest spent in seven days is asked of whoever keeps the
+ * machine's ledger (lib/internal/session/quest-spent.ts), only once a
+ * count has moved, and waited on for a share of the reading's own
+ * wait: a ledger that is slow or not there leaves the reading said
+ * without it, never unsaid.
  */
 
 import { readFileSync } from "node:fs";
@@ -23,6 +29,7 @@ import { questRecordedIn } from "../../lib/internal/quest/sessions/loaded.ts";
 import { questRecordFor } from "../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
+import { askQuestSpent } from "../../lib/internal/session/quest-spent.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
 import {
 	countsMoved,
@@ -45,6 +52,12 @@ export const OWN_READING_ENTRY = "own-reading";
  * held up by what is told beside it.
  */
 const MOST_WAIT_MS = 2_000;
+
+/** How far back what a quest spent is counted. */
+const SPENT_WINDOW_MS = 7 * 24 * 60 * 60_000;
+
+/** The share of a reading's wait that the ledger's answer may take. */
+const SPENT_SHARE = 0.4;
 
 /** How far back a reader looks for a session's last reading. */
 const READ_BACK_MS = 7 * 24 * 60 * 60_000;
@@ -161,6 +174,8 @@ export interface ReadingSaid {
  * can't be read throws, as its quest's place does where the config
  * can't say it. Nothing is kept once `call.open` is false: the call
  * went on without it, and a line is kept only for a reading said.
+ * What the quest spent is asked only where a count moved, and waited
+ * on for a share of `wait`.
  */
 async function readingCounted(
 	places: ReadingPlaces,
@@ -169,11 +184,12 @@ async function readingCounted(
 	before: ReadingLine | undefined,
 	now: number,
 	call: { readonly open: boolean },
+	wait: number,
 ): Promise<ReadingSaid | undefined> {
 	const mesh = askOwnOnMesh(bus, session);
 	if (mesh === undefined) return undefined;
 	const quest = await places.questOf(session);
-	const reading = ownRecordCounted(
+	const counted = ownRecordCounted(
 		{
 			quests: quest === undefined ? "" : await places.questsOf(quest),
 			ownChanges: places.ownChanges,
@@ -182,13 +198,21 @@ async function readingCounted(
 		quest,
 		mesh,
 	);
-	const line = readingLine(reading, {
-		session,
-		cell: mesh.cell,
-		at: now,
-		when: "landing",
-	});
-	if (line === undefined || !countsMoved(before, line)) return undefined;
+	const said = { session, cell: mesh.cell, at: now, when: "landing" } as const;
+	const moved = readingLine(counted, said);
+	if (moved === undefined || !countsMoved(before, moved)) return undefined;
+	const spent =
+		quest === undefined
+			? undefined
+			: await askQuestSpent(
+					bus,
+					quest,
+					now - SPENT_WINDOW_MS,
+					wait * SPENT_SHARE,
+				);
+	const reading = spent === undefined ? counted : { ...counted, spent };
+	const line = readingLine(reading, said);
+	if (line === undefined) return undefined;
 	if (!call.open || !keepReading(places.readings, line)) return undefined;
 	return { line, said: ownReadingSaid(reading) };
 }
@@ -213,7 +237,7 @@ export async function readingAtLanding(
 	const late = new Promise<undefined>((resolve) => {
 		timer = setTimeout(() => resolve(undefined), wait);
 	});
-	const counted = readingCounted(places, bus, session, before, now, call);
+	const counted = readingCounted(places, bus, session, before, now, call, wait);
 	// A count that fails after the call went on is nobody's to hear; one
 	// that fails in time is still thrown by the race below.
 	counted.catch(() => undefined);
