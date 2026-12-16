@@ -928,6 +928,7 @@
       "name": "Footprint",
       "said": {
         "aDay": "{size} a day",
+        "aMinute": "{size} a minute",
         "atPeak": "{size} at its peak",
         "busy": "{busy} of {cores} cores busy",
         "busyOf": "{busy} of {cores} cores",
@@ -935,7 +936,19 @@
         "cores": "{count} cores",
         "disk": "disk {share}%",
         "held": "{size} held",
+        "lastHour": "{size} in the last hour",
         "loose": "loose disks {rate}",
+        "nodeCalls": "{count} a minute · {size}",
+        "nodeCore": "{share}% of a core",
+        "nodeDisk": "{size} on disk",
+        "nodeMemory": "{size} memory",
+        "nodeOver": "{figure}, over its {bar} at rest",
+        "nodeRead": "{size} read a minute",
+        "nodeSent": "{size} sent in the last hour",
+        "nodeSpan": "the last {count} seconds",
+        "nodeWritten": "{size} written a minute",
+        "nodesOver": "{count} over at rest",
+        "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
         "of": "{used} of {all}",
         "readWritten": "{read} read · {written} written",
@@ -1198,6 +1211,52 @@
       "id": "agents:footprint:slice",
       "in": "agents:footprint",
       "name": "Agents' Slice"
+    },
+    {
+      "glyph": "program",
+      "id": "agents:footprint:node",
+      "in": "agents:footprint",
+      "name": "The Node Itself"
+    },
+    {
+      "id": "agents:footprint:node-read",
+      "in": "agents:footprint",
+      "name": "Read"
+    },
+    {
+      "id": "agents:footprint:node-written",
+      "in": "agents:footprint",
+      "name": "Written"
+    },
+    {
+      "id": "agents:footprint:node-calls",
+      "in": "agents:footprint",
+      "name": "Read Calls"
+    },
+    {
+      "id": "agents:footprint:node-sent",
+      "in": "agents:footprint",
+      "name": "Sent"
+    },
+    {
+      "id": "agents:footprint:node-received",
+      "in": "agents:footprint",
+      "name": "Received"
+    },
+    {
+      "id": "agents:footprint:node-span",
+      "in": "agents:footprint",
+      "name": "Measured Over"
+    },
+    {
+      "id": "agents:footprint:node-busy",
+      "in": "agents:footprint",
+      "name": "Busy Sessions"
+    },
+    {
+      "id": "agents:footprint:node-bar",
+      "in": "agents:footprint",
+      "name": "Bar at Rest"
     },
     {
       "id": "agents:health:cells",

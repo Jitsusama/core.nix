@@ -193,6 +193,33 @@ Pieces, so a change to one piece touches that piece's note.
   keeps nothing. A bearing is kept only for a group the hearer
   is in that keeps one, and never from a peer it stopped.
   Loaded on demand.
+- `mesh_recall`: find which cell holds context this one lacks,
+  live or ended, and read it in that cell's own words
+  (`lib/mesh/recall.ts`). Given what the context is about, it
+  reads the quests' records this machine holds (each quest's
+  summary, the entries of its journey, its plans, research,
+  briefs and reports) for a passage of at most 360 characters
+  saying the words together, and names up to five records that
+  hold it, best first: the quest, the passages it was found by,
+  the cells on the quest now to ask by address, and where none
+  is, what its last cell left in the humus. A need is counted
+  in things, an id such as `merge-gate` being one thing however
+  many words it joins, and a need of several things is held
+  only by a passage saying two or more, never by one shared
+  word; a thing counts for more the fewer records say it, and a
+  record holds the need only where one passage carries half its
+  weight. It sends nothing and costs no cell a turn. A need said
+  with an `about` that finds no live cell is answered the same
+  way at the end of its refusal, shorter: two records, read for
+  at most three seconds. A pass reads within bounds (twenty
+  seconds, each file's first 4 MB, a quest's newest sixty
+  journey days and forty documents) and opens only plain files,
+  never a link; its answer says how many quests were read, read
+  in part, left unread or could not be read. Each recall is kept
+  as a line of the day's count: of its words only those some
+  record says, and the records named, never a passage. Only
+  quests kept on this machine are read: on a room, those shared
+  with it.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
 - `mesh_end`: for an orchestrator, end a session of its
@@ -202,10 +229,56 @@ Pieces, so a change to one piece touches that piece's note.
   gets SIGTERM, which pi takes as a closed window, and the window
   closes with it; the pid is signalled only while its start still
   matches the presence's. Anyone else is refused, as is a session
-  on another machine. A conversation a pi host holds may also end
-  itself by its own address, orchestrator or not: the host closes
-  it once the turn that asked ends (`selfEndTarget`). Loaded on
-  demand.
+  on another machine. Loaded on demand.
+  - On its own address any session ends itself, orchestrator or
+    not, with its work unfinished (`selfEndTarget`,
+    `tools/end-self.ts`): the cell that read from its own flow
+    that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
+    that ends it, and no other session may. A conversation a pi
+    host holds is closed by its host once the turn that asked
+    ends; a pi of its own quits then as it does once its quest has
+    ended, and is never signalled. Words that reach it before that
+    turn is over, or a close that fails, leave it running, and a
+    `carried-on` line and its quest's Journey say so.
+  - It first owes the work it leaves (`lib/mesh/remains.ts`), and
+    a call that can't do a step ends nothing. Where its quest's
+    record names the person as asker and nothing it holds is known
+    to have reached them, or names nobody and no cell is live on
+    its mission, one row is laid for their say and the session
+    waits on it. The row is the cell's own
+    (`ends-unfinished-<address>`, a name mesh_wait refuses), and
+    their say is their own answer to it, kept as it is taken
+    (`wait.ts`): a row gone by any other hand is no say and is
+    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
+    steward's relay reached. Then its remains (what its quest holds open by
+    kind, and its own words of what it learnt and leaves undone)
+    go as one question to the cells live on its mission, three at
+    most: those on its quest, above it, under it, and the cell
+    its record or its node names as having started it
+    (`lib/mesh/started-by.ts`). A cell is live there by the
+    census a send reads, and on its mission by the quest group
+    its work puts it in, never one it only joined. It ends at a
+    later call, once a cell they were put to answered; with
+    `carryOn` it forgets them instead. Remains put stand for an
+    end for a day, and only while the call brings no words they
+    don't hold: otherwise they are put anew.
+  - With no cell live on its mission, or none answering in two
+    hours, the remains as they were put go to the network as a
+    need, as a finding about the quest's title, and it ends in
+    the same call, the quest left open with a Journey line that
+    says who holds them. Its own process tells it once the two
+    hours have passed (standing-widget's `flow.ts`). A need the
+    network took and found no other cell for is put all the same
+    (`lost` in the send's details says which); one that could not
+    be asked ends nothing, and neither does an end whose line, or
+    whose Journey line where no cell took the remains, can't be
+    written.
+  - Each end is one line of the machine's fallow record (`kind:
+    "end"`, by itself, the question its remains went as, who they
+    were put to and who took them, whether the person had their
+    say), a file a UTC day under the state folder's `fallow/`,
+    beside the readings that told it. A session on no quest holds
+    nothing a record names and closes at once.
 - `mesh_sprout`: start new work as a cell of its own, in one
   step, from words or a link (`lib/mesh/sprout.ts`). Its words,
   and its rule in the index of tools every session reads, tell a
@@ -416,6 +489,12 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   held no longer and told to the session, naming it and saying
   that nobody has it; one still unanswered when the session
   reloads or ends is in no folder.
+- `recalls/`: one file a UTC day, a line for each recall: who
+  asked, the need's words that a record says, each record named
+  with the cells on its quest then, how many records were read,
+  and whether the tool or a lost need asked
+  (`lib/mesh/recall-kept.ts`). No passage is kept. It goes with
+  the day's needs, a week on.
 - `bearings/`: one file per named group that keeps a bearing,
   `{ group, version, keeper, when, text }`, named for the group
   with a dot for each `/`, written whole and renamed into place

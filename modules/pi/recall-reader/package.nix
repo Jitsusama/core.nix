@@ -12,17 +12,31 @@
   callPackage,
   lib,
   nodejs,
+  writeShellScript,
 }:
 let
   program = callPackage ../fence-run/harness.nix { };
-in
-# The reader's words as a node is handed them: the store's node, told
-# not to warn of the harness's package.json at every search, and the
-# reader, each path its own store path.
-lib.extendDerivation true {
+  # The reader's words as a node is handed them: the store's node, told
+  # not to warn of the harness's package.json at every search, and the
+  # reader, each path its own store path.
   words = [
     (lib.getExe nodejs)
     "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
     "${program}/scripts/pi-recall.ts"
   ];
+in
+lib.extendDerivation true {
+  inherit words;
+  # Those words as one program, for a home to lay a link to where its
+  # system links its packages (home.nix): a node handed the link runs
+  # whichever reader the last switch laid, and no word of the node moves
+  # when the harness does. The words themselves name the harness's copy
+  # by its store path, which moves with every change to a file of it, so
+  # a node handed them is started again by each switch that brings one
+  # wherever a switch starts a node whose words moved, as on a Mac. It
+  # is one file in the store and no command on a path: only a node runs
+  # it, and what it answers is the reader's own.
+  command = writeShellScript "pi-recall-reader" ''
+    exec ${lib.escapeShellArgs words} "$@"
+  '';
 } program

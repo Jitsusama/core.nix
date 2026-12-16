@@ -42,6 +42,43 @@ export const ENDED_AT_HELD_COMMIT = `${ENDED}; ${CLEAN}; trunk, a branch or a ta
 export const ENDED_AT_PIN = `${ENDED}; ${CLEAN}; it stood at the commit it was cut at, which no branch or tag holds`;
 
 /**
+ * What git's status said of a snapshot that went holding files deleted
+ * from it and not staged, and no more: git's own remove refuses such a
+ * tree, so a take that went past that says so, and a run's takes by
+ * this rule can be told from its takes of clean trees.
+ */
+const ONLY_DELETED =
+	"git's status named only tracked files deleted from it and not staged, each held by the commit it stood at, so it went though git's own remove would refuse it, and files git ignores went with it";
+
+/** {@link ENDED_AT_HELD_COMMIT}, of a snapshot holding only such deletions. */
+export const ENDED_EMPTIED_AT_HELD_COMMIT = `${ENDED}; ${ONLY_DELETED}; trunk, a branch or a tag holds that commit`;
+
+/** {@link ENDED_AT_PIN}, of a snapshot holding only such deletions. */
+export const ENDED_EMPTIED_AT_PIN = `${ENDED}; ${ONLY_DELETED}; it was the commit it was cut at, which no branch or tag holds`;
+
+/** What an idle take's reason ends with where the snapshot held only such deletions. */
+export const IDLE_EMPTIED =
+	", its only changes tracked files deleted from it and not staged";
+
+/**
+ * Why an ended tree nobody claims went, by what its offer read: on a
+ * branch, at a commit a ref holds or at its pin, and for a snapshot
+ * whether it was clean or held only files deleted and not staged.
+ */
+export function endedWhy(offer: {
+	branch?: string;
+	atPin?: string;
+	deletedAt?: string;
+}): string {
+	if (offer.branch !== undefined) return ENDED_ON_BRANCH;
+	const emptied = offer.deletedAt !== undefined;
+	if (offer.atPin === undefined) {
+		return emptied ? ENDED_EMPTIED_AT_HELD_COMMIT : ENDED_AT_HELD_COMMIT;
+	}
+	return emptied ? ENDED_EMPTIED_AT_PIN : ENDED_AT_PIN;
+}
+
+/**
  * A git worktree holding work no commit, branch or remote did, which
  * was put aside whole under a ref of its repository before it went:
  * every file but what a build makes again, what was staged apart from

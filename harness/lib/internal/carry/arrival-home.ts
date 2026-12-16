@@ -82,6 +82,12 @@ type ArrivalHome =
 			 * word of a scratch says nothing of what one held.
 			 */
 			readonly scratch?: ArrivalRecord["scratch"];
+			/**
+			 * The trees its carry left on the machine it came from, as its
+			 * done file named them: that machine alone holds what was
+			 * changed in one, and any commit of one that no remote holds.
+			 */
+			readonly treesLeft?: ArrivalRecord["treesLeft"];
 	  }
 	| ArrivalLeft;
 
@@ -140,7 +146,14 @@ export function sayArrivalHome(
 	session: string,
 	arrival: Pick<
 		ArrivalRecord,
-		"at" | "whole" | "said" | "again" | "unlaid" | "copied" | "scratch"
+		| "at"
+		| "whole"
+		| "said"
+		| "again"
+		| "unlaid"
+		| "copied"
+		| "scratch"
+		| "treesLeft"
 	>,
 	lacking: readonly string[],
 ): void {
@@ -161,6 +174,9 @@ export function sayArrivalHome(
 					...(arrival.scratch === undefined
 						? {}
 						: { scratch: arrival.scratch }),
+					...(arrival.treesLeft === undefined
+						? {}
+						: { treesLeft: arrival.treesLeft }),
 				}
 			: leftOf(session, arrival, lacking),
 	);

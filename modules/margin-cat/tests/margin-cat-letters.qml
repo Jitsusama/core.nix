@@ -639,6 +639,25 @@ QtObject {
         expect("her window dragged with her on it, it goes with her at once",
             Letters.lays(up, doing({ home: moved, place: moved })),
             { laid: moved, drawn: moved, here: true });
+        // Her workspace slid off under the row, by a key or held between
+        // two under his fingers (Joel, 2026-12-16: "same with the dog &
+        // mail &etc").
+        const rest = { on: false, moved: false };
+        const slide = [doing({ sliding: true }),
+            doing({ sliding: true, moving: true, sitting: false }), doing({ sliding: true }),
+            doing()];
+        const rode = slide.reduce((all, now) =>
+            all.concat([Letters.rides(all[all.length - 1], now)]), [rest]);
+        expect("the ground sliding under it, the row is held as it lay; a move seen then is kept",
+            rode, [rest, { on: true, moved: false }, { on: true, moved: true },
+                { on: true, moved: true }, rest]);
+        const after = Letters.slid({ on: true, moved: true }, doing());
+        expect("a move's slide done, it's gone at once, though she sits next where she sat last",
+            [Letters.lays(up, after), Letters.grounded(after)],
+            [{ laid: null, drawn: home, here: false }, false]);
+        expect("a swipe let go back where it began is no move: the row goes on as it lay",
+            Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
+            { laid: home, drawn: home, here: true });
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the
