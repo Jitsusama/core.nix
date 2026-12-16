@@ -28,19 +28,29 @@ const ONE_FOLDER = /^(\/[^\n]*)\n$/;
 export interface Ran {
 	readonly status: number | null;
 	readonly stdout: string;
+	/** What it said aside, where the runner kept it. */
+	readonly stderr?: string;
+	/** Why it never ran to its end, as `ENOENT` or `ETIMEDOUT`. */
+	readonly failed?: string;
 }
 
 /** Runs a program by name with its words, waiting for its end. */
 export type Runs = (program: string, words: readonly string[]) => Ran;
 
 /** As this process would: by its own PATH, in its own environment. */
-const byName: Runs = (program, words) => {
+export const byName: Runs = (program, words) => {
 	const ran = spawnSync(program, [...words], {
 		encoding: "utf8",
-		stdio: ["ignore", "pipe", "ignore"],
+		stdio: ["ignore", "pipe", "pipe"],
 		timeout: ANSWERS_WITHIN_MS,
 	});
-	return { status: ran.status, stdout: ran.stdout ?? "" };
+	const code = (ran.error as NodeJS.ErrnoException | undefined)?.code;
+	return {
+		status: ran.status,
+		stdout: ran.stdout ?? "",
+		stderr: ran.stderr ?? "",
+		...(ran.error === undefined ? {} : { failed: code ?? "no code" }),
+	};
 };
 
 /**
