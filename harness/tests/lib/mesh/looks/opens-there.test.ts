@@ -33,7 +33,7 @@ describe("a look the person's launcher opens where they read it", () => {
 
 	it.each([
 		["a page not https", "page", "http://example.test/tour"],
-		["a page by a file's address", "page", "file:///home/kestrel/a.html"],
+		["a page by a file's address", "page", "file:///work/a.html"],
 		["a page holding a blank", "page", "https://example.test/a b"],
 		["a change not https", "pr", "http://example.test/o/r/pull/7"],
 		["a site's page on another port", "page", "http://sites.localhost:8485/x"],
