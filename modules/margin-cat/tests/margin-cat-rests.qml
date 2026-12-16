@@ -104,9 +104,10 @@ QtObject {
                 [0.78, 0.85, 0.9, 0.97].map(roll => Rests.large(idle(sat3, roll))),
                 [0.1, 0.5, 0.6].map(roll => Rests.large(idle(sat3, roll))),
                 Rests.large(idle(idle(sat3, 0.97).done, 0.9)),
+                Posts.idles(idle(sat3, 0.97).done, 0.9, calm),
                 [0, 0.5].map(roll => Rests.rests(roll, 1, sat3, true))],
             [[blink[0], blink[0], blink[0], blink[0], "puppyOfferingBreath"],
-                [true, true, true, true], [false, false, false], true, [4250, 5125]]);
+                [true, true, true, true], [false, false, false], true, null, [4250, 5125]]);
     }
 
     // Holding a letter out he does the same small things, so it's never

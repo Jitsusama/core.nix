@@ -401,7 +401,7 @@ function seats(to) {
 function idles(from, roll, at) {
     const to = Mail.script(from, at);
     const set = to.now.puppy?.set;
-    if (set === "lying" && roll >= Rests.LIES) {
+    if (set === "lying" && roll >= Rests.LIES && !at.calm) {
         Mail.rises(to, "sits");
         sits(to);
     } else if (set === "sat" || set === "offering") {
