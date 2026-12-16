@@ -852,10 +852,9 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   ask at the port (`listening`). An ask is four rounds of half a
   second, or up to six where the SRV comes late, each read waiting
   only what's left of its round. A datagram is taken as the
-  accessory's by its source address alone, so a sender on the link
-  forging that address and answering before the accessory's SRV or its
-  TXT is taken for it: it can refuse a pair or miss a read, but never
-  pairs, as pair-setup and verify prove the accessory.
+  accessory's by its source address alone, so a forger on the link who
+  answers first can refuse a pair or miss a read, but never pairs, as
+  pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -866,9 +865,8 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   with another key than the one kept, is refused as `Forged`.
 - An accessory outside an Apple home takes one pairing at a time, so one
   still in a home, or holding this machine's pairing from before, refuses
-  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to disconnect it on its
-  own screen. Its maker's app, which goes through
-  the maker's servers, is untouched by either.
+  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to
+  disconnect it on its own screen. Its maker's app is untouched.
 - The pairing, this machine's controller key and the accessory's key, is
   sealed as a TV's token is (`television/kept.rs` `keep_text`), under
   `$XDG_STATE_HOME/net/homekit/`, one file and one controller key per
@@ -880,8 +878,7 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   with a temperature or occupancy sensor and no thermostat is a room
   sensor. `heat °C` writes the auto range's low end, and the one target
   too while heating; `cool °C` the high end, and the target while
-  cooling; `mode` its mode. A set point outside 5 to 35°C is refused
-  before the thermostat is reached.
+  cooling; `mode` its mode. Home holds the set points' bounds.
 
 Its tests pair with an accessory played in-process, working each step as
 HAP's accessory side does (`pairing_tests.rs`); no real accessory is
