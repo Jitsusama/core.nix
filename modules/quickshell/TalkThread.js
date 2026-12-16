@@ -89,7 +89,7 @@ function pendingOf(key, replies, written) {
 const HOLDING = Held.HOLDING;
 function heldBy(own) {
     const held = (own ?? []).filter(event => HOLDING.includes(event.event));
-    return held.length > 0 ? Said.midSentence(held[held.length - 1].who) : "";
+    return held.length > 0 ? Held.midSentence(held[held.length - 1].who) : "";
 }
 
 // How his last reply stands while nothing has come of it since, a step in the voice under
@@ -200,8 +200,7 @@ function heldOf(said) {
 // (`opens`, as opening answers, so the two never disagree), that it does; with lines
 // listed, how to pick one, Tab while typing and j in normal; and :take while the void can
 // undo the last line (Joel, 2026-11-21 10:23: "I have no clue how to step into a thread").
-// Over the lines too, where Ctrl+] goes to the cell that has the one picked, or the newest
-// with none picked, so the cell a line reached is a press away without opening its thread.
+// Over the lines too, Ctrl+] goes to the cell that has the one picked, else the newest.
 function footKeys({ listed, opens, threadOpen, typing, takes, follows }, words) {
     const keys = [];
     if (threadOpen) {
@@ -227,9 +226,8 @@ function followKeys(follows, typing, words) {
         ? [[typing ? "Esc Ctrl+]" : "Ctrl+]", String(words?.follows ?? "")]] : [];
 }
 
-// Whether the line may offer Ctrl+] at all: a thread open, or a line in the list to go
-// from (`thread`, either, or null), and the launcher neither open nor opening, since Go
-// To's telling waits while it's up (Launcher.qml's inUse).
+// Whether the line may offer Ctrl+] at all: a thread open or a line listed to go from
+// (`thread`), and the launcher neither open nor opening (Launcher.qml's inUse).
 function followable(thread, launcher) {
     return (thread ?? null) !== null && !(launcher.open || launcher.opening);
 }

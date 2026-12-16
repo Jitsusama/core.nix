@@ -49,8 +49,10 @@ function became(answer) {
 
 // "HH:MM" of a line's key, "YYYY-MM-DD HH:MM", the time its day file keeps
 // it at; "" where it's no key.
+const KEY = /^\d{4}-\d{2}-\d{2} (?<time>\d{2}:\d{2})$/u;
 function timeOf(key) {
-    const read = String(key ?? "").match(/^\d{4}-\d{2}-\d{2} (\d{2}:\d{2})$/u);
+    const read = String(key ?? "").match(KEY);
+    // By its number, since Qt's engine fills no `groups`.
     return read === null ? "" : read[1];
 }
 
@@ -58,9 +60,8 @@ function timeOf(key) {
 // then what it's for, so he reads which cell and can go to it; the address
 // alone where the node said nothing of what it's for.
 function named(address, who) {
-    const cell = String(address ?? "").trim();
-    const title = String(who ?? "").trim();
-    return cell === "" ? title : title === "" ? cell : `${cell}, ${title}`;
+    const parts = [String(address ?? "").trim(), String(who ?? "").trim()];
+    return parts.filter(part => part !== "").join(", ");
 }
 
 // A line said here once the program says a cell has it (`went`, its held or
@@ -138,19 +139,21 @@ function startedAs(talk, went, words) {
 // day, is the same line after. One it can take back says so, while a cell
 // has it (TalkHeld.js's hasIt, as the list reads it).
 function lines(to, events) {
-    const seen = {};
-    const kept = [];
-    for (const event of events ?? []) {
+    const seen = [];
+    const firsts = (events ?? []).filter(event => {
         const key = String(event?.line ?? "");
-        if (event?.by !== "line" || typeof event.words !== "string"
-            || !Number.isFinite(event.since) || timeOf(key) === "" || seen[key] === true) {
-            continue;
+        const first = event?.by === "line" && typeof event.words === "string"
+            && Number.isFinite(event.since) && timeOf(key) !== "" && !seen.includes(key);
+        if (first) {
+            seen.push(key);
         }
-        seen[key] = true;
-        const has = Said.past(events, key).holding;
-        kept.push(Object.assign(Said.begun(to, event.words, event.words, event.since),
+        return first;
+    });
+    return firsts.map(event => {
+        const key = String(event.line);
+        const has = Said.HOLDING.includes(Said.past(events, key).last);
+        return Object.assign(Said.begun(to, event.words, event.words, event.since),
             { said: "answered", key, kept: timeOf(key), byLine: true,
-                undo: has ? timeOf(key) : "" }));
-    }
-    return kept;
+                undo: has ? timeOf(key) : "" });
+    });
 }
