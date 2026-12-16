@@ -237,9 +237,14 @@ its kind, and the key left out where a text then says nothing.
 A presence read from disk is held the same way.
 
 Its `trees` are the trees its session holds, as the work
-broker's records say. Its `refusesRooms` is why a carry to any
+broker's records say. Its `refusesCarry` is why a carry to any
 room would be refused for one of them, on one line, in the
-words the carry refuses with
+words the carry refuses with, and its `refusesRooms` says the
+same line under the older key: a node reads the first and,
+where it is absent or null, the second, and a node from before
+the first reads the second alone, so both are said until no
+node a session can stand on reads the older alone, and a
+presence read from disk is read as a node reads it
 (`lib/mesh/presence-rooms.ts`, `lib/internal/carry/room-takes.ts`):
 `it holds ~/src/app, which no room takes`, the first such tree
 by its path and how many more. A carry passes a tree for a room

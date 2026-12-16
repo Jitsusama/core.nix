@@ -108,7 +108,11 @@ import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
-import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
+import {
+	type QuestRead,
+	type RefusesSaid,
+	refusesReadIn,
+} from "./presence-rooms.ts";
 import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
@@ -154,7 +158,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RefusesSaid {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -254,12 +258,6 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run {
 	 * Missing while it holds none.
 	 */
 	readonly trees?: readonly HeldTree[];
-	/**
-	 * Why a carry to any room would be refused for a tree among those,
-	 * on one line (presence-rooms.ts); missing while none would, while
-	 * its trees can't be read, and from a peer whose harness doesn't say.
-	 */
-	readonly refusesRooms?: string;
 	/** The process holding it, when the machine would say. */
 	readonly owner?: TickedOwner;
 	/** A hosted conversation, independently live within its owner process. */
@@ -1332,7 +1330,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { events: eventsFrom(one.events) }
 			: {}),
 		...(treesFrom(one.trees).length > 0 ? { trees: treesFrom(one.trees) } : {}),
-		...refusesRoomsSaid(one.refusesRooms),
+		...refusesReadIn(one),
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),
