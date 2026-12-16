@@ -3173,6 +3173,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
             "--quick-name is a program's name as the kernel keeps it, at most 15 bytes",
         ));
     }
+    // A group leader's name is the kernel's too, so a longer one would
+    // match none, and its program be moved whole as if nothing kept it.
+    if settings.keep.iter().any(|name| name.len() > 15) {
+        return Err(wrongly(
+            "--keep is a group leader's name as the kernel keeps it, at most 15 bytes",
+        ));
+    }
     if settings.sessions.is_some() && settings.weigh.is_empty() {
         return Err(wrongly(
             "--sessions names a session's scope by a --weigh prefix, and none is given",
@@ -3630,6 +3637,32 @@ mod settings_tests {
             .is_err(),
             "a name longer than the kernel keeps, which nothing could match, is refused"
         );
+    }
+
+    #[test]
+    fn a_keep_is_a_name_of_no_more_bytes_than_the_kernel_keeps() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let longest = "fifteen-bytes-a";
+        assert_eq!(longest.len(), 15, "the longest name the kernel keeps");
+        let got = parsed(&format!("--keep pi --keep {longest}"))
+            .expect("names the kernel keeps whole are taken");
+        assert_eq!(got.keep, ["pi", longest], "who is never moved whole");
+        // Sixteen bytes in sixteen letters, and sixteen in eight: the kernel
+        // counts a name's bytes.
+        for longer in ["sixteen-bytes-ab", "éééééééé"] {
+            assert_eq!(longer.len(), 16, "a byte more than the kernel keeps");
+            let Err(refusal) = parsed(&format!("--keep pi --keep {longer}")) else {
+                panic!(
+                    "--keep {longer}, a name longer than the kernel keeps, which no group \
+                     leader's could match, was taken"
+                );
+            };
+            assert_eq!(
+                refusal.what,
+                "--keep is a group leader's name as the kernel keeps it, at most 15 bytes",
+                "--keep {longer} was refused for another reason"
+            );
+        }
     }
 
     #[test]
