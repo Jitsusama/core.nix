@@ -275,7 +275,8 @@ to a pick is not listed as answering you):
   a choice, the options with where each leads (`Options:`) and the
   one it would choose (`I'd choose:`). Those lines are lifted into
   the want as its `parts` (`ledTo`, `options`, `recommended`,
-  `holdsUp`), each one line of at most 300 characters with its cut
+  `holdsUp`), each one line of at most 300 characters, the options
+  600, with its cut
   showing, so a card can show them where it shows the question and
   a count can tell which were missing: said in prose, none of sixty
   asks read from the week to 15 December held every part. A reply
@@ -684,6 +685,24 @@ what you said, since you said nothing to it.
 
 A "keep going" message not yet sent when you come back is withdrawn,
 so the agent is never told you are away after you returned.
+
+## What Bounds an Ask
+
+The bounds on what an ask says, and on when one said again is the
+same ask, with the name that holds each in code. Each file is named
+from the harness's top.
+
+| What | Bound | Name | In |
+|---|---|---|---|
+| An ask's line as others are told it; the session's own file keeps it whole | 120 characters | `SAID_CHARS` | `lib/internal/session/wants.ts` |
+| An ask's whole text | 4000 characters | `ASKED_CHARS` | `lib/internal/session/wants.ts` |
+| What led to it, the pick, and what it holds up | 300 characters each | `PART_CHARS` | `lib/internal/session/want-parts.ts` |
+| The options | 600 characters | `OPTIONS_CHARS` | `lib/internal/session/want-parts.ts` |
+| Where in a reply the mark is looked for | its last two paragraphs, one that opens with a label counted with the one before it | `MARKED_WITHIN` | `extensions/away-workflow/asking.ts` |
+| An ended ask asked again counting as the same ask | within an hour of its end | `SAME_ASK_WITHIN_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How long it keeps counting as that ask | a day from its first asking | `SAME_ASK_FOR_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How much of two asks' openings must be alike for them to be one | 40 characters of whole words, and half the longer's words | `SAME_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
+| The least they share where the shorter is the other's whole opening | 16 characters | `LEAST_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
 
 ## Limits
 

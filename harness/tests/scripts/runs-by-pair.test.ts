@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import {
 	formatRuns,
 	named,
+	nothingMatched,
 	reason,
+	recordSince,
 	refusedByReason,
 	runsByPair,
 	runsSection,
@@ -85,7 +90,7 @@ describe("the runs one machine asked of another", () => {
 			after.line,
 			"not a line of the record",
 			"",
-		].join("\n");
+		];
 
 		const { rows, failed: reasons, unread } = runsByPair(record, DAY, NEXT);
 
@@ -173,7 +178,7 @@ describe("the runs one machine asked of another", () => {
 
 	it("writes the day before as a section, saying what it can't see", () => {
 		const ok = began(1, "skiff", MADE);
-		const record = [ok.line, ended(ok.id, { Exited: 0 })].join("\n");
+		const record = [ok.line, ended(ok.id, { Exited: 0 })];
 
 		const section = runsSection(
 			NEXT + 3_600_000,
@@ -201,5 +206,111 @@ describe("the runs one machine asked of another", () => {
 		expect(runsSection(NEXT, () => undefined)).toContain(
 			"This machine keeps no record of runs",
 		);
+	});
+
+	// The first read on the person's machine, 16 December 2026: its
+	// record was 940 MB, more than one string holds, the read threw,
+	// and the day's measure would have been lost with it.
+	it("says a record it can't read in the section, and why, and throws nothing", () => {
+		const section = runsSection(NEXT + 3_600_000, () => {
+			throw new Error(
+				"Cannot create a string longer than 0x1fffffe8 characters",
+			);
+		});
+
+		expect(section).toContain("## Runs Across Machines, 2026-12-15");
+		expect(section).toContain(
+			"record of runs couldn't be read, so no run of the day is counted: Cannot create a string longer than",
+		);
+	});
+
+	it("reads no refusal where the journal says none matched, and can't where it says why", () => {
+		expect(
+			[
+				nothingMatched({ status: 1, stderr: "" }),
+				nothingMatched({ status: 1, stderr: "No journal files\n" }),
+				nothingMatched({ status: 127, stderr: "" }),
+				nothingMatched(new Error("spawn journalctl ENOENT")),
+			],
+			"ended 1 saying nothing; ended 1 saying why; ended otherwise; never began",
+		).toEqual([true, false, false, false]);
+	});
+});
+
+describe("a record of runs nothing cuts", () => {
+	/** How much of the file a read takes here: less than three lines. */
+	const PIECE = 512;
+	let dir: string | undefined;
+
+	afterEach(() => {
+		if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+		dir = undefined;
+	});
+
+	/** A record holding `lines`, each ended by a newline but for `tail`. */
+	function kept(lines: readonly string[], tail = ""): string {
+		dir = mkdtempSync(join(tmpdir(), "runs-by-pair-"));
+		const path = join(dir, "runs.jsonl");
+		writeFileSync(path, `${lines.map((line) => `${line}\n`).join("")}${tail}`);
+		return path;
+	}
+
+	/** A run begun and ended each of `count` minutes from `minutes` into the day. */
+	function minutesOf(minutes: number, count: number): string[] {
+		const lines: string[] = [];
+		for (let minute = minutes; minute < minutes + count; minute++) {
+			const run = began(minute, "skiff", "tern", { command: ["écho", "…"] });
+			const at = new Date(DAY + minute * 60_000 + 1_000).toISOString();
+			lines.push(
+				run.line,
+				JSON.stringify({ run: run.id, at, ended: { Exited: 0 } }),
+			);
+		}
+		return lines;
+	}
+
+	it("is read from near the day's first line, each line whole", () => {
+		const before = minutesOf(-3 * 24 * 60, 600);
+		const day = minutesOf(0, 40);
+		const path = kept([...before, ...day]);
+
+		const read = [...(recordSince(path, DAY, PIECE) ?? [])];
+
+		expect(read.slice(-day.length)).toEqual(day);
+		expect(read.length).toBeLessThan(day.length + 12);
+		expect(before).toContain(read[0]);
+		expect(runsByPair(read, DAY, NEXT).rows).toMatchObject([
+			{ from: "skiff", on: "tern", began: 40, ok: 40, open: 0 },
+		]);
+	});
+
+	it("reads whole a line longer than one read takes, and a last line no newline ends", () => {
+		const long = began(1, "skiff", "tern", { command: ["x".repeat(5_000)] });
+		const last = began(2, "skiff", "tern");
+		const path = kept([...minutesOf(-60, 20), long.line], last.line);
+
+		const read = [...(recordSince(path, DAY, PIECE) ?? [])];
+
+		expect(read.slice(-2)).toEqual([long.line, last.line]);
+	});
+
+	it("reads from the top a record that holds the day alone", () => {
+		const day = minutesOf(0, 30);
+
+		expect([...(recordSince(kept(day), DAY, PIECE) ?? [])]).toEqual(day);
+	});
+
+	it("reads the part a node set aside before the file, and neither where none is kept", () => {
+		const aside = minutesOf(-3 * 24 * 60, 300);
+		const early = minutesOf(0, 10);
+		const late = minutesOf(10, 10);
+		const path = kept(late);
+		writeFileSync(`${path}.1`, `${[...aside, ...early].join("\n")}\n`);
+
+		const read = [...(recordSince(path, DAY, PIECE) ?? [])];
+
+		expect(read.slice(-40)).toEqual([...early, ...late]);
+		expect(read.length).toBeLessThan(40 + 12);
+		expect(recordSince(`${path}.none`, DAY, PIECE)).toBeUndefined();
 	});
 });
