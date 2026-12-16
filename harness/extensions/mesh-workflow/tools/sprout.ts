@@ -83,23 +83,36 @@ export async function seatOf(
 const AT_THE_NODE: Seat = { worker: false };
 
 /**
- * When a session starts a cell, as the rules every session reads say
- * it. The tool's own words said to use it when the person says to,
- * and nothing else told a session to start one: on 16 December 2026
- * the person said "i have to tell cells to make cells".
+ * When a session starts a cell. The tool's own words said to use it
+ * when the person says to, and its line in the index of tools a
+ * session may load said no rule: on 16 December 2026 the person said
+ * "i have to tell cells to make cells". It opens "When", as the
+ * index carries only a rule that does (loadout-workflow's
+ * loadable.ts), and names a look first, since the same piece judged
+ * twice is otherwise two cells.
  */
 const SPROUT_UNASKED =
-	"A piece of work with an outcome of its own that is not this quest's is started as a cell of its own with mesh_sprout, by your own judgement and asking nobody: say in its words what done is, and carry on with what is yours. A piece of this quest's own goes to quest spawn, or from a cloud machine to mesh_sprout with the quest named in its words.";
+	"When the work in hand holds a piece with an outcome of its own that is not this quest's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody, unless quest find shows a live quest that already holds it, which is handed it by mesh_send instead: say in its words what done is, and carry on with what is yours. A piece of this quest's own goes to quest spawn, or from a cloud machine to mesh_sprout with the quest named in its words.";
 
 /**
- * The tool as it is registered, but for what runs it. Shown from a
- * session's first turn: loaded on demand, no session read when to
- * start a cell.
+ * The tool as it is registered, but for what runs it. A strict
+ * session, the kind that reads a stranger's text, is told no rule to
+ * start one unasked.
  */
-export const SPROUT_TOOL = {
-	name: "mesh_sprout",
-	label: "Mesh",
-	promptGuidelines: [SPROUT_UNASKED],
+export function sproutTool(strict = sandboxName() === STRICT) {
+	return {
+		name: "mesh_sprout",
+		// Loaded on demand: declared, its words cost every turn of every
+		// session, where the index carries its rule in one line.
+		exposure: "deferred" as const,
+		label: "Mesh",
+		promptGuidelines: strict ? [] : [SPROUT_UNASKED],
+		...SPROUT_SAYS,
+	};
+}
+
+/** What the tool says of itself and takes. */
+const SPROUT_SAYS = {
 	description:
 		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this quest's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
 	parameters: Type.Object({

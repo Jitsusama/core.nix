@@ -112,10 +112,10 @@ import {
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
 import {
-	SPROUT_TOOL,
 	type SproutParams,
 	seatOf,
 	sproutFrom,
+	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
 import { sayToDos, waitOnPerson } from "./wait.ts";
@@ -632,7 +632,7 @@ export function registerTools(
 	});
 
 	pi.registerTool({
-		...SPROUT_TOOL,
+		...sproutTool(),
 		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.
