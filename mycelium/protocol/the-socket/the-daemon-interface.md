@@ -2134,8 +2134,10 @@ JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
 `road` (`entries` for this one, `carry` for a session carried off
 the machine: Carrying a Quest; `typed-line` for a message that
-bears a line the person typed: The Socket), the `session` by its
-id and the `answer`, `may-leave` or why its words stayed:
+bears a line the person typed, and `run` for a run sent on to
+another machine, which names an empty `session` where no session
+is proved to ask it: The Socket), the `session` by its id and the
+`answer`, `may-leave` or why its words stayed:
 `no-quest`, `no-store`, `not-shown` or `kept-home`, and of the
 road `entries` `another-realm` or `kept-home` alone. A line of the
 road `typed-line` says the `message` too, by its id, is kept for
