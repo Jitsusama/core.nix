@@ -1267,7 +1267,7 @@ mod tests {
         let fold = "Last Turn=38 s \u{b7} 4.1k out \u{b7} 0.9 s first token; \
                     Model=claude-opus-5-5; Turns Today=359; Tokens=126M in \u{b7} 272k out; \
                     Cache=99.0% read; Session=s-1; Context Rebuilt=$1.20; Hears=#desk; \
-                    Budget=Your AI proxy token \u{b7} $24,349 of $40,000; Quest=QEST-1";
+                    Budget=Your AI proxy token \u{b7} $24,349 of $40,000; Hypha=QEST-1";
         for (here, sixth, last) in [
             (false, "; Machine=skiff", ""),
             (true, "", "; Machine=skiff"),

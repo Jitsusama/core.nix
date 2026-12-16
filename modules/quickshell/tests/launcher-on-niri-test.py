@@ -6502,7 +6502,7 @@ def test_an_ended_quest_is_found_read_and_followed(shell: Shell, quests: StandIn
         shell.step_in("ctrl-bracketright")
         shell.launcher_until(
             lambda shown: (
-                shown["held"] == ["quests", "Osprey ended"]
+                shown["held"] == ["hyphae", "Osprey ended"]
                 and shown["rows"][:1] == ["Start Here"]
                 and "ID" in shown["rows"]
             )

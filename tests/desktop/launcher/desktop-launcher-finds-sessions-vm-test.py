@@ -453,7 +453,7 @@ def test_the_launcher_finds_pis_quests_going_to_the_session_on_one_and_opening_p
     # The one driving first, naming the session that has it loaded.
     desktop.launcher_until(
         lambda shown: (
-            shown["held"] == ["quests"]
+            shown["held"] == ["hyphae"]
             and (shown["selected"] or {}).get("name") == "A quest of its own & whole"
             and shown["selected"]["side"] == "driving \u00b7 TESTQA"
         )
