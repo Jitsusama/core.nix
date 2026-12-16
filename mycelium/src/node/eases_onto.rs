@@ -2,9 +2,10 @@
 //! was told by name and the file it may be held to, read anew at each
 //! look.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use crate::link;
+use crate::link::discovery::{self, Untaken};
 
 /// Where a node's looks may carry to ease its machine: the workers it
 /// was told by name, and, where it is held to a file, only the machines
@@ -12,15 +13,18 @@ use crate::link;
 /// which sheds onto others lent as it is, is told which as they come
 /// and go, and never carries onto the person's own. The file is a
 /// machine's name a line, past blank lines and those opening `#`, and
-/// is trusted as the links file is ([`link::discovery::read`]). While
-/// it can't be read, or names none, the node carries nowhere.
+/// is trusted as the links file is ([`discovery::read_within`]). While
+/// it can't be read, or names none, the node carries nowhere; one
+/// that isn't there names none, as a node's is before any hand or
+/// program writes it, and is said so and not as one that can't be
+/// read.
 pub(super) struct EasesOnto {
     /// The workers it was told by name.
     pub(super) workers: std::collections::BTreeSet<String>,
     /// The file it is held to, if any.
     pub(super) file: Option<PathBuf>,
-    /// What the file last said, or why it couldn't be read, as the log
-    /// was last told.
+    /// What the file last said, or why it names no machine
+    /// ([`unnamed`]), as the log was last told.
     pub(super) said: Option<Result<std::collections::BTreeSet<String>, String>>,
 }
 
@@ -39,9 +43,12 @@ impl EasesOnto {
             return (self.workers.clone(), None);
         };
         let reading = file.clone();
-        let named = tokio::task::spawn_blocking(move || link::discovery::read(&reading))
+        let named = tokio::task::spawn_blocking(move || discovery::read_within(&reading, u64::MAX))
             .await
-            .unwrap_or_else(|error| Err(error.to_string()))
+            .map_or_else(
+                |error| Err(format!("can't be read ({error})")),
+                |read| read.map_err(|why| unnamed(&why)),
+            )
             .map(|said| {
                 said.lines()
                     .map(str::trim)
@@ -58,9 +65,21 @@ impl EasesOnto {
     }
 }
 
+/// Why a file that wasn't taken names no machine, in the words the log
+/// is told after the file's name: that it isn't there, or `why` it
+/// can't be read.
+fn unnamed(why: &Untaken) -> String {
+    match why {
+        Untaken::Unread(error) if error.kind() == ErrorKind::NotFound => {
+            "isn't there, and so names no machine to ease onto".to_owned()
+        }
+        why => format!("can't be read ({why})"),
+    }
+}
+
 /// What a node held to `file` for where it eases onto says in its log:
 /// the machines `named` in it, the only ones it carries onto, or that it
-/// carries nowhere, and why.
+/// carries nowhere, and why ([`unnamed`]).
 fn eases_onto_said(
     file: &Path,
     named: &Result<std::collections::BTreeSet<String>, String>,
@@ -78,8 +97,6 @@ fn eases_onto_said(
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        Err(why) => {
-            format!("to ease its machine this node carries nowhere: {file} can't be read ({why})")
-        }
+        Err(why) => format!("to ease its machine this node carries nowhere: {file} {why}"),
     }
 }
