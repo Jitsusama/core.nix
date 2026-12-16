@@ -107,6 +107,8 @@ describe("bus names are declared by a library, not an extension", () => {
 			"jobs:waits:v1",
 			"jobs:yield:v1",
 			"mesh:lease:v1",
+			"mesh:regrown-word:v1",
+			"mesh:steers-first-read:v1",
 			"priority:person-answered:v1",
 			"priority:person-talked:v1",
 			"quest:concluded:v1",
