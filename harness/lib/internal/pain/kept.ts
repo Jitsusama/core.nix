@@ -1,0 +1,145 @@
+/**
+ * The one file a machine's pains are kept in: a line for each call
+ * that was refused or failed, written by the session that met it.
+ *
+ * Every session on the machine adds to `pains.jsonl` in the folder, so
+ * a program that reads no session can count what the machine's
+ * sessions ran into, and a session can tell that what it just met has
+ * been met before, by others. A line is added in one short append,
+ * which lands whole among other writers'. Past {@link PAINS_MAX_BYTES}
+ * the file moves aside to `pains.jsonl.1`, replacing the one there, so
+ * no more than twice the bound stays on disk. Two sessions that pass
+ * the bound together may each move it, and the second then replaces
+ * the first's with a file of a line or two: counts are lost there,
+ * nothing else.
+ *
+ * A line holds the pain's kind, its tool, its signature and the
+ * signature's words (`met.ts`), the session and the time: nothing of
+ * what the call was asked or what it answered past those words.
+ *
+ * Nothing here throws. A line that can't be kept is lost, and its
+ * caller told so: no call ever waits on its count.
+ */
+
+import { appendFile, mkdir, readFile, rename, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { stateDir } from "../paths.ts";
+import { isRecord } from "../record.ts";
+import { type Met, type PainKind, SIGN, TOOL_MAX } from "./met.ts";
+
+/** One pain a session met. */
+export interface Pain extends Met {
+	/** When the call ended, as an ISO time. */
+	readonly at: string;
+	readonly session: string;
+}
+
+/** Past this size the file moves aside to `.1`, replacing the one there. */
+export const PAINS_MAX_BYTES = 1024 * 1024;
+
+/** The longest signature words a line keeps. */
+const WORDS_MAX = 160;
+
+/** The longest session id a line is read with. */
+const SESSION_MAX = 80;
+
+/** The folder the machine's pains are kept in. */
+export function painsFolder(): string {
+	return stateDir("own-pain");
+}
+
+/** The file in `folder` every pain is added to. */
+export function painsFile(folder: string): string {
+	return join(folder, "pains.jsonl");
+}
+
+/** The file the one before it was moved aside to. */
+const movedAside = (folder: string) => `${painsFile(folder)}.1`;
+
+/** `words` as one line of at most {@link WORDS_MAX} characters. */
+function oneShortLine(words: string): string {
+	return words
+		.replace(/[\p{Cc}\s]+/gu, " ")
+		.trim()
+		.slice(0, WORDS_MAX);
+}
+
+/** Whether `value` names a kind of pain. */
+function isKind(value: unknown): value is PainKind {
+	return value === "refused" || value === "failed";
+}
+
+/**
+ * Add `row` to the file in `folder`, answering whether it was kept.
+ * The folder and the file are the account's alone: a line names a
+ * session and what stopped it.
+ */
+export async function keepPain(folder: string, row: Pain): Promise<boolean> {
+	// A signature that reads as none is never kept: a file is named by it.
+	if (!SIGN.test(row.sign)) return false;
+	try {
+		await mkdir(folder, { recursive: true, mode: 0o700 });
+		const file = painsFile(folder);
+		const size = await stat(file).then(
+			(found) => found.size,
+			() => 0,
+		);
+		if (size > PAINS_MAX_BYTES) await rename(file, movedAside(folder));
+		const line = { ...row, words: oneShortLine(row.words) };
+		await appendFile(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
+		return true;
+	} catch {
+		// A full disk, a read-only home or a fence that keeps the folder
+		// from being written: the line is lost, as the comment above says.
+		return false;
+	}
+}
+
+/** A line of the file as a pain, or nothing where it isn't one. */
+function rowOf(line: string): Pain | undefined {
+	let read: unknown;
+	try {
+		read = JSON.parse(line);
+	} catch {
+		// Half a line, or something else's: no pain.
+		return undefined;
+	}
+	if (!isRecord(read)) return undefined;
+	const { at, kind, tool, sign, words, session } = read;
+	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
+	if (!isKind(kind)) return undefined;
+	if (typeof tool !== "string" || tool === "" || tool.length > TOOL_MAX) {
+		return undefined;
+	}
+	if (typeof sign !== "string" || !SIGN.test(sign)) return undefined;
+	if (typeof words !== "string") return undefined;
+	if (typeof session !== "string" || session.length > SESSION_MAX) {
+		return undefined;
+	}
+	return { at, kind, tool, sign, words: oneShortLine(words), session };
+}
+
+/**
+ * Every pain kept in `folder` at or after `since`, in the order kept,
+ * the file moved aside read first. A file that isn't there or won't
+ * read, one grown far past the bound this keeps its own to, and a line
+ * that is no pain, count for nothing.
+ */
+export async function painsSince(
+	folder: string,
+	since: number,
+): Promise<Pain[]> {
+	const rows: Pain[] = [];
+	for (const file of [movedAside(folder), painsFile(folder)]) {
+		const text = await stat(file)
+			.then((found) =>
+				found.size > 2 * PAINS_MAX_BYTES ? "" : readFile(file, "utf8"),
+			)
+			.catch(() => "");
+		for (const line of text.split("\n")) {
+			const row = rowOf(line);
+			if (row !== undefined && Date.parse(row.at) >= since) rows.push(row);
+		}
+	}
+	return rows;
+}

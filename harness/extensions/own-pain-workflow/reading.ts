@@ -1,0 +1,191 @@
+/**
+ * A session's reading of its own calls: each one that ends is read for
+ * a pain and counted, the session is told where its call makes a pain
+ * sore, and what it then sends is read for the pain's signature, which
+ * says the pain was put to the network.
+ *
+ * pi says every call's end with `tool_execution_end`, a call stopped
+ * before it ran included, which has no `tool_result`. What a send or a
+ * sprout sent is read from its `tool_result`, the one event that
+ * carries a call's input beside its answer.
+ *
+ * It hurts nothing: each event is answered at once and with nothing,
+ * so no call waits on a file; no model is called and no entry written.
+ * Whatever fails is dropped. Only a session's end waits on what is
+ * still being kept, so a process that goes just after a call leaves
+ * its line.
+ *
+ * A session told of a pain that ends its run with nothing put gives
+ * the telling back, so the next session to meet the pain is told. A
+ * session killed mid-run gives nothing back, and its telling runs out
+ * by itself (`PUT_WITHIN_MS`).
+ */
+
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
+import { painOf } from "../../lib/internal/pain/met.ts";
+import {
+	countPain,
+	painPut,
+	tellingBack,
+} from "../../lib/internal/pain/sore.ts";
+import { isRecord } from "../../lib/internal/record.ts";
+import { tellSore } from "./telling.ts";
+
+/** The tool a session puts a need to the network with. */
+const SENDS = "mesh_send";
+
+/** The tools whose words can put a pain: a need sent, or a cell started. */
+const PUTS: ReadonlySet<string> = new Set([SENDS, "mesh_sprout"]);
+
+/** A pain's signature, wherever a sent text holds one. */
+const SIGNS = /\bpain-[0-9a-f]{10}\b/gu;
+
+/** How much of an answer is read for how it opens. */
+const OPENING_MAX = 2048;
+
+/** The reading, as far as anything outside follows it. */
+export interface OwnPain {
+	/** Settles once every call judged so far is kept; for a test. */
+	counted(): Promise<void>;
+}
+
+/** The opening of the first text an answer's content holds. */
+function openingOf(content: unknown): string {
+	if (!Array.isArray(content)) return "";
+	for (const part of content) {
+		if (
+			isRecord(part) &&
+			part.type === "text" &&
+			typeof part.text === "string"
+		) {
+			return part.text.slice(0, OPENING_MAX);
+		}
+	}
+	return "";
+}
+
+/** The session's id, or nothing where the session can no longer say. */
+function sessionOf(ctx: ExtensionContext): string | undefined {
+	try {
+		return ctx.sessionManager.getSessionId();
+	} catch {
+		// A context the session replaced throws on use.
+		return undefined;
+	}
+}
+
+/** Whether this session could put a need to the network. */
+function canPut(pi: ExtensionAPI): boolean {
+	try {
+		return pi.getActiveTools().includes(SENDS);
+	} catch {
+		// A pi that can't say what it holds is asked nothing more.
+		return false;
+	}
+}
+
+/** The words a put's call sent, by the fields either tool sends them in. */
+function sentWords(input: unknown): string {
+	if (!isRecord(input)) return "";
+	return [input.text, input.words]
+		.filter((one): one is string => typeof one === "string")
+		.join("\n");
+}
+
+/** The peers a send says it reached, where it says. */
+function reachedBy(details: unknown): string[] {
+	if (!isRecord(details) || !Array.isArray(details.reached)) return [];
+	return details.reached.filter(
+		(one): one is string => typeof one === "string",
+	);
+}
+
+/** Read this session's own calls for pains; see the module comment. */
+export function registerOwnPain(pi: ExtensionAPI): OwnPain {
+	let keeping: Promise<void> = Promise.resolve();
+	/** The pains this session was told of and has not yet put. */
+	const told = new Set<string>();
+
+	/** Count `row`, and tell this session where it makes its pain sore. */
+	const counted = async (row: Pain, puts: boolean) => {
+		const sore = await countPain(painsFolder(), row, puts);
+		if (!sore) return;
+		if (tellSore(pi, sore)) told.add(sore.sign);
+		else await tellingBack(painsFolder(), sore.sign, row.session);
+	};
+
+	/** Give back what `session` was told of and did not put. */
+	const givenBack = async (session: string) => {
+		for (const sign of [...told]) {
+			await tellingBack(painsFolder(), sign, session);
+		}
+		told.clear();
+	};
+
+	pi.on("tool_execution_end", async (event, ctx) => {
+		const met = painOf({
+			tool: event.toolName,
+			isError: event.isError,
+			ran: event.durationMs !== undefined,
+			text: openingOf(
+				isRecord(event.result) ? event.result.content : undefined,
+			),
+		});
+		const session = met === undefined ? undefined : sessionOf(ctx);
+		if (met === undefined || session === undefined) return undefined;
+		const row = { ...met, at: new Date().toISOString(), session };
+		const puts = canPut(pi);
+		keeping = keeping.then(() => counted(row, puts));
+		return undefined;
+	});
+
+	pi.on("tool_result", async (event, ctx) => {
+		if (!PUTS.has(event.toolName) || event.isError) return undefined;
+		const signs = sentWords(event.input).match(SIGNS) ?? [];
+		const session = sessionOf(ctx);
+		if (signs.length === 0 || session === undefined) return undefined;
+		// A send that was refused put nothing; its end is read as a pain.
+		const refused = painOf({
+			tool: event.toolName,
+			isError: false,
+			ran: true,
+			text: openingOf(event.content),
+		});
+		if (refused) return undefined;
+		const put = {
+			at: new Date().toISOString(),
+			session,
+			to: reachedBy(event.details),
+		};
+		for (const sign of new Set(signs)) {
+			keeping = keeping.then(async () => {
+				if (await painPut(painsFolder(), sign, put)) told.delete(sign);
+			});
+		}
+		return undefined;
+	});
+
+	pi.on("agent_end", async (_event, ctx) => {
+		const session = sessionOf(ctx);
+		// After the run's last calls are kept, so a put among them counts.
+		if (session !== undefined) {
+			keeping = keeping.then(() => givenBack(session));
+		}
+		return undefined;
+	});
+	pi.on("session_shutdown", async (event, ctx) => {
+		const session = sessionOf(ctx);
+		if (session !== undefined) {
+			keeping = keeping.then(() => givenBack(session));
+		}
+		// The process may be going, so this one is waited on. A reload
+		// leaves it running, and what is being kept lands all the same.
+		if (event.reason !== "reload") await keeping;
+	});
+
+	return { counted: () => keeping };
+}

@@ -7,7 +7,8 @@ such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
-(`cell-load.ts`), the host rollout tools, the work-tree sweep a timer runs
+(`cell-load.ts`), the count of a day of the machine's own pains
+(`own-pain.ts`), the host rollout tools, the work-tree sweep a timer runs
 outside the hosts, the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, and one-shot migrators of the quest store. One folder,

@@ -1,0 +1,79 @@
+/**
+ * What a session is told when the call it just made is the one that
+ * makes a pain sore, and how it is told.
+ *
+ * The session is in a run, since a call of its own just ended, so the
+ * words reach it with that run's next request and wake nothing. They
+ * give it the machine's count, the newest of the lines behind it, and
+ * the one thing to do: put the pain to the network as a need, once,
+ * with the pain's signature in the text so the count can tell it was
+ * put (`lib/internal/pain/sore.ts`). The session writes the need
+ * itself: it holds the refusal whole, and saying what refused in the
+ * words of the work, which is what a need is routed by, is the one
+ * part of this a rule can't do.
+ *
+ * A need is asked as a question, so the cell it finds takes it up at
+ * once rather than at its next turn: the measure is minutes from the
+ * first call to a cell working on it.
+ */
+
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Pain } from "../../lib/internal/pain/kept.ts";
+import type { Sore } from "../../lib/internal/pain/sore.ts";
+import { count } from "../../lib/ui/count.ts";
+
+/** The custom message a session is told of a sore pain with. */
+export const SORE_MESSAGE = "own-pain-sore";
+
+/** How much of a session's id a line shows. */
+const SESSION_SHOWN = 8;
+
+/** A line of the count as the telling shows it: when, who, how it opened. */
+function shown(row: Pain): string {
+	const at = row.at.slice(11, 16);
+	return `  ${at}Z  ${row.session.slice(0, SESSION_SHOWN)}  ${row.words}`;
+}
+
+/** What the tool did, by the pain's kind. */
+const DID = {
+	refused: "refused a call",
+	failed: "failed",
+} as const;
+
+/** The words a session is told of `sore` in. */
+export function soreWords(sore: Sore): string {
+	return [
+		`Found by this machine's own count, with nobody watching: \`${sore.tool}\` has now ${DID[sore.kind]} the same way ${count(sore.met, "time")} in ${count(sore.sessions, "session")} here in the last 24 hours, opening «${sore.words}». The call of yours that just ended was one of them, and its answer says it whole.`,
+		"",
+		"The newest of them, by when, session and how each opened:",
+		...sore.lines.map(shown),
+		"",
+		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. This machine says nothing more of this pain for a week.`,
+	].join("\n");
+}
+
+/**
+ * Tell the session of `sore`, answering whether it was told. Never
+ * throws: a pi the session replaced refuses the send, and the pain is
+ * then left for the next session to meet it.
+ */
+export function tellSore(
+	pi: Pick<ExtensionAPI, "sendMessage">,
+	sore: Sore,
+): boolean {
+	try {
+		pi.sendMessage(
+			{
+				customType: SORE_MESSAGE,
+				content: soreWords(sore),
+				display: true,
+				details: { sign: sore.sign },
+			},
+			{ deliverAs: "steer" },
+		);
+		return true;
+	} catch {
+		// A stale pi throws on use: nobody was told.
+		return false;
+	}
+}
