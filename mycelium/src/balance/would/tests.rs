@@ -10,7 +10,7 @@ mod in_hand;
 mod passed_over;
 
 /// A pack whose watch holds `verdict` of `machine`, which it says
-/// holds `sessions`.
+/// holds `sessions` and has no run in hand.
 fn pack(verdict: Option<Verdict>, machine: Option<&str>, sessions: usize) -> Pack {
     Pack {
         emptiest: machine.map(|machine| Emptiest {
@@ -18,6 +18,7 @@ fn pack(verdict: Option<Verdict>, machine: Option<&str>, sessions: usize) -> Pac
             sessions,
             cores: 96,
             cores_taken: 0.0,
+            in_hand: Some(0),
         }),
         verdict,
         held: Some(VerdictHeld {
