@@ -13,6 +13,16 @@ use crate::hold::outcome;
 const HERE: &str = "3d9c41e7";
 const TORN: &str = "b70a2c55";
 
+/// The outcome a holder keeps of the hold `held`, whose program
+/// left with `code` four seconds after the hold began.
+fn left_with(held: &str, code: i32) -> outcome::Outcome {
+    let kept = json!({
+        "id": held, "command": ["pi"], "code": code,
+        "since": "2026-01-01T00:00:00Z", "at": "2026-01-01T00:00:04Z",
+    });
+    serde_json::from_value(kept).expect("an outcome")
+}
+
 /// Has skiff's node tell its book that the hold `held` it began
 /// ended `secs` seconds after its holder held it, the holder itself
 /// ending as the wait status `raw` says, as the start that begins a
@@ -117,5 +127,41 @@ async fn the_book_is_told_a_programs_end_as_its_holder_kept_it_where_that_reads(
         ended_in(&book, TORN),
         Some(json!({"machine": "skiff", "held": TORN, "after_ms": 1000, "signal": 9})),
         "the signal that ended the holder, where what it kept doesn't read"
+    );
+}
+
+// A hold a session names is told of by that session's own end, so
+// its start says no end, whatever its holder kept. A node started
+// over a book that says no session of a hold, where a session
+// parked in that hold names it at the node's first judgement,
+// keeps the session on the start and says no end of the hold.
+#[tokio::test]
+async fn a_hold_a_session_names_at_a_nodes_first_judgement_says_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = dir.path().join("starts.jsonl");
+    let held = dir.path().join("held");
+    let store = Memory::default();
+    let processes = || Processes::Folder("/nowhere/proc".into());
+    let before = holding_skiff(dir.path(), store.clone(), None, processes());
+    began(&before, the_persons(), ("skiff", HERE));
+    drop(before);
+    holds(dir.path(), HERE, &json!({}));
+    let parked = json!({"state": "parked"});
+    stands_in(&store, dir.path(), ("s-parked", "PARK01"), HERE, &parked);
+    outcome::write(&held, &left_with(HERE, 78)).expect("how its program ended is kept");
+    let mut again = holding_skiff(dir.path(), store.clone(), None, processes());
+    again.held = held;
+
+    again.read_sessions();
+
+    let named = fs::read_to_string(&book).unwrap_or_default();
+    assert!(
+        named.contains("s-parked"),
+        "the book's file keeps the session that named the hold: {named}"
+    );
+    assert_eq!(
+        ended_in(&book, HERE),
+        None,
+        "the hold a session named at the first judgement says no end"
     );
 }
