@@ -1,8 +1,13 @@
 # The paths of the package that the rules alone speak for where
 # origin's main and a head both moved one and git joins the two: one
-# path a line from the repository's top, as git reads a glob pathspec
-# (`*` within a folder, `**` across folders). A line opening with `#`
-# is a comment and a blank line is passed over.
+# path a line, under the package (`data/clocks.json`, never
+# `harness/data/clocks.json`), as git reads a glob pathspec (`*`
+# within a folder, `**` across folders). A line opening with `#` is a
+# comment and a blank line is passed over. A line opening with `/`,
+# `:`, `!` or `^`, or holding `..` as a part, could name a path
+# outside the package: it leaves the whole list unread, and every
+# path both moved ends the run as if main kept no list. The
+# repository's own gate reads this file the same way.
 #
 # A kept run told MERGED=1 (hgate-run.sh) weighs what git makes of
 # main and a head whose own gate passed on an older main. It ends 96
@@ -25,13 +30,13 @@
 # singly, once its writer shows nothing but tests/package reads it.
 
 # Prose: no program reads a README, and the rules that do run whole.
-harness/**/README.md
+**/README.md
 
 # The rules' own lists.
-harness/tests/package/**/*.txt
+tests/package/**/*.txt
 
 # The clocks' table, read by tests/package/runtime's
 # every-clock-has-its-row alone. It stands here until its rows have
 # moved to files of their own under harness/data/clocks/, then comes
 # off.
-harness/data/clocks.json
+data/clocks.json

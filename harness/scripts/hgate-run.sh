@@ -615,8 +615,10 @@ if [[ -n $MERGED ]]; then
   alike() { LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
   apart() { LC_ALL=C comm -z -23 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
   # What main moved that main's own list gives to the rules alone,
-  # into `$1`: scripts/both-moved-by-rules.txt, each line a path from
-  # the repository's top as git reads a glob pathspec, as
+  # into `$1`: scripts/both-moved-by-rules.txt, each line a path
+  # under the package as git reads a glob pathspec. A line that could
+  # name a path outside it (one opening with `/`, `:`, `!` or `^`, or
+  # holding `..` as a part) leaves the whole list unread, as
   # judged-by-main.txt is written. The list is main's copy, never the
   # head's, and a main that keeps none gives the rules nothing.
   by_list() {
@@ -626,7 +628,12 @@ if [[ -n $MERGED ]]; then
     while IFS= read -r line; do
       line=${line#"${line%%[![:space:]]*}"}
       line=${line%"${line##*[![:space:]]}"}
-      [[ -z $line || $line == \#* ]] || named+=(":(top,glob)$line")
+      [[ -n $line && $line != \#* ]] || continue
+      if [[ $line == [/:!^]* || /$line/ == */../* ]]; then
+        say "unlisted: main's scripts/both-moved-by-rules.txt holds the line ${line:0:160}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the rules nothing"
+        return 0
+      fi
+      named+=(":(top,glob)${PACKAGE:+$PACKAGE/}$line")
     done <<< "$text"
     [[ ${#named[@]} -gt 0 ]] || return 0
     bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&

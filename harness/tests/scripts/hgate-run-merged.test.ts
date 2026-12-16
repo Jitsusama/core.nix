@@ -395,6 +395,29 @@ describe(
 			expect(line(on, head)).toBe("");
 		});
 
+		it.each([
+			"/README.md",
+			":(glob)**",
+			"!README.md",
+			"^README.md",
+			"data/../README.md",
+		])(
+			"leaves the whole list unread where a line of it is %s, naming the line",
+			async (line) => {
+				const on = await listing(["**/README.md", line], "README.md");
+				const { head, main, left } = await bothWrote(on, "README.md");
+
+				const { code, result } = await weighed(on, head);
+
+				expect(code).toBe(96);
+				expect(result).toContain(
+					`unlisted: main's ${LIST} holds the line ${line}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the rules nothing\n`,
+				);
+				expect(result).toContain(stoppedAt(main, left, "README.md"));
+				expect(result).not.toContain("by-rules ");
+			},
+		);
+
 		it("ends 96 where git can't join a path the list names", async () => {
 			const on = await listing(["**/README.md"], "README.md");
 			const { head, main } = await parted(
