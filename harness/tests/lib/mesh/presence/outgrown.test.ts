@@ -4,14 +4,14 @@
  * through a start and once the session ends, since a cell it started
  * may make its hypha after either.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import {
 	createPresences,
-	presenceFileName,
+	presenceFrom,
 } from "../../../../lib/mesh/presence.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
@@ -105,22 +105,20 @@ describe("a session's last telling in its presence", () => {
 	});
 
 	// A presence crosses a link whole and any process can write one.
-	it("is read from another peer's file only in its own shape", () => {
-		mkdirSync(join(root, "presence"), { recursive: true });
-		const write = (id: string, outgrown: unknown) =>
-			writeFileSync(
-				join(root, "presence", presenceFileName(id)),
-				JSON.stringify({ ...presence({ session: id }), outgrown }),
+	it("is read from what another peer said only in its own shape", () => {
+		const said = (id: string, outgrown: unknown) =>
+			presenceFrom(
+				JSON.parse(JSON.stringify({ ...presence({ session: id }), outgrown })),
 			);
-		write("told", { toldAt: NOON, signs: ["summarizing"], more: "words" });
-		write("torn", { toldAt: "soon", signs: ["summarizing"] });
-		const of = (id: string) => createPresences(join(root, "presence")).of(id);
-
-		expect(of("told")?.outgrown).toEqual({
+		const told = said("told", {
 			toldAt: NOON,
 			signs: ["summarizing"],
+			more: "words",
 		});
-		expect(of("torn"), "still a presence").toMatchObject({ session: "torn" });
-		expect(of("torn")).not.toHaveProperty("outgrown");
+		const torn = said("torn", { toldAt: "soon", signs: ["summarizing"] });
+
+		expect(told?.outgrown).toEqual({ toldAt: NOON, signs: ["summarizing"] });
+		expect(torn, "still a presence").toMatchObject({ session: "torn" });
+		expect(torn).not.toHaveProperty("outgrown");
 	});
 });
