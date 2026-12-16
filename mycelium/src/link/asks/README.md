@@ -7,6 +7,12 @@ folder for each thing asked.
   make back to this one. What is kept of each until it is answered,
   how long one lets an arrival, and whether the name an arrival is
   asked under is one the other machine's own node sends.
+- `arrangements.rs`: an arrangement the other end's node keeps,
+  told for this machine's node to keep beside its own, as a bidding
+  is: taken from the same machines, with a bound and a count of its
+  own, and given the node at its socket the same way. What an end
+  tells of its own node's is in `biddings/told.rs`, and its tests
+  are in `biddings/tests/arranged.rs`.
 - `asking.rs`: the asking of the other machine. What this machine's
   node asks of another's is taken for the link, framed, followed a
   piece at a time until it ends, and answered at this end where it

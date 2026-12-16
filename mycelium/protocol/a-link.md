@@ -206,6 +206,11 @@ The lines are:
    skips the frame, as one it can't read, so none is sent to an end
    that doesn't say it. Each end says `"biddings": true`, and an
    end its node keeps sends them.
+   `arrangements` says it takes an arrangement the other end's node
+   keeps (`Arrangement`, frame 38) for its own node; an end older
+   than it skips the frame, as one it can't read, so none is sent to
+   an end that doesn't say it. Each end says `"arrangements": true`,
+   and an end its node keeps sends them.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1610,8 +1615,8 @@ The lines are:
    `Message`, `Presence`, `Patch`, `Ended`, `Away`, `Back`, `Replies`,
    `Ran`, `Taken`, `FeedTaken`, `Lent` or `Started`, which are what
    the sending end says of its
-   sessions and its answers; a `Follow`, a `Carries`, a `Ways` or a
-   `Bidding`; and
+   sessions and its answers; a `Follow`, a `Carries`, a `Ways`, a
+   `Bidding` or an `Arrangement`; and
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
@@ -3907,6 +3912,38 @@ The lines are:
     heard ahead of the shares before it, it crosses no link with
     the machine that keeps copies, and a body that can't be read is
     let go as an `Away`'s is.
+38. `{"Arrangement": {"arrangement"}}`: an arrangement the sending
+    end's node keeps, what the person arranged with an author for a
+    repository of a host (`Arrange`, The Socket), told so the other
+    end's node keeps it beside its own. `arrangement` is the
+    arrangement as that node's file lays one out, and the end that
+    hears it reads none of it. It is owed only an end whose hello
+    says `arrangements`; each end's does. It goes as a `Bidding`
+    does (frame 37), after the biddings sent in the same wake: an
+    end its node keeps in its own process sends each arrangement
+    made at its node, an ended one as any, all of them as the link
+    opens and each made after, once as it stands, only to an end
+    that would take one of it; one another machine told its node is
+    sent to nobody, so an arrangement goes one link from the node it
+    was made at. The end that hears one gives it to its own node as
+    `Arranged` (The Socket), saying the machine that told it as
+    `from`, from the machines it gives a bidding from and no other.
+    One longer than 49,152 bytes, written as JSON, is dropped unread
+    by its node: one a node keeps is under 40,000. It gives the rest
+    at its node's socket, one at a time in the order told, 64
+    waiting at the most and one told past them dropped, so 3,145,728
+    bytes wait at the most, beside the biddings that wait. The log
+    says one dropped once a link for each reason, in a bidding's
+    eight lines with `an arrangement` for `a bidding` and `49152` for
+    `4096`, as `OTHER told an arrangement over a link its key didn't
+    prove, which is dropped`. One its node keeps none of is counted
+    a link by why, apart from the biddings, and said as a bidding's
+    is: `an arrangement OTHER told this machine isn't kept: WHY; the
+    first of this link its node refused, and the next is said when
+    there are ten`. Nobody waits on one: it is heard ahead of the
+    shares before it, it crosses no link with the machine that keeps
+    copies, and a body that can't be read is let go as an `Away`'s
+    is.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -3920,8 +3957,8 @@ A frame of a kind it knows whose body it can't read still ends the
 link, as a hello it can't read does, a line that isn't JSON or holds
 no frame's shape, and a frame naming its kind twice: such a frame may
 be the answer an ask waits on, which only the link's drop then
-answers. An `Away`, a `Back` and a `Bidding` are the three known
-kinds let go so, each said once a link at the most, since no ask
+answers. An `Away`, a `Back`, a `Bidding` and an `Arrangement` are
+the four known kinds let go so, each said once a link at the most, since no ask
 waits on any.
 A link that skipped a share may have missed a file it names,
 so it never takes the other end's `HandedOver` as holding all it said.

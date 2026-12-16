@@ -360,7 +360,8 @@ fields and parses no key. The `arrangement` kind holds each
 arrangement kept, ended ones among them
 ([Arrangements](arrangements.md#arrangements)), keyed by its person
 and its host, author and repository in small ASCII letters as one
-JSON list's text: the arrangement's ten fields, heard at its `at`. A
+JSON list's text: the arrangement's ten fields, and `from` where a
+link brought it, heard at its `at`. A
 reader finds an author's by its `host`, `author` and `person` fields
 and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
