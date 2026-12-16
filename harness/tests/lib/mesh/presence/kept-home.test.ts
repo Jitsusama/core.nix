@@ -216,11 +216,11 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		["a mark of nothing, the short way", "documents: ~\n"],
 		["a key with no word", "documents:\n"],
 		["another key that ends alike", "my_documents: home\n"],
-	])("says its title and summary as any quest with %s", (_how, front) => {
+	])("says its title and purpose as any quest with %s", (_how, front) => {
 		loaded(front);
 
 		expect(published()).toMatchObject({
-			worksOn: `${TITLE}: Why it should go sooner.`,
+			worksOn: `${TITLE}: Send Robin on the errand sooner`,
 			questInfo: { id: HOME, title: TITLE },
 			title: windowTitle(TITLE, root),
 			doing: { chose: "Robin goes sooner" },
