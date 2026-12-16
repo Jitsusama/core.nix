@@ -1022,7 +1022,9 @@ so starts, ends or steers anything.
 `{"Chemosense": {"words", "most"}}`, a connection's first and only
 ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
-and to no other ([Chemosense](chemosense.md#chemosense)).
+and to no other ([Chemosense](chemosense.md#chemosense)). A node
+that hangs from a machine asks that machine the same words besides,
+once, and says what it answered, or why it said nothing, second.
 
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it

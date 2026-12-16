@@ -45,7 +45,7 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
-   "watched", "entries_as", "away"}}`,
+   "watched", "entries_as", "away", "chemosense"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -211,6 +211,11 @@ The lines are:
    than it skips the frame, as one it can't read, so none is sent to
    an end that doesn't say it. Each end says `"arrangements": true`,
    and an end its node keeps sends them.
+   `chemosense` says it answers a chemosense asked of its node
+   (`Chemosense`, frame 39), or refuses it saying why, and reads
+   the answer to one it asked; an end older than it would skip the
+   frame and would end its link at an answer, so none is asked of
+   it and none it asks is answered.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1644,7 +1649,7 @@ The lines are:
    what it
    asks, but for a `Start`, a `Carry` and a `Run`: a `Steer`, an
    `Update`, a `Stood`, a `Take`, an `End`, a `Hands`, a `Lend`, a
-   `Hypha`, a `Senses`, and
+   `Hypha`, a `Senses`, a `Chemosense`, and
    the `Unrun` or `Unlend` that stops a run or a lend, and the `Feed`
    that carries a piece of a run's input. Until 5 December 2026 every
    ask kept its place, so a steer waited behind each share said before
@@ -3969,6 +3974,87 @@ The lines are:
     shares before it, it crosses no link with the machine that keeps
     copies, and a body that can't be read is let go as an `Away`'s
     is.
+
+39. `{"Chemosense": {"ask", "asked": {"words", "most"}, "by", "held",
+    "below", "session"}}`: say which of the other end's machine's
+    quests say a need's words, as that machine's node answers a
+    `Chemosense` at its own socket
+    ([Chemosense](the-socket/chemosense.md#chemosense)). `asked` is
+    that ask, key for key, and the answering end holds it to that
+    ask's bounds; a key in it the end doesn't know makes the frame
+    one it can't read, which it skips. `by` is who asked the asking
+    end's node, in its words, for the answering end's log alone.
+    `held`, `below` and `session` say where the asking session
+    runs, as a `Hypha`'s do (frame 22), each left out where the
+    asking node says none. It is sent only to an end whose hello
+    says `chemosense`, and one from an end that never said the word
+    is dropped unanswered, since that end couldn't read the answer.
+    It is answered by `Started`: `{"Ok": {"Chemosense": {"machines":
+    [{"machine", "said"}]}}}`, the node's own answer of its own
+    machine's records, `machine` the answering end's own name, or
+    `{"Err": why}`.
+
+    Who asks is judged before the answering machine's node hears of
+    the ask, by what its link knows and what the ask says and never
+    by what the machine holds, so no refusal tells of that. In
+    order: the asking end is a worker of the answering machine or a
+    machine its node made, else `HERE answers a chemosense only for
+    its workers and the machines it made, and OTHER is neither`; the
+    ask names a hold, else `HERE answers a chemosense for a session
+    of OTHER's that runs in a hold, and this ask names no hold`; the
+    answering end takes the asking node's word of a hold, as it
+    takes a fence that node says (`Senses`, frame 24), else `HERE
+    takes no word of OTHER's of the hold a session runs in over this
+    link, so it answers it no chemosense`; and the ask keeps its
+    bounds, else the bound's own refusal. Then the end asks its node
+    whether that hold reads as here, once, as for a `Hypha`
+    (`ReadsAsHere`, The Socket), and only on its yes the
+    `Chemosense` itself. A no is answered `HERE answers a chemosense
+    for a session of OTHER's as it would for the same session here,
+    by the fence HERE's own book of starts wrote for its hold, and
+    no hold of OTHER's in that book reads so: WHY`, and any other
+    word `HERE's node didn't say whether a hold of OTHER's reads as
+    here, so it answers it no chemosense`. So a machine beside this
+    one and the machine that made it are answered none, and so is a
+    session the book started strict.
+
+    The node matches as it does at its own socket: a quest that
+    keeps its documents home is matched for nobody, whoever asks.
+    The end reads none of its machine's marks, ledgers or READMEs
+    for it.
+
+    A link answers one chemosense at a time, and it takes one of the
+    two turns quests are answered in, so a quest asked meanwhile has
+    a turn. One asked while another is with the node is refused
+    `HERE answers OTHER one chemosense at a time; ask again`, one
+    that finds both turns taken `HERE answers OTHER 2 quests at a
+    time, a chemosense among them; ask again`, and none is queued. A
+    link hands its node 30 a minute, and one more is refused `HERE
+    answers OTHER 30 chemosenses a minute, and this is one more; ask
+    again in N s`. The node is waited on 25 seconds for both asks
+    together, then `HERE's node gave no answer for the chemosense in
+    time; ask again`; a node that isn't there or hangs up is
+    `HERE's node gave no answer for the chemosense; ask again`, an
+    answering that stopped `HERE's answer for the chemosense
+    stopped; ask again`, and a link that reaches no node `HERE
+    answers no chemosense over this link`. The node's own refusal
+    crosses as `HERE's node refused it: WHY`. An answer written
+    longer than 32,768 bytes is refused whole, `HERE's answer to the
+    chemosense is past what a link answers in one line`, and one of
+    more than the node's own machine `HERE's node answered the
+    chemosense of other than its own records alone`. The turn is
+    held until the answer's line is written.
+
+    The answering end's log says `OTHER asked HERE a chemosense of N
+    words, for BY,` and how it went, the same line once a minute, 30
+    lines a minute of the asks its node heard and 10 of those
+    refused ahead of it. It never says a word asked or anything
+    answered, and BY is cut to 64 letters.
+
+    The asking node asks only the machine it hangs from, once, and
+    holds what comes back to an answer's bounds before a session
+    reads any of it
+    ([Chemosense](the-socket/chemosense.md#chemosense)).
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
