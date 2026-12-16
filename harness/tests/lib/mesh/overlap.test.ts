@@ -46,6 +46,17 @@ const tern: OnQuest = {
 };
 const skiff: OnQuest = { session: "session-skiff", addresses: ["SKIFF001"] };
 
+/** The line this session's harness keeps on telling it of tern. */
+const toldOfTern: OverlapLine = {
+	kind: "told",
+	at: "2026-12-16T05:00:00.000Z",
+	quest: QUEST,
+	cell: "7M6JKG",
+	session: "session-self",
+	about: ABOUT_QUEST,
+	with: ["TERN0001"],
+};
+
 /** What a session said it holds of the quest, at a minute of the day. */
 function holds(
 	by: OnQuest,
@@ -124,15 +135,7 @@ describe("a quest's record of overlaps", () => {
 	});
 
 	it("writes one line a saying, whole", () => {
-		const told: OverlapLine = {
-			kind: "told",
-			at: "2026-12-16T05:00:00.000Z",
-			quest: QUEST,
-			cell: "7M6JKG",
-			session: "session-self",
-			about: ABOUT_QUEST,
-			with: ["TERN0001"],
-		};
+		const told = toldOfTern;
 		keepOverlap(questDir, told, "kestrel");
 		keepOverlap(questDir, holds(self, "whole", 1), "kestrel");
 
@@ -382,15 +385,7 @@ describe("who a session was not yet told of", () => {
 	});
 
 	it("leaves out those a told line of its own names", () => {
-		const told: OverlapLine = {
-			kind: "told",
-			at: "2026-12-16T05:00:00.000Z",
-			quest: QUEST,
-			cell: "7M6JKG",
-			session: "session-self",
-			about: ABOUT_QUEST,
-			with: ["TERN0001"],
-		};
+		const told = toldOfTern;
 
 		expect(untoldOf("session-self", [tern, skiff], [told])).toEqual([skiff]);
 		expect(
