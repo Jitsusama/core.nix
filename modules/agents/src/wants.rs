@@ -1535,7 +1535,7 @@ fn bid_of(
             .as_str()
             .is_some_and(|own| capitals(own) == address)
     })?;
-    bid::picked(offered(record, &said["want"]), value)
+    bid::picked(offered(record, &said["want"]), value, &said["bid"])
 }
 
 /// What the thing an answer is for offers, among what a session's

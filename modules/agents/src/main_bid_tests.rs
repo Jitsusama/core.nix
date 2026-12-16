@@ -91,10 +91,21 @@ impl Bidding {
     }
 
     /// What his pick of the choice of `value` is answered, as pressed
-    /// on `surface`.
+    /// on `surface`, saying the bid its row showed him as the want
+    /// here says it.
     fn picks(&self, value: &str, surface: Option<&'static str>) -> Value {
+        let shown = match value {
+            "post" => json!({"change": CHANGE, "mode": "post"}),
+            "no" => json!({"change": CHANGE, "mode": "decline"}),
+            _ => Value::Null,
+        };
+        self.picks_shown(value, &shown, surface)
+    }
+
+    /// [`Self::picks`] for a pick whose row showed him the bid `shown`.
+    fn picks_shown(&self, value: &str, shown: &Value, surface: Option<&'static str>) -> Value {
         let pick = json!({"ask": "answer", "address": "ABCDEF", "want": "which",
-            "value": value, "keyed": true});
+            "value": value, "bid": shown, "keyed": true});
         (self.answers)(&pick, surface).unwrap_or(Value::Null)
     }
 
@@ -173,8 +184,10 @@ fn a_pick_that_bids_is_kept_by_the_node_before_its_answer_goes() {
 /// Where the node doesn't say it keeps the bidding, no answer goes
 /// and the refusal says why in the node's words: refused in a line,
 /// refused by its judging, answered in a shape nothing reads, or
-/// hung up on. One no key of his pressed, and one whose bid can't be
-/// read, never reach the node, nor does one for a node that's gone.
+/// hung up on. One no key of his pressed, one whose bid can't be
+/// read, and one that bids another change or mode than its row
+/// showed him, or whose row showed none, never reach the node, nor
+/// does one for a node that's gone.
 #[test]
 fn a_bid_the_node_doesnt_keep_sends_no_answer_and_says_why() {
     let replies = [
@@ -190,6 +203,14 @@ fn a_bid_the_node_doesnt_keep_sends_no_answer_and_says_why() {
         .collect();
     let unpressed = unsent(&bidding.picks("post", None));
     let unread = unsent(&bidding.picks("odd", Some("launcher")));
+    let moved: Vec<(String, String)> = [
+        json!({"change": "https://example.test/pull/8", "mode": "post"}),
+        json!({"change": CHANGE, "mode": "decline"}),
+        Value::Null,
+    ]
+    .iter()
+    .map(|shown| unsent(&bidding.picks_shown("post", shown, Some("launcher"))))
+    .collect();
     let (asks, bidding) = bidding.ended();
     let gone = unsent(&bidding.picks("post", Some("launcher")));
     let _ = std::fs::remove_dir_all(&bidding.folder);
@@ -199,7 +220,7 @@ fn a_bid_the_node_doesnt_keep_sends_no_answer_and_says_why() {
         asks,
         vec![bid; replies.len()],
         "the node was asked other than the four bids: an answer went after a refusal, \
-         or a bid nothing pressed or read was asked"
+         or a bid nothing pressed or read, or one its row never showed, was asked"
     );
     assert_eq!(
         refused,
@@ -220,6 +241,12 @@ fn a_bid_the_node_doesnt_keep_sends_no_answer_and_says_why() {
         unread,
         unbid("that answer bids on a change in words that can't be read here"),
         "a bid that can't be read wasn't refused"
+    );
+    assert_eq!(
+        moved,
+        vec![unbid("that answer bids on a change, and not as its row showed him"); 3],
+        "a bid of another change or mode than its row showed, or of a row that showed \
+         none, wasn't refused"
     );
     assert!(
         gone.0 == "unbid"

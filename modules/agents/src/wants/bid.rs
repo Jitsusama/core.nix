@@ -66,18 +66,40 @@ pub(super) fn served(choice: &Value) -> Option<Value> {
 
 /// What the choice an answer picks bids, among those `offered` (a
 /// record's `answers`): none where the answer picks no choice or its
-/// choice bids nothing, and the refusal where its bid can't be read.
-pub(super) fn picked(offered: &Value, value: &Value) -> Option<Result<Value, Value>> {
+/// choice bids nothing, and the refusal where its bid can't be read,
+/// or isn't the one the answer says its row showed him (`shown`, the
+/// answer's `bid`).
+///
+/// A want is found by its id and its raising, which are its
+/// session's own words, so a session could show him one change and,
+/// keeping both and the choice's value, say another before his key
+/// lands. What he read is what he bids, so the shell says back the
+/// change and the mode its row said, and a record that bids anything
+/// else by then is refused (the security desk, 2026-12-16).
+pub(super) fn picked(
+    offered: &Value,
+    value: &Value,
+    shown: &Value,
+) -> Option<Result<Value, Value>> {
     let choice = offered["choices"]
         .as_array()?
         .iter()
         .find(|one| value.is_string() && one["value"] == *value)?;
-    match choice.get("bid")? {
-        bid @ Value::Object(_) => Some(Ok(bid.clone())),
-        _ => Some(Err(refused(
+    Some(match choice.get("bid")? {
+        bid @ Value::Object(_)
+            if shown.is_object()
+                && bid["change"] == shown["change"]
+                && bid["mode"] == shown["mode"] =>
+        {
+            Ok(bid.clone())
+        }
+        Value::Object(_) => Err(refused(
+            "that answer bids on a change, and not as its row showed him",
+        )),
+        _ => Err(refused(
             "that answer bids on a change in words that can't be read here",
-        ))),
-    }
+        )),
+    })
 }
 
 /// The refusal an answer isn't sent for, where the choice it picks
