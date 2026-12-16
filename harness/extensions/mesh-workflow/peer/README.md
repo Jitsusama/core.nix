@@ -56,6 +56,8 @@ another in a circle.
   carry's records couldn't be read, and where they lie.
 - `carry-tells.ts`: how what a carry says reaches the session, as
   a note in its own conversation before that is carried.
+- `refusal-kept.ts`: how a session keeps an ordered carry it
+  refused, in its log at once and, idle, in its conversation.
 - `carry-stops.ts`: which background jobs an ordered carry's close
   stops for good, the end it leaves of each, and which its note
   names.
