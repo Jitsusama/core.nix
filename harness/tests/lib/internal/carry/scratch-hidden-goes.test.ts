@@ -249,6 +249,10 @@ describe("a hidden name that stays wherever it lies", () => {
 		["lab/.git-credentials", "lab/.git-credentials"],
 		["lab/.pgpass", "lab/.pgpass"],
 		["lab/.dockercfg", "lab/.dockercfg"],
+		["lab/.sentryclirc", "lab/.sentryclirc"],
+		["lab/.databrickscfg", "lab/.databrickscfg"],
+		["lab/rclone/rclone.conf", "lab/rclone/rclone.conf"],
+		["lab/agent/auth.json", "lab/agent/auth.json"],
 		["lab/home/.aws/config", "lab/home/.aws/"],
 		["lab/home/.ssh/known_hosts", "lab/home/.ssh/"],
 		["lab/home/.docker/config.json", "lab/home/.docker/"],
@@ -274,6 +278,47 @@ describe("a hidden name that stays wherever it lies", () => {
 			const there = places("there");
 			const archive = archiveOf(join(there.into, NAME), [
 				{ path: "first.md", holds: "1\n" },
+				{ path: file, holds: "what signs in\n" },
+			]);
+			expect(
+				layScratch({ archive, scratch: there.scratch, now: NOW }),
+			).toMatchObject({
+				laid: false,
+				files: 1,
+				stayed: [{ why: expect.stringMatching(/named for a secret/) }],
+			});
+		},
+	);
+
+	it.each([
+		["lab/home/.config/gh/hosts.yml"],
+		["lab/home/.config/gh/config.yml"],
+		["lab/home/.config/GH/Hosts.yml"],
+		["lab/home/.config/hub/config.yml"],
+		["lab/home/.config/glab-cli/config.yml"],
+		["lab/home/.m2/settings.xml"],
+	])(
+		"%s, a sign-in by the folder it lies in, is not packed and not laid",
+		async (file) => {
+			const at = places();
+			const plain = `lab/${file.split("/").at(-1)}`;
+			wrote(at.scratch, file, "what signs in\n");
+			wrote(at.scratch, plain, "a tree's own\n");
+
+			expect(await packed(at)).toMatchObject({
+				files: 1,
+				stayed: [{ path: file, ...SECRET }],
+				stayedNeeded: 1,
+			});
+			expect(pathsIn(at).filter((path) => !path.includes("home"))).toEqual([
+				"lab",
+				plain,
+			]);
+			expect(pathsIn(at)).not.toContain(file);
+
+			const there = places("there");
+			const archive = archiveOf(join(there.into, NAME), [
+				{ path: plain, holds: "a tree's own\n" },
 				{ path: file, holds: "what signs in\n" },
 			]);
 			expect(
