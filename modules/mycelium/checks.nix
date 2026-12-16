@@ -1570,6 +1570,33 @@ onLinux {
         && !(apart.systemd.user.services ? mycelium-balance)
       );
 
+  # A machine in a realm counts each minute its home realm's health, for
+  # its node to serve as one record every surface reads, on Linux in the
+  # agents' slice, on a Mac as an agent; only the home realm is counted,
+  # and a machine in none counts nothing.
+  mycelium-counts-its-vita =
+    holds "mycelium-counts-its-vita"
+      "A machine in a realm doesn't count its home realm's health each minute, counts it outside the agents' slice on Linux, counts a further realm's, or one in no realm counts one."
+      (
+        let
+          linuxVita = bothLinux.mycelium-vita.Service;
+          macVita = (mac both).launchd.agents.mycelium-vita;
+        in
+        lib.hasSuffix "/bin/mycelium --realm home vita --follow" (toString linuxVita.ExecStart)
+        && linuxVita.Slice == "agents.slice"
+        && linuxVita.Restart == "always"
+        && macVita.enable
+        &&
+          lib.drop 1 macVita.config.ProgramArguments == [
+            "--realm"
+            "home"
+            "vita"
+            "--follow"
+          ]
+        && !(bothLinux ? mycelium-other-vita)
+        && !(apart.systemd.user.services ? mycelium-vita)
+      );
+
   # A machine naming groups to tell says, each hour, what its home realm's
   # machines that cost money carried over it, from the name it gives, in
   # the agents' slice; one naming none, or in no realm, has no such unit
@@ -4034,7 +4061,7 @@ onLinux {
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -4095,6 +4122,10 @@ onLinux {
           };
           balance = {
             file = "${state}/mycelium/balance/now.json";
+            whole = true;
+          };
+          vita = {
+            file = "${state}/mycelium/vita/now.json";
             whole = true;
           };
         }

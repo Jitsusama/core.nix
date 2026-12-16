@@ -472,7 +472,8 @@ let
     # machine.
     ++ here.args;
   # The harness's files a realm's node serves, and on the home realm's the
-  # machine's own and the balance's latest reading (serves.nix).
+  # machine's own, the balance's latest reading and the vita's latest
+  # count (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
   # Where a realm's node reads the machines it reaches through a provider's
@@ -635,6 +636,20 @@ let
     "--realm"
     cfg.realm
     "balance"
+    "--follow"
+  ];
+  # Each machine counts, each minute, the home realm's health from its
+  # node's own records (cells and how they stand, ends, questions, talk,
+  # receptors, what waits on the person) and keeps the latest count where
+  # its node serves it and each a line of its day beside it. A surface
+  # then reads one small record at any number of cells, and the day's
+  # lines say whether it was read each minute and how long it took, with
+  # no cell keeping that count (`mycelium vita --day`).
+  vita = [
+    (lib.getExe package)
+    "--realm"
+    cfg.realm
+    "vita"
     "--follow"
   ];
 in
@@ -1309,6 +1324,10 @@ in
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
         {
+          assertion = !(cfg.alsoJoins ? vita);
+          message = "jitsusama.mycelium.alsoJoins names a realm vita, whose node's unit would be the one that counts the home realm's health.";
+        }
+        {
           assertion = lib.all (lib.types.strMatching "[a-z0-9-]+").check (lib.attrNames cfg.alsoJoins);
           message = "jitsusama.mycelium.alsoJoins names a realm in other than lowercase letters, digits and dashes.";
         }
@@ -1391,6 +1410,19 @@ in
           };
           Install.WantedBy = [ "default.target" ];
         };
+        mycelium-vita = {
+          # Unordered against the node, and begun again, as the balance's
+          # reader is and for its reasons.
+          Unit.Description = "Counts the ${cfg.realm} realm's health each minute, for its node to serve";
+          Service = {
+            ExecStart = lib.escapeShellArgs vita;
+            StandardOutput = "null";
+            Restart = "always";
+            RestartSec = "30s";
+            Slice = "agents.slice";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       }
       # Every session's socket goes through the machine's own node, so it
       # keeps a hard floor among the sessions it serves, which agents.slice
@@ -1462,6 +1494,16 @@ in
             KeepAlive = true;
             ThrottleInterval = 30;
             StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-balance.log";
+          };
+        };
+        mycelium-vita = {
+          enable = true;
+          config = {
+            ProgramArguments = vita;
+            RunAtLoad = true;
+            KeepAlive = true;
+            ThrottleInterval = 30;
+            StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-vita.log";
           };
         };
       }
