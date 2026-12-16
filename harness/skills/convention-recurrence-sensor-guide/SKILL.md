@@ -214,4 +214,4 @@ account. No word of his is written anywhere. An answered ask may
 be one he answered while thinking it should not have reached
 him, approvals at a gate and secret asks are not read, and each
 machine counts its own sessions, so the whole is the machines'
-rows added. The daily measure ends with this table.
+rows added. The daily measure holds this table.
