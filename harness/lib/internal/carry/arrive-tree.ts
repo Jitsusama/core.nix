@@ -35,6 +35,7 @@ import {
 	takeView,
 	timed,
 	type ViewGit,
+	wasStopped,
 } from "./origin-view.ts";
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
@@ -498,9 +499,10 @@ async function settleTree(
 
 /**
  * Brings the commits the tree needs: what the bundle left out, from the
- * remote branch each was on, within the `left` seconds its tree has,
- * then the bundle's own. Answers why not, or nothing once its head is
- * here.
+ * remote branch each was on, or failing that from that remote by the
+ * commit itself, within the `left` seconds its tree has, then the
+ * bundle's own. Answers why not, as the asking of its branch went, or
+ * nothing once its head is here.
  */
 async function takeCommits(
 	git: TreeGit,
@@ -526,9 +528,15 @@ async function takeCommits(
 		}
 		// Past `--`, so neither reads as a flag, though arrival already
 		// refuses a tree naming one that would.
-		const fetched = await git
-			.within(left())
-			.run(...BOUNDED, "fetch", "-q", "--", remote, branch.join("/"));
+		const asked = (what: string) =>
+			git.within(left()).run(...BOUNDED, "fetch", "-q", "--", remote, what);
+		const fetched = await asked(branch.join("/"));
+		if (await has(need.commit)) continue;
+		// The branch is named by the view the tree left with, and the
+		// remote's may stand elsewhere or be gone since: one that still
+		// holds the commit gives it when asked for the commit itself. A
+		// remote that was stopped unanswered isn't asked again.
+		if (!wasStopped(fetched) && left() > 0) await asked(need.commit);
 		if (await has(need.commit)) continue;
 		return fetched.code === 0
 			? `${needs}, which no remote here gave.`
