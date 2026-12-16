@@ -4263,6 +4263,8 @@ mod tests {
 
     use super::*;
 
+    mod moved;
+
     /// How long a test waits for the system to tell of a change.
     const PATIENCE: Duration = Duration::from_secs(5);
 
