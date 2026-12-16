@@ -2,10 +2,12 @@
 //! it starts, keeps the counts beside its socket, and says with its
 //! machine what they come to: since when it runs, how long it has
 //! counted, the memory it holds where its kernel says it, the disk
-//! its state takes, and the bar it is held to at rest, with no rate
-//! while it has counted under a minute.
+//! its state takes, what its links have sent and received, and the
+//! bar it is held to at rest, with no rate while it has counted under
+//! a minute.
 
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::Child;
@@ -38,11 +40,7 @@ fn said(home: &Path) -> Value {
         .output()
         .expect("mycelium runs");
     let said: Value = serde_json::from_slice(&said.stdout).expect("its machine, as JSON");
-    said.pointer("/Ok/Machine/node")
-        .or_else(|| said.pointer("/Machine/node"))
-        .or_else(|| said.get("node"))
-        .cloned()
-        .unwrap_or(Value::Null)
+    (said.pointer("/Ok/Machine/node").cloned()).unwrap_or(Value::Null)
 }
 
 /// What the node keeps at `counts` once it holds `key`, waited for up
@@ -106,11 +104,26 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
         first["processor"].is_u64(),
         "and counts the processor time it has taken: {kept}"
     );
+    for (link, bytes) in [("sent", &first["sent"]), ("received", &first["received"])] {
+        assert_eq!(
+            bytes,
+            &json!(0),
+            "a node that links with none has {link} nothing, and counts so: {kept}"
+        );
+    }
     if Path::new("/proc/self/io").exists() {
         assert!(
-            first["read_calls"].is_u64() && first["written"].is_u64(),
-            "and, where its kernel counts them, its read calls and what it wrote: {kept}"
+            first["read_calls"].is_u64(),
+            "and, where its kernel counts them, its read calls: {kept}"
         );
+        assert!(
+            first["written"].is_u64(),
+            "and what it wrote that reached storage: {kept}"
+        );
+    } else {
+        let aloud = b"a_node_counts_itself_from_its_start_and_says_so_with_its_machine \
+                      judged nothing: this kernel keeps no /proc/self/io to count reads by\n";
+        std::io::stderr().write_all(aloud).expect("said aloud");
     }
     assert!(
         kept["disk"].as_u64().is_some_and(|taken| taken > 0),
@@ -125,18 +138,24 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
     );
     let counted = said["seconds"].as_u64();
     let counted = counted.unwrap_or_else(|| panic!("it says how long it has counted: {said}"));
-    // A machine slow enough for a second count by now says rates.
-    for rate in [
-        "processor",
-        "read",
-        "written",
-        "read_calls",
-        "read_calls_bytes",
-    ] {
-        assert!(
-            counted >= 60 || said.get(rate).is_none(),
-            "under a minute counted it says no {rate}: {said}"
-        );
+    if counted >= 60 {
+        // A machine slow enough for a second count by now says rates.
+        let aloud = b"a_node_counts_itself_from_its_start_and_says_so_with_its_machine \
+                      judged nothing: a minute was counted by now, so no rate is held absent\n";
+        std::io::stderr().write_all(aloud).expect("said aloud");
+    } else {
+        for rate in [
+            "processor",
+            "read",
+            "written",
+            "read_calls",
+            "read_calls_bytes",
+        ] {
+            assert!(
+                said.get(rate).is_none(),
+                "under a minute counted it says no {rate}: {said}"
+            );
+        }
     }
     assert_eq!(
         said["disk"], kept["disk"],
@@ -152,6 +171,10 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
             said["memory"].as_u64().is_some_and(|held| held > 0),
             "where its kernel says what a process holds, it says its own: {said}"
         );
+    } else {
+        let aloud = b"a_node_counts_itself_from_its_start_and_says_so_with_its_machine \
+                      judged nothing: this kernel keeps no /proc/self/status to say memory by\n";
+        std::io::stderr().write_all(aloud).expect("said aloud");
     }
     drop(node);
 }

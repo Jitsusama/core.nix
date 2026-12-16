@@ -121,7 +121,7 @@ describe("what the machine hands an arrival on a room", () => {
 			[expect.stringContaining(`is kept at "${aside}"`)],
 		]);
 		expect(here.said, "the lines kept for the end").toEqual(heard);
-		expect(here.ended(), "what was left to tell").toEqual([]);
+		expect(here.ended(true), "what was left to tell").toEqual([]);
 		expect(steersOf(steers), "told of once").toEqual([]);
 		expect(warned).toEqual([]);
 	});
@@ -242,7 +242,9 @@ describe("what the machine hands an arrival on a room", () => {
 
 		expect(heard, "said where its lines go").toEqual([line]);
 		expect(steersOf(steers), "before the arrival ends").toEqual([]);
-		expect(here.ended(), "the steers written").toHaveLength(1);
+		// A tree on this machine is told of whichever copy answers, so
+		// where the trees a carry left are withheld this one still goes.
+		expect(here.ended(false), "the steers written").toHaveLength(1);
 		expect(steersOf(steers)).toEqual([
 			expect.stringContaining('"/home/w/src/lib": It stood here before.'),
 		]);

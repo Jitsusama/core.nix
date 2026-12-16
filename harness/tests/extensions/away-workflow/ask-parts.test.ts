@@ -21,7 +21,10 @@ import {
 	readTaken,
 	writeKept,
 } from "../../../lib/internal/session/kept-wants.ts";
-import { PART_CHARS } from "../../../lib/internal/session/want-parts.ts";
+import {
+	OPTIONS_CHARS,
+	PART_CHARS,
+} from "../../../lib/internal/session/want-parts.ts";
 import {
 	createOwnWants,
 	createWants,
@@ -206,6 +209,50 @@ describe("a block its session set blank lines in", () => {
 	});
 });
 
+// A paragraph that opens with a label is joined to the one before it
+// wherever it stands, and the mark is looked for in the last two
+// paragraphs after that joining, so such a paragraph can bring a mark
+// further up within reach. Each of the first two cases asks nothing
+// with the joining gone.
+describe("a paragraph of the reply's body that opens with a label", () => {
+	it("brings a mark three paragraphs up within reach where it ends the reply", () => {
+		const reply = [
+			"Needs you: pick the first or the second.",
+			"Led to it: both are built.",
+			"Neither is merged, and the notes wait.",
+			"Holds up: nothing else, as far as I can tell.",
+		].join("\n\n");
+
+		expect(askIn(reply)).toBe("pick the first or the second.");
+		expect(askPartsIn(reply), "only what stands under the mark").toEqual({
+			ledTo: "both are built.",
+		});
+	});
+
+	it("counts two such paragraphs with the prose they follow, and says neither as a part", () => {
+		const reply = [
+			"Needs you: pick the first or the second.",
+			"Both are built and neither is merged.",
+			"Led to it: the gate failed twice.",
+			"Holds up: the notes.",
+		].join("\n\n");
+
+		expect(askIn(reply)).toBe("pick the first or the second.");
+		expect(askPartsIn(reply), "they stand under prose").toBeUndefined();
+	});
+
+	it("says no part from one that stands above the mark", () => {
+		const reply = [
+			"Options: we could take the first or the second.",
+			"Both are built and neither is merged.",
+			"Needs you: pick one.",
+		].join("\n\n");
+
+		expect(askIn(reply)).toBe("pick one.");
+		expect(askPartsIn(reply)).toBeUndefined();
+	});
+});
+
 describe("a labelled line that is under no mark", () => {
 	it.each([
 		"Options: the first or the second.\n\nHolds up: the notes.",
@@ -368,24 +415,32 @@ describe("a run that ends on a mark with its labelled lines", () => {
 
 	it("says each part on one line, cut where it runs long, with no credential in it", () => {
 		const { heard, ends } = session();
-		const long = "an option and where it leads, ".repeat(20);
+		const long = "an option and where it leads, ".repeat(40);
 		const key = `ghp_${"a1B2".repeat(9)}`;
+		const other = `ghp_${"c3D4".repeat(9)}`;
 
 		ends(
 			[
 				"Needs you: pick the first or the second.",
 				`Led to it: the token ${key} ran out.`,
-				`Options: ${long}`,
+				// Past what the other parts hold, where the wider bound now keeps it.
+				`Options: ${"an option, ".repeat(30)}${other} ${long}`,
 			].join("\n"),
 		);
 
 		const first = heard[0];
 		const parts = first?.said === null ? undefined : first?.parts;
 		if (parts === undefined) throw new Error("the ask said no parts");
-		expect(parts.options?.length).toBeLessThanOrEqual(PART_CHARS);
+		expect(parts.options?.length).toBeLessThanOrEqual(OPTIONS_CHARS);
+		expect(
+			parts.options?.length,
+			"past what the other parts hold",
+		).toBeGreaterThan(PART_CHARS);
 		expect(parts.options?.endsWith("\u2026"), "its cut shows").toBe(true);
 		expect(parts.ledTo).not.toContain(key);
+		expect(JSON.stringify(heard)).not.toContain(other);
 		expect(JSON.stringify(readKept("sess-1", dir))).not.toContain(key);
+		expect(JSON.stringify(readKept("sess-1", dir))).not.toContain(other);
 	});
 
 	it("says a kept ask again with its parts when the session starts", () => {

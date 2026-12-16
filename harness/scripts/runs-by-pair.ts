@@ -18,6 +18,15 @@
  * its count. A machine made by number is said as "a made machine",
  * so thirty of them are one row and no machine's name is kept.
  *
+ * The record is one file nothing cuts: 27 days of it were 940 MB on
+ * the person's machine on 16 December 2026, more than one string
+ * holds, so the first read at home failed whole. It is read a piece
+ * at a time, from near the day's first line, found by halving since
+ * a line is kept as it happens, to the file's end; and a record that
+ * can't be read is said in the section, never thrown at the measure.
+ * A node that bounds its record sets the older part aside under the
+ * same name with `.1` after: that is read first, the same way.
+ *
  * What it can't see is said in the section itself: only this
  * machine's record is read, so a run asked on another machine of a
  * third is counted on neither row here, and a run refused at another
@@ -29,11 +38,20 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const DAY_MS = 86_400_000;
+
+/** How much of the record one read takes, in bytes. */
+const PIECE = 4 * 1024 * 1024;
+
+/**
+ * How long before a day's start its first line is looked for: two
+ * lines kept a moment apart may lie out of order.
+ */
+const SLACK_MS = 60_000;
 
 /** How a pair's runs ended, by count. */
 export interface PairRow {
@@ -85,9 +103,12 @@ export function reason(why: string): string {
 	return said.length > 140 ? `${said.slice(0, 139)}…` : said;
 }
 
-/** Count the runs in `record` that began from `since` up to `until`. */
+/**
+ * Count the runs among the record's `lines` that began from `since`
+ * up to `until`.
+ */
 export function runsByPair(
-	record: string,
+	lines: Iterable<string>,
 	since: number,
 	until: number,
 ): Omit<RunsReport, "refused"> {
@@ -95,7 +116,7 @@ export function runsByPair(
 	const began = new Map<string, PairRow>();
 	const failed = new Map<string, number>();
 	let unread = 0;
-	for (const line of record.split("\n")) {
+	for (const line of lines) {
 		if (line.trim() === "") continue;
 		const said = parsed(line);
 		const run = said?.run;
@@ -175,8 +196,94 @@ function ended(row: PairRow, how: unknown): string | undefined {
 	return reason("Failed" in said ? String(said.Failed) : JSON.stringify(how));
 }
 
+/**
+ * When the first whole line of `piece` that says a time was kept.
+ * The piece is cut from the middle of the record, so what stands
+ * before its first newline is the end of another line.
+ */
+function keptAt(piece: Buffer): number | undefined {
+	let start = piece.indexOf(0x0a) + 1;
+	if (start === 0) return undefined;
+	for (;;) {
+		const end = piece.indexOf(0x0a, start);
+		if (end < 0) return undefined;
+		const said = parsed(piece.toString("utf8", start, end));
+		const at = Date.parse(String(said?.at));
+		if (!Number.isNaN(at)) return at;
+		start = end + 1;
+	}
+}
+
+/**
+ * Where in the record `file`, `size` bytes long, to read from so no
+ * line kept from `since` on is missed: found by halving, since a
+ * line is kept as it happens. A place whose lines say no time is
+ * taken as late enough, so the read begins before it.
+ */
+function placeOf(
+	file: number,
+	size: number,
+	since: number,
+	piece: number,
+): number {
+	const buffer = Buffer.alloc(piece);
+	let before = 0;
+	let after = size;
+	while (after - before > piece) {
+		const middle = before + Math.floor((after - before) / 2);
+		const got = readSync(file, buffer, 0, piece, middle);
+		const at = keptAt(buffer.subarray(0, got));
+		if (at !== undefined && at < since - SLACK_MS) before = middle;
+		else after = middle;
+	}
+	return before;
+}
+
+/**
+ * The lines of the record at `path` that were kept from `since` on,
+ * and some before them, each read whole and `piece` bytes of the
+ * file held at a time.
+ */
+function* linesSince(
+	path: string,
+	since: number,
+	piece: number,
+): Generator<string> {
+	const file = openSync(path, "r");
+	try {
+		let place = placeOf(file, fstatSync(file).size, since, piece);
+		// What stands before the first newline, read from the middle of
+		// the file, is the end of a line kept before the day.
+		let partial = place > 0;
+		let rest = Buffer.alloc(0);
+		const buffer = Buffer.alloc(piece);
+		for (;;) {
+			const got = readSync(file, buffer, 0, piece, place);
+			if (got === 0) break;
+			place += got;
+			let start = 0;
+			for (;;) {
+				const end = buffer.subarray(0, got).indexOf(0x0a, start);
+				if (end < 0) break;
+				const line = Buffer.concat([rest, buffer.subarray(start, end)]);
+				rest = Buffer.alloc(0);
+				start = end + 1;
+				if (partial) partial = false;
+				else yield line.toString("utf8");
+			}
+			rest = Buffer.concat([rest, buffer.subarray(start, got)]);
+		}
+		if (!partial && rest.length > 0) yield rest.toString("utf8");
+	} finally {
+		closeSync(file);
+	}
+}
+
 /** What a line of the node's log says of a run refused, before its reason. */
 const REFUSED = /(?:a run is refused|run: refused a run [^:]*): (.*)$/;
+
+/** The same, as the journal is asked for those lines alone. */
+const SAYS_REFUSED = "a run is refused: |run: refused a run ";
 
 /** Each reason the lines of `log` say a run was refused, with its count. */
 export function refusedByReason(log: string): Map<string, number> {
@@ -245,7 +352,22 @@ function recordPath(): string {
 	return join(state, "mycelium", "runs.jsonl");
 }
 
-/** The node's log from `since` up to `until`, where the journal gives it. */
+/**
+ * Whether the journal, asked for the lines that match alone, ended
+ * as it does where none matched: 1, having said nothing. A journal
+ * it couldn't read ends 1 too, and says why.
+ */
+export function nothingMatched(failure: unknown): boolean {
+	if (typeof failure !== "object" || failure === null) return false;
+	const { status, stderr } = failure as { status?: unknown; stderr?: unknown };
+	return status === 1 && String(stderr ?? "").trim() === "";
+}
+
+/**
+ * The lines of the node's log from `since` up to `until` that say a
+ * run was refused, where the journal gives them: a day of a busy
+ * node's whole log is more than one answer holds.
+ */
 function nodesLog(since: number, until: number): string | undefined {
 	const at = (ms: number) => `@${Math.floor(ms / 1000)}`;
 	try {
@@ -256,38 +378,66 @@ function nodesLog(since: number, until: number): string | undefined {
 				"--unit=mycelium",
 				`--since=${at(since)}`,
 				`--until=${at(until)}`,
+				`--grep=${SAYS_REFUSED}`,
+				"--case-sensitive=true",
 				"--output=cat",
 				"--no-pager",
 			],
 			{ encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: "pipe" },
 		);
-	} catch {
-		return undefined;
+	} catch (failure) {
+		return nothingMatched(failure) ? "" : undefined;
 	}
 }
 
 /**
+ * The lines of the record at `path` kept from `since` on, where one
+ * is kept: the file a node set aside as it grew past its bound,
+ * named for it with `.1` after, then the file itself.
+ */
+export function recordSince(
+	path: string,
+	since: number,
+	piece: number = PIECE,
+): Iterable<string> | undefined {
+	const files = [`${path}.1`, path].filter((file) => existsSync(file));
+	if (files.length === 0) return undefined;
+	return (function* () {
+		for (const file of files) yield* linesSince(file, since, piece);
+	})();
+}
+
+/**
  * The section for the UTC day that ended last before `now`, read from
- * this machine: its record of runs through `read`, its node's log
- * through `log`.
+ * this machine: the lines of its record of runs through `read`, its
+ * node's log through `log`. A record that can't be read is said in
+ * the section, with why, so the measure writes the rest of its day.
  */
 export function runsSection(
 	now: number,
-	read: () => string | undefined = () =>
-		existsSync(recordPath()) ? readFileSync(recordPath(), "utf8") : undefined,
+	read: (since: number) => Iterable<string> | undefined = (since) =>
+		recordSince(recordPath(), since),
 	log: (since: number, until: number) => string | undefined = nodesLog,
 ): string {
 	const until = Math.floor(now / DAY_MS) * DAY_MS;
 	const since = until - DAY_MS;
 	const day = new Date(since).toISOString().slice(0, 10);
-	const record = read();
-	if (record === undefined) {
-		return `## Runs Across Machines, ${day}\n\nThis machine keeps no record of runs: no mycelium node has run one here.\n`;
+	const title = `## Runs Across Machines, ${day}\n\n`;
+	let tally: Omit<RunsReport, "refused">;
+	try {
+		const lines = read(since);
+		if (lines === undefined) {
+			return `${title}This machine keeps no record of runs: no mycelium node has run one here.\n`;
+		}
+		tally = runsByPair(lines, since, until);
+	} catch (failure) {
+		const why = failure instanceof Error ? failure.message : String(failure);
+		return `${title}This machine's record of runs couldn't be read, so no run of the day is counted: ${why}\n`;
 	}
 	const said = log(since, until);
 	return formatRuns(
 		{
-			...runsByPair(record, since, until),
+			...tally,
 			refused: said === undefined ? undefined : refusedByReason(said),
 		},
 		day,

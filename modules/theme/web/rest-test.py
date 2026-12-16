@@ -233,6 +233,26 @@ def test_two_of_a_kind_may_say_alike_things(desk: Page) -> None:
     assert probed(desk, worked(rows + parts)) == []
 
 
+def test_rows_of_one_outline_may_say_alike_things(desk: Page) -> None:
+    """Two devices read in one minute each say when, though each row wears its own kind."""
+    row = (
+        '<div class="place {}" role="treeitem"><a href="#{}">{}</a> '
+        "<span>read a moment ago</span></div>"
+    )
+    outline = row.format("thermostat heating", "a", "Hall") + row.format(
+        "television on", "b", "Den"
+    )
+    assert probed(desk, worked(f'<div role="tree">{outline}</div>')) == []
+    # Alike in tag alone, with no class or role in common, they are no two of a kind.
+    apart = outline.replace(' role="treeitem"', "").replace("place ", "")
+    assert probed(desk, worked(f"<div>{apart}</div>")) == [
+        (
+            f'{TWICE}"read a moment ago" is drawn twice within one window, in <span> and '
+            "<span>: say it once, where it belongs"
+        )
+    ]
+
+
 def test_two_words_are_a_name_and_no_saying(desk: Page) -> None:
     """A drawer's heading names what is open, as its row does."""
     rows = '<section><ul><li><a href="#cell=kestrl">Kitchen Printer</a></li></ul></section>'

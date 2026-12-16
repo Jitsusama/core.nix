@@ -437,8 +437,8 @@ pub enum Frame {
     },
     /// Lines a session on this end's machine added to a talk.
     Replies(Replies),
-    /// Run a command on the other end's machine, if this end's key proved
-    /// which machine asks.
+    /// Run a command on the other end's machine, which takes it where
+    /// this end's key proved it, or that end's own dial of a line did.
     Run {
         /// Which ask, so what it says finds it.
         ask: u64,

@@ -544,6 +544,68 @@ moved pi leaves.
   limit as its deadline, and the clock here stops once it is handed
   on.
 
+### A Timer Goes to Another Machine
+
+A carry to another machine closes the session where it leaves, and
+the shell a command ran in is that machine's, so every command out is
+stopped there. On 16 December 2026 ninety-one sessions had waits out,
+most of them a waker such as `sleep 3420; date -u`, and each move
+stopped the waker for good: the session was told on arrival, in a
+turn of its own, and laid the same timer again from its start.
+
+A timer's whole meaning is a time, so its call says how any machine
+takes it up (`timer-again.ts`): its command, when it first started
+and when its limit ends it. The carry leaves that in the session's
+log (see [job-workflow](../job-workflow/#through-a-move)), and the
+session's start where it lands runs the command again under the job
+it had, with the sleep and the limit it had left. Its end is said as
+the call's own, counted from its first start, so the session wakes
+when its timer was due and spends no turn on its move.
+
+- **What reads as a timer** is a closed list of shapes
+  (`lib/internal/priority/only-timer.ts`), never a guess from words:
+  one `sleep` of a plain number, with a unit of `s`, `m`, `h` or `d`
+  at most, then only `date` and `echo` steps joined by `;`, `&&` or
+  a new line, whose only substitution is a `$(date …)` holding one
+  `date` and nothing else. It is read forwards, each word matched to
+  the shape, so a pipe, an `||`, a `&`, a redirect, a bracket, a
+  `${}` or a second command inside the substitution leaves it no
+  timer. A `date` takes a format, `-u`, `-R`, an `-I`, or `-d` with
+  one word: never `-s`, which sets the clock, nor `-f` or `-r`,
+  which read a file. It is judged by the whole command, never by the
+  job's label, which is cut at sixty characters. Anything else that
+  only waits (a loop polling a file, a `tail`, a script) is stopped
+  by the carry and named to the session as before.
+- **Run with no call of the model's.** A timer run again passes no
+  guard that reads a command as the model asks for it, since nothing
+  asks: the fence and the ssh guard still hold, laid by the bash
+  that runs it. The shape above is so the only gate on what runs
+  this way, and is kept that narrow for it.
+- **Judged again where it lands.** A log arrives through a quest's
+  handover, which a fenced command may write, so what its record
+  names is run only where it reads as a timer there too; anything
+  else is said as not taken up.
+- **A sleep spent on the way** runs as `sleep 0`, so what follows it
+  is still said. A limit that passed on the way is said as the limit
+  would have said it, and nothing is run. What is left is counted by
+  the landing machine's clock against a start the first machine's
+  clock wrote, so the two are trusted to agree: a machine whose
+  clock runs a minute fast wakes its timer a minute early.
+- **Only an ordered carry leaves it.** The person's own Carry of a
+  session to another machine goes by another road, which writes no
+  such record yet: it still stops a timer, unsaid. And where an
+  ordered carry can leave nothing, as for a session nobody can name,
+  the timer is named in the carry's note as a wait it stopped.
+- **Within its machine** it moves as any kept command does, still
+  sleeping in the shell it had, with the timer beside its shell's
+  record so its next carry may be to another machine.
+- **Where the machine it lands on runs a harness from before this,**
+  nothing answers for the timer and the session is told it could not
+  be taken up, which begins its turn as a stopped wait did. The
+  machine it leaves judges it movable all the same, so a fleet takes
+  this harness on every machine before a mover is let to count on
+  it.
+
 ## Limits
 
 - Calls a codemode script makes are never moved, since the script needs
