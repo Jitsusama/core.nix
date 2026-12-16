@@ -249,7 +249,9 @@ The harness mesh's messages and presence, carried between machines:
   free cores carry nothing of another's; one that takes runs still
   is weighed and is not named there: the `cores` work
   may use on them and the
-  `cores_taken`, counted as a run that names its cores is placed and
+  `cores_taken`, counted as a run that names its cores is placed (on
+  one that says its cores busy, by those and not by what its runs
+  asked, from 17 December 2026) and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
   them, which is the cores of the two largest of them (`overhead_by`
