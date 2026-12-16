@@ -321,9 +321,9 @@ impl Kept {
         let lost = read.iter().filter(|(_, anew)| *anew);
         lines.extend(lost.map(|(one, _)| {
             format!(
-                "agents: the person's answer to what {} asked at {} was lost when the \
-                 daemon that held it stopped, before its session got it: it is asked of \
-                 them again, saying so",
+                "agents: his answer to what {} asked at {} was lost when the daemon that \
+                 held it stopped, before its session got it: it is asked of him again, \
+                 saying so",
                 one.address,
                 one.record["since"].as_str().unwrap_or("")
             )
