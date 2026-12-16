@@ -7978,6 +7978,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod steered;
     mod stood_dialled;
     mod stops_kept;
     mod successor;
