@@ -14,9 +14,13 @@ import { registerOwnPain } from "../../../extensions/own-pain-workflow/reading.t
 import { SORE_MESSAGE } from "../../../extensions/own-pain-workflow/telling.ts";
 import { painsFolder } from "../../../lib/internal/pain/kept.ts";
 import { markKept } from "../../../lib/internal/pain/sore.ts";
+import {
+	BODY_SIGN,
+	BODY_WORDS,
+	painsIn,
+} from "../../lib/internal/pain/support/seeded.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { scratchFolder } from "../../support/firings-scratch.ts";
-import { BODY_SIGN, BODY_WORDS, painsIn } from "../../support/pain-scratch.ts";
 
 /** The answer the seeded refusal gives. */
 const BODY_REFUSED =

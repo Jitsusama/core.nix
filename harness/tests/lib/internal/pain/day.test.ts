@@ -10,7 +10,7 @@ import { keepPain } from "../../../../lib/internal/pain/kept.ts";
 import { signOf } from "../../../../lib/internal/pain/met.ts";
 import { countPain, painPut } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { BODY_SIGN, BODY_WORDS, pain } from "../../../support/pain-scratch.ts";
+import { BODY_SIGN, BODY_WORDS, pain } from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-day-");
 

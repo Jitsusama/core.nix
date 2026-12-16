@@ -23,7 +23,7 @@ import {
 	NOON,
 	pain,
 	painsIn,
-} from "../../../support/pain-scratch.ts";
+} from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-kept-");
 afterEach(() => {

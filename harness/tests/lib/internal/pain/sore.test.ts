@@ -23,13 +23,7 @@ import {
 	tellingBack,
 } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import {
-	BODY_SIGN,
-	BODY_WORDS,
-	HOUR,
-	NOON,
-	pain,
-} from "../../../support/pain-scratch.ts";
+import { BODY_SIGN, BODY_WORDS, HOUR, NOON, pain } from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-sore-");
 

@@ -5,8 +5,8 @@
  */
 
 import { readFileSync } from "node:fs";
-import { type Pain, painsFile } from "../../lib/internal/pain/kept.ts";
-import { signOf } from "../../lib/internal/pain/met.ts";
+import { type Pain, painsFile } from "../../../../../lib/internal/pain/kept.ts";
+import { signOf } from "../../../../../lib/internal/pain/met.ts";
 
 export const HOUR = 60 * 60_000;
 export const NOON = Date.parse("2026-12-16T12:00:00.000Z");

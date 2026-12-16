@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import { countPain, painPut } from "../../lib/internal/pain/sore.ts";
 import { describeDay, main } from "../../scripts/own-pain.ts";
+import { BODY_SIGN, pain } from "../lib/internal/pain/support/seeded.ts";
 import { scratchFolder } from "../support/firings-scratch.ts";
-import { BODY_SIGN, pain } from "../support/pain-scratch.ts";
 
 const root = scratchFolder("own-pain-script-");
 beforeEach(() => {
