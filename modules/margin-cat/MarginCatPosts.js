@@ -14,6 +14,7 @@
 // plans. Imported as Posts.
 .pragma library
 .import "MarginCatFollows.js" as Follows
+.import "MarginCatLeaps.js" as Leaps
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
 .import "MarginCatRounds.js" as Rounds
@@ -62,26 +63,45 @@ function packs(to, seen, keeps, hurried) {
 // off its top, and goes after her, by the end on the side she left by;
 // or, as she sets off for another window (`wanted.after`) under a screen
 // with room over her top, packs in a hurry and springs after her at
-// once (MarginCatFollows.js).
+// once (MarginCatFollows.js); or, her way all `along` level tops, packs
+// in that hurry, stands with its bag on, and once the ledge is laid at
+// her seat to be and it's told of her `chase`, runs after her in sight
+// (Follows.runs); or, her way climbing, waits there in sight until
+// she's whole on her new top and goes after her from top to top by the
+// `chase`'s `legs` (Leaps.waits, Leaps.goes).
 // The letter it holds out goes with her in its jaws; with nothing left
 // for him that one is gone too, from its jaws where it stood with its
 // bag on already.
 function leaves(to, wanted) {
     const { now } = to;
     const seen = wanted.laid ? 0 : Mail.count(now);
-    const flies = wanted.after && Follows.aloft(to);
+    const runs = wanted.after && (wanted.along ?? null) !== null;
+    const flies = wanted.after && !runs && Follows.aloft(to);
     if (wanted.laid) {
         now.lie = [];
     }
     if (now.puppy.set !== "laden") {
-        packs(to, seen, !wanted.laid, flies);
+        packs(to, seen, !wanted.laid, flies || runs);
     } else if (wanted.laid && now.held !== null) {
         Mail.show(to, Mail.HELD.stands, "loads", { held: null, puppy: Mail.posed(
             Mail.DRAWN.posts[Trots.STOOD], now.puppy.x, "laden", now.puppy.faces) });
     }
-    if (wanted.laid) {
+    if (now.puppy.set === "laden" && (now.puppy.lifted ?? 0) !== 0 && !runs) {
+        // On another top than hers, with no way to her from it.
+        Leaps.quits(to);
+    } else if (wanted.laid) {
         now.seen = 0;
         Rounds.goes(to, 1);
+    } else if (runs) {
+        if (to.chase?.legs && now.puppy.set === "laden") {
+            if (to.chase.waits) {
+                Leaps.waits(to, to.chase.faces);
+            } else {
+                Leaps.goes(to, to.chase);
+            }
+        } else if (to.chase && now.puppy.set === "laden") {
+            Follows.runs(to, to.chase);
+        }
     } else if (flies || wanted.leaves !== null) {
         Rounds.goes(to, flies ? null : wanted.leaves * now.side);
     }
@@ -226,7 +246,7 @@ function clears(to, letters, waited) {
 // and how far `back` on her other. Its `steps` in turn, when it `ends`,
 // in ms, and how the ledge stands once they're `done`.
 function shows(from, wanted, at) {
-    const to = Mail.script(from, at);
+    const to = Object.assign(Mail.script(from, at), { chase: at.chase ?? null });
     const { now } = to;
     const here = now.puppy !== null;
     if (!here) {

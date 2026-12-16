@@ -27,6 +27,7 @@ import {
 	BEGINS_CARRIED_ENV,
 	type BeginsCarried,
 	KEEPS_SESSIONS_ENV,
+	LAUNCHER_UNSAID,
 	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
@@ -37,7 +38,6 @@ import {
 	BACKGROUND_PARK_AFTER_MS,
 	clearEase,
 	clearOutlivedAwake,
-	clearOutlivedParks,
 	clearParked,
 	EASED_PARK_AFTER_MS,
 	flagsLost,
@@ -91,6 +91,7 @@ import {
 } from "../../lib/internal/session/park-window.ts";
 import { exitWith } from "../../lib/internal/session/parked-exit.ts";
 import { askQuit } from "../../lib/internal/session/quit-asker.ts";
+import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import {
 	restartCarried,
 	startsAgainOn,
@@ -103,6 +104,10 @@ import {
 	onTurnEnd,
 	type TurnOver,
 } from "../../lib/internal/session/turn-end.ts";
+import {
+	keptWhileHeld,
+	wakeAstray,
+} from "../../lib/internal/session/worker-clock.ts";
 import {
 	isCarriedShell,
 	withinWatch,
@@ -119,6 +124,7 @@ import {
 import { ownJoined } from "../../lib/mesh/own-joined.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
+import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
 import { spokeAtIn, wroteLately } from "./spoke.ts";
@@ -128,7 +134,7 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
-import { keptWhileHeld, wakeAstray } from "./worker-clock.ts";
+import { parkAstray } from "./worker-asked.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -294,8 +300,7 @@ export const OWES_PARK =
  * conversation across a start (`PI_ROOM_KEEPS_SESSIONS`): the reload
  * path refuses the same naming there for the same reason.
  */
-export const ROOM_KEEPS_NONE =
-	"its room keeps no conversation across a start, so a wake would open an empty one";
+export const ROOM_KEEPS_NONE = `${LAUNCHER_UNSAID}, so a wake would open an empty one`;
 
 /** How long a quit waits on its room's node to end a hold it marked. */
 const QUIT_ENDS_WITHIN_MS = 2_000;
@@ -474,6 +479,11 @@ export interface WatchOptions {
 	 */
 	readonly asksBegins?: (session: string) => string | undefined;
 	/**
+	 * The folder a worker machine's node said this session's hold was
+	 * begun in, or nothing where it said none or has yet to answer.
+	 */
+	readonly heldIn?: () => string | undefined;
+	/**
 	 * Why a worker machine's node wouldn't wake this session for a
 	 * message once parked, or nothing where it would
 	 * (lib/mesh/node-wakes.ts).
@@ -547,7 +557,7 @@ export interface WatchOptions {
 	 * or a dead process did, from `folder`; {@link sweepOutlived} unless
 	 * given, which tests replace to see a failed sweep never stops a start.
 	 */
-	readonly sweep?: (folder: string | undefined) => void;
+	readonly sweep?: (folder: string | undefined, asks?: OutlivedAsks) => void;
 }
 
 /**
@@ -587,16 +597,6 @@ function lastMessageAt(ctx: Parkable): number | undefined {
 		return Number.isNaN(when) ? undefined : when;
 	}
 	return undefined;
-}
-
-/**
- * Clear the awake notes and park markers that outlived what wrote them.
- * The notes go first: their sweep never throws, so a marker sweep that
- * fails still leaves them true.
- */
-function sweepOutlived(folder: string | undefined): void {
-	clearOutlivedAwake(folder);
-	clearOutlivedParks(folder);
 }
 
 /**
@@ -646,7 +646,7 @@ export function watch(
 	// a failed sweep never keeps it parked (F39); a clear that fails on
 	// its own still fails the start, as it always has (F7 on #2535).
 	try {
-		(options.sweep ?? sweepOutlived)(folder);
+		(options.sweep ?? sweepOutlived)(folder, { screen: options.tell });
 	} catch {
 		// What it couldn't sweep stays for the next start's sweep.
 	}
@@ -905,6 +905,9 @@ export function watch(
 			});
 		} catch (error) {
 			parked = false;
+			// What its node named for the park was taken back, and with it the
+			// command that carries this session's record on, to be named again.
+			bus.emit(NAMING_TAKEN_BACK, { session });
 			// A watch stopped meanwhile says nothing more of this session.
 			if (stopped) return;
 			// Held as any failed park is, so the clock asks its node again
@@ -972,6 +975,19 @@ export function watch(
 			return `${messageOf(thrown)}; ${owing.stands}`;
 		}
 	};
+	// Why a worker machine's session would not wake as itself: for its
+	// person's Park, `asked`, or for the clock's.
+	const wakesAstray = (asked: boolean): string | undefined => {
+		const seat = {
+			folder: ctx.cwd,
+			record: ctx.sessionManager.getSessionFile(),
+			reads: options.startReads ?? roomStartReads(),
+			begins: lookBegins,
+		};
+		return asked
+			? parkAstray({ ...seat, heldIn: options.heldIn?.() }, env)
+			: wakeAstray({ ...seat, args }, env);
+	};
 	// A check answers what would refuse a park once the run settles, and
 	// parks nothing, writing nothing its holder would read.
 	const decide = (
@@ -1001,20 +1017,11 @@ export function watch(
 		if (hosted() && !parkingHost()) return HOST_PARKS;
 		// The clock's own park of a worker machine's session, which nobody
 		// chose: only one whose wake would come back as itself
-		// (worker-clock.ts). Its person's Park is theirs, as it was.
+		// (worker-clock.ts). Its person's Park is theirs, but for a wake
+		// that would lose them the session (worker-asked.ts), weighed by
+		// what its node said as it started: nothing is asked of it yet.
 		const onClock = room && !asked;
-		const astray = onClock
-			? wakeAstray(
-					{
-						args,
-						folder: ctx.cwd,
-						record: ctx.sessionManager.getSessionFile(),
-						reads: options.startReads ?? roomStartReads(),
-						begins: lookBegins,
-					},
-					env,
-				)
-			: undefined;
+		const astray = room ? wakesAstray(asked) : undefined;
 		if (astray !== undefined) return astray;
 		const ask: ParkAsk = {
 			session,

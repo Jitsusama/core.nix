@@ -38,15 +38,18 @@ reader.
   of a node from before it read them, a refusal that only quotes
   the parser's words said as that socket said it, and refused
   nothing where another account holds that socket
+- `as_a_node/`: a socket answered as a node's is, one answer an ask
+  and every machine it knows whenever asked, that `followed.rs` asks
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
   the journal's and none where it isn't, words mycelium itself
   refuses 64 with their line, a misnamed host `--on` another machine
   among them before any dial and a realm that opens with a dash
-  however it is said, a group with none of its commands
-  showing its help and ending 64, help, the version and bare
-  `mycelium` 0, the help of `--may-wait` saying what it does for a
+  however it is said, a group whose line goes on and names none of
+  its commands or asks for JSON 64, help, the version, bare
+  `mycelium` and a group typed with none of its commands 0, each of
+  the last two printing its help on stdout, the help of `--may-wait` saying what it does for a
   placing, a run and a start and that of `--need` naming the machine
   as what says and uses its cores and memory, that of a sprout's
   `--tolerate` saying what a key is, where a machine says it and what
@@ -82,7 +85,10 @@ reader.
   a launcher's hello and its one-act carry and running no step,
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
-  machine, or the person's to another, asking no such carry
+  machine, or the person's to another, asking no such carry. One
+  said with a reason asks its node where the quest's sessions run on
+  another machine, or on this one with no session running the
+  command, and runs its own steps where a session runs it
 - `calls.md`: each call the sources name in backticks, by its shape,
   with the case that runs it from where its words are said, or
   `unrun` and the keeper who owes that case, held to the sources by
@@ -158,7 +164,9 @@ reader.
   builds its records name, by the name the node says the machine has,
   keeping a refusal in mycelium's own folder and ending badly for it;
   following what the machine's `taken` fact says it took without
-  asking; and asking no node where no record names a build, while a
+  asking; asking no node for a build two other machines' facts say
+  they pointed back from; and asking no node where no record names
+  a build, while a
   record it can't read ends it badly; printing what a run did before
   its node went unanswered; and ending badly for a run that failed
   though nobody reads its lines. And `mycelium records` against a
@@ -195,8 +203,9 @@ reader.
   what it is for, its example ahead of its options, what it says at
   length under them with no word gone, and closing on the next help
   to run; the options every command takes listed at the root alone;
-  the same by each way it is asked, a group named alone getting the
-  same; and bare `mycelium` saying what it said
+  the same by each way it is asked; and bare `mycelium` and a group
+  named alone each printing the help its `-h` draws, through a pipe
+  and at a terminal
 - `refused.rs`: the refusal a command ends on, said through a pipe
   as its one line and at a terminal as what was refused under the
   failed mark with the rest of the sentence under it, wrapped within
@@ -209,8 +218,10 @@ reader.
   node by, with the cases that hold it: which lines of a node's
   journal say a reading of its link wasn't done in time, a case that
   judged nothing run anew until it judges or failed once its runs
-  and its wait are out, and an asking of a node ended where the node
-  doesn't answer, its end of the socket seen to hang up.
+  and its wait are out, an asking of a node ended where the node
+  doesn't answer or as its case lets it go, its end of the socket
+  seen to hang up, and that socket telling half a line from a whole
+  one.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -254,6 +265,15 @@ reader.
   temporary folder of its own where it was given no other; and,
   refused for a folder that is gone or that its node won't read,
   ending by who is told of it
+- `no_folder_named.rs`: a program whose login names neither a
+  runtime folder nor a temporary one, or names each with no
+  letters, going no further: a command that looks for no node and
+  a node that serves no socket, its own socket named or not, each
+  ending refused (77) and told which variable names the folder;
+  and a command that names its socket asking that one all the same
+  and looking for the sessions held beside it, as a node told a
+  temporary folder alone serves its socket in it and a command told
+  one looks for the sessions held there
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
@@ -279,6 +299,19 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `hyphae_listed.rs`: `mycelium hyphae list` to each of its readers,
+  against a stand-in node: through a pipe every quest a row in the
+  order of its id, and with `-o json` the page's one line, each byte
+  for byte, on a machine and through a worker socket, with `--all`
+  as without it, and one line where the node lists none; at a
+  terminal a table under its heads, of the quests that haven't ended,
+  the one changed last at its end, the rest counted in a closing line
+  and listed with `--all`, when it changed going first at a narrow
+  one, and what a worker machine read elsewhere in a table of its
+  own, each status and priority in the word the hypha tool says for
+  the record's, by the crate's copy of the pairs, which it holds
+  whole, a word the pairs lack as written, and the help saying whose
+  words each reader gets
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut
@@ -375,6 +408,11 @@ reader.
   counted, the memory it holds, the disk its state takes, nothing
   sent or received where it links with none, and the bar it is held
   to, with no rate while it has counted under a minute
+- `leaves-unjudged.txt`: the kinds of frame that bear what a session
+  wrote or read past no judge of what leaves a machine, a kind a
+  line, held to those `sources/leaves.rs` classes so and to main's
+  by `nix/counts.sh --name-raised`, so a head that sends a session's
+  words by a new kind of frame either has them judged or is refused
 - `library-readers.txt`: how many times each file hands a word
   another program said to `serde_json`'s own reader of a value, a
   path, a count and the keeper who owes its going a line, each held
@@ -450,6 +488,12 @@ reader.
   log saying once a link which machine is linked so, by which dial
   and on which keys, where a link with no such word shares a quest
   whole
+- `regrown.rs`: `mycelium regrow SESSION` asking a stand-in for
+  this machine's node, or for the worker socket a worker's session
+  was told, for the session named and nothing else: its one line of
+  where the session stands, what was ended for it and how long it
+  took, the answer printed as given for JSON, a refusal ending 1 in
+  the node's words, and a node from before the ask said so
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C,
@@ -531,6 +575,11 @@ reader.
   process told no hold whose worker socket
   is not asked told on its error output that its hold was not read;
   and a hold of its own account's that ended still told how it ended
+- `send_asked.rs`: `mycelium send` asking a stand-in node once: a
+  session's line in the bytes it always was, the barest and one that
+  says each thing a send may; one that names no sayer asking no node
+  and ending as a line typed wrongly does; and a program's line,
+  naming no sender, with its label as the one key more
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
@@ -588,13 +637,20 @@ reader.
   and nothing printed where a word is no source (64), or where no
   node answers, its socket can't be dialled or it says what is no
   unit (1)
+- `receptors_listed.rs`: `mycelium receptors list` against a
+  stand-in node: the rows `mycelium cells`
+  draws under its receptors through a pipe and the lines it prints
+  for them with `-o json`, each byte for byte; a table at a terminal,
+  each count under its words, what it fed this hour going first at a
+  narrow one; and one line where no receptor says how it stands
 - `reviewed.rs`: `mycelium receptors say reviews` keeping the changes
   asking review in its own items file, its owner's alone, an author
   said with one kept as the address after its number's `@`, and
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
 - `socket_home/`: a temporary home with the path in it where a
-  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs`,
+  stand-in node answers, that `hyphae.rs`, `hyphae_listed.rs`,
+  `stands.rs`, `vita.rs`,
   `vita_humus.rs` and `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
@@ -700,6 +756,13 @@ reader.
   failure with `-o json`; and one from before what was typed too
   asked once more for that alone at its own socket, and once at a
   worker's
+- `sprouted_screenless.rs`: `mycelium sprout --screen none`, which
+  asks for a session with no screen of pi's. Said to the node's own
+  socket alone, and only where its asker said it; from a worker's
+  session, and with any word but the one, refused by the command
+  before a socket is asked; and a node from before the word asked
+  once, the command ending on what its asker can ask until then, and
+  printing the same as a failure with `-o json`
 - `sprouted_typed.rs`: `mycelium sprout --typed` asked of a node's
   own socket. What its asker says was typed sent with the sprout;
   what is no JSON, or none a harness says, left out and said so, the
@@ -801,7 +864,8 @@ reader.
   ROOM CELL` reaching the room by the way its node says, SSH or a
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
-  ended and all it showed there, that `helped.rs`, `refused.rs`,
+  ended and all it showed there, that `helped.rs`,
+  `hyphae_listed.rs`, `receptors_listed.rs`, `refused.rs`,
   `sprouted_drawn.rs` and `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
@@ -837,6 +901,16 @@ reader.
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`
+- `unlisted.rs`: `balance --provider PROGRAM` asking a provider's
+  program once which machines it rents and laying them against the
+  book on its disk and what its node lists: a machine the program
+  lists and the book lacks said as running on no list, one the book
+  holds as running and the program lacks as not running, what was
+  found kept and said after by the realm's balance and by the hour's
+  line, which it stands in for where no reading says the hour, with
+  the program asked no more; a machine two hours on no list printed
+  as a finding; and a program that fails ending the read in its
+  words, with what was kept before left as it was
 - `unpacked.rs`: a line naming the pack loop, which left mycelium,
   by `mycelium pack` or a node's `--cordon`, ending at the parser
 - `unread.rs`: a command's failure said to a pipe nobody reads any more
@@ -858,8 +932,10 @@ reader.
   same drawn for a person, whether it is well on its first line and
   only the webs holding what is wrong named under the rows
 - `vita_kept.rs`: `mycelium vita --follow` keeping each count a line
-  of its day and the latest whole, with how long it took to count
-  and what the node served before it; `--kept` saying the count the
+  of its day and the latest whole, with how long it took to count,
+  what the node served before it and how many kept minutes running
+  each wrong has stood, a minute with no count adding none and
+  ending none; `--kept` saying the count the
   node serves, and that it serves none; and `--day` counting a day
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last

@@ -48,6 +48,29 @@ posts the one notice for it;
 a peer can read it, and `mesh_groups` lists it, so none is
 waited on as though it were free.
 
+`writtenTo`, present only on a `question` the session itself asked,
+is when a line of the person's came for it, as an ISO time. Their
+line ends no such ask: the want stays as it was, `id`, `since` and
+`ask` unmoved, and carries this from their line until the reply to
+it ends. A reply that ends on the same ask says the want without
+it; one that asks no more, or asks something else, ends the want.
+A reader shows the want as written to and waiting for its reply,
+and rings nothing for the field coming or going. An older harness
+ends the want at their line instead and never says it.
+
+`ask`, where the want has one, is what it offers for an answer:
+its `choices`, the one it would choose, and whether it takes the
+person's own words (`allowOther`). A reply marked `Needs you:`
+and a run ended blocked say an `ask` of no choices that takes
+words (`lib/internal/session/line-ask.ts`), so a launcher can
+offer the person a place to write where they are; the mesh hands
+those words on ([Steer](steer.md)). A panel still open says its
+own ask or none, an answer kept to be read and a held call say
+none, and neither does an older harness: a reader offers words
+only where the want says so. A session reloaded onto this code
+with such an ask standing says none for it until it asks or
+starts again.
+
 Beside it, `wanting` lists every want standing, oldest first,
 each with `forPerson`. Every want is the person's but a secret
 ask sent home, which their own machine answers. Until 10

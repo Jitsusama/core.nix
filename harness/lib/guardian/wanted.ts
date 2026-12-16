@@ -34,16 +34,30 @@
  * and one is read as an answer only where it claims to be the
  * person's (lib/mesh/steer.ts): a cell's yes is no act at all. None is
  * said in a session started with no person, where the wants say
- * nothing (lib/internal/session/wants.ts). It lives with the
- * process: a session started again holds nothing, raises anew what it
- * tries again, and an answer to a row from before reaches none.
+ * nothing (lib/internal/session/wants.ts).
+ *
+ * A row lived with its process, and a session started again held
+ * nothing: on 16 December the close of a hypha, held for their yes,
+ * left their list as its session started again on a new harness, and
+ * came back only if the session tried the close again, which a start
+ * begins no turn to do. So each row is kept in a file of its session
+ * (kept-rows.ts) as it is raised, answered or lowered, and a start
+ * raises again what the file holds ({@link raiseKeptRows}), however
+ * long it has waited: dated from when the act was first held, said
+ * letter for letter as it was and under the count its raising had,
+ * so their list shows the row they knew, nothing rings for it a
+ * second time and a pick made while the session was away answers it.
+ * A row they left is kept as left, so a start asks nothing anew.
+ * Their yes is never kept: it is given to a session that runs, and
+ * stands with that process alone.
  *
  * Our council read the rows on 12 December. A session with no window
  * parks minutes after its run ends, and its row stood on in what it
  * left behind: their yes woke a session that held nothing, and
  * nothing took it. So a park waits while a row stands
  * ({@link rowsHoldPark}), for half a day at most, after which the row
- * is lowered and the act asked anew when it is next tried. Each row
+ * is lowered for the park, to stand again when the session wakes,
+ * and the act is asked anew when it is next tried. Each row
  * answers to values of its own, so a yes read on one lands on no
  * other; a pick reads nothing of the call that held the act, whose
  * context pi takes away at a reload; and a row says what its yes
@@ -52,6 +66,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	sessionCell,
@@ -62,11 +77,25 @@ import { isParkAsk } from "../internal/session/park.ts";
 import {
 	oneLine,
 	sessionWants,
+	type WantName,
 	type Wants,
 } from "../internal/session/wants.ts";
+import {
+	type KeptRow,
+	readKeptRows,
+	sweepKeptRows,
+	takeKeptRows,
+	writeKeptRows,
+} from "./kept-rows.ts";
 
 /** How long an act waits for their word before it is asked anew, in ms. */
 const HELD_FOR_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * How long a session's file of rows lies unwritten before another
+ * session's start takes it for one that is gone, in ms: thirty days.
+ */
+const GONE_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** How long their yes stands for what it took, in ms. */
 const YES_FOR_MS = 30 * 60 * 1000;
@@ -104,6 +133,72 @@ interface Held {
 	readonly left?: true;
 	/** Lowers its row, while one stands. */
 	readonly lower?: () => void;
+	/** Its row's words, where it was raised as one: what a start says again. */
+	readonly row?: RowWords;
+	/** What its row is known by as it stands, where its wants say. */
+	readonly named?: () => WantName | undefined;
+	/** What its row was known by, once a park lowered it. */
+	readonly name?: WantName;
+	/**
+	 * When this process raised its row, where that was after the act
+	 * was first held: a park waits half a day from then.
+	 */
+	readonly stood?: number;
+}
+
+/** What a row says beside its act, as its file keeps it. */
+type RowWords = Pick<HeldRow, "yes" | "more" | "leave" | "since">;
+
+/** The words of `row` alone, with nothing a test or a call gave beside them. */
+function wordsOf(row: RowWords): RowWords {
+	return {
+		yes: row.yes,
+		...(row.more === undefined ? {} : { more: row.more }),
+		...(row.leave === undefined ? {} : { leave: row.leave }),
+		...(row.since === undefined ? {} : { since: row.since }),
+	};
+}
+
+/**
+ * The id `session`'s rows are kept under, or nothing where it can't
+ * say one, as a context a reload replaced can't: its rows then live
+ * with the process, as they did.
+ */
+function idOf(session: ExtensionContext): string | undefined {
+	try {
+		return sessionKeyOf(session);
+	} catch {
+		// No id to keep a file under.
+		return undefined;
+	}
+}
+
+/**
+ * Write the rows `state` holds to the file of the session `id`
+ * names, so a start of it raises them again: each act held on a row,
+ * and each left on one.
+ */
+function keepRows(id: string | undefined, state: Wanted): void {
+	if (id !== undefined) writeKeptRows(id, rowsOf(state));
+}
+
+/** The rows `state` holds, as their file keeps them. */
+function rowsOf(state: Wanted): KeptRow[] {
+	const rows: KeptRow[] = [];
+	for (const [key, held] of state.held) {
+		if (held.row === undefined) continue;
+		const name = held.named?.() ?? held.name;
+		rows.push({
+			key,
+			what: held.what,
+			at: held.at,
+			typed: held.typed !== false,
+			...(held.left ? { left: true as const } : {}),
+			...(name === undefined ? {} : { raised: name.raised, began: name.since }),
+			...held.row,
+		});
+	}
+	return rows;
 }
 
 /** Their yes: the line that said it, and when. */
@@ -143,6 +238,12 @@ export interface HeldRow {
 	 * not that no line they typed asks for the act.
 	 */
 	readonly since?: string;
+	/**
+	 * Raise it in place of what the act is held as, inside the half
+	 * day, where its words differ and they have not left it: an act
+	 * whose row must say what the session last said of it.
+	 */
+	readonly replaces?: true;
 }
 
 /**
@@ -164,7 +265,13 @@ export function tellHeldThrough(
  * is told before anything is kept, so a pick it can't be told of
  * changes nothing and the row stands to be answered again. What the
  * pick needs of the session is read here, as the row is raised, since
- * the context of the call that raised it is gone after a reload.
+ * the context of the call that raised it is gone after a reload. Its
+ * answers are marked by its act and `at`. Its want dates from `at`,
+ * or from when the want it stood under began where `kept` says, and
+ * it is said under the count `kept` says, so a row raised again
+ * after a start is the ask it was: a row raised beside an older one
+ * stood under that one's start, and keeps it once that one is gone.
+ * Answers what reads its name beside what lowers it.
  */
 function raiseRow(
 	session: ExtensionContext,
@@ -172,9 +279,12 @@ function raiseRow(
 	what: string,
 	at: number,
 	row: HeldRow,
-): () => void {
+	kept: Pick<KeptRow, "raised" | "began"> = {},
+): Pick<Held, "lower" | "named"> {
 	const now = row.now ?? Date.now;
+	const wants = row.wants ?? sessionWants();
 	const state = wanted(session);
+	const id = idOf(session);
 	const teller = sessionCell<(text: string) => void>(TELLER, session);
 	const said = `${HELD_SAID}${what}`;
 	const leave = oneLine(row.leave ?? LEAVE_IT);
@@ -183,10 +293,10 @@ function raiseRow(
 		.update(`${key}\n${at}`)
 		.digest("hex")
 		.slice(0, 12);
-	const lower: () => void = (row.wants ?? sessionWants()).raise(
+	const lower: () => void = wants.raise(
 		"approval",
 		said,
-		new Date(now()),
+		new Date(kept.began ?? at),
 		{
 			choices: [
 				{
@@ -236,22 +346,29 @@ function raiseRow(
 						at: held.at,
 						typed: held.typed !== false,
 						left: true,
+						...(held.row === undefined ? {} : { row: held.row }),
 					});
 				}
 				lower();
+				// Answered once: no start after this raises it to be answered again.
+				keepRows(id, state);
 			},
 		},
 		`A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
+		false,
+		false,
+		kept.raised === undefined ? undefined : { raised: kept.raised },
 	);
-	return lower;
+	return { lower, named: () => wants.namedAs?.(lower) };
 }
 
 /**
  * Keep the act `key`, said to the person as `what`, as held for
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
- * same wait, and one that waited half a day is asked anew. With a
- * `row` it is raised as one too, in place of any row it had.
+ * same wait, and one that waited half a day is asked anew, as is one
+ * whose `row` replaces it. With a `row` it is raised as one too, in
+ * place of any row it had.
  */
 export function noteWanted(
 	session: ExtensionContext,
@@ -262,17 +379,88 @@ export function noteWanted(
 ): boolean {
 	const state = wanted(session);
 	const held = state.held.get(key);
-	if (held !== undefined && held.at > at - HELD_FOR_MS) return false;
+	const anew =
+		row?.replaces === true && held?.left !== true && held?.what !== what;
+	if (held !== undefined && held.at > at - HELD_FOR_MS && !anew) return false;
 	held?.lower?.();
-	const lower =
-		row === undefined ? undefined : raiseRow(session, key, what, at, row);
 	state.held.set(key, {
 		what,
 		at,
 		typed: row?.typed ?? true,
-		...(lower === undefined ? {} : { lower }),
+		...(row === undefined
+			? {}
+			: { ...raiseRow(session, key, what, at, row), row: wordsOf(row) }),
 	});
+	keepRows(idOf(session), state);
 	return true;
+}
+
+/**
+ * Raise again each row `session`'s file holds that this process
+ * doesn't, as a start of the session does: a process started again
+ * on the same session holds none, and the person's list would lose a
+ * row no key of theirs answered. Each is dated from when its act was
+ * first held, says what it said and is counted as it was, so it is
+ * the ask it was. None is let go for its age: a row stands until
+ * they answer it or its session lowers it, and one held in the
+ * evening is theirs to answer after a start the next day. One they
+ * left is held as left and raises nothing. A row this process holds,
+ * as after a reload, is left as it stands, but one a park lowered,
+ * which stands again. A row of a process before this one is
+ * answered on its row alone: the window that was told of it went
+ * with that process, so a yes typed in this one is no word for it.
+ * A session that carries on from another, as after its log rolled
+ * onto a fresh one, takes that one's rows first, named by `before`.
+ * The file is written only where what stands differs from what it
+ * said, so one that couldn't be read is left as it lies. `row` gives
+ * the wants and the clock, where they are not the session's own.
+ */
+export function raiseKeptRows(
+	session: ExtensionContext,
+	row: Pick<HeldRow, "wants" | "now"> = {},
+	before?: string,
+): void {
+	const id = idOf(session);
+	if (id === undefined) return;
+	const now = (row.now ?? Date.now)();
+	const state = wanted(session);
+	if (before !== undefined) takeKeptRows(before, id);
+	const read = readKeptRows(id);
+	for (const kept of read) {
+		const has = state.held.get(kept.key);
+		if (has !== undefined && (has.lower !== undefined || has.left)) continue;
+		const { key, what, at } = kept;
+		const typed = has?.typed ?? false;
+		const words = wordsOf(kept);
+		if (kept.left) {
+			state.held.set(key, { what, at, typed, left: true, row: words });
+			continue;
+		}
+		try {
+			const raised = raiseRow(
+				session,
+				key,
+				what,
+				at,
+				{ ...words, typed, ...row },
+				kept,
+			);
+			state.held.set(key, {
+				what,
+				at,
+				typed,
+				...raised,
+				row: words,
+				stood: now,
+			});
+		} catch {
+			// A row that can't be said is left to be asked anew when its
+			// act is next tried: the rest of the start goes on.
+		}
+	}
+	const stands = rowsOf(state);
+	if (!isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
+	sweepKeptRows(now, GONE_FOR_MS, id);
 }
 
 /**
@@ -292,14 +480,17 @@ export function answerWanted(
 	const state = wanted(session);
 	if (ends) state.yeses.clear();
 	const took: string[] = [];
+	let answered = false;
 	for (const [key, held] of [...state.held]) {
 		if (held.typed === false) continue;
 		held.lower?.();
 		state.held.delete(key);
+		answered = true;
 		if (!yes || held.left || held.at <= line.at - HELD_FOR_MS) continue;
 		state.yeses.set(key, { line: line.text, at: line.at });
 		took.push(held.what);
 	}
+	if (answered) keepRows(idOf(session), state);
 	if (took.length > 0) {
 		session.ui.notify(`Your yes takes: ${took.join("; ")}.`, "info");
 	}
@@ -332,11 +523,28 @@ export function wentOn(line: string, most: number): string {
 /**
  * Lower the row of the act `key` and forget it was held, as what it
  * held is replaced by another: an answer to it is then taken by none.
+ * With `what`, only where it is held as that and still waits on
+ * their answer: a key several acts share is held for the one first
+ * refused, and an act they left stays left.
  */
-export function dropWanted(session: ExtensionContext, key: string): void {
+export function dropWanted(
+	session: ExtensionContext,
+	key: string,
+	what?: string,
+): void {
 	const state = wanted(session);
-	state.held.get(key)?.lower?.();
-	state.held.delete(key);
+	const held = state.held.get(key);
+	if (what !== undefined && (held?.what !== what || held.left)) return;
+	held?.lower?.();
+	if (state.held.delete(key)) keepRows(idOf(session), state);
+}
+
+/**
+ * Whether the act `key` waits in `session` on the person's word: held
+ * for their yes, or left undone by them on its row.
+ */
+export function waitsOnWord(session: ExtensionContext, key: string): boolean {
+	return wanted(session).held.has(key);
 }
 
 /** Whether the person left the act `key` undone on its row. */
@@ -346,16 +554,20 @@ export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
 
 /**
  * Whether a row of `state` stands at `now`. One that has waited half
- * a day is lowered and its act forgotten, as one asked again then is
- * asked anew: a session is kept awake for a row no longer than that.
+ * a day in this process is lowered, since a session is kept awake
+ * for a row no longer than that, and its act stays held with its
+ * row's words and its name: its file keeps it, so the session's wake
+ * raises it again, to wait as long anew.
  */
 function rowStands(state: Wanted, now: number): boolean {
 	let stands = false;
 	for (const [key, held] of [...state.held]) {
 		if (held.lower === undefined) continue;
-		if (held.at <= now - HELD_FOR_MS) {
-			held.lower();
-			state.held.delete(key);
+		if ((held.stood ?? held.at) <= now - HELD_FOR_MS) {
+			const { lower, named, ...unraised } = held;
+			const name = named?.();
+			lower();
+			state.held.set(key, { ...unraised, ...(name ? { name } : {}) });
 			continue;
 		}
 		stands = true;
@@ -366,11 +578,11 @@ function rowStands(state: Wanted, now: number): boolean {
 /**
  * What refuses a park of `session` while a row of its stands, given
  * each ask to park (lib/internal/session/park.ts): a parked session
- * is another process when it wakes, which holds nothing, so the
- * answer its row was left standing for would be taken by nothing. A
- * restart, and a park its wake follows at once, go ahead: the session
- * comes back saying its rows afresh. Read once, as the session
- * starts, for the reason {@link raiseRow} reads at the raise.
+ * says no row until it wakes, so the answer its row was left standing
+ * for would be taken by nothing. A restart, and a park its wake
+ * follows at once, go ahead: the session comes back raising its rows
+ * again ({@link raiseKeptRows}). Read once, as the session starts,
+ * for the reason {@link raiseRow} reads at the raise.
  */
 export function rowsHoldPark(
 	session: ExtensionContext,
@@ -385,7 +597,13 @@ export function rowsHoldPark(
 	};
 }
 
-/** Forget what `session` holds and was told yes to, as it becomes another session. */
+/**
+ * Forget what `session` holds and was told yes to, as it becomes
+ * another session. The file of the session it was is left as it
+ * lies: that session's rows are its own, and stand again when it is
+ * next started, or are taken by the session that carries on from it
+ * ({@link raiseKeptRows}).
+ */
 export function forgetWanted(session: ExtensionContext): void {
 	const state = wanted(session);
 	for (const held of state.held.values()) held.lower?.();

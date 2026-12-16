@@ -49,6 +49,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "CallHeard.qml" = [ "NoticeLine.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -168,6 +169,7 @@
     "PiSource.js"
     "QuestId.js"
   ];
+  "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"

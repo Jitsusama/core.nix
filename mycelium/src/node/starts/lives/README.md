@@ -45,10 +45,8 @@ apart from it for its length:
   machine sprouted here still go beside a start the book let go
   ahead, by its starts not yet kept and the holds that run whose
   newest start it relayed, an arrival counted as neither.
-- `tests.rs`: a living hold's start outlasts the book's bound, by the
-  one rule of a day from when it was last started or named and an
-  hour's settling; the newest of a hold is the one kept and read,
-  across machines and through a file written again and read back;
-  what is held so is bounded, with its namings; and an ask is judged
-  by the bound and what is landing alone.
-- `tests/`: the bound on what is held so, apart for the same reason.
+- `tests.rs`: what the tests of `../lives.rs` and of the files here
+  share: a book in a folder of its own, the starts they keep in it
+  and what they read of it. It holds no case.
+- `tests/`: those tests, a file for each thing the book owes a hold
+  that lives, which its own note lists.

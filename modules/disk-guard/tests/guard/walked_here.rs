@@ -16,6 +16,12 @@ fn class(root: &Path) -> Class {
     }
 }
 
+/// The folder `path` held open, as whoever asks for a count holds the
+/// disk it asked about.
+fn opened(path: &Path) -> std::os::fd::OwnedFd {
+    fs::File::open(path).unwrap().into()
+}
+
 /// A file a byte over 64 KiB at `path`, written out: it takes a whole
 /// block for that byte, so what it takes of the disk isn't its length.
 fn filled(path: &Path) {
@@ -47,8 +53,14 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted =
+        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
+    assert_eq!(
+        counted.walked_of.as_deref(),
+        Some(dir.as_path()),
+        "the count doesn't keep the path it was asked of, to be found again by"
+    );
     let took = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;
     let (whole, own) = (took(&first.join("inner/file")), took(&second.join("own")));
     let held: Vec<_> = counted
@@ -82,7 +94,8 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
         ("never".to_owned(), class(&elsewhere.join("never/made"))),
         ("proc".to_owned(), class(elsewhere)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted =
+        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let named: Vec<_> = counted
         .classes
@@ -107,7 +120,8 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
         counted.notes
     );
     let other = BTreeMap::from([("here".to_owned(), class(&dir))]);
-    let counted = disk_guard::walked::disk(elsewhere, &other, "this case", &|| false);
+    let asked = opened(elsewhere);
+    let counted = disk_guard::walked::disk(&asked, elsewhere, &other, &[], "this case", &|| false);
     assert!(
         counted.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {counted:?}"
@@ -135,7 +149,8 @@ fn this_machine_s_walk_goes_through_no_link() {
         ("past".to_owned(), class(&dir.join("link/inner"))),
         ("real".to_owned(), class(&real)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted =
+        disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(real.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted
@@ -160,9 +175,39 @@ fn this_machine_s_walk_goes_through_no_link() {
          or said as something unread: {:?}",
         counted.notes
     );
-    let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), "this case", &|| false);
+    let none = BTreeMap::new();
+    let classless =
+        disk_guard::walked::disk(&opened(&dir), &dir, &none, &[], "this case", &|| false);
     assert!(
         classless.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {classless:?}"
+    );
+}
+
+// What keeps the disk asked about and the disk walked one: whoever
+// asks holds the folder open, says of that handle what kind of disk it
+// is, and the count is of the handle's disk. A name asked a second time
+// could say another disk by then, as where a folder on the way to it
+// was aimed elsewhere between the two.
+#[test]
+fn this_machine_s_walk_counts_the_disk_it_was_handed_whatever_the_name_says_since() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    filled(&dir.join("file"));
+    let classes = BTreeMap::from([("here".to_owned(), class(&dir))]);
+    let (asked, named) = (opened(&dir), Path::new("/dev"));
+    let counted = disk_guard::walked::disk(&asked, named, &classes, &[], "this case", &|| false);
+    let here = disk_guard::pool::pool(&dir).unwrap();
+    assert_ne!(
+        disk_guard::pool::pool(named).ok(),
+        Some(here),
+        "the case's folder is on the disk /dev is, so the name says no other disk"
+    );
+    assert_eq!(
+        counted
+            .map(|counted| counted.map(|counted| (counted.disk, counted.subvolumes)))
+            .ok(),
+        Some(Some((here, 1))),
+        "the walk counted the disk its name says, where no class has a root"
     );
 }

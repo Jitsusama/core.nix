@@ -20,10 +20,14 @@ export {
 	type ElsewhereTotal,
 	type HeardElsewhere,
 	LEDGER_QUERY_ROW_CAP,
+	type LedgerPages,
 	type LedgerReader,
 	type LedgerTotal,
 	openLedgerReader,
 	openTurnStore,
+	SHRINK_STOPPED,
+	type Shrunk,
+	shrinkLedger,
 	type TurnStore,
 } from "./store.ts";
 export type {

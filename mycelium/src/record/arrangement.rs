@@ -5,7 +5,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use super::letters::within;
+use super::letters::{spelled, within};
 
 /// The most letters of the person, the host or the author. A longer
 /// one is no arrangement: each is part of the key, and one cut would
@@ -24,6 +24,10 @@ const PATH_MOST: usize = 300;
 /// The most letters of a word an arrangement says of how it was made,
 /// kept as said, known here or not.
 const WORD_MOST: usize = 64;
+
+/// The most letters of the machine a link brought one from: a
+/// machine's name is a file's wherever the mesh keeps one by it.
+pub const FROM_MOST: usize = 255;
 
 /// A person's arrangement with one author for one repository of a
 /// host. It bears no session and no request: what is asked of the
@@ -68,6 +72,12 @@ pub struct Arrangement {
     pub surface: String,
     /// When they made it: since when it stands, or when it ended.
     pub at: Timestamp,
+    /// The machine whose link brought it to the node that keeps it,
+    /// which that node writes itself; none on one made at the node
+    /// that keeps it, which is all a node tells another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "from")]
+    pub from: Option<String>,
 }
 
 /// What a person bids of a post in their name under an arrangement,
@@ -170,6 +180,7 @@ fn repository<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
 /// `said`, where it is a name on a host of 1 to `most` letters, each
 /// an ASCII letter that shows: the key folds ASCII case alone, so a
 /// name in any other letters could be two here and one on its host.
+/// None begins with `-` ([`undashed`]).
 fn name<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
     let said = within(said, most, what)?;
     if !said.chars().all(|letter| letter.is_ascii_graphic()) {
@@ -177,17 +188,48 @@ fn name<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E
             "`{what}` holds a letter no name on a host does; a name is ASCII letters that show"
         )));
     }
+    undashed(said, what)
+}
+
+/// `said`, where it doesn't begin with `-`: a tool handed one that
+/// does reads it as other than a name.
+fn undashed<E: de::Error>(said: String, what: &str) -> Result<String, E> {
+    if said.starts_with('-') {
+        return Err(E::custom(format_args!(
+            "`{what}` begins with `-`, which a tool handed it reads as other than a name"
+        )));
+    }
     Ok(said)
 }
 
-/// How it was made, where it is 1 to [`WORD_MOST`] letters.
+/// How it was made, where it is 1 to [`WORD_MOST`] letters, each one
+/// that shows, with no blank at either end and no `-` at its start.
 fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "by")
+    let by = spelled(String::deserialize(said)?, WORD_MOST, "by")?;
+    undashed(by, "by")
 }
 
 /// The surface it was made at, where it is 1 to [`WORD_MOST`] letters.
 fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
     within(String::deserialize(said)?, WORD_MOST, "surface")
+}
+
+/// The machine a link brought it from, where it is one's name
+/// ([`names_a_machine`]). One that says none in so many words, or
+/// another thing than a name, is no arrangement.
+fn from<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
+    let from = String::deserialize(said)?;
+    if !names_a_machine(&from) {
+        return Err(de::Error::custom("`from` names no machine"));
+    }
+    Ok(Some(from))
+}
+
+/// Whether `from` is a machine's name: 1 to [`FROM_MOST`] letters,
+/// each one a file's name on the mesh holds.
+#[must_use]
+pub fn names_a_machine(from: &str) -> bool {
+    from.len() <= FROM_MOST && crate::store::folders::safe(from).is_ok()
 }
 
 /// The paths, where they are [`PATHS_MOST`] at the most and each is a
