@@ -26559,6 +26559,8 @@ mod tests {
     mod words_passed;
     // And that a reader of the sessions is handed those held.
     mod held_shared;
+    // And that the forages' cells are made again only for a move.
+    mod forages_made;
     // And that a making reads again only what moved.
     mod kept_read;
     // And what its log is told of a mission that is not kept.
