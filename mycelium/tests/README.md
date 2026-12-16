@@ -292,8 +292,9 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
-- `hyphae_listed.rs`: `mycelium hyphae list` to each of its readers,
-  against a stand-in node: through a pipe every quest a row in the
+- `hyphae_listed.rs`: `mycelium hyphae list`, and `mycelium hyphae`
+  alone, which lists as it does and refuses a mistyped word, to each
+  of its readers, against a stand-in node: through a pipe every quest a row in the
   order of its id, and with `-o json` the page's one line, each byte
   for byte, on a machine and through a worker socket, with `--all`
   as without it, and one line where the node lists none; at a

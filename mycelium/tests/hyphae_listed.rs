@@ -1,4 +1,5 @@
-//! `mycelium hyphae list` to each of its readers, run as its own
+//! `mycelium hyphae list`, and `mycelium hyphae` alone, which is the
+//! same asked in fewer words, to each of its readers, run as its own
 //! process against a stand-in node: a program, through a pipe or
 //! asking for JSON by name, every quest the node holds, a row or the
 //! page's one line, byte for byte; and a person at a terminal a table
@@ -596,4 +597,68 @@ fn a_word_after_hyphae_that_names_no_command_is_refused_and_lists_nothing() {
     assert_eq!(code, Some(64), "a word mistyped is misuse: {said}");
     assert_eq!(listed, "", "and nothing is listed in its place");
     assert!(said.contains("'lst'"), "it names the word: {said}");
+}
+
+#[test]
+fn hyphae_alone_lists_to_a_pipe_and_as_json_what_list_does() {
+    let (code, listed, said) = piped(&RECORDS, &[]);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, ROWS, "every row, as `list` gives a pipe");
+
+    for words in [&["-o", "json"][..], &["--json"]] {
+        let (code, listed, said) = piped(&RECORDS, words);
+        assert_eq!(code, Some(0), "{words:?} ends well: {said}");
+        assert_eq!(listed, page_of(&RECORDS), "{words:?}, byte for byte");
+    }
+
+    let after = ["--after", "QEST-20261110-SKIFFS", "-o", "json"];
+    let (code, listed, said) = piped(&RECORDS, &after);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, page_of(&RECORDS[3..]), "and from after a quest");
+
+    let (code, listed, said) = piped(&[], &[]);
+    assert_eq!((code, listed.as_str()), (Some(0), NONE), "{said}");
+}
+
+#[test]
+fn hyphae_alone_shows_a_terminal_the_table_list_does() {
+    for words in [&[][..], &["--all"]] {
+        let mut whole = vec!["list"];
+        whole.extend(words);
+        let (_, as_list) = at_a_terminal(&RECORDS, &whole, 100);
+
+        let (code, shown) = at_a_terminal(&RECORDS, words, 100);
+
+        assert_eq!(code, Some(0), "{shown}");
+        assert!(
+            shown.starts_with("ID  "),
+            "a table under its heads: {shown}"
+        );
+        assert_eq!(shown, as_list, "hyphae {words:?} as hyphae list {words:?}");
+    }
+}
+
+#[test]
+fn the_help_of_hyphae_says_that_alone_it_lists_and_what_it_then_takes() {
+    let (home, socket) = node_with(&[]);
+
+    let (code, helped, said) = ran(asking(home.path(), &socket, &["--help"]));
+
+    assert_eq!(code, Some(0), "{said}");
+    let words = helped.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("`list`, and `mycelium hyphae` alone, says each quest the node holds"),
+        "it says the group alone lists: {helped}"
+    );
+    for flag in ["--after", "--all", "--output"] {
+        assert!(words.contains(flag), "and that it takes {flag}: {helped}");
+    }
+
+    let (code, helped, said) = ran(asking(home.path(), &socket, &["list", "--help"]));
+    assert_eq!(code, Some(0), "{said}");
+    let words = helped.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("As `mycelium hyphae` alone does"),
+        "and `list` says the group alone is the same: {helped}"
+    );
 }
