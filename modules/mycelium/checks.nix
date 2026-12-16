@@ -6377,9 +6377,10 @@ onLinux {
   # stands while the reader does and, stopped, says the reader off to
   # every realm's node in the rounds' own words, so a reader taken away
   # isn't read as failing for as long as the login lasts. The rounds and
-  # their timer are part of that unit and ordered after it, so systemd
-  # ends a round in flight before the off is said, and a switch that only
-  # changes the unit keeps it standing, so a reader that stays is never
+  # their timer are part of that unit and the rounds ordered after it
+  # and needing it, so systemd ends a round in flight before the off is
+  # said and starts none after, and a switch that only changes the unit
+  # keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
   # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
@@ -6389,7 +6390,7 @@ onLinux {
   # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds aren't stopped before that unit is or start without it, their timer isn't stopped with it or is ordered after anything, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -6564,20 +6565,15 @@ onLinux {
         && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
-        # A round in flight and the timer that would start another stop
-        # before the off is said, whatever begins the stop, and a switch
-        # that only changes the unit leaves it standing.
-        &&
-          lib.all
-            (
-              unit:
-              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
-              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
-            )
-            [
-              services.sense-reader-changes
-              timers.sense-reader-changes
-            ]
+        # A round in flight stops before the off is said, whatever begins
+        # the stop, and none starts after; the timer stops with it, after
+        # nothing (../readers/ordered.sh); a switch that only changes the
+        # unit leaves it standing.
+        && services.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.After == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.Requisite == [ "sense-reader-changes-stands.service" ]
+        && timers.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && !(timers.sense-reader-changes.Unit ? After)
         && stays stands.Unit
         && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
         && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
@@ -16431,10 +16427,10 @@ onLinux {
         # runs went, answered as this machine's node says it. Whoever
         # judges a build good for every room reads each room's own word,
         # from a room beside it as readily as from its maker: so this
-        # machine's end of a link asks its node on either of two grounds,
+        # machine's end of a link asks its node on any of three grounds,
         # whatever the other machine is to this one, and refuses the ask
-        # where neither holds. One is the key the link came in by, which
-        # proves the other machine's name. The other is this node's own
+        # where none holds. One is the key the link came in by, which
+        # proves the other machine's name. Another is this node's own
         # dial, where that dial pins the name of the machine it reaches,
         # goes over no way a provider's program keeps and reaches no
         # machine the node can give back. One dial is so, a line of a
@@ -16442,15 +16438,20 @@ onLinux {
         # and behind that name is no key's proof but the word of the
         # line's writer, with a host key only as far as the options the
         # node dials with hold the far end to one, which it neither sets
-        # nor checks. No module of core passes `--ssh-file`. The dials
-        # core does make are not so. That of an `--ssh` word, one for
-        # each machine `links` names, pins no name. That through a
+        # nor checks. No module of core passes `--ssh-file`. The third
+        # is its dial of an `--ssh` word, one for each machine `links`
+        # names, where the far end says that word as its name: it pins
+        # no name, and behind it is the word of whoever wrote the word,
+        # with a host key only as far as the options the node dials with
+        # hold the far end to one. That through a
         # provider's program does pin a name: of a machine the node made,
         # the one its provider said as it made it, or else, as of a
         # machine a line of the `--vias-file` names, the one its link
         # first says. But it goes over a way the program keeps, to a
-        # machine the node can give back. So on a machine core builds the
-        # ask is answered only over a link that came in by a key, and
+        # machine the node can give back, so it is no ground. So on a
+        # machine core builds the ask is answered over a link that came
+        # in by a key, and over the dial of an `--ssh` word that its far
+        # end says as its name. Otherwise
         # over a link this node dialled it is refused. Whether a room's
         # end so answers its maker rests on how the provider's program
         # brings the link in there, which this list doesn't read. An
@@ -16806,6 +16807,23 @@ onLinux {
         # followed, so who is answered was not
         # read again. The search was not made
         # again.
+        # With the change that brings in the third
+        # ground said above: `stood` of
+        # src/link/stood.rs, by which an end
+        # answers, is the same line for line, and
+        # `proved` of src/link/mod.rs, which it
+        # asks, takes one dial more, a word of the
+        # node's start that its far end says as
+        # its name (`Dialled::Word` of
+        # src/link/dialled.rs, where what a dial
+        # says of its far end now stands). So who
+        # is answered is as it was but for that
+        # dial. `takes_no_word_because` of
+        # src/link/stood.rs changes in one line: this
+        # end asks no such end how its take went,
+        # since the word holds it to no name
+        # before it says one. The search was not
+        # made again.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
