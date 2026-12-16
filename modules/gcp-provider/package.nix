@@ -152,6 +152,57 @@ let
       [ dispatch ]
       [ "\n${builtins.readFile keepScript}\n${builtins.readFile listScript}${dispatch}" ]
       provider;
+  # What the script is told, each a variable it reads (provider.sh's
+  # opening lines).
+  settings = {
+    GCP_PROVIDER_PROJECT = project;
+    GCP_PROVIDER_ACTS_AS = actsAs;
+    GCP_PROVIDER_ZONES = lib.concatStringsSep " " zones;
+    GCP_PROVIDER_SUBNET = subnet;
+    GCP_PROVIDER_IMAGE = image;
+    GCP_PROVIDER_IMAGE_FLOOR = toString imageFloor;
+    GCP_PROVIDER_IMAGE_LANDED = imageLandedAs;
+    GCP_PROVIDER_PREFIX = namePrefix;
+    GCP_PROVIDER_TAG = networkTag;
+    GCP_PROVIDER_STATE = stateFolder;
+    GCP_PROVIDER_LABELS = labels;
+    GCP_PROVIDER_MOST = toString placesAtMost;
+    GCP_PROVIDER_DISK_GIB = toString diskGib;
+    GCP_PROVIDER_DISK_TYPE = diskType;
+    GCP_PROVIDER_DATA_DISK = dataDisk;
+    GCP_PROVIDER_DATA_GIB = toString dataGib;
+    GCP_PROVIDER_DATA_TYPE = dataType;
+    GCP_PROVIDER_SESSIONS = toString sessionsAtMost;
+    GCP_PROVIDER_OFFERED = lib.concatStringsSep " " offered;
+    GCP_PROVIDER_MACHINE_TYPE = if machineType == null then "" else machineType;
+    GCP_PROVIDER_REALM = realm;
+    GCP_PROVIDER_FROM = from;
+    GCP_PROVIDER_ROOM_READS_CACHE = if roomReadsCache then "1" else "0";
+    GCP_PROVIDER_ROOM_ACCOUNT = if roomAccount == null then "" else roomAccount;
+    GCP_PROVIDER_FEEDERS = lib.concatStringsSep " " feeders;
+    GCP_PROVIDER_DECLARED = "${writeText "declared.json" (builtins.toJSON declared)}";
+    # Both said on every build, blank where none is named: left unsaid,
+    # the provider would read each from whoever runs it, and the script
+    # is root's on every machine it makes.
+    GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
+    GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
+    GCP_PROVIDER_GATHER = if gather == null then "" else gather;
+  }
+  // lib.optionalAttrs (tunnelGcloud != null) {
+    GCP_PROVIDER_TUNNEL_GCLOUD = "${tunnelGcloud}/bin/gcloud";
+  }
+  // lib.optionalAttrs (iapTunnel != null) {
+    GCP_PROVIDER_IAP_TUNNEL = lib.getExe iapTunnel;
+  };
+  # Each said in the script's own words, in single quotes, rather than
+  # as writeShellApplication's runtimeEnv, which writes a plain word
+  # bare: shellcheck reads a bare word with dashes in it, as a project's
+  # name is, as a sum meant and not worked out, and fails the build.
+  told = lib.concatStrings (
+    lib.mapAttrsToList (
+      name: value: "export ${name}='${lib.replaceStrings [ "'" ] [ "'\\''" ] value}'\n"
+    ) settings
+  );
 in
 assert lib.assertMsg
   (machineType == null || lib.all (lib.hasPrefix "${toString machineType}-") offered)
@@ -196,47 +247,8 @@ writeShellApplication {
     util-linux
   ]
   ++ lib.optional stdenv.hostPlatform.isLinux systemd;
-  runtimeEnv = {
-    GCP_PROVIDER_PROJECT = project;
-    GCP_PROVIDER_ACTS_AS = actsAs;
-    GCP_PROVIDER_ZONES = lib.concatStringsSep " " zones;
-    GCP_PROVIDER_SUBNET = subnet;
-    GCP_PROVIDER_IMAGE = image;
-    GCP_PROVIDER_IMAGE_FLOOR = toString imageFloor;
-    GCP_PROVIDER_IMAGE_LANDED = imageLandedAs;
-    GCP_PROVIDER_PREFIX = namePrefix;
-    GCP_PROVIDER_TAG = networkTag;
-    GCP_PROVIDER_STATE = stateFolder;
-    GCP_PROVIDER_LABELS = labels;
-    GCP_PROVIDER_MOST = toString placesAtMost;
-    GCP_PROVIDER_DISK_GIB = toString diskGib;
-    GCP_PROVIDER_DISK_TYPE = diskType;
-    GCP_PROVIDER_DATA_DISK = dataDisk;
-    GCP_PROVIDER_DATA_GIB = toString dataGib;
-    GCP_PROVIDER_DATA_TYPE = dataType;
-    GCP_PROVIDER_SESSIONS = toString sessionsAtMost;
-    GCP_PROVIDER_OFFERED = lib.concatStringsSep " " offered;
-    GCP_PROVIDER_MACHINE_TYPE = if machineType == null then "" else machineType;
-    GCP_PROVIDER_REALM = realm;
-    GCP_PROVIDER_FROM = from;
-    GCP_PROVIDER_ROOM_READS_CACHE = if roomReadsCache then "1" else "0";
-    GCP_PROVIDER_ROOM_ACCOUNT = if roomAccount == null then "" else roomAccount;
-    GCP_PROVIDER_FEEDERS = lib.concatStringsSep " " feeders;
-    GCP_PROVIDER_DECLARED = "${writeText "declared.json" (builtins.toJSON declared)}";
-    # Both said on every build, blank where none is named: left unsaid,
-    # the provider would read each from whoever runs it, and the script
-    # is root's on every machine it makes.
-    GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
-    GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
-    GCP_PROVIDER_GATHER = if gather == null then "" else gather;
-  }
-  // lib.optionalAttrs (tunnelGcloud != null) {
-    GCP_PROVIDER_TUNNEL_GCLOUD = "${tunnelGcloud}/bin/gcloud";
-  }
-  // lib.optionalAttrs (iapTunnel != null) {
-    GCP_PROVIDER_IAP_TUNNEL = lib.getExe iapTunnel;
-  };
   text = ''
+    ${told}
     ${lib.optionalString (gcloudPath != null) ''PATH="${gcloudPath}:$PATH"''}
     ${withKeep}
   '';

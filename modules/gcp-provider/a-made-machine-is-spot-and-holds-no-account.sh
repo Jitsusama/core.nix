@@ -641,7 +641,7 @@ grep "^ssh	.*	mycelium@${place}	" "${ASKED}" | grep -qF "	-o	ConnectTimeout=13	"
 # runs in that scope, the lock its turn takes first, so a unit stopped
 # mid-dial frees no lock while the dial it began goes on, and a caller
 # after it waits its turn rather than starting a second master beside
-# the first (Binks on #2693274). The scope is in agents.slice, beside
+# the first. The scope is in agents.slice, beside
 # the node whose links it carries, never app.slice, the slice of what
 # the person touches (LS2S9R 13c3c940). Where no scope can be made, it
 # is dialled bare, as it was before.

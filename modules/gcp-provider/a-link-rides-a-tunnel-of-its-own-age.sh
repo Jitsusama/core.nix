@@ -38,6 +38,9 @@ for f in master_start master_age master_bound masters_of held; do
   eval "${body}"
 done
 
+# What a machine's name opens with, which masters_of reads, as
+# provider.sh takes it from its settings.
+prefix=made-gcp-machine-
 masters=${PWD}/ssh
 now=$(date +%s)
 mkdir -m 0700 "${masters}"
@@ -139,7 +142,7 @@ age=$(master_age "${socket}")
 ((age < 5)) || fail "said a master just stood as ${age} s old"
 
 # What masters says: both, the newest last, ages and links.
-masters_of made-gcp-machine-room-1 >said
+masters_of "${prefix}room-1" >said
 mapfile -t said <said
 [[ "${#said[@]}" -ge 2 ]] || fail "said fewer than the two masters standing" said
 [[ "${said[-1]}" =~ ^mycelium\ [0-9T:Z-]+\ [0-9]+\ made-gcp-machine-room-1\ link=yes\ newest=yes\ standing$ ]] ||
