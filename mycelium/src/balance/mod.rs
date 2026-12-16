@@ -46,7 +46,7 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
-mod moves;
+pub(crate) mod moves;
 mod pack;
 mod paid;
 mod part;

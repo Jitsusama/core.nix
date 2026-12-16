@@ -13,8 +13,11 @@ reader.
 - `acted.rs`: `mycelium act NAME --on MACHINE` asking its node once
   for the act by its name and its machine alone, writing what the act
   writes and ending as it ended; a refusal said in the node's words
-  and ending 255, never asked again; and a node from before named
-  acts said as that, with nothing run
+  and ending 255, never asked again; a node from before named
+  acts said as that, with nothing run; and, as a worker's process
+  with no node's socket, the act asked of the worker socket by its
+  machine and name alone, a refusal there said once and an older
+  node's as who to tell
 - `another_accounts_node.rs`: the command told a worker socket that
   another account holds, with no node's socket where its realm's
   goes, as a session is where the node on its machine runs as
@@ -885,14 +888,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
-- `idle_written.rs`: six of the numbers the page of ending an idle
+- `idle_written.rs`: seven of the numbers the page of ending an idle
   cell says a node holds, laid there by hand, each read against the
-  constant the crate names it by (`idle_bounds`): how long a session
-  sits idle before its cells are told, how long from a store's
-  opening another account's lease no copy is kept of reads as work,
-  how long a message is kept, how often the messages are tidied, how
-  many a node holds in memory and how long a tie of talk lives. It is
-  apart from `written.rs`, which is full, and runs where that file
-  does (`mycelium-says-its-pages`)
+  constant the crate names it by (`idle_bounds`): how often a node
+  looks for idle sessions, how long one sits idle before its cells are
+  told, how long from a store's opening another account's lease no
+  copy is kept of reads as work, how long a message is kept, how often
+  the messages are tidied, how many a node holds in memory and how
+  long a tie of talk lives. It is apart from `written.rs`, which is
+  full, and runs where that file does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database
