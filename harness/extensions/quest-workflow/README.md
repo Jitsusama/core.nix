@@ -683,7 +683,15 @@ shipped and tested.
   mycelium's words to the person on its stderr are quoted, and
   so is why a share failed: each between two marks drawn after
   the words were read, so nothing in them reads as the answer's
-  own.
+  own. Where the share's line names files that machine holds cut
+  to nothing by its own writer (`cut_there`), which the share
+  counts as held, a session given first words reads one more
+  line after them (`verbs/spawn-cut-there.ts`): that they are
+  empty there by that machine's own writer, how many there are
+  in all, and the twenty at the most the line names, each as it
+  shows and between two such marks. A line that names none, or
+  nothing that reads as a list of names, adds no line and
+  refuses nothing.
 - **What a quest's model calls draw on**: `budget` with `ref`
   names a quest's budget (`none` for the session's default,
   `inherit` to take its own away), and without `ref` says what
