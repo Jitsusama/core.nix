@@ -273,6 +273,54 @@ fn numbered(skiff: &Shared<Memory>) -> u64 {
     begun.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Words a session says that no judgement reads, each with
+/// something said in it: what its machine carries, when it last
+/// changed a file, the jobs it waits on and the trees it works in,
+/// as a harness of today says them, and a word none says yet.
+fn read_by_no_judgement() -> [(&'static str, Value); 5] {
+    [
+        ("load", json!({"one": 0.4, "cores": 8})),
+        ("changed", json!(LATER)),
+        ("waits", json!([{"on": "a job"}])),
+        ("trees", json!([{"path": "/home/jsama/oars"}])),
+        ("said_by_no_harness_yet", json!(true)),
+    ]
+}
+
+// A judgement makes a session of the words it reads and of no
+// other, so a word it doesn't read moves nothing it makes. A laptop
+// at rest was told 87 presences in a minute that moved such a word,
+// its machine's load most of all, and judged whole for each. One
+// that moves only such a word begins no judgement: it is passed on
+// as a word for a viewer is, and a word a harness comes to say
+// costs nothing until a judgement reads it.
+#[tokio::test]
+async fn a_telling_of_a_word_no_judgement_reads_begins_none_and_passes_it_on() {
+    for (word, said) in read_by_no_judgement() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+        let (_, mut watched) = skiff.watch(None, 0);
+        while watched.try_recv().is_ok() {}
+        let before = numbered(&skiff);
+
+        store.start_here("s-2", second(word, &said), true);
+        assert_eq!(told(&skiff).await, 0, "`{word}` alone lists no hold");
+        assert_eq!(numbered(&skiff), before, "`{word}` begins no judgement");
+
+        let passed = held_as(&skiff, "s-2");
+        assert_eq!(passed.presence[word], said, "`{word}` is held as said");
+        let sent = watched.try_recv();
+        let Ok(Event::SessionChanged { session }) = sent else {
+            panic!("`{word}` reaches whoever watches: {sent:?}");
+        };
+        assert_eq!(*session, passed, "`{word}` is sent as it is held");
+        skiff.read_sessions();
+        let whole = held_as(&skiff, "s-2");
+        assert_eq!(passed, whole, "`{word}` as a whole judgement makes it");
+    }
+}
+
 /// The words a judgement reads of a session here beside its title,
 /// whether it is at work, its state, its quest and since when,
 /// each said otherwise than [`says`] says it.
