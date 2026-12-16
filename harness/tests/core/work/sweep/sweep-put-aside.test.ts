@@ -31,23 +31,15 @@ import {
 	leftWithWork,
 	settleWork,
 	setUp,
+	UNCOMMITTED_KEPT,
+	UNHELD_KEPT,
+	UNPACED,
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
 
 /** A runner that paces its takes, as the one outside every host does. */
 const paced = { betweenIdleTakes: async () => {} };
-
-/** Why an ended tree holding a change is kept. */
-const UNCOMMITTED_KEPT = "it has uncommitted changes, which exist nowhere else";
-
-/** Why an ended tree at a commit nothing else holds is kept. */
-const UNHELD_KEPT =
-	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
-
-/** What a keep says after its reason where the sweep paces no removals. */
-const UNPACED =
-	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
 
 /** What it says where a quest claims the tree. */
 const CLAIMED =

@@ -15,6 +15,7 @@ import {
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { BudgetKeeper } from "../../../../extensions/quest-workflow/budget.ts";
 import {
@@ -30,6 +31,7 @@ import {
 } from "../../../../extensions/quest-workflow/workspace.ts";
 import { addAliasesToQuest } from "../../../../lib/core/quest/front-matter.ts";
 import { withSession } from "../../../../lib/core/session/index.ts";
+import { forgetWanted, noteWanted } from "../../../../lib/guardian/wanted.ts";
 import {
 	automatedText,
 	START_WORDS_REASON,
@@ -90,6 +92,8 @@ beforeEach(() => {
 afterEach(async () => {
 	// A session with a window listens for the signals that take it away.
 	removeSignalStamp();
+	// What a test held for the person's word is kept by the process.
+	forgetWanted(contextWith([]) as ExtensionContext);
 	const serving = node;
 	node = undefined;
 	if (serving) await new Promise((closed) => serving.close(closed));
@@ -323,6 +327,25 @@ it("leaves it where its log holds a line of the person's", async () => {
 
 	expect(made.status()).toBe("active");
 });
+
+it.each(["retire", "conclude"])(
+	"leaves it where a %s of it waits on the person's word",
+	async (act) => {
+		await nodeSays(cellAsked);
+		const made = await sprout();
+		// As the seal's guard holds the act its session tried.
+		noteWanted(
+			contextWith(made.log) as ExtensionContext,
+			`seal:${act}:${made.id}`,
+			`${act} of the hypha its start made`,
+			Date.now(),
+		);
+
+		await made.ends();
+
+		expect(made.status()).toBe("active");
+	},
+);
 
 it.each<[string, (made: Sprouted) => void]>([
 	[

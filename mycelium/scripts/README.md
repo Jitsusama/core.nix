@@ -556,6 +556,14 @@ Programs run beside the repository rather than built into the command:
   as `lib.threads`. A process a test started in a group of its own
   is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
+  A step of tests runs with the folder for temporary files a link
+  to a folder, both made under the one the run was handed and gone
+  at the step's end, so a case that awaits a temporary folder's
+  path as it is named, where the code says it as it leads, is red
+  here and not first on a machine that hands its sessions a linked
+  one. The log says each step's link and where it leads, or that
+  none could be made, so a step that ran under none is seen. A
+  build, red-first and the format check keep the folder handed.
   A half whose build ended well and said no line of the crate
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target

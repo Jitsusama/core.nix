@@ -64,7 +64,7 @@ pub mod relayed_ended;
 mod saying;
 pub use saying::Saying;
 mod sprout;
-pub use sprout::Sprout;
+pub use sprout::{Screen, Sprout};
 mod started;
 pub use started::{CutTree, Started};
 mod stay;

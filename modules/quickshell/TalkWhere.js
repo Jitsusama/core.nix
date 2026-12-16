@@ -167,7 +167,7 @@ function resumed(asked, from) {
     return asked && from === "insert" ? "insert" : "normal";
 }
 
-// A place's last step, which is what he calls a zone: reef of //system/reef.
+// A place's last step, which is what he calls a zone: reef of //strait/reef.
 function lastStep(place) {
     return place.slice(place.lastIndexOf("/") + 1);
 }
@@ -204,7 +204,7 @@ function offered(places, typed) {
 
 // The place `said` after `in` names among `places`, "" for none: the one
 // written so, a repository's capitals his to leave out; else the only one
-// whose last step is written so, as reef is //system/reef though reefer
+// whose last step is written so, as reef is //strait/reef though reefer
 // starts the same, which no word of his could pick (a council,
 // 2026-12-10); else the only one that goes by it (matching), so a few
 // letters and Return pick it, as the lines under `in` show it alone;

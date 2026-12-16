@@ -376,10 +376,20 @@ it, apart from the paths main's own list gives to the rules alone (the
 file both-moved-by-rules.txt among the harness's scripts, which the gate's
 desk lays: one pattern a line, a path under `harness/` read by git's glob;
 `ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
-head, a main whose `harness` is main's still, that folder, and main's copy of the rules
-(`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
-held to a base that main holds, since which main has moved none of the
-paths its list names. With no such run it is
+head, the main it was merged with, the folder git makes of those two, and
+main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
+That main's `harness` is origin's main's still, or it is a commit origin's
+main was at since the head left it, since which main has moved no path of
+`harness/` that the head moved, those given to the rules alone among them:
+on 16 December every landing under `harness/` sent each head waiting beside
+it back for another run, and twelve were passed by hand on a run made with
+an older main. Either way main has moved none of the paths its list names
+since the run's main, and the pass beside it is held only to a base that
+main holds. Two things are given up for that, which the net after the merge
+is the first to see: a rule that reads the folder whole and fails only on
+the head's files beside a later landing's, and a judge that is no rule (a
+script of the gate's, a linter's config) moved between the pass's base and
+the run's main, which never ran against the head. With no such run it is
 refused before any pass is read and told to be made again on main. What
 neither run weighs, the tests one side's change reaches through a file the
 other moved, the net runs after the merge. A head main has moved past
@@ -732,6 +742,24 @@ other marks, and lines that read as merge-net's own, pass as they are.
 
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
+
+A run of `changed-checks` builds these checks too, since every change
+moves them. At a tree that holds origin's main one that fails there
+fails the run, as any check does. At a tree that doesn't, each is built
+alone, after the rest, and a failure is said under its log and blocks
+nothing (`tools/changed-checks/src/lands.rs`): what such a check says
+of a tree cut from an older main is no word on what lands, and ready
+judges that. On 16 December thirteen heads cut while main failed one of
+them, the held count of repeated lines for seven and the size of a
+folder's rules for six, failed their runs on it alone once main was
+mended, each after everything else was built. The list is read from
+origin's main, so a change can't add a name to the list that excuses
+it. A head behind main that fails one by its own lines learns it from
+ready; where ready is asked on a machine that weighs nothing at the
+merge, the net is the first to say. A check off the list that fails at
+a head's merge base and that the change moves too still fails the run,
+and so does one of these in a run nix-offload sent to an evaluator and
+builds itself (`modules/nix-offload/offload/src/changed.rs`).
 
 ## VM Tests Held Before the Merge
 
