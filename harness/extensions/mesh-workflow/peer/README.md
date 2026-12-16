@@ -59,4 +59,15 @@ another in a circle.
   when one of them lands, for the count on the quest's strip. One
   ask a quest runs at a time in a session, with one more owed for a
   landing heard meanwhile, and a host that gives no answer has why
-  kept beside the change.
+  kept beside the change. The same read is where a merge made by
+  any road is heard: at each tick of the looks clock, a change found
+  on trunk ten minutes or more that nobody said landed is said
+  landed by the session that found it, once. It is said with the
+  line a session that ended kept of queueing it, or else as
+  `untold`, with what undoes it and no word of what changes for the
+  person, and the session is told with its next turn so its reply
+  can say what the merger didn't. Nothing is said of a merge a
+  landing here already tells of, of one whose merge commit
+  `review_offer merge` made, or of one more than a day old
+  (`lib/mesh/looks/untold.ts`). A quest with no session left on the
+  machine is read by nobody, so a merge of its is said by nobody.

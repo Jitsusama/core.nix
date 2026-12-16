@@ -13,8 +13,11 @@
 // or five minutes after its start. Where the machine draws no card, a
 // reminder had nothing to show for it further out than ten minutes, so
 // there its letter lies from a reminder come within the hour
-// (Calendar.js's lies). Its notice sounds nothing, as it never
-// did, and isn't critical, which would draw its card through Do Not
+// (Calendar.js's lies). Its notice sounds nothing but at its start,
+// where he's in it with others: it then knocks once, as a message to
+// him does, by the notices daemon's word (modules/notices' judged.rs),
+// and not while notices are held, he's away or a call is on. It isn't
+// critical, which would draw its card through Do Not
 // Disturb where cards are drawn, so its start would draw nothing where
 // its letter lies already: there the puppy comes up from its start,
 // since people are then waiting on him (2026-12-14: "maybe even

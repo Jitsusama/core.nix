@@ -13,6 +13,10 @@
  * (QEST-20261115-FZ9MFJ, "A Web, Not a Funnel").
  *
  * A plan item ticked is the session's own progress and tells nobody.
+ * A merge nobody said, which a session found by reading its quest's
+ * changes (lib/mesh/looks/untold.ts), is told as found: the network
+ * still rebases over it, and its fixed line for the person says
+ * nothing a peer needs.
  */
 
 import type { Landing } from "../../lib/internal/session/landings.ts";
@@ -60,11 +64,14 @@ export function tellRepository(
 	if (peer.landings.some((one) => one.ref === landing.ref)) return undefined;
 	// A quest kept home says none of its session's words: the change's
 	// reference and page are the repository's own, and say enough.
+	const named = peer.keepsHome
+		? landing.ref
+		: `${landing.ref}, ${quoted(landing.what)}`;
 	const said = [
-		peer.keepsHome
-			? `${peer.signature} landed ${landing.ref}.`
-			: `${peer.signature} landed ${landing.ref}, ${quoted(landing.what)}.`,
-		...(landing.person && !peer.keepsHome
+		landing.untold
+			? `${peer.signature} found ${named}, merged, and nobody had said it landed.`
+			: `${peer.signature} landed ${named}.`,
+		...(landing.person && !landing.untold && !peer.keepsHome
 			? [`For the person: ${quoted(landing.person)}.`]
 			: []),
 		...(landing.url ? [landing.url] : []),

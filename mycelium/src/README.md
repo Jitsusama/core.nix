@@ -120,7 +120,8 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  and a folder short enough for the sockets a test binds beneath it.
+  a folder short enough for the sockets a test binds beneath it, and
+  a shared quest's ledger as another process finds and keeps it.
 
 ## Where a New File Goes
 

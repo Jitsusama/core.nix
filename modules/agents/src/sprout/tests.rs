@@ -513,6 +513,23 @@ fn a_node_that_took_the_ask_and_fell_silent_may_yet_start_it() {
 }
 
 #[test]
+fn a_node_gone_before_the_ask_was_written_was_asked_nothing() {
+    let (ours, theirs) = UnixStream::pair().expect("two ends of one line");
+    drop(theirs);
+    let request = request_of(&ask(&json!({}))).expect("a sprout");
+    let answered = asked_over(ours, &request, Duration::from_secs(5));
+    assert!(
+        matches!(answered, Err(Unanswered::Unreached(_))),
+        "an ask that couldn't be written reached no node, so nothing may yet start: {}",
+        match answered {
+            Ok(reply) => format!("it was answered {reply}"),
+            Err(Unanswered::Silent) => "it was said as a node fallen silent".to_owned(),
+            Err(Unanswered::Unreached(why)) => format!("unreached, {why}"),
+        }
+    );
+}
+
+#[test]
 fn a_node_answer_that_isnt_a_sprouts_is_unread() {
     for (name, reply) in [
         ("other", r#"{"Ok": {"Other": 1}}"#),
