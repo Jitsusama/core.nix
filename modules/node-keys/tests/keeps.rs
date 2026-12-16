@@ -143,7 +143,14 @@ fn mode(path: &Path) -> u32 {
 #[test]
 fn it_keeps_the_providers_keys_where_nobody_may_write_them() {
     let boot = Boot::new("keeps");
-    assert!(boot.keeps().status.success(), "it kept nothing at boot");
+    let kept = boot.keeps();
+    assert!(kept.status.success(), "it kept nothing at boot");
+    let said = String::from_utf8_lossy(&kept.stderr);
+    assert!(
+        said.contains("node-keys: mycelium is let in by its key\n")
+            && said.contains("node-keys: worker is let in by its key\n"),
+        "it didn't say each account is let in by its key: {said}"
+    );
     assert_eq!(
         mode(&boot.kept()),
         0o755,
@@ -240,6 +247,12 @@ fn with_no_realm_said_nothing_is_kept() {
         "it kept keys with no realm said"
     );
     assert!(!boot.kept().exists(), "it kept keys with no realm said");
+    let said = String::from_utf8_lossy(&kept.stderr);
+    assert!(
+        said.contains("nothing is kept, so nobody is let in")
+            && said.contains("didn't say the realm, the machine and both keys in 1 tries"),
+        "it didn't say that nothing is kept, and why: {said}"
+    );
 }
 
 #[test]
@@ -411,7 +424,14 @@ fn an_answer_cut_off_partway_keeps_nothing() {
 fn a_key_of_two_lines_is_kept_as_none() {
     let boot = Boot::new("two-lines");
     boot.said("mycelium-run-key", &format!("{RUN}\n{LATER}\n"));
-    assert!(boot.keeps().status.success(), "it kept nothing at boot");
+    let kept = boot.keeps();
+    assert!(kept.status.success(), "it kept nothing at boot");
+    let said = String::from_utf8_lossy(&kept.stderr);
+    assert!(
+        said.contains("node-keys: mycelium is let in by its key\n")
+            && said.contains("node-keys: worker is let in by no key\n"),
+        "it didn't say which account its key lets in and which none does: {said}"
+    );
     assert_eq!(
         boot.lets_in("worker"),
         "",
@@ -439,6 +459,41 @@ fn asked_otherwise_it_keeps_nothing() {
             kept.status.code(),
             Some(64),
             "it took {tries} for a count of tries"
+        );
+    }
+    // A path sshd can't quote whole in a key's line: one that isn't whole,
+    // and one holding a quote.
+    for mycelium in ["bin/mycelium", "/bin/my\"celium"] {
+        let kept = boot.keeps_running(mycelium, "1");
+        assert_eq!(
+            kept.status.code(),
+            Some(64),
+            "it took {mycelium} for a program mycelium's key can run"
+        );
+    }
+    let attribute = boot.root.join("attribute");
+    let into = boot.kept();
+    let words = [attribute.as_os_str(), into.as_os_str()];
+    let short = Command::new(env!("CARGO_BIN_EXE_node-keys"))
+        .args(words)
+        .arg(MYCELIUM)
+        .output()
+        .expect("node-keys didn't run");
+    let long = Command::new(env!("CARGO_BIN_EXE_node-keys"))
+        .args(words)
+        .args([MYCELIUM, "1", "more"])
+        .output()
+        .expect("node-keys didn't run");
+    for (kept, words) in [(short, "three"), (long, "five")] {
+        let said = String::from_utf8_lossy(&kept.stderr);
+        assert_eq!(
+            kept.status.code(),
+            Some(64),
+            "it ran on {words} words: {said}"
+        );
+        assert!(
+            said.contains("try  node-keys --help"),
+            "asked with {words} words, it didn't say to read its help: {said}"
         );
     }
     assert!(!boot.kept().exists(), "asked otherwise, it kept keys");

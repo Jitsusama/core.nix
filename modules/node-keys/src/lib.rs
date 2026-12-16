@@ -100,7 +100,8 @@ pub fn read(
 }
 
 /// An attribute as text, less the one new line a file of it ends with, as
-/// `--metadata-from-file` puts a public key's; anything else it holds stays,
+/// a provider that sets a public key from its file puts it; anything else
+/// it holds stays,
 /// so a second line or a carriage return is still there to refuse.
 fn text(said: &[u8]) -> Option<&str> {
     let said = std::str::from_utf8(said).ok()?;
@@ -136,8 +137,9 @@ pub fn one_key(key: &str) -> bool {
         && (comment.is_empty() || plain(comment))
 }
 
-/// The sessions' steer inboxes on a made machine, which its node is
-/// started with as its `--steer`.
+/// The sessions' steer inboxes on a made machine. The machine starts its
+/// node with this folder as its `--steer`, so its module names the same
+/// one.
 pub const STEER: &str = "/var/lib/mycelium-steer";
 
 /// Whether `program` can stand in sshd's `command="..."` as it is: a path
@@ -232,8 +234,8 @@ pub fn synced_above(into: &Path) -> io::Result<()> {
 /// STEER --from FROM" KEY`, and only its PROGRAM changes. A line written
 /// by the first boot names the program of the system that booted, so after
 /// a switch in place home's end would run that old system's mycelium for
-/// the machine's life (9R6RA6 and PUR3W9, 14 Dec, on the machine ending
-/// 442102). Every other line, a
+/// the machine's life, as one made machine did on 14 December (9R6RA6 and
+/// PUR3W9). Every other line, a
 /// sibling's or a way's that their own writers keep, stays byte for byte.
 /// None where no line changes, or where `mycelium` can't stand quoted.
 #[must_use]

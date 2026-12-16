@@ -27,9 +27,13 @@ use std::thread::sleep;
 use std::time::Duration;
 use terminal_kit::{Exit, Failure, Help};
 
-/// A line a unit may run it with, as its help and a wrong ask both show
-/// it, short enough that help sets it whole in the narrowest terminal.
+/// A line a unit may run it with, as its help shows it, short enough that
+/// help sets it whole in the narrowest terminal.
 const ASKED: &str = "node-keys /run/attribute /var/lib/keys /bin/mycelium 60";
+
+/// What a wrong ask is told to try: its help, which explains the line,
+/// rather than a line that would keep keys where it was pasted.
+const EXPLAINED: &str = "node-keys --help";
 
 /// What it says of itself, set as help and read by the check.
 fn help() -> Help {
@@ -80,15 +84,24 @@ fn keeps(asked: &[String]) -> Result<(), Failure> {
             Exit::Usage,
             "it takes the attribute's program, the folder, mycelium and the tries",
         )
-        .try_this(ASKED));
+        .because(format!("it was given {} words, not four", asked.len()))
+        .try_this(EXPLAINED));
     };
-    let (Ok(tries @ 1..), true) = (tries.parse::<u32>(), quotable(mycelium)) else {
+    let Ok(tries @ 1..) = tries.parse::<u32>() else {
+        return Err(
+            Failure::new(Exit::Usage, "the tries are a count of one or more")
+                .because(format!("it was given {tries}"))
+                .try_this(EXPLAINED),
+        );
+    };
+    if !quotable(mycelium) {
         return Err(Failure::new(
             Exit::Usage,
-            "the tries are a count, and mycelium a path sshd can quote",
+            "mycelium is a whole path sshd can quote in a key's line",
         )
-        .try_this(ASKED));
-    };
+        .because(format!("it was given {mycelium}"))
+        .try_this(EXPLAINED));
+    }
     let into = Path::new(into);
     if into.symlink_metadata().is_ok() {
         return kept_earlier(into, mycelium);
