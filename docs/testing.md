@@ -340,7 +340,9 @@ proves what the desktop does on niri that needs no system service: a surface
 landing as niri's layer, what a bind's command does. It asserts through the
 desktop's reports and `niri msg`, never pixels. `the-notices-land-on-niri` is
 the first. Since nothing types there, Joel is away as soon as the desktop's
-idle time passes, which `the-notices-wait-while-joel-is-away` uses.
+idle time passes, which `the-notices-wait-while-joel-is-away` uses. What
+another of the account's programs keeps in a file, the check writes there
+itself, as `the-notices-wait-out-a-call` says a call is on.
 
 The launcher is typed into there: wtype's keys reach the surface holding the
 keyboard, the launcher's, so a case that only types and reads the launcher
