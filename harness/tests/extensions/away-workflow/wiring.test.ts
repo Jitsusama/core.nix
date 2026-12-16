@@ -3128,6 +3128,18 @@ describe("a run that ends on an ask where its node says there is no person", () 
 
 		expect(pi.jobs).toHaveLength(0);
 	});
+
+	// An absence sends every unmarked run back with its own words.
+	it("is sent back as any run is while the person is away", async () => {
+		const pi = await startedWithNobody();
+		await pi.goAway("finish the plan");
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(pi.jobs[0]?.summary).toContain("The user is away");
+		expect(pi.jobs[0]?.summary).not.toContain(NO_PERSON);
+	});
 });
 
 describe("a run that ends only naming a job that runs", () => {

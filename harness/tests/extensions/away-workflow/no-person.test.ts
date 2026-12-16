@@ -140,8 +140,6 @@ describe("what an ask of a session with no person is sent back with", () => {
 	});
 
 	it("cuts a long line short", () => {
-		expect(askedOfNobody("x".repeat(900))).toContain(
-			`"${"x".repeat(400)}…"`,
-		);
+		expect(askedOfNobody("x".repeat(900))).toContain(`"${"x".repeat(400)}…"`);
 	});
 });
