@@ -151,14 +151,21 @@ steer, or nothing. What the answer is read as:
 
 - **A vouch**: the steer is his, and carries what the node laid as
   `asked`, which is never read from the file.
-- **Nothing**, from a node that knows the word, or **no node
-  answering** within `NODE_PATIENCE_MS`: its words reach the session
-  under the harness's header, as a writer's nobody vouches for, and
-  its act is not taken; the session is told which act lay there. The
-  log says so once a file, as `mesh-steer-unvouched`.
+- **Nothing**, from a node that knows the word: its words reach the
+  session under the harness's header, as a writer's nobody vouches
+  for, and its act is not taken; the session is told which act lay
+  there. The log says so once a file, as `mesh-steer-unvouched`.
 - **The word refused as unknown**, by a node from before it, or a
   machine that names no node: the steer is read by the name its file
   claims, as before the word. The log says so once a session.
+- **No node answering** within `NODE_PATIENCE_MS`: read by its name
+  too, said once a file. A node that says nothing can't be told
+  older from newer, and one restarts at each update, so a no there
+  would turn his words away where no node holds the word yet.
+
+Reading by name ends in a later change, once every node of his
+holds the word: from then silence and a refusal of the word are a
+no as well.
 
 A stop, a park, a pause, a bare resume, a fill and a move ask
 nothing and are taken from anything of his account: a line or a

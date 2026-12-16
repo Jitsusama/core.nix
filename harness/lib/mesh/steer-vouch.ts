@@ -17,7 +17,11 @@
  * header, as a writer's the node doesn't vouch for, and the act is not
  * taken. A node from before the word refuses the word itself, and its
  * session reads the file's `from` as it did before, so this can land
- * ahead of the node. A stop, a park, a pause, a bare resume, a fill
+ * ahead of the node. So does a session no node answers: one that
+ * says nothing can't be told older from newer, and a node restarts at
+ * each update, so reading silence as a no would turn his words away
+ * on machines where no node holds the word yet. That ends with the
+ * fall back, once every node of his holds it. A stop, a park, a pause, a bare resume, a fill
  * and a move ask nothing: a stop and a park are undone by a line or a
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
@@ -32,8 +36,12 @@ export const FROM_UNVOUCHED = "unvouched";
 
 /** What the node laid on a steer it proved the person asked. */
 export interface SteerVouch {
-	/** Which of the person's surfaces asked it, as the node proved. */
-	readonly surface: string;
+	/**
+	 * Which of the person's surfaces asked it, as the node proved; none
+	 * where it proved his own login asked and no surface, as from his
+	 * own terminal.
+	 */
+	readonly surface?: string;
 	/** When the node proved it, on its own clock, in milliseconds. */
 	readonly at: number;
 	/** Whether the node saw the person type its words themselves. */
@@ -53,7 +61,8 @@ export interface AskedOfNode {
 /**
  * What asking the node came to: its vouch; nothing, from a node that
  * knows the word and holds no mark; a node from before the word; or no
- * node answering.
+ * node answering. On the last two a steer is read by the name its
+ * file claims.
  */
 export type Vouching =
 	| { readonly kind: "vouched"; readonly vouch: SteerVouch }
@@ -65,10 +74,7 @@ export type Vouching =
 export type AsksSteered = (asked: AskedOfNode) => Promise<Vouching>;
 
 /** Why a steer a node that knows the word said nothing of isn't the person's. */
-const NOT_LAID = "this machine's node says it laid no such steer";
-
-/** Why a steer no node answered for isn't the person's. */
-const NO_ANSWER = "no node answered here to say whether it laid it";
+export const NOT_LAID = "this machine's node says it laid no such steer";
 
 /** The sha256 of a steer file's bytes, in hex, as the node marks it. */
 export function steerSha(raw: string): string {
@@ -119,25 +125,14 @@ function unvouched(steer: Steer, why: string): Steer {
 }
 
 /**
- * Why a steer `vouching` answered isn't read as the person's, or
- * nothing where it is: vouched for, or read by its name on a node
- * from before the word.
- */
-export function whyUnvouched(vouching: Vouching): string | undefined {
-	if (vouching.kind === "nothing") return NOT_LAID;
-	return vouching.kind === "unreached" ? NO_ANSWER : undefined;
-}
-
-/**
  * `steer`, one that asks the node's word, as the node's answer leaves
- * it: his, with what the node laid; read by its name where the node
- * is from before the word; and otherwise a writer's no node vouched
- * for.
+ * it: his, with what the node laid; a writer's no node vouched for,
+ * where a node that knows the word says nothing; and read by its
+ * name where the node is from before the word or none answered.
  */
 export function steerJudged(steer: Steer, vouching: Vouching): Steer {
 	if (vouching.kind === "vouched") return { ...steer, asked: vouching.vouch };
-	const why = whyUnvouched(vouching);
-	return why === undefined ? steer : unvouched(steer, why);
+	return vouching.kind === "nothing" ? unvouched(steer, NOT_LAID) : steer;
 }
 
 /** How an older node refuses a request it doesn't know, at its own socket. */
@@ -168,7 +163,7 @@ function refusesTheWord(why: unknown): boolean {
 
 /**
  * What a node's one line answering `WasSteered` reads as: its vouch
- * where it holds a surface and a time, an older node where it refuses
+ * where it holds a time and a surface or none, an older node where it refuses
  * the word as unknown, and nothing for all else, another refusal and
  * a line that is no answer among them.
  */
@@ -183,14 +178,17 @@ export function vouchingFrom(line: string): Vouching {
 	if (!isRecord(answer)) return { kind: "nothing" };
 	if (refusesTheWord(answer.Err)) return { kind: "older" };
 	const laid = isRecord(answer.Ok) ? answer.Ok.WasSteered : undefined;
-	if (
-		!isRecord(laid) ||
-		typeof laid.surface !== "string" ||
-		typeof laid.at !== "number"
-	)
+	if (!isRecord(laid) || typeof laid.at !== "number")
+		return { kind: "nothing" };
+	const { surface } = laid;
+	if (typeof surface !== "string" && surface !== null)
 		return { kind: "nothing" };
 	return {
 		kind: "vouched",
-		vouch: { surface: laid.surface, at: laid.at, typed: laid.typed === true },
+		vouch: {
+			...(surface === null ? {} : { surface }),
+			at: laid.at,
+			typed: laid.typed === true,
+		},
 	};
 }

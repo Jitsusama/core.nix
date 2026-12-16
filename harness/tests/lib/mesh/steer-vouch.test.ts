@@ -121,11 +121,16 @@ describe("a steer as the node's answer leaves it", () => {
 	it("reads a resume with words as the words alone", () => {
 		const judged = steerJudged(
 			read({ act: "resume", text: "carry on", from: "joel" }),
-			{ kind: "unreached" },
+			{ kind: "nothing" },
 		);
 		expect(judged.act).toBeUndefined();
 		expect(judged.text).toBe("carry on");
-		expect(judged.unvouched).toMatch(/no node answered/);
+		expect(judged.unvouched).toMatch(/laid no such steer/);
+	});
+
+	it("is read by its name where no node answered, which may be an older one", () => {
+		const steer = read({ act: "close", from: "joel" });
+		expect(steerJudged(steer, { kind: "unreached" })).toEqual(steer);
 	});
 });
 
@@ -142,6 +147,14 @@ describe("what a node's answer to the word reads as", () => {
 			kind: "vouched",
 			vouch: { surface: "portal", at: 5, typed: false },
 		});
+	});
+
+	it("is a vouch with no surface where the node proved his login alone", () => {
+		expect(
+			vouchingFrom(
+				'{"Ok":{"WasSteered":{"surface":null,"at":5,"typed":true}}}',
+			),
+		).toEqual({ kind: "vouched", vouch: { at: 5, typed: true } });
 	});
 
 	it("is nothing where the node knows the word and holds no mark", () => {
@@ -167,7 +180,9 @@ describe("what a node's answer to the word reads as", () => {
 		for (const line of [
 			'{"Err":"not a request: invalid type: integer `1`, expected a string"}',
 			'{"Err":"this steer is another address\'s"}',
-			'{"Ok":{"WasSteered":{"surface":7}}}',
+			'{"Ok":{"WasSteered":{"surface":7,"at":5}}}',
+			'{"Ok":{"WasSteered":{"surface":"launcher"}}}',
+			'{"Err":"process 7 isn\'t the pi this node proves goes by AB12CD, so it is told nothing of a steer sent there: ask from that session\'s own pi"}',
 			'{"Ok":"Sessions"}',
 			"not json",
 		]) {
@@ -231,7 +246,7 @@ describe("taking an inbox on the node's word", () => {
 		expect(readdirSync(inbox)).toEqual([]);
 	});
 
-	it("reads an asker that fails as no node answering", async () => {
+	it("reads an asker that fails as no node answering, by the steer's name", async () => {
 		const inbox = inboxOf(root, "AB12CD");
 		await takenSteers(inbox, "1");
 		put(inbox, "1-a.json", { text: "fix the lock", from: "joel" });
@@ -243,8 +258,9 @@ describe("taking an inbox on the node's word", () => {
 			undefined,
 			() => Promise.reject(new Error("no socket")),
 		);
-		expect(taken.steers[0]?.from).toBe(FROM_UNVOUCHED);
+		expect(taken.steers[0]?.from).toBe("joel");
 		expect(taken.steers[0]?.text).toBe("fix the lock");
+		expect(readdirSync(inbox)).toEqual([]);
 	});
 
 	it("reads every steer by its name where nothing asks the node", async () => {

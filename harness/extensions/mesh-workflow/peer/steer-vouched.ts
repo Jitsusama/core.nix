@@ -18,14 +18,27 @@ import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
 import {
 	type AsksSteered,
+	NOT_LAID,
 	type Vouching,
-	whyUnvouched,
 } from "../../../lib/mesh/steer-vouch.ts";
 import { STEER_UNVOUCHED } from "../delivery.ts";
 import type { MeshState } from "./mesh.ts";
 
 /** What a worker's node, asked nothing, reads as. */
 const NOT_ASKED: Vouching = { kind: "older" };
+
+/** What the log says of a steer not read on the node's vouch, by what the asking came to. */
+const WHY: Record<
+	Exclude<Vouching["kind"], "vouched">,
+	(name: string) => string
+> = {
+	nothing: (name) =>
+		`Read the steer ${name} as a writer's nobody vouches for, though its file claims the person: ${NOT_LAID}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
+	older: (name) =>
+		`Read the steer ${name} by the name its file claims, as every steer that claims the person is read here until a node answers for them: no node of this machine knows the word that says whether it laid a steer (it is from before the word, a worker's, which isn't asked yet, or there is none). Said once a session.`,
+	unreached: (name) =>
+		`Read the steer ${name} by the name its file claims: no node answered here to say whether it laid it, and one that says nothing can't be told from one from before the word.`,
+};
 
 /** The parts of a session's mesh state the asking reads. */
 export interface Asking {
@@ -40,7 +53,7 @@ export interface Asking {
  * The asker a session's steering takes its inboxes with: `asks` put
  * to this machine's node at home, and nothing on a worker. That no
  * node here knows the word is said once a session; a steer no node
- * vouched for, once a file.
+ * vouched for, and one no node answered for, once a file.
  */
 export function steerVouches(
 	m: Asking,
@@ -53,17 +66,15 @@ export function steerVouches(
 				? await asks(nodeSocket(m.env), asked)
 				: NOT_ASKED;
 		if (vouching.kind === "vouched") return vouching;
-		const why = whyUnvouched(vouching);
-		if (why === undefined && byNameSaid) return vouching;
-		byNameSaid ||= why === undefined;
+		if (vouching.kind === "older") {
+			if (byNameSaid) return vouching;
+			byNameSaid = true;
+		}
 		m.pi.appendEntry(STEER_UNVOUCHED, {
 			address: asked.address,
 			name: asked.name,
-			read: why === undefined ? "by-name" : "unvouched",
-			why:
-				why === undefined
-					? `Read the steer ${asked.name} by the name its file claims, as every steer that claims the person is read here until a node answers for them: no node of this machine knows the word that says whether it laid a steer (it is from before the word, a worker's, which isn't asked yet, or there is none). Said once a session.`
-					: `Read the steer ${asked.name} as a writer's nobody vouches for, though its file claims the person: ${why}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
+			read: vouching.kind === "nothing" ? "unvouched" : "by-name",
+			why: WHY[vouching.kind](asked.name),
 		});
 		return vouching;
 	};

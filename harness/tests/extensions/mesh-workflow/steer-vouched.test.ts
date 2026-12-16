@@ -77,6 +77,17 @@ describe("asking the node whether it laid a steer", () => {
 		expect(one.entries[0]?.read).toBe("by-name");
 	});
 
+	it("says each steer read by name because no node answered", async () => {
+		const one = session({ kind: "unreached" });
+		await one.vouches(ASKED);
+		await one.vouches({ ...ASKED, name: "2-b.json" });
+		expect(one.entries.map((entry) => entry.read)).toEqual([
+			"by-name",
+			"by-name",
+		]);
+		expect(one.entries[1]?.why).toMatch(/2-b\.json.*no node answered/);
+	});
+
 	it("asks a worker's node nothing, and reads its steers by name", async () => {
 		const one = session({ kind: "nothing" }, {});
 		expect(await one.vouches(ASKED)).toEqual({ kind: "older" });
