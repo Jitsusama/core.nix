@@ -49,9 +49,9 @@ export function layBeside(
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
  * arrival waited for the archive while its session's file and its
- * trees' were still to come and a minute after, then came on without
- * it (crossing.ts), so one that isn't beside it by now is told as
- * not laid, with the size its done file gives it.
+ * trees' were still to come and a short while after, then came on
+ * without it (crossing.ts), so one that isn't beside it by now is
+ * told as not laid, with the size its done file gives it.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
