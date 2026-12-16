@@ -124,6 +124,12 @@ const SIGNATURE_WORDS = 6;
 const FIRST_LINE_MAX = 400;
 
 /**
+ * The longest a signature's words are, six long ones cut: the file
+ * keeps them at this length, and a signature is of the words as kept.
+ */
+export const WORDS_MAX = 160;
+
+/**
  * What a tool's name reads as, kept or read back: a name of pi's or of
  * a server's, with no room for anything a model made up to be told on.
  */
@@ -157,7 +163,9 @@ export function signatureWords(text: string): string {
 		.trim()
 		.split(" ")
 		.slice(0, SIGNATURE_WORDS)
-		.join(" ");
+		.join(" ")
+		.slice(0, WORDS_MAX)
+		.trimEnd();
 }
 
 /** The signature of a pain of `kind` from `tool` that opens with `words`. */

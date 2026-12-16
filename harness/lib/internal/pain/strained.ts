@@ -5,12 +5,18 @@
  *
  * A pain is a strain of the kind it is, `refused` or `failed`, and of
  * its own signature: `strain/refused/pain-0123456789`. Its moves are
- * the record's own: `stands` as it is found sore, `putting` as a
- * session is told to put it, `needed` once a send put it, with the
- * cell the send reached, and `unneeded` where the told session's run
- * ended with nothing put. Nothing reads these lines to decide
- * anything: a pain's mark is what its sessions go by (`sore.ts`), and
- * the record's own readers take only the kinds they keep.
+ * three of the record's own: `stands` as it is found sore, `needed`
+ * once a send put it, with the cell the send reached, and `unneeded`
+ * where a told session's run ended with nothing put. A session told
+ * to put it is no `putting` line: the record reads that as a need
+ * being sent, and a told session may send none.
+ *
+ * Nothing reads these lines to decide anything: a pain's mark is what
+ * its sessions go by (`sore.ts`), and the record's own readers take
+ * only the kinds they keep. A line says the tool or the program and
+ * the counts, and none of the words the pain opened with: the pains
+ * file keeps those to the account alone, and the record is not made
+ * so.
  *
  * Nothing here throws: a line that can't be kept is lost, and the
  * mark still says what became of the pain.
@@ -23,6 +29,7 @@ import {
 	strainWhy,
 } from "../../mesh/strain.ts";
 import { stateDir } from "../paths.ts";
+import { PROGRAM_NAMED } from "./kept.ts";
 import type { PainKind } from "./met.ts";
 import type { Sore } from "./sore.ts";
 
@@ -41,8 +48,8 @@ export function painStrain(pain: Strained): string {
 export function soreWhy(sore: Sore): string {
 	const times = `${sore.met} times in a day`;
 	return sore.program === true
-		? `the program ${sore.tool} said «${sore.words}» ${times}`
-		: `${sore.tool} ${sore.kind} «${sore.words}» ${times}, in ${sore.sessions} sessions`;
+		? `the program ${sore.tool.slice(PROGRAM_NAMED.length)} said one pain of its own ${times}`
+		: `${sore.tool} ${sore.kind} the same way ${times}, in ${sore.sessions} sessions`;
 }
 
 /**

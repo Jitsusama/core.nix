@@ -18,14 +18,22 @@
  *
  *   node scripts/own-pain.ts met failed NAME WORDS…
  *
- * NAME is the program's, of letters, digits and `. _ : -` alone. The
- * words are kept as a session's are, their first six with what
- * differs from one time to the next made alike. Five alike in a day
- * are sore, and the next session on the machine to end a call is told
- * to put the pain to the network, since a program can put nothing. It
- * runs as the account whose sessions are to read it, and exits 0
- * whatever became of the line, 2 only where it was asked wrongly: a
- * program's own work never fails on its count.
+ * NAME is the program's, of letters, digits and `. _ -` alone. The
+ * words are fixed words of the program's own, never output passed
+ * through: their first six are kept, with what differs from one time
+ * to the next made alike and no quote mark left in them, and a
+ * session is told them. Five alike in a day are sore, and the next
+ * session on the machine to end a call is told to put the pain to the
+ * network, since a program can put nothing.
+ *
+ * It keeps the line where the account and realm it runs as keep
+ * theirs, so it runs as the account whose sessions are to be told and
+ * with their realm in its environment: as root, or where the folder
+ * is another account's, it keeps nothing. It says where the line was
+ * kept, or on standard error why it was not, and exits 0 either way,
+ * 2 only where it was asked wrongly: a program's own work never fails
+ * on its count. A node that can't load it exits otherwise, so a unit
+ * calls it where its failure is ignored.
  *
  * The daily measure takes the same count as a section, a row for each
  * of the whole UTC days before it is made ({@link painsSection}), so
@@ -34,11 +42,20 @@
  * soon.
  */
 
+import { stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { type PainDay, painDay } from "../lib/internal/pain/day.ts";
-import { PROGRAM, painsFolder } from "../lib/internal/pain/kept.ts";
-import { signatureWords, signOf, TOOL } from "../lib/internal/pain/met.ts";
-import { countProgramPain } from "../lib/internal/pain/sore.ts";
+import {
+	PROGRAM,
+	PROGRAM_NAMED,
+	painsFolder,
+} from "../lib/internal/pain/kept.ts";
+import { signatureWords, signOf } from "../lib/internal/pain/met.ts";
+import {
+	countProgramPain,
+	PROGRAM_LINES_AN_HOUR,
+	PROGRAM_SORE_A_DAY,
+} from "../lib/internal/pain/sore.ts";
 import { keepPainMove, soreWhy } from "../lib/internal/pain/strained.ts";
 import { count } from "../lib/ui/count.ts";
 
@@ -51,17 +68,17 @@ export function describeDay(day: PainDay): string[] {
 		return [`${day.day}: no call refused or failed on this machine.`];
 	}
 	const lines = [
-		`${day.day}: ${count(day.met, "call")} in ${count(day.sessions, "session")} met a pain: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.${
+		`${day.day}: ${count(day.met - day.programs, "call")} in ${count(day.sessions, "session")} met a pain${
 			day.programs === 0
 				? ""
-				: ` ${day.programs} of them a program said of itself.`
-		}`,
+				: ` and programs said ${day.programs} of their own`
+		}: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.`,
 	];
 	const unput = day.found.length - day.put;
 	lines.push(
 		day.found.length === 0
 			? "None went sore."
-			: `${day.found.length} went sore; ${day.put} put to the network by the session that met ${day.put === 1 ? "it" : "them"}${
+			: `${day.found.length} went sore; ${day.put} put to the network by a session${
 					day.medianMinutes === undefined
 						? ""
 						: `, a median ${Math.round(day.medianMinutes)} min after the first call`
@@ -93,7 +110,7 @@ function row(day: PainDay): string {
 		day.medianMinutes === undefined
 			? "none"
 			: String(Math.round(day.medianMinutes));
-	return `| ${day.day} | ${day.met} | ${day.sessions} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put} | ${median} |`;
+	return `| ${day.day} | ${day.met - day.programs} | ${day.sessions} | ${day.programs} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put} | ${median} |`;
 }
 
 /**
@@ -116,22 +133,60 @@ export async function painsSection(
 	const sore = counted.reduce((sum, day) => sum + day.found.length, 0);
 	const put = counted.reduce((sum, day) => sum + day.put, 0);
 	const met = counted.reduce((sum, day) => sum + day.met, 0);
-	const said =
+	const summed =
 		met === 0 && sore === 0
-			? "No call was kept as refused or failed in these days: no session here met one, or none ran a harness that reads them."
-			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session that met ${put === 1 ? "it" : "them"}, with nobody watching; the aim is each of them, in minutes.`;
+			? "Nothing was kept as refused or failed in these days: no session or program here met a pain, or none ran a harness that reads them."
+			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session, with nobody watching; the aim is each of them, in minutes.`;
 	return [
 		"## Pains This Machine Read on Itself",
 		"",
-		"The calls this machine's sessions had refused or failed, by UTC day, as each session kept them when the call ended. A pain is sore at five calls refused or failed the same way in a day, and the session whose call made it so is told to put it to the network as a need.",
+		"The calls this machine's sessions had refused or failed and the pains its programs said of themselves, by UTC day, each kept as it happened. A pain is sore at five alike in a day. The session whose call made it so, or for a program's pain the next session to end a call, is told to put it to the network as a need.",
 		"",
-		said,
+		summed,
 		"",
-		"| Day | Calls | Sessions | Ways | Went sore | Put | Not put | Median minutes to put |",
-		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+		"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put |",
+		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
 		...counted.map(row),
 		"",
 	].join("\n");
+}
+
+/** What a program's own name reads as at its door. */
+const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;
+
+/**
+ * What is taken out of a program's words: a quote mark left with no
+ * pair, which would end the quoting a session is told them in, and
+ * the marks that are no width or turn a line about, which hide what
+ * a line says.
+ */
+const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
+
+/** The six words a program's pain is kept by, of what it said. */
+function programWords(said: string): string {
+	return signatureWords(said).replace(NO_WORD, "").replace(/ +/gu, " ").trim();
+}
+
+/**
+ * Why this account can keep no line in `folder` that its sessions
+ * would read, or nothing where it can: root's files there are ones
+ * the sessions can't use, and a folder another account owns is not
+ * this one's.
+ */
+async function notOurs(
+	folder: string,
+	uid: number | undefined,
+): Promise<string | undefined> {
+	if (uid === 0) {
+		return "run as root it would leave files the sessions can't use";
+	}
+	const owner = await stat(folder).then(
+		(found) => found.uid,
+		() => undefined,
+	);
+	return uid === undefined || owner === undefined || owner === uid
+		? undefined
+		: `${folder} is another account's`;
 }
 
 /** Keep the pain a program says of itself, and answer the exit code. */
@@ -139,41 +194,65 @@ async function said(
 	argv: readonly string[],
 	say: (line: string) => void,
 	now: Date,
+	uid: number | undefined,
 ): Promise<number> {
 	const [kind, name, ...rest] = argv;
-	const words = signatureWords(rest.join(" "));
+	const words = programWords(rest.join(" "));
 	if (
 		(kind !== "refused" && kind !== "failed") ||
 		name === undefined ||
-		!TOOL.test(name) ||
+		!NAME.test(name) ||
 		words === ""
 	) {
 		console.error(
-			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ : - alone.",
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ - alone.",
 		);
 		return 2;
 	}
-	const sign = signOf(kind, name, words);
-	const sore = await countProgramPain(painsFolder(), {
+	const folder = painsFolder();
+	const tool = `${PROGRAM_NAMED}${name}`;
+	const sign = signOf(kind, tool, words);
+	const lost = (why: string) => {
+		console.error(`own-pain: ${sign} not kept: ${why}.`);
+		return 0;
+	};
+	const barred = await notOurs(folder, uid);
+	if (barred !== undefined) {
+		return lost(
+			`${barred}; run it as the account whose sessions are to be told`,
+		);
+	}
+	const became = await countProgramPain(folder, {
 		kind,
-		tool: name,
+		tool,
 		words,
 		sign,
 		at: now.toISOString(),
 		session: PROGRAM,
 	});
-	if (sore === undefined) {
-		say(`${sign} said.`);
-		return 0;
+	if (became.paced) {
+		return lost(
+			`the programs here said ${PROGRAM_LINES_AN_HOUR} pains in the hour, the most the count takes`,
+		);
 	}
-	await keepPainMove(
-		sore,
-		{ moved: "stands", why: soreWhy(sore) },
-		now.getTime(),
-	);
-	say(
-		`${sign} said, and sore at ${sore.met} in a day: the next session here to end a call is told to put it to the network.`,
-	);
+	if (!became.kept) return lost(`${folder} would not take the line`);
+	const kept = `${sign} said, kept in ${folder}`;
+	if (became.unmarked) {
+		say(
+			`${kept}; sore, and marked for no session: ${PROGRAM_SORE_A_DAY} programs' pains went sore here in the day already.`,
+		);
+	} else if (became.sore === undefined) {
+		say(`${kept}.`);
+	} else {
+		await keepPainMove(
+			became.sore,
+			{ moved: "stands", why: soreWhy(became.sore) },
+			now.getTime(),
+		);
+		say(
+			`${kept}, and sore at ${became.sore.met} in a day: the next session here to end a call is told to put it to the network.`,
+		);
+	}
 	return 0;
 }
 
@@ -185,8 +264,9 @@ export async function main(
 	argv: readonly string[],
 	say: (line: string) => void = (line) => console.log(line),
 	now: Date = new Date(),
+	uid: number | undefined = process.getuid?.(),
 ): Promise<number> {
-	if (argv[0] === "met") return said(argv.slice(1), say, now);
+	if (argv[0] === "met") return said(argv.slice(1), say, now, uid);
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(

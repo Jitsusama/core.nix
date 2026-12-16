@@ -14,8 +14,8 @@
  * met no pain and no oftener than {@link LOOK_EVERY_MS}, whether one
  * stands on the machine with nobody told, and is told of it.
  *
- * Each move of a sore pain is also kept as a line of the mesh's
- * record of strains (`strained.ts`), which a day's count reads.
+ * A sore pain's moves are also kept as lines of the mesh's record of
+ * strains (`strained.ts`), for a count of a day's strains to read.
  *
  * It hurts nothing: each event is answered at once and with nothing,
  * so no call waits on a file; no model is called and no entry written.
@@ -188,7 +188,6 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			return;
 		}
 		told.set(sore.sign, { kind: sore.kind, sign: sore.sign });
-		await keepPainMove(sore, { moved: "putting" });
 	};
 
 	/** Count `row`, and tell this session where it makes its pain sore. */
@@ -206,7 +205,9 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	/** Give back what `session` was told of and did not put. */
 	const givenBack = async (session: string) => {
 		for (const [sign, pain] of [...told]) {
-			await tellingBack(painsFolder(), sign, session);
+			// Nothing is given back of a pain another session put meanwhile,
+			// or was told of in this one's place.
+			if (!(await tellingBack(painsFolder(), sign, session))) continue;
 			await keepPainMove(pain, {
 				moved: "unneeded",
 				why: "the session told of it ended its run with nothing put",

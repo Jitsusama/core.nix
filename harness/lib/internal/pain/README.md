@@ -19,7 +19,8 @@ file's format.
   has one session of the machine's many told of it, and what the mark
   keeps of that session putting it to the network, giving it back or
   running out of time. A program's pain gone sore is a mark with
-  nobody told, which the next session to look is told of.
+  nobody told, which the next session to look is told of; what the
+  programs say is paced by the hour and their sore pains by the day.
 - **`strained.ts`**: a sore pain's moves as lines of the mesh's
   record of strains, so one count of a day reads both.
 - **`day.ts`**: one UTC day counted from the file and the marks: what

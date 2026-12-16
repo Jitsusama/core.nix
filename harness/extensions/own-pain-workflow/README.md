@@ -79,22 +79,42 @@ watcher read them off one laptop's journals every twenty minutes. The
 program says each as it happens:
 
 ```sh
-node scripts/own-pain.ts met failed machine-update "The first copy failed: a path is gone"
+node scripts/own-pain.ts met failed machine-update \
+  "The first copy failed" || true
 ```
 
 The kind is `refused` or `failed`, then the program's own name, of
-letters, digits and `. _ : -` alone, then what it would tell a
-person. The line is kept as a session's is, the first six words with
-what differs made alike, under `program` where a session's id is. It
-runs as the account whose sessions are to read it, exits 0 whatever
-became of the line and 2 only where it was asked wrongly, so no
-program's own work fails on its count.
+letters, digits and `. _ -` alone, then fixed words of the program's
+own: what it would tell a person, never output passed through, since
+a session is told them. The line is kept as a session's is, the first
+six words with what differs made alike and no quote mark left in
+them, under `program` where a session's id is and `program:` and the
+name where a tool's is. So a program's lines never count toward a
+tool's pain, whatever it is named.
+
+The line is kept where the account and realm the command runs as keep
+theirs. So it runs as the account whose sessions are to be told, with
+their realm in its environment as they have it. As root, or where the
+folder is another account's, it keeps nothing: root's files there are
+ones the sessions can't use. It says where the line was kept, or on
+standard error why it was not, and exits 0 either way, 2 only where
+it was asked wrongly. A node that can't load the script exits
+otherwise, which is why the line above ends as it does.
+
+A session's calls pace themselves and a program that loops does not,
+so thirty lines an hour are kept of all the machine's programs
+together, and three of their pains a day are marked sore. A week of
+thirty an hour is under the file's bound, so no program turns the
+sessions' own lines out of it; past either, the command says so.
 
 Known wrong: nothing has a program say its pain until its owner adds
 the line to it, so each such kind still has to be moved by the cell
-that holds the program. Six words are all a need's taker gets of what
-the program said; the rest is in the program's own record on the
-machine the need names.
+that holds the program, which also has to find node and the script
+from its unit. Six words are all a need's taker gets of what the
+program said; the rest is in the program's own record on the machine
+the need names. Whoever can run the command as the account chooses
+six words a session is told; the telling says they are the program's
+and no instruction.
 
 ## The File
 
@@ -153,9 +173,13 @@ a program can put nothing to the network. A session that could looks
 for one as a call of its own ends that met no pain, no oftener than
 every five minutes, and the first to look is told in words that say
 it met none of it. From there the mark goes as any other: put, given
-back, or run out, three sessions at most. A program's pain that fell
-back under five in a day by the time a session looks is told to
-nobody.
+back, or run out, three sessions at most. The mark keeps when the
+program last said the pain and it was sore still, and one it has not
+said so for a day is told to nobody.
+
+A look also takes away any mark found sore a fortnight before, which
+is past its week and past the week a count reads back, so the marks a
+look reads stay those of a fortnight.
 
 A mark lasts a week. A pain still sore after that is found afresh and
 said again, which is the check on whatever was done about it.
@@ -168,30 +192,44 @@ one with none, it stands in the count as found and not put.
 
 ## The Record of Strains
 
-Each move of a sore pain is also a line of the mesh's record of
-strains (`lib/mesh/strain.ts`, a file a UTC day in the mesh's folder),
-so the day's count of the mycelium's strains reads a pain beside a
-cell overloaded and a cell at rest. The strain is the pain's kind and
-signature, `strain/refused/pain-3f0c9a1b2d`, and its moves are
-`stands` as it is found sore, `putting` as a session is told,
-`needed` with the cell the need reached, and `unneeded` where the
-told session's run ended with nothing put. Nothing decides by these
-lines: the mark is what the sessions go by.
+A sore pain's moves are also lines of the mesh's record of strains
+(`lib/mesh/strain.ts`, a file a UTC day in the mesh's folder), for a
+count of a day's strains to read a pain beside a cell overloaded and
+a cell at rest. The strain is the pain's kind and signature,
+`strain/refused/pain-3f0c9a1b2d`, and its moves are `stands` as it is
+found sore, `needed` with the cell the need reached, and `unneeded`
+where a told session's run ended with nothing put. A line says the
+tool or the program and the counts, and none of the pain's words,
+which the pains file keeps to the account alone.
+
+Nothing decides by these lines: the mark is what the sessions go by,
+and the record's two readers in this tree take only their own kinds.
+No count in this tree reads a pain's lines yet; the cell that keeps
+the record reads a day of it with a script of its own.
 
 ## The Count
 
 `node scripts/own-pain.ts [YYYY-MM-DD] [--json]` says one UTC day of
-the machine it runs on: how many calls met a pain, how many of those
-lines a program said of itself, which pains went sore, how many of
-those a session put to the network, and the median minutes from a
-pain's first call to its put. The daily measure says the same count
-as a section, a row for each of the seven whole days before it.
+the machine it runs on: how many calls met a pain, how many pains its
+programs said of their own, which went sore, how many of those a
+session put to the network, and the median minutes from a pain's
+first call to its put. The daily measure says the same count as a
+section, a row for each of the seven whole days before it.
+
+Known wrong: the file is bound for a day's window, so a machine whose
+sessions meet more than its two files hold in a week shows its oldest
+days short of calls beside what went sore on them, which the marks
+keep.
 
 ## What It Costs
 
 No tool, no command, nothing in any prompt, no session entry and no
-model call. A call that went as asked costs one test of how its answer
-opens and, once in five minutes, one listing of the pains folder. A pain costs one line appended and, for a session that could
-put a need, one read of the day's file. A sore pain costs its session
-one message of about 300 tokens and one send. A day with nothing sore
-costs no token.
+model call. A call that went as asked costs one test of how its
+answer opens. Once in five minutes, for a session that could put a
+need, it also costs a look: one listing of the pains folder and a
+read of each mark there, a small file for each pain gone sore in the
+last fortnight. A pain costs one line appended and, for a session
+that could put a need, one read of the day's file. A sore pain costs
+its session one message of about 300 tokens, one more read of the
+file where the pain is a program's, and one send. A day with nothing
+sore costs no token.
