@@ -28,6 +28,26 @@ describe("why git would keep a snapshot holding only files deleted and not stage
 		expect(await whyGitKeeps(exec, tree, commit)).toBeUndefined();
 	});
 
+	it("asks its status with git's file monitor off", async () => {
+		const { tree, commit } = await emptiedSnapshot();
+		const statuses: string[] = [];
+
+		await whyGitKeeps(
+			(command, args) => {
+				if (args.includes("status")) {
+					statuses.push(args.slice(0, args.indexOf("status")).join(" "));
+				}
+				return exec(command, args);
+			},
+			tree,
+			commit,
+		);
+
+		expect(statuses).toEqual([
+			`-C ${tree} -c core.fsmonitor=false --no-optional-locks`,
+		]);
+	});
+
 	it("keeps it where no pin was given, as git's own remove would", async () => {
 		const { tree } = await emptiedSnapshot();
 

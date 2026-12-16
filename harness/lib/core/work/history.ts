@@ -165,13 +165,14 @@ interface WorktreeAsk {
 }
 
 /**
- * Every status read here goes without git's fsmonitor daemon. Where it
+ * Every status read here, and each the sweep's rules ask of a tree
+ * they may take, goes without git's fsmonitor daemon. Where it
  * is configured on, as dev configures it, a status starts one daemon a
  * tree, which never exits: on 10 November 265 of them held 778 MiB and
  * 60,846 inotify watches, 201 started by one reclaim across World's
  * trees (2AF2DH [c9039904]). Status reads the same without it.
  */
-const NO_FSMONITOR = ["-c", "core.fsmonitor=false"];
+export const NO_FSMONITOR = ["-c", "core.fsmonitor=false"];
 
 /** Porcelain v1 status codes, mapped to what they mean. */
 const KIND: Record<string, ChangedPath["kind"]> = {

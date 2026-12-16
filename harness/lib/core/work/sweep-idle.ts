@@ -41,7 +41,7 @@ import { GIT_REFUSED } from "../../internal/sandbox/tree-git.ts";
 import type { Exec } from "../exec/index.ts";
 import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
-import { detachedAt, onlyDeleted } from "./history.ts";
+import { detachedAt, NO_FSMONITOR, onlyDeleted } from "./history.ts";
 import {
 	gitMovedAt,
 	resolvedPath as resolved,
@@ -566,6 +566,7 @@ export async function nothingButItsBranch(
 		return undefined;
 	}
 	const status = await git(
+		...NO_FSMONITOR,
 		"status",
 		"--porcelain=v1",
 		"--untracked-files=all",
@@ -732,7 +733,12 @@ async function untouched(
 	) {
 		return false;
 	}
-	const status = await git("status", "--porcelain=v1", "--untracked-files=all");
+	const status = await git(
+		...NO_FSMONITOR,
+		"status",
+		"--porcelain=v1",
+		"--untracked-files=all",
+	);
 	if (status.code !== 0) return false;
 	if (status.stdout.trim() === "") return "clean";
 	return (

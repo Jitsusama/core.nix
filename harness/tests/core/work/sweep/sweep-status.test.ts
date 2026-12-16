@@ -11,6 +11,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { leftAlone, IDLE as SNAPSHOT_IDLE } from "../support/idle-snapshot.ts";
+import {
+	pushedAndLeft,
+	sweepWhileOpen,
+	IDLE as WORKTREE_IDLE,
+} from "../support/idle-worktree.ts";
 import {
 	disposeAll,
 	exec,
@@ -74,6 +80,37 @@ describe("what a sweep asks git's status of", () => {
 			"the trees asked their status",
 		).toEqual([...ended].sort());
 		expect(most(), "how many statuses ran at once").toBe(1);
+	});
+
+	it("turns git's file monitor off at every status it asks, the idle rules' included", async () => {
+		// Where a repository sets the monitor on, a status that leaves it
+		// on starts a daemon a tree, which never exits. The guard on pi's
+		// git turns it off too; a read says so itself, as the listing's does.
+		const setup = await setUp();
+		const ended = await setup.cut("ended", ["-b", "ended", "@", "main"]);
+		const pinned = await leftAlone(setup, "left", SNAPSHOT_IDLE);
+		const pushed = await pushedAndLeft(setup, "pushed", WORKTREE_IDLE);
+		const statuses: string[][] = [];
+		const watched: Exec = (command, args) => {
+			if (command === "git" && args.includes("status")) {
+				statuses.push([...args]);
+			}
+			return exec(command, args);
+		};
+
+		await sweepWhileOpen(setup, { exec: watched });
+
+		const asked = statuses.map((args) => args[args.indexOf("-C") + 1]);
+		expect(
+			[ended, pinned.tree, pushed.tree].filter((tree) => !asked.includes(tree)),
+			"the trees whose status wasn't asked",
+		).toEqual([]);
+		expect(
+			statuses
+				.map((args) => args.slice(0, args.indexOf("status")).join(" "))
+				.filter((before) => !before.includes("-c core.fsmonitor=false")),
+			"the statuses asked with the monitor left as the repository sets it",
+		).toEqual([]);
 	});
 
 	it("keeps a dirty tree whose survey answered clean, as its take asks git again", async () => {

@@ -35,7 +35,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
 import type { Exec } from "../exec/index.ts";
-import { detachedAt, onlyDeleted } from "./history.ts";
+import { detachedAt, NO_FSMONITOR, onlyDeleted } from "./history.ts";
 import { readPlain } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 
@@ -121,6 +121,7 @@ export async function whyGitKeeps(
 	const status = await exec("git", [
 		"-C",
 		aside,
+		...NO_FSMONITOR,
 		"--no-optional-locks",
 		"status",
 		"--porcelain",

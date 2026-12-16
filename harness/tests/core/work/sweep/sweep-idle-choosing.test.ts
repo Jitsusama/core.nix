@@ -24,6 +24,18 @@ const IDLE = IDLE_HELD_MS + 60_000;
 const HOUR = 60 * 60 * 1000;
 
 /**
+ * What git is made to answer of a snapshot clean at `commit`, by what
+ * it is asked after the tree and the locks it is told to leave. The
+ * status is asked with git's file monitor off, or no answer is its.
+ */
+const cleanAt = (commit: string): Record<string, string> => ({
+	"rev-parse HEAD": commit,
+	"reflog --format=%H HEAD": commit,
+	"rev-parse --absolute-git-dir": "/nowhere/.git",
+	"-c core.fsmonitor=false status --porcelain=v1 --untracked-files=all": "",
+});
+
+/**
  * `count` snapshots at paths nothing stands at, each idle an hour longer
  * than the next and clean by what git is made to answer, with a choice
  * that records where git was asked, so choosing is seen without a disk.
@@ -38,12 +50,7 @@ function idleFakes(count: number) {
 		owners: [RUNNING],
 		usedAt: now - IDLE - at * HOUR,
 	}));
-	const answers: Record<string, string> = {
-		"rev-parse HEAD": commit,
-		"reflog --format=%H HEAD": commit,
-		"rev-parse --absolute-git-dir": "/nowhere/.git",
-		"status --porcelain=v1 --untracked-files=all": "",
-	};
+	const answers = cleanAt(commit);
 	const judgedIn = new Set<string>();
 	const asked = new Map(trees.map((tree) => [tree.path, tree.usedAt]));
 	const choice: IdleChoice = {
@@ -113,12 +120,7 @@ describe("choosing the snapshots to take", () => {
 		const asked = new Map(
 			[...busy, ...free].map((tree) => [tree.path, tree.usedAt]),
 		);
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([...busy, ...free], {
 			exec: async (_command, args) => ({
@@ -291,12 +293,7 @@ describe("choosing the snapshots to take", () => {
 		});
 		const dated = snapshot("dated");
 		const undated = snapshot("undated");
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([undated, dated], {
 			exec: async (_command, args) => ({
