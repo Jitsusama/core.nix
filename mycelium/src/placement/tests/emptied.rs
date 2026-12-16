@@ -4,8 +4,9 @@
 //! emptying, where the worker only would rather not, where it costs
 //! nothing, or where it refuses by another key; and work that names
 //! a worker itself is held to none. Work that needs a machine of the
-//! person's own by name goes nowhere, and one that would only rather
-//! the machine that made its worker stays on that worker.
+//! person's own by name goes nowhere, but for the machine that made
+//! its worker, which it goes to; one that would only rather that
+//! machine stays on the worker.
 
 use super::{CORDONED, Machine, Need, asked_on, machine, needing, now, place, placed};
 use crate::declared::{Effect, Taint};
@@ -203,5 +204,22 @@ fn work_that_would_rather_the_machine_that_made_its_worker_stays_on_the_worker()
         placed(&place(&work, &realm)),
         Some("tern"),
         "work that would rather skiff, which made tern, stays on tern where it was asked"
+    );
+}
+
+// A session on a worker sprouts a lane on the machine that made the
+// worker, which is no worker: held to the worker as well, the work
+// would need both and go nowhere. So work whose need names the
+// machine its worker's node says made it is held to no worker.
+#[test]
+fn work_needing_the_machine_that_made_its_worker_goes_to_that_machine() {
+    let tern = made_by(Some("skiff"));
+    let realm = [tern.clone(), skiff(), cloud("heron", 20)];
+    let work = needing(vec![Need::Machine("skiff".to_owned())]);
+    let work = asked_on(&work, &tern, &realm, &Guarded::of(&[]));
+    assert_eq!(
+        placed(&place(&work, &realm)),
+        Some("skiff"),
+        "work needing skiff, which made tern, asked on tern, goes to skiff"
     );
 }

@@ -102,7 +102,11 @@ to an area, each a module of `tests.rs` that shares its helpers:
 - `maker.rs`: a lane sprouted on the machine that made this one.
   That machine is among no machines a refusal says a sprout could
   name, and one only kept as having made this one is refused as its
-  home.
+  home. Named with no zone or the word for no repository, it is
+  asked the lane as a sprout's own start, strict, in a folder of the
+  sprout's own, from a strict hold too, and booked toward the asking
+  cell; with a zone or a folder, or where no link reaches it, the
+  sprout is refused in a short line that ends on what to ask.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
