@@ -17,6 +17,7 @@ import {
 	NEVER_THROUGH,
 } from "../../../../lib/internal/fence/fence.ts";
 import { servedOutside } from "../../../../lib/internal/fence/fence-preflight-sockets.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 /** What bash says when it runs `line`, as the pre-flight runs it. */
 function said(line: string): string {
@@ -40,7 +41,9 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 			reached += 1;
 			held.destroy();
 		});
-		await new Promise<void>((settle) => server.listen(socket, settle));
+		await new Promise<void>((settle) =>
+			server.listen(socketName(socket), settle),
+		);
 	});
 
 	/**
@@ -50,7 +53,7 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 	 */
 	const knocked = () =>
 		new Promise<void>((settle, fail) => {
-			connect(socket)
+			connect(socketName(socket))
 				.on("close", () => settle())
 				.on("error", fail);
 		});
@@ -147,7 +150,7 @@ describe("a socket the fence never lets through, tried outside the fence", () =>
 		spawnSync(process.execPath, [
 			"-e",
 			'require("node:net").createServer().listen(process.argv[1], () => process.kill(process.pid, "SIGKILL"));',
-			left,
+			socketName(left),
 		]);
 		expect(
 			said(servedOutside(left, [])),

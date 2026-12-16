@@ -411,13 +411,20 @@ function fenceLaid(): boolean {
 /**
  * A client of the nest small enough to lie in the fenced folder, which
  * strict reads where it can't read the harness: it asks for `argv` and
- * writes what the runner says back, raw.
+ * writes what the runner says back, raw. It connects by the socket's
+ * name from inside its folder, as the harness's own client does by a
+ * short name it can't make here, since a session's temp folder puts the
+ * path past what a Unix address holds.
  */
 const CLIENT = `
 const net = require("node:net");
-const socket = net.connect(process.env.${NEST_SOCKET_VARIABLE});
+const { basename, dirname } = require("node:path");
+const cwd = process.cwd();
+const nest = process.env.${NEST_SOCKET_VARIABLE};
+process.chdir(dirname(nest));
+const socket = net.connect("./" + basename(nest));
 socket.on("connect", () => {
-	socket.write(JSON.stringify({ t: "ask", argv: process.argv.slice(2), cwd: process.cwd(), env: process.env }) + "\\n");
+	socket.write(JSON.stringify({ t: "ask", argv: process.argv.slice(2), cwd, env: process.env }) + "\\n");
 	socket.write(JSON.stringify({ t: "eof" }) + "\\n");
 });
 socket.on("data", (data) => process.stdout.write(data));

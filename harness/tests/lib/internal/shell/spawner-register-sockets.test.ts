@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { registerSpawner } from "../../../../lib/internal/shell/spawner-register.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 const SPAWNER = 4242;
 /** Any start: the telling says the one it is given. */
@@ -69,7 +70,7 @@ function silentNode() {
 		server.once("connection", () => ready()),
 	);
 	const listening = new Promise<void>((ready) =>
-		server.listen(socket, () => ready()),
+		server.listen(socketName(socket), () => ready()),
 	);
 	return { socket, connections, opened, listening };
 }

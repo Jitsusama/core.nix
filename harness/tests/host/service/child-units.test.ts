@@ -55,8 +55,16 @@ describe("a child's slot", () => {
 		expect(slotOf(folder, key, upper).name).toBe(upper);
 	});
 
-	it("refuses a folder whose sockets no Unix could bind whole", () => {
-		expect(() => slotOf(`/${"x".repeat(80)}`, key, a)).toThrow("too long");
+	it("names a socket where a Mac's host keeps its children, past what a Unix address holds", () => {
+		const children = slotFolder(
+			"/var/folders/xb/0123456789abcdefghijklmnopqrst/C",
+			"work-attended",
+		);
+
+		const { socket } = slotOf(children, "work-attended", a);
+
+		expect(socket).toBe(`${children}/${a}.sock`);
+		expect(Buffer.byteLength(socket), "as the Mac's host said it").toBe(114);
 	});
 
 	it("is found by any of its files, passing over what isn't a slot", async () => {

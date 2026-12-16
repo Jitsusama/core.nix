@@ -22,6 +22,8 @@ import {
 	NEVER_THROUGH,
 } from "../../../../lib/internal/fence/fence.ts";
 import { strictRules } from "../../../../lib/internal/sandbox/strict-rules.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
+import { CONNECT_FROM_ITS_FOLDER } from "../../../support/socket-from-its-folder.ts";
 
 /** A landrun on `PATH` that can lay a Landlock here, or nothing. */
 function workingLandrun(): string | undefined {
@@ -54,9 +56,13 @@ const CONNECTED = 0;
 const DENIED = 13;
 const OTHERWISE = 3;
 
-/** A script for node that exits with how its connect to its socket went. */
+/**
+ * A script for node that exits with how its connect to its socket went,
+ * made from inside the socket's folder, so a path past what an address
+ * holds is still the fence's to judge.
+ */
 const CONNECT = [
-	"const s = require('node:net').connect(process.argv[1]);",
+	CONNECT_FROM_ITS_FOLDER,
 	`s.on('connect', () => process.exit(${CONNECTED}));`,
 	`s.on('error', (e) => process.exit(e.code === 'EACCES' ? ${DENIED} : ${OTHERWISE}));`,
 ].join(" ");
@@ -87,7 +93,7 @@ function serve(path: string): Promise<Server> {
 	return new Promise((settle, fail) => {
 		const server = createServer((socket) => socket.end());
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 

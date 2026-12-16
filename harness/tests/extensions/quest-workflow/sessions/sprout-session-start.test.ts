@@ -22,6 +22,7 @@ import { KEPT_SEED } from "../../../../lib/internal/quest/sessions/kept-seed.ts"
 import { seedAskHash } from "../../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
 import { takeStartedAsk } from "../../../../lib/internal/session/started-ask.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
@@ -165,7 +166,9 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 		});
 	});
 	node = serving;
-	await new Promise<void>((listening) => serving.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		serving.listen(socketName(socket), listening),
+	);
 	process.env.MYCELIUM_WORKER_SOCKET = socket;
 	const pi = fakePi();
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
@@ -217,7 +220,9 @@ it("keeps its seed in its log, and a start made again with none asks its node of
 		});
 	});
 	node = serving;
-	await new Promise<void>((listening) => serving.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		serving.listen(socketName(socket), listening),
+	);
 	const budgets = { keep: async () => undefined, forget: () => undefined };
 	/** One pi's start on the session, its log holding `entries`. */
 	const starts = async (entries: readonly unknown[]) => {

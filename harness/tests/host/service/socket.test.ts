@@ -18,6 +18,7 @@ import { terminalBridge } from "../../../host/service/viewer.ts";
 import { ambientSession } from "../../../lib/core/session/index.ts";
 import { ViewerTerminal } from "../../../lib/core/viewer/terminal.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 const a = "a0000000-0000-4000-8000-000000000001";
 const b = "b0000000-0000-4000-8000-000000000002";
@@ -90,7 +91,7 @@ describe("private control listener", () => {
 		expect(() => hostRealm({})).toThrow("MYCELIUM_REALM");
 		expect(() => hostRealm({ MYCELIUM_REALM: "Work/../x" })).toThrow("realm");
 	});
-	it("selects safe realm-kind addresses without silent path truncation", () => {
+	it("selects safe realm-kind addresses, in a runtime folder of any length", () => {
 		expect(hostSocketPath("work", "attended", dir)).toBe(
 			join(dir, "pi-host/work-attended.sock"),
 		);
@@ -98,9 +99,10 @@ describe("private control listener", () => {
 		expect(() => hostSocketPath("work", "background", "relative")).toThrow(
 			"absolute",
 		);
-		expect(() =>
-			hostSocketPath("work", "background", `/${"x".repeat(104)}`),
-		).toThrow("limit");
+		const long = `/${"x".repeat(104)}`;
+		expect(hostSocketPath("work", "background", long)).toBe(
+			`${long}/pi-host/work-background.sock`,
+		);
 	});
 	it("creates a private socket and correlates concurrent sessions through H1", async () => {
 		await start();
@@ -158,7 +160,9 @@ describe("private control listener", () => {
 		// close, so a second name for the socket is what outlives it here.
 		const killed = createServer();
 		const original = join(dir, "killed.sock");
-		await new Promise<void>((resolve) => killed.listen(original, resolve));
+		await new Promise<void>((resolve) =>
+			killed.listen(socketName(original), resolve),
+		);
 		await link(original, path);
 		await new Promise<void>((resolve) => killed.close(() => resolve()));
 		await start();
@@ -185,7 +189,7 @@ describe("private control listener", () => {
 			sessionId: a,
 		};
 		await expect(controlRequest(path, request)).rejects.toThrow("expectedHost");
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(`${JSON.stringify(request)}\n`);
 		expect((await messages.next()).value).toMatchObject({
@@ -220,7 +224,7 @@ describe("private control listener", () => {
 	});
 	it("rejects malformed frames and reports them only in the host", async () => {
 		await start();
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write("{secret-not-json}\n");
 		await expect(messages.next()).resolves.toMatchObject({ done: true });
@@ -253,7 +257,7 @@ describe("viewer connection lifecycle", () => {
 			}),
 		);
 		async function connect(id: string) {
-			const socket = createConnection(path);
+			const socket = createConnection(socketName(path));
 			const messages = readMessages(socket);
 			socket.write(
 				`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: id, rows: 20, columns: 80 })}\n`,
@@ -313,7 +317,7 @@ describe("viewer connection lifecycle", () => {
 				};
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n${JSON.stringify({ type: "input", data: "hello" })}\n${JSON.stringify({ type: "resize", rows: 24, columns: 100 })}\n`,
@@ -358,7 +362,7 @@ describe("viewer connection lifecycle", () => {
 				return { input: vi.fn(), resize: vi.fn(), edited, detach };
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80, features: ["edit", "suspend"] })}\n`,
@@ -404,7 +408,7 @@ describe("viewer connection lifecycle", () => {
 		await start({
 			attach: () => ({ input: vi.fn(), resize: vi.fn(), leave, detach }),
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -421,13 +425,13 @@ describe("viewer connection lifecycle", () => {
 		await start({
 			attach: () => ({ input: vi.fn(), resize: vi.fn(), detach: vi.fn() }),
 		});
-		const viewing = createConnection(path);
+		const viewing = createConnection(socketName(path));
 		const seen = readMessages(viewing);
 		viewing.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
 		);
 		expect((await seen.next()).value).toMatchObject({ ok: true });
-		const asking = createConnection(path);
+		const asking = createConnection(socketName(path));
 		const answers = readMessages(asking);
 		asking.write(`${JSON.stringify(list)}\n`);
 		expect((await answers.next()).value).toMatchObject({ ok: true });
@@ -452,7 +456,7 @@ describe("viewer connection lifecycle", () => {
 		await start({
 			attach: () => ({ input: vi.fn(), resize: vi.fn(), detach: vi.fn() }),
 		});
-		const viewing = createConnection(path);
+		const viewing = createConnection(socketName(path));
 		const seen = readMessages(viewing);
 		viewing.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -473,7 +477,7 @@ describe("viewer connection lifecycle", () => {
 		await start({
 			attach: () => ({ input: vi.fn(), resize: vi.fn(), detach: vi.fn() }),
 		});
-		const viewing = createConnection(path);
+		const viewing = createConnection(socketName(path));
 		const seen = readMessages(viewing);
 		viewing.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -483,7 +487,7 @@ describe("viewer connection lifecycle", () => {
 		const told = listener?.restarting();
 		expect((await seen.next()).value).toEqual({ type: "restarting" });
 		const late = await new Promise<string>((resolve) => {
-			const again = createConnection(path);
+			const again = createConnection(socketName(path));
 			again.once("error", (error: NodeJS.ErrnoException) =>
 				resolve(error.code ?? String(error)),
 			);
@@ -502,7 +506,7 @@ describe("viewer connection lifecycle", () => {
 	});
 	it("refuses unsupported attach without calling the engine", async () => {
 		await start();
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -527,7 +531,7 @@ describe("viewer connection lifecycle", () => {
 				return { input: vi.fn(), resize: vi.fn(), detach: vi.fn() };
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -564,7 +568,7 @@ describe("viewer connection lifecycle", () => {
 				},
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -599,7 +603,7 @@ describe("viewer connection lifecycle", () => {
 				},
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -661,7 +665,7 @@ describe("viewer connection lifecycle", () => {
 				attachSlowMs: bound,
 				viewer: { attach },
 			});
-			const socket = createConnection(path);
+			const socket = createConnection(socketName(path));
 			const closed = new Promise((done) => socket.on("close", done));
 			socket.write(
 				`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -702,7 +706,7 @@ describe("viewer connection lifecycle", () => {
 				attach: () => ({ input: vi.fn(), resize: vi.fn(), detach: vi.fn() }),
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -727,7 +731,7 @@ describe("viewer connection lifecycle", () => {
 				return { input: vi.fn(), resize: vi.fn(), detach };
 			},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const messages = readMessages(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: a, rows: 20, columns: 80 })}\n`,
@@ -745,7 +749,9 @@ describe("one-shot client", () => {
 			socket.once("data", () => socket.destroy());
 		});
 		const fake = createServer(execute);
-		await new Promise<void>((resolve) => fake.listen(path, resolve));
+		await new Promise<void>((resolve) =>
+			fake.listen(socketName(path), resolve),
+		);
 		try {
 			await expect(controlRequest(path, list)).rejects.toThrow(
 				"outcome unknown",
@@ -763,7 +769,9 @@ describe("one-shot client", () => {
 			const fake = createServer((socket) => {
 				socket.once("data", () => socket.end(`${JSON.stringify(response)}\n`));
 			});
-			await new Promise<void>((resolve) => fake.listen(path, resolve));
+			await new Promise<void>((resolve) =>
+				fake.listen(socketName(path), resolve),
+			);
 			try {
 				await expect(controlRequest(path, list)).rejects.toThrow();
 			} finally {
@@ -779,7 +787,9 @@ describe("one-shot client", () => {
 			// The absolute deadline intentionally disconnects during the trickle.
 			socket.on("error", () => clearInterval(trickle));
 		});
-		await new Promise<void>((resolve) => fake.listen(path, resolve));
+		await new Promise<void>((resolve) =>
+			fake.listen(socketName(path), resolve),
+		);
 		try {
 			await expect(controlRequest(path, list, 20)).rejects.toThrow("timed out");
 		} finally {

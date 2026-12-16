@@ -53,6 +53,8 @@ import type { GrantPlace } from "../../../../lib/internal/sandbox/machine-grants
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
+import { fromItsFolder } from "../../../support/socket-from-its-folder.ts";
 
 describe("reading how pi-fence was asked", () => {
 	it("takes the working directory when no folder is named", () => {
@@ -902,7 +904,7 @@ function serve(path: string): Promise<Server> {
 			socket.once("data", () => socket.end("HTTP/1.0 204 No Content\r\n\r\n"));
 		});
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 
@@ -944,7 +946,15 @@ describe.skipIf(curl === undefined || !fenceLaid())(
 						path.slice(1),
 						"http://x/",
 					]
-				: [curl ?? "curl", "-sS", "--unix-socket", path, "http://x/"];
+				: // From inside the socket's folder, by its name: curl takes no
+					// path past what a Unix address holds, and a session's temp
+					// folder puts these past it.
+					fromItsFolder(
+						path,
+						curl ?? "curl",
+						["-sS", "--unix-socket", "{}", "http://x/"],
+						COULDNT_CONNECT,
+					);
 
 		beforeAll(async () => {
 			// Not resolved further: a Unix socket's path may be at most 107

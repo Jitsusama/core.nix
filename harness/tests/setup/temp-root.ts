@@ -37,6 +37,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { clearSocketLinks } from "./socket-links.ts";
 
 /** Where a Mac's own TMPDIR sits, as set and as resolved. */
 const MAC_DEFAULT_TMPDIR = /^(\/private)?\/var\/folders\//;
@@ -126,7 +127,8 @@ const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 
 /**
  * Point TMPDIR at the run's own directory, name a short one for sockets,
- * and remove both at the end, so what a killed worker left in either
+ * and remove both at the end, with the links the run's sockets were
+ * named by (socket-links.ts), so what a killed worker left in either
  * goes too. A run killed outright leaves its short folder in /tmp, out
  * of any session's scratch, so each run first sweeps those whose run is
  * gone.
@@ -173,6 +175,9 @@ export default function setup(): () => void {
 			if (sockets !== undefined)
 				rmSync(sockets, { recursive: true, force: true });
 		} finally {
+			// The links its sockets were named by lead nowhere once the root
+			// is gone, so they go with it.
+			clearSocketLinks(root);
 			rmSync(root, { recursive: true, force: true });
 		}
 	};

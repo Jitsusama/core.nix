@@ -8,6 +8,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import { ENVELOPE, type Message } from "../../lib/mesh/message.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
 import {
@@ -92,7 +93,7 @@ export async function node(answer: Answer): Promise<Node> {
 		});
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(path, done));
+	await new Promise<void>((done) => listening.listen(socketName(path), done));
 	return heard;
 }
 

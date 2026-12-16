@@ -1,4 +1,10 @@
-/** Stable realm-kind sockets, independent of a host process's restart identity. */
+/**
+ * Stable realm-kind sockets, independent of a host process's restart identity.
+ *
+ * A path named here says where a socket lies, however long its folder
+ * makes it: whoever binds or connects takes its name from `socketName`
+ * (lib/internal/socket-name.ts), so no length refuses a host or a child.
+ */
 import { isAbsolute, join } from "node:path";
 import { runtimeDir as loginRuntimeDir } from "../../lib/internal/paths.ts";
 
@@ -6,8 +12,6 @@ import { runtimeDir as loginRuntimeDir } from "../../lib/internal/paths.ts";
 const NO_RUNTIME_FOLDER =
 	"Host requires an absolute runtime folder: AGENTS_RUNTIME_DIR, XDG_RUNTIME_DIR, or a Mac's cache folder";
 
-/** The longest socket path every Unix this runs on binds whole. */
-export const MAX_SOCKET_PATH_BYTES = 103;
 const MAX_REALM_LENGTH = 64;
 // The same rule lib/internal/machine/realm.ts holds a realm name to.
 const REALM_NAME = /^[a-z0-9-]+$/;
@@ -72,12 +76,7 @@ export function childFolder(
 	return join(runtimeDir, "pi-host", `${key}.d`);
 }
 
-/** Whether a socket path fits a Unix address whole. */
-export function socketFits(path: string): boolean {
-	return Buffer.byteLength(path) <= MAX_SOCKET_PATH_BYTES;
-}
-
-/** Select a local socket without accepting path separators or truncating Unix addresses. */
+/** Select a local socket without accepting path separators. */
 export function hostSocketPath(
 	realm: string,
 	kind: HostKind,
@@ -86,8 +85,5 @@ export function hostSocketPath(
 	const key = hostKey(realm, kind);
 	if (!runtimeDir || !isAbsolute(runtimeDir))
 		throw new Error(NO_RUNTIME_FOLDER);
-	const path = join(runtimeDir, "pi-host", `${key}.sock`);
-	if (Buffer.byteLength(path) > MAX_SOCKET_PATH_BYTES)
-		throw new Error("Host socket path exceeds the portable Unix socket limit");
-	return path;
+	return join(runtimeDir, "pi-host", `${key}.sock`);
 }

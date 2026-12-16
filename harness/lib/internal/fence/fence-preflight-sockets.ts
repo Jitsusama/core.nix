@@ -7,6 +7,7 @@
  * it as the person would be the caller it guards against.
  */
 
+import { socketName } from "../socket-name.ts";
 import { CONNECTING_ASKS } from "./fence.ts";
 
 /**
@@ -20,9 +21,13 @@ const CONNECT = [
 	's.on("error", (e) => say(e.code));',
 ].join(" ");
 
-/** A line saying how a connect to `path` went, run outside or inside. */
+/**
+ * A line saying how a connect to `path` went, run outside or inside.
+ * The connect goes by the socket's short name, made here, since node
+ * refuses a path past a Unix address's length before it tries.
+ */
 export function connectTo(path: string): string {
-	return `printf 'connect %s ' '${path}'; '${process.execPath}' -e '${CONNECT}' '${path}'`;
+	return `printf 'connect %s ' '${path}'; '${process.execPath}' -e '${CONNECT}' '${socketName(path)}'`;
 }
 
 /**

@@ -14,7 +14,7 @@ import type {
 	ConversationEngine,
 	ConversationEvents,
 } from "../../../host/service/backend.ts";
-import { slotFolder, slotOf } from "../../../host/service/child-units.ts";
+import { slotFolder } from "../../../host/service/child-units.ts";
 import { controlRequest } from "../../../host/service/client.ts";
 import {
 	parseListResult,
@@ -22,13 +22,17 @@ import {
 } from "../../../host/service/protocol.ts";
 import { serveHost } from "../../../host/service/serve.ts";
 import { heldSessionStatus } from "../../../lib/core/session/roster.ts";
+import {
+	MAX_SOCKET_PATH_BYTES,
+	socketFits,
+	socketName,
+} from "../../../lib/internal/socket-name.ts";
 import { until } from "../../support/until.ts";
 import {
 	conversationIn,
 	derivedIn,
 	fakeUnits,
 } from "./support/fake-children.ts";
-import { shortRuntime } from "./support/short-runtime.ts";
 
 // The net is process-wide, so the worker running these tests keeps its
 // own handling; what is checked is that a host sets it, and where.
@@ -38,13 +42,12 @@ vi.mock("../../../lib/internal/reload/stale-rejections.ts", () => ({
 }));
 
 let dir: string;
-// The runtime folder, made apart from `dir` by shortRuntime, which says
-// why a child's socket needs it short.
+// The runtime folder, apart from `dir`.
 let run: string;
 let report: ReturnType<typeof vi.fn<(error: unknown) => void>>;
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), "h2-serve-"));
-	run = await shortRuntime("work-attended");
+	run = await mkdtemp(join(tmpdir(), "rt-"));
 	report = vi.fn();
 });
 afterEach(async () => {
@@ -142,7 +145,7 @@ async function attachedViewer() {
 	const reply = await opened(served.path, "a");
 	if (!reply.ok) throw new Error(reply.error.message);
 	const { sessionId } = parseOpenResult(reply.result);
-	const socket = createConnection(served.path);
+	const socket = createConnection(socketName(served.path));
 	let heard = "";
 	const attached = new Promise<void>((resolve) =>
 		socket.on("data", (chunk) => {
@@ -562,7 +565,7 @@ describe("serveHost", () => {
 		});
 		/** Attach as `window`, done once the host has answered it. */
 		const attach = async (window: string) => {
-			const socket = createConnection(second.path);
+			const socket = createConnection(socketName(second.path));
 			let heard = "";
 			const answered = new Promise<void>((resolve) =>
 				socket.on("data", (chunk) => {
@@ -697,45 +700,8 @@ describe("serveHost", () => {
 	});
 });
 
-/**
- * Refuse, saying why, a run whose TMPDIR leaves no room for a child's
- * socket: the host then runs every conversation itself, as it should, and
- * a test of its children would fail on what it never started. shortRuntime
- * leaves room wherever the run has its short folder in /tmp; only where it
- * has none, as where /tmp can't be written, does `run` stay under a TMPDIR
- * that may be too deep.
- */
-function roomForChildren(at = run): void {
-	try {
-		slotOf(slotFolder(at, "work-attended"), "work-attended", randomUUID());
-	} catch (error) {
-		throw new Error(
-			`No child's socket fits under ${at}: run with a shorter TMPDIR`,
-			{ cause: error },
-		);
-	}
-}
-
-/** A runtime folder whose host's socket fits and a child's doesn't. */
-const LONG_RUN_BYTES = 60;
-
-describe("the children tests' guard", () => {
-	it("says a TMPDIR too deep for a child's socket is why, rather than failing on what never started", () => {
-		const deep = join(run, "x".repeat(LONG_RUN_BYTES));
-
-		expect(() => roomForChildren(deep)).toThrow(
-			`No child's socket fits under ${deep}: run with a shorter TMPDIR`,
-		);
-	});
-
-	it("lets a run go on where a child's socket fits", () => {
-		expect(() => roomForChildren("/r")).not.toThrow();
-	});
-});
-
 describe("serveHost with children", () => {
 	it("resumes a moved conversation in a child, leaves it running through a stop, and takes it up again", async () => {
-		roomForChildren();
 		const first = await serveHost({
 			...places(),
 			engine: async (h) => engine(h),
@@ -797,7 +763,6 @@ describe("serveHost with children", () => {
 	});
 
 	it("names in a repeat of a child's open the conversation that child's became", async () => {
-		roomForChildren();
 		const folder = slotFolder(run, "work-attended");
 		const units = fakeUnits(folder, "work-attended", report);
 		const host = await serveHost({
@@ -846,7 +811,6 @@ describe("serveHost with children", () => {
 	// Item 7: the hosting wakes one only when the host wires its wake in,
 	// so the wiring itself is what this holds, through a real backend.
 	it("wakes one whose child died mid-turn into a new child", async () => {
-		roomForChildren();
 		const folder = slotFolder(run, "work-attended");
 		const units = fakeUnits(folder, "work-attended", report);
 		const said: string[] = [];
@@ -890,7 +854,6 @@ describe("serveHost with children", () => {
 	// F121 on #2330: a wake that fails while the start still resumes asks
 	// whether the host is stopping, which it must answer, not throw on.
 	it("reports a wake that fails while the start still resumes", async () => {
-		roomForChildren();
 		const first = await serveHost({
 			...places(),
 			engine: async (h) => engine(h),
@@ -954,7 +917,6 @@ describe("serveHost with children", () => {
 	// F131, F139 on #2330: a wake a stop cuts off is the stop's, said and
 	// left to the next start, never reported as a fault.
 	it("says a wake a stop cut off, leaving it to the next start, rather than reporting it", async () => {
-		roomForChildren();
 		const folder = slotFolder(run, "work-attended");
 		const units = fakeUnits(folder, "work-attended", report);
 		const said: string[] = [];
@@ -1027,7 +989,6 @@ describe("serveHost with children", () => {
 	// does, so its failure is said beside the start's, not reported; F21 on
 	// #2423: said as the start's, not as a stop.
 	it("says a wake a failed start cut off, rather than reporting it beside the start's failure", async () => {
-		roomForChildren();
 		const first = await serveHost({
 			...places(),
 			engine: async (h) => engine(h),
@@ -1103,15 +1064,11 @@ describe("serveHost with children", () => {
 		for (const child of units.children.values()) await child?.exit();
 	});
 
-	it("runs every conversation itself when no child's socket would fit, saying so", async () => {
-		// Long enough that a child's socket, 39 bytes further down than the
-		// host's, passes the limit while the host's still fits.
-		if (run.length > LONG_RUN_BYTES) {
-			throw new Error(
-				`No folder of ${LONG_RUN_BYTES} bytes fits under ${run}: run with a shorter TMPDIR`,
-			);
-		}
-		const long = join(run, "x".repeat(LONG_RUN_BYTES - run.length));
+	it("moves a conversation to a child in a runtime folder whose sockets pass what a Unix address holds", async () => {
+		// A Mac's host keeps its runtime in its cache folder, where a child's
+		// socket is 114 bytes; this folder puts the host's own past the limit
+		// too, on whatever TMPDIR the run has.
+		const long = join(run, "x".repeat(MAX_SOCKET_PATH_BYTES));
 		await mkdir(long, { mode: 0o700 });
 		const at = { ...places(), runtimeDir: long };
 		const first = await serveHost({ ...at, engine: async (h) => engine(h) });
@@ -1125,34 +1082,33 @@ describe("serveHost with children", () => {
 			"work-attended",
 			report,
 		);
-		const said: string[] = [];
-		const closed = vi.fn();
 		const inHost = vi.fn();
 		const second = await serveHost({
 			...at,
-			say: (words: string) => said.push(words),
 			children: {
 				units,
 				policy: async () => ({
 					moves: (id: string) => id === sessionId,
-					opens: () => true,
-					close: closed,
+					opens: () => false,
+					close: () => undefined,
 				}),
 			},
 			engine: async (h) => ({ ...engine(h), resume: inHost }),
 		});
 		try {
+			expect(socketFits(second.path), "the host's own socket").toBe(false);
 			expect(second.unresumed, "every one resumed").toEqual([]);
-			expect(inHost, "the host resumed it itself").toHaveBeenCalledTimes(1);
-			expect(units.started, "no child started").toEqual([]);
-			expect(second.inChildren?.() ?? 0, "none counted as a child's").toBe(0);
-			expect(closed, "the policy let go").toHaveBeenCalled();
-			expect(said).toContain(
-				"runs every conversation itself, since no child could be set up",
-			);
-			expect(report, "the reason is reported").toHaveBeenCalledTimes(1);
+			expect(units.started, "its child started").toHaveLength(1);
+			expect(inHost, "the host resumed none of it").not.toHaveBeenCalled();
+			expect(second.inChildren?.(), "counted as a child's").toBe(1);
+			expect(
+				(await listed(second.path)).sessions.map((one) => one.sessionId),
+				"the host answers, naming what its child runs",
+			).toEqual([sessionId]);
 		} finally {
 			await second.stop();
+			for (const child of units.children.values()) await child?.exit();
 		}
+		expect(report, "nothing went wrong on the way").not.toHaveBeenCalled();
 	});
 });

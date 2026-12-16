@@ -480,7 +480,7 @@ function vouched(entry: RosterEntry, base: Vouched | undefined): RosterEntry {
 
 /**
  * Supervise the children of the host keyed `key`, whose slots are in
- * `folder`; throws when a child's socket there would be too long a path.
+ * `folder`; throws on a key no host goes by.
  */
 export function childSupervisor(options: {
 	key: string;
@@ -566,7 +566,7 @@ export function childSupervisor(options: {
 	spareWarmWithinMs?: number;
 }): ChildSupervisor {
 	const { roster, routes, units } = options;
-	// Refused now rather than at each start, for a key too long to fit.
+	// Refused now rather than at each start, for a key no host goes by.
 	slotOf(options.folder, options.key, LONGEST_NAME);
 	const withinMs = options.listensWithinMs ?? LISTENS_WITHIN_MS;
 	const answersWithinMs = options.answersWithinMs ?? ANSWERS_WITHIN_MS;

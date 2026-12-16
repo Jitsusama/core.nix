@@ -223,6 +223,12 @@ no caller reads by.
   afford, kept by a timer of its own: the mesh's routing and what a
   message concerns wait on a classifier no longer than that, and a
   review's changed paths wait on its host's diff no longer than that.
+- **`socket-name.ts`**: the name a Unix socket is bound and reached
+  by, short enough for an address whatever folder it lies in: its
+  path where that fits, else the same file through a link to its
+  folder, kept in a short folder of the harness's own. Every bind
+  and connect to a path goes through it, as
+  `tests/package/code/sockets-go-by-their-name.test.ts` holds.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what

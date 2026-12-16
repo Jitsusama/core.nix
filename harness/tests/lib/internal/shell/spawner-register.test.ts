@@ -15,6 +15,7 @@ import {
 	registerSpawner,
 	startOf,
 } from "../../../../lib/internal/shell/spawner-register.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 const SPAWNER = 4242;
 const STARTED = 987_654;
@@ -103,7 +104,7 @@ function node(answer: string | false | "hang up" = '{"Ok":"Spawned"}') {
 	});
 	serving.push(server);
 	const listening = new Promise<void>((ready) =>
-		server.listen(socket, () => ready()),
+		server.listen(socketName(socket), () => ready()),
 	);
 	return { socket, heard, connections, listening };
 }
