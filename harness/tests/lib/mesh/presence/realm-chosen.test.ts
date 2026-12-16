@@ -181,7 +181,7 @@ describe("the word a starter left in a session's environment", () => {
 		expect(takeRealmChosen(env, told)).toBeUndefined();
 
 		expect(misshapen).toEqual(["Work realm"]);
-		expect(env.holds(REALM_CHOSEN_VARIABLE)).toBe(false);
+		expect(env.holds(REALM_CHOSEN_VARIABLE), "left for a child").toBe(false);
 	});
 });
 
