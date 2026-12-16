@@ -2596,6 +2596,42 @@ mod tests {
         );
     }
 
+    /// A look that asks nothing back reaches a launcher as an approval
+    /// offering the one answer that it was seen, and its line said it
+    /// by that kind: "a want of R (approval)" read as an ask for his
+    /// yes that rang no bell, and was raised as a ring gone missing (a
+    /// finding, 2026-12-16, taken back once the session's own log showed
+    /// a look). A look is said as a look; one with a choice of its own,
+    /// or taking his words, asks him and is a want still.
+    #[test]
+    fn a_look_reaching_here_is_said_as_a_look() {
+        let since = "2026-12-12T01:26:11.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let none: Vec<Value> = Vec::new();
+        let told = |ask: Value| {
+            let look = json!({"kind": "approval", "id": format!("approval@{since}"),
+                "said": "Look: the chart", "since": since, "ask": ask});
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            held.hold(served(&[asking("SKIFF", "running", &look)]).iter(), began + 40)
+        };
+        let seen = json!({"value": "seen", "label": "Seen"});
+        assert_eq!(
+            [
+                told(json!({"choices": [seen]})),
+                told(json!({"choices": [seen, {"value": "no", "label": "No"}]})),
+                told(json!({"choices": [seen], "allowOther": true})),
+            ],
+            [
+                vec!["agents: a look of SKIFF reached here 40 ms after it began"],
+                vec!["agents: a want of SKIFF (approval) reached here 40 ms after it began"],
+                vec!["agents: a want of SKIFF (approval) reached here 40 ms after it began"],
+            ],
+            "what the journal is told of a look that asks nothing back, of one offering a \
+             choice beside seen, and of one taking his words"
+        );
+    }
+
     /// A want's kind is its session's own word, and it went into the
     /// journal as written: any length, line breaks and all, so a
     /// presence could write lines of its own there, and one renaming
