@@ -1,10 +1,12 @@
 //! What the cells of a network or a machine spent over the spans of
 //! spend-watch's that aren't today: the last hour, the week and the
 //! month, each a figure under the page's AI Spend. Spend-watch says a
-//! span by session and never by network or machine
-//! (`sessionsOver`), so each is summed here over the cells the page
-//! holds now: a cell that left it, or ended, since the span began is
-//! not in the sum, as it is not in today's.
+//! span by session and by quest (`sessionsOver`, `questsOver`) and
+//! never by network or machine, so each is summed here over the cells
+//! the page holds now, each read as its own page reads it
+//! (`spend_book.rs`): a cell that left it, or ended, since the span
+//! began is not in the sum, as it is not in today's. Sessions of one
+//! quest read by that quest share its figure, which is summed once.
 //!
 //! Each says what the page's own AI Spend would of a day: an amount
 //! where its cells spent a cent, none where the watch read a day and
@@ -29,82 +31,22 @@
 //! summed here too (`summed`), by the one rule. The watch names the machines whose
 //! logs it looks at (`machinesRead`), which says where it looks and
 //! not that a brought log had arrived, so a cell elsewhere that it
-//! doesn't name leaves each sum short of it.
+//! doesn't name leaves each sum short of it. So does a cell read by
+//! its session's id whose address an earlier id held, over each span
+//! its id began inside: the book by session says a figure of the id
+//! and none of the address (`cell_spend.rs`'s `resumed`).
 
 use std::collections::HashSet;
 
 use ready_rows::money::{dollars, maybe_about};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::cell_spend::{self, Untrusted};
 use crate::page::{self, Row};
 use crate::ready;
-use crate::realm::Realm;
+pub use crate::spend_book::Book;
 use crate::spoken::Spoken;
 use crate::survey::{Cell, SpendSeen, Survey};
-use crate::surveyed;
-
-/// Spend-watch's book of spans, and the cells it is trusted to have
-/// left out for having spent nothing.
-pub struct Book<'a> {
-    /// The collection, none while the screen is shared.
-    spend: Option<&'a Value>,
-    /// Those cells, by pi's id for each.
-    quiet: HashSet<&'a str>,
-    /// Why it is trusted of none, where it is of none: the cause of a
-    /// cell it leaves out being unread on its watch's own machine.
-    untrusted: Option<Untrusted>,
-    /// The machine its watch runs on, where the node names one: a cell
-    /// it leaves out elsewhere is unread whatever the book earns.
-    here: Option<&'a str>,
-}
-
-impl<'a> Book<'a> {
-    /// The book in `spend` with no cell trusted to have spent nothing,
-    /// and no cause said of that.
-    #[must_use]
-    pub fn bare(spend: Option<&'a Value>) -> Self {
-        Self::trusting(spend, HashSet::new())
-    }
-
-    /// The book in `spend` trusted to have left `quiet` out for having
-    /// spent nothing.
-    #[must_use]
-    pub fn trusting(spend: Option<&'a Value>, quiet: HashSet<&'a str>) -> Self {
-        Self {
-            spend,
-            quiet,
-            untrusted: None,
-            here: None,
-        }
-    }
-
-    /// The book in `spend` for `realm`, trusted of the cells a cell's
-    /// own page takes as having spent nothing (`cell_spend.rs`'s
-    /// `quiet`), which is of none where the collection earns no trust.
-    #[must_use]
-    pub fn of(realm: &Realm<'a>, spend: Option<&'a Value>) -> Self {
-        let here = realm.inputs.measured.here();
-        Self {
-            untrusted: cell_spend::untrusted(realm),
-            here: here.and_then(|machine| machine["name"].as_str()),
-            ..Self::trusting(spend, cell_spend::quiet(realm))
-        }
-    }
-}
-
-#[cfg(test)]
-impl<'a> Book<'a> {
-    /// A book that names none of `cells` and is trusted to have left
-    /// each out, `nothing` being a collection whose cut by session is
-    /// empty: a case's page whose cells are all read and spent nothing.
-    pub(crate) fn unspent(nothing: &'a Value, cells: &[Cell<'a>]) -> Self {
-        Self::trusting(
-            Some(nothing),
-            cells.iter().map(|cell| cell.session).collect(),
-        )
-    }
-}
 
 /// What a page's cells spent together over a span, as far as the book
 /// says: unknown is never said as nothing (B3QV1X's ruling, 2026-12-15).
@@ -124,13 +66,16 @@ pub struct Sum {
     cause: Option<Untrusted>,
     /// Whether a cell it leaves out is unread on another machine.
     elsewhere: bool,
+    /// Whether a cell's id began inside the span after an earlier one
+    /// held its address, whose spend the book says under that id alone.
+    earlier: bool,
 }
 
 impl Sum {
     /// Whether it is over every cell.
     #[must_use]
     pub fn whole(&self) -> bool {
-        self.read == self.of
+        self.read == self.of && !self.earlier
     }
 
     /// The amount, where there is one to say: the whole's as the book
@@ -163,20 +108,22 @@ impl Sum {
     /// leaves a cell on its own machine out; and that it vouches for
     /// no cell elsewhere, where it leaves one there out. A cell it
     /// names with no figure over the span is counted and has no cause
-    /// here to say.
+    /// here to say. Last, that an earlier id's spend isn't counted,
+    /// where a cell's id began inside the span.
     #[must_use]
     pub fn why(&self, spoken: &Spoken) -> Option<String> {
         if self.whole() {
             return None;
         }
         let (read, count) = (self.read.to_string(), self.of.to_string());
-        let short = spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]);
+        let short = (self.read != self.of)
+            .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]));
         let cause = self.cause.map(|cause| spoken.word(cause));
-        let elsewhere = self
-            .elsewhere
-            .then(|| spoken.word("agents:spend/elsewhere"));
-        let causes = [cause, elsewhere].map(Option::unwrap_or_default);
-        Some(Spoken::dotted(&[&[short], &causes[..]].concat()))
+        let said = |held: bool, word: &str| held.then(|| spoken.word(word));
+        let elsewhere = said(self.elsewhere, "agents:spend/elsewhere");
+        let earlier = said(self.earlier, cell_spend::EARLIER);
+        let causes = [short, cause, elsewhere, earlier].map(Option::unwrap_or_default);
+        Some(Spoken::dotted(&causes))
     }
 }
 
@@ -201,19 +148,26 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
         of: cells.len(),
         cause: None,
         elsewhere: false,
+        earlier: false,
     };
+    let mut counted = HashSet::new();
     for cell in cells {
-        let quiet =
-            || book.quiet.contains(cell.session) && cell_spend::unnamed(watch, cell.session);
+        // A quest's figure is every session's on it: counted once.
+        let quest = book.quest(cell.session);
+        if quest.is_some_and(|quest| !counted.insert(quest)) {
+            sum.read += 1;
+            continue;
+        }
+        sum.earlier |= book.short(cell.session, span);
         // A figure under nothing is none the watch counted.
-        let figure = surveyed::spent_over(book.spend, cell.session, span);
+        let figure = book.figure(cell.session, span);
         if let Some((spent, estimated)) = figure.filter(|(spent, _)| *spent >= 0.0) {
             sum.spent += spent;
             sum.about |= estimated;
             sum.read += 1;
-        } else if quiet() {
+        } else if book.nothing(watch, cell.session) {
             sum.read += 1;
-        } else if cell_spend::unnamed(watch, cell.session) {
+        } else if cell_spend::unnamed(watch, book.who(cell.session)) {
             match book.here {
                 Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
                 Some(_) => sum.elsewhere = true,

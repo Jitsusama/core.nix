@@ -411,7 +411,12 @@ feed speaks.
   over a config from before the account rented says `rents` false
   and writes none, which a reader takes as renting nothing all the
   same, as the agents daemon's does, for as long as the hold lasts,
-  since nothing in that collection says more; and
+  since nothing in that collection says more, though cadence's
+  measure of the machines' list
+  (`modules/cadence/src/hour/measures/listed.rs`) doesn't: it takes
+  «rents nothing» from a pass alone, under a heartbeat of now, and
+  leaves itself unjudged under any hold or a stopped watch, since
+  unmade it would tell a miss fixed for good; and
   `show collection` says none. A watch on hold says so by a key of
   its own, `hold: true`, left out of a pass's collection, so a
   reader needn't tell a hold by how its row is worded; and with it

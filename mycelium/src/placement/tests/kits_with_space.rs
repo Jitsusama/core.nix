@@ -245,6 +245,6 @@ fn no_kit_decides_between_machines_past_a_limit_though_each_has_spare() {
             &Weights::STARTING
         ),
         ["osprey"],
-        "the newer kit's machine, though both are past a limit, so neither has space"
+        "osprey, where the most headroom is, since neither machine past a limit has space"
     );
 }

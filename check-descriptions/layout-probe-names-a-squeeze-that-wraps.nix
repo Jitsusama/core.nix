@@ -9,6 +9,10 @@
   inside a box set as its contents, drawn out of a box of no size or set visible inside a
   hidden part included, cells cut by an ellipsis, themselves or a part they hold, cells
   stacking two parts or a picture over its one-line caption, and a row where the second cell
-  of two wraps, quoting it; and it holds its bar at its edge, naming cells at 255 px and
-  answering nothing at 256 px or 300 px
+  of two wraps, quoting it; it holds its bar at its edge, naming cells at 255 px and
+  answering nothing at 256 px or 300 px; and of folds it answers nothing for one under a tall
+  fold that takes six tenths of a second to close, which it reads once the page lies still,
+  whether the page's own part shrinks as that fold shuts or is held to one height, and in a tab
+  given no frames; it names one there that opens wider or higher than it stood closed; and one
+  that takes longer than a second to close it names as unread, and not for what it moves
 ''

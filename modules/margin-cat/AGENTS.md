@@ -1093,8 +1093,9 @@ none begins in her walk's last 33 ms (`MarginCatWays.js`'s `on`).
 A window that floats she still got onto in her old drawings. Climbing its side she went
 from her walk to clinging with no drawing between, came over its top nose down and
 crouched there a quarter turn round, her feet to its edge. She rears to its side out of
-her walk now and comes over its top nose first, as she does a tiled window's
-(`Posed.rounds`), and walks on along it, landing only where she stops. Sprung up beside
+her walk now (`Posed.rounds`) and comes up over its top as she does a tiled window's,
+bent over its corner and planted (`Posed.bends`, below), and walks on along it, landing
+only where she stops. Sprung up beside
 one within a leap she stretched twice in the air, once going up and again coming over; it's
 one leap now, stretched as she rises, tucked over its corner and reaching down onto its
 top (`MarginCatFloats.js`'s `springs()`). Down onto one from the top over it her walk
@@ -1149,8 +1150,9 @@ after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()
   rearing to it as she reaches it"
 - Held by `margin-cat-rides.qml`: "landed from a fall she shakes it off on her feet, never
   frozen in a wash"
-- Held by `margin-cat-floats.qml`: "onto one she climbs she rears to its side and comes
-  over its top nose first"
+- Held by `margin-cat-floats.qml`: "onto one she climbs she rears to its side and comes up
+  bent over its corner"
+- Held by `margin-cat-floats.qml`: "nor is her ink, bent over the corner of one she climbs"
 - Held by `margin-cat-floats.qml`: "and stopped at its edge she lands facing along its top,
   not a quarter turn round"
 - Held by `margin-cat-floats.qml`: "sprung up beside one's edge she comes over its corner
@@ -1443,15 +1445,30 @@ goes out and comes upright before she goes up, so nothing of her crosses the cor
 window over her, and walked up to in her stride it's at her pace. Only a gap no taller
 than she is, as his laptop has, is taken so.
 
+Set off again while she was set against a corner, as when he moves the keys on before
+she's round it, she was taken for a cat a window had grown into: shoved out of it crouched,
+slid and snapped onto her new way, which goes against "things don't ever just pop into
+view" (2026-12-14) as much as his words above. A frame of hers set against a corner now
+says what's left of it (`Posed.remains`), and a walk set off from there finishes it first
+(`Falls.finishes`): the drawings left, planted where they were, each for as long as it
+had left, under half a second in all. Then she goes her new way from where the corner
+ends, turning about there if it's back the way she came. A corner bent over, a step down
+and a reach up are all finished so. Where the window under her closed or moved from under
+the corner, she's still shoved clear, grabs or falls as before.
+
 - Held by `margin-cat-journeys.qml`: "over each end of a top, down it and up it, she's bent
   over its corner and planted"
 - Held by `margin-cat-journeys.qml`: "off a top's end and down its side, or up one and over
   its top, she keeps her pace"
 - Held by `margin-cat-journeys.qml`: "round each corner her nose leads, no drawing 60 degrees
   on, no leap past a run"
-- Owed since 2026-12-15: a floating window's sides, a corner she's set off again from
-  midway round, a corner grabbed as she falls and a top's end with less than her length of
-  side under it are still gone round in the old turned drawings.
+- Held by `margin-cat-journeys.qml`: "set off again midway round a corner she finishes it,
+  planted, then goes her way"
+- Held by `margin-cat-journeys.qml`: "but not where the window's gone from under the
+  corner: she falls as she did"
+- Owed since 2026-12-15: a corner grabbed as she falls and a top's end with less than her
+  length of side under it are still gone round in the old turned drawings, and onto a
+  floating window's side from under it she still rears in them.
 - Held by `margin-cat-journeys.qml`: "down a side to a ledge right beside her she steps onto
   it, planted, at her pace"
 - Held by `margin-cat-journeys.qml`: "off a ledge's end up onto the side over it she reaches

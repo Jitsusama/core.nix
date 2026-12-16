@@ -1,4 +1,4 @@
-"""The web-design skill's layout probe (skill/layout.js), held to its squeeze in Chromium.
+"""The web-design skill's layout probe (skill/layout.js), held to its squeeze and folds.
 
 Each case sets a small page at a desk's width and runs the probe on it as a
 live page's test does (live_page.py's PAGE_CHECKS), reading the lines it
@@ -11,7 +11,13 @@ squeezed. A cell is squeezed when what it shows sits on more than one
 line, stacked parts and a picture over its caption included, or when what
 it holds is cut or spills wider than its box; text kept for a screen
 reader alone is no part of it. That rule is pinned from both sides, and
-at its edge. The
+at its edge. The last cases hold what it says of a fold: on 15 December
+2026 it said a fold moved as it opened when the tall fold before it was
+still closing, since a fold's own growing is in no list of motion a page
+can read. So it reads a fold only once the page lies still, in a tab
+given no frames as well, and a fold that widens or moves under the same
+tall fold is still named. One still closing a second on is named for
+that, and not for what it seemed to move. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -41,6 +47,20 @@ SQUEEZED = f"squeezed under {SQUEEZE_BELOW} px"
 # Which of its rules the line says fired.
 CUT = "its words cut short"
 WRAPS = "its words on more than one line"
+# What the probe says of a fold whose opening moves or widens it.
+MOVES = "widens or moves it"
+# What it says of a fold it couldn't read, the page still moving a second on.
+UNREAD = "the page still moves a second after"
+# How tall, in px, a fold that's slow to close stands open.
+TALL = 1200
+# How far under its place the second fold stands the moment the first is
+# shut: the first's whole height where it closes over time, and nothing
+# where it shuts at once. Read with no wait, so a slow machine reads the same.
+STILL_UNDER = (
+    "(() => { const [first, second] = document.querySelectorAll('details');"
+    " const rest = second.offsetTop; first.open = true; const open = second.offsetTop;"
+    " first.open = false; return Math.min(open, second.offsetTop) - rest; })()"
+)
 
 
 def grid(columns: str, cells: str) -> str:
@@ -474,3 +494,80 @@ def test_wide_cells_whose_words_wrap_are_not_squeezed(tab: Page) -> None:
     cells = "".join(f"<p>{WORDS} {WORDS}</p>" for _ in range(3))
     row = grid("repeat(3, 300px)", cells)
     assert probed(tab, row) == []
+
+
+def slow_to_close(close: int) -> str:
+    """Give the style of folds that open at once and take `close` ms to shut.
+
+    They shut at an even pace, so the fold after one is still on its way
+    up many frames on.
+    """
+    shuts = f"block-size {close}ms linear, content-visibility {close}ms allow-discrete"
+    return (
+        "<style>details::details-content { block-size: 0; overflow: clip;"
+        f" transition: {shuts}; }}"
+        f" details[open]::details-content {{ block-size: {TALL}px; transition: none; }}</style>"
+    )
+
+
+def fold(name: str, mark: str = "") -> str:
+    """Give a closed fold called `name`, holding words, with `mark` as its attributes."""
+    return f"<details {mark}><summary>{name}</summary><p>{WORDS}</p></details>"
+
+
+def under_a_tall_fold(second: str) -> str:
+    """Give a tall fold, the fold `second` after it, and words after both."""
+    return f"{fold('A tall fold')}{second}<p>{WORDS}</p>"
+
+
+@pytest.mark.parametrize("held", ["{}", '<div style="block-size: 4000px">{}</div>'])
+def test_a_fold_after_one_still_closing_is_not_said_to_move(tab: Page, held: str) -> None:
+    """A fold under a tall fold that closes slowly answers nothing.
+
+    The probe opens and closes the first, then reads where the second
+    stands. Read before the first has shut, the second is still rising
+    and would be taken to move as it opens. Held in a box of a set
+    height, the page's own part never changes and the folds alone show
+    the first one closing.
+    """
+    folds = under_a_tall_fold(fold("The fold after it"))
+    found = probed(tab, slow_to_close(600) + held.format(folds))
+    assert found == [], found
+    # The case holds nothing unless this browser does close the fold over time.
+    under = tab.evaluate(STILL_UNDER)
+    assert under > TALL / 2, f"the tall fold shut at once, the next {under} px under its place"
+
+
+@pytest.mark.parametrize("opened", ["inline-size: 80%", "margin-block-start: -40px"])
+def test_a_fold_that_widens_or_moves_as_it_opens_is_named(tab: Page, opened: str) -> None:
+    """A fold that opens wider, or higher, than it stood closed is named after the same wait.
+
+    It stands under the tall fold of the case before, so it is read once
+    that one has shut: the wait quiets a fold that only rose, and no other.
+    """
+    odd = f"<style>.odd {{ inline-size: 40%; }} .odd[open] {{ {opened}; }}</style>"
+    folds = under_a_tall_fold(fold("The odd fold", 'class="odd"'))
+    found = probed(tab, slow_to_close(600) + odd + folds)
+    assert len(found) == 1, found
+    assert MOVES in found[0], found
+    assert "The odd fold" in found[0], found
+
+
+def test_a_fold_is_read_in_a_tab_given_no_frames(tab: Page) -> None:
+    """A tab that isn't drawn is given no frames, and the wait for the page to lie still ends."""
+    never = "<script>window.requestAnimationFrame = () => 0;</script>"
+    folds = under_a_tall_fold(fold("The fold after it"))
+    assert probed(tab, never + slow_to_close(600) + folds) == []
+
+
+def test_a_fold_still_closing_a_second_on_is_named_for_that(tab: Page) -> None:
+    """A fold that takes longer than a second to shut is said to be unread, not to move.
+
+    The wait has an end. Past it the boxes say nothing true, so the probe
+    names the fold for the wait and never for what it seemed to move.
+    """
+    folds = under_a_tall_fold(fold("The fold after it"))
+    found = probed(tab, slow_to_close(1200) + folds)
+    assert found, "nothing was said of a fold still closing a second on"
+    assert all(UNREAD in line for line in found), found
+    assert "A tall fold" in found[0], found

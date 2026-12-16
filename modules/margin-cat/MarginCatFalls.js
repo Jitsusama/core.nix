@@ -335,6 +335,31 @@ function turnsBack(way, from, at) {
     }
 }
 
+// A way begun at `from` over `at`. Set off again while she's set against a window's corner
+// (`at.rounding`, what's left of it as Posed.remains says), she finishes it first: its
+// drawings from the one she's in, planted where they were, each for as long as it had left,
+// and she sets off from where it ends, faced and turned as she'd have been there. Cut off
+// midway she was shoved out of the window as if it had grown into her, slid crouched and
+// snapped onto her way (Joel, 2026-12-15 19:39Z: "i do fine her wrapping around window
+// corners looking stupid"). Not where the window closed under her, on a floating window,
+// or where nothing of `at.cols` holds her at its end any more, by the side she'd be turned
+// to where it's a side: there she's shoved clear, grabs or falls as she did.
+function finishes(at, from) {
+    const rest = at.rounding ?? null;
+    const held = rest === null || at.closed || at.drawnAboard ? null
+        : holding(rest.to, at.cols ?? [], Object.assign({}, at, { drawnTurn: rest.turn }));
+    if (held === null || (held.kind === "side" && held.side !== rest.turn)) {
+        return Ways.begun(at, from);
+    }
+    const after = { facing: rest.facing, turn: rest.turn };
+    const way = Object.assign(Ways.begun(Object.assign({}, at, { facing: rest.facing,
+        drawnTurn: rest.turn, drawnIn: null }), rest.was), rest.was);
+    Ways.leg(way, "leaps", rest.to, { name: rest.name, pose: "leaping", stages: rest.stages,
+        begun: rest.begun, apex: Math.max(way.y, rest.to.y), clears: false, flows: rest.flows,
+        paced: true, min: rest.ms / (at.slowdown ?? 1) });
+    return Object.assign(way, after);
+}
+
 // From wherever it is on a way, onto something that holds it on
 // `cols`: fallen from a row closed under it, or shoved clear of a
 // window grown into it, then, in the air, a grab at an edge in reach or

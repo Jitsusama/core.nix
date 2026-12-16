@@ -88,7 +88,11 @@ The tests of what a machine says of itself past those in
   build says that build's. A build that writes no file is read by
   the commit it is named by, where it stands, is reached by a link
   and is named by forty of 0-9 and a-f alone, and a file that stands
-  is read before the name. A file that names no commit whole is no
+  is read before the name. The name is the link's own target's,
+  never the end of a chain, and a folder in the link's place says
+  nothing. A file is read only by a way that stays in its build: a
+  link out of it, or to nowhere, says nothing and the log is told
+  which. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured. A record keeps such a word another
   node said and reads any other as none said, through a plain read
@@ -114,8 +118,9 @@ The tests of what a machine says of itself past those in
   told once of each, heard on a thread of its own. That what is
   free leaves out what only root may write is held only where the
   disk the tests run on keeps some for root.
-  How long a measure waits for that disk is in the folder beside
-  it (`says_its_work_disk/README.md`).
+  How long a measure waits for that disk, and how often the log is
+  told that it didn't answer in time, are in the folder beside it
+  (`says_its_work_disk/README.md`).
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

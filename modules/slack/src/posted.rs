@@ -1,9 +1,11 @@
-//! Whether a notice Slack's desktop app gave from a channel Joel set to
-//! tell him every message was one of that channel's posts, so it's one of
-//! the many he'd only like to know are there, or a reply in a thread he
-//! follows, which is kept for him (Joel, 2026-11-12: "i get major FOMO
-//! if I don't know"). Both come as "[<workspace>] in <channel>", so only the
-//! channel's history tells them apart: a reply is never one of its
+//! Whether a notice Slack's desktop app gave from a channel was one of
+//! that channel's posts or a reply in a thread Joel follows, which is
+//! kept for him (Joel, 2026-11-12: "i get major FOMO if I don't know").
+//! In a channel he set to tell him every message a post is one of the
+//! many he'd only like to know are there; in any other, Slack told him
+//! of it because it names him, though its words may not show how. Both
+//! come as "[<workspace>] in <channel>", so only the channel's history
+//! tells them apart: a reply is never one of its
 //! top-level messages, and a reply also sent to the channel is said as
 //! one, a `thread_broadcast`, but is still a reply. Of the 36 such
 //! replies on 2026-11-12, none was among the channel's posts.
@@ -19,12 +21,18 @@ pub const NEAR: f64 = 120.0;
 /// notice's, as Slack's notice may cut a long one short.
 const MATCHED: usize = 40;
 
+/// How few of a notice's letters and digits must be the whole of a post
+/// to be it. So few begin many a post, as a reply "ok" begins one that
+/// opens "okay", and a notice that names no one sounds where this says
+/// it was a post.
+const FEW: usize = 20;
+
 /// Whether `history`, Slack's `conversations.history` answer for the
 /// channel, holds a top-level post near `at`, in seconds since the epoch,
 /// whose words are the notice's `words`, the text after its sender's name.
 #[must_use]
 pub fn posted(history: &Value, words: &str, at: f64) -> bool {
-    let told = letters(&unmarked_notice(words));
+    let told = letters(&unnamed(&unmarked_notice(words)));
     let Some(messages) = history
         .get("messages")
         .and_then(Value::as_array)
@@ -36,7 +44,7 @@ pub fn posted(history: &Value, words: &str, at: f64) -> bool {
         let when = field(message, "ts").parse::<f64>();
         let near = when.is_ok_and(|when| (when - at).abs() <= NEAR);
         let reply = field(message, "subtype") == "thread_broadcast";
-        let text = letters(&unmarked_post(field(message, "text")));
+        let text = letters(&unnamed(&unmarked_post(field(message, "text"))));
         near && !reply && same(&text, &told)
     })
 }
@@ -50,11 +58,15 @@ fn field<'a>(message: &'a Value, name: &str) -> &'a str {
 }
 
 /// Whether a post's letters are the notice's: all of them when there are
-/// few, else its first [`MATCHED`], as the notice may cut it short. A
-/// post with none, as a file's, matches only a notice with none.
+/// fewer than [`FEW`], else its first [`MATCHED`], as the notice may cut
+/// it short. A post with none, as a file's, matches only a notice with
+/// none.
 fn same(post: &str, told: &str) -> bool {
     if told.is_empty() || post.is_empty() {
         return told.is_empty() && post.is_empty();
+    }
+    if told.chars().count() < FEW {
+        return post == told;
     }
     let first: String = told.chars().take(MATCHED).collect();
     post.starts_with(&first)
@@ -62,7 +74,9 @@ fn same(post: &str, told: &str) -> bool {
 
 /// A post's text without Slack's markup: a mention, `<@U123>`, or one of
 /// everyone, `<!here>`, goes, as the notice names them otherwise, and a
-/// link, `<url|label>`, is its label, or its address with none.
+/// link, `<url|label>`, is its label, or its address with none. What
+/// Slack escapes in a post's text, `&amp;`, `&lt;` and `&gt;`, is read
+/// back, as the notices daemon asks with the signs themselves.
 fn unmarked_post(text: &str) -> String {
     let mut plain = String::new();
     let mut rest = text;
@@ -80,6 +94,9 @@ fn unmarked_post(text: &str) -> String {
     }
     plain.push_str(rest);
     plain
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 /// A notice's words without those it names, `@ada`, as the post holds
@@ -90,6 +107,35 @@ fn unmarked_notice(words: &str) -> String {
         .filter(|word| !word.starts_with('@'))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Words without the emoji held by name, `:tada:`: a post holds each
+/// so, and its notice shows one of Slack's own as a picture, which has
+/// no letters, and one a workspace made by its name. Taken from both,
+/// the two agree whichever it was.
+fn unnamed(text: &str) -> String {
+    let named = |name: &str| {
+        let part = |one: char| one.is_ascii_lowercase() || one.is_ascii_digit();
+        name.chars().any(|one| one.is_ascii_lowercase())
+            && name.chars().all(|one| part(one) || "_+-'".contains(one))
+    };
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find(':') {
+        let after = &rest[open + 1..];
+        match after.split_once(':') {
+            Some((name, beyond)) if named(name) => {
+                plain.push_str(&rest[..open]);
+                rest = beyond;
+            }
+            _ => {
+                plain.push_str(&rest[..=open]);
+                rest = after;
+            }
+        }
+    }
+    plain.push_str(rest);
+    plain
 }
 
 /// Only the letters and digits, lowered, so spacing, punctuation and an
@@ -127,6 +173,36 @@ mod tests {
     }
 
     #[test]
+    fn a_short_reply_is_no_post_that_only_begins_with_its_words() {
+        let said = history(&json!([
+            {"ts": "1794149998.000100", "text": "okay, the deploy is starting"},
+            {"ts": "1794149997.000100", "text": "thanks all, closing this out"},
+            {"ts": "1794149996.000100", "text": "10 minutes to the freeze"},
+        ]));
+        for reply in ["ok", "thanks", "+1"] {
+            assert!(!posted(&said, reply, AT), "{reply:?} read as a post");
+        }
+        // The whole of a short post is still that post.
+        assert!(posted(&said, "Thanks all, closing this out!", AT), "missed");
+    }
+
+    #[test]
+    fn an_emoji_the_post_holds_by_name_keeps_no_short_post_from_matching() {
+        let said = history(&json!([
+            {"ts": "1794149998.000100", "text": "ok :thumbsup:"},
+            {"ts": "1794149997.000100", "text": "shipped :ship-it: at 10:30"},
+        ]));
+        // One of Slack's own comes as a picture, a workspace's by name.
+        for notice in ["ok 👍", "shipped :ship-it: at 10:30"] {
+            assert!(posted(&said, notice, AT), "{notice:?} missed its post");
+        }
+        assert!(
+            !posted(&said, "shipped at 11:30", AT),
+            "a time read as an emoji"
+        );
+    }
+
+    #[test]
     fn a_reply_also_sent_to_the_channel_is_still_a_reply() {
         let said = history(&json!([{"ts": "1794149998.000100", "text": "on it",
             "subtype": "thread_broadcast", "thread_ts": "1794140000.000100"}]));
@@ -154,6 +230,12 @@ mod tests {
         let said = history(&json!([{"ts": "1794149999.000100", "text": text}]));
         let post = posted(&said, "@ada see the doc now", AT);
         assert!(post, "markup kept it from matching");
+        // A group's handle, which the notice's words name him by no more
+        // than the post's do, and what Slack escapes in a post's text.
+        let text = "<!subteam^S1|@devs> ci &amp; deploy are &lt;green&gt;";
+        let said = history(&json!([{"ts": "1794149999.000100", "text": text}]));
+        let post = posted(&said, "@devs ci & deploy are <green>", AT);
+        assert!(post, "a group's handle or an escape kept it from matching");
     }
 
     #[test]

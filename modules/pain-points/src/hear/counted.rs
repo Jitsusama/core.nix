@@ -45,8 +45,13 @@ pub(super) fn at_addresses_now(mut hour: Hour, renamed: &BTreeMap<String, String
 /// seen nowhere else once sent, and such a one stays unanswered however
 /// old, where another's past a day counts as lost. Neither counts a pain
 /// marked as said in a cell kept apart, since the card goes to the keeper
-/// and the keeper never hears of one, its cell's address included.
-pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
+/// and the keeper never hears of one, its cell's address included. His
+/// words go on the card twice, as the worst open and as the latest said
+/// again, and neither is taken from a pain so marked or from one the
+/// run's `tellable` keeps from the keeper: the mark lags a pain said
+/// while the node didn't name its session, which the run withholds from
+/// the ledger for the same reason (round 000574).
+pub(super) fn hour_of(kept: &[Heard], at: i64, tellable: again::Told<'_>) -> Hour {
     let in_hour = |t: i64| t >= at - HOUR_MS;
     let said: Vec<&Heard> = kept.iter().filter(|h| !stalled::is(h)).collect();
     let standing: Vec<&Heard> = said
@@ -75,8 +80,13 @@ pub(super) fn hour_of(kept: &[Heard], at: i64) -> Hour {
             && (h.void || !lost(h))
             && h.routed_at.is_some_and(|sent| sent < at - HOUR_MS)
     };
-    let worst = standing.iter().filter(open).max_by_key(|h| (h.hits, h.at));
-    let again = again::again(kept, at);
+    let quotable = |h: &&&Heard| told(h) && tellable(h);
+    let worst = standing
+        .iter()
+        .filter(open)
+        .filter(quotable)
+        .max_by_key(|h| (h.hits, h.at));
+    let again = again::again(kept, at, tellable);
     Hour {
         at,
         heard: said.iter().filter(|h| in_hour(h.at)).count(),

@@ -307,14 +307,15 @@ function comesUp(way, first) {
 // walk says, leaping each gap on the way. `hurried`, its seat moved under it, it neither thinks
 // nor crouches, and turns only to go back the way it came from `facing`.
 // Where the windows changed under it, it's first shoved clear, or grabs
-// an edge or falls (MarginCatFalls.js), and sets off from there. Null
-// where it's already there, to the screen's pixel.
+// an edge or falls (MarginCatFalls.js), and sets off from there; set against a corner,
+// from where it ends, once she's finished it (Falls.finishes). Null where it's already
+// there, to the screen's pixel.
 function walk(from, to, at) {
     if (there(from, to, at)) {
         return null;
     }
-    const now = closing(at);
-    return Ways.timed(onward(Ways.begun(now, from), to, now));
+    const way = Falls.finishes(closing(at), from);
+    return Ways.timed(onward(way, to, way.at));
 }
 
 // `at` with the row it stands on (`at.on`) taken out of its `cols` and
@@ -474,13 +475,13 @@ function frame(route, t) {
 // What a walk set off from `drawn`, a frame as frame() gives it, takes
 // from it: the way it faces, the stride it's drawn in, how far into it,
 // whether at its pace and how far past where it's drawn it had gone, so
-// a way found again strides on (Ways.timed); and the side she's turned to (Falls.holding).
+// a way found again strides on (Ways.timed); the side she's turned to (Falls.holding); and,
+// set against a corner, what's left of it (`rounding`, as Posed.remains says it).
 function setOffFrom(drawn) {
     return {
-        facing: drawn?.facing ?? 0, drawnTurn: drawn?.turn ?? 0,
+        facing: drawn?.facing ?? 0, drawnTurn: drawn?.turn ?? 0, rounding: drawn?.rest ?? null,
         drawnIn: drawn?.pose ?? null, drawnInto: drawn?.into ?? null,
-        drawnAtPace: drawn?.atPace ?? false,
-        drawnPast: drawn?.past ?? 0,
+        drawnAtPace: drawn?.atPace ?? false, drawnPast: drawn?.past ?? 0,
         drawnAboard: drawn?.aboard === true
     };
 }

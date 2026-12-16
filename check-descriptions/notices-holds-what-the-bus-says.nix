@@ -9,6 +9,11 @@
   program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
   known, a reply in a thread he follows being kept and counted the same with no sound; and one
   from a channel he hears every message of is asked of its daemon, a reply, an error, silence
-  or no daemon judging it such a reply and raising it, unless read, and the channel's next post
-  standing for that reply while it's unread
+  or no daemon judging it such a reply and raising it, unless read; and one read as such a reply
+  from any other channel is asked of too, unless it holds no word to tell it by, a post there
+  being to him and chiming, though not once notices are held; and a
+  conversation's next notice stands for one for him it took the place of unread, from when that
+  one came, as it does for one whose answer came after; and each says which of Joel's four kinds
+  it is, by how it stands to him or by what its sender says of the machine, held or not, the
+  heaviest of those a conversation's notice took the place of unread
 ''

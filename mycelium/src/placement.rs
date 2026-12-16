@@ -63,7 +63,7 @@ mod lends;
 mod newest;
 mod said;
 mod saturation;
-pub use asked::asked_on;
+pub use asked::{asked_on, emptied_for};
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
