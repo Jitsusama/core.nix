@@ -349,7 +349,7 @@ describe("mesh_sprout", () => {
 			"build the reef",
 		]);
 		expect(said(answer)).toBe(
-			"Sprouted on skiff, held there as 221afaaf: a lane of its own starts on the work, begun from this session's cell as its node has it. It runs in no window, and nothing here opens it: it is reached over the mesh once it joins, like any peer.",
+			"Sprouted on skiff, held there as 221afaaf: a lane of its own starts on the work, begun from this session's cell as its node has it. It runs in no window, and nothing here opens it: it is reached over the mesh once it joins, like any peer. Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.",
 		);
 		expect(answer.details).toEqual({
 			sprouted: { machine: "skiff", held: "221afaaf" },
@@ -510,7 +510,7 @@ describe("mesh_sprout", () => {
 			seat(),
 		);
 		expect(said(answer)).toBe(
-			"Sprouted on skiff in /home/joel/src/core.nix: a session of its own makes its quest, or joins a live one already holding the work, and starts on it. It runs in no window; join it from a terminal with: mycelium attach 01JHELD",
+			"Sprouted on skiff in /home/joel/src/core.nix: a session of its own makes its quest, or joins a live one already holding the work, and starts on it. Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding. It runs in no window; join it from a terminal with: mycelium attach 01JHELD",
 		);
 	});
 
@@ -567,7 +567,7 @@ describe("mesh_sprout", () => {
 			seat(),
 		);
 		expect(said(answer)).toBe(
-			"Asked on skiff, held there as 221afaaf: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. It runs in no window, and nothing here opens it: it is reached over the mesh once it joins, like any peer.",
+			"Asked on skiff, held there as 221afaaf: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. It runs in no window, and nothing here opens it: it is reached over the mesh once it joins, like any peer. Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.",
 		);
 	});
 

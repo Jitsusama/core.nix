@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import {
-	FIND_WHILE_QUIET,
 	FIND_WHO_OWNS_IT,
 	NEED_GRANTS_NOTHING,
 	needRead,
@@ -566,9 +565,8 @@ describe("sending to a need", () => {
 		});
 
 		expect(said).toContain("Not sent: no node answered");
-		// A quiet node says nothing of what is above, and none is kept.
-		expect(said, "none found while quiet").toContain(FIND_WHILE_QUIET);
-		expect(said).not.toContain(FIND_WHO_OWNS_IT);
+		// A quiet node changes nothing of whom to ask: the owner, by the census.
+		expect(said, "the owner, found in the census").toContain(FIND_WHO_OWNS_IT);
 		expect(said).toContain("passed to nobody in its place");
 		expectNoBarAbove(said);
 		expectSentToNobody();
