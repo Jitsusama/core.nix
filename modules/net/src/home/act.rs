@@ -212,7 +212,12 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             let heard = powered(to, || (acting.power)(&network, television, to))?;
-            mended(served, &television.id, |said| set_to(said, to, heard));
+            // A wake nobody heard leaves the TV as the round read it, so
+            // it mends nothing and serves nothing afresh, decided here
+            // where the write is rather than inside it.
+            if let Some(answered) = heard.answered() {
+                mended(served, &television.id, |said| set_to(said, to, answered));
+            }
             Ok(())
         }
         Asked::Set {
@@ -276,28 +281,33 @@ impl Heard {
             (false, false) => Self::Silent,
         }
     }
+
+    /// Whether the TV answered as asked, or none where it was sent
+    /// something nothing could hear, which says nothing of it.
+    fn answered(self) -> Option<bool> {
+        match self {
+            Self::As => Some(true),
+            Self::Silent => Some(false),
+            Self::Unheard => None,
+        }
+    }
 }
 
-/// A TV's figures once its power was set to `to`. One heard as asked is
+/// A TV's figures once its power was set to `to`, where it `answered` as
+/// asked or answered nothing (`Heard::answered`). One heard as asked is
 /// said to answer, as the launcher drew its row: one woken from a standby
 /// it doesn't answer in, left not answering, would serve no power. One
-/// unheard keeps all the round said, its power too, which its own row
-/// would draw beside its silent mark as a claim nobody heard. One silent
-/// when asked is said not to answer, its power and app unknown, so its row
-/// doesn't go back to the on the round read once the launcher stops
-/// holding what it drew. One put in standby shows no app and owns to
-/// none, as no round of a TV in standby says either, so it offers no app
-/// to open that the command would refuse as in standby.
-fn set_to(said: &mut Television, to: &str, heard: Heard) {
-    match heard {
-        Heard::As => {}
-        Heard::Unheard => return,
-        Heard::Silent => {
-            said.power = None;
-            said.answering = false;
-            said.app = None;
-            return;
-        }
+/// silent when asked is said not to answer, its power and app unknown, so
+/// its row doesn't go back to the on the round read once the launcher
+/// stops holding what it drew. One put in standby shows no app and owns
+/// to none, as no round of a TV in standby says either, so it offers no
+/// app to open that the command would refuse as in standby.
+fn set_to(said: &mut Television, to: &str, answered: bool) {
+    if !answered {
+        said.power = None;
+        said.answering = false;
+        said.app = None;
+        return;
     }
     let on = to == "on";
     said.power = Some(if on { "on" } else { "standby" }.to_owned());
