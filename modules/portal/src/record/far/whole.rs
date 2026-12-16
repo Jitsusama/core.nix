@@ -94,7 +94,8 @@ impl Whole {
     /// The lines the log `wire` reads holds before its entry
     /// `first`, the last of them within `room` bytes, and whether
     /// any was let go: the log is asked for from its first entry,
-    /// and on after each cut for as long as an answer brings any.
+    /// and on after each cut for as long as an answer brings any
+    /// and ends on a later entry than it was asked on after.
     ///
     /// # Errors
     ///
@@ -106,15 +107,18 @@ impl Whole {
         first: &str,
     ) -> io::Result<(Vec<String>, bool)> {
         let mut lines = Self::within(room);
-        let mut after = None;
+        let mut after: Option<String> = None;
         loop {
             let had = lines.came;
-            let answer = wire.asks(Wants::Rest(after))?;
+            let answer = wire.asks(Wants::Rest(after.clone()))?;
             let asked = lines.hears(wire, answer)?;
             if asked.whole {
                 break;
             }
-            if lines.came == had {
+            // A node that says again the entry it was asked on
+            // after would be asked for ever: the room bounds what
+            // is kept, and nothing else the asks.
+            if lines.came == had || asked.last == after {
                 let cut = "the node stopped before the end of the talk before";
                 return Err(io::Error::other(cut));
             }
@@ -198,6 +202,25 @@ mod tests {
         let why = "the node stopped before the end of the talk before";
         assert_eq!(stopped.as_deref(), Some(why), "a cut that brings none");
         assert_eq!(node.asked().len(), 3, "asked on the once");
+    }
+
+    #[test]
+    fn a_node_that_says_the_talk_before_again_where_asked_on_is_asked_no_further() {
+        let cut = json!({"Cut": {"after": "e2", "why": "32 MiB an answer"}}).to_string();
+        let again = vec![entering(), out(&[line(0), line(1), line(2)].concat()), cut];
+        let answers = vec![
+            answer(&[line(4), caught("e4", true)]),
+            again.clone(),
+            again,
+            // What a third ask would be answered, were one made.
+            answer(&[line(3), line(4)]),
+        ];
+        let node = Node::of("talk-afar-before-again", answers);
+        let (mut afar, _) = read(&node).expect("the node says the talk");
+        let stopped = afar.earlier().err().map(|why| why.to_string());
+        let why = "the node stopped before the end of the talk before";
+        assert_eq!(stopped.as_deref(), Some(why), "the same entries again");
+        assert_eq!(node.asked().len(), 3, "asked on the once and no further");
     }
 
     #[test]

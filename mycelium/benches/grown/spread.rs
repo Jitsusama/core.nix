@@ -98,6 +98,7 @@ impl Spread {
         let started = begun.elapsed();
         let vias: Vec<String> = (vias.into_iter())
             .flat_map(|via| ["--via".to_owned(), via])
+            .chain(home.serves()?)
             .collect();
         let person = Node::started(&home, mycelium, MACHINE, &vias, 0)?;
         let measures = vec![
