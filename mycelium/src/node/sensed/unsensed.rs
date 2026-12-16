@@ -32,11 +32,15 @@
 //!
 //! A unit something else senses as the new sense comes is not
 //! marked: its receptor reads it each round, so it is as that round
-//! read it, which is all any cell that senses it is told.
+//! read it, which is all any cell that senses it is told. A unit
+//! that holds a name is read only for a sense or an ask of that very
+//! unit ([`wanted`]), so one a sense above it alone is of is marked,
+//! and what is told as its mark goes is told only to a sense of that
+//! very unit.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::found::sensed;
+use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
 use super::{Held, Kept, asked::Asking};
@@ -57,17 +61,20 @@ impl Kept {
 /// Marks each of `units` at or beneath `above` that no sense of
 /// `records` and no ask of `others` is of as lying unsensed, as
 /// something comes to sense `above`: asked before that is held, so
-/// what is found sensing a unit is what kept it read until now.
+/// what is found sensing a unit is what kept it read until now. One
+/// that holds a name, as `named` says, is read only for a sense or
+/// an ask of that very unit.
 pub(super) fn lay(
     units: &mut BTreeMap<Unit, Kept>,
     records: &BTreeMap<(String, String), Record>,
     others: (&Machines, &Asking),
     above: &Unit,
+    named: &dyn Fn(&Unit) -> bool,
 ) {
     let beneath = units.range_mut(above..);
     for (unit, kept) in beneath.take_while(|(unit, _)| above.holds(unit)) {
         // One marked already stays so, and costs no look.
-        kept.unsensed = kept.unsensed || !sensed(records, others, unit);
+        kept.unsensed = kept.unsensed || !wanted(records, others, unit, named(unit));
     }
 }
 
@@ -79,18 +86,22 @@ pub(super) fn lay(
 /// saying that may wake its cell where it `rouses`. The unit is said
 /// anew at the count the last of them took, or the next where none
 /// did, so a worker machine that asks after an earlier one is told
-/// it. The address of each cell so told.
+/// it. Of a unit that holds a name, `whole`, only a record of that
+/// very unit is told. The address of each cell so told.
 pub(super) fn said_anew(
     records: &mut BTreeMap<(String, String), Record>,
     (unit, kept): (&Unit, &mut Kept),
     (at, seq): (&str, &mut u64),
-    rouses: bool,
+    (rouses, whole): (bool, bool),
 ) -> BTreeSet<String> {
     let (untold, mut fed) = (*seq, BTreeSet::new());
     if !kept.unsensed {
         return fed;
     }
     for record in records.values_mut() {
+        if whole && !record.names(unit) {
+            continue;
+        }
         if record.stood(unit, (&kept.fields, kept.ended), at, *seq + 1, rouses) {
             *seq += 1;
             fed.insert(record.cell.clone());
@@ -107,12 +118,13 @@ impl Held {
     /// of them and before its ask is kept, once what lapsed of the
     /// worker machines' asks is let go: an ask that lapsed keeps
     /// nothing read. The marks stand though the ask is then refused,
-    /// since each says what was so before it.
-    pub(super) fn lay_asked(&mut self, units: &[Unit]) {
+    /// since each says what was so before it. Which holds a name is
+    /// as `named` says.
+    pub(super) fn lay_asked(&mut self, units: &[Unit], named: &dyn Fn(&Unit) -> bool) {
         self.machines.let_go();
         let others = (&self.machines, &self.asking);
         for above in units {
-            lay(&mut self.units, &self.records, others, above);
+            lay(&mut self.units, &self.records, others, above, named);
         }
     }
 

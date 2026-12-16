@@ -141,6 +141,14 @@ impl<'a> Reads<'a> {
         }
     }
 
+    /// Whether `unit`, one of this source, holds a name, as the table
+    /// says its shapes ([`Sources::named`]): one kept only where a
+    /// sense or a worker machine's ask is of that very unit, and told
+    /// only to such a sense. No unit of the node's own sources does.
+    pub(super) fn named(&self, unit: &Unit) -> bool {
+        matches!(self, Self::Said(table, _) if table.named(unit))
+    }
+
     /// What `line` holds, read as one of this source.
     ///
     /// # Errors

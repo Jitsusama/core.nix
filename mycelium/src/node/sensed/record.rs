@@ -119,13 +119,15 @@ impl Record {
     /// it stands `at` that time; but nothing of one that lay unsensed
     /// ([`super::unsensed`]), whose source may have moved since it
     /// was read: of that it is told once a receptor says it again
-    /// ([`Self::stood`]).
+    /// ([`Self::stood`]). Of one that holds a name, as `named` says,
+    /// it is told only where it is the sense's very unit.
     pub(super) fn taken(
         cell: &str,
         sense: &Sense,
         units: &BTreeMap<Unit, Kept>,
         seq: u64,
         at: &str,
+        named: &dyn Fn(&Unit) -> bool,
     ) -> Self {
         let mut record = Self {
             cell: cell.to_owned(),
@@ -140,6 +142,9 @@ impl Record {
         for (unit, kept) in units {
             let held = !kept.unsensed && sense.unit().holds(unit);
             if !held || record.told.len() >= MOST_TOLD {
+                continue;
+            }
+            if unit != sense.unit() && named(unit) {
                 continue;
             }
             if let Some(fields) = standing(sense, unit, &kept.fields) {
@@ -339,6 +344,12 @@ impl Record {
     /// Whether this is a sense taken of `unit`, or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))
+    }
+
+    /// Whether this is a sense taken of `unit` itself, which alone is
+    /// told a unit that holds a name.
+    pub(super) fn names(&self, unit: &Unit) -> bool {
+        matches!(&self.stands, Stands::Taken(sense) if sense.unit() == unit)
     }
 
     /// Tells this record of `event`, a change that moved, and whether

@@ -320,7 +320,7 @@ impl Machines {
 
     /// Each unit some worker machine asks of, of every source, once a
     /// worker.
-    fn units(&self) -> impl Iterator<Item = &Unit> + '_ {
+    pub(super) fn units(&self) -> impl Iterator<Item = &Unit> + '_ {
         self.asked.values().flat_map(|asked| &asked.units)
     }
 
@@ -563,24 +563,24 @@ impl Tray {
         after: u64,
         fences: &BTreeMap<String, Kind>,
     ) -> Reply {
-        let Some(open) = self.open() else {
+        let Some(table) = self.open() else {
             return Err(
                 "this node has yet to read its table of senses, so it can't say what it \
                  opens to a room"
                     .to_owned(),
             );
         };
-        let ends = matches!(Reads::of(source, Some(&open))?, Reads::Changes);
+        let ends = matches!(Reads::of(source, Some(&table))?, Reads::Changes);
         let (open, shut): (Vec<Unit>, Vec<Unit>) = asked(source, units)?
             .into_iter()
-            .partition(|unit| opens_to_machine(&open, fences, unit));
+            .partition(|unit| opens_to_machine(&table, fences, unit));
         let shut: Vec<String> = shut.iter().map(Unit::to_string).collect();
         let mut held = self.lock();
         if held.lanes {
             drop(held);
             return Err(self.lanes_tell_no_machine(machine));
         }
-        held.lay_asked(&open);
+        held.lay_asked(&open, &|unit| table.sources().named(unit));
         if let Err(past) = held.machines.keep((machine, source), &open) {
             let line = self.past_a_bound(machine, &past, &held.machines);
             drop(held);
