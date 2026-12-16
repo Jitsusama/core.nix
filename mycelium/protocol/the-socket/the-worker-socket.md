@@ -2032,7 +2032,14 @@ A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
-whichever socket it asks. It may say `"unattended": true`, that
+whichever socket it asks. It names no `asker`, as a sprout at the
+node's own socket may: the node here proves who asks by its hold,
+so one that says the key, in any shape, is refused before its
+asker's hold is read, `a sprout at a worker socket names no asker,
+since the node here knows who asks by its hold, so nothing was
+started: ask again without it, as` and the call that sprouts in its
+realm, and `mycelium sprout --asker` from a worker's session is
+refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and

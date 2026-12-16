@@ -92,7 +92,7 @@ function timesOf(thing) {
 }
 
 // What a thing weighs: { weight, parts }, its parts always in the same
-// order. A thing is { kind: "todo" | "look", blocks, due, ready, since },
+// order. A thing is { kind: "todo" | "look", blocks, asks, due, ready, since },
 // each time a number or an ISO time.
 function weigh(thing, now) {
     return weighBy(thing, now, timesOf(thing));
@@ -133,17 +133,17 @@ const GATHERED = ["agent"];
 const GATHERED_FROM = 2;
 
 // The band a thing of a kind stands in: a to-do among what needs Joel now,
-// `now`, and with it a look or a thing to try that blocks a session, since
-// somebody is stuck until he acts; one of those that only has a deadline
-// (`due`, read already) passed or within the day in `due`, his to read
-// today with nobody stuck, so the count of what needs him means one thing
-// (VV0WMB, 2026-12-15); either otherwise in its kind's own row, `look` or
-// `try`; what an agent asks in `agent`.
+// `now`, and with it a look or a thing to try that blocks a session or
+// takes an answer of his (`asks`), since somebody waits until he acts; one
+// of those that only has a deadline (`due`, read already) passed or within
+// the day in `due`, his to read today with nobody waiting, so the count of
+// what needs him means one thing (VV0WMB, 2026-12-15); either otherwise in
+// its kind's own row, `look` or `try`; what an agent asks in `agent`.
 function bandBy(kind, thing, now, due) {
     if (NEVER_LIFTED.includes(kind) || GATHERED.includes(kind) || !OWN_ROWS.includes(kind)) {
         return OWN_ROWS.includes(kind) || GATHERED.includes(kind) ? kind : "now";
     }
-    return Number(thing.blocks ?? 0) > 0 ? "now" : dueing(due, now) > 0 ? "due" : kind;
+    return thing.asks === true || thing.blocks > 0 ? "now" : dueing(due, now) > 0 ? "due" : kind;
 }
 
 // For You's items, { kind, thing } with what else its caller keeps, given a

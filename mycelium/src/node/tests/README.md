@@ -669,6 +669,9 @@ areas sharing one would hide one from a reader:
   the count. An agent's run from any other machine that names no
   folder and no quest that counts here begins in a scratch kept for
   the machine that asked, and one naming a folder begins in it.
+- `runs_dialled/`: what else a worker asks of the machine that
+  dialled it, each a module of that file: the lanes it sprouts
+  there, held to four at once for each worker.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
