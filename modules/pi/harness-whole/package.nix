@@ -23,6 +23,11 @@
   # or null, and the build says none.
   committed,
 }:
+# Both become words of the build's script and of the path's name, and a
+# machine's node reads both from the build, so they are held to what
+# they are said to be before anything is made of them.
+assert commit == null || builtins.isString commit && builtins.match "[0-9a-f]{40}" commit != null;
+assert committed == null || builtins.isInt committed && committed >= 0;
 let
   inherit (pkgs) lib;
   harness = ../../../harness;
@@ -56,9 +61,11 @@ let
   # fetch whose hash must match. The whole of package.json is among
   # them, though most of its lines choose no package: a fetch too many
   # costs a minute, and a line left out would be the stale path again.
-  chosen = builtins.substring 0 8 (
+  # Each file goes in under its name, so no bytes moved from the end of
+  # one to the start of the next leave the name as it was.
+  chosen = builtins.substring 0 16 (
     builtins.hashString "sha256" (
-      lib.concatMapStrings builtins.readFile chosenBy
+      lib.concatMapStrings (file: "${baseNameOf file}\n${builtins.readFile file}\n") chosenBy
       + pnpm.version
       + toString installFlags
       + toString fetcherVersion
@@ -87,11 +94,16 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
 
   # The harness's folder alone, less what is left out, by its content,
   # so the build moves with the harness, the commit and its time and
-  # with nothing else of the repository.
+  # with nothing else of the repository. A `.jiti` folder is left out
+  # too, should one ever be committed: the build makes its own from the
+  # source, and would take one found there for files already made, so
+  # code nobody read as source would run in its place.
   src = lib.fileset.toSource {
     root = harness;
     fileset = lib.fileset.difference harness (
-      lib.fileset.unions (map (name: harness + "/${name}") leftOut)
+      lib.fileset.unions (
+        [ (lib.fileset.maybeMissing (harness + "/.jiti")) ] ++ map (name: harness + "/${name}") leftOut
+      )
     );
   };
 
@@ -158,7 +170,7 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     runHook postInstall
   '';
 
-  passthru = { inherit nodejs pi; };
+  passthru = { inherit nodejs pi pnpm; };
 
   # Proves, before any machine takes the path, what a session there would
   # otherwise find out: that the build names a whole commit and a time
@@ -230,6 +242,20 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
         exit 1
       fi
     }
+    # The control: this pi, given an extension that can't load, still
+    # ends 0 and still says so in these words on this stream. Without
+    # it a pi that came to say it another way would pass every start
+    # below whatever it loaded.
+    mkdir -p control/home control/tmp
+    printf 'export default function () {\n  throw new Error("the control");\n}\n' >control/broken.ts
+    HOME=$PWD/control/home TMPDIR=$PWD/control/tmp PI_SKIP_VERSION_CHECK=1 \
+      timeout -k 10 300 ${pi}/bin/pi --offline -e "$PWD/control/broken.ts" --help \
+      >control/said 2>control/errors || true
+    if ! grep -q -F 'Failed to load extension' control/errors; then
+      echo "pi, given an extension that can't load, no longer says «Failed to load extension» on its errors, so nothing here can tell whether it loaded the harness; it said:" >&2
+      tail -n 20 control/errors >&2
+      exit 1
+    fi
     mkdir -p cold/home cold/tmp warm/home warm/tmp
     starts cold
     if [ -z "$(ls -A cold/tmp/jiti 2>/dev/null)" ]; then

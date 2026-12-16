@@ -182,7 +182,7 @@ export async function shareWhereMade(
 		if (asked.how === "above") {
 			return ended(
 				"above",
-				`Shared from this machine only as a quest above another, its README alone, so its other files open only here, and asking again changes nothing: say to your orchestrator, as a finding, that ${each} is shared on this machine only as a quest above another. Its node says: ${quotedShare(asked.said)}`,
+				`Shared from this machine only as a quest above another, its README alone, so its other files open only here, and asking again changes nothing: send as a finding to need (mesh_send to: need, about: quest share) that ${each} is shared on this machine only as a quest above another. Its node says: ${quotedShare(asked.said)}`,
 			);
 		}
 		return ended(

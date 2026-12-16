@@ -66,6 +66,16 @@ export async function sessionsNobodyClosed(
 	);
 }
 
+/** What bounds how long a parked session's folder keeps what it lies in. */
+export interface ParkedFolders {
+	/** A session parked before this, in milliseconds, keeps its folder no more. */
+	since: number;
+	/** Whether a quest, by its id, is concluded or retired. */
+	sealed(quest: string): boolean;
+	/** Told of each parked session whose folder is left out, and by which rule. */
+	passed?(sessionId: string, why: "aged" | "sealed"): void;
+}
+
 /**
  * The working folders of every session that may work in one again:
  * those {@link sessionsNobodyClosed} names, and those parked, which a
@@ -73,22 +83,53 @@ export async function sessionsNobodyClosed(
  * is no process's working folder, so this is the only sign of it. One
  * resumed by its log's file and gone on with in another folder is
  * recorded in its log's, so the folder its pi runs in is named too.
+ *
+ * Given `parks`, a parked session's folder counts only while its park
+ * is no older than `parks.since` and its quest isn't sealed. With no
+ * clock its record counted it for ever: on 16 December a Mac's
+ * records still named three sessions parked 17, 21 and 28 November. No boot starts this clock again, as
+ * one does a parked session's hold on the trees its record names: a
+ * machine booted each week would otherwise free nothing.
  */
 export async function foldersOfSessionsNobodyClosed(
 	dir: string = sessionRegistryDir(),
 	lostSince?: number,
+	parks?: ParkedFolders,
 ): Promise<string[]> {
 	const records = await everyRecord(dir);
 	return records
-		.filter(
-			(record) =>
-				nobodyClosed(record, lostSince) || record.endReason === "parked",
+		.filter((record) =>
+			record.closedAt && record.endReason === "parked"
+				? parkKeepsFolder(record, record.closedAt, parks)
+				: nobodyClosed(record, lostSince),
 		)
 		.flatMap((record) =>
 			typeof record.ranIn === "string"
 				? [record.cwd, record.ranIn]
 				: [record.cwd],
 		);
+}
+
+/** Whether a session parked at `closedAt` still keeps its folder. */
+function parkKeepsFolder(
+	record: SessionRecord,
+	closedAt: string,
+	parks: ParkedFolders | undefined,
+): boolean {
+	if (parks === undefined) return true;
+	// A date that won't parse is not aged, as nothing can count from
+	// it, and its quest still decides. The age is read first, as the
+	// cheaper: a quest's status is a walk.
+	const parked = Date.parse(closedAt);
+	if (Number.isFinite(parked) && parked < parks.since) {
+		parks.passed?.(record.sessionId, "aged");
+		return false;
+	}
+	if (record.quest !== undefined && parks.sealed(record.quest)) {
+		parks.passed?.(record.sessionId, "sealed");
+		return false;
+	}
+	return true;
 }
 
 function nobodyClosed(

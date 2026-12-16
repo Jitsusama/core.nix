@@ -182,6 +182,10 @@ describe("an ended tree another provider cut", () => {
 				betweenIdleTakes: undefined,
 			}),
 		],
+		[
+			"the run paces under a bound, as a host's own does",
+			(tree: string) => ({ ...node([line(tree)]), pacedTakes: 5 }),
+		],
 	] satisfies [string, (tree: string) => Partial<SweepDeps>][])(
 		"is told nothing of it where %s",
 		async (_, deps) => {

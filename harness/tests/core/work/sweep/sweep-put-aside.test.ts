@@ -28,6 +28,7 @@ import {
 	disposeAll,
 	exec,
 	landed,
+	leftWithWork,
 	settleWork,
 	setUp,
 } from "../support/sweep-live.ts";
@@ -55,18 +56,6 @@ const CLAIMED =
 /** What it says where the tree's HEAD has not stood still a day. */
 const UNSETTLED =
 	"; not put aside: its HEAD is not known to have stood still a day";
-
-/** A pushed, settled ended tree with a change and a file git doesn't know. */
-async function leftWithWork(
-	cut: Parameters<typeof landed>[0],
-	branch: string,
-): Promise<string> {
-	const tree = await landed(cut, branch);
-	writeFileSync(join(tree, "README.md"), "changed and never committed\n");
-	writeFileSync(join(tree, "notes.txt"), "only here\n");
-	await settleWork(tree, "README.md", "notes.txt");
-	return tree;
-}
 
 /** What a run remembers of the ended trees it kept, by path. */
 const remembered = (state: string): Record<string, unknown> =>
