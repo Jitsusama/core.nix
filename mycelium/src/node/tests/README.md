@@ -1724,11 +1724,14 @@ areas sharing one would hide one from a reader:
   home goes as it did. `weighed/named.rs` asks a node that answers
   as osprey for the six refusals that name the machine a session
   still runs on, so each is held to that node's own name.
+  `weighed/on_its_word.rs` holds a session's own carry to a worker
+  machine its maker gave nothing of its quest, made on its own
+  machine's word with that maker silent.
 - `given_unread.rs`: what a room's maker gave the room beside,
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
-  however often either asks. A seat's carry to a room given nothing
-  says what it can ask and who to tell, its word said back with no
+  however often either asks. A session's carry to no worker machine
+  beside it ends on what it can ask, its word said back with no
   backtick.
 - `told_once.rs`: a seat told one carry at a time, whoever asked
   it. A seat's own asking is refused while a program's carry of it
