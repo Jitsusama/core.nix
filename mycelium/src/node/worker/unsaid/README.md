@@ -6,3 +6,10 @@ What `../unsaid.rs` keeps apart from itself:
   Who the cells told are and why, what became of the seat, and what
   is said of a cell the seat's own connection answered to. Whom a
   notice is told and when stay in `../unsaid.rs`.
+- `judge.rs`: the one judge of a hold's program in which nothing
+  presents. Its bound, what it counts from, the look it times for
+  the judgement, and the holds nothing ever presented in.
+- `web.rs`: a session's own web, read as it is judged not
+  presenting. The living sessions it started, those that name it as
+  orchestrator and those of its quest: who hears of it, and what
+  its record says hangs on it.

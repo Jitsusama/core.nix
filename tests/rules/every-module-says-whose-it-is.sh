@@ -7,9 +7,11 @@
 # one whose opening is a comment, one naming Acme only below its first line
 # of code, one naming it only in its shebang, one naming it only in its
 # note's second paragraph or below front matter that never closes, one
-# waiting only as held and one with no opening to read. Given no name for
-# Acme's things it must fail. It must pass over a module that says in its comment, in
-# its note's front matter or in a block comment, one waiting to say, one
+# waiting only as held and one with no opening to read, naming each opening
+# it read. Given no name for Acme's things, one matching no words or one
+# that is no regular expression, it must refuse in its own words. It must
+# pass over a module that says in its comment, in its note's front matter
+# or in a block comment, one waiting to say, one
 # waiting as held whatever it names, a file among the modules and a folder
 # that is no module. Given the list it asks for it must pass the same tree,
 # counting it. Only then does it judge the repository's own tree, so a rule
@@ -39,6 +41,11 @@ printf '%s\n' '---' 'name: skill' 'description: How Acme deploys.' '---' '# Depl
   >"${modules}/skill/SKILL.md"
 printf '%s\n' '# note' '' 'Keeps a clock.' '' "Acme's clock, in truth." >"${modules}/note/README.md"
 printf '%s\n' 'Modules, each a folder.' >"${modules}/README.md"
+# A module is read by each of its openings: one that says passes whatever
+# another holds, read before it or after, and one that fails names them all.
+printf '%s\n' '# Lays a skill.' '{ }' >"${modules}/skill/home.nix"
+printf '%s\n' '# says' '' 'A cache.' >"${modules}/says/README.md"
+printf '%s\n' '# silent' '' 'A prompt.' >"${modules}/silent/README.md"
 printf '%s\n' '/**' ' * Tells pi how the Forge' ' * reviews a change.' ' */' 'export {};' \
   >"${planted}/extensions/tool/index.ts"
 printf '%s\n' '# A laptop.' '{ }' >"${planted}/machines/laptop/home.nix"
@@ -66,7 +73,7 @@ modules/note names nothing of Acme's in its opening (README.md): ${way}
 modules/open names nothing of Acme's in its opening (SKILL.md): ${way}
 modules/said waits to say whose it is, but its opening names something of Acme's: take says off its entry on the waiting list.
 modules/shebang names nothing of Acme's in its opening (package.nix): ${way}
-modules/silent names nothing of Acme's in its opening (home.nix): ${way}
+modules/silent names nothing of Acme's in its opening (home.nix, README.md): ${way}
 EOF
 given '["modules", "extensions", "nowhere"]' '{"modules/gone": ["says"],
   "modules/held": ["holds"], "modules/lent": ["holds"], "modules/said": ["says"],
@@ -92,11 +99,32 @@ if ! counted=$("${python}" "${rule}" "${planted}" "${scratch}/settings.json" 2>&
   exit 1
 fi
 
-# With no name for Acme's things every opening would say whose it is.
-printf '%s' '{"under": ["modules"], "names": [], "whose": "Acme", ' \
-  '"openings": ["home.nix"], "waiting": {}}' >"${scratch}/settings.json"
-if "${python}" "${rule}" "${planted}" "${scratch}/settings.json" >/dev/null 2>&1; then
-  echo "the rule passed a planted tree given no name for its owner's things" >&2
+# With no name for Acme's things, or one matching no words, every opening
+# would say whose it is: the one module judged here has an opening, so the
+# rule would pass it, and must refuse in its own words instead.
+printf '%s' "the names given for Acme's things match an opening that says nothing, so " \
+  'every module would pass: give at least one, and none that matches no words.' \
+  >"${scratch}/expected"
+echo >>"${scratch}/expected"
+for names in '[]' '["Acme", ""]'; do
+  printf '%s' "{\"under\": [\"extensions\"], \"names\": ${names}, \"whose\": \"Acme\", " \
+    '"openings": ["index.ts"], "waiting": {}}' >"${scratch}/settings.json"
+  if "${python}" "${rule}" "${planted}" "${scratch}/settings.json" \
+    >/dev/null 2>"${scratch}/said" || ! diff "${scratch}/expected" "${scratch}/said"; then
+    echo "the rule judged a planted tree given the names ${names}, or refused otherwise" >&2
+    exit 1
+  fi
+done
+
+# A name that is no regular expression is named, where a traceback named none.
+printf '%s' '{"under": ["extensions"], "names": ["Acme", "[Forge"], "whose": "Acme", ' \
+  '"openings": ["index.ts"], "waiting": {}}' >"${scratch}/settings.json"
+if "${python}" "${rule}" "${planted}" "${scratch}/settings.json" \
+  >/dev/null 2>"${scratch}/said" \
+  || ! grep -q "^the name \[Forge given for Acme's things is no regular expression" \
+    "${scratch}/said"; then
+  echo "the rule didn't name the name it couldn't read; it said:" >&2
+  cat "${scratch}/said" >&2
   exit 1
 fi
 

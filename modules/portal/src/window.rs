@@ -519,7 +519,7 @@ impl<Out: Write> Window<Out> {
         let closing = reach::closing(opens.reach.clone(), answers(&tell));
         let reopening = reach::reopening(answers(&tell));
         let browses = opener::opening(pointed(&tell, Pointed::Page));
-        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, Pointed::Seen));
+        let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, |told| told));
         let sprouting = reach::sprouting(opens.reach.clone(), answers(&tell));
         let order = Order::of(&opens.held, opens.waits.clone());
         let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));

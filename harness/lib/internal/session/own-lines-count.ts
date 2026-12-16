@@ -156,7 +156,7 @@ function readOf(line: string): Read | undefined {
 }
 
 /** The lines of `file` as text, or why it is passed over. */
-function linesOf(file: string): readonly string[] | string {
+export function linesOf(file: string): readonly string[] | string {
 	let opened: number | undefined;
 	try {
 		opened = openSync(file, READING);
@@ -199,7 +199,9 @@ const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
  * The record's day files in `folder`, earliest day first, or why it
  * can't be listed; a folder not there yet is a record with no file.
  */
-function dayFiles(folder: string): { day: string; name: string }[] | string {
+export function dayFiles(
+	folder: string,
+): { day: string; name: string }[] | string {
 	let names: string[];
 	try {
 		names = readdirSync(folder);
