@@ -664,6 +664,18 @@ impl Frame {
         );
         alone
     }
+
+    /// A steer numbered `ask` for `address` saying `steer`, whose
+    /// asker's node `checked` who asked or didn't: what the cases
+    /// of a link say a steer by.
+    pub(crate) fn steer(ask: u64, address: &str, steer: Value, checked: bool) -> Self {
+        Self::Steer {
+            ask,
+            address: address.to_owned(),
+            steer,
+            checked,
+        }
+    }
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of
