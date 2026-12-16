@@ -22,6 +22,9 @@
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
+ * Right after the audit either says how many live cells say what
+ * they are for, beside the lines typed asking one (purpose-count.ts).
+ *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
  * ledger read-only. When a pass in a session holds the lease, it waits
@@ -64,6 +67,7 @@ import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { runsSection } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
@@ -186,6 +190,8 @@ export async function measure(opts: {
 		"",
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
+		"",
+		formatPurposeCount(purposeCountHere(opts.now)).trimEnd(),
 		"",
 		oneCall.trimEnd(),
 		"",
