@@ -351,6 +351,17 @@ let
       ;
     inherit (readers) rounds;
   };
+  # Which of the machine's own cells are overloaded, read a round a minute
+  # for each realm whose messages it names (readers/strain.nix).
+  strain = import ./readers/strain.nix {
+    inherit
+      config
+      lib
+      pkgs
+      package
+      realms
+      ;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -1089,9 +1100,9 @@ in
     };
   }
   // senses.options
-  # Both readers' options are under `readers`, so they are merged
-  # beneath it rather than one taking the other's place.
-  // lib.recursiveUpdate readers.options refs.options
+  # Every reader's options are under `readers`, so they are merged
+  # beneath it rather than one taking the others' place.
+  // lib.recursiveUpdate (lib.recursiveUpdate readers.options refs.options) strain.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1120,6 +1131,7 @@ in
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
     { inherit (refs) assertions; }
+    { inherit (strain) assertions; }
     { jitsusama.mycelium.senses.sources = refs.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
@@ -1131,6 +1143,9 @@ in
     })
     (lib.mkIf (isLinux && serving && refs.sensed) {
       systemd.user = refs.units;
+    })
+    (lib.mkIf (isLinux && serving && strain.sensed) {
+      systemd.user = strain.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such

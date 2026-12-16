@@ -382,6 +382,17 @@ let
       readers.refs.repositories.library = "https://git.example/someone/library.git";
     }
   );
+  # A machine that reads its home realm's own cells for strain, and puts
+  # each need through a door.
+  strainReading = linux (
+    both
+    // {
+      readers.strain = {
+        messages.home = "/home/someone/.local/state/a-harness/mesh-workflow/messages";
+        door = "/run/current-system/sw/bin/a-door";
+      };
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -6402,6 +6413,74 @@ onLinux {
         && refusesWord "lib.rary"
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }
+      );
+
+  # A machine naming the folder a realm's mesh keeps its messages in reads
+  # that realm's own cells for strain, a round a minute from the last
+  # one's end, by a unit, a timer and a state folder of that realm's own,
+  # handing the reader the node's own mycelium and the door where it names
+  # one. One naming none reads nothing, so no machine's units change until
+  # it names one; a realm the machine has no node in is refused, and a Mac,
+  # whose node is no systemd unit, reads none.
+  mycelium-strain-reader-reads-each-realm-named =
+    holds "mycelium-strain-reader-reads-each-realm-named"
+      "A Linux machine naming a realm's messages has no strain reader of that realm on a timer a minute from each round's end, doesn't hand it those messages, that realm, its node's mycelium and the door it names, or hands a door where it names none; or one naming no messages has a reader, a realm it has no node in isn't refused, or a Mac has one."
+      (
+        let
+          inherit (strainReading.systemd.user) services timers;
+          named = settings: linux (both // { readers.strain = settings; });
+          messages.home = "/home/someone/.local/state/a-harness/mesh-workflow/messages";
+          asks = home: toString home.systemd.user.services.strain-reader-home.Service.ExecStart;
+          hasReader =
+            home:
+            lib.any (lib.hasPrefix "strain-reader-") (
+              lib.attrNames home.systemd.user.services ++ lib.attrNames (home.systemd.user.timers or { })
+            );
+          refusesRealm = lib.any (
+            check:
+            !check.assertion
+            && lib.hasPrefix "jitsusama.mycelium.readers.strain.messages names a realm this machine has no node in: elsewhere. " check.message
+          ) (named { messages.elsewhere = "/var/lib/a-mesh/messages"; }).assertions;
+        in
+        lib.hasInfix "/bin/strain-reader --messages /home/someone/.local/state/a-harness/mesh-workflow/messages --mycelium /nix/store/" (
+          asks strainReading
+        )
+        && lib.hasSuffix "/bin/mycelium --realm home --door /run/current-system/sw/bin/a-door" (
+          asks strainReading
+        )
+        && services.strain-reader-home.Service.StateDirectory == "strain-reader/home"
+        && services.strain-reader-home.Service.StateDirectoryMode == "0700"
+        && services.strain-reader-home.Service.Type == "oneshot"
+        && services.strain-reader-home.Service.Slice == "background.slice"
+        && services.strain-reader-home.Service.TimeoutStartSec == "653s"
+        && !(services.strain-reader-home ? Install)
+        &&
+          timers.strain-reader-home.Timer == {
+            OnStartupSec = "2min";
+            OnUnitInactiveSec = "60s";
+            AccuracySec = "1s";
+          }
+        && timers.strain-reader-home.Install.WantedBy == [ "timers.target" ]
+        && !(services ? strain-reader-other)
+        && lib.all (check: check.assertion) strainReading.assertions
+        # Naming a second realm's reads it by units of its own; naming no
+        # door hands the reader none.
+        && (named {
+          messages = messages // {
+            other = "/home/someone/.local/state/a-harness/realms/other/mesh-workflow/messages";
+          };
+        }).systemd.user.services
+          ? strain-reader-other
+        && !lib.hasInfix "--door" (
+          asks (named {
+            inherit messages;
+          })
+        )
+        && !hasReader bothOn
+        && refusesRealm
+        && !(
+          (mac (both // { readers.strain = { inherit messages; }; })).launchd.agents ? strain-reader-home
+        )
       );
 
   # The owners a machine names for it are read through gh's own sign-in,

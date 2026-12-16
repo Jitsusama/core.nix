@@ -626,6 +626,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         sound = pkgs.callPackage ../../modules/sound/package.nix { };
         spend-watch = pkgs.callPackage ../../modules/spend-watch/package.nix { };
         spotify-recent = pkgs.callPackage ../../modules/spotify/spotify-recent/package.nix { };
+        strain-reader = pkgs.callPackage ../../modules/mycelium/readers/strain-reader/package.nix { };
         surface-clock =
           pkgs.callPackage ../../hardware/microsoft-surface-laptop-4-1958/clock/package.nix
             { };

@@ -1,0 +1,26 @@
+# strain-reader makes one round of reading the mycelium's own state for
+# strain, a need of the system's own that no cell has said: it counts what
+# each of this machine's cells was sent in the last hour, judges which hear
+# far more than their share, keeps what it found and puts each new strain to
+# the network as a need (src/lib.rs says how).
+[package]
+name = "strain-reader"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Opening a message's file without following a link or waiting on a pipe,
+# with no unsafe code of our own.
+rustix = { version = "1.1", features = ["fs"] }
+# Running mycelium and the door to their end or their time, as the reader
+# of every outside source does (../../sense-reader).
+sense-reader = { path = "../../sense-reader" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The shape every command of ours takes (docs/commands.md).
+terminal-kit = { path = "../../../terminal-kit" }
+
+[dev-dependencies]
+tempfile = "3"
