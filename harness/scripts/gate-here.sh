@@ -181,10 +181,12 @@ gate_said_holds() { [[ $'\n'$1$'\n' == *$'\n'$2$'\n'* ]]; }
 # It is the gate's own next run that takes them, no timer: a room that
 # runs no more gates writes no more files. Whatever can't be told
 # keeps the file to its days: a file that names another origin or
-# none, as one written before this did, an origin that fails, stalls
-# or names no branch, and a list that couldn't be read. Whose a file
-# is goes by the file and not by its commit, since two origins' runs
-# of one commit each leave a file named for it.
+# none, as one written before this did, an origin that fails, names
+# no branch or, over http or https, stalls, and a list that couldn't
+# be read. Whose a file is goes by the file and not by its commit,
+# since one commit's files, a check each, may be of different origins'
+# runs; two origins' runs of one check share a file, which names the
+# later.
 #
 # Landed is read from the store, off the main this gate judges
 # against: the commits main gained in a day more than the days kept,
