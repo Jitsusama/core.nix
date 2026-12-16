@@ -1397,7 +1397,8 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, the `start` kind of the daemon interface, and how the
+  began ended, the first session that names a hold and the cell
+  told of it, the `start` kind of the daemon interface, and how the
   holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever

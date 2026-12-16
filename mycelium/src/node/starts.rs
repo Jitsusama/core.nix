@@ -43,7 +43,8 @@ mod lives;
 mod named;
 mod new_pi;
 
-pub use lives::{Began, Ended, KIND, LIVE};
+pub(super) use lives::Stood;
+pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
@@ -417,6 +418,11 @@ pub struct Kept {
     /// nothing. Written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub session: Vec<String>,
+    /// The first session that named the hold it landed as, with the
+    /// address it goes by and when the book was told
+    /// ([`FirstSession`]). Written only where the book kept one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_session: Option<FirstSession>,
     /// How the hold it began ended, where that hold ended and no
     /// session had named it ([`Ended`]). Written only where it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1896,6 +1902,7 @@ mod tests {
             unattended: crate::wire::Unattended::Unsaid,
             session: Vec::new(),
             ended: None,
+            first_session: None,
         }
     }
 

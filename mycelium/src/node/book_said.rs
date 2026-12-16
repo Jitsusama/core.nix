@@ -1,7 +1,7 @@
 //! What a node says of its book of starts to whoever asks at its
 //! socket.
 
-use super::starts::Ended;
+use super::starts::{Ended, Stood};
 use super::{First, Shared, claims};
 use crate::declared::Kind;
 use crate::hold::{self, start::Ends};
@@ -127,4 +127,10 @@ impl<S: Store> Shared<S> {
         };
         Response::ReadsAsHere(read)
     }
+}
+
+/// What a cell that asked for a cell is told once a session names
+/// the hold its start began.
+pub(super) fn stands_said(one: &Stood, quest: Option<&str>) -> String {
+    todo!("what is told of {one:?} in {quest:?}")
 }
