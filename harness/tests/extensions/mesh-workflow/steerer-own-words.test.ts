@@ -17,6 +17,7 @@ import {
 	ANSWER_GONE,
 	ANSWER_NOT_TAKEN,
 	ANSWER_TAKEN,
+	EARLIER_ENTRY,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
@@ -24,6 +25,7 @@ import {
 	PERSON_TALKED,
 	talkedAt,
 } from "../../../lib/internal/priority/typed.ts";
+import { createAskings } from "../../../lib/internal/session/askings.ts";
 import { LINE_ASK } from "../../../lib/internal/session/line-ask.ts";
 import {
 	createOwnWants,
@@ -65,12 +67,14 @@ function hearing(): WantEvent[] {
 	return heard;
 }
 
+const ASK = "Needs you: which of the two goes first?";
+
 /** The session asks by its reply's closing line, as its own wants say it. */
-function closingAsk(kind: WantKind = "question"): string {
+function closingAsk(kind: WantKind = "question", line = ASK): string {
 	withSession(SESSION, () =>
 		createOwnWants(sessionWants()).say(
 			kind,
-			"Needs you: which of the two goes first?",
+			line,
 			SINCE,
 			undefined,
 			false,
@@ -87,9 +91,11 @@ function session(idle = true) {
 	const emitted: [string, unknown][] = [];
 	const told: string[] = [];
 	const talked: unknown[][] = [];
+	const logged: [string, unknown][] = [];
 	const state = {
 		peer: { addresses: [ADDRESS], session: SESSION },
 		paths: {},
+		askings: createAskings(),
 		pausing: { talked: (...said: unknown[]) => talked.push(said) },
 		ctx: {
 			isIdle: () => idle,
@@ -104,10 +110,27 @@ function session(idle = true) {
 				emit: (name: string, heard: unknown) => emitted.push([name, heard]),
 			},
 			sendUserMessage: (text: string, how: unknown) => sent.push({ text, how }),
+			appendEntry: (type: string, data: unknown) => logged.push([type, data]),
 		},
 	};
 	// Only what words answered to an ask reach of a peer's whole state.
-	return { m: state as unknown as MeshState, sent, emitted, told, talked };
+	const m = state as unknown as MeshState;
+	return { m, sent, emitted, told, talked, logged };
+}
+
+/**
+ * Have `one` remember what the session's wants say from here on, as
+ * its bus has it do, answering the count each asking was said under.
+ */
+function remembering(one: ReturnType<typeof session>): () => number {
+	const bus = createEventBus();
+	let count = 0;
+	onWants(bus, (want) => {
+		one.m.askings.heard(want);
+		if ("ask" in want) count = want.ask?.raised ?? count;
+	});
+	withSession(SESSION, () => sessionWants().bind(bus));
+	return () => count;
 }
 
 /**
@@ -231,10 +254,11 @@ describe("an answer that is not the person's own words to such an ask", () => {
 		["the machine's words", { other: WORDS }, { from: "machine" }],
 		["a pick", { value: "yes" }, {}],
 		["blank words", { other: "   " }, {}],
+		["a pick naming an asking that gave way", { value: "yes" }, { raised: 7 }],
 		[
-			"words naming a raising the want doesn't say",
+			"a peer's words naming an asking that gave way",
 			{ other: WORDS },
-			{ raised: 7 },
+			{ from: "Z9Y8X7", raised: 7 },
 		],
 	];
 	for (const [name, given, over] of cases) {
@@ -250,15 +274,105 @@ describe("an answer that is not the person's own words to such an ask", () => {
 			});
 		});
 	}
+});
 
-	it("reaches nothing where the session says no such ask, or says another", () => {
+// A launcher gives their answer to the asking it showed, and the
+// session may have asked again, or asked something else, before it
+// arrives: until this such words reached nothing and were said lost.
+describe("the person's own words, written to an asking that has given way", () => {
+	const OTHER = "Needs you: which region should the new store open in first?";
+
+	/** What `one` was handed, said of and logged for words to an asking that gave way. */
+	function handedOn(
+		one: ReturnType<typeof session>,
+		receipt: ReturnType<typeof answered>,
+	) {
+		expect(one.sent, "handed over once").toHaveLength(1);
+		const text = one.sent[0]?.text ?? "";
+		expect(text.endsWith(`\n\n${WORDS}`), text).toBe(true);
+		expect(one.told, "nothing said lost").toEqual([]);
+		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
+		expect(receipt[1]?.text).toBe(ANSWER_TAKEN);
+		const talk = said(one, PERSON_TALKED);
+		expect(talk, "their talk, said once").toHaveLength(1);
+		return { earlier: (talk[0] as { earlier?: unknown }).earlier };
+	}
+
+	it("reach the session as their line where it asks something else now, named by the line they were shown, and lift no pause", () => {
 		const one = session();
-		nothingTook(one, answered(one, "question@gone", { other: WORDS }), "none");
+		const count = remembering(one);
+		const want = closingAsk();
+		const raised = count();
+		closingAsk("question", OTHER);
 
+		const receipt = answered(one, want, { other: WORDS }, { raised });
+
+		const to = { asking: "other", kind: "question", was: ASK };
+		expect(handedOn(one, receipt).earlier).toEqual(to);
+		expect(one.talked, "a line that is leave for nothing").toEqual([]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want, raised }]]);
+	});
+
+	it("reach the session as their line where it asks nothing now, and lift no pause", () => {
+		const one = session();
+		const count = remembering(one);
+		const want = closingAsk();
+		const raised = count();
+		withSession(SESSION, () => sessionWants().end("question"));
+
+		const receipt = answered(one, want, { other: WORDS }, { raised });
+
+		const to = { asking: "none", kind: "question", was: ASK };
+		expect(handedOn(one, receipt).earlier).toEqual(to);
+		expect(one.talked, "a line that is leave for nothing").toEqual([]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want, raised }]]);
+	});
+
+	it("reach the session as an answer to the same ask where it was only said again", () => {
+		const one = session();
+		const count = remembering(one);
+		const want = closingAsk();
+		const raised = count();
 		closingAsk();
-		const other = session();
-		const gone = wantId("question", "2026-12-14T09:00:00.000Z");
-		nothingTook(other, answered(other, gone, { other: WORDS }), "another");
+		expect(count(), "said again under another count").not.toBe(raised);
+
+		const receipt = answered(one, want, { other: WORDS }, { raised });
+
+		const to = { asking: "again", kind: "question" };
+		expect(handedOn(one, receipt).earlier).toEqual(to);
+		expect(one.talked, "as an answer taken lifts it").toEqual([
+			[ANSWERED, "joel"],
+		]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want, raised }]]);
+	});
+
+	// What can't be shown the same is another: nothing here remembers
+	// the asking the answer names.
+	it.each([
+		["an asking nothing here was shown under", "other", () => closingAsk()],
+		["a want this session never said", "none", () => "question@gone"],
+	])("reach the session unnamed where they name %s", (_what, asking, asks) => {
+		const one = session();
+		remembering(one);
+		const want = asks();
+
+		const receipt = answered(one, want, { other: WORDS }, { raised: 7 });
+
+		expect(handedOn(one, receipt).earlier).toEqual({
+			asking,
+			kind: "question",
+		});
+	});
+
+	it("say nothing of an earlier asking where the asking they name still stands", () => {
+		const one = session();
+		const count = remembering(one);
+		const want = closingAsk();
+
+		answered(one, want, { other: WORDS }, { raised: count() });
+
+		expect(said(one, PERSON_TALKED)[0]).not.toHaveProperty("earlier");
+		expect(one.logged).toEqual([]);
 	});
 });
 
@@ -286,18 +400,22 @@ describe("words answered to a want that is no closing-line ask", () => {
 		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
 	});
 
-	it("reach nothing while a panel that says no ask stands over the closing-line ask", () => {
-		const heard = hearing();
+	it("reach the session as a line written to another ask while a panel that says no ask stands over the closing-line ask", () => {
+		const one = session(false);
+		const count = remembering(one);
 		const want = closingAsk();
+		const raised = count();
 		withSession(SESSION, () =>
 			sessionWants().raise("question", "Three questions, in its window", SINCE),
 		);
-		const one = session(false);
 
-		expect(heard.at(-1), "the panel's line, and no ask").not.toHaveProperty(
-			"ask",
-		);
-		nothingTook(one, answered(one, want, { other: WORDS }), "a panel over it");
+		answered(one, want, { other: WORDS }, { raised });
+
+		expect(one.sent, "handed over once").toHaveLength(1);
+		expect(said(one, PERSON_TALKED)[0]).toMatchObject({
+			earlier: { asking: "other", kind: "question", was: ASK },
+		});
+		expect(one.talked, "a line that is leave for nothing").toEqual([]);
 	});
 
 	it("never answer a held call, a gate or a secret ask", () => {
