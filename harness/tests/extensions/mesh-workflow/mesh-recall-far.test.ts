@@ -147,7 +147,7 @@ describe("mesh_recall where this machine's node answers for another machine", ()
 			"2 records are named that hold night repack stopped",
 		);
 		expect(told).toMatch(
-			/Its node asked 1 other machine in \d+ ms: kestrel's node read 41 quests there and names 1, and 2 more there say it\./u,
+			/Its node asked 1 other machine in \d+ ms: kestrel's node read 41 hyphae there and names 1, and 2 more there say it\./u,
 		);
 		expect(told).toContain(`1. ${REPACK} «Git Maintenance`);
 		expect(told).toContain(

@@ -68,7 +68,8 @@ function machineSaid(one: ChemosenseMachine): string {
 	}
 	const { rows, more, quests } = one.said;
 	const beyond = more > 0 ? `, and ${more} more there say it` : "";
-	return `${one.machine}'s node read ${count(quests, "quest")} there and names ${rows.length}${beyond}`;
+	const read = count(quests, "hypha", "hyphae");
+	return `${one.machine}'s node read ${read} there and names ${rows.length}${beyond}`;
 }
 
 /**
@@ -148,10 +149,10 @@ export function farRows(
 
 /** One record another machine keeps, as the asker reads it. */
 export function farRowSaid(far: FarRow, rank: number, who: string): string {
-	const { quest, title, document, passage } = far.row;
+	const { quest: id, title, document, passage } = far.row;
 	const titled = title === undefined ? "" : ` ${quoted(title, TITLE_CHARS)}`;
 	return [
-		`${rank}. ${quest}${titled} is kept on ${far.machine}, whose node names it. ${who}`,
+		`${rank}. ${id}${titled} is kept on ${far.machine}, whose node names it. ${who}`,
 		`   - ${document}: ${quoted(passage, PASSAGE_CHARS)}`,
 	].join("\n");
 }
