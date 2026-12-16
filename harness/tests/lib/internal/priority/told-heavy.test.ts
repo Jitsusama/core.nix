@@ -134,8 +134,14 @@ describe("a builder the config tells", () => {
 			EVAL_TESTS_GIB,
 		);
 		expect(leastGibOfCommand("g++.12 run //x:axb", dotted)).toBe(0);
-		expect(atCheckoutRoot(`${home}/depot/trees/fix/w.k`, dotted)).toBe(true);
-		expect(atCheckoutRoot(`${home}/depot/trees/fix/wxk`, dotted)).toBe(false);
+		expect(
+			atCheckoutRoot(`${home}/depot/trees/fix/w.k`, dotted),
+			"the root as told",
+		).toBe(true);
+		expect(
+			atCheckoutRoot(`${home}/depot/trees/fix/wxk`, dotted),
+			"another letter where the dot is",
+		).toBe(false);
 	});
 
 	// The queue names the step its heavy work runs in, as a variable
@@ -167,7 +173,7 @@ describe("a builder the config tells", () => {
 			const own = { ...elsewhere, machine: "tern", ownMachine: "tern" };
 			const why = heavyBuildRefusal(command, own);
 
-			expect(namesHeavyBuild(command, TOLD)).toBe(true);
+			expect(namesHeavyBuild(command, TOLD), command).toBe(true);
 			expect(why).toContain("is a heavy build, refused on tern");
 			expect(why).toContain("A forge make, ship or prove runs in a cloud room");
 			expect(why).toContain("and forge's verbs that build nothing.");
@@ -199,12 +205,17 @@ describe("a checkout the config tells", () => {
 		}
 		expect(walkOf("git fetch origin main", inDepot)).toBe("main-fetch");
 		expect(walkOf("git fetch origin main", elsewhere)).toBeUndefined();
-		expect(pushesHeavy("git push origin x", inDepot)).toBe(true);
+		expect(pushesHeavy("git push origin x", inDepot), "a push from it").toBe(
+			true,
+		);
 	});
 
 	it("leaves the same walks alone in any other folder", () => {
 		expect(kindOf("git fetch origin main", elsewhere)).toBeUndefined();
-		expect(pushesHeavy("git push origin x", elsewhere)).toBe(false);
+		expect(
+			pushesHeavy("git push origin x", elsewhere),
+			"a push elsewhere",
+		).toBe(false);
 		// A folder that only begins as the checkout's is another.
 		expect(
 			kindOf("git fetch", { ...TOLD, home, cwd: `${home}/depot-notes` }),
@@ -229,7 +240,10 @@ describe("a checkout the config tells", () => {
 			elsewhere: false,
 		});
 		expect(kindOf("rg needle", inDepot)).toBe("build");
-		expect(atCheckoutRoot(`${home}/depot/trees/a/b/work`, inDepot)).toBe(false);
+		expect(
+			atCheckoutRoot(`${home}/depot/trees/a/b/work`, inDepot),
+			"a root's star is one folder",
+		).toBe(false);
 	});
 
 	it("refuses a Nix build in it on the person's own machine", () => {
@@ -271,28 +285,37 @@ describe("a checkout the config tells", () => {
 		const push = "git -C /mnt/depot/trees/fix/work push origin x";
 
 		expect(apartFolders(inDepot)).toEqual(["/mnt/depot"]);
-		expect(pushesApart(push, elsewhere)).toBe(true);
+		expect(pushesApart(push, elsewhere), "from where it is kept apart").toBe(
+			true,
+		);
 		expect(pushesApart("git push origin x", inDepot), "from the home's").toBe(
 			false,
 		);
 		// Its home's folder is that very place, so nothing is apart.
 		expect(apartFolders({ ...TOLD, home: "/mnt" })).toEqual([]);
-		expect(pushesApart(push, { ...TOLD, home: "/mnt" })).toBe(false);
+		expect(
+			pushesApart(push, { ...TOLD, home: "/mnt" }),
+			"apart is the home's own folder",
+		).toBe(false);
 	});
 
 	it("is where a git handed its folder runs in its tree", () => {
 		const checkouts = checkoutFolders(inDepot);
 
 		expect(checkouts).toEqual([`${home}/depot`]);
-		expect(runsInCheckout(["-C", tree, "push"], checkouts)).toBe(true);
-		expect(runsInCheckout(["-C", `${home}/depot`, "fetch"], checkouts)).toBe(
-			true,
-		);
-		expect(runsInCheckout(["-C", `${home}/src/x`, "push"], checkouts)).toBe(
-			false,
-		);
-		expect(runsInCheckout(["push", tree], checkouts)).toBe(false);
-		expect(runsInCheckout(["-C", tree, "push"], [])).toBe(false);
+		expect({
+			inTree: runsInCheckout(["-C", tree, "push"], checkouts),
+			inFolder: runsInCheckout(["-C", `${home}/depot`, "fetch"], checkouts),
+			elsewhere: runsInCheckout(["-C", `${home}/src/x`, "push"], checkouts),
+			handedNoFolder: runsInCheckout(["push", tree], checkouts),
+			toldNoCheckout: runsInCheckout(["-C", tree, "push"], []),
+		}).toEqual({
+			inTree: true,
+			inFolder: true,
+			elsewhere: false,
+			handedNoFolder: false,
+			toldNoCheckout: false,
+		});
 	});
 });
 
@@ -371,9 +394,12 @@ describe("a machine told no heavy work, or another place's", () => {
 		expect(kindOf("git fetch origin main", where)).toBeUndefined();
 		expect(kindOf("git push origin x", where)).toBeUndefined();
 		expect(kindOf("rg needle", where)).toBeUndefined();
-		expect(pushesHeavy("git push origin x", where)).toBe(false);
+		expect(pushesHeavy("git push origin x", where), "a push from it").toBe(
+			false,
+		);
 		expect(
 			pushesApart(`git -C ${KNOWN_BEFORE?.apart}/x push origin y`, where),
+			"a push from where it was kept apart",
 		).toBe(false);
 		expect(
 			heavyBuildRefusal("nix build .#x", { ...where, ...own }),

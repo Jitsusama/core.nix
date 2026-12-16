@@ -97,7 +97,7 @@ describe("a command that is a timed project's run", () => {
 	])(
 		"is not one that runs neither npm's test nor the timing wrapper: %s",
 		(command) => {
-			expect(isTimed(command)).toBe(false);
+			expect(isTimed(command), command).toBe(false);
 		},
 	);
 });

@@ -74,9 +74,9 @@ describe("a timed run named by its wrapper's path, read step by step", () => {
 			`ssh skiff 'cd /x && ${WRAPPER} boot -- true' && cargo build`,
 		],
 	])("is found by a reader of steps: %s", (_where, command) => {
-		expect(
-			heavySteps(command, TOLD).some(({ kind }) => kind === "timed-run"),
-		).toBe(true);
+		expect(heavySteps(command, TOLD).map(({ kind }) => kind)).toContain(
+			"timed-run",
+		);
 	});
 
 	// The plan is for a command whose one heavy step is a build of
