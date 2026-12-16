@@ -165,6 +165,23 @@ in
         by itself doesn't. Empty, each is kept in the record alone.
       '';
     };
+    reads = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = lib.literalExpression ''
+        [ "/run/current-system/sw/bin/mycelium" "machines" ]
+      '';
+      description = ''
+        The command that reads whether the node answers, run once an
+        ask went through, since that started the node again and what
+        is told goes through it: it ends successfully where the node
+        answers. It is given a minute, and is run again for a minute
+        more while it ends otherwise; what it found is kept in the
+        record beside the ask, and a node that doesn't answer is told
+        as well. Empty, nothing reads the node after a move. Its first
+        word can't be `--`, which is what parts it from the telling.
+      '';
+    };
   };
 
   config.environment.systemPackages = [ look ];
@@ -201,7 +218,10 @@ in
       # An ask waits for nobody at the Mac until the next look is due.
       (toString (cfg.every - 60))
     ]
-    ++ cfg.tells;
+    ++ cfg.tells
+    # Two dashes part the two commands, and stand only where the
+    # second is given.
+    ++ lib.optionals (cfg.reads != [ ]) ([ "--" ] ++ cfg.reads);
     RunAtLoad = true;
     StartInterval = cfg.every;
     # A look is the least of what the Mac does: launchd runs it, and its
@@ -218,6 +238,10 @@ in
     {
       assertion = cfg.every > 60;
       message = "jitsusama.mycelium-keeps-up.every is the seconds between two looks, and an ask waits for nobody at the Mac for a minute less: say more than 60.";
+    }
+    {
+      assertion = !lib.elem "--" cfg.tells;
+      message = "jitsusama.mycelium-keeps-up.tells holds a word `--`, which is what parts the telling from the command that reads the node, so what follows it would be run as that command.";
     }
   ]
   # What update-to-main must be told for an ask of this to move anything:

@@ -30,3 +30,13 @@ no landing leave the machine as it was, that a machine emptied is
 stopped only once nothing is there and takes work again where a
 session stayed, and that a path that stayed and may be needed
 keeps any machine up.
+
+`starts.rs` holds the cases of how an armed node starts a machine:
+that the machines it stopped are kept in a file, the last stopped
+last and each once, which look has it start one and which of them,
+that no start begins inside ten minutes of one that ended well,
+that a machine made beside the book is started where the arming
+file says and a make of the book for whom it was made, that one
+its provider doesn't start stays one it stopped, that one nothing
+says how to start is left stopped, and that an asking to stop that
+ends well keeps the machine as one to start.
