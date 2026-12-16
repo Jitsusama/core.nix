@@ -282,6 +282,10 @@ export interface KeeperSettling {
  * alone, and the next keeper's settles; a load that is ending closes
  * the ledger, and waits first for what is under way here, so no drop
  * ends on a closed handle.
+ *
+ * `after` is what else the pass does while it holds the lease, once
+ * the table is settled and on the same terms: it is given the store,
+ * and a signal that fires when the lease is lost or the load ends.
  */
 export function settlingAfter<
 	S extends Pick<TurnStore, "unreadTop" | "dropUnread">,
@@ -291,13 +295,16 @@ export function settlingAfter<
 	index: (store: S, lost: AbortSignal) => Promise<IndexOutcome>,
 	ending: AbortSignal,
 	now: () => number = Date.now,
+	after: (store: S, stop: AbortSignal) => Promise<void> = async () => undefined,
 ): KeeperSettling {
 	let underWay: Promise<unknown> | null = null;
 	const pass = async (lost: AbortSignal): Promise<IndexOutcome> => {
 		const store = await open();
 		const outcome = await index(store, lost);
-		if (!lost.aborted && !ending.aborted)
-			await settleUnread(dir(), store, now());
+		if (lost.aborted || ending.aborted) return outcome;
+		await settleUnread(dir(), store, now());
+		if (lost.aborted || ending.aborted) return outcome;
+		await after(store, AbortSignal.any([lost, ending]));
 		return outcome;
 	};
 	return {

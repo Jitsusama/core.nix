@@ -8,7 +8,7 @@
  * maker names it.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
@@ -39,15 +39,39 @@ function leadingOf(path: string): string | null | undefined {
 	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.parent;
 }
 
+/** Whose work a README at `path` says it was made for, as an address. */
+function askerOf(path: string): unknown {
+	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter._extra
+		?.asker;
+}
+
+/**
+ * The mark, as a README written before 16 December carries it: no
+ * verb writes one now (verbs/orchestrate.ts).
+ */
+function markByHand(path: string): void {
+	writeFileSync(
+		path,
+		readFileSync(path, "utf8").replace(
+			"\n---\n",
+			"\norchestrator: true\n---\n",
+		),
+	);
+	expect(
+		parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.orchestrator,
+		"the mark written by hand reads",
+	).toBe(true);
+}
+
 /** A session on a hypha under a marked one, and both ids. */
 async function underAMark() {
 	const { state, run } = session();
-	const { id: marked } = await made(run, {
+	const { id: marked, path: markedAt } = await made(run, {
 		action: "create",
 		kind: "quest",
 		title: "Marked",
 	});
-	await run({ action: "orchestrate" });
+	markByHand(markedAt);
 	const { id: under } = await made(run, {
 		action: "create",
 		kind: "subquest",
@@ -68,6 +92,18 @@ describe("making a hypha from under a marked one", () => {
 		expect(leadingOf(path), "it branches from none").toBeNull();
 	});
 
+	// What the refusal guarded, on 15 November, was a cell nobody could
+	// trace: one made at the top says in its own record whose work made it.
+	it("says in its record which hypha's session made it", async () => {
+		const { run, under } = await underAMark();
+
+		const { path } = await made(run, { action: "create", title: "Its Own" });
+
+		expect(askerOf(path), "it names the one its maker was on").toBe(
+			under.split("-").pop(),
+		);
+	});
+
 	it("makes one whose leading hypha is given as null the same way", async () => {
 		const { run } = await underAMark();
 
@@ -82,8 +118,12 @@ describe("making a hypha from under a marked one", () => {
 
 	it("makes one that branches from none where the session's own carries the mark", async () => {
 		const { run } = session();
-		await made(run, { action: "create", kind: "quest", title: "Marked" });
-		await run({ action: "orchestrate" });
+		const own = await made(run, {
+			action: "create",
+			kind: "quest",
+			title: "Marked",
+		});
+		markByHand(own.path);
 
 		const { path } = await made(run, { action: "create", title: "Its Own" });
 
