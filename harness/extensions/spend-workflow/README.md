@@ -66,7 +66,12 @@ timer does, beside the learning sensor's count, and writes both as one
 report. It audits the last day against the day before, with the
 sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
-running pi knows which they are. A day's report ends by counting the
+running pi knows which they are. A day's report holds the context
+found through the network in the last whole UTC day (recalls a record
+held) against the context questions cells put to a hub (who holds a
+thing, why it is so; how a thing stands now is said apart), by what the
+machine's mesh keeps (`scripts/context-count.ts`, which prints the
+same for any day with `--day`). It ends by counting the
 cells a cell started in the last whole UTC day, by the hyphae the
 machine keeps and by its own record of tellings, and how many of them
 came after their maker was told its work had outgrown one cell
@@ -105,11 +110,19 @@ whole:
 - Spend on other machines is each session's own count, as it said it
   on the mesh.
 - The record of what a quest proposed is kept on the machine its
-  sessions ran on when they proposed, and no carry takes it along. A
-  row whose quest has spend said from other machines, or whose
-  sessions called the proposing tool here while this machine keeps no
-  change of theirs, reads "in part": it may have landed more than it
-  says. The head counts the rows this machine's record is the whole of.
+  sessions ran on when they proposed. Each machine writes what it
+  keeps for a quest beside the quest's record, as
+  `attachments/changes-from-<machine>.json`, and a row reads the
+  changes only other machines' files name after this machine's own
+  (`lib/mesh/looks/changes-shared.ts`), standing as that machine
+  said; the gathering itself writes this machine's file for each
+  quest that spent here. A row with spend said from a machine whose
+  file isn't here, or says it holds less than its sessions proposed,
+  or whose sessions called the proposing tool here while this
+  machine keeps no change of theirs, reads "in part" and says which:
+  it may have landed more than it says. A machine that is gone wrote
+  no file, so its quests stay in part. The head counts the rows this
+  machine's record is the whole of.
 - A merge later undone by another reads as live once the machine holds
   both, and a machine's system holding a merge is not every program on
   it running it: a session runs the harness it started with.
@@ -153,6 +166,12 @@ and appends what was used since the last turn's end to a file named
 after its session log, under `observability/resources/`. It records
 no quest: the report asks the ledger which quest that session's turns
 were booked to at the time, so money and machine time follow one rule.
+
+A file is kept ninety days past its last write. The keeper's pass
+takes away each one older, a plain `.jsonl` file directly in that
+folder and nothing else, so the folder holds the sessions of the last
+ninety days and not every session a machine ever ran. The report says
+so, and says the day its figures begin.
 
 In a shared host, counters belong to the process rather than a
 conversation. Each hosted turn end advances one shared baseline and
@@ -331,6 +350,44 @@ eight hours old as if they were current. So a pi also keeps it:
   as the bytes it would have held; the stamp says them whole. Lines
   that are there and can't be read are left as they are, and that
   pass has no line.
+- A dropped table, or rows taken out, free their pages inside the
+  ledger's file and leave the file its size: at home it stood at
+  15 GB on 16 December 2026, days after the table nothing read had
+  gone. So the keeper's pass, once it has indexed and settled that
+  table, asks how many of the file's pages are free, and once they
+  pass half of it has the ledger rewritten without them
+  ([`shrink.ts`](shrink.ts)). No other pass does, for the reasons the
+  drop is the keeper's.
+- The rewrite is SQLite's `VACUUM`, on a connection of its own: it
+  copies the pages in use to a working copy, writes them back through
+  the write-ahead log, and the file is cut at their end. The working
+  copy is made beside the ledger, never where the process keeps its
+  temporary files, which for a session is memory. It needs room for
+  what the ledger keeps twice over, so the keeper asks the disk first
+  and shrinks only with that and 256 MiB to spare; without it the
+  line says the bytes it needs and the bytes there are.
+- It holds the ledger's write lock for as long as it runs: 0.6 s for
+  123 MB kept on a cloud machine's disk, and no shrink of gigabytes
+  was timed before one ran. Readers read on. A pass elsewhere finds
+  the lease held and answers from the ledger as it stands; a session
+  that first opens the ledger meanwhile waits its five seconds and
+  fails once. When the pass loses its lease or its session ends, the
+  rewrite is interrupted and the file is as it was.
+- What the last shrink did is `ledger-shrunk.json` beside the
+  ledger: `at`, the file's `pages` before and after, the `bytes` of
+  the ledger and of its write-ahead log before and after,
+  `shrinkMs`, its wait for the lock included, and `truncated`,
+  whether the log was emptied after it. Where a reader held the log
+  back, the file is cut at the next checkpoint past that reader. A
+  shrink that was due and didn't run adds `refused` or `failed` with
+  why, and `tried`, under what the last one said; one stopped part
+  way writes nothing.
+- The write-ahead log's file is held to 64 MiB: each connection that
+  writes the ledger cuts it back to that when a write starts it again
+  from its top. Before, it kept the size of the largest pass that
+  ever went through it.
+- The run store beside the ledger, `runs.db`, is neither shrunk nor
+  swept: the spend watch reads it whole.
 - A grown log is read from where the last pass stopped. Beside the
   ledger, `ledger-resume/` keeps, for each log a pass read, the byte
   it stopped after and what its scan knew there. A pass trusts that
@@ -505,6 +562,10 @@ dependency, and it is DuckDB doing the retrospecting either way.
   current and registers `/budget`, over
   `lib/internal/spend/spend-watch-budgets.ts` and
   `lib/internal/spend/claude-plan.ts`.
+- `bound.ts`: what the keeper's pass does to keep the ledger's folder
+  within a bound; `shrink.ts` decides when the ledger's file is
+  rewritten without its free pages and says what that did, over the
+  ledger's own `shrink.ts`.
 - `disk.ts`: the disk report, over `lib/internal/quest/workspace/footprint.ts`,
   which measures and decides what could go.
 - `resources.ts`: the per-turn resource figures and their report, over

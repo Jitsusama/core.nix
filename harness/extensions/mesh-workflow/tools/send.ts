@@ -31,6 +31,7 @@ import { lists, onQuestAbove } from "../../../lib/mesh/hub-from-use.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import {
+	type Bears,
 	heading,
 	type Message,
 	reaches,
@@ -292,6 +293,22 @@ export interface SendParams {
 	 * question here would otherwise read as answered by it.
 	 */
 	readonly answersNothing?: boolean;
+	/**
+	 * Set by the harness's own road for a line the person typed, never
+	 * by a model's call: the word the message says it bears, which a
+	 * node reads to ask its judge of what leaves a machine (message.ts).
+	 */
+	readonly bears?: Bears;
+}
+
+/**
+ * What a model's call asks, less the word only the harness's own road
+ * may say: a tool's arguments are whatever the model wrote, and a
+ * message that says it bears a typed line is judged as one.
+ */
+export function asAModelSaid(params: SendParams): SendParams {
+	const { bears: _notAModels, ...said } = params;
+	return said;
 }
 
 /**
@@ -912,6 +929,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		text: params.text,
 		...senderIdentity(),
 		...(omni === undefined ? {} : { omni }),
+		...(params.bears === undefined ? {} : { bears: params.bears }),
 		...(re ? { re } : {}),
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),

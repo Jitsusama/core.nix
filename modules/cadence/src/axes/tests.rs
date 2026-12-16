@@ -45,9 +45,10 @@ fn a_reading_says_what_it_is_and_where_from_naming_no_session() {
 fn a_count_of_one_says_its_thing_once() {
     let said = |says, n: f64| Reading::new(says, Some(n), "", "WCJQSG").words();
     assert_eq!(
-        said("{} quests worked on with no live plan", 1.0),
-        "1 quest worked on with no live plan"
+        said("{} hyphae worked on with no live plan", 1.0),
+        "1 hypha worked on with no live plan"
     );
+    assert_eq!(said("{} apical hyphae", 1.0), "1 apical hypha");
     assert_eq!(said("{} crashes over the day", 1.0), "1 crash over the day");
     assert_eq!(
         said("{} core changes reached you", 1.0),

@@ -349,7 +349,7 @@ fn a_must_is_never_put_to_a_hub() {
     );
     assert!(
         put.is_empty(),
-        "a must left the quest that filed it: {put:?}"
+        "a must left the hypha that filed it: {put:?}"
     );
     assert_eq!(lines.len(), 1, "a must its owner isn't on wasn't said");
 }

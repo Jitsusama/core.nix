@@ -89,6 +89,7 @@ import {
 	openTerminal,
 	type TerminalLayout,
 } from "../../../lib/terminal/index.ts";
+import { type CutThere, cutThereIn, cutTold } from "./spawn-cut-there.ts";
 
 /** What a held spawn is asked: where, what, and how its window opens. */
 export interface HeldSpawn {
@@ -356,6 +357,9 @@ const askToStart: PlaceOnNode = (needs, fence) =>
  * the person on its stderr, quoted where its line gives no time for a
  * lift: where it says none, as an older node's does, and where it
  * names one at no time that reads, since those words may say when.
+ * `cut` is the files the share's line names as cut to nothing on that
+ * machine by its own writer, said whatever came of the share, since the
+ * session started there finds them empty.
  */
 export type ShareQuest = (
 	questId: string,
@@ -367,12 +371,14 @@ export type ShareQuest = (
 			readonly readOnly?: true;
 			readonly said?: string;
 			readonly lifted?: string;
+			readonly cut?: CutThere;
 	  }
 	| {
 			readonly ok: false;
 			reason: string;
 			readonly readOnly?: true;
 			readonly lifted?: string;
+			readonly cut?: CutThere;
 	  }
 >;
 
@@ -474,17 +480,24 @@ interface ShareLine {
 	 * taken for no lift, it was said nowhere.
 	 */
 	readonly lifted?: string;
+	/**
+	 * The files the machine holds cut to nothing by its own writer
+	 * (`cut_there`), as the last line to name any names them.
+	 */
+	readonly cut?: CutThere;
 }
 
 /** What mycelium's answer on `stdout` says of the share, read line by line. */
 function shareLine(stdout: string): ShareLine {
 	let behind = false;
 	let lifted: string | undefined;
+	let cut: CutThere | undefined;
 	for (const line of stdout.split("\n")) {
 		try {
 			const said: unknown = JSON.parse(line);
 			if (typeof said !== "object" || said === null) continue;
 			if ("reason" in said && said.reason === "behind") behind = true;
+			cut = cutThereIn(said) ?? cut;
 			if (!("lifted_taking_back" in said)) continue;
 			const made = said.lifted_taking_back;
 			if (!namesALift(made)) continue;
@@ -496,7 +509,11 @@ function shareLine(stdout: string): ShareLine {
 			// A line that isn't JSON is words, which the reason quotes instead.
 		}
 	}
-	return lifted === undefined ? { behind } : { behind, lifted };
+	return {
+		behind,
+		...(lifted === undefined ? {} : { lifted }),
+		...(cut === undefined ? {} : { cut }),
+	};
 }
 
 /** Shares `questId` through mycelium, saying why when it couldn't. */
@@ -535,6 +552,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 		const kept = read.lifted || first;
 		const line = kept === undefined ? read : { ...read, lifted: kept };
 		const lifted = line.lifted === undefined ? {} : { lifted: line.lifted };
+		const cut = line.cut === undefined ? {} : { cut: line.cut };
 		if (code === 0 || line.behind) {
 			// Its stderr is quoted where its line gives no time for a lift:
 			// where it says none, as an older node's, and where it names one
@@ -549,6 +567,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 				...(readOnly ? { readOnly: true as const } : {}),
 				...(said ? { said } : {}),
 				...lifted,
+				...cut,
 			};
 		}
 		// Quoted as it shows, since what share relays may be a peer's: its
@@ -558,7 +577,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 			shownLines(stderr, MOST_SHARE_SAID) ||
 			shownLines(stdout, MOST_SHARE_SAID);
 		// A failed share's hint names the share this mycelium can run.
-		const asked = { ...(readOnly ? { readOnly } : {}), ...lifted };
+		const asked = { ...(readOnly ? { readOnly } : {}), ...lifted, ...cut };
 		if (said) return { ok: false, reason: said, ...asked };
 		const wrote = stderr.trim() || stdout.trim();
 		return {
@@ -1460,10 +1479,15 @@ export async function spawnHeld(
 			: `${asked.firstText}\n\nNo folder of your own could be made on this room before you started. As your first act make one under ${ROOM_TREES} (mkdir ${lane}), work only in it, and name it in your hello.`;
 	// A session given first words is told itself where its quest came to
 	// read only: its ticks and journal lines would stay on the room unsaid.
-	const told =
-		begun !== undefined && shared.ok && shared.readOnly
-			? `${begun}\n\n${READ_ONLY_TOLD}`
-			: begun;
+	// And it is told which files stand empty there by that machine's own
+	// writer, shared or not: found empty and unsaid, they read as lost.
+	const tellings = [
+		...(shared.ok && shared.readOnly ? [READ_ONLY_TOLD] : []),
+		...(shared.cut === undefined
+			? []
+			: [cutTold(shared.cut, (names) => betweenMarks(names, draw))]),
+	];
+	const told = begun === undefined ? begun : [begun, ...tellings].join("\n\n");
 	const starting = {
 		...alike,
 		...(folder !== undefined ? { folder } : {}),

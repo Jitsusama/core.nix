@@ -24,6 +24,7 @@ import {
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
 import {
+	standsHereUnrecorded,
 	treePlace,
 	treesHere,
 } from "../../../lib/internal/quest/workspace/tree-place.ts";
@@ -50,11 +51,15 @@ import {
 import {
 	askedWhoElse,
 	atItsEnd,
+	blockedMoved,
+	forceUntaken,
 	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
+	noForce,
 	type PruneSaid,
 	prunesSaid,
+	releasedFromHere,
 	sessionsWithin,
 	unsaidEnded,
 	type Within,
@@ -474,7 +479,12 @@ export async function treeRelease(
 	);
 	if (!chosen.ok) return refuse(chosen.reason);
 	const target = chosen.tree;
-	const refused = notOursToChange(target, "release", params.force === true);
+	// A tree moved here under the record of the machine it left gets a
+	// plain release and no more (tree-ended.ts), and no record goes.
+	const moved = standsHereUnrecorded(target, listing.trees);
+	const refused = moved
+		? forceUntaken(target, params.force === true)
+		: notOursToChange(target, "release", params.force === true);
 	if (refused) return refuse(refused);
 	// A tree whose folder is already gone, given back some other way,
 	// leaves only its record, and dropping that deletes nothing, so no
@@ -503,10 +513,14 @@ export async function treeRelease(
 	}
 	const standing = () =>
 		sessionsWithin(state, target.path, () => readSessionsFromQuest(state));
+	const orForce = (takes: string) =>
+		moved
+			? noForce(target)
+			: `Passing force:true, after confirming with the person, ${takes}`;
 	const kept = (within: Within) =>
 		within.attached.length > 0 && !force && !gone
 			? refuse(
-					`Tree at ${displayPath(target.path)} is kept by the ${whyItStands(within)}. Passing force:true, after confirming with the person, takes it from under them and discards what it holds.`,
+					`Tree at ${displayPath(target.path)} is kept by the ${whyItStands(within)}. ${orForce("takes it from under them and discards what it holds.")}`,
 				)
 			: undefined;
 	const before = standing();
@@ -555,7 +569,7 @@ export async function treeRelease(
 	const another = gone ? undefined : keptForAnother(asked);
 	if (another !== undefined) {
 		return refuse(
-			`Tree at ${displayPath(target.path)} is kept: ${another}. Passing force:true, after confirming with the person, takes it from under what runs there and discards what it holds.`,
+			`Tree at ${displayPath(target.path)} is kept: ${another}. ${orForce("takes it from under what runs there and discards what it holds.")}`,
 		);
 	}
 	const end =
@@ -584,6 +598,19 @@ export async function treeRelease(
 		// of the worktree at its next `git worktree prune`.
 		if (gone) return forgetTree(state, target.path, told());
 		const message = error instanceof Error ? error.message : String(error);
+		// A moved tree is found again only by its folder, so one whose
+		// folder went as its provider failed could never be released
+		// again, and the note that it is blocked would stand for good.
+		if (moved && !existsSync(target.path)) {
+			const failed = ` Its provider failed once the folder had gone: ${message}`;
+			return releasedFromHere(
+				state,
+				target,
+				listing.trees,
+				failed + told(),
+				said,
+			);
+		}
 		const detectedAt = new Date().toISOString();
 		setPendingPrune(state.questDir, {
 			path: target.path,
@@ -597,6 +624,7 @@ export async function treeRelease(
 				`Releasing the tree at ${displayPath(target.path)} was stopped as its provider worked on it: ${message} Release it again.${told()}`,
 			);
 		}
+		if (moved) return refuse(`${blockedMoved(target, message)}${told()}`);
 		// A release refused though forced has no further force to offer.
 		// One refused unforced gets here only for a tree the quest cut.
 		// Whether to discard what it holds is its session's to judge
@@ -616,6 +644,9 @@ export async function treeRelease(
 	} finally {
 		end?.settled();
 		heard?.settled();
+	}
+	if (moved) {
+		return releasedFromHere(state, target, listing.trees, told(), said);
 	}
 	const removal = removeTreeFromQuest(state.questDir, target.path);
 	if (!removal.ok) return refuse(`${removal.reason}${told()}`);

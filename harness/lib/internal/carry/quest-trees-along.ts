@@ -77,6 +77,7 @@ import {
 	parseSessionRecord,
 	type SessionRecord,
 } from "../quest/sessions/session-registry.ts";
+import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import {
 	type RostersRead,
 	rostersRead,
@@ -87,6 +88,7 @@ import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { treesListedHere } from "./quest-here.ts";
+import { type StartTaken, startTakenBy } from "./start-taken.ts";
 
 /** How long the reading of the tree records may take by default. */
 const READ_WITHIN_MS = 60_000;
@@ -110,10 +112,20 @@ export interface Along {
 	readonly left: readonly TreeLeft[];
 }
 
-/** What a session's carry takes: its own trees, and its quest's. */
+/**
+ * What a session's carry takes: its own trees, its quest's, and the
+ * checkout it was started in where that goes by its folder.
+ */
 export interface Taken {
 	readonly own: readonly string[];
 	readonly along: Along;
+	readonly start?: StartTaken | undefined;
+}
+
+/** Where a session was started, and the folder the work tool cuts trees in. */
+export interface StartedIn {
+	readonly cwd: string;
+	readonly trees: string;
 }
 
 /** Where the trees that go along are read from. */
@@ -148,24 +160,55 @@ const NONE: Along = { go: [], left: [] };
  * `home`: the trees the broker's records say it holds, read afresh,
  * and of `quest`, the one it has loaded, those that go along and
  * those left, by the done files in `handover`. Rejects where its own
- * trees can't be read; its quest's are then never asked of.
+ * trees can't be read; its quest's are then never asked of. Told
+ * where it was `started`, it takes that folder too where it is a
+ * checkout none of those trees holds and a carry can bring whole
+ * (start-taken.ts), and rejects where it is one a carry can't.
  */
 export async function treesTakenBy(
 	session: string,
 	quest: string | undefined,
 	home: string,
 	handover?: string,
+	started?: StartedIn,
 ): Promise<Taken> {
 	const own = await treesHeldByNow(session);
-	if (quest === undefined) return { own, along: NONE };
-	const along = await questTreesAlong(quest, session, own, {
-		quests: questsDir(),
-		registry: sessionRegistryDir(),
-		records: treeRecordDir(),
-		home,
-		...(handover === undefined ? {} : { handover }),
+	const along =
+		quest === undefined
+			? NONE
+			: await questTreesAlong(quest, session, own, {
+					quests: questsDir(),
+					registry: sessionRegistryDir(),
+					records: treeRecordDir(),
+					home,
+					...(handover === undefined ? {} : { handover }),
+				});
+	if (started === undefined) return { own, along };
+	const start = await startTakenBy(
+		session,
+		started.cwd,
+		[...own, ...along.go],
+		{ home, trees: started.trees, scratches: questWorkspacesRoot() },
+	);
+	return { own, along, start };
+}
+
+/**
+ * Rejects, as {@link treesTakenBy} does, where the checkout `session`
+ * was started in, `cwd`, keeps it on the machine whose home and trees
+ * `from` names (start-taken.ts): a look that changes nothing, for a
+ * carry to take before it ends its session's run. Its own trees are
+ * asked of, since one that holds the folder goes by its record.
+ */
+export async function startGoesFor(
+	session: string,
+	cwd: string,
+	from: { readonly home: string; readonly trees: string },
+): Promise<void> {
+	await startTakenBy(session, cwd, await treesHeldByNow(session), {
+		...from,
+		scratches: questWorkspacesRoot(),
 	});
-	return { own, along };
 }
 
 /**

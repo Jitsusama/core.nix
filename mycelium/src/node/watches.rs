@@ -274,7 +274,10 @@ mod tests {
             realm: None,
             proposes: false,
         };
-        match sender.ask(&Request::Send(draft)).expect("the node answers") {
+        match sender
+            .ask(&Request::Send(draft.into()))
+            .expect("the node answers")
+        {
             Ok(Response::Sent(sent)) => sent,
             other => panic!("the node sends the message: {other:?}"),
         }

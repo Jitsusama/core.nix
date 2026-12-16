@@ -7,10 +7,15 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { seatSessionsPath } from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
+import {
+	addTreeToQuest,
+	removeTreeFromQuest,
+} from "../../../../lib/internal/quest/workspace/trees.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { fakeCtx, refused, succeeded } from "../_helpers.ts";
 import {
@@ -163,6 +168,31 @@ describe("a quest's tree given back with `tree-release`", () => {
 		).toEqual([[path, true, false]]);
 		expect(released.message).toContain(sentence);
 		expect(times(journey(), sentence), "times the Journey says it").toBe(1);
+	});
+
+	it("is not said to have ended, sealed as its quest is, where the quest's record of it names another machine only", async () => {
+		const { state, asked, path, act } = await sealedWithATreeLeft();
+		// A tree moved here keeps the record of the machine it left.
+		const left = hostname() === "kestrel" ? "osprey" : "kestrel";
+		const questDir = state.questDir ?? "";
+		removeTreeFromQuest(questDir, path);
+		addTreeToQuest(questDir, {
+			path,
+			providerId: "recording",
+			host: left,
+			origin: "scaffolded",
+		});
+
+		const released = succeeded(
+			await act({ action: "tree-release", cwd: path }),
+		);
+
+		expect(
+			asked.map((input) => [input.path, input.ended, input.force]),
+		).toEqual([[path, undefined, false]]);
+		expect(released.message).toContain(
+			`The hypha's record of it on ${left} stays`,
+		);
 	});
 
 	it("has what its provider said in the refusal where the release of a sealed quest's tree fails", async () => {

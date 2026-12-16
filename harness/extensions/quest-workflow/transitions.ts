@@ -74,7 +74,7 @@ import {
 import { mission } from "./verbs/mission.ts";
 import { necromass } from "./verbs/necromass.ts";
 import { needAdd, needRemove } from "./verbs/needs.ts";
-import { orchestrate } from "./verbs/orchestrate.ts";
+import { orchestrate, unorchestrate } from "./verbs/orchestrate.ts";
 import {
 	ancestors,
 	expand,
@@ -92,6 +92,8 @@ import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
 import {
+	changesAskedAtSeal,
+	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
 	undeliveredAtSeal,
@@ -551,17 +553,27 @@ async function dispatch(
 		case "lines":
 			return lines(state, params);
 		case "orchestrate":
-			return orchestrate(state, params, true);
+			return orchestrate();
 		case "unorchestrate":
-			return orchestrate(state, params, false);
+			return unorchestrate(state, params);
 		case "think":
 		case "draft":
 		case "build":
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
-			// Asked before anything is counted: a merge is not a delivery, so
-			// what the quest merged that no machine of theirs runs is open.
+			// Asked before anything is counted, and first, since a change its
+			// host says has merged is then held against their machines: only
+			// a change read open now, or one whose host won't say, is open.
+			const askedAt = await changesAskedAtSeal(
+				state,
+				pi,
+				params.action,
+				params,
+				signal,
+			);
+			// A merge is not a delivery, so what the quest merged that no
+			// machine of theirs runs is open.
 			const undelivered = await undeliveredAtSeal(
 				state,
 				pi,
@@ -570,9 +582,15 @@ async function dispatch(
 				signal,
 			);
 			return (
-				sealHeld(state, ctx, params.action, params, undelivered) ??
+				sealHeld(state, ctx, params.action, params, undelivered, askedAt) ??
 				saidWithSeal(
-					await concludeOrRetire(state, params.action, params, signal),
+					await concludeOrRetire(
+						state,
+						params.action,
+						params,
+						signal,
+						rewordedAtSeal(state, ctx, params.action, params),
+					),
 					undelivered,
 				)
 			);

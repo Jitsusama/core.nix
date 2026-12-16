@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../record.ts";
 import { parseQuestFrontMatter } from "./frontmatter.ts";
-import { checkboxProgress } from "./quest-doc.ts";
+import { checkboxItems, checkboxProgress } from "./quest-doc.ts";
 
 /** A primary plan with items still unchecked, and its tallies. */
 export interface PlanDrift {
@@ -45,29 +45,53 @@ const NOTHING_LEFT: PlanLeft = { known: true, drift: undefined };
  * names is not there or can't be read.
  */
 export function primaryPlanLeftIn(questDir: string): PlanLeft {
+	const read = primaryPlanIn(questDir);
+	if (!read.known) return read;
+	if (read.plan === undefined) return NOTHING_LEFT;
+	const { done, total } = checkboxProgress(read.plan.text);
+	if (total === 0 || done >= total) return NOTHING_LEFT;
+	return { known: true, drift: { planId: read.plan.id, done, total } };
+}
+
+/**
+ * The items of the primary plan of the quest in `questDir`, by their
+ * words, those unchecked apart from those ticked: none of either
+ * where it names no plan, and nothing where that is not known, as
+ * {@link primaryPlanLeftIn} says it.
+ */
+export function primaryPlanItemsIn(
+	questDir: string,
+): ReturnType<typeof checkboxItems> | undefined {
+	const read = primaryPlanIn(questDir);
+	return read.known ? checkboxItems(read.plan?.text ?? "") : undefined;
+}
+
+/** The primary plan a quest's README names, read, or the file that could not be. */
+function primaryPlanIn(
+	questDir: string,
+):
+	| { readonly known: true; readonly plan?: { id: string; text: string } }
+	| { readonly known: false; readonly unread: "readme" | "plan" } {
 	let readme: string;
 	try {
 		readme = readFileSync(join(questDir, "README.md"), "utf8");
 	} catch (error) {
 		// No README names no plan; one there and unreadable may name any.
 		return isRecord(error) && error.code === "ENOENT"
-			? NOTHING_LEFT
+			? { known: true }
 			: { known: false, unread: "readme" };
 	}
 	const said = parseQuestFrontMatter(readme);
 	if (said === undefined) return { known: false, unread: "readme" };
 	const planId = said.frontMatter.primaryPlanId;
-	if (!planId) return NOTHING_LEFT;
-	let planText: string;
+	if (!planId) return { known: true };
 	try {
-		planText = readFileSync(join(questDir, "plans", `${planId}.md`), "utf8");
+		const text = readFileSync(join(questDir, "plans", `${planId}.md`), "utf8");
+		return { known: true, plan: { id: planId, text } };
 	} catch {
 		// Named and not there to count: its items are not known.
 		return { known: false, unread: "plan" };
 	}
-	const { done, total } = checkboxProgress(planText);
-	if (total === 0 || done >= total) return NOTHING_LEFT;
-	return { known: true, drift: { planId, done, total } };
 }
 
 /**

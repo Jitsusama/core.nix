@@ -35,7 +35,11 @@ import {
 import { indexSessionFiles } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { askWake } from "../../../lib/internal/session/park.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
-import { endTarget, selfEndTarget } from "../../../lib/mesh/end.ts";
+import {
+	endTarget,
+	OWN_END_OTHERWISE,
+	selfEndTarget,
+} from "../../../lib/mesh/end.ts";
 import { groupNamed, homeOf } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
 import { heldOnce } from "../../../lib/mesh/liveness.ts";
@@ -176,7 +180,7 @@ async function endSelf(
 	const plain = target.owner.session === undefined;
 	if (plain && !ctx && !at.endProcess) {
 		return answer(
-			"Nothing ended: this pi gave the call nothing to quit by, so its window or its holder ends it.",
+			`Nothing ended: this pi gave the call nothing to quit by, so ${OWN_END_OTHERWISE}.`,
 		);
 	}
 	// Filled once its record is read, which the close then writes to.

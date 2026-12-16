@@ -29,3 +29,14 @@ weighed and leads those that could go when idle, one holding
 sessions goes only where another that takes them has the space and
 the memory, and one more is wanted where none that takes sessions
 has space.
+
+`unplaced.rs` holds what a pack makes of the runs machines say they
+hold unplaced: their cores count whole beside the cores taken, over
+each ready machine that says it, weighed or not; a run that has
+waited a quarter of an hour, or a word older than ten minutes,
+stops one fewer; one more says how many machines' worth is short,
+held to what the placers' lists are short of where they say;
+those that could go together are fewer by what is held; a watch
+spares one fewer through the ten readings after a long wait, and
+while a machine that said what it held says it no more; and the
+sentence and an hour's line say them.
