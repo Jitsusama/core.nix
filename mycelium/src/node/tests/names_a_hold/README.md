@@ -10,7 +10,11 @@ that book and says from it.
   holds and leaves with a code has the book's file say that code by
   the hold; and the node tells the book what the holder kept of its
   program's end, read where the node's holds keep it, and how the
-  holder itself ended where that doesn't read. The holder is a
+  holder itself ended where that doesn't read. A node started
+  again over a book whose holds ended while none ran says, at its
+  first judgement and at none after, the end each holder kept, and
+  none of an outcome that doesn't read; and a hold a session names
+  at that first judgement says no end. The holder is a
   stand-in; no case has a real holder keep an outcome and end.
 - `listed.rs`: the starts that began a hold, as the daemon
   interface's `start` kind holds them. `hello` names the kind with
