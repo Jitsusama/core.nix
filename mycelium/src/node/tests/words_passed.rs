@@ -4,9 +4,10 @@
 //! listed, twice, the book of starts read and each row weighed. A
 //! telling that moves only words a session says for a viewer is
 //! passed on to whoever watches and judges nothing, and a judgement
-//! lists what is held once. Of those words only a session's own
-//! cell reads any, so one moved makes that cell's record again and
-//! no model of every cell and network.
+//! lists what is held once, and not at all while the folder of
+//! holds stands as the last listing found it. Of those words only a
+//! session's own cell reads any, so one moved makes that cell's
+//! record again and no model of every cell and network.
 
 use super::moved_alone::{held_as, judged_again};
 use super::said_held::holds;
@@ -50,6 +51,27 @@ fn second(word: &str, said: &Value) -> Value {
 /// judged once: `s-1` to `s-3`, the second held as `h-2`.
 fn judged(dir: &Path, store: &Memory) -> Shared<Memory> {
     holds(dir, "h-2", 7002, &["pi"]);
+    sessions_judged(dir, store)
+}
+
+/// As [`judged`], over a folder of holds long unmoved: the record
+/// of `h-2` says its count of joins, as a holder of today writes
+/// one, and the folder and all in it say they were last written an
+/// hour ago.
+fn judged_long_held(dir: &Path, store: &Memory) -> Shared<Memory> {
+    holds(dir, "h-2", 7002, &["pi"]);
+    let record = dir.join("held").join("h-2.json");
+    let said = fs::read(&record).expect("its record reads");
+    let mut says: Value = serde_json::from_slice(&said).expect("a record");
+    says["joined"] = json!(0);
+    fs::write(&record, says.to_string()).expect("its record is written");
+    crate::stand_in::stood_an_hour(&dir.join("held"));
+    sessions_judged(dir, store)
+}
+
+/// Skiff's node over `dir`, three sessions of its own in `store`
+/// judged once, with what `dir` holds.
+fn sessions_judged(dir: &Path, store: &Memory) -> Shared<Memory> {
     store.start_here("s-1", says("s-1", "OAR001", 7001), true);
     store.start_here("s-2", says("s-2", "OAR002", 7002), true);
     store.start_here("s-3", says("s-3", "OAR003", 7003), true);
@@ -95,6 +117,35 @@ async fn a_judgement_lists_what_is_held_once() {
     judging.await.expect("the judging runs to its end");
 
     assert_eq!(listed(&skiff) - before, 1, "one listing serves the pass");
+}
+
+// At rest nothing is taken or let go between one judgement and the
+// next, and a node judges more than once a second: each judgement
+// listed what is held, every record opened, to find what the one
+// before it found. A folder of holds that stands as it was listed
+// is listed by no judgement again, and each session's hold is found
+// as it was.
+#[tokio::test]
+async fn a_judgement_lists_no_hold_again_while_the_folder_of_holds_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged_long_held(dir.path(), &store);
+    let begun = || {
+        skiff
+            .judgements
+            .begun
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+    let numbered = begun();
+
+    store.start_here("s-2", second("title", &json!("Bailing")), true);
+    assert_eq!(told(&skiff).await, 0, "a title moved lists no hold again");
+
+    assert_eq!(begun(), numbered + 1, "though it judges whole");
+    let judged = held_as(&skiff, "s-2");
+    let title = &judged.presence["title"];
+    assert_eq!(*title, json!("Bailing"), "its title is held as said");
+    assert_eq!(judged.held.as_deref(), Some("h-2"), "and its hold is found");
 }
 
 // Most tellings of a busy node move only what a session says for a

@@ -139,9 +139,14 @@ const naming = (starts = true) =>
 		];
 	});
 
-/** What its node was asked, in order. */
+/**
+ * What its node was asked, in order, but for its hold's folder, which
+ * every start asks once.
+ */
 const asks = (heard: Awaited<ReturnType<typeof naming>>): unknown[] =>
-	heard.connections.map((on) => Object.keys(on.said[0] ?? {})[0]);
+	heard.connections
+		.map((on) => Object.keys(on.said[0] ?? {})[0])
+		.filter((kind) => kind !== "HeldOwn");
 
 /**
  * One pi on `log` with both workflows loaded: what it sent to start a

@@ -249,7 +249,15 @@ loads the install and the install is `main`.
     where the conversation was made or ends without starting pi; a
     carry brought it, and its launcher asks where it begins (below);
     or it runs in the tree cut under its sprout's name, where that
-    cut begins it. Any other seat keeps the code it runs: a hold
+    cut begins it. A fourth is asked of its node as the seat starts
+    (`HeldOwn`, `lib/internal/reload/laid.ts`): the folder its hold
+    was begun in, which vouches where it is the folder its record's
+    first line names and the folder the seat runs in, since a start
+    under any launcher then begins there or in a tree cut at that
+    path. PUR3W9 read 91 holds on eleven machines on 16 December:
+    every one of the twelve starts made again with hold and record
+    in one folder ran in it, under four launchers. Any other seat
+    keeps the code it runs: a hold
     begun in the folder all trees lie in, a sprout begun under the
     worker's home and a cut that made no tree all come back in the
     worker's home. Its entry says why, and its session is told why
@@ -400,6 +408,56 @@ loads the install and the install is `main`.
     hosted conversation, a subagent, a pi with no screen, a pi started
     from another pi's command, or one run from a tree, and
     `PI_FOLLOW_INSTALL=off` turns it off too.
+- **A room's seat asked from outside to begin again.** Only a new
+  process takes a launcher's new word or a setting read at a start,
+  and until 16 December only a lay made one. That day 51 sessions on
+  seven machines were each told to name their hold's next start,
+  park it and end their pi from their own shell, round every check
+  above; one came back in another folder than its conversation was
+  made in and stood at pi's question 32 minutes, its two commands
+  cut. So another cell asks with a steer whose act is `again`
+  (`echo '{"act":"again","at":"<ISO time>","from":"<its address>"}'
+  | mycelium steer <the session's address>`), which the mesh hands
+  to the seat's follower (`asked-again.ts`,
+  `lib/internal/reload/begin-again.ts`). The follower weighs it by
+  the checks a lay is weighed by, the same code, and answers the
+  asker by a mesh message each time where it stands.
+  - Where a check that doesn't pass by itself refuses (a room that
+    keeps no conversation, a record or a folder a start would miss,
+    a tree that moved, a start nothing says begins where the
+    conversation was made), it stays as it was and the ask is
+    dropped, said as a finding with the check's own words and what
+    would satisfy it (`kept-said.ts` `askedMends`).
+  - Where something that passes holds it (a run, a command out, a
+    prompt, its person at its window), it says so once, naming it,
+    and goes by itself at the first look or run's end that loses
+    nothing. A run that gives way to something named is said once
+    more. An ask stands a day, and through two quits that didn't
+    hold; then it is dropped and said so.
+  - As it quits it says that every check passed, the session and
+    the folder it begins in, and what it has out that the start
+    takes up. It goes whatever harness is laid, on the one its
+    node's link leads to, and waits no place in a spread: whoever
+    asks several seats paces them.
+  - The start that follows tells the asker it is back, with the
+    seconds since the process before wrote that it left. Each ask
+    and answer is a `begin-again` entry in the session's log,
+    stamped with the process that wrote it, which is how a runtime
+    a reload made takes up what stands and how a start knows whom
+    it owes word.
+  - A parked session is not woken for one. Reading it as it next
+    starts, it answers that it has begun again since, as does any
+    session whose pi started after the ask was written.
+  - The person's own ask (a steer naming them or nobody) is their
+    order: it doesn't wait out their being at its window, and is
+    answered in that window.
+  - Not held: a session no follower runs in (off a room, hosted,
+    with no screen, from another pi's command, with following off)
+    answers that it stays, since nothing there can ask a node for a
+    start. Not proved by a test: a real pi begun again by an ask;
+    the tests stand in for its node and its quit. An asker on
+    another machine reaches the session only where every node on
+    the way knows the act; an older one refuses the steer.
 - **MCP servers kept across a reload.** pi drops what an extension
   registered as it loaded, so on 30 October every reloaded session
   lost the tool gateway. The servers pi lists as a reload begins are

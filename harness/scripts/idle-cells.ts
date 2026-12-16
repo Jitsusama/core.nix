@@ -48,6 +48,7 @@ import {
 	type Wake,
 	type WakeBy,
 } from "./idle-cells-log.ts";
+import { type RealmRead, readRealms, realmLine } from "./idle-cells-realm.ts";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -162,6 +163,11 @@ export interface IdleCells {
 	readonly at: string;
 	readonly cells: readonly CellDay[];
 	readonly sums: Sums;
+	/**
+	 * Each realm's idle cells as they stood when it was counted, or why
+	 * its node didn't say; missing from a count that asked no node.
+	 */
+	readonly realms?: readonly RealmRead[];
 	/** Logs written since the day began that couldn't be read. */
 	readonly logsUnread: number;
 	readonly knownWrong: readonly string[];
@@ -182,6 +188,7 @@ const KNOWN_WRONG = [
 	"A cell that left this machine or ended keeps its wakes and loses its last rest, which nothing in its log ended.",
 	"A cell parked before a version that says so as it wakes reads as holding its process.",
 	"The seconds to a parked cell's first act run from the sending machine's clock to this one's.",
+	"A cell starting again onto a newly laid harness says it is parked for the seconds that takes, and is counted so if read then; a park whose holder went with a restart of its machine still reads as parked across the realm.",
 ];
 
 /** Sum the day from what each log said and the cells that live here. */
@@ -192,6 +199,7 @@ export function idleCells(opts: {
 	logs: ReadonlyMap<string, LogDay>;
 	live: readonly LiveCell[];
 	logsUnread?: number;
+	realms?: readonly RealmRead[];
 }): IdleCells {
 	const from = Date.parse(`${opts.day}T00:00:00.000Z`);
 	const end = Math.min(opts.now, from + DAY_MS);
@@ -254,6 +262,7 @@ export function idleCells(opts: {
 		at: new Date(opts.now).toISOString(),
 		cells,
 		sums: sumsOf(cells, memoryGuessed),
+		...(opts.realms === undefined ? {} : { realms: opts.realms }),
 		logsUnread: opts.logsUnread ?? 0,
 		knownWrong: KNOWN_WRONG,
 	};
@@ -386,6 +395,7 @@ export function formatIdleCells(count: IdleCells): string {
 		"",
 		`- **At rest:** ${hours(s.idleHours)} cell-hours idle, ${hours(held)} of them holding a process and ${hours(s.parkedHours)} parked, holding none. The held hours kept ${s.gbHours.toFixed(1)} GiB-hours of memory.`,
 		`- **Now:** ${s.parkedNow} of ${s.idleNow} idle cells hold no process (${share(s.parkedNow, s.idleNow)}).`,
+		...(count.realms ?? []).map(realmLine),
 		`- **Wakes:** ${s.wakes}. ${s.cold.wakes} found the prompt cache cold and their first calls cost ${dollars(s.cold.cost)} (median ${dollars(s.coldMedian)}), ${dollars(s.coldWrite)} of it writing the cache again; ${s.warm.wakes} found it warm for ${dollars(s.warm.cost)} (median ${dollars(s.warmMedian)}).`,
 		`- **Cold after:** under five minutes of rest ${s.coldAfter.minutes.wakes} (${dollars(s.coldAfter.minutes.cost)}), five minutes to an hour ${s.coldAfter.anHour.wakes} (${dollars(s.coldAfter.anHour.cost)}), an hour or more ${s.coldAfter.longer.wakes} (${dollars(s.coldAfter.longer.cost)}).`,
 		`- **Wakes that came to nothing:** ${s.nothing.wakes} runs called no tool, for ${dollars(s.nothing.cost)}; ${s.waited.wakes} more only set a wait again, for ${dollars(s.waited.cost)}.`,
@@ -632,8 +642,15 @@ function readJson(path: string): Readonly<Record<string, unknown>> {
 	}
 }
 
-/** Count this machine's day from its disk. */
-export async function countHere(day: string, now: number): Promise<IdleCells> {
+/**
+ * Count this machine's day from its disk, with each realm its nodes
+ * serve as `realms` reads them.
+ */
+export async function countHere(
+	day: string,
+	now: number,
+	realms: () => readonly RealmRead[] = readRealms,
+): Promise<IdleCells> {
 	const machine = hostname();
 	const { logs, unread } = await readLogs(sessionsDir(), day, now);
 	return idleCells({
@@ -642,6 +659,7 @@ export async function countHere(day: string, now: number): Promise<IdleCells> {
 		machine,
 		logs,
 		logsUnread: unread,
+		realms: realms(),
 		live: liveCells(
 			join(stateDir("mesh-workflow"), "presence"),
 			join(stateDir("park-workflow"), "parked"),

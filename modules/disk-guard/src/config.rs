@@ -268,6 +268,15 @@ pub enum Source {
     /// sessions left its disk as full (`plan::windows`). A span
     /// shorter than a band's own clock, `0s` too, leaves that clock,
     /// and none keeps longer than a healthy disk does.
+    /// `temp_keeps` is how long an entry of a quest at work's `tmp/` is
+    /// kept with nothing written to it, awake, on a disk no worse than
+    /// filling, a week unless said: a nearly full disk waits a day for
+    /// one, or this where it is shorter, and a critically full one six
+    /// hours. Where a live session works on the quest, an entry goes
+    /// by the same clocks and never sooner than `live_temp_keeps`, two
+    /// days unless said. Neither may be under those six hours: no disk
+    /// takes one sooner, and a pass can reach an entry hours after the
+    /// survey that dated it.
     Workspaces {
         path: PathBuf,
         quests: PathBuf,
@@ -285,6 +294,10 @@ pub enum Source {
         machine: Option<PathBuf>,
         #[serde(default = "a_day")]
         session_keeps: Span,
+        #[serde(default = "a_week")]
+        temp_keeps: Span,
+        #[serde(default = "two_days")]
+        live_temp_keeps: Span,
     },
     /// A temporary directory's per-run leftovers: the one named, or the
     /// account's own, which on a Mac is a folder of its own under
@@ -367,6 +380,14 @@ fn middle_rank() -> u8 {
 
 fn a_day() -> Span {
     Span(Duration::from_hours(24))
+}
+
+fn two_days() -> Span {
+    Span(Duration::from_hours(2 * 24))
+}
+
+fn a_week() -> Span {
+    Span(Duration::from_hours(7 * 24))
 }
 
 /// The running account's own temporary folder: on a Mac the one the system
@@ -457,6 +478,8 @@ impl Source {
                 shared,
                 machine,
                 session_keeps: _,
+                temp_keeps: _,
+                live_temp_keeps: _,
             } => [path, quests]
                 .into_iter()
                 .chain(trees)
@@ -524,6 +547,25 @@ impl Source {
                     return Err(format!(
                         "it watches {}, which is not an absolute path",
                         path.display()
+                    ));
+                }
+            }
+            Source::Workspaces {
+                temp_keeps,
+                live_temp_keeps,
+                ..
+            } => {
+                let terms = [
+                    ("temp_keeps", temp_keeps),
+                    ("live_temp_keeps", live_temp_keeps),
+                ];
+                if let Some((name, _)) = terms
+                    .iter()
+                    .find(|(_, term)| term.0 < Duration::from_hours(6))
+                {
+                    return Err(format!(
+                        "its {name} is under six hours, which a critically full disk waits \
+                         for what a quest left in its tmp/"
                     ));
                 }
             }

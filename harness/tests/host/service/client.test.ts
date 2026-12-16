@@ -9,6 +9,7 @@ import {
 	type ControlBackend,
 	dispatchControl,
 } from "../../../host/service/dispatch.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 let folder: string;
 let server: Server | undefined;
@@ -44,7 +45,7 @@ async function hostAnswering(
 		});
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(socket, done));
+	await new Promise<void>((done) => listening.listen(socketName(socket), done));
 	return socket;
 }
 

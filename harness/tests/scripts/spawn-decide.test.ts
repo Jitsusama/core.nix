@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { SPAWN_STAYS } from "../../extensions/quest-workflow/launched-spawn.ts";
 import { leaveFirstWords } from "../../lib/internal/quest/sessions/first-words.ts";
+import { socketNamesEnv } from "../host/service/support/socket-names-env.ts";
 
 const SCRIPT = join(
 	import.meta.dirname,
@@ -82,6 +83,7 @@ function decideWith(
 					XDG_RUNTIME_DIR: runtime,
 					MYCELIUM_REALM: "work",
 					PI_HOME_REALM: "work",
+					...socketNamesEnv(),
 					...env,
 				},
 			},

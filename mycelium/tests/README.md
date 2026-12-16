@@ -209,8 +209,10 @@ reader.
   node by, with the cases that hold it: which lines of a node's
   journal say a reading of its link wasn't done in time, a case that
   judged nothing run anew until it judges or failed once its runs
-  and its wait are out, and an asking of a node ended where the node
-  doesn't answer, its end of the socket seen to hang up.
+  and its wait are out, an asking of a node ended where the node
+  doesn't answer or as its case lets it go, its end of the socket
+  seen to hang up, and that socket telling half a line from a whole
+  one.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -254,6 +256,13 @@ reader.
   temporary folder of its own where it was given no other; and,
   refused for a folder that is gone or that its node won't read,
   ending by who is told of it
+- `no_folder_named.rs`: a program whose login names neither a
+  runtime folder nor a temporary one, or names each with no
+  letters, going no further: a command that looks for no node and
+  a node that serves no socket, its own socket named or not, each
+  ending refused (77) and told which variable names the folder;
+  and a command that names its socket asking that one all the same,
+  as a node told a temporary folder alone serves its socket in it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
@@ -279,6 +288,15 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `hyphae_listed.rs`: `mycelium hyphae list` to each of its readers,
+  against a stand-in node: through a pipe every quest a row in the
+  order of its id, and with `-o json` the page's one line, each byte
+  for byte, on a machine and through a worker socket, with `--all`
+  as without it, and one line where the node lists none; at a
+  terminal a table under its heads, of the quests that haven't ended,
+  the one changed last at its end, the rest counted in a closing line
+  and listed with `--all`, when it changed going first at a narrow
+  one, and what a worker machine read elsewhere in a table of its own
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut
@@ -450,6 +468,12 @@ reader.
   log saying once a link which machine is linked so, by which dial
   and on which keys, where a link with no such word shares a quest
   whole
+- `regrown.rs`: `mycelium regrow SESSION` asking a stand-in for
+  this machine's node, or for the worker socket a worker's session
+  was told, for the session named and nothing else: its one line of
+  where the session stands, what was ended for it and how long it
+  took, the answer printed as given for JSON, a refusal ending 1 in
+  the node's words, and a node from before the ask said so
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C,
@@ -531,6 +555,11 @@ reader.
   process told no hold whose worker socket
   is not asked told on its error output that its hold was not read;
   and a hold of its own account's that ended still told how it ended
+- `send_asked.rs`: `mycelium send` asking a stand-in node once: a
+  session's line in the bytes it always was, the barest and one that
+  says each thing a send may; one that names no sayer asking no node
+  and ending as a line typed wrongly does; and a program's line,
+  naming no sender, with its label as the one key more
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
@@ -594,7 +623,8 @@ reader.
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
 - `socket_home/`: a temporary home with the path in it where a
-  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs`,
+  stand-in node answers, that `hyphae.rs`, `hyphae_listed.rs`,
+  `stands.rs`, `vita.rs`,
   `vita_humus.rs` and `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
