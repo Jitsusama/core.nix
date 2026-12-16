@@ -17,6 +17,7 @@ import {
 	archiveNamedIn,
 	layScratch,
 	noneToLay,
+	partsNotLaid,
 	partsUnlaid,
 	withPacked,
 } from "./scratch-laid.ts";
@@ -46,7 +47,8 @@ export function layBeside(
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
  * nothing is told as none to lay; one that says it went in parts,
- * which a later harness packs, is told as not laid; one that says
+ * which a later harness packs, is told as not laid, beside whatever
+ * an archive it names too brought; one that says
  * nothing of a
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
@@ -63,6 +65,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 					archive: join(arriving.from, name),
 					scratch: arriving.scratch,
 					now: arriving.clock.now(),
+					unlaid: partsNotLaid(handover),
 				});
 	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));

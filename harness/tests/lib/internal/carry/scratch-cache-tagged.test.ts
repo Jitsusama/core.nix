@@ -89,8 +89,7 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 	it("says no bytes of a folder once its time to weigh is past", async () => {
 		const at = places();
 		wrote(at.scratch, "small/a", "ab");
-		const ticks = [1000, 1000, 2001];
-		const now = () => ticks.shift() ?? 2001;
+		const now = () => 2001;
 
 		expect(
 			await bytesUnder(join(at.scratch, "small"), {

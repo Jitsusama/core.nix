@@ -1,5 +1,5 @@
 /**
- * A done file that says its quest's scratch went in parts, read by
+ * A done file that says its hypha's scratch went in parts, read by
  * an arrival that lays none: a scratch past one archive's bounds
  * goes by a road of the node's own, in parts a later harness packs
  * and lays, and a machine whose harness is from before that must
@@ -7,10 +7,10 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
-import { join } from "node:path";
 import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { wrote } from "./support/scratch-archive.ts";

@@ -11,6 +11,17 @@
  * this harness packed holds no such entry, so the rest is trusted no
  * further. What was laid before it stays laid.
  *
+ * A folder that brings a cache's tag is the one thing passed over
+ * and laid on from. This harness packs none its session's list
+ * doesn't keep, but one from before the tag was known packs such a
+ * folder under any name no rule knew, and machines hold different
+ * harnesses for days; a build may write its tag while the pack
+ * walks, too. A tag marks what is made again and is no way to run
+ * a laid file, so nothing wants the laying stopped: the folder is
+ * named as staying, made again, and nothing of it from its tag on
+ * is laid. What sorted before the tag there is laid
+ * already, and stays.
+ *
  * What stands in the scratch already is the landing machine's to
  * keep. Nothing is written or read through a link standing there, on
  * the way or at the last name. A fenced command of the quest may
@@ -102,6 +113,12 @@ export interface Laying {
 	readonly now: number;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
+	/**
+	 * What its done file says went beside the archive and didn't
+	 * come ({@link partsNotLaid}): said with what stayed, and the
+	 * scratch then isn't laid whole whatever the archive held.
+	 */
+	readonly unlaid?: readonly Stayed[];
 }
 
 /**
@@ -135,23 +152,36 @@ export function noneToLay(handover: Handover): ScratchLaid | undefined {
 }
 
 /**
- * What an arrival says of a scratch `handover` says went in parts,
- * or nothing where it names none. A scratch past one archive's
+ * The scratch as one that stayed, where `handover` says it went in
+ * parts, or none where it names none. A scratch past one archive's
  * bounds goes in parts by a road of the node's own, which a later
  * harness packs and lays; this one lays none, and a session told
- * nothing would take its labs for come. So the scratch is said not
- * laid, whole and needed, whatever else its done file says of it.
+ * nothing would take its labs for come. So the scratch is named
+ * whole and needed, whatever else its done file says of it, an
+ * archive beside the parts too: no carry writes both, and a fenced
+ * command can write a done file.
  */
-export function partsUnlaid(handover: Handover): ScratchLaid | undefined {
+export function partsNotLaid(handover: Handover): readonly Stayed[] {
 	const { scratch } = handover;
-	if (!isRecord(scratch) || scratch.parts === undefined) return undefined;
+	if (!isRecord(scratch) || scratch.parts === undefined) return [];
 	const { parts } = scratch;
-	if (Array.isArray(parts) && parts.length === 0) return undefined;
+	if (Array.isArray(parts) && parts.length === 0) return [];
 	const count = Array.isArray(parts) ? parts.length : undefined;
 	const counted =
 		count === undefined ? "parts" : `${count} part${count === 1 ? "" : "s"}`;
 	const why = `it went in ${counted}, which this machine's harness lays none of`;
-	return { laid: false, files: 0, bytes: 0, ...saidOf([{ path: "./", why }]) };
+	return [{ path: "./", why }];
+}
+
+/**
+ * What an arrival says of a scratch `handover` says went in parts
+ * and names no archive of: not laid ({@link partsNotLaid}). Nothing
+ * where it names no parts.
+ */
+export function partsUnlaid(handover: Handover): ScratchLaid | undefined {
+	const unlaid = partsNotLaid(handover);
+	if (unlaid.length === 0) return undefined;
+	return { laid: false, files: 0, bytes: 0, ...saidOf(unlaid) };
 }
 
 /**
@@ -250,8 +280,10 @@ export function layScratch(laying: Laying): ScratchLaid {
 	if (ended !== undefined) {
 		laid.stayed.push({ path: basename(laying.archive), why: ended });
 	}
+	const unlaid = laying.unlaid ?? [];
+	laid.stayed.push(...unlaid);
 	return {
-		laid: ended === undefined,
+		laid: ended === undefined && unlaid.length === 0,
 		files: laid.files,
 		bytes: laid.bytes,
 		...saidOf(laid.stayed),
@@ -296,6 +328,8 @@ function readEntries(
 ): string | undefined {
 	let at = 0;
 	let keep = KEEPS_NONE;
+	/** Each folder a tag marked, of which nothing more is laid. */
+	const caches: string[] = [];
 	for (let entries = 1; ; entries += 1) {
 		const block = Buffer.alloc(BLOCK);
 		const got = readSync(archive, block, 0, BLOCK, at);
@@ -304,9 +338,16 @@ function readEntries(
 		if (read.kind === "refused") return endedAt(entries, read.why);
 		const { entry } = read;
 		const kept = keep.holds(entry.path);
-		const why = whyNot(entry, entries, bounds, kept);
-		if (why !== undefined) return endedAt(entries, why, entry.path);
+		const passed = caches.some((one) => entry.path.startsWith(`${one}/`));
+		const why = whyNot(entry, entries, bounds, passed ? undefined : kept);
+		if (why !== undefined) {
+			return endedAt(entries, why, passed ? undefined : entry.path);
+		}
 		at += BLOCK;
+		if (passed) {
+			at += entry.folder ? 0 : entry.size + paddingAfter(entry.size);
+			continue;
+		}
 		if (entry.folder) {
 			folderFor(entry.path, laid);
 			continue;
@@ -318,28 +359,42 @@ function readEntries(
 		at += entry.size + paddingAfter(entry.size);
 		// A carry packs its session's list first, so it is read only there.
 		if (entries === 1 && entry.path === KEEP_NAME) keep = keepOf(held);
-		// No carry packs a folder a cache's tag marks unless that list
-		// names it, so none brings one.
-		if (!kept && basename(entry.path) === TAG_NAME && opensAsTag(held)) {
-			return endedAt(entries, WHY.cache, entry.path);
+		const cache = kept ? undefined : cacheTaggedBy(entry, held);
+		if (cache !== undefined) {
+			caches.push(cache);
+			laid.stayed.push({ path: `${cache}/`, why: WHY.cache, needed: false });
+			continue;
 		}
 		layFile(entry, held, laying.now, laid);
 	}
 }
 
 /**
+ * The folder the file `entry`, holding `held`, marks as a cache: the
+ * one it lies in, where it is a tag. Nothing for a tag right in the
+ * scratch, which a carry packs as any plain file, the scratch being
+ * no folder it leaves.
+ */
+function cacheTaggedBy(entry: TarEntry, held: Buffer): string | undefined {
+	const tags = basename(entry.path) === TAG_NAME && opensAsTag(held);
+	return tags && entry.path.includes("/") ? dirname(entry.path) : undefined;
+}
+
+/**
  * Why the entry numbered `entries` ends the laying, by a bound or its
- * name, `kept` saying the archive's own list names it.
+ * name, `kept` saying the archive's own list names it. One that is
+ * passed over, `kept` left out, is held to the bounds alone: it is
+ * laid under no name.
  */
 function whyNot(
 	entry: TarEntry,
 	entries: number,
 	bounds: Bounds,
-	kept: boolean,
+	kept: boolean | undefined,
 ): string | undefined {
 	if (entries > bounds.entries) return WHY.pastEntries(bounds);
 	if (entry.size > bounds.fileBytes) return WHY.large(bounds);
-	return whyNotLaid(entry.path, kept);
+	return kept === undefined ? undefined : whyNotLaid(entry.path, kept);
 }
 
 /** Why the laying ended at the entry numbered `entry`, naming its path. */

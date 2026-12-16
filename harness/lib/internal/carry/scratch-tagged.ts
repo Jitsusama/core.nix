@@ -10,7 +10,8 @@
  * no rule knew (`target-mycelium`, `wt-target`): 68 GB a carry would
  * have named as needed. So a folder holding the tag stays as made
  * again (scratch-goes.ts), and the machine a scratch lands on lays
- * no archive that brings one, since no carry packs it.
+ * nothing of a folder an archive brings one in, from the tag on
+ * (scratch-laid.ts).
  *
  * A tag is a session's word: a fenced command can write one into a
  * folder of real work, and that work then stays on a machine that is
@@ -40,13 +41,30 @@ const AT_ONCE = 64;
 
 /**
  * The most entries weighed over all the folders one packing leaves:
- * about twelve seconds of a disk's answers, on 16 December 2026.
+ * about twelve seconds of a disk's answers on 16 December 2026, read
+ * warm.
  */
 export const WEIGHED_MOST = 500_000;
 
-/** The entries a packing may still weigh. */
+/**
+ * How long one packing weighs the folders it leaves: a disk that
+ * answers cold may take far longer over as many entries, and a
+ * carry's steps are timed.
+ */
+export const WEIGHED_FOR_MS = 20_000;
+
+/** What a packing may still weigh: its entries, and until when. */
 export interface Weighing {
 	left: number;
+	/** The time it weighs until, on `now`'s clock; none: no such end. */
+	readonly until?: number;
+	/** The clock, in milliseconds; this machine's unless a test names one. */
+	readonly now?: () => number;
+}
+
+/** Whether `weighing`'s time is past. */
+function isPast({ until, now = Date.now }: Weighing): boolean {
+	return until !== undefined && now() > until;
 }
 
 /** Whether `held`, what a file of the tag's name holds, opens as a tag. */
@@ -91,8 +109,9 @@ export async function isTagged(folder: string): Promise<boolean> {
 
 /**
  * The bytes the plain files under `folder` hold, followed through no
- * link, or nothing where `weighing` has no entries left for it or a
- * folder in it can't be read: a count cut short would say too few.
+ * link, or nothing where `weighing` has no entries or no time left
+ * for it, or a folder in it can't be read: a count cut short would
+ * say too few.
  */
 export async function bytesUnder(
 	folder: string,
@@ -103,6 +122,7 @@ export async function bytesUnder(
 	try {
 		for (let at = folders.pop(); at !== undefined; at = folders.pop()) {
 			const files: string[] = [];
+			if (isPast(weighing)) return undefined;
 			for await (const entry of await opendir(at)) {
 				weighing.left -= 1;
 				if (weighing.left < 0) return undefined;
@@ -110,6 +130,7 @@ export async function bytesUnder(
 				else if (entry.isFile()) files.push(join(at, entry.name));
 			}
 			for (let from = 0; from < files.length; from += AT_ONCE) {
+				if (isPast(weighing)) return undefined;
 				const sizes = await Promise.all(
 					files.slice(from, from + AT_ONCE).map(async (file) => {
 						const stood = await lstat(file);

@@ -1,8 +1,8 @@
 /**
  * A session's list of what it keeps of the folders a carry leaves as
- * made again: the file `KEEP` right in its quest's scratch.
+ * made again: the file `KEEP` right in its hypha's scratch.
  *
- * A carry leaves the quest's temporary folder, build output and a
+ * A carry leaves the hypha's temporary folder, build output and a
  * folder a cache's tag marks (scratch-goes.ts), and the machine they
  * lie on is then turned down. Some of what such a folder holds is
  * made only at a cost: a release binary a measurement ran against, a
@@ -119,7 +119,8 @@ export async function keptAt(
 	const why = whyNotLaid(line, true);
 	if (why !== undefined) return { path: line, why, needed: true };
 	const parts = line.split("/");
-	for (let at = under.split("/").length; at < parts.length - 1; at += 1) {
+	const from = under === "" ? 0 : under.split("/").length;
+	for (let at = from; at < parts.length - 1; at += 1) {
 		const path = parts.slice(0, at + 1).join("/");
 		const folder = join(scratch, ...parts.slice(0, at + 1));
 		const stood = await stoodAt(folder);

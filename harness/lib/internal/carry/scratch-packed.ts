@@ -70,6 +70,7 @@ import {
 import {
 	bytesUnder,
 	isTagged,
+	WEIGHED_FOR_MS,
 	WEIGHED_MOST,
 	type Weighing,
 } from "./scratch-tagged.ts";
@@ -219,7 +220,8 @@ export async function packScratch(
 	packing: Packing,
 ): Promise<ScratchPacked | undefined> {
 	const bounds = packing.bounds ?? BOUNDS;
-	const plan = await planned(packing, bounds, { left: WEIGHED_MOST });
+	const until = Date.now() + WEIGHED_FOR_MS;
+	const plan = await planned(packing, bounds, { left: WEIGHED_MOST, until });
 	if (plan === undefined) return undefined;
 	const { within, stayed } = plan;
 	if (within.length === 0 && stayed.length === 0) return undefined;
