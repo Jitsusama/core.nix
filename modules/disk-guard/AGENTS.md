@@ -16,8 +16,8 @@ it. What a session must hold to is under «Working on It», below.
 
 ## Where Things Live
 
-Which file holds what is a table in [the README][6], under this heading. A
-source file added here gets its row there in the change that adds it.
+Where the guard's larger parts live is a table in [the README][6], under
+this heading.
 
 ## The Command Line
 

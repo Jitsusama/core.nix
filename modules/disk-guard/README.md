@@ -11,7 +11,8 @@ Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
 most, Status, A measure sizes only what changed, A place costly to walk
 rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices and
 A Mac. The sections after it each explain one thing the guard does.
-«Where Things Live», ahead of it, is the map: which file holds what.
+«Where Things Live», ahead of it, is a table of where the guard's larger
+parts live; it does not name every file.
 
 ## Where Things Live
 
