@@ -306,10 +306,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   read, as off Linux they never can; and a session that says how its
   own hold stood is refused. The cases that read a start kept at the
   node's own socket are held to Linux.
-- `unlike.rs`: what a sprout refused the machine it names is counted
-  as. Each such refusal is counted in the file of the node's realm
-  as a difference from a machine made for the person, and a sprout
-  that begins as none; the helpers a run's cases count by are here.
+- `unlike.rs`: what a sprout refused the machine it names, one
+  refused for its hold's fence and one refused a folder outside its
+  hold's tree are counted as. Each such refusal is counted in the
+  file of the node's realm as a difference from a machine made for
+  the person, and a sprout that begins, or names what is no folder,
+  as none; the helpers a run's cases count by are here.
 - `what_works.rs`: what a sprout refused for its asker's own fault
   ends on, held whole: words past the most a lane is told say how
   many they were, and a folder named that isn't there, isn't a folder
