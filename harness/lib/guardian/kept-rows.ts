@@ -42,8 +42,11 @@ import { isRecord } from "../internal/record.ts";
 import { isRaising } from "../internal/session/wants.ts";
 import { clearWriting, writeWhole } from "../internal/write-whole.ts";
 
-/** The furthest a time lies from 1970 and is still a date, in ms. */
-const LAST_DATE_MS = 8_640_000_000_000_000;
+/**
+ * The furthest a time lies from 1970, in ms, and is still a date. It
+ * is the language's own limit, and no clock of this package.
+ */
+const LAST_DATE = 8_640_000_000_000_000;
 
 /** How long what a writer that died left staged is kept, in ms. */
 const STAGED_FOR_MS = 60 * 1000;
@@ -106,7 +109,7 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	if (typeof yes !== "string") return undefined;
 	// A time that is no date can't be said as a row's start.
 	if (typeof at !== "number" || !Number.isSafeInteger(at)) return undefined;
-	if (Math.abs(at) > LAST_DATE_MS) return undefined;
+	if (Math.abs(at) > LAST_DATE) return undefined;
 	const began = text(data.began);
 	const more = text(data.more);
 	const leave = text(data.leave);
