@@ -23,9 +23,9 @@ one=$(session skiff kestrel Q-ONE)
 refused="its carry was refused, and nothing moved"
 ends_on="mycelium: Q-ONE wasn't carried to osprey: its Find failed, as it said"
 
-# PUR3W9, 16 December 2026: a carry whose find failed was said only
-# as «its Find failed, as it said», and what it said was dropped, so
-# nobody could tell which of five reasons kept the session.
+# A carry whose find failed says «its Find failed, as it said», and
+# what it said is the reason, one of five, that kept the session: the
+# line passing over the session holds it whole.
 case="a carry whose find failed"
 fresh
 listing "$one"
