@@ -40,6 +40,7 @@ QtObject {
         scrolled(expect);
         swiped(expect);
         lifts(expect);
+        leftBehind(expect);
         movedOff(expect);
         backOnIt(expect);
         carriedHereIt(expect);
@@ -607,6 +608,29 @@ QtObject {
         expect("under the launcher's card it's put where niri said, and at its place let go",
             [held, freed].map(kept => [Carried.dragPut(kept).by, Carried.dragPut(kept).kept.phase]),
             [[-300, "held"], [0, "rests"]]);
+    }
+
+    // What lay or stood beside it as it moves to another workspace (Joel,
+    // 2026-12-16: "same with the dog & mail &etc"): drawn as far off as
+    // niri's slide has carried the workspace it left, a screen and a gap
+    // ahead of the ground the cat rides in on, and dropped once out of sight.
+    function leftBehind(expect) {
+        const at = world({});
+        const slides = MarginCat.slides(at.spring);
+        const apart = Stacked.apart(at);
+        const from = { x: 312, y: 7 };
+        for (const [way, said] of [[1, "below"], [-1, "above"]]) {
+            const move = Stacked.moves(from, null, world({ way }));
+            const off = t => Stacked.leftBy(move, t, at);
+            const gaps = [0, 40, 120, slides - 20].map(t =>
+                Math.round((Paths.view(move, t) - off(t)) * way));
+            expect(`moved to the one ${said}, what stood by it sets off from where it stood`,
+                [off(0), Math.sign(off(40))], [0, -way]);
+            expect(`moved to the one ${said}, it keeps a screen and a gap off the ground coming in`,
+                gaps, gaps.map(() => Math.round(apart)));
+            expect(`moved to the one ${said}, the slide done, it's out of sight and dropped`,
+                [Math.abs(off(slides - 20)) > at.height, off(slides)], [true, null]);
+        }
     }
 
     // Carried off the screen's side, then moved to the workspace below, it's

@@ -112,3 +112,44 @@ she walked the floor from there a quarter turn round, as she had hung:
 she drops on her feet now. And a seat on the floor was taken for one on
 the tops, so she walked the top to over it and then straight down the
 window's face; she goes round by a side.
+
+## A Workspace Going Up or Down Under Her
+
+Joel, 16 December: "the cat still stays fixed on the screen when moving
+workspaces instead of staying fixed on the window it is perched on, same
+with the dog & mail &etc". Two things were behind it.
+
+Under three fingers niri holds a screen's workspaces between two, and
+said nothing of it till they lifted, so she, the puppy, her toys and the
+mail stayed on the glass as her window went. niri is patched to say it
+(`modules/niri/says-a-dragged-switch.patch`): how far below its rest the
+workspace in front is drawn, and how fast, while his fingers hold it and
+once more as they lift. The windows daemon keeps that word beside a
+dragged view's and the shell hands it on (`Niri.switchDragged`). All of
+them are drawn that far down (`MarginCatCarried.js`'s `liftHeard()` and
+`dragFrame()`; the screen's `lifted`). Let go, it springs to nought from
+where it was and as fast, and where he let go onto another workspace it
+adds to the move that workspace's word sets off: niri's spring is
+linear, so the two together are the one slide niri draws. The word of
+his letting go and the word of the next workspace come by two watches
+and in either order, so a lift still held as the workspace changes is
+let go as it was last said, and a word of its letting go that comes
+after is dropped. The patched niri runs from his next sign-in after the
+update that carries it; until then nothing is said and nothing changes.
+
+By a key she has always ridden her window off and walked in over the
+next. What stood beside her did not: her play was halted, so the yarn
+and the puppy faded where they stood on the glass, and the ledge's mail
+went at once. They ride off now with the workspace she left, drawn as
+far off as niri's slide has carried it (`MarginCatStacked.js`'s
+`leftBy()`; the screen's `rodeOff`), and are dropped once the slide has
+them out of sight. The ledge is told the ground under it slides
+(`doing.sliding`, true through a held swipe too) and is to hold its row
+as it lay for that long.
+
+Known wrong, and owed: a second change of workspace before the first
+slide is done drops what was riding off where it is; under the
+launcher's card they go at once, as no frame of the slide is asked
+there; asleep, in the overview or on a workspace two screens share she
+is still held to the glass; and nothing rides in with the window she
+arrives on, where the puppy's following begins as it did.
