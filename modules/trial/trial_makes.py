@@ -161,6 +161,22 @@ def _sent(trial: Trial, item: Item, arm: Arm, repeat: int) -> tuple[str, str]:
     return system, line
 
 
+def opening(trial: Trial, of: Of) -> dict[str, object]:
+    """Give what every piece's record opens with: which piece it is, and who made it how."""
+    arm = trial.arms[of.arm]
+    model = trial.models[arm.model]
+    return {
+        "schema": "trial.piece/1",
+        "item": of.item,
+        "arm": of.arm,
+        "repeat": of.repeat,
+        "model": model.name,
+        "maker": model.maker,
+        "effort": arm.effort,
+        "way": arm.way,
+    }
+
+
 def piece(trial: Trial, of: Of) -> Made:
     """Make an arm's piece of an item by one call."""
     item, arm = trial.items[of.item], trial.arms[of.arm]
@@ -172,14 +188,7 @@ def piece(trial: Trial, of: Of) -> Made:
     source = records.read(records.piece(trial.records, of.item, arm.source, of.repeat))
     files = (*arm.system_add, *arm.ask_add, *([arm.instruction] if arm.instruction else []))
     record: dict[str, object] = {
-        "schema": "trial.piece/1",
-        "item": of.item,
-        "arm": of.arm,
-        "repeat": of.repeat,
-        "model": model.name,
-        "maker": model.maker,
-        "effort": arm.effort,
-        "way": arm.way,
+        **opening(trial, of),
         "request": arm.request,
         "given": {
             "system_sha256": records.sha(system),

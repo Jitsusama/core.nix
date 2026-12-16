@@ -911,14 +911,16 @@ def the_declaration_is_kept_when_reading_begins(program: str, here: Path) -> Non
 
 def a_session_works_in_a_fresh_tree_under_its_caps(program: str, here: Path) -> None:
     folder = worked(here)
-    # Named from where the caller stands, as a session names it, and with the caller's git
-    # told of a repository elsewhere: neither reaches a session's tree or what is kept of it.
+    # Named from where the caller stands, as a session names it, with the caller's git told
+    # of a repository elsewhere and the account ignoring the very file a session changes:
+    # none of it reaches a session's tree or what is kept of it.
+    (here / "config" / "git").mkdir(parents=True)
+    (here / "config" / "git" / "ignore").write_text("answer.txt\n")
     os.environ["GIT_DIR"] = str(here / "elsewhere")
     with contextlib.chdir(here):
         ran = answered(program, "run", "works")
     del os.environ["GIT_DIR"]
     assert (ran["made"], ran["set_aside"], ran["left_unmade"]) == (12, 0, 0), ran
-    assert (folder / "records" / "declared.json").is_file(), "sessions began on nothing declared"
     piece = held_in(folder / "records" / "pieces" / "first" / "alder-works" / "1.json")
     # Two turns at the trial's prices, whatever the session said its turns cost.
     assert (piece["turns"], piece["usd"], piece["model_seconds"]) == (2, 2 * CALL_USD, 3.0), piece
@@ -963,7 +965,7 @@ def hidden_tests_say_what_a_session_solved_and_broke(program: str, here: Path) -
     reading.unlink()
     again = answered(program, "run", str(folder))
     assert (again["made"], held_in(reading)["solved"]) == (1, before["solved"]), again
-    # A piece made again is scored again, by the session's new tree and not the old one's.
+    # A piece made again is scored again: the score of the piece that is gone counts no more.
     (folder / "records" / "pieces" / "first" / "alder-works" / "1.json").unlink()
     again = answered(program, "run", str(folder))
     assert (again["made"], held_in(reading)["solved"]) == (2, before["solved"]), again
@@ -983,6 +985,13 @@ def hidden_tests_say_what_a_session_solved_and_broke(program: str, here: Path) -
     )
     scored = rows(table(answered(program, "report", str(folder)), "hidden", "tests"), "arm")
     assert scored["alder-endless"]["solved"] == 1.0, scored
+    # A change is laid only on the tree its session started from: not on what `prepare`
+    # makes today, where that is another tree.
+    reading.unlink()
+    changed(folder / "scripts" / "prepare.py", "kept", "left")
+    assert trial(program, "run", str(folder), "--item", "first").returncode == 1
+    moved = put_aside(folder, "readings", "alder-works")
+    assert "isn't made as it was when the session worked" in str(moved["why"]), moved
 
 
 def heavy_work_is_left_unmade_while_the_machine_is_loaded(program: str, here: Path) -> None:
@@ -1012,18 +1021,21 @@ def a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept(program: str, here:
         ("errors", "its last turn ended as error"),
         ("crashes", "the session ended with code 3"),
         ("silent", "the session took no turn"),
+        ("unpriced", "its turns carried no count of tokens"),
     )
     for effort, why in ended:
         armed(folder, effort, effort, (10, 50.0, 5.0))
         ran = trial(program, "run", str(folder), "--arm", effort, "--item", "first")
         assert ran.returncode == 1, ran
         assert why in str(put_aside(folder, "pieces", effort)["why"]), (effort, ran)
+        # What was declared is kept before the first session starts, whatever becomes of it.
+        assert (folder / "records" / "declared.json").is_file(), "a session began undeclared"
     # What one spent before it ended badly is kept with it.
     assert put_aside(folder, "pieces", "crashes")["usd"] == CALL_USD, "its dollars were lost"
     # Each cap stops a session and is kept as what stopped it: one that won't end is ended.
     capped = (
         ("deaf", (1, 50.0, 5.0), "turns"),
-        ("slow", (10, 50.0, 0.02), "minutes"),
+        ("slow", (10, 50.0, 0.1), "minutes"),
         ("endless", (100, 0.01, 5.0), "usd"),
     )
     for effort, caps, cap in capped:
@@ -1043,6 +1055,14 @@ def a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept(program: str, here:
     over = trial(program, "run", str(folder), "--item", "second", "--usd-most", "1", "--json")
     assert "not started: its cap of $50.00 could pass the ceiling" in over.stderr, over
     assert json.loads(over.stdout)["stopped_at_ceiling"] is True, over
+    waits = folder / "records" / "pieces" / "second" / "alder-works" / "1.json"
+    assert not waits.exists(), "a session was started that could pass the ceiling"
+    # A scoring that doesn't end is ended at its minutes, with all it started, and set aside.
+    armed(folder, "stalls", "stalls", (10, 50.0, 5.0))
+    changed(folder / "items" / "first" / "item.toml", "minutes = 5.0", "minutes = 0.05")
+    late = trial(program, "run", str(folder), "--arm", "stalls", "--item", "first")
+    assert late.returncode == 1, late
+    assert "it ran past 0.05 minutes" in str(put_aside(folder, "readings", "stalls")["why"]), late
     # Trees are laid, and so removed, only in a folder that holds nothing but the trial's.
     changed(folder / "trial.toml", "hold_minutes = 0.0", 'hold_minutes = 0.0\nwork = "scripts"')
     stray = trial(program, "run", str(folder), "--arm", "alder-works", "--item", "second")
@@ -1110,7 +1130,11 @@ def main() -> None:
     for case in cases:
         with tempfile.TemporaryDirectory() as here:
             # Its places in the queue and its sessions' trees are the case's, not the account's.
-            os.environ |= {"XDG_RUNTIME_DIR": here, "XDG_CACHE_HOME": str(Path(here, "cache"))}
+            os.environ |= {
+                "XDG_RUNTIME_DIR": here,
+                "XDG_CACHE_HOME": str(Path(here, "cache")),
+                "XDG_CONFIG_HOME": str(Path(here, "config")),
+            }
             case(program, Path(here))
         print(f"ok  {case.__name__}")
 

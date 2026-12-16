@@ -6,6 +6,7 @@ score.py TREE OUT
 
 import json
 import sys
+import time
 from pathlib import Path
 
 tree, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -14,6 +15,9 @@ if answer.is_file() and answer.read_text() == "garble\n":
     # A scoring that went wrong itself, and left what is no score.
     out.write_text("[")
     sys.exit(0)
+if answer.is_file() and answer.read_text() == "stall\n":
+    # A scoring that never ends by itself.
+    time.sleep(600)
 tests = {
     "answers": answer.is_file() and answer.read_text() == "42\n",
     "keeps the other file": other.is_file() and other.read_text() == "kept\n",

@@ -388,7 +388,8 @@ class _Round:
         Only as many are started as can be under way at once, so the ceiling of dollars is
         weighed again before each start and nothing waits in a queue it couldn't be taken from.
         A session spends unseen until it ends, so it is started only where its own cap, with
-        the caps of those under way, leaves the run under its ceiling.
+        the caps of those under way, leaves the run under its ceiling, and while those caps
+        could reach it no call is started either.
         """
         self.tally.stopped = self.tally.stopped or self.tally.usd >= self.usd_most > 0
         if self.tally.stopped or self.tally.interrupted:
@@ -404,6 +405,8 @@ class _Round:
             elif step.most and 0 < self.usd_most < may + step.most:
                 later.append(step)
                 past.add(step.path)
+            elif 0 < self.usd_most <= may:
+                later.append(step)
             else:
                 if step.stage != "piece" or step.heavy:
                     _freeze(self.trial)
@@ -466,8 +469,13 @@ def _alone_here(trial: Trial) -> int:
 
 
 def _told_to_stop(_number: int, _frame: object) -> None:
-    """Take being told to end, or the terminal going, as a Ctrl+C is taken."""
-    raise KeyboardInterrupt
+    """Take being told to end, or the terminal going, as a first Ctrl+C is taken.
+
+    Only as the first: told again, the run goes on ending what is under way and keeping
+    what it spent, and it takes a Ctrl+C to leave at once.
+    """
+    if not queue.STOP.is_set():
+        raise KeyboardInterrupt
 
 
 def run(trial: Trial, only: Only, usd_most: float) -> Tally:
@@ -476,8 +484,12 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
+    if any(step.heavy for step in left):
+        session.owned(trial.heavy.work)
     for sent in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sent, _told_to_stop)
+        # One the caller had ignored stays ignored, as under nohup.
+        if signal.getsignal(sent) != signal.SIG_IGN:
+            signal.signal(sent, _told_to_stop)
     note(
         f"{len(left)} records to make, {trial.calls_at_once} calls at once"
         + (f", and no more once ${usd_most:.2f} is spent by this run" if usd_most else "")

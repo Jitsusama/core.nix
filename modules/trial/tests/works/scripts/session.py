@@ -8,13 +8,15 @@ answer. Asked as birch it answers wrongly and deletes the other file. An arm's e
 how else it goes: `endless` asks for another turn for ever, so only a cap ends it, and `deaf`
 does that unheeding of being told to end; `slow` waits after its first turn; `crashes` ends
 with an error's code after it and `errors` on a turn that failed; `silent` prints nothing;
-`half` answers wrongly on the item called second, and `garbles` leaves what the scoring
-script scores as no score at all.
+`half` answers wrongly on the item called second; `garbles` leaves what the scoring script
+scores as no score at all and `stalls` what it never finishes scoring; `unpriced` says
+nothing of what its turns used. Its own git has to find the tree it is run in and no other.
 """
 
 import json
 import os
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -36,6 +38,8 @@ def turn(words: str, stop: str) -> None:
         "durationMs": 1500,
         "stopReason": stop,
     }
+    if os.environ["TRIAL_EFFORT"] == "unpriced":
+        del message["usage"]
     said({"type": "turn_end", "message": message})
 
 
@@ -64,6 +68,11 @@ def main() -> None:
     line = Path(sys.argv[2]).read_text()
     if named not in line or Path(named).resolve() != tree.resolve():
         sys.exit("the session wasn't started in the tree its line names")
+    found = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False
+    )
+    if Path(found.stdout.strip() or "/").resolve() != tree.resolve():
+        sys.exit(f"git finds {found.stdout.strip() or 'no repository'}, not the session's tree")
     Path(sys.argv[1], "began").write_text(line)
     Path(sys.argv[1], "pid").write_text(str(os.getpid()))
     if effort == "silent":
@@ -79,7 +88,7 @@ def main() -> None:
     said({"type": "tool_execution_start", "toolName": "edit", "args": {"path": "answer.txt"}})
     said({"type": "tool_execution_end", "toolName": "edit", "isError": False})
     wrong = model.startswith("birch") or (effort == "half" and "/second/" in named)
-    answer = "garble" if effort == "garbles" else "41" if wrong else "42"
+    answer = {"garbles": "garble", "stalls": "stall"}.get(effort, "41" if wrong else "42")
     (tree / "answer.txt").write_text(f"{answer}\n")
     if model.startswith("birch"):
         (tree / "other.txt").unlink()

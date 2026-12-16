@@ -36,7 +36,7 @@ HELD_BY_NAME = ("ask", "context")
 # Where a key may be sent unencrypted: nowhere but this machine.
 LOCAL = ("127.0.0.1", "::1", "localhost")
 # What an arm's `[request]` can't lay over a call: what a record then says of the call.
-SAID_BY_THE_ARM = {"model", "stream", "max_tokens", "max_output_tokens"}
+SAID_BY_THE_ARM = {"model", "stream", "max_tokens", "max_output_tokens", "maxOutputTokens"}
 # The orders a panel's reader meets the pieces in: one and its mirror, unless argued.
 ORDERS = 2
 # How many models draft a key, so it's what two agree the reader needs, unless argued.
@@ -485,7 +485,8 @@ def _arm(path: Path, folder: Path, wrong: list[str]) -> Arm:
         wrong.append(f"{one.where}: `way` is call, or session with a `start` and its `[caps]`")
     if arm.session and arm.source:
         wrong.append(f"{one.where}: a session isn't made from another arm's piece")
-    if SAID_BY_THE_ARM & set(arm.request):
+    nested = arm.request.get("generationConfig")
+    if SAID_BY_THE_ARM & {*arm.request, *(nested if isinstance(nested, dict) else ())}:
         wrong.append(f"{one.where}: `[request]` can't replace what the record says was asked")
     if not NAME.fullmatch(arm.group):
         wrong.append(f"{one.where}: `group` is lower case letters, digits and hyphens")
