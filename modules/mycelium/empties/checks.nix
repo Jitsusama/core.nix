@@ -35,8 +35,10 @@ onLinux {
   # and says of letting the machine go),
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
   # again), ../tests/empties-a-machine-at-once.sh (how many carries
-  # it has out at once) and ../tests/empties-a-machine-refused.sh (what
-  # it says of a carry that failed at a step), whose stand-in mycelium
+  # it has out at once), ../tests/empties-a-machine-together.sh (how it
+  # moves the sessions of one quest together) and
+  # ../tests/empties-a-machine-refused.sh (what it says of a carry
+  # that failed at a step), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them.
@@ -51,6 +53,7 @@ onLinux {
         bash ${../tests/empties-a-machine-keeps.sh} ${held}
         bash ${../tests/empties-a-machine-again.sh} ${held}
         bash ${../tests/empties-a-machine-at-once.sh} ${held}
+        bash ${../tests/empties-a-machine-together.sh} ${held}
         bash ${../tests/empties-a-machine-refused.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
