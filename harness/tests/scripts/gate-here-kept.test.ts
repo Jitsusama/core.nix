@@ -17,6 +17,7 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -53,6 +54,31 @@ const machine = (): Promise<Machine> => room(made);
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
+/**
+ * How long a case may take: each runs several whole gates, which take
+ * a second together on an idle machine and far longer on a busy one.
+ */
+const SEVERAL_GATES = { timeout: 60_000 };
+
+/** The machine's own git, which a stand-in on a room's PATH hands on to. */
+function realGit(): string {
+	return execFileSync("bash", ["-c", "command -v git"], {
+		encoding: "utf8",
+	}).trim();
+}
+
+/**
+ * Puts a git on `on`'s PATH that does `first` when asked for every
+ * branch of origin's, as the sweep asks, and is the machine's own git
+ * otherwise.
+ */
+function askedForBranches(on: Machine, first: string): void {
+	program(
+		on.bin,
+		"git",
+		`for word; do [[ $word != --heads ]] || ${first}; done\nexec "${realGit()}" "$@"`,
+	);
+}
 
 /** Sets `path` as last written `ago` before now. */
 function aged(path: string, ago: number): void {
@@ -107,109 +133,141 @@ async function nextRun(on: Machine): Promise<string> {
 	return sha;
 }
 
-describe("what a room's gate keeps of what its runs said", () => {
-	it("keeps a log hours old whose head stands on a branch, and takes one landed or moved", async () => {
-		const on = await machine();
-		const standing = await refused(on, 4 * HOUR_MS, "mend/standing");
-		await refused(on, 4 * HOUR_MS, "moved");
-		await change(on, "lib/mended.ts");
-		await pushed(on, "moved");
-		// Landed by a merge that keeps the commit, on a branch never taken away.
-		const landed = await change(on, "lib/landed.ts");
-		await pushed(on, "kept");
-		expect((await answer(on, LENT_GATE, landed)).code).toBe(0);
-		aged(logOf(on, landed), 4 * HOUR_MS);
-		await pushed(on, "main");
+describe(
+	"what a room's gate keeps of what its runs said",
+	SEVERAL_GATES,
+	() => {
+		it("keeps a log hours old whose head stands on a branch, and takes one landed or moved", async () => {
+			const on = await machine();
+			const standing = await refused(on, 4 * HOUR_MS, "mend/standing");
+			await refused(on, 4 * HOUR_MS, "moved");
+			await change(on, "lib/mended.ts");
+			await pushed(on, "moved");
+			// Landed by a merge that keeps the commit, on a branch never taken away.
+			const landed = await change(on, "lib/landed.ts");
+			await pushed(on, "kept");
+			expect((await answer(on, LENT_GATE, landed)).code).toBe(0);
+			aged(logOf(on, landed), 4 * HOUR_MS);
+			await pushed(on, "main");
 
-		const next = await nextRun(on);
+			const next = await nextRun(on);
 
-		expect(logs(on)).toEqual([named(standing), named(next)].sort());
-	});
+			expect(logs(on)).toEqual([named(standing), named(next)].sort());
+		});
 
-	it("takes none under three hours old, and a standing head's only past a week", async () => {
-		const on = await machine();
-		const young = await refused(on, 2 * HOUR_MS);
-		const sixDays = await refused(on, 6 * DAY_MS, "left/six");
-		await refused(on, 8 * DAY_MS, "left/eight");
+		it("takes none under three hours old, and a standing head's only past a week", async () => {
+			const on = await machine();
+			const young = await refused(on, 2 * HOUR_MS);
+			const sixDays = await refused(on, 6 * DAY_MS, "left/six");
+			await refused(on, 8 * DAY_MS, "left/eight");
 
-		const next = await nextRun(on);
+			const next = await nextRun(on);
 
-		expect(logs(on)).toEqual(
-			[named(young), named(sixDays), named(next)].sort(),
+			expect(logs(on)).toEqual(
+				[named(young), named(sixDays), named(next)].sort(),
+			);
+		});
+
+		it.each([
+			["fails", "exit 128"],
+			["names no branch", "exit 0"],
+		])(
+			"takes none as moved where origin, asked for its branches, %s",
+			async (_, ends) => {
+				const on = await machine();
+				const sha = await refused(on, 4 * HOUR_MS);
+				askedForBranches(on, ends);
+
+				await nextRun(on);
+
+				expect(logs(on)).toContain(named(sha));
+			},
 		);
-	});
 
-	it.each([
-		["fails", "exit 128"],
-		["names no branch", "exit 0"],
-	])(
-		"takes none as moved where origin, asked for its branches, %s",
-		async (_, ends) => {
+		it("spares a log another gate began again while origin was asked", async () => {
 			const on = await machine();
 			const sha = await refused(on, 4 * HOUR_MS);
-			const real = execFileSync("bash", ["-c", "command -v git"], {
-				encoding: "utf8",
-			}).trim();
-			// A git that answers so only when asked for every branch, as the sweep asks.
-			program(
-				on.bin,
-				"git",
-				`for word; do [[ $word != --heads ]] || ${ends}; done\nexec "${real}" "$@"`,
-			);
+			askedForBranches(on, `touch "${logOf(on, sha)}"`);
 
 			await nextRun(on);
 
 			expect(logs(on)).toContain(named(sha));
-		},
-	);
+		});
 
-	// A net's kept run names a stand-in of two branches as its origin,
-	// and the gates of every checkout of an account share one home.
-	it("judges a log by the branches of the origin it was run for alone, and leaves a file no gate wrote", async () => {
-		const on = await machine();
-		const here = join(gateHome(on), "here");
-		mkdirSync(here, { recursive: true });
-		const elsewhere = "gate-here: a run for origin /elsewhere/origin.git\n";
-		const others = ["a", "b", "c"].map((letter) => named(letter.repeat(40)));
-		const ages = [4 * HOUR_MS, 4 * HOUR_MS, 8 * DAY_MS];
-		const texts = [
-			elsewhere,
-			"a run of before origins were named\n",
-			elsewhere,
-		];
-		for (const [at, name] of [...others, "notes.log"].entries()) {
-			writeFileSync(join(here, name), texts[at] ?? "a person's own\n");
-			aged(join(here, name), ages[at] ?? 8 * DAY_MS);
-		}
+		// A net's kept run names a bare copy of its own clone as its origin,
+		// and the gates of every checkout of an account share one home. A
+		// head of this origin's that moved has origin asked for its branches,
+		// so only the origin each file names spares the rest.
+		it("judges a log by the branches of the origin it was run for alone, and leaves a file no gate wrote", async () => {
+			const on = await machine();
+			const moved = await refused(on, 4 * HOUR_MS);
+			const here = join(gateHome(on), "here");
+			const elsewhere = "gate-here: a run for origin /elsewhere/origin.git\n";
+			const others = [
+				named("a".repeat(40)),
+				named("b".repeat(40)),
+				named("c".repeat(40)),
+				// Another origin's run of the commit this origin names no more.
+				`${moved}.test-host.log`,
+			];
+			const ages = [4 * HOUR_MS, 4 * HOUR_MS, 8 * DAY_MS, 4 * HOUR_MS];
+			const texts = [
+				elsewhere,
+				"a run of before origins were named\n",
+				elsewhere,
+				elsewhere,
+			];
+			for (const [at, name] of [...others, "notes.log"].entries()) {
+				writeFileSync(join(here, name), texts[at] ?? "a person's own\n");
+				aged(join(here, name), ages[at] ?? 8 * DAY_MS);
+			}
 
-		const next = await nextRun(on);
+			const next = await nextRun(on);
 
-		expect(logs(on)).toEqual(
-			[others[0], others[1], "notes.log", named(next)].sort(),
-		);
-	});
-});
+			expect(logs(on)).toEqual(
+				[others[0], others[1], others[3], "notes.log", named(next)].sort(),
+			);
+		});
 
-describe("what a gate killed outright left under the gate's home", () => {
-	it("takes a list and a copy hours old, and neither a young one", async () => {
-		const on = await machine();
-		await nextRun(on);
-		const home = gateHome(on);
-		/** A list and a copy as a gate leaves them, named for `how` it ended. */
-		const left = (how: string): string[] => {
-			const list = join(home, `listed.${how}`);
-			const copy = join(home, "scratch", `merge-gate.${how}`);
-			writeFileSync(list, "lib/a.ts\0");
-			mkdirSync(join(copy, "judging"), { recursive: true });
-			return [list, copy];
-		};
-		const old = left("killed");
-		const young = left("running");
-		for (const each of old) aged(each, 4 * HOUR_MS);
+		it("opens a run's log with its origin, less the sign-in its address holds", async () => {
+			const on = await machine();
+			const at = (await git(on.checkout, "remote", "get-url", "origin")).trim();
+			const signedIn = `file://tern:secret@${at}`;
+			await git(on.checkout, "remote", "set-url", "origin", signedIn);
 
-		await nextRun(on);
+			const sha = await nextRun(on);
 
-		expect(old.filter((each) => existsSync(each))).toEqual([]);
-		expect(young.filter((each) => existsSync(each))).toEqual(young);
-	});
-});
+			expect(readFileSync(logOf(on, sha), "utf8").split("\n")[0]).toBe(
+				`gate-here: a run for origin file://${at}`,
+			);
+		});
+	},
+);
+
+describe(
+	"what a gate killed outright left under the gate's home",
+	SEVERAL_GATES,
+	() => {
+		it("takes a list and a copy hours old, and neither a young one", async () => {
+			const on = await machine();
+			await nextRun(on);
+			const home = gateHome(on);
+			/** A list and a copy as a gate leaves them, named for `how` it ended. */
+			const left = (how: string): string[] => {
+				const list = join(home, `listed.${how}`);
+				const copy = join(home, "scratch", `merge-gate.${how}`);
+				writeFileSync(list, "lib/a.ts\0");
+				mkdirSync(join(copy, "judging"), { recursive: true });
+				return [list, copy];
+			};
+			const old = left("killed");
+			const young = left("running");
+			for (const each of old) aged(each, 4 * HOUR_MS);
+
+			await nextRun(on);
+
+			expect(old.filter((each) => existsSync(each))).toEqual([]);
+			expect(young.filter((each) => existsSync(each))).toEqual(young);
+		});
+	},
+);
