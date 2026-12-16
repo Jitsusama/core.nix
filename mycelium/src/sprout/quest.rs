@@ -83,12 +83,11 @@ pub fn a_quests_id<'a>(
 pub fn quest_refused(asked: &Sprout, realm: &str, here: &str) -> Option<(Refusal, &'static str)> {
     let quest = asked.quest.as_deref();
     let no_quest = quest.and_then(|quest| a_quests_id(quest, QUEST_KEY, Some(realm)).err());
-    let (why, said) = match no_quest {
-        Some(why) => (why, RefusedAt::NO_QUEST),
-        None => {
-            let why = made_as(quest, asked.quest_as.as_deref(), here).err()?;
-            (why, RefusedAt::NOT_MADE_AS)
-        }
+    let (why, said) = if let Some(why) = no_quest {
+        (why, RefusedAt::NO_QUEST)
+    } else {
+        let why = made_as(quest, asked.quest_as.as_deref(), here).err()?;
+        (why, RefusedAt::NOT_MADE_AS)
     };
     Some((Refusal::new(Code::NotACell, why), said))
 }
