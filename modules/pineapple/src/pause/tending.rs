@@ -10,7 +10,7 @@
 //! to the caller and takes its clock from it, so a case can step the
 //! clock between two tends and see what each says.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
@@ -47,16 +47,17 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// that fails whole, since when each look has been passed over, and
 /// when each stop whose record can't be written last had its starts
 /// asked, and what each resumed stop's undo left where its record
-/// couldn't be written. And it holds whether a look kept a pause
-/// afresh for a stop that stands yet, under which no press refused
-/// agents' starts.
+/// couldn't be written. And from the look that kept a pause afresh,
+/// under which no record says a press refused agents' starts, it
+/// holds the realms a look has refused since, for as long as any
+/// stop of the last look's stands.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
     unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
-    afresh: bool,
+    afresh: Option<BTreeSet<String>>,
     undone: BTreeMap<String, Hourly>,
     found_running: BTreeMap<String, u64>,
     calm: Option<Calm>,
@@ -295,15 +296,17 @@ impl Tending {
             self.unheld.retain(|what, _| outlasts_its_stop(what));
             self.undone.clear();
             self.refused.clear();
-            self.afresh = false;
+            self.afresh = None;
             self.found_running.clear();
             self.starting = Lasting::default();
         }
         self.stood = stops().cloned().collect();
-        // No press refused agents' starts under a pause a look kept
-        // afresh, at that look or after it, so it is minded while a
-        // stop of the last look's stands.
-        self.afresh |= !tended.afresh.is_empty();
+        // No record says a press refused agents' starts under a pause
+        // a look kept afresh, so what a look refuses from then on is
+        // minded while a stop of the last look's stands.
+        if !tended.afresh.is_empty() {
+            self.afresh.get_or_insert_with(BTreeSet::new);
+        }
         // A stop found standing isn't being resumed: what was told of an
         // undo at a look that took it for resumed has ended, as what
         // was minded of that undo has, so its resume is told when it
@@ -340,11 +343,7 @@ impl Tending {
             .cloned()
             .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
-            lines.push(if self.afresh {
-                refused_afresh(&first)
-            } else {
-                refused_again(&first)
-            });
+            lines.extend(self.first_refused(&first));
         }
         for realm in &first {
             self.unheld.remove(&starts_of(realm));
@@ -370,6 +369,9 @@ impl Tending {
         lines.extend(over.into_iter().map(|(_, line)| line));
         for realm in &tended.refused {
             self.refused.insert(realm.clone(), at);
+            if let Some(since) = &mut self.afresh {
+                since.insert(realm.clone());
+            }
         }
         for unheld in &tended.unheld {
             let told = self.unheld.entry(unheld.what.clone()).or_default();
@@ -379,6 +381,28 @@ impl Tending {
             self.unheld.entry(other.to_owned()).or_default().told = true;
         }
         lines.extend(self.resumes(tended, at));
+        lines
+    }
+
+    /// What is said of the realms in `first`, whose starts a look
+    /// refused that none had within [`LET_GO_MS`]: that they were
+    /// refused again, but for a realm no look has refused since one
+    /// kept a pause afresh, while that is minded.
+    fn first_refused(&self, first: &[String]) -> Vec<String> {
+        let Some(since) = &self.afresh else {
+            return vec![refused_again(first)];
+        };
+        let (again, afresh): (Vec<String>, Vec<String>) = first
+            .iter()
+            .cloned()
+            .partition(|realm| since.contains(realm));
+        let mut lines = Vec::new();
+        if !afresh.is_empty() {
+            lines.push(refused_afresh(&afresh));
+        }
+        if !again.is_empty() {
+            lines.push(refused_again(&again));
+        }
         lines
     }
 

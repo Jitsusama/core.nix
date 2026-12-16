@@ -563,9 +563,10 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
             "left {machine} out of the stop {ALL}: its node takes no word of this \
              machine's, so no copy is given it from here, and nothing here asks it \
              the stop, no press's record that stands being kept here to ask it by: \
-             a look keeps one afresh only for a stop said on this machine, and only \
-             once one is kept does the press's own road ask it; until one is, its \
-             node is asked again in an hour while the stop stands"
+             a look keeps one afresh only for a stop said on this machine with \
+             nothing kept of what it paused, and only once one is kept does the \
+             press's own road ask it; until one is, its node is asked again in an \
+             hour while the stop stands"
         )
     };
     // One whose press couldn't write it, and one pressed elsewhere.
@@ -727,9 +728,10 @@ fn a_taker_no_road_asks(state: &Path, paused: Option<&Value>) {
                 "left mac out of the stop {ALL}: its node takes no word of this \
                  machine's, so no copy is given it from here, and nothing here asks it \
                  the stop, no press's record that stands being kept here to ask it by: \
-                 a look keeps one afresh only for a stop said on this machine, and \
-                 only once one is kept does the press's own road ask it; until one \
-                 is, its node is asked again in an hour while the stop stands"
+                 a look keeps one afresh only for a stop said on this machine with \
+                 nothing kept of what it paused, and only once one is kept does the \
+                 press's own road ask it; until one is, its node is asked again in \
+                 an hour while the stop stands"
             )],
             0
         ),

@@ -252,20 +252,36 @@ fn starts_first_refused_while_a_pause_kept_afresh_stands_arent_said_refused_agai
             "<4>nothing was kept".to_owned(),
             "refused agents' starts in work, open while a stop stands".to_owned(),
         ],
-        "no press is known to have refused them under a pause a look keeps afresh, so \
+        "no record says a press refused them under a pause a look keeps afresh, so \
          that look doesn't say one did"
     );
     assert_eq!(
         tending.lines(&asked("stop-all-1", &[""]), MINUTE),
         vec!["refused agents' starts, open while a stop stands".to_owned()],
         "nor does a look after it, of a realm first refused then, mycelium's own \
-         going unnamed: the pause is the one no press refused under still"
+         going unnamed: no record says a press refused under that pause still"
+    );
+    let later = MINUTE + LET_GO_MS + 1;
+    let beside = Tended {
+        afresh: vec!["nothing was kept of another".to_owned()],
+        ..asked("stop-all-1", &["", "far"])
+    };
+    assert_eq!(
+        tending.lines(&beside, later),
+        vec![
+            "<4>nothing was kept of another".to_owned(),
+            "refused agents' starts in far, open while a stop stands".to_owned(),
+            "refused agents' starts again, open while a stop stands".to_owned(),
+        ],
+        "a realm a look has refused since is said refused again however long ago \
+         that was, as it was, and only one refused for the first time goes without \
+         the word; a second pause kept afresh forgets none of them"
     );
     assert_eq!(
-        tending.lines(&asked("stop-all-2", &["work"]), 2 * MINUTE),
-        vec!["refused agents' starts again in work, open while a stop stands".to_owned()],
-        "once none of the last look's stops stands that is minded no longer, so \
-         under another stop the line says again as ever"
+        tending.lines(&asked("stop-all-2", &["new"]), later + MINUTE),
+        vec!["refused agents' starts again in new, open while a stop stands".to_owned()],
+        "once none of the last look's stops stands none of it is minded, so under \
+         another stop a realm's first refusal says again as ever"
     );
 }
 

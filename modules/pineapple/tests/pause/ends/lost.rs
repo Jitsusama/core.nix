@@ -87,7 +87,7 @@ fn lost(name: &str) -> (PathBuf, Machine) {
 }
 
 #[test]
-fn starts_first_refused_a_look_after_a_pause_was_kept_afresh_arent_said_refused_again() {
+fn starts_refused_a_look_after_a_pause_was_kept_afresh_are_said_again_from_the_second() {
     let (state, mut here) = lost("lost-starts");
     let mut tending = Tending::default();
     let first = told(&mut tending, &plan(), &state, 2, &mut here);
@@ -102,20 +102,25 @@ fn starts_first_refused_a_look_after_a_pause_was_kept_afresh_arent_said_refused_
     let later = told(&mut tending, &plan(), &state, 60_003, &mut here);
     here.held.clear();
     let again = told(&mut tending, &plan(), &state, 120_004, &mut here);
+    here.held.clear();
+    let long_after = told(&mut tending, &plan(), &state, 480_010, &mut here);
     assert_eq!(
         (
             later,
             again.len(),
-            again.first().map(|line| line.contains(" again, open"))
+            again.first().map(|line| line.contains(" again, open")),
+            long_after
         ),
         (
             vec!["refused agents' starts, open while a stop stands".to_owned()],
             1,
-            Some(true)
+            Some(true),
+            vec!["refused agents' starts again, open while a stop stands".to_owned()]
         ),
-        "the first refusal under that pause comes a look after the one that kept \
-         it, and is said as no more than that; the one after it is a second, and \
-         is said refused again"
+        "the first refusal a look makes under that pause comes a look after the \
+         one that kept it, and is said as no more than that, the record of what \
+         its press refused being gone; each after it is said refused again, a \
+         minute on as a warning and minutes on plainly"
     );
     let _ = fs::remove_dir_all(&state);
 }

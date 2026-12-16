@@ -448,15 +448,19 @@ pub fn refused_again(realms: &[String]) -> String {
     refused_open(realms, " again")
 }
 
-/// As [`refused_again`], while a stop stands whose pause a look
-/// kept afresh (src/pause/afresh.rs): no press is known to have
-/// refused them under that pause, a press whose pause took no write
-/// having refused none, so the line doesn't say one did, at that
-/// look or at one after it. Whoever tends minds it from look to
-/// look (`Tending`), for every realm while such a stop stands, so
-/// beside it a realm another stop's press did refuse is said
-/// without the word as well; a daemon started anew since that look
-/// minds none of it, and says again.
+/// As [`refused_again`], of realms no look has refused since one
+/// kept a pause afresh (src/pause/afresh.rs): no record says a
+/// press refused them under that pause, and a press whose pause
+/// took no write refused none, so the line doesn't say one did, at
+/// that look or at one after it. Where the record was lost after
+/// its press, that press did refuse them, and the line says less
+/// than is so. Whoever tends minds it from look to look
+/// (`Tending`), for every realm while any stop of the last look's
+/// stands: so a realm another stop's press did refuse is first
+/// said without the word as well, beside the stop kept afresh and
+/// after it for as long as a stop that stood beside it stands. A
+/// daemon started anew since that look, or a look between that
+/// reads nothing of the pause, minds none of it, and says again.
 #[must_use]
 pub fn refused_afresh(realms: &[String]) -> String {
     refused_open(realms, "")

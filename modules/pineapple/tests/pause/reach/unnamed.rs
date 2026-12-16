@@ -166,6 +166,20 @@ fn a_step_that_opens_with_this_machines_own_words_says_them_once() {
          machine, and without the name before them nothing on the line would say \
          a second machine is owed its resume"
     );
+    // The step as a realm's starts make it, and with another after it.
+    let in_work = format!("{STARTS} in work");
+    for steps in [&[in_work.as_str()][..], &[STARTS, UNLISTED][..]] {
+        let nameless = Took {
+            machine: pause::THIS_MACHINE.to_owned(),
+            ..left("s1", steps)
+        };
+        assert_eq!(
+            pause::said("resuming", &[nameless], None),
+            pause::said("resuming", &[left("s1", steps)], None).replacen("; here ", "; ", 1),
+            "the words are said once wherever that step comes first, whatever follows \
+             it: {steps:?}"
+        );
+    }
 }
 
 #[test]
