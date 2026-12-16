@@ -114,7 +114,7 @@ export function sproutTool(strict = sandboxName() === STRICT) {
 /** What the tool says of itself and takes. */
 const SPROUT_SAYS = {
 	description:
-		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this quest's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
+		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this quest's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The new session's address is not in the answer: where the node sends it, it follows in a finding once that session stands, and a start the person asked for is told to them with its address in the reply that reads it.",
 	parameters: Type.Object({
 		words: Type.String({
 			description:
@@ -326,6 +326,16 @@ function unstarted(answered: Extract<SproutAnswer, { ok: false }>): Answer {
 }
 
 /**
+ * What every start that began, or was asked, says of the address of
+ * its session. The node answers before that session stands, so no
+ * answer holds an address, and a session that read nothing of one
+ * coming told the person a machine and a hold, which name no cell they
+ * can follow. The node's finding is the one place the address is said.
+ */
+const ADDRESS_FOLLOWS =
+	"Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.";
+
+/**
  * What the `lane` a sprout was answered with says. Asked under `name`,
  * on a machine beside a worker's session's own, the answer waited for
  * the lane's session, so it began. Asked under none it came before the
@@ -338,12 +348,12 @@ function began(lane: Lane, name: string | undefined): Answer {
 	const at = `on ${lane.machine}, held there as ${lane.held}`;
 	if (!name) {
 		return answer(
-			`Asked ${at}: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. ${reached}`,
+			`Asked ${at}: its node took the ask to begin a lane of its own from this session's cell, and answered before the lane's program stood, so this says it was asked, not that it runs. The node tells this session in a finding if it ends at once. ${reached} ${ADDRESS_FOLLOWS}`,
 			{ sprouted: lane },
 		);
 	}
 	return answer(
-		`Sprouted ${at}: a lane of its own starts on the work, begun from this session's cell as its node has it. ${reached}`,
+		`Sprouted ${at}: a lane of its own starts on the work, begun from this session's cell as its node has it. ${reached} ${ADDRESS_FOLLOWS}`,
 		{ sprouted: lane, name },
 	);
 }
@@ -367,7 +377,7 @@ function started(
 		? "join it"
 		: "Go To on it in the launcher's Agents opens it, or join it";
 	return answer(
-		`Sprouted on ${machine} in ${folder}: a session of its own makes its quest, or joins a live one already holding the work, and starts on it.${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
+		`Sprouted on ${machine} in ${folder}: a session of its own makes its quest, or joins a live one already holding the work, and starts on it. ${ADDRESS_FOLLOWS}${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
 		{ started: cell },
 	);
 }
