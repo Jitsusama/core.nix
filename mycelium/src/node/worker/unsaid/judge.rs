@@ -41,7 +41,8 @@
 //! What the judge says of a session in a hold is asked by any part
 //! of the node ([`Shared::not_presenting`]), as its regrow asks it
 //! before it ends a hold, so nothing beside it counts a bound of its
-//! own.
+//! own. The node's own regrow of one it judged so is beside it
+//! ([`super::regrows`]), looked at by the judge's one look too.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -275,6 +276,9 @@ pub(in crate::node::worker) struct Judge {
     /// The wake of each hold that lies here in which a connection
     /// held a session since this node began.
     named: HashSet<String>,
+    /// Each session judged not presenting whose regrow the node may
+    /// ask of itself.
+    pub(super) regrows: super::regrows::Regrows,
 }
 
 impl Held {
@@ -326,7 +330,8 @@ impl Holdings {
             // One already over waits on the looks the node makes:
             // a look armed for it would be made again at once.
             let now = Instant::now();
-            (said, waits.chain(unnamed).filter(|at| *at > now).min())
+            let next = waits.chain(unnamed).chain(held.judge.regrows.next());
+            (said, next.filter(|at| *at > now).min())
         };
         for session in shared.said_not_presenting() {
             if !said.contains(&session) {

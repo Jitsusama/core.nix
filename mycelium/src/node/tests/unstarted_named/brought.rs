@@ -7,7 +7,7 @@
 
 use super::super::carry_failed::{
     QUEST, arrival_answered, carried_on, carry_fails, harness_believes, holds_done, joined,
-    told_orderer, word_seen,
+    judged_as_told, told_orderer, word_seen,
 };
 use super::super::*;
 use super::kept_as_its_own;
@@ -47,13 +47,13 @@ async fn fails_waiting(
     dir: &Path,
     osprey: &Shared<Memory>,
     of: (&Session, jiff::Timestamp),
-    meanwhile: impl FnOnce(),
+    meanwhile: impl Future<Output = ()>,
 ) {
     let join = joined(dir, "5e551011");
     let failing = carry_fails(osprey, of, "WCJQSG", ("share", "it failed"));
     tokio::pin!(failing);
     word_seen(osprey, &mut failing).await;
-    meanwhile();
+    meanwhile.await;
     fs::remove_file(dir.join("held").join("5e551011.json")).expect("its hold goes");
     drop(join);
     tokio::time::timeout(PATIENCE, failing)
@@ -92,7 +92,7 @@ async fn a_done_file_started_from_as_its_node_waits_is_started_nowhere_on_the_ma
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (osprey, session, began) = osprey_carrying(dir.path());
     let started = handover(&osprey).join("s-harbour.started");
-    fails_waiting(dir.path(), &osprey, (&session, began), || {
+    fails_waiting(dir.path(), &osprey, (&session, began), async {
         fs::write(started, "s-harbour\n").expect("its start is marked");
     })
     .await;
@@ -108,13 +108,13 @@ async fn a_done_file_started_from_as_its_node_waits_is_started_nowhere_on_the_ma
 async fn a_session_seen_elsewhere_as_its_node_waits_is_started_nowhere_on_the_machine_named() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (osprey, session, began) = osprey_carrying(dir.path());
-    fails_waiting(dir.path(), &osprey, (&session, began), || {
+    fails_waiting(dir.path(), &osprey, (&session, began), async {
         let there = json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
                            "busy": true, "state": "working", "quest": QUEST,
                            "at": jiff::Timestamp::now().to_string()});
         let kept = osprey.store.put_presence("s-harbour", "tern", &there);
         kept.expect("tern's word of it is kept");
-        osprey.read_sessions();
+        judged_as_told(&osprey).await;
     })
     .await;
     assert_eq!(
@@ -129,7 +129,7 @@ async fn a_word_taken_away_as_its_node_waits_is_started_nowhere_on_the_machine_n
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (osprey, session, began) = osprey_carrying(dir.path());
     let word = handover(&osprey).join("s-harbour.carry-failed.json");
-    fails_waiting(dir.path(), &osprey, (&session, began), || {
+    fails_waiting(dir.path(), &osprey, (&session, began), async {
         fs::remove_file(word).expect("its word goes");
     })
     .await;
@@ -163,7 +163,7 @@ async fn a_done_file_a_carry_takes_hold_of_as_its_node_waits_is_started_nowhere_
     let unheld = handover(&osprey).join(".s-harbour.carry-held");
     fs::create_dir(&unheld).expect("a folder at the hold's name");
     let mut other = None;
-    fails_waiting(dir.path(), &osprey, (&session, began), || {
+    fails_waiting(dir.path(), &osprey, (&session, began), async {
         fs::remove_dir(unheld).expect("the folder goes");
         other = holds_done(&osprey, "s-harbour");
     })

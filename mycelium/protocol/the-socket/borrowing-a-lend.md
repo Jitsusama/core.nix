@@ -661,9 +661,8 @@ least 600, how often a hand carries it; with no
 is never fed. A feed's `every_s` bounds every token of it, whether
 or not it says an `exp`, since a token's maker may stop honouring it
 sooner than it says: one is minted again once the `every_s` the file
-says now has passed since its mint. Until 12 December 2026 that held
-only for a token saying no `exp`, and one saying an `exp` was minted
-again by that alone. A file not taken, as one opened to others' writes a
+says now has passed since its mint. A file not taken, as one opened to
+others' writes a
 while, mints nothing and feeds only the tokens held still standing,
 saying why in the log once a change: so a worker keeps what it was
 fed till it runs out, unless the lender holds none standing and a

@@ -44,6 +44,7 @@ pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> 
         disk_read: None,
         kept_bytes: 0,
         notes: Vec::new(),
+        walked_of: None,
     }))
 }
 

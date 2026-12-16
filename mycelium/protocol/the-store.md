@@ -851,8 +851,8 @@ or parked holds here, an ended leader's among them, and a file laid on
 a worker machine speaks as any session held on it, so a session may ask as a
 leader so named or so held, and wake that leader's parked sessions by
 one question to their group, which buys what a question to each
-one's own address does. Until 10 December 2026 a node judged as
-a worker's link does, and a session parked on a worker machine slept on its
+one's own address does. A node from before this judges as a worker's
+link does, and a session parked on a worker machine sleeps on its
 leader's pivot and on its leader's question to its group. A session is
 woken where the node keeps its presence for a
 parked hold: the node writes `{"session", "messageId", "at"}` whole
@@ -1040,16 +1040,14 @@ go; and, as the read ends, how many waited and were answered and
 how many were let go. What a presence taken so starts is a judgement of the
 sessions and a look at what the worker machine's parked sessions are owed, which
 judges the lines that landed since the node watched and, of those
-its store held, none before the read hands them over. Until 11
-December 2026 a node took no client before that read ended. A worker machine's
+its store held, none before the read hands them over. A node from
+before this takes no client before that read ends. A worker machine's
 sessions try its socket again 1, 3, 7, 15 and 31 seconds after its
 node went, and every 30 seconds from then, each to say its presence,
 and the machine that made the worker machine holds a session that
 node's first `Have` left out for 60 seconds, two turns of those 30,
-before it carries its end out. Until 14 December 2026 it held one 20
-seconds: a worker machine that read 50,000 messages for 28.8 seconds
-answered the try at 15 seconds after 29, so its rows ended there and
-came back, at each start of its node. How long a session whose end
+before it carries its end out. A node from before this holds one 20
+seconds. How long a session whose end
 its node said before it went is held is said in A Link, below.
 
 One link at a time carries a machine's sessions into a store: it claims
@@ -1315,9 +1313,7 @@ the last link it made, and rests on that machine so; a dial of its own
 that made no link, or a link of its own that ended any other way,
 says nothing of what it reaches, so its dial after either may take
 the other machine's link over once
-more. Until 11 December 2026 such a way rested on nothing, and worker
-machines given each other as `--ssh` took each other's link over about
-once a minute. A claim
+more. A claim
 that can't be looked at rests nothing. The
 link
 lets go of what it carried when the session ends. When the link drops,
