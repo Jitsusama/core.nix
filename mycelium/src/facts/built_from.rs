@@ -226,25 +226,25 @@ impl Looked {
     /// What stands at `link`, or none where no link does, a folder
     /// in its place being none.
     pub(super) fn at(link: &Path) -> Option<Self> {
-        Self::at_by(link, stands_at)
+        Self::at_by(link, || ())
     }
 
-    /// [`Self::at`], the build's file found by `stands` where that
-    /// is another than the system's own look ([`stands_at`]). The
-    /// place a look found is the place read, whatever the link, or
-    /// a link among its build's folders, is pointed at meanwhile.
-    pub(super) fn at_by(
-        link: &Path,
-        stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
-    ) -> Option<Self> {
+    /// [`Self::at`], with `between` run once the look has found
+    /// the build's file ([`stands_at`]) and before that file is
+    /// read: the step a test moves the way at. The place a look
+    /// found is the place read, whatever the link, or a link among
+    /// its build's folders, is pointed at meanwhile.
+    pub(super) fn at_by(link: &Path, between: impl FnOnce()) -> Option<Self> {
         if !is_link(link) {
             return None;
         }
+        let found = stands_at(link);
+        between();
         // The real place is read, never the path told: read by
         // that, a way moved between the look and the read would be
         // followed anew.
-        let held = stands(link)
-            .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
+        let held =
+            found.and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
         let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
             held,
@@ -297,8 +297,16 @@ fn is_link(path: &Path) -> bool {
 
 /// Where the file that names the commit of the build `link` leads
 /// to really stands, each link on its way followed: the one place
-/// that is read, so what is looked at and what is read are never
-/// two. None where the build is gone or holds no such file, and why
+/// that is read, so what is looked at and what is read are one
+/// whatever a link on its way is pointed at after the look. They
+/// are two where a plain folder or the file on the real way is
+/// itself changed, for a link or for another, between the look and
+/// the read, which opens by name and follows a link laid there.
+/// Whoever can do that can lay a file of their own in the build's
+/// place, so it has this machine say nothing they couldn't have it
+/// say but forty of 0-9 and a-f that a file elsewhere holds alone,
+/// and its log told how such a file that holds other is not read.
+/// None where the build is gone or holds no such file, and why
 /// where the file is not the build's own to say: its way ends
 /// outside the build, where the deepest part of it that stands
 /// lies, or at a link that leads nowhere, or can't be followed.
@@ -310,9 +318,9 @@ fn is_link(path: &Path) -> bool {
 /// two. A way that leaves the build and ends at a file within it
 /// is read: that file is the build's own, though whoever writes
 /// where the way leads chooses which. So what another may lay at
-/// the end of a link is never said as this machine's word, and a
-/// build half laid is not read by its name.
-pub(super) fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
+/// the end of a link that stood at the look is never said as this
+/// machine's word, and a build half laid is not read by its name.
+fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
     let unread = |error: io::Error| Unread::from(format!("can't be read: {error}"));
     let build = match link.canonicalize() {
         Ok(build) => build,
@@ -375,7 +383,7 @@ fn told<R>(
 /// be a line of its own. The place a line says is where the way
 /// ended when that line was first said: a way moved to another end
 /// within the hour is told again only once the hour turns.
-pub(super) struct Unread {
+struct Unread {
     why: String,
     ends: Option<PathBuf>,
 }

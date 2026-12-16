@@ -2194,7 +2194,9 @@ end after them, and otherwise from the last part of the link's own
 target, its first hop, where it is such a forty; the second is the
 link's own time, never its build's. The file is read through every
 hop of the link, and only where its way ends at a file in the build
-itself. `since` is absent where the link's time can't be read.
+itself, as one look finds it: a plain folder of that way changed
+for a link between the look and the read is followed. `since` is
+absent where the link's time can't be read.
 `starts_under` itself is absent where no link stands there, be it
 that nothing does or that what does is no link; where the link
 leads to nothing that stands, its build not laid yet or gone; where
