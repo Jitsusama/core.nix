@@ -47,6 +47,8 @@ module:
   is written with what the record declared; a declaration, or the
   node's word that it declares nothing, is written as said at once;
   and past the bound a silence is kept through, so is the silence.
+  A record that reads as left, as one does whose machine this node
+  let go and made again, stands for nothing.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that

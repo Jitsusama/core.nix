@@ -170,3 +170,37 @@ async fn what_the_record_declares_stands_through_a_new_links_silence_no_longer_t
          last, the record still declared what an earlier link heard"
     );
 }
+
+// A record's leaving may be this node's word of a machine it let
+// go, laid on what the machine declared. A machine made again under
+// that name never said it, so the record stands for nothing through
+// the new machine's first silence: it reads as declaring nothing,
+// as it did before a record stood for anything, and never as left.
+#[tokio::test]
+async fn a_record_that_reads_as_left_stands_for_nothing_through_a_new_links_silence() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let before = linked_and_ended(&skiff, kept.path()).await;
+    assert!(
+        before.is_some(),
+        "the first link left the record declaring nothing"
+    );
+    crate::store::left(&skiff, SIBLING.machine, jiff::Timestamp::now());
+    skiff.forget_left(SIBLING.machine);
+    assert!(
+        declared_now(&skiff).is_some_and(|declared| declared.has_left(jiff::Timestamp::now())),
+        "the node said wren left and made it again, and the record doesn't read as left"
+    );
+    let mut writing = linked_unanswered(&skiff, kept.path()).await;
+    assert_eq!(
+        declared_now(&skiff),
+        None,
+        "wren made again, its node yet to answer, reads by the leaving of the machine \
+         before it: the old record stood for the new link's first word"
+    );
+    let second = ("second", wren("second", None, false));
+    assert_eq!(
+        declared_once_said(&skiff, &mut writing, second).await,
+        None,
+        "the next such word was written with the leaving of the machine before it"
+    );
+}
