@@ -69,6 +69,15 @@ found.
 | A question for an act of his names the place it would be done | 🚫 | Replayed over the mesh store's 432 questions to an orchestrator, such a rule refused 30, every one sound |
 | Any other limit an orchestrator adds cites its source | 🚫 | Replayed over a day of one orchestrator's messages and every spawn note, 287 in all, such a rule refused 52, nearly all sound: hardware and network safety, owners' fences, descriptions |
 
+## Every Send's Gates
+
+This rule holds what any session sends on the mesh, and came from a
+miss the person found.
+
+| Rule | Status | Gate |
+| --- | --- | --- |
+| A message puts no work off to a day or an hour: a date stands only where the person passed it in, and what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped | 📋 | `lib/mesh/put-off.ts`, on every `mesh_send` but a line the person typed and a message that replaces the sender's own: it goes, and its sender is told the words to mend. It reads the clock, so a time that has passed only reports, and leaves alone quoted words, a date said to be his and the bound that ends a wait |
+
 ## Open Gaps
 
 One closed by measurement rather than by a new gate. The tool path's
