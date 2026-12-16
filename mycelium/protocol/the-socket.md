@@ -10774,6 +10774,12 @@ past 512 bytes, such as a lent job's script, is kept as its first 512
 or fewer, cut on a character's edge, then `... (N bytes, blake3
 HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
+The record keeps the newest and no more than 128 MiB: a line kept
+that finds `runs.jsonl` past 64 MiB sets it aside whole as
+`runs.jsonl.1`, in place of any set aside before, and begins a new
+file, so whoever reads the record reads `runs.jsonl.1` and then
+`runs.jsonl`, and what was set aside twice is gone. A file that
+can't be set aside is kept on in, and the node logs why.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 
@@ -11113,7 +11119,9 @@ act in its log, as `a run is refused: <why>`.
 Each machine an act crosses keeps it in `runs.jsonl` as a run, as
 `{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
 `"command"`, the words run, on the machine that runs it, then its
-end as a run's. `mycelium act NAME --on MACHINE` asks it once,
+end as a run's, in the same record under the same bound: 64 MiB a
+file, the newest and the one set aside before it, `runs.jsonl.1`.
+`mycelium act NAME --on MACHINE` asks it once,
 prints what it writes as it comes and exits with its code, or 255
 where it didn't run or its end was never heard, saying which: once
 a node answered `Running` the act may have run. Of a node here from
