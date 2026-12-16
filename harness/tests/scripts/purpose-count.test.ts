@@ -4,16 +4,21 @@
  * that says it.
  */
 
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	formatPurposeCount,
 	purposeCount,
 } from "../../scripts/purpose-count.ts";
 
 const NOW = Date.parse("2026-12-16T06:07:00.000Z");
-const NONE_ASKED = { asked: 0, askedOf: 0, said: 0, files: 0 };
+const NONE_ASKED = { asked: 0, askedOf: 0, said: 0, files: 0, passedOver: 0 };
 
 let minted = 0;
+// Each case mints its sessions from one, so none means what it does
+// only because of the cases before it.
+beforeEach(() => {
+	minted = 0;
+});
 
 /** A presence as its file gives one, on a session of its own. */
 function presence(
@@ -67,15 +72,17 @@ describe("the count of what cells are for", () => {
 					quest: "QEST-20261201-AAAAA1",
 					mission: mission("Make the launcher open in time."),
 				}),
+				// Named in letters alone and in lower case, so only the
+				// addresses the live cells answer to say it is one.
 				presence({
 					quest: "QEST-20261201-AAAAA2",
-					mission: mission("Watch signing.", "CELL01's word that it is over."),
+					mission: mission("Watch signing.", "Harbor's word that it is over."),
 				}),
 				presence({
 					quest: "QEST-20261201-AAAAA3",
 					mission: { purpose: "It names no end." },
 				}),
-				presence({ quest: "QEST-20261201-AAAAA4" }),
+				presence({ quest: "QEST-20261201-AAAAA4", addresses: ["harbor"] }),
 			],
 			"kestrel",
 			NONE_ASKED,
@@ -83,6 +90,76 @@ describe("the count of what cells are for", () => {
 		).machines;
 
 		expect(here).toMatchObject({ live: 4, stated: 2, cold: 1 });
+	});
+
+	it("leaves out a session that says it ended, so it shares no quest with who took it up", () => {
+		const counted = purposeCount(
+			[
+				presence({
+					quest: "QEST-20261201-AAAAA1",
+					ended: "2026-12-15T18:00:00.000Z",
+				}),
+				presence({ quest: "QEST-20261201-AAAAA1" }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
+	});
+
+	it("counts apart a cell known only through another machine's link", () => {
+		const counted = purposeCount(
+			[
+				presence({ quest: "QEST-20261201-AAAAA1" }),
+				presence({ machine: "osprey", relayedFrom: "tern" }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.unread).toBe(1);
+		expect(counted.machines).toMatchObject([
+			{ machine: "kestrel", live: 1, unquested: 0 },
+		]);
+		expect(formatPurposeCount(counted)).toContain(
+			"1 more cell is known here only by address, through another machine's link, with nothing of its work to read.",
+		);
+	});
+
+	it("counts a session once, by its newest presence, whichever folder gave it twice", () => {
+		const first = presence({
+			quest: "QEST-20261201-AAAAA1",
+			at: "2026-12-16T06:00:00.000Z",
+		});
+		const counted = purposeCount(
+			[
+				first,
+				{
+					...first,
+					at: "2026-12-16T06:05:00.000Z",
+					mission: mission("Make the launcher open in time."),
+				},
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, stated: 1, shared: 0 }]);
+	});
+
+	it("puts a cell whose machine says a name that can't be printed on a row of its own", () => {
+		const counted = purposeCount(
+			[presence({ machine: "../kestrel" })],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines.map((one) => one.machine)).toEqual(["elsewhere"]);
 	});
 
 	it("counts the cells that share a quest, state another's purpose or have no quest", () => {
@@ -107,7 +184,13 @@ describe("the count of what cells are for", () => {
 
 	it("passes over what is no presence of a session", () => {
 		const counted = purposeCount(
-			[null, [], { session: "not-a-session" }, "torn"],
+			[
+				null,
+				[],
+				{ session: "not-a-session", addresses: [], groups: [] },
+				{ session: "019a0000-0000-7000-8000-000000000001" },
+				"torn",
+			],
 			"kestrel",
 			NONE_ASKED,
 			NOW,
@@ -129,7 +212,7 @@ describe("the measure's section on what cells are for", () => {
 					presence({ machine: "osprey" }),
 				],
 				"kestrel",
-				{ asked: 2, askedOf: 1, said: 40, files: 2 },
+				{ asked: 2, askedOf: 1, said: 40, files: 2, passedOver: 0 },
 				NOW,
 			),
 		);
@@ -164,7 +247,28 @@ describe("the measure's section on what cells are for", () => {
 			purposeCount([], "kestrel", NONE_ASKED, NOW),
 		);
 
-		expect(section).toContain("This machine's mesh holds no live cell.");
+		expect(section).toContain(
+			"This machine's mesh holds no live cell it can read.",
+		);
 		expect(section).not.toContain("| Machine |");
+	});
+
+	it("says what it could not read as that, never as none", () => {
+		const section = formatPurposeCount(
+			purposeCount(
+				[presence()],
+				"kestrel",
+				{ ...NONE_ASKED, passedOver: 2 },
+				NOW,
+				1,
+			),
+		);
+
+		expect(section).toContain(
+			"No line Joel typed in the last day could be read from this machine's record. 2 files of the record could not be read, so there may be more.",
+		);
+		expect(section).toContain(
+			"1 mesh folder could not be listed, so there may be more cells than these.",
+		);
 	});
 });

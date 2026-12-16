@@ -9,15 +9,23 @@
  * from the presences this machine holds, the live cells of each
  * machine: how many state a mission, how many of those read cold
  * (mission-cold.ts), how many share a quest with another live cell,
- * how many state another quest's purpose letter for letter, and how
+ * how many state another quest's purpose in the same words, and how
  * many have no quest. Beside them it counts the lines he typed here in
  * the last day asking a cell what it is for (own-lines-asked.ts). The
  * aim is every cell and no such line.
  *
  * It counts and judges nothing: no cell is named, no purpose is said
- * and no word of his is given back. A presence whose process died is
- * counted until the mesh sweeps it, and a machine nobody types at
- * holds no line of his, which the section says rather than a nought.
+ * and no word of his is given back. A presence is read as every
+ * reader of a peer reads one (`presenceFrom`), and each session once.
+ * One that says it ended is no live cell, though its file is kept a
+ * day: counted, it shared its quest with whoever took the work up. A
+ * cell known here only through another machine's link says its
+ * address and nothing of its work, so it is counted apart as unread
+ * rather than as a cell with no quest and no purpose, which it could
+ * never mend. A presence whose process died is counted until the mesh
+ * sweeps it, and a machine nobody types at holds no line of his, which
+ * the section says rather than a nought. What could not be read is
+ * said as that and never as none.
  *
  * Node runs it as it stands, for a cell that wants the count now:
  *
@@ -27,17 +35,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isSessionId } from "../lib/core/session/roster.ts";
-import { thisMachine } from "../lib/internal/machine/machine.ts";
+import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
-import { missionHeld } from "../lib/internal/quest/fields/mission.ts";
+import type { Mission } from "../lib/internal/quest/fields/mission.ts";
 import { readsCold } from "../lib/internal/quest/fields/mission-cold.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import {
 	type AskedCounted,
 	countAsked,
 } from "../lib/internal/session/own-lines-asked.ts";
-import { isAddressShaped } from "../lib/mesh/address.ts";
 import { isQuestId } from "../lib/mesh/hyphae.ts";
+import { presenceFrom } from "../lib/mesh/presence.ts";
 import { count, noun, verb } from "../lib/ui/count.ts";
 
 /** One machine's live cells, by what each says of its purpose. */
@@ -51,7 +59,7 @@ export interface CellsOfMachine {
 	readonly cold: number;
 	/** Those on a quest another live cell has loaded too. */
 	readonly shared: number;
-	/** Those stating, letter for letter, the purpose of a cell on another quest. */
+	/** Those stating, in the same words, the purpose of a cell on another quest. */
 	readonly same: number;
 	/** Those with no quest loaded. */
 	readonly unquested: number;
@@ -63,43 +71,76 @@ export interface PurposeCount {
 	readonly at: string;
 	/** Each machine with a live cell, the one with most first. */
 	readonly machines: readonly CellsOfMachine[];
+	/**
+	 * The cells known here only through another machine's link: each
+	 * says its address and nothing of its work, so none is in a row.
+	 */
+	readonly unread: number;
+	/** The mesh folders that could not be listed, which may hold cells. */
+	readonly unlisted: number;
 	/** The lines the person typed here in the last day that ask a cell what it is for. */
 	readonly asked: AskedCounted;
 }
 
 const DAY_MS = 86_400_000;
 
-/** What a machine's name may be, as a presence says one. */
-const MACHINE_NAME = /^[A-Za-z0-9.][A-Za-z0-9.-]*$/u;
+/** The row of a cell whose machine says a name that can't be printed. */
+const ELSEWHERE = "elsewhere";
 
 /** What is read of one presence. */
 interface Cell {
+	readonly session: string;
+	/** When it was written, to keep the newest of one session's. */
+	readonly at: number;
 	readonly machine: string;
+	/** Known only through another machine's link, its work unread. */
+	readonly stub: boolean;
 	readonly quest?: string;
-	readonly mission?: NonNullable<ReturnType<typeof missionHeld>>;
+	readonly mission?: Mission;
 	readonly addresses: readonly string[];
 }
 
-/** A presence as far as the count reads it, on `here` where it names no machine. */
-function cellOf(presence: unknown, here: string): Cell | undefined {
-	if (!isRecord(presence)) return undefined;
-	const { session, machine, quest, addresses } = presence;
-	if (typeof session !== "string" || !isSessionId(session)) return undefined;
-	const mission = missionHeld(presence.mission);
+/**
+ * A live session's presence as far as the count reads it, on `here`
+ * where it names no machine; nothing for what is no presence of a
+ * session, or says it ended.
+ */
+function cellOf(value: unknown, here: string): Cell | undefined {
+	const presence = presenceFrom(value);
+	if (presence === undefined || !isSessionId(presence.session)) {
+		return undefined;
+	}
+	if (presence.ended !== undefined) return undefined;
+	const { machine, relayedFrom, quest, mission } = presence;
+	const at = isRecord(value) ? Date.parse(String(value.at)) : Number.NaN;
 	return {
+		session: presence.session,
+		at: Number.isNaN(at) ? 0 : at,
 		machine:
-			typeof machine === "string" && MACHINE_NAME.test(machine)
-				? machine
-				: here,
-		...(typeof quest === "string" && isQuestId(quest) ? { quest } : {}),
+			machine === undefined
+				? here
+				: isMachineName(machine)
+					? machine
+					: ELSEWHERE,
+		stub: relayedFrom !== undefined,
+		...(quest !== undefined && isQuestId(quest) ? { quest } : {}),
 		...(mission === undefined ? {} : { mission }),
-		addresses: Array.isArray(addresses)
-			? addresses.filter(
-					(one): one is string =>
-						typeof one === "string" && isAddressShaped(one),
-				)
-			: [],
+		addresses: presence.addresses,
 	};
+}
+
+/** Each session of `presences` once, by its newest presence. */
+function cellsOf(presences: readonly unknown[], here: string): Cell[] {
+	const newest = new Map<string, Cell>();
+	for (const one of presences) {
+		const cell = cellOf(one, here);
+		if (cell === undefined) continue;
+		const held = newest.get(cell.session);
+		if (held === undefined || cell.at > held.at) {
+			newest.set(cell.session, cell);
+		}
+	}
+	return [...newest.values()];
 }
 
 /** A purpose as two cells state the same one: in whatever case. */
@@ -124,15 +165,18 @@ function questsStating(cells: readonly Cell[]): Map<string, Set<string>> {
 
 /**
  * Count `presences`, each as its file's JSON gives it, for the machine
- * `here`, with `asked` the lines counted beside them, as read at `now`.
+ * `here`, with `asked` the lines counted beside them, as read at `now`
+ * from mesh folders of which `unlisted` could not be listed.
  */
 export function purposeCount(
 	presences: readonly unknown[],
 	here: string,
 	asked: AskedCounted,
 	now: number,
+	unlisted = 0,
 ): PurposeCount {
-	const cells = presences.flatMap((one) => cellOf(one, here) ?? []);
+	const every = cellsOf(presences, here);
+	const cells = every.filter((cell) => !cell.stub);
 	const known = new Set(
 		cells.flatMap((cell) => cell.addresses.map((one) => one.toUpperCase())),
 	);
@@ -175,6 +219,8 @@ export function purposeCount(
 		machines: [...machines.values()].sort(
 			(a, b) => b.live - a.live || (a.machine < b.machine ? -1 : 1),
 		),
+		unread: every.length - cells.length,
+		unlisted,
 		asked,
 	};
 }
@@ -187,10 +233,32 @@ const sum = (
 
 /** What the section says of the lines he typed. */
 function askedSaid(asked: AskedCounted): string {
+	const unreadable =
+		asked.passedOver === 0
+			? ""
+			: ` ${count(asked.passedOver, "file")} of the record could not be read, so there may be more.`;
 	if (asked.said === 0) {
-		return "This machine's record holds no line Joel typed in the last day, so none asking a cell what it is for is counted here.";
+		return asked.passedOver === 0
+			? "This machine's record holds no line Joel typed in the last day, so none asking a cell what it is for is counted here."
+			: `No line Joel typed in the last day could be read from this machine's record.${unreadable}`;
 	}
-	return `In the last day Joel typed ${count(asked.asked, "line")}, to ${count(asked.askedOf, "cell")}, asking a cell what it is for, what it is called or whether it still has a purpose, of the ${count(asked.said, "line")} he typed here. They are found by fixed shapes, which miss one put in other words.`;
+	return `In the last day Joel typed ${count(asked.asked, "line")}, to ${count(asked.askedOf, "cell")}, asking a cell what it is for, what it is called or whether it still has a purpose, of the ${count(asked.said, "line")} he typed here. They are found by fixed shapes, which miss one put in other words.${unreadable}`;
+}
+
+/** What the section says of the cells it could not count, or nothing. */
+function uncountedSaid(report: PurposeCount): string {
+	const said: string[] = [];
+	if (report.unread > 0) {
+		said.push(
+			`${count(report.unread, "more cell")} ${verb(report.unread, "is", "are")} known here only by address, through another machine's link, with nothing of ${noun(report.unread, "its", "their")} work to read.`,
+		);
+	}
+	if (report.unlisted > 0) {
+		said.push(
+			`${count(report.unlisted, "mesh folder")} could not be listed, so there may be more cells than these.`,
+		);
+	}
+	return said.join(" ");
 }
 
 /** The measure's section on what cells are for. */
@@ -198,9 +266,12 @@ export function formatPurposeCount(report: PurposeCount): string {
 	const { machines } = report;
 	const live = sum(machines, (one) => one.live);
 	const lines = ["## What Cells Are For", ""];
+	const uncounted = uncountedSaid(report);
 	if (live === 0) {
 		lines.push(
-			"This machine's mesh holds no live cell.",
+			["This machine's mesh holds no live cell it can read.", uncounted]
+				.filter(Boolean)
+				.join(" "),
 			"",
 			askedSaid(report.asked),
 			"",
@@ -213,7 +284,7 @@ export function formatPurposeCount(report: PurposeCount): string {
 	const same = sum(machines, (one) => one.same);
 	const unquested = sum(machines, (one) => one.unquested);
 	lines.push(
-		`Of ${count(live, "live cell")} on ${count(machines.length, "machine")}, ${stated} ${verb(stated, "states", "state")} what ${noun(stated, "it is", "they are")} for and what ends it, and ${cold} of those in words that read cold: no id, address, path or code a session coined. ${shared} ${verb(shared, "shares", "share")} a quest with another live cell, ${same} ${verb(same, "states", "state")} another quest's purpose letter for letter, and ${unquested} ${verb(unquested, "has", "have")} no quest. The aim is every cell stating one that reads cold, and none sharing. Read from this machine's mesh at ${report.at}.`,
+		`Of ${count(live, "live cell")} on ${count(machines.length, "machine")}, ${stated} ${verb(stated, "states", "state")} what ${noun(stated, "it is", "they are")} for and what ends it, and ${cold} of those in words that read cold: no id, address, path or code a session coined, as far as a rule over the text can tell. ${shared} ${verb(shared, "shares", "share")} a quest with another live cell, ${same} ${verb(same, "states", "state")} another quest's purpose in the same words, and ${unquested} ${verb(unquested, "has", "have")} no quest. The aim is every cell stating one that reads cold, and none sharing. Read from this machine's mesh at ${report.at}.${uncounted === "" ? "" : ` ${uncounted}`}`,
 		"",
 		askedSaid(report.asked),
 		"",
@@ -228,14 +299,17 @@ export function formatPurposeCount(report: PurposeCount): string {
 	return lines.join("\n");
 }
 
-/** Each presence file in `folder` as its JSON gives it; none where it can't be listed. */
-function presencesIn(folder: string): unknown[] {
+/**
+ * Each presence file in `folder` as its JSON gives it, or nothing
+ * where the folder is there and can't be listed; none where no mesh
+ * has run in its realm here.
+ */
+function presencesIn(folder: string): unknown[] | undefined {
 	let files: string[];
 	try {
 		files = readdirSync(folder).filter((file) => file.endsWith(".json"));
-	} catch {
-		// No mesh has run in this realm here: no cell to count.
-		return [];
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
 	}
 	return files.flatMap((file) => {
 		try {
@@ -261,25 +335,33 @@ function askedIn(
 				askedOf: all.askedOf + one.askedOf,
 				said: all.said + one.said,
 				files: all.files + one.files,
+				passedOver: all.passedOver + one.passedOver,
 			}),
-			{ asked: 0, askedOf: 0, said: 0, files: 0 },
+			{ asked: 0, askedOf: 0, said: 0, files: 0, passedOver: 0 },
 		);
 }
 
 /**
- * The count as this machine holds it at `now`: the presences of every
- * realm it keeps a mesh for, and the lines typed in the day before.
+ * The count as this machine holds it: the presences of every realm it
+ * keeps a mesh for, read now, and the lines typed in the day before
+ * `until`.
  */
-export function purposeCountHere(now: number): PurposeCount {
-	const presences = everyRealmsDir("state", "mesh-workflow").flatMap((mesh) =>
+export function purposeCountHere(until: number): PurposeCount {
+	const listed = everyRealmsDir("state", "mesh-workflow").map((mesh) =>
 		presencesIn(join(mesh, "presence")),
 	);
 	const asked = askedIn(
 		everyRealmsDir("state", "own-lines"),
-		now - DAY_MS,
-		now,
+		until - DAY_MS,
+		until,
 	);
-	return purposeCount(presences, thisMachine(), asked, now);
+	return purposeCount(
+		listed.flatMap((one) => one ?? []),
+		thisMachine(),
+		asked,
+		Date.now(),
+		listed.filter((one) => one === undefined).length,
+	);
 }
 
 function main(): void {

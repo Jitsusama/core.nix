@@ -14,7 +14,10 @@
  *
  * It is a rule over the text and no judgement of the sentence: a
  * purpose can name none of them and still say little, and whether he
- * could act on it is his to say. What it catches is what a rule can.
+ * could act on it is his to say. What it catches is what a rule can,
+ * and roughly: three words joined by slashes read as a path, a site
+ * named with a file's ending as a file, and an id in other letters
+ * than the ones minted is missed.
  */
 
 import { isAddressShaped } from "../../../mesh/address.ts";
@@ -24,23 +27,25 @@ import type { Stated } from "./mission.ts";
 export type Coined = "document" | "address" | "id" | "path" | "code";
 
 /** A quest's or a document's id, as the quest system mints one. */
-const DOCUMENT = /\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/u;
+const DOCUMENT = /\b[A-Z]{4}-\d{8}-[A-Z0-9]{6}\b/iu;
 
 /**
  * A word shaped as a cell's address that no person writes as a word:
  * six or eight capitals and digits holding one of each. One of
- * capitals alone reads as a word (`GITHUB`), so it is an address only
- * where the caller knows a cell by it.
+ * capitals alone reads as a word (`GITHUB`), and so does one of
+ * capitals with a number after them (`SHA256`, `BASE64`), so each is
+ * an address only where the caller knows a cell by it.
  */
 const MINTED =
-	/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])(?:[A-Z0-9]{6}|[A-Z0-9]{8})\b/u;
+	/\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])(?![A-Z]+\d+\b)(?:[A-Z0-9]{6}|[A-Z0-9]{8})\b/u;
 
 /**
  * A message's or a commit's id: seven to forty lower-case hex digits
  * holding a digit and a letter, so no word (`defaced`) and no number
- * is one.
+ * is one, nor a name of letters with a number after them (`ed25519`).
  */
-const HEX_ID = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/u;
+const HEX_ID =
+	/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])(?![a-f]+\d+\b)[0-9a-f]{7,40}\b/u;
 
 /**
  * The endings of the files a session names: code, records and
@@ -55,13 +60,14 @@ const FILE_ENDINGS =
  * it is said in, a folder said with its closing slash, one of three
  * parts or more, or a name with a file's ending. A repository said as
  * its owner and name (`owner/name`) is none of them, since he names
- * those himself.
+ * those himself; nor is a date written with slashes, or `w/` for
+ * with.
  */
 const PATH = new RegExp(
 	[
-		String.raw`(?:^|\s)(?:~|\.{1,2})?/[\w.-]+`,
-		String.raw`\b[\w.-]+/(?=\s|$|[,;:)])`,
-		String.raw`\b[\w.-]+/[\w.-]+/[\w.-]+`,
+		String.raw`(?:^|[\s(])(?:~|\.{1,2})?/[\w.-]+`,
+		String.raw`\b[\w.-]{2,}/(?=\s|$|[,;:)]|[.?!'"](?:\s|$))`,
+		String.raw`\b(?!\d+/\d+/\d+\b)[\w.-]+/[\w.-]+/[\w.-]+`,
 		String.raw`\b[\w-]+\.(?:${FILE_ENDINGS})\b`,
 	].join("|"),
 	"u",

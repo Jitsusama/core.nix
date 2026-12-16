@@ -15,9 +15,17 @@
  * A line is judged by fixed shapes ({@link asksWhatFor}), which nobody
  * checks against every line: one that reminds a cell of its mission
  * counts as one that asks it, and a question put in other words is
- * missed. Only a line typed at a window or said from the launcher is
- * read; a look's answer, a skill's name and a prompt a session was
- * started with are a session's or a program's words.
+ * missed. The shapes name the cell the line is typed to («your»,
+ * «this cell»), since a line about a module's role or a change's
+ * title is work and no ask. Only a line typed at a window or said
+ * from the launcher is read, the launcher's without the frame the
+ * harness put round it, which says «this session» of every one; a
+ * look's answer, a skill's name and a prompt a session was started
+ * with are a session's or a program's words.
+ *
+ * A file of the record that can't be read is counted as passed over
+ * and never as holding no line: none is what the count aims at, so a
+ * failed read must not read as one.
  */
 
 import { join } from "node:path";
@@ -35,6 +43,8 @@ export interface AskedCounted {
 	readonly said: number;
 	/** How many day files of the record were read for the span. */
 	readonly files: number;
+	/** How many could not be read, a folder that can't be listed as one. */
+	readonly passedOver: number;
 }
 
 /** A purpose, by the words he uses for one. */
@@ -46,16 +56,20 @@ const CELL = "(?:cell|quest|session)";
 /** Up to `most` words between two others. */
 const within = (most: number) => String.raw`(?:\W+\w+){0,${most}}?\W+`;
 
+/** What a file of the record is, which is no cell: «the session log». */
+const NO_CELL = "(?:log|file|id|folder|record|token|cookie|tool)";
+
 /** The shapes of a line that asks after the purpose of the cell it is typed to. */
 const ASKS: readonly RegExp[] = [
-	// «what is your purpose», «this cell and its purpose», «your actual purpose».
+	// «what is your purpose», «this cell and its purpose», «your actual
+	// purpose»; never «on purpose» or «general-purpose».
 	new RegExp(
-		String.raw`\b(?:your|this ${CELL}(?:'s)?|its|${CELL} and its)\b${within(3)}${PURPOSE}\b`,
+		String.raw`\b(?:your|this ${CELL}(?:'s)?|${CELL} and its)\b${within(3)}(?<!\bon\W+)(?<!-)${PURPOSE}\b`,
 		"iu",
 	),
-	// «the purpose of this cell», «your role is as a cell».
+	// «the purpose of this cell».
 	new RegExp(
-		String.raw`\b${PURPOSE}\b${within(2)}(?:of|for|as)\W+(?:this|your|a)\W+${CELL}\b`,
+		String.raw`\b${PURPOSE}\b${within(2)}(?:of|for|as)\W+(?:this|your)\W+${CELL}\b(?!\W+${NO_CELL}\b)`,
 		"iu",
 	),
 	// «it's why you exist».
@@ -69,7 +83,7 @@ const ASKS: readonly RegExp[] = [
 		"iu",
 	),
 	// «is this the cell looking at …?», «which cell is this».
-	new RegExp(String.raw`\bis this the (?:${CELL}|one)\b`, "iu"),
+	new RegExp(String.raw`\bis this the ${CELL}\b(?!\W+${NO_CELL}\b)`, "iu"),
 	new RegExp(
 		String.raw`\b(?:which|what) ${CELL} (?:is this|are you|am i)\b`,
 		"iu",
@@ -80,14 +94,31 @@ const ASKS: readonly RegExp[] = [
 	),
 ];
 
-/** A better name asked for: «a better quest title», «a good title». */
-const NAMED_BETTER = new RegExp(
-	String.raw`\b(?:better|good|proper|clearer|real)\s+(?:${CELL}\s+)?(?:title|name)\b`,
-	"iu",
-);
+/** A name that is better than the one it has. */
+const BETTER = "(?:better|good|proper|clearer|real)";
 
-/** Whose name: the cell's, and not a change's or a page's. */
-const OF_A_CELL = new RegExp(String.raw`\b(?:${CELL}|yourself)\b`, "iu");
+/** The cell itself, as a line asking for its name says it. */
+const ITSELF = String.raw`(?:yourself|(?:this|your)\W+${CELL})`;
+
+/**
+ * A better name asked for the cell, and not for a change or a page:
+ * the cell is named in the name's own phrase or within a few words
+ * of it.
+ */
+const NAMED_BETTER: readonly RegExp[] = [
+	// «a better quest title».
+	new RegExp(String.raw`\b${BETTER}\s+${CELL}\s+(?:title|name)\b`, "iu"),
+	// «give yourself a better title», «give this cell a good name».
+	new RegExp(
+		String.raw`\b${ITSELF}\b${within(4)}${BETTER}\s+(?:title|name)\b`,
+		"iu",
+	),
+	// «a better title for this cell».
+	new RegExp(
+		String.raw`\b${BETTER}\s+(?:title|name)\b${within(2)}${ITSELF}\b`,
+		"iu",
+	),
+];
 
 /**
  * Whether `words` ask the cell they are typed to what it is for, what
@@ -95,17 +126,32 @@ const OF_A_CELL = new RegExp(String.raw`\b(?:${CELL}|yourself)\b`, "iu");
  * above.
  */
 export function asksWhatFor(words: string): boolean {
-	return (
-		ASKS.some((shape) => shape.test(words)) ||
-		(NAMED_BETTER.test(words) && OF_A_CELL.test(words))
-	);
+	return [...ASKS, ...NAMED_BETTER].some((shape) => shape.test(words));
 }
 
 /** A day, the most a person's zone puts a line's file off its UTC day. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The UTC day of `at`, as a file is named. */
-const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+/** The last day a file's name can say in four digits of a year. */
+const LAST_DAY_MS = Date.UTC(9999, 11, 31);
+
+/**
+ * The UTC day of `at`, as a file is named, held between the epoch and
+ * the last day a name can say, so a time past either still names one.
+ */
+const dayOf = (at: number) =>
+	new Date(Math.max(0, Math.min(LAST_DAY_MS, at))).toISOString().slice(0, 10);
+
+/**
+ * What the person said in a line from the launcher: what follows the
+ * frame the harness put round it (extensions/mesh-workflow/steer.ts),
+ * which holds no bracket of its own. A line with no frame is theirs
+ * whole.
+ */
+function unframed(words: string): string {
+	const closes = words.startsWith("[") ? words.indexOf("]") : -1;
+	return closes === -1 ? words : words.slice(closes + 1);
+}
 
 /** How a line came that the person typed or said themselves. */
 const THEIR_OWN: ReadonlySet<unknown> = new Set(["typed", "outside"]);
@@ -130,21 +176,30 @@ function ownOf(
 	) {
 		return undefined;
 	}
-	return typeof words === "string" ? { at, session, words } : undefined;
+	if (typeof words !== "string") return undefined;
+	return {
+		at,
+		session,
+		words: said.how === "outside" ? unframed(words) : words,
+	};
 }
 
 /**
  * Count the lines of the record in `folder` typed or said from `from`
  * up to and including `to`, both in milliseconds since the epoch, and
  * those of them that ask a cell what it is for. Never throws: a
- * folder that is missing, and a file that can't be read, count as no
- * line, and `files` says how many were read.
+ * folder that is missing holds no line, a span that is no time holds
+ * none, and a folder that can't be listed or a file that can't be
+ * read is counted in `passedOver`, beside the `files` that were read.
  */
 export function countAsked(
 	folder: string,
 	from: number,
 	to: number,
 ): AskedCounted {
+	if (!(Number.isFinite(from) && Number.isFinite(to))) {
+		return { asked: 0, askedOf: 0, said: 0, files: 0, passedOver: 0 };
+	}
 	const found = dayFiles(folder);
 	// A file is named for the person's day, at most a day off UTC's.
 	const since = dayOf(from - DAY_MS);
@@ -153,10 +208,14 @@ export function countAsked(
 	let lines = 0;
 	let said = 0;
 	let files = 0;
+	let passedOver = typeof found === "string" ? 1 : 0;
 	for (const { day, name } of typeof found === "string" ? [] : found) {
 		if (day < since || day > until) continue;
 		const read = linesOf(join(folder, name));
-		if (typeof read === "string") continue;
+		if (typeof read === "string") {
+			passedOver += 1;
+			continue;
+		}
 		files += 1;
 		for (const line of read) {
 			const own = ownOf(line);
@@ -167,5 +226,5 @@ export function countAsked(
 			asked.add(own.session);
 		}
 	}
-	return { asked: lines, askedOf: asked.size, said, files };
+	return { asked: lines, askedOf: asked.size, said, files, passedOver };
 }

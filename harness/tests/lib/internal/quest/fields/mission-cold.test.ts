@@ -19,6 +19,9 @@ describe("what a text holds that a session coined", () => {
 			coinedIn("Review https://example.com/kestrel/harbour/pull/2633284 well."),
 		).toEqual([]);
 		expect(coinedIn("Give CI/CD and SSH a README by 16 December.")).toEqual([]);
+		expect(coinedIn("Sign every release with SHA256 or BASE64.")).toEqual([]);
+		expect(coinedIn("Move commit signing to ed25519 keys.")).toEqual([]);
+		expect(coinedIn("Done by 16/12/2026, w/ nobody asked.")).toEqual([]);
 	});
 
 	it("is a quest's or a document's id", () => {
@@ -26,6 +29,7 @@ describe("what a text holds that a session coined", () => {
 			"document",
 		]);
 		expect(coinedIn("Finish PLAN-20261204-KJGBFP.")).toEqual(["document"]);
+		expect(coinedIn("Finish plan-20261204-kjgbfp.")).toEqual(["document"]);
 	});
 
 	it("is a cell's address, minted or known", () => {
@@ -48,6 +52,8 @@ describe("what a text holds that a session coined", () => {
 	it("is a file's path", () => {
 		expect(coinedIn("Following docs/commands.md.")).toEqual(["path"]);
 		expect(coinedIn("In harness/ only.")).toEqual(["path"]);
+		expect(coinedIn("Work only in harness/.")).toEqual(["path"]);
+		expect(coinedIn("Keep the notes (~/notes) true.")).toEqual(["path"]);
 		expect(coinedIn("Read ~/notes first.")).toEqual(["path"]);
 		expect(coinedIn("Mend lib/mesh/presence and its tests.")).toEqual(["path"]);
 		expect(coinedIn("The design reading-told-to-a-cell.md says.")).toEqual([
