@@ -163,6 +163,8 @@ pub use hub::{
 mod braked;
 mod business;
 mod link_end;
+mod reads_apart;
+use reads_apart::read_apart;
 mod maker_reads;
 mod missions;
 mod network;
@@ -26590,26 +26592,6 @@ async fn be_present<S: Store>(
     // without bound.
     let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
     shared.gone(pid, connection);
-}
-
-/// Whether `request` only reads what the node keeps and is answered
-/// whole in [`Shared::answer`], so its answer is made apart from the
-/// node's thread ([`Shared::line_apart`]): the asks a person's view and
-/// every session's harness make over and over. The worker socket
-/// answers its sessions' and machines' asks so too
-/// ([`worker::reads::keep`]).
-fn read_apart(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Machines
-            | Request::Machine
-            | Request::Sessions
-            | Request::Shown
-            | Request::Business
-            | Request::Rests
-            | Request::HoldsKept
-            | Request::Messages { .. }
-    )
 }
 
 /// `value` as the line a client reads of it.
