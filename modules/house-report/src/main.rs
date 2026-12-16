@@ -4,7 +4,8 @@
 //! machine's packets go out its own link, which the shaped one never sees,
 //! and fill the router's queue its VPN waits in.
 //!
-//! Usage: house-report [--key FILE] ADDRESS:PORT [INTERFACE]. Each second
+//! Usage: house-report [--key FILE] [--calls PROGRAM] ADDRESS:PORT
+//! [INTERFACE]. Each second
 //! it sends one UDP datagram to ADDRESS:PORT, the text `"<bytes> <ms>"`:
 //! the bytes its uplink has sent since the reporter started, and its own
 //! clock in milliseconds since then. Given the house's key in FILE, it
@@ -27,6 +28,13 @@
 //! It reads a counter any account may read, 64 bits wide on Linux and on a
 //! Mac, so a count that went back was made again, never wrapped.
 //!
+//! Given `--calls PROGRAM`, a-call-is-on, it says after each report
+//! whether a call is on here, `"call on"` or `"call off"`, signed alike and
+//! stamped a millisecond after the report, so the shaped machine holds its
+//! agents' downloads off the line the call shares (src/call.rs). While
+//! PROGRAM can't tell, nothing is said of a call, and the shaped machine
+//! lets its word go stale.
+//!
 //! A second with no route, whose counter can't be read, or whose key
 //! can't be read when one is named, sends nothing,
 //! since a count that went back reads as a restart there; a report that
@@ -38,6 +46,7 @@
 //! (docs/commands.md); it answers nothing, since what it says goes to the
 //! other machine.
 
+mod call;
 mod route;
 mod sent;
 mod signed;
@@ -91,6 +100,26 @@ fn report(bytes: u64, ms: u128) -> String {
     format!("{bytes} {ms}")
 }
 
+/// What it's told: the house's key, a-call-is-on, then the address and
+/// any interface, the flags in either order.
+fn told(args: &[String]) -> Option<(Option<&Path>, Option<&Path>, &[String])> {
+    let (mut key, mut calls, mut rest) = (None, None, args);
+    loop {
+        match rest {
+            [flag, file, more @ ..] if flag == "--key" && key.is_none() => {
+                key = Some(Path::new(file.as_str()));
+                rest = more;
+            }
+            [flag, program, more @ ..] if flag == "--calls" && calls.is_none() => {
+                calls = Some(Path::new(program.as_str()));
+                rest = more;
+            }
+            [flag, ..] if flag.starts_with("--") => return None,
+            _ => return Some((key, calls, rest)),
+        }
+    }
+}
+
 /// Says a trouble once as it starts, and once it has cleared, so a link
 /// that stays down fills no log.
 #[derive(Debug, Default)]
@@ -122,13 +151,17 @@ fn help() -> Help {
         "tells the shaped machine on this line what this one sends up",
     )
     .command(
-        "[--key FILE] ADDRESS:PORT [INTERFACE]",
+        "[--key FILE] [--calls PROGRAM] ADDRESS:PORT [INTERFACE]",
         "reports the sent bytes of INTERFACE, or of the one sent there by, each second, \
-         signed with the key in FILE",
+         signed with the key in FILE, and whether PROGRAM hears a call here",
     )
     // Its unit starts it with the key, so help lists it as an option too,
     // where the commands check reads what a unit may pass.
     .option("--key FILE", "the house's key, which signs each report")
+    .option(
+        "--calls PROGRAM",
+        "a-call-is-on, asked with --here whether a call is on at this machine",
+    )
     .example(
         "house-report --key /etc/house.key 192.0.2.3:47110",
         "what a machine beside a shaped one runs",
@@ -142,26 +175,26 @@ fn help() -> Help {
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        let (key, rest) = match context.args.as_slice() {
-            [flag, file, rest @ ..] if flag == "--key" => (Some(Path::new(file.as_str())), rest),
-            rest => (None, rest),
+        let usage = || {
+            Failure::new(
+                Exit::Usage,
+                "it takes --key FILE and --calls PROGRAM if any, ADDRESS:PORT, then INTERFACE \
+                 if any",
+            )
+            .try_this("house-report --help")
         };
+        let (key, calls, rest) = told(&context.args).ok_or_else(usage)?;
         let (to, interface) = match rest {
             [to] => (to, None),
             [to, interface] => (to, Some(interface.as_str())),
-            _ => {
-                return Err(Failure::new(
-                    Exit::Usage,
-                    "it takes --key FILE if any, ADDRESS:PORT, then INTERFACE if any",
-                )
-                .try_this("house-report --help"));
-            }
+            _ => return Err(usage()),
         };
         let to: SocketAddr = to.parse().map_err(|_| {
             Failure::new(Exit::Usage, format!("{to} isn't an address and a port"))
                 .try_this("house-report 192.0.2.3:47110")
         })?;
-        reports(to, interface, key)
+        let calls = calls.map(|program| call::Heard::start(program.to_path_buf()));
+        reports(to, interface, key, calls.as_ref())
     })
 }
 
@@ -187,6 +220,7 @@ struct Troubles {
     unread: Once,
     unkeyed: Once,
     unsent: Once,
+    untold: Once,
 }
 
 /// Says `said` in the log, if anything.
@@ -223,17 +257,22 @@ fn uplink(
     Some(uplink)
 }
 
-/// The report's text, signed when a key is named: nothing where the key
-/// or the clock can't be read, said in the log once as it starts and
-/// once as it clears, since an unsigned report would only be refused.
-fn text(bytes: u64, ms: u128, key: Option<&Path>, troubles: &mut Troubles) -> Option<String> {
-    let text = report(bytes, ms);
+/// `text`, signed when a key is named, stamped `unix_ms` on the wall
+/// clock: nothing where the key or the clock can't be read, said in the
+/// log once as it starts and once as it clears, since an unsigned report
+/// would only be refused.
+fn text(
+    text: &str,
+    key: Option<&Path>,
+    unix_ms: Option<u128>,
+    troubles: &mut Troubles,
+) -> Option<String> {
     let Some(path) = key else {
-        return Some(text);
+        return Some(text.to_owned());
     };
     let read = signed::key(path).and_then(|key| {
-        let unix_ms = signed::unix_ms().ok_or_else(|| "the clock is set before 1970".to_owned())?;
-        Ok(signed::signed(&text, &key, unix_ms))
+        let unix_ms = unix_ms.ok_or_else(|| "the clock is set before 1970".to_owned())?;
+        Ok(signed::signed(text, &key, unix_ms))
     });
     let trouble = read
         .as_ref()
@@ -266,8 +305,42 @@ fn refused_at_start(key: Option<&Path>, credentials: Option<&OsStr>) -> Option<F
     ))
 }
 
-/// Sends a report each second, for as long as it runs.
-fn reports(to: SocketAddr, interface: Option<&str>, key: Option<&Path>) -> Result<(), Failure> {
+/// Sends `text` to `to`, saying in the log once when it can't and once
+/// when it can again.
+fn send(socket: &UdpSocket, to: SocketAddr, text: &str, troubles: &mut Troubles) {
+    let trouble = socket
+        .send_to(text.as_bytes(), to)
+        .err()
+        .map(|error| format!("reports can't reach {to}: {error}"));
+    say(troubles
+        .unsent
+        .now(trouble, &format!("reports reach {to} again")));
+}
+
+/// What's said of a call at `now`, if a-call-is-on was named: nothing
+/// while it can't say, said in the log once as that starts and once as it
+/// clears, so the shaped machine's word of a call goes stale rather than
+/// being guessed.
+fn call_now(calls: Option<&call::Heard>, now: Instant, troubles: &mut Troubles) -> Option<bool> {
+    let answer = calls?.now(now);
+    let trouble = answer
+        .as_ref()
+        .err()
+        .map(|error| format!("nothing is said of a call: {error}"));
+    say(troubles
+        .untold
+        .now(trouble, "a-call-is-on answers, so calls are said again"));
+    answer.ok()
+}
+
+/// Sends a report each second, for as long as it runs, and after it
+/// whether `calls` hears a call here.
+fn reports(
+    to: SocketAddr,
+    interface: Option<&str>,
+    key: Option<&Path>,
+    calls: Option<&call::Heard>,
+) -> Result<(), Failure> {
     if let Some(failure) = refused_at_start(key, env::var_os("CREDENTIALS_DIRECTORY").as_deref()) {
         return Err(failure);
     }
@@ -314,14 +387,20 @@ fn reports(to: SocketAddr, interface: Option<&str>, key: Option<&Path>) -> Resul
             if let Ok(count) = count {
                 total.take(&uplink, count);
                 let ms = now.duration_since(started).as_millis();
-                if let Some(text) = text(total.bytes, ms, key, &mut troubles) {
-                    let trouble = socket
-                        .send_to(text.as_bytes(), to)
-                        .err()
-                        .map(|error| format!("reports can't reach {to}: {error}"));
-                    say(troubles
-                        .unsent
-                        .now(trouble, &format!("reports reach {to} again")));
+                // A call is stamped a millisecond after the report, since
+                // the house refuses a stamp from its source that isn't
+                // newer than the last.
+                let unix_ms = signed::unix_ms();
+                let report = report(total.bytes, ms);
+                if let Some(text) = text(&report, key, unix_ms, &mut troubles) {
+                    send(&socket, to, &text, &mut troubles);
+                }
+                let call = call_now(calls, now, &mut troubles);
+                let stamp = unix_ms.map(|ms| ms + 1);
+                if let Some(text) =
+                    call.and_then(|on| text(call::text(on), key, stamp, &mut troubles))
+                {
+                    send(&socket, to, &text, &mut troubles);
                 }
             }
         }
@@ -408,6 +487,33 @@ mod tests {
     }
 
     #[test]
+    fn its_flags_come_before_the_address_in_either_order_and_once_each() {
+        fn named(path: Option<&Path>) -> Option<&str> {
+            path.and_then(Path::to_str)
+        }
+        // The key's path, the call program's path, and how many words
+        // were left after the flags.
+        type Told<'a> = Option<(Option<&'a str>, Option<&'a str>, usize)>;
+        let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let cases: [(&str, Told); 6] = [
+            ("10.0.0.1:47110", Some((None, None, 1))),
+            ("--key k 10.0.0.1:47110 en0", Some((Some("k"), None, 2))),
+            ("--calls c 10.0.0.1:47110", Some((None, Some("c"), 1))),
+            (
+                "--calls c --key k 10.0.0.1:47110",
+                Some((Some("k"), Some("c"), 1)),
+            ),
+            ("--key k --key j 10.0.0.1:47110", None),
+            ("--loud 10.0.0.1:47110", None),
+        ];
+        for (line, want) in cases {
+            let args = words(line);
+            let got = told(&args).map(|(key, calls, rest)| (named(key), named(calls), rest.len()));
+            assert_eq!(got, want, "{line} was told wrong");
+        }
+    }
+
+    #[test]
     fn a_report_is_the_bytes_then_the_ms() {
         assert_eq!(
             report(1_500, 2_000),
@@ -419,43 +525,39 @@ mod tests {
     #[test]
     fn a_report_is_signed_only_when_a_key_is_named_and_none_goes_while_it_cant_be_read() {
         let mut troubles = Troubles::default();
+        let stamp = Some(1_765_000_000_000);
         assert_eq!(
-            text(1_500, 2_000, None, &mut troubles).as_deref(),
+            text("1500 2000", None, stamp, &mut troubles).as_deref(),
             Some("1500 2000"),
             "a report with no key named wasn't the plain text"
         );
         let folder = std::env::temp_dir().join(format!("house-report-text-{}", std::process::id()));
         std::fs::create_dir_all(&folder).expect("a folder");
         let path = folder.join("house.key");
-        let unread = text(1_500, 2_000, Some(&path), &mut troubles);
+        let unread = text("1500 2000", Some(&path), stamp, &mut troubles);
         assert!(
             troubles.unkeyed.said,
             "a key that can't be read went unsaid"
         );
         std::fs::write(&path, [9_u8; 32]).expect("a key");
-        let signed = text(1_500, 2_000, Some(&path), &mut troubles);
+        let unclocked = text("1500 2000", Some(&path), None, &mut troubles);
+        assert!(
+            unclocked.is_none() && troubles.unkeyed.said,
+            "a report went, or went unsaid, with no wall clock to stamp it"
+        );
+        let signed = text("1500 2000", Some(&path), stamp, &mut troubles);
         std::fs::remove_dir_all(&folder).expect("the folder removed");
         assert_eq!(
             unread, None,
             "a report went unsigned while its key couldn't be read"
         );
         assert!(!troubles.unkeyed.said, "a key read again wasn't said to be");
-        let now = signed::unix_ms().expect("a clock past 1970");
-        let words: Vec<&str> = signed.as_deref().unwrap_or_default().split(' ').collect();
-        let ["1500", "2000", clock, _] = words.as_slice() else {
-            panic!("a report under a key wasn't the text, a clock and a mac: {signed:?}");
-        };
-        let clock: u128 = clock.parse().expect("a clock in ms");
-        // Stamped by the wall clock, not the reporter's own, and signed
-        // with the key's bytes, not its path (house signing round 1's F6).
-        assert!(
-            now.abs_diff(clock) <= 5_000,
-            "a report stamped {clock}, {now} by the wall clock"
-        );
+        // Stamped as told, the wall clock's ms, and signed with the key's
+        // bytes, not its path (house signing round 1's F6).
         assert_eq!(
             signed.as_deref(),
-            Some(signed::signed("1500 2000", &[9_u8; 32], clock).as_str()),
-            "a report under a key wasn't signed with its bytes"
+            Some(signed::signed("1500 2000", &[9_u8; 32], 1_765_000_000_000).as_str()),
+            "a report under a key wasn't signed with its bytes at its stamp"
         );
     }
 

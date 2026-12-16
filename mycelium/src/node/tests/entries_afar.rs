@@ -16,6 +16,7 @@ use tokio::net::UnixStream;
 pub(super) mod as_session;
 mod carried;
 mod given_back;
+mod looser;
 
 /// What a node says on one connection, a line at a time.
 type Said = tokio::io::Lines<BufReader<UnixStream>>;

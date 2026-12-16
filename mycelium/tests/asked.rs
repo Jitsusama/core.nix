@@ -237,16 +237,18 @@ fn help_of(words: &[&str]) -> String {
         .join(" ")
 }
 
-// A session held on a machine is read the entries of a session it
+// A session of a machine is read the entries of any session its
+// node keeps, and a strictly fenced one only those of a session it
 // started, beside the person's own login, so the help of `entries`
-// says both are answered.
+// says who is answered what.
 #[test]
-fn entries_help_says_a_held_session_is_answered_for_a_session_it_started() {
+fn entries_help_says_which_sessions_a_session_is_answered() {
     let help = help_of(&["entries", "--help"]);
     assert!(
         help.contains(
-            "The person's own login is answered, and a session held on this machine for a \
-             session it started."
+            "The person's own login is answered, and a session of this machine: any \
+             session's its node keeps, or only those it started where it is strictly \
+             fenced."
         ),
         "wanted the help to say who is answered: {help}"
     );

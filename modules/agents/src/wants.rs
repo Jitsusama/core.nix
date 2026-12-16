@@ -37,7 +37,9 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod bid;
 pub mod kept;
+mod parts;
 mod summed;
 
 /// The kind of a session's want record.
@@ -87,6 +89,11 @@ impl Wants {
     /// [`Self::answer`] for an answer pressed on `surface`, the surface
     /// the shell, proved the sender, says a key pressed it on, none where
     /// none, which the node is told with the steer (acts.rs's `done_by`).
+    ///
+    /// What the choice it picks bids of a post in his name is the
+    /// node's to keep first (bid.rs), and the answer goes only once the
+    /// node says it keeps the bidding; else it is refused for the bid,
+    /// saying why.
     pub fn answer_by(
         &self,
         said: &Value,
@@ -96,12 +103,53 @@ impl Wants {
     ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
+        let bid = steer.as_ref().ok().and_then(|steer| {
+            let address = steer["address"].as_str().unwrap_or("");
+            bid_of(&held.records, address, said, &steer["steer"]["value"])
+        });
         drop(held);
-        Some(match (steer, node) {
-            (Err(why), _) => json!({"error": {"code": "not-an-ask", "message": why}}),
-            (Ok(steer), Some(node)) => acts::done_by(Ok(steer), node, surface),
-            (Ok(_), None) => json!({"error": {"code": "unsteered",
+        let steer = match steer {
+            Ok(steer) => steer,
+            Err(why) => return Some(json!({"error": {"code": "not-an-ask", "message": why}})),
+        };
+        if let Some(unkept) = bid::unkept(bid, node, surface) {
+            return Some(unkept);
+        }
+        Some(match node {
+            Some(node) => acts::done_by(Ok(steer), node, surface),
+            None => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
+        })
+    }
+
+    /// [`Self::kept_answer`] for an answer pressed on `surface`, each
+    /// refusal as the answer the shell is given. What the choice it
+    /// picks bids of a post in his name is the node's at `node` to keep
+    /// first, as an answer steered is held to (`answer_by`), though
+    /// nothing hears its session: what he bid is his say now, and the
+    /// node holds it whoever reads it next. So his answer is kept here
+    /// only once the node says it keeps the bidding.
+    pub fn kept_answer_by(
+        &self,
+        said: &Value,
+        node: Option<&Path>,
+        now_ms: u128,
+        surface: Option<&str>,
+    ) -> Option<Result<(String, Value), Value>> {
+        let (address, answer) = match self.kept_answer(said, now_ms)? {
+            Ok(kept) => kept,
+            Err(why) => {
+                return Some(Err(
+                    json!({"error": {"code": "not-an-ask", "message": why}}),
+                ));
+            }
+        };
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let bid = bid_of(&held.records, &address, said, &answer["value"]);
+        drop(held);
+        Some(match bid::unkept(bid, node, surface) {
+            Some(unkept) => Err(unkept),
+            None => Ok((address, answer)),
         })
     }
 
@@ -403,6 +451,12 @@ fn whose(address: &str) -> &str {
 /// clock runs ahead of this one's says so rather than a time before
 /// none, and one begun before this daemon says that, so a want that
 /// stood through a restart isn't read as one that came late.
+///
+/// A look that asks nothing back is said as a look and by no kind: it
+/// is served as an approval so that it reaches his launcher at all,
+/// and said by that kind its line read as an ask for his yes that had
+/// rung no bell (a finding, 2026-12-16, taken back once the session's
+/// own log showed a look).
 fn reaching(address: &str, thing: &Value, now_ms: i64, began: i64) -> String {
     let plain = |kind: &&str| {
         (1..=KIND_AT_MOST).contains(&kind.len())
@@ -422,10 +476,31 @@ fn reaching(address: &str, thing: &Value, now_ms: i64, began: i64) -> String {
     } else {
         ""
     };
+    if shown_alone(thing) {
+        return format!(
+            "agents: a look of {} reached here{after}{older}",
+            whose(address)
+        );
+    }
     format!(
         "agents: a want of {} ({kind}) reached here{after}{older}",
         whose(address)
     )
+}
+
+/// Whether a thing served only shows Joel something, as its session's
+/// record said it (`joels::only_shows`): an approval offering the one
+/// answer that it was seen and taking no words of his. Read from what
+/// is served, which is all a line is made from. The bell is asked
+/// too: the answers served leave out a choice of no value, which the
+/// record's own count holds, so a want that rings is no look whatever
+/// its answers read as here.
+fn shown_alone(thing: &Value) -> bool {
+    let answers = &thing["answers"];
+    let seen_alone = answers["choices"]
+        .as_array()
+        .is_some_and(|choices| choices.len() == 1 && choices[0]["value"] == joels::SEEN);
+    thing["wants"] == "approval" && seen_alone && answers["own"] != true && thing["rings"] != true
 }
 
 /// How long Not Now puts a want off: an hour, after which it needs Joel
@@ -754,7 +829,8 @@ impl PutOff {
     }
 }
 
-/// A want record per session asking Joel, the oldest ask first, one Joel
+/// A want record per session asking Joel, the oldest ask first, by
+/// when it was first asked where it says so (`first_since`), one Joel
 /// put off saying so at `now_ms`. Each is the want its presence leads
 /// with, the longest standing of his, and says beside it what else the
 /// session asks him (`also`).
@@ -779,7 +855,10 @@ pub fn records(
             } else {
                 said
             };
-            let since = wants["since"].as_str().unwrap_or("").to_owned();
+            let since = first_since(wants)
+                .or_else(|| wants["since"].as_str())
+                .unwrap_or("")
+                .to_owned();
             let mut record = asks(one.address(), wants, (put_off, now_ms));
             let also = also(*one, &record["known"], (put_off, now_ms));
             for (field, value) in [
@@ -800,12 +879,29 @@ pub fn records(
     wanting.into_iter().map(|(_, record)| record).collect()
 }
 
+/// When a question was first asked, where its session says it asks
+/// the same thing again (the harness's `firstSince`, written on a
+/// question his own line ended and its session asked again inside the
+/// hour): a time, as text, earlier than this asking's start. Anything
+/// else under that name says nothing, and none is read on another
+/// kind, since a presence is another program's writing and what is
+/// served here orders and ages his list.
+fn first_since(wants: &Value) -> Option<&str> {
+    let first = wants["firstSince"].as_str()?;
+    let since = wants["since"].as_str().map(|since| json!(since))?;
+    let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
+    (wants["kind"] == "question" && earlier).then_some(first)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
-/// when; the answers it offers; whether it rings; who it is; and a
-/// sum of all it says (`summed::summed`), by which the shell tells an
-/// ask raised anew that is the one he put off from one that isn't.
+/// when, and since when it was first asked where that is earlier
+/// (`firstSince`, there only then); the answers it offers; the parts
+/// it says apart, what led to it among them (`parts`, there only
+/// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
+/// which the shell tells an ask raised anew that is the one he put off
+/// from one that isn't.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -816,7 +912,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     let known = known(address, wants);
     let sum = summed::summed(wants);
     let held_off = put_off.holds(&known, &sum, now_ms);
-    json!({
+    let mut record = json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
         "whole": whole,
@@ -827,7 +923,14 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         "putOff": held_off,
         "known": known,
         "sum": sum,
-    })
+    });
+    if let Some(first) = first_since(wants) {
+        record["firstSince"] = json!(first);
+    }
+    if let Some(parts) = parts::parts(wants) {
+        record["parts"] = parts;
+    }
+    record
 }
 
 /// The most things served beside a session's first (`also`): each is
@@ -1359,7 +1462,9 @@ fn sum(of: &str) -> u64 {
 /// `<kind>@<since>`, its answers with the one it recommends first and the
 /// rest in its order, each `{ value, label, description, recommended }`,
 /// and whether it takes Joel's own words. A session elsewhere with them is
-/// one Joel can answer from here (`Session::actionable`).
+/// one Joel can answer from here (`Session::actionable`). An answer that
+/// says what picking it bids of a post in his name says so here too
+/// (`bid`, bid.rs's `served`), which his pick is held to (`answer_by`).
 ///
 /// With them the count of its raising, `raised`, where its session names
 /// one (the harness's `ask.raised`): the id is its kind's, kept through
@@ -1382,12 +1487,16 @@ pub(crate) fn answers(wants: &Value) -> Value {
                 .as_str()
                 .filter(|label| !label.is_empty())
                 .unwrap_or(value);
-            Some(json!({
+            let mut choice = json!({
                 "value": value,
                 "label": label,
                 "description": one["description"].as_str().unwrap_or(""),
                 "recommended": !recommended.is_empty() && value == recommended,
-            }))
+            });
+            if let Some(bid) = bid::served(one) {
+                choice["bid"] = bid;
+            }
+            Some(choice)
         })
         .collect();
     if choices.is_empty() {
@@ -1414,6 +1523,24 @@ fn want_id(wants: &Value) -> Option<String> {
     let since = clock::ms_of(&wants["since"])?;
     let kind = wants["kind"].as_str().unwrap_or("");
     Some(format!("{kind}@{}", clock::text_of(since)))
+}
+
+/// What the choice of `value` an answer picks bids (bid.rs's `picked`),
+/// among what the session at `address` offers in `records` for the
+/// thing `said` answers (`offered`); none where it picks nothing that
+/// bids.
+fn bid_of(
+    records: &[Value],
+    address: &str,
+    said: &Value,
+    value: &Value,
+) -> Option<Result<Value, Value>> {
+    let record = records.iter().find(|one| {
+        one["address"]
+            .as_str()
+            .is_some_and(|own| capitals(own) == address)
+    })?;
+    bid::picked(offered(record, &said["want"]), value, &said["bid"])
 }
 
 /// What the thing an answer is for offers, among what a session's
@@ -1671,6 +1798,88 @@ mod tests {
             alone[0]["also"],
             json!([]),
             "a presence that lists nothing standing, as an older harness's, asks its first alone"
+        );
+    }
+
+    /// A session whose ask his own line ended, and which asks the same
+    /// thing again inside the hour, says when it first asked beside the
+    /// new asking's start (the harness's `firstSince`, on a question
+    /// alone). Served by its new start alone, the ask he had left for
+    /// an hour stood in For You as a minute old, under asks that had
+    /// waited less. The record carries the first asking, and the records
+    /// come by it; who the ask is, its sum and the want an answer names
+    /// are of the new asking still, so the bell and a row he put off
+    /// read what they did.
+    #[test]
+    fn a_question_asked_again_says_when_it_was_first_asked() {
+        let again = json!({"kind": "question", "said": "which tide?",
+            "since": "2026-12-16T01:10:00.000Z", "firstSince": "2026-12-16T00:20:00.000Z"});
+        let mut plain = again.clone();
+        let _ = plain.as_object_mut().expect("a want").remove("firstSince");
+        let other = json!({"kind": "question", "said": "which sail?",
+            "since": "2026-12-16T01:00:00.000Z"});
+        let wants = served(&[
+            asking("KELP", "running", &other),
+            asking("SKIFF", "running", &again),
+        ]);
+        let order: Vec<&Value> = wants.iter().map(|one| &one["address"]).collect();
+        assert_eq!(
+            (order, &wants[0]["firstSince"], &wants[0]["since"]),
+            (
+                vec![&json!("SKIFF"), &json!("KELP")],
+                &json!("2026-12-16T00:20:00.000Z"),
+                &json!("2026-12-16T01:10:00.000Z")
+            ),
+            "an ask first made fifty minutes before its new start isn't served ahead of \
+             one made after that, saying both its first asking and its new one"
+        );
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        for part in ["known", "sum", "answers", "rings"] {
+            assert_eq!(
+                wants[0][part], as_plain[0][part],
+                "saying when it was first asked changed the ask's `{part}`"
+            );
+        }
+        assert_eq!(
+            as_plain[0].get("firstSince"),
+            None,
+            "an ask that says no first asking is served one"
+        );
+        let said = |first: Value, kind: &str| {
+            let mut want = again.clone();
+            want["firstSince"] = first;
+            want["kind"] = json!(kind);
+            served(&[asking("SKIFF", "running", &want)])[0]
+                .get("firstSince")
+                .cloned()
+        };
+        let at = |time: &str| json!(format!("2026-12-16T{time}:00.000Z"));
+        for (first, kind, why) in [
+            (at("01:10"), "question", "the new asking's own start"),
+            (at("02:00"), "question", "a time after the new asking"),
+            (json!("an hour ago"), "question", "no time"),
+            (json!(1_797_380_400_000_i64), "question", "a number"),
+            (json!(""), "question", "nothing"),
+            (Value::Null, "question", "null"),
+            (at("00:20"), "approval", "on an approval"),
+        ] {
+            assert_eq!(
+                said(first, kind),
+                None,
+                "a first asking that is {why} isn't dropped"
+            );
+        }
+        let lead = json!({"kind": "approval", "said": "Run it",
+            "since": "2026-12-16T00:50:00.000Z"});
+        let beside = served(&[asking_all(
+            "SKIFF",
+            &lead,
+            &[standing(&lead, true), standing(&again, true)],
+        )]);
+        assert_eq!(
+            beside[0]["also"][0]["firstSince"],
+            json!("2026-12-16T00:20:00.000Z"),
+            "an ask beside its session's first doesn't say when it was first asked"
         );
     }
 
@@ -2593,6 +2802,72 @@ mod tests {
             ],
             "what is told of a session's first and a thing beside it that says no kind, \
              and of a record that is no want's"
+        );
+    }
+
+    /// A look that asks nothing back reaches a launcher as an approval
+    /// offering the one answer that it was seen, and its line said it
+    /// by that kind: "a want of R (approval)" read as an ask for his
+    /// yes that rang no bell, and was raised as a ring gone missing (a
+    /// finding, 2026-12-16, taken back once the session's own log showed
+    /// a look). A look is said as a look; one with a choice of its own,
+    /// or taking his words, asks him and is a want still, put off or
+    /// not, as is one whose record counts a choice of no value beside
+    /// seen, which rings though what is served of it reads as a look.
+    #[test]
+    fn a_look_reaching_here_is_said_as_a_look() {
+        let since = "2026-12-12T01:26:11.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let none: Vec<Value> = Vec::new();
+        let told_of = |kind: &str, ask: Value, off: bool| {
+            let look = json!({"kind": kind, "id": format!("{kind}@{since}"),
+                "said": "Look: the chart", "since": since, "ask": ask});
+            let mut put_off = PutOff::default();
+            if off {
+                let _ = put_off.put(&known("SKIFF", &look), "", 1_000);
+            }
+            let made = served_at(&[asking("SKIFF", "running", &look)], &put_off, 2_000);
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            held.hold(made.iter(), began + 40)
+        };
+        let told = |ask: Value, off: bool| told_of("approval", ask, off);
+        let seen = json!({"value": "seen", "label": "Seen"});
+        let no = json!({"value": "no", "label": "No"});
+        let look = vec!["agents: a look of SKIFF reached here 40 ms after it began"];
+        let want = vec!["agents: a want of SKIFF (approval) reached here 40 ms after it began"];
+        assert_eq!(
+            [
+                told(json!({"choices": [seen]}), false),
+                told(json!({"choices": [seen]}), true),
+                told(json!({"choices": [seen, no]}), false),
+                told(json!({"choices": [seen, no]}), true),
+                told(json!({"choices": [seen], "allowOther": true}), false),
+                told(json!({"choices": [seen], "allowOther": true}), true),
+                told(json!({"choices": [seen, {"value": ""}]}), false),
+            ],
+            [&look, &look, &want, &want, &want, &want, &want].map(Clone::clone),
+            "what the journal is told of a look that asks nothing back, and of one \
+             offering a choice beside seen, of one taking his words, each as it stands \
+             and put off, and of one whose record counts a choice of no value"
+        );
+        assert_eq!(
+            told_of("question", json!({"choices": [seen]}), true),
+            ["agents: a want of SKIFF (question) reached here 40 ms after it began"],
+            "what the journal is told of a question put off that offers seen alone, which \
+             is no look, since a look is raised as an approval"
+        );
+        let shown = json!({"kind": "approval", "id": format!("approval@{since}"),
+            "said": "Look: the chart", "since": since, "ask": {"choices": [seen]}});
+        let made = served(&[asking("SKIFF", "running", &shown)]);
+        assert_eq!(
+            Wants::default().hold(made.iter(), began + 9_512),
+            [
+                "agents: a look of SKIFF reached here 9512 ms after it began, \
+                 having begun before this daemon did"
+            ],
+            "what a daemon's first making tells of a look begun before it, whose line \
+             ends as a want's does"
         );
     }
 

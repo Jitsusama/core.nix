@@ -79,11 +79,16 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import { packedBeside, scratchArchiveOf } from "./scratch-packed.ts";
+import {
+	packedBeside,
+	scratchArchiveOf,
+	wentThenLeft,
+} from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
+import { treesLeftBy } from "./trees-left.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
@@ -274,11 +279,14 @@ async function carryAll(
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [one.tree] : [],
 	);
+	// Only a tree that went is passed over unsaid where it lies in the
+	// scratch: one this carry left there is named as staying.
+	const tried = wentThenLeft(trees);
 	const scratch =
 		carrying.scratch === undefined
 			? undefined
 			: await watch.step("scratch", () =>
-					packedBeside(carrying.scratch, stage.folder, session.id, paths),
+					packedBeside(carrying.scratch, stage.folder, session.id, ...tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,
@@ -295,6 +303,7 @@ async function carryAll(
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
 		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
+		...(await treesLeftBy(exec, trees, home)),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),
@@ -508,8 +517,9 @@ export async function carryQuestTrees(
 			watch.fail("tree");
 			return { trees: [...last, ...heldBackWith(first.path, paths, [])] };
 		}
+		const aside = ownSettingsAsideOnRoom(exec, room);
 		const trees = await stageTrees(
-			ownSettingsAsideOnRoom(exec, room),
+			aside,
 			paths,
 			stage.folder,
 			home,
@@ -534,6 +544,7 @@ export async function carryQuestTrees(
 			await watch.step("place", () => stage.place(filesOf(trees), earlier));
 			return { trees };
 		}
+		const left = await treesLeftBy(aside, trees, home);
 		// Sized where they are staged, before placing moves them.
 		const sizes = sizesIn(stage.folder, filesOf(trees));
 		// Placing is the done step's, so its time and any failure land there.
@@ -546,6 +557,7 @@ export async function carryQuestTrees(
 					cwd: "~",
 					trees: handed,
 					at: writtenAt(),
+					...left,
 					...sizes,
 				}),
 			);

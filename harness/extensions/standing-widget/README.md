@@ -131,6 +131,76 @@ left Landed naming the change before.
     rollover carries, and the count is of both, each once. A session
     that rolled over before it ran this counts only what its log
     still holds.
+
+- A session at rest is told its flow (`flow.ts`), once it has been
+  quiet for the stretch its mission sets with nothing holding it: a
+  few fixed sentences saying how long nothing has been written to it,
+  what holds it (none), which cells are live on its mission and what
+  its quest still holds open, under the header every automated turn
+  takes (`lib/mesh/own-flow.ts`). Joel, 16 December: a cell «naturally
+  dies when that need's no longer there», and no cell kept to clear
+  others should have to tell it. So its own process looks, every five
+  minutes while it is idle, and says the reading as a turn the harness
+  starts; the reading names `mesh_end` on the session's own address
+  (mesh-workflow) as how it ends itself, and orders nothing.
+  - Flow is read from the session's own log: the time of its newest
+    message, a person's line, a peer's word or a turn of its own,
+    never a note the harness keeps for itself. So a session that works is never told, and one
+    parked has no process and is never woken to be.
+  - The stretch is a day, or the whole hours its quest's README
+    states as `fallow-after` (1 to 720), and none for a mission that
+    stands by design, for a quest that can't be read, or for a
+    session on no quest, which is most often a window the person
+    opened. Each telling doubles the stretch before the next, until
+    something from outside is written to the session: a person's
+    line, or a message from the mesh or a background job.
+  - Quiet is not starving: a wait it names, a row waiting on the
+    person, a question put to it or one of its own unanswered, or a
+    Waiting on line in its strip each hold it, and a rows file that
+    can't be read counts as a row. A paused session is told nothing.
+  - A machine leaves five minutes between two tellings, by a turn
+    taken in the folder its sessions share: on 14 December one
+    message woke ten quiet sessions at once and a desktop stalled
+    seven seconds. None is told in the half hour after its pi began,
+    as when a window is opened again.
+  - A session that put its remains to its web (mesh-workflow's
+    `mesh_end`) and had no answer in two hours is told so once, the
+    same way, whatever its stretch, and that its next call puts them
+    to the network as a need (`kind: "unanswered"`).
+  - Each telling is one line of the machine's fallow record (`kind:
+    "fallow"`), a file a UTC day under the state folder's `fallow/`,
+    and none is said that the record doesn't hold. It is not named
+    for what flows, since a flow is what a machine opens between two
+    realms.
+
+- The answer to a call that newly says a wait on one cell or machine
+  for a merge ends with when that merge is the session's own to make
+  (`roadOf` in `lib/mesh/waits-on-one.ts`): where the change is its
+  own, by the rule on merging a change it put up itself, through the
+  repository's own gate with `review_offer merge`. On 14 December
+  Joel asked «why is there a merge machine? why can't every cell
+  merge?», and in the seven days to 16 December the sessions of one
+  cloud machine said 166 waits on a cell or machine for a merge and
+  stood 118 hours in them, one strip saying «the merge is the
+  orchestrator's to give» five times, for eighteen hours in all.
+  - It is read from the line's words by the patterns that sort such
+    waits for a count, and words can't tell whose change a merge is
+    of. So it quotes the words it read, says when the merge is the
+    session's rather than that it is, and ends by leaving the line as
+    said where the wait is on another cell's change, a hold or the
+    person's leave. The line is kept either way.
+  - It is said once for a line: a call that says the same words again
+    is answered without it.
+  - It says nothing of a thing that names the person or a hold, of a
+    wait on a program or a time, or of a cell named only by its
+    address, which this reads no record to know. Nor of an act whose
+    road isn't open to every cell yet (a cell's yes, a build laid on a
+    machine, a read at home, a restart, a key), of a cell's read of a
+    change, whose words named another kind of read in 13 of 22 lines
+    read, or of who holds a thing, where the road is the need that
+    may itself have named the cell.
+  - It rides the tool's answer and nothing else, so it starts no turn
+    and the strip and the call's row show none of it.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.
@@ -299,6 +369,17 @@ left Landed naming the change before.
   - It reads this machine's record alone and says so. A line said at
     another machine is in that machine's record, which nothing sends
     here yet.
+- The daily measure counts, from the same record, the lines of the
+  last day that ask a cell what it is for, what it is called or
+  whether it still has a purpose
+  (`lib/internal/session/own-lines-asked.ts`), beside how many live
+  cells state a purpose that reads cold (`scripts/purpose-count.ts`).
+  Joel asked a cell that about thirty times in December, and each is
+  a cell's record failing to say it.
+  - A line is found by fixed shapes nobody checks against every
+    line, so one that reminds a cell of its mission counts and a
+    question put in other words is missed. It gives back a count and
+    no word of any line.
 - A fleet's subagent is never given the tool, since nobody watches its
   screen and its standing is its parent's to say; it is told none of
   the notes, is never sent back and has no line kept.

@@ -11720,10 +11720,15 @@ Scope {
         if (told && typeof row.drawerUnread === "function" && row.drawerUnread())
             told.unread = true;
         const drawer = own ? own : Showing.composed(row);
-        // One that would only repeat its row is never shown (Showing.adds);
-        // one shown lists its row's acts and their keys (Showing.acted),
-        // but not `bare`, as drawerWanted asks it (drawerActed).
-        if (!Showing.adds(drawer, row))
+        // One that would only repeat its row is never shown (Showing.adds),
+        // but the cursor row's whose note the row couldn't say whole, which
+        // is then said whole here and nowhere else (Showing.saysCutNote,
+        // cursorNoteCut). One shown
+        // lists its row's acts and their keys (Showing.acted), but not
+        // `bare`, as drawerWanted asks it (drawerActed).
+        const noteAside = row === selected
+            && Showing.saysCutNote(drawer, row, cursorNoteCut);
+        if (!Showing.adds(drawer, row) && !noteAside)
             return null;
         if (bare)
             return Object.assign({}, drawer, { actsToCome: true });
@@ -11739,6 +11744,13 @@ Scope {
         return wanted?.actsToCome === true && actsListed(drawerRow)
             ? Showing.acted(wanted, drawerRow) : wanted;
     }
+
+    // Whether the cursor row's note isn't said whole on its row (Choice's
+    // noteCut), as its delegate says while it's selected. drawerOf is
+    // asked of rows with no delegate too, the terminal's show among them,
+    // and a delegate asked by its index tells no binding when its fit
+    // moves, so the row says it here (Y2YBTS, 2026-12-16).
+    property bool cursorNoteCut: false
 
     // Whether a row's verbs are its acts: a place's, and a row whose
     // Return steps into what it holds, are the rows inside it, which its
@@ -12479,14 +12491,38 @@ Scope {
         return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
     }
     readonly property real letterTall: letterHead.item?.tall ?? 0
-    // The room the place's rows leave over them, each as tall as it
-    // stands in the list (tallOf): what a letter may take to say itself
-    // in before a row of its own is hidden, so what ends it is never a
-    // scroll away (E6N55C, 2026-12-16: "the block gives a line back
-    // before a row is hidden").
-    readonly property real letterRoom: letterSays === null ? 0
-        : Math.max(0, tall - composedTall
-            - matches.reduce((sum, row, at) => sum + tallOf(row, at), 0))
+    // How the held letter's card is laid (Letters.js's laid, which the
+    // letter hands over as `lays`): how tall its room stands under the
+    // head's hairline, how many lines of what led to it are drawn and
+    // how many rows are on the glass, from the rows as tall as each
+    // stands in the list (tallOf), what its head takes whole and the
+    // screen's room. Home's height is only read here, never written, so
+    // a screen that shrinks under a letter still fits home's (fitOpen).
+    // It's laid as the letter opens and kept while he types in it, since
+    // rows found are fewer and the card must not move under him on one
+    // letter (Y2YBTS, 2026-12-16: "the height is settled once as a
+    // letter opens or ]b steps to another, and does not move while he is
+    // on that letter").
+    property var letterLaid: null
+    readonly property var letterLaidNow: {
+        const head = letterHead.item?.sized ?? null;
+        if (letterSays === null || head === null || typeof letterSays.lays !== "function")
+            return null;
+        return letterSays.lays(matches.map((row, at) =>
+            ({ tall: tallOf(row, at), below: row.below === true })), head,
+            { home: tall, most: listRoom });
+    }
+    Binding {
+        target: root
+        property: "letterLaid"
+        value: root.letterLaidNow
+        when: root.typed === ""
+        restoreMode: Binding.RestoreNone
+    }
+    // How tall the rows' room stands: as home's, but for a letter whose
+    // card is laid taller, or at the whole rows it holds.
+    readonly property real roomTall: letterSays !== null && letterLaid !== null
+        ? letterLaid.tall : tall
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -12735,6 +12771,9 @@ Scope {
             // its words, how many lines they take and whether they're cut,
             // how it stands and since when; null with no letter.
             letter: letterHead.item?.drawn ?? null,
+            // How its card is laid: how tall its rows' room stands, the
+            // lines of what led to it and the rows on the glass.
+            letterLaid: root.letterSays === null ? null : root.letterLaid,
             // What the mode word's room says: a count, a search, what's
             // chosen; and the foot's start, the mode in three capitals.
             modeSays: modeWord.visible ? modeWord.said : "",
@@ -12962,6 +13001,10 @@ Scope {
             // it's said.
             stands: foot.saidStands,
             noted: list.itemAtIndex(root.current)?.drawnRow.noteWhole ?? "",
+            // Whether that note isn't said whole there, so its side says it.
+            noteCut: root.cursorNoteCut,
+            // The notes that stand on rows off the cursor, by each row's name.
+            notesStanding: list.notesStanding(),
             glance: standing.said,
             // Where Return's key starts, which holds still as the arrows go.
             keysAt: Math.round(foot.returnAt),
@@ -18834,8 +18877,10 @@ Scope {
 
                 // What an opened letter says of itself, under the head's
                 // hairline and over its rows, which give it its room
-                // (listBox), so the frame keeps its height: made only
-                // while a place that says one is held.
+                // (listBox), so the frame keeps its height wherever that
+                // holds them both, and stands taller only for a letter
+                // it doesn't (roomTall): made only while a place that
+                // says one is held.
                 Loader {
                     id: letterHead
                     width: parent.width
@@ -18845,7 +18890,7 @@ Scope {
 
                     sourceComponent: Letter {
                         says: root.letterSays
-                        roomFor: root.letterRoom
+                        most: root.letterLaid?.lines ?? least
                         inset: card.inset
                         textAt: root.columns.text
                     }
@@ -18877,7 +18922,7 @@ Scope {
                         height: root.over !== null
                             ? Math.min(commandRows.count, 10) * root.rowTall
                             : root.talkAsked ? Math.min(root.tall, talksShown.tall)
-                            : root.tall - root.composedTall - root.letterTall
+                            : root.roomTall - root.composedTall - root.letterTall
                         opacity: root.wordsShown
                         // It cuts the rows at its edges rather than the list
                         // at its own, so a row's ground reaches out over the
@@ -19794,6 +19839,19 @@ Scope {
                                 return drawn;
                             }
 
+                            // The notes that stand off the cursor as each
+                            // is drawn, by its row's name, for the report:
+                            // cut at a whole word where one didn't fit.
+                            function notesStanding() {
+                                const said = {};
+                                for (let at = 0; at < root.matches.length; at += 1) {
+                                    const drawn = list.itemAtIndex(at)?.drawnRow ?? null;
+                                    if (drawn?.noteStands && at !== root.current)
+                                        said[drawn.name] = drawn.noteWhole;
+                                }
+                                return said;
+                            }
+
                             // Whether the selection's ground, as drawn
                             // (picked, which follows no row's opacity), is
                             // partly outside the list's box, so a check
@@ -19981,6 +20039,16 @@ Scope {
                                 // words' place from.
                                 readonly property alias drawnRow: choice
 
+                                // The cursor's row says whether it said its
+                                // note whole, for its drawer (cursorNoteCut).
+                                Binding {
+                                    target: root
+                                    property: "cursorNoteCut"
+                                    value: choice.noteCut
+                                    when: choice.selected
+                                    restoreMode: Binding.RestoreNone
+                                }
+
                                 Choice {
                                     id: choice
                                     anchors.bottom: parent.bottom
@@ -20058,8 +20126,13 @@ Scope {
                                     say: selected ? foot.saidStands : ""
                                     // Its note, after its name and what it
                                     // holds, giving way first (VKCF3Z,
-                                    // 2026-11-09 [6918348b]).
-                                    note: selected ? foot.saidNote : ""
+                                    // 2026-11-09 [6918348b]). The cursor
+                                    // row's is the foot's, held through the
+                                    // card's hand-over; one that stands says
+                                    // off the cursor what it says under it.
+                                    noteStands: entry.modelData.noteStands === true
+                                    note: selected ? foot.saidNote
+                                        : noteStands ? entry.modelData.note ?? "" : ""
                                     also: entry.modelData.byWord ? root.saidAs(entry.modelData) : ""
                                     // Gone since it was shown, it stays dimmed
                                     // in its place until a key (Steady.js).

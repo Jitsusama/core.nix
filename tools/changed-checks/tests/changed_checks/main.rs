@@ -25,6 +25,7 @@ mod obtaining;
 mod pinning;
 mod probing;
 mod rooting;
+mod saying;
 mod strace;
 mod turning_away;
 
@@ -637,8 +638,10 @@ impl StandIn {
             // told of a store elsewhere than /nix/store.
             .env("NIX_STORE_DIR", &self.folder)
             // Unset, whatever the run of the tests was itself told, so a
-            // case reads only what changed-checks sets.
+            // case reads only what changed-checks sets, and none writes
+            // its letter on the pipe of a gate these tests run inside.
             .env_remove("NIX_OFFLOAD_WAITS_HERE")
+            .env_remove("CHANGED_CHECKS_EVALUATED")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

@@ -8,5 +8,5 @@ pub(in crate::link) mod held_back;
 mod owed;
 pub(in crate::link) mod paths;
 pub(in crate::link) mod read_back;
-pub(in crate::link) mod theirs;
+pub(crate) mod theirs;
 pub(in crate::link) mod whole;

@@ -416,6 +416,8 @@
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
+        "bidPosts": "posts in your name on {change}",
+        "bidDeclines": "posts nothing in your name on {change}",
         "nobody": "nobody's watching this",
         "boot": "after the next boot",
         "switch": "after the next switch",
@@ -611,6 +613,16 @@
       "name": "Recommended"
     },
     {
+      "id": "on:waiting:bidPost",
+      "in": "on:waiting",
+      "name": "Post It in Your Name"
+    },
+    {
+      "id": "on:waiting:bidDecline",
+      "in": "on:waiting",
+      "name": "Post Nothing"
+    },
+    {
       "id": "on:waiting:answers",
       "in": "on:waiting",
       "name": "Answers"
@@ -774,6 +786,10 @@
         "last": "nothing waits after this",
         "past": "that was the last of them",
         "none": "nothing more needs you"
+      },
+      "tells": {
+        "options": "Options: {part}.",
+        "chooses": "I'd choose: {part}."
       },
       "empty": "Nothing needs you."
     },

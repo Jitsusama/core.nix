@@ -2439,7 +2439,8 @@ Provider {
             return;
         }
         const drawn = TalkAnswers.drawnAt(told.asks, told.raised);
-        const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value });
+        const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value },
+            bidShown(choice));
         const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
             look?.besides === true ? { beside: String(look.title ?? "") } : {});
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
@@ -2502,12 +2503,13 @@ Provider {
         // is out too, so Joel still reads what he chose and what else there
         // was, though none can be pressed (lookChoices).
         const offered = lookOffers(one);
-        const followed = LookForm.secondForm(one) && offered.some(choice => choice.follows !== "")
-            ? offered.map(choice => ({ label: choice.label,
+        const worded = offered.map(choice => provider.bidWorded(choice));
+        const followed = LookForm.secondForm(one) && worded.some(choice => choice.follows !== "")
+            ? worded.map(choice => ({ label: choice.label,
                 value: choice.follows || waitingSaid("followsUnsaid", {}) }))
             : [];
         const choices = followed.length > 0 ? []
-            : [fact("choices", offered.map(choice => choice.label).join(" \u00b7 "))];
+            : [fact("choices", worded.map(choice => choice.label).join(" \u00b7 "))];
         // A choice held back is named as left out, with why, rather than
         // gone without a word (docs/design.md, a figure shown or named as
         // left out), each cause counted apart so each says only what's true
@@ -2593,9 +2595,27 @@ Provider {
     }
 
     // Those Joel can press: none while an answer given is out (Looks.js's
-    // awaiting).
+    // awaiting). Each is as its row says it, one that bids in the
+    // launcher's own words (bidWorded).
     function lookChoices(one, now) {
-        return Looks.awaiting(one, lookAnswers) ? [] : lookOffers(one);
+        return Looks.awaiting(one, lookAnswers) ? []
+            : lookOffers(one).map(choice => bidWorded(choice));
+    }
+
+    // A choice as its row says it: one whose pick bids of a post in his name on a change,
+    // in the launcher's words alone, the change at its side (ForYouAsks.js's bidWorded).
+    function bidWorded(choice) {
+        return ForYouAsks.bidWorded(choice, Object.assign({}, Words.of("on:waiting").said ?? {}, {
+            bidPost: Words.name("on:waiting:bidPost"),
+            bidDecline: Words.name("on:waiting:bidDecline")
+        }));
+    }
+
+    // What an answer of `choice` says with its value: the bid its row showed him, where it
+    // bids, which the agents daemon holds his pick to (wants/bid.rs's picked).
+    function bidShown(choice) {
+        const bid = ForYouAsks.bidOf(choice);
+        return bid === null || bid === false ? {} : { bid: bid };
     }
 
     // A look's row: its title, who asks in its note, its kind's mark, and
@@ -2666,7 +2686,8 @@ Provider {
             glyph: Words.glyph("verb:on:look:answer"),
             hue: "action"
         // Its Cell comes after Open, never among the choices a pick rests on.
-        }, answering(choice), followsOf(choice)))).concat(provider.withLookCell(one, [thing(
+        }, choice.side ? { side: choice.side } : {}, answering(choice),
+            followsOf(choice)))).concat(provider.withLookCell(one, [thing(
             Object.assign({
             key: `verb:on:look:open:${one.id}`,
             verb: Words.verb(opens),
@@ -3573,12 +3594,18 @@ Provider {
         const want = source("agents")?.wantOf(session.address) ?? null;
         const answers = (want?.answers ?? null) === null ? null
             : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want) });
+        // When he answered this very raising before, where the daemon that held his answer
+        // stopped with it (wants/kept.rs's `answeredAt`), said as For You says every
+        // moment, or "" where the want says none or no time. Nearly every want says
+        // none, and its words are made for no row then.
+        const before = (want?.answeredAt ?? null) === null ? ""
+            : forYouSaid(Date.now()).clock(want.answeredAt);
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
-                Sessions.notReached(session)],
-            () => madeWantRow(made, session, asked, resting, answers));
+                Sessions.notReached(session), before],
+            () => madeWantRow(made, session, asked, resting, answers, undefined, before));
     }
     readonly property var wantsKept: keeper()
     // What a session asks him beside its first (besideAsks), as a row of its own: Agents'
@@ -3612,13 +3639,15 @@ Provider {
 
     // `beside`, where given, is a thing asked beside the session's first (besideRow): its
     // own key, the name Put It Off puts off, its line as the row's note, its whole
-    // question and for how many seconds it rides its machine's redial.
-    function madeWantRow(made, madeFrom, asked, resting, answers, beside) {
+    // question and for how many seconds it rides its machine's redial. `before`, where
+    // given and not "", is when he answered the session's first ask before, the answer
+    // lost with the daemon that held it (answerRow).
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before) {
         const seconds = beside ? beside.seconds : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds, beside);
         if (answers !== null)
-            return answerRow(made, madeFrom, asked, resting, answers, beside);
+            return answerRow(made, madeFrom, asked, resting, answers, beside, before ?? "");
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
@@ -3769,11 +3798,15 @@ Provider {
     // until it serves For You's rows ready, as it does Agents'. `beside`, where given, is
     // a thing asked beside the session's first (madeWantRow's): the row stands under its
     // key, says its line, and puts off and answers that thing alone.
-    function answerRow(made, madeFrom, asked, resting, answers, beside) {
+    function answerRow(made, madeFrom, asked, resting, answers, beside, before) {
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         const known = beside?.known ?? Sessions.wantKnown(address);
         const said = Words.of("on:waiting").said ?? {};
+        // His answer to this raising went with the daemon that held it: the row says when
+        // he gave it and to answer again, at its side and in its drawer, as an unheard
+        // session's does (madeUnheardRow), since the session is back and asks all the same.
+        const lost = words => (before === "" ? "" : filledIn(words ?? "", { clock: before }));
         const session = () => provider.wantsNow[address] ?? madeFrom;
         // What it asks in full, read as its drawer is drawn, where the want says more than
         // its short line (wants.rs's `whole`), so its drawer says the question as it was put,
@@ -3846,8 +3879,8 @@ Provider {
             key: key,
             forYou: { kind: "agent", source: "sessions" },
             operands: () => provider.wantOperands(made, address, key, known),
-            side: count === 1 ? said.answerOne ?? ""
-                : filledIn(said.answer ?? "", { count: String(count) }),
+            side: lost(said.answerLost) || (count === 1 ? said.answerOne ?? ""
+                : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
             // which it then doesn't say again as a fact.
             drawer: () => {
@@ -3856,12 +3889,14 @@ Provider {
                     title: madeFrom.title,
                     body: put,
                     facts: (put === "" ? [fact("asked", asked)] : []).concat(
-                        answers.choices.map(one => ({
+                        answers.choices.map(one => provider.bidWorded(one)).map(one => ({
                             label: Words.name(
                                 `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
                                 : one.label
-                        })), [fact("session", madeFrom.title)])
+                        })), before === "" ? []
+                            : [fact("answeredBefore", lost(said.answerLostWhole))],
+                        [fact("session", madeFrom.title)])
                 };
             },
             // Its Return is stepping in, not Agents' own act on the session.
@@ -3889,12 +3924,17 @@ Provider {
     // unheardRow's), under `key`, that row's: `of` gives the `title` of who asks,
     // `body()`, the ask as the choice's drawer says it where the choice describes
     // nothing, and `answer(fields, label)`, which answers it.
-    function answerChoice(one, at, key, of) {
+    //
+    // One whose pick bids of a post in his name is named and described in the launcher's
+    // words alone, the change at its side (bidWorded), and its answer says the bid it
+    // showed (bidShown).
+    function answerChoice(asked, at, key, of) {
         const said = Words.of("on:waiting").said ?? {};
+        const one = bidWorded(asked);
         return thing(Object.assign(waitingVerb("answer"), {
             key: `verb:on:waiting:answer:${at}:${key}`,
             name: one.label,
-            side: one.recommended ? said.recommended ?? "" : "",
+            side: one.side || (one.recommended ? said.recommended ?? "" : ""),
             copies: one.label,
             stays: true,
             // Stepping into what a session asks was the asking, so one
@@ -3913,7 +3953,7 @@ Provider {
                 facts: [fact("answers", of.title)].concat(one.recommended
                     ? [fact("recommended", said.recommended ?? "")] : [])
             }),
-            run: () => of.answer({ value: one.value }, one.label)
+            run: () => of.answer(Object.assign({ value: one.value }, bidShown(asked)), one.label)
         }));
     }
 
@@ -4008,7 +4048,7 @@ Provider {
                 title: title,
                 body: whole,
                 facts: (whole === "" ? [fact("asked", asked)] : []).concat(
-                    (answers?.choices ?? []).map(one => ({
+                    (answers?.choices ?? []).map(one => provider.bidWorded(one)).map(one => ({
                         label: Words.name(
                             `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
@@ -4060,7 +4100,10 @@ Provider {
             // ask once he took Agents out is ForYouAsks.js's to say.
             is: ForYouAsks.wantNamed(session.address, session.presence?.wants?.kind,
                 session.presence?.wants?.since),
-            thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
+            // Weighed from when it was first asked, where it says so, as
+            // each ask below is (ForYouAsks.js's waitedSince).
+            thing: { kind: "todo", blocks: 1, since: ForYouAsks.waitedSince(
+                session.presence?.wants?.kind, session.presence?.wants) },
             cell: () => session,
             make: () => {
                 const agents = provider.source("agents");
@@ -4074,7 +4117,8 @@ Provider {
             kind: "agent",
             wants: each.one.wants,
             is: ForYouAsks.wantNamed(each.session.address, each.one.wants, each.one.since),
-            thing: { kind: "todo", blocks: 1, since: each.one.since || null },
+            thing: { kind: "todo", blocks: 1,
+                since: ForYouAsks.waitedSince(each.one.wants, each.one) },
             cell: () => each.session,
             make: () => {
                 const agents = provider.source("agents");
@@ -4088,7 +4132,8 @@ Provider {
             kind: "agent",
             wants: record.wants,
             is: ForYouAsks.wantNamed(record.address, record.wants, record.since),
-            thing: { kind: "todo", blocks: 1, since: record.since || null },
+            thing: { kind: "todo", blocks: 1,
+                since: ForYouAsks.waitedSince(record.wants, record) },
             // No session is heard behind it, so what reads an ask's session
             // reads its record instead (LetterPile.qml's wantOf).
             cell: () => null,

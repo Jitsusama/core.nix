@@ -5,7 +5,7 @@
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	CHECKS_WATCH_MS,
 	takeUpChecks,
@@ -22,7 +22,6 @@ import type {
 import {
 	announceJobHost,
 	type Job,
-	type JobOutcome,
 	type JobSpec,
 	jobStopReason,
 } from "../../../lib/jobs/index.ts";
@@ -30,40 +29,19 @@ import {
 	announceSenseWatcher,
 	type Heard,
 } from "../../../lib/mesh/sense-watch.ts";
+import { type FakeJob, fakeJobs } from "../../support/fake-job.ts";
 import { until } from "../../support/until.ts";
 
 /** A few polls of the 5 ms the watches here look at. */
 const A_FEW_LOOKS_MS = 60;
 
-const controllers: AbortController[] = [];
-const disposers: (() => void)[] = [];
-
-afterEach(() => {
-	for (const controller of controllers.splice(0))
-		controller.abort(jobStopReason("session"));
-	for (const dispose of disposers.splice(0)) dispose();
-});
-
-/** A job, recording what it says. */
-function fakeJob(id: string) {
-	const controller = new AbortController();
-	controllers.push(controller);
-	const outcomes: JobOutcome[] = [];
-	const job: Job = {
-		id,
-		signal: controller.signal,
-		finish: (outcome) => outcomes.push(outcome),
-		onDelivered: () => {},
-		withdraw: () => false,
-	};
-	return { job, outcomes, controller };
-}
+const { fakeJob, disposers } = fakeJobs();
 
 /** A host keeping each job's spec, so a test can ask what a move carries. */
 function recordingHost() {
 	const bus = createEventBus();
 	const specs: JobSpec[] = [];
-	const jobs: ReturnType<typeof fakeJob>[] = [];
+	const jobs: FakeJob[] = [];
 	disposers.push(
 		announceJobHost(bus, {
 			start(spec): Job {
@@ -310,7 +288,11 @@ describe("a checks watch through a move", () => {
 		});
 		const { job, outcomes } = fakeJob("j1");
 		taking?.start(job);
-		expect(taking?.carry?.what(), "carried as it came").toEqual(work);
+		// Its key is made again from the change, never read from the record.
+		expect(taking?.carry?.what(), "carried as it was read").toEqual({
+			...work,
+			key: "github:shop/app#7",
+		});
 		taking?.carry?.handed();
 		bind?.();
 		// A real pause is the point: no look may come in the time several would.

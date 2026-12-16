@@ -1,0 +1,503 @@
+/**
+ * The workflow wired into pi: a line a session reads as the person's
+ * is taken down its road without the session waiting on it, with the
+ * session's own quest, model and log, and a session's end waits on a
+ * road still under way. After that: when the note it leaves may start
+ * a turn, and the sessions whose lines are never read.
+ */
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Held } from "../../../lib/internal/firings/kept.ts";
+import { fakePi } from "../../support/fake-pi.ts";
+
+/** What each model answers, and each request made of one. */
+const answers: Record<string, string> = {};
+const asked: { model?: string; prompt: string }[] = [];
+/** Held until released, where a test wants a road still under way. */
+let gate: Promise<void> = Promise.resolve();
+vi.mock("../../../lib/completion/index.ts", async (original) => ({
+	...(await original<object>()),
+	runSideCompletion: async (
+		_registry: unknown,
+		request: { provider?: string; model?: string; prompt: string },
+	) => {
+		asked.push({ model: request.model, prompt: request.prompt });
+		await gate;
+		return {
+			ok: true,
+			text: answers[request.model ?? ""] ?? "",
+			provider: request.provider,
+			model: request.model,
+		};
+	},
+}));
+
+const { default: lineNeedsWorkflow } = await import(
+	"../../../extensions/line-needs-workflow/index.ts"
+);
+const { onLineCounted } = await import(
+	"../../../lib/internal/firings/line-need.ts"
+);
+const { lineNeedIn, lineNeedText, lineSha } = await import(
+	"../../../lib/mesh/line-need.ts"
+);
+const { readLines } = await import(
+	"../../../lib/internal/quest/documents/person-lines.ts"
+);
+const { announceNeedRoad } = await import("../../../lib/mesh/need-road.ts");
+const { sessionAddress } = await import("../../../lib/mesh/address.ts");
+
+const SESSION = "019b2f1e-0000-7000-8000-00000000000a";
+const QUEST = "QEST-20261216-SKIFF1";
+const AT = Date.parse("2026-12-16T04:25:10.000Z");
+const WORDS = "the system has to know when it lacks a need";
+const BEYOND = '{"beyond": true, "about": "cells for unmet needs"}';
+
+let root = "";
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "line-needs-"));
+	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+	vi.stubEnv("XDG_CONFIG_HOME", join(root, "config"));
+	vi.stubEnv("PI_QUESTS_ROOT", join(root, "quests"));
+	vi.stubEnv("MYCELIUM_REALM", "tern");
+	vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(root, "worker.sock"));
+	vi.stubEnv("SUBAGENT_SUPERVISOR", "");
+	vi.stubEnv("SUBAGENT_RUN_ID", "");
+	mkdirSync(
+		join(
+			root,
+			"state",
+			"pi",
+			"agentic-harness.pi",
+			"quest-workflow",
+			"sessions",
+		),
+		{
+			recursive: true,
+		},
+	);
+	writeFileSync(
+		join(
+			root,
+			"state",
+			"pi",
+			"agentic-harness.pi",
+			"quest-workflow",
+			"sessions",
+			`${SESSION}.json`,
+		),
+		JSON.stringify({ quest: QUEST }),
+	);
+	mkdirSync(join(root, "quests", QUEST), { recursive: true });
+	writeFileSync(
+		join(root, "quests", QUEST, "README.md"),
+		`---\nid: ${QUEST}\nkind: quest\nstatus: active\npriority: active\n---\n\n# Mend the Skiff's Rudder\n\n## 📋 Summary\n\nThe rudder sticks.\n`,
+	);
+	for (const model of Object.keys(answers)) delete answers[model];
+	asked.length = 0;
+	gate = Promise.resolve();
+});
+afterEach(() => {
+	vi.unstubAllEnvs();
+	rmSync(root, { recursive: true, force: true });
+});
+
+const SESSIONS = () =>
+	join(root, "state", "pi", "agentic-harness.pi", "quest-workflow", "sessions");
+
+/** Write the machine's config for the workflow's package. */
+function config(body: object): void {
+	mkdirSync(join(root, "config", "pi", "agentic-harness.pi"), {
+		recursive: true,
+	});
+	writeFileSync(
+		join(root, "config", "pi", "agentic-harness.pi", "config.json"),
+		JSON.stringify({ version: 1, ...body }),
+	);
+}
+
+/** A session on the workflow, on the mesh unless `road` is false, with what it did. */
+function session(over: { hasUI?: boolean; road?: boolean } = {}) {
+	const pi = fakePi();
+	const counted: Held[] = [];
+	const put: { about: string; text: string }[] = [];
+	onLineCounted(pi.events, async (row) => {
+		counted.push(row);
+	});
+	if (over.road !== false) {
+		announceNeedRoad(pi.events, () => async (need) => {
+			put.push(need);
+			return { sent: true, message: "9c41d2aa", reached: ["T3RN01"], said: "" };
+		});
+	}
+	lineNeedsWorkflow(pi);
+	let idle = false;
+	const ctx = {
+		cwd: "/srv/skiff",
+		hasUI: over.hasUI ?? true,
+		model: { provider: "osprey", id: "deep-1" },
+		modelRegistry: { getAvailable: () => [] },
+		isIdle: () => idle,
+		sessionManager: {
+			getSessionId: () => SESSION,
+			getSessionName: () => undefined,
+			getBranch: () => [],
+			getEntries: () => [],
+		},
+	};
+	const fire = async (event: string, payload: object) => {
+		for (const handler of pi.recorded.handlers.get(event) ?? []) {
+			await handler({ type: event, ...payload }, ctx);
+		}
+	};
+	const reads = (content: string, role = "user") =>
+		fire("message_start", { message: { role, content, timestamp: AT } });
+	const ends = (reason = "quit") => fire("session_shutdown", { reason });
+	return {
+		pi,
+		counted,
+		put,
+		reads,
+		ends,
+		rests: () => {
+			idle = true;
+		},
+		runs: () => fire("agent_start", {}),
+		settles: () => fire("agent_settled", {}),
+	};
+}
+
+describe("a line typed to a session on the workflow", () => {
+	it("is carried with the session's own quest, address and machine", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked[0]?.prompt).toContain("Title: Mend the Skiff's Rudder");
+		expect(lineNeedIn(put[0]?.text ?? "")).toMatchObject({
+			at: "2026-12-16T04:25:10.000Z",
+			session: SESSION,
+			address: sessionAddress(SESSION),
+			quest: QUEST,
+			how: "typed",
+			words: WORDS,
+		});
+		expect(counted.map(({ mechanism, fired }) => [mechanism, fired])).toEqual([
+			["line-judge", 1],
+			["line-need", 1],
+		]);
+		expect(pi.recorded.entries).toMatchObject([
+			{ customType: "line-judged", data: { verdict: "beyond", sent: true } },
+		]);
+	});
+
+	it("tells the session in the run that reads the line", async () => {
+		let release = () => {};
+		gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, runs } = session();
+
+		await runs();
+		await reads(WORDS);
+		release();
+		await vi.waitFor(() => expect(pi.recorded.sentWith).toHaveLength(1));
+
+		expect(pi.recorded.sentWith).toMatchObject([
+			{
+				message: { customType: "line-need-told", display: true },
+				options: { deliverAs: "steer", triggerTurn: true },
+			},
+		]);
+	});
+
+	it("starts no turn to say a line went, once the session rests", async () => {
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, ends, rests } = session();
+		rests();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(pi.recorded.sentWith[0]?.options).toEqual({
+			deliverAs: "steer",
+			triggerTurn: false,
+		});
+	});
+
+	it("starts no turn while pi is busy with no run, as when it compacts", async () => {
+		let release = () => {};
+		gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, runs, settles } = session();
+
+		await runs();
+		await reads(WORDS);
+		await settles();
+		release();
+		await vi.waitFor(() => expect(pi.recorded.sentWith).toHaveLength(1));
+
+		expect(pi.recorded.sentWith[0]?.options).toEqual({
+			deliverAs: "steer",
+			triggerTurn: false,
+		});
+	});
+
+	it("starts no turn in a session that is ending, whatever came of the line", async () => {
+		let release = () => {};
+		gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		answers["deep-1"] = BEYOND;
+		const { pi, reads, ends, rests } = session({ road: false });
+		rests();
+
+		await reads(WORDS);
+		const ended = ends();
+		release();
+		await ended;
+
+		// Off the mesh, the line stayed: at rest that would start a turn.
+		expect(pi.recorded.sentWith).toMatchObject([
+			{ options: { deliverAs: "steer", triggerTurn: false } },
+		]);
+	});
+
+	it("is waited on by a reload too, so its count and note are not lost", async () => {
+		let release = () => {};
+		gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		answers["deep-1"] = BEYOND;
+		const { put, counted, reads, ends } = session();
+
+		await reads(WORDS);
+		const reloaded = ends("reload");
+		release();
+		await reloaded;
+
+		expect(put).toHaveLength(1);
+		expect(counted).toHaveLength(2);
+	});
+
+	it("is read by the session without waiting on its road", async () => {
+		let release = () => {};
+		gate = new Promise((resolve) => {
+			release = resolve;
+		});
+		answers["deep-1"] = BEYOND;
+		const { put, reads, ends } = session();
+
+		await reads(WORDS);
+		expect(put, "pi was answered before any model was").toEqual([]);
+
+		release();
+		await ends();
+		expect(put).toHaveLength(1);
+	});
+
+	it("leaves alone what is no line of the person's", async () => {
+		const { reads, ends } = session();
+
+		await reads("The pin is cut.", "assistant");
+		await reads(
+			"[Automated message, no human input: the context was compacted.]",
+		);
+		await ends();
+
+		expect(asked).toEqual([]);
+	});
+
+	it("carries nothing in a realm the machine's config leaves out", async () => {
+		config({ sections: { "line-needs": { realms: ["skiff"] } } });
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toEqual([]);
+	});
+
+	it("reads the config at each line, so switching it off holds at the next", async () => {
+		answers["deep-1"] = BEYOND;
+		const { put, reads, ends } = session();
+
+		await reads(WORDS);
+		await vi.waitFor(() => expect(put).toHaveLength(1));
+		config({ sections: { "line-needs": { off: true } } });
+		await reads("and it has to start the cell itself");
+		await ends();
+
+		expect(asked).toHaveLength(1);
+	});
+
+	it("carries nothing where the section is written beside sections", async () => {
+		config({ "line-needs": { off: true } });
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 0 }]);
+	});
+
+	it("carries nothing where its quest's record can't be read", async () => {
+		writeFileSync(join(SESSIONS(), `${SESSION}.json`), '{"quest": "QEST-2026');
+		const { counted, reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+		expect(counted).toEqual([]);
+	});
+});
+
+describe("a quest's record of the lines that are its own", () => {
+	const WITHIN = '{"beyond": false, "about": ""}';
+	const held = () => readLines(join(root, "quests", QUEST)).lines;
+	/** A line typed to another session, as the mesh hands its need over. */
+	const carried = (session = "session-b", words = WORDS) =>
+		`Mesh message [5ebf6e0d] (finding) from T3RN01 to need:\n${lineNeedText({
+			at: "2026-12-16T04:00:00.000Z",
+			session,
+			address: "T3RN01",
+			machine: "osprey",
+			how: "typed",
+			words,
+		})}`;
+
+	it("holds a line typed to its session and judged its own, whole", async () => {
+		answers["deep-1"] = WITHIN;
+		const { reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(held()).toMatchObject([
+			{
+				sha: lineSha(WORDS),
+				words: WORDS,
+				how: "typed",
+				came: "within",
+				typedTo: { session: SESSION, address: sessionAddress(SESSION) },
+			},
+		]);
+	});
+
+	it("holds no line that went as a need: the quest it reaches does", async () => {
+		answers["deep-1"] = BEYOND;
+		const { reads, ends } = session();
+
+		await reads(WORDS);
+		await ends();
+
+		expect(held()).toEqual([]);
+	});
+
+	it("holds a carried line the mesh hands its session, by the need it came by", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "custom");
+
+		expect(held()).toMatchObject([
+			{
+				words: WORDS,
+				came: { need: "5ebf6e0d" },
+				machine: "osprey",
+				typedTo: { session: "session-b", address: "T3RN01" },
+			},
+		]);
+		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	it("holds a carried line a cell was started with, once the cell has a quest", async () => {
+		rmSync(join(SESSIONS(), `${SESSION}.json`));
+		const { reads, settles } = session();
+
+		await reads(`The cell T3RN01 sprouted this session. ${carried()}`);
+		await settles();
+		const before = held();
+		writeFileSync(
+			join(SESSIONS(), `${SESSION}.json`),
+			JSON.stringify({ quest: QUEST }),
+		);
+		await settles();
+
+		expect(before).toEqual([]);
+		expect(held()).toMatchObject([{ words: WORDS }]);
+	});
+
+	it.each([
+		["its own session sent, quoted back by a peer", () => carried(SESSION)],
+		["cut short, whose sum no longer stands", () => carried().slice(0, -30)],
+	])("holds no carried line %s", async (_what, text) => {
+		const { reads } = session();
+
+		await reads(text(), "custom");
+
+		expect(held()).toEqual([]);
+	});
+
+	describe("where a line holds what reads as a secret", () => {
+		// Built here so no file of the repository holds a token's shape.
+		const KEYED = `sign the skiff's log in with ghp_${"k".repeat(36)}.`;
+
+		it("holds none typed to its session: a record travels", async () => {
+			answers["deep-1"] = WITHIN;
+			const { reads, ends } = session();
+
+			await reads(KEYED);
+			await ends();
+
+			expect(held()).toEqual([]);
+		});
+
+		it("holds none a need carried in", async () => {
+			const { reads } = session();
+
+			await reads(carried("session-b", KEYED), "custom");
+
+			expect(held()).toEqual([]);
+		});
+	});
+
+	it("holds no carried line a tool's answer quotes", async () => {
+		const { reads } = session();
+
+		await reads(carried(), "toolResult");
+
+		expect(held()).toEqual([]);
+	});
+});
+
+describe("a pi no person types to", () => {
+	it("is left alone where it is a subagent", () => {
+		vi.stubEnv("SUBAGENT_RUN_ID", "run-1");
+		const pi = fakePi();
+
+		lineNeedsWorkflow(pi);
+
+		expect(pi.recorded.handlers.size).toBe(0);
+	});
+
+	it("is left alone where it has no window and no host, as a script's run", async () => {
+		answers["deep-1"] = BEYOND;
+		const { reads, ends } = session({ hasUI: false });
+
+		await reads(WORDS);
+		await ends();
+
+		expect(asked).toEqual([]);
+	});
+});

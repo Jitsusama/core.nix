@@ -1,20 +1,35 @@
 //! What a worker's session is refused that a session on a machine
 //! made for the person is given, as the worker socket counts it in
 //! the node's own folder: which difference each refusal of a message
-//! is counted as, which is counted as none, and whom and when a count
-//! says.
+//! is counted as, which is counted as none, whom and when a count
+//! says, and what its own harness refused and said by name.
 
 use super::*;
 use crate::unlike::Unlike;
 
 /// What a worker's node answers a session present on it as `7WRKR1`
 /// for each message `said` makes of this millisecond, in turn, and
-/// what the node counted in its own folder by the time the last was
-/// answered. `kept`, where there is one, is a message another session
-/// said that the node's store holds before the first is sent.
+/// what the node counted by then ([`asked_for`]).
 async fn counted_for(
     kept: Option<Value>,
     said: impl FnOnce(i64) -> Vec<Value> + Send + 'static,
+) -> (Vec<Value>, Unlike) {
+    let sends = |now| {
+        (said(now).into_iter())
+            .map(|message| json!({"Send": {"message": message}}))
+            .collect::<Vec<Value>>()
+    };
+    asked_for(kept, sends).await
+}
+
+/// What a worker's node answers a session present on it as `7WRKR1`
+/// for each ask `asks` makes of this millisecond, in turn, and what
+/// the node counted in its own folder by the time the last was
+/// answered. `kept`, where there is one, is a message another session
+/// said that the node's store holds before the first is asked.
+async fn asked_for(
+    kept: Option<Value>,
+    asks: impl FnOnce(i64) -> Vec<Value> + Send + 'static,
 ) -> (Vec<Value>, Unlike) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
@@ -36,14 +51,14 @@ async fn counted_for(
         let mut present = Client::connect(&worker);
         let asked = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(asked, json!({"Ok": "Present"}));
-        let said = said(jiff::Timestamp::now().as_millisecond());
-        (said.into_iter())
-            .map(|message| present.ask(&json!({"Send": {"message": message}})))
+        let asks = asks(jiff::Timestamp::now().as_millisecond());
+        (asks.iter())
+            .map(|ask| present.ask(ask))
             .collect::<Vec<Value>>()
     })
     .await
     .expect("the worker's run");
-    let counted = crate::unlike::read(&state, began);
+    let counted = crate::unlike::read(&crate::unlike::kept_in(&state, "work"), began);
     assert!(
         counted.kinds.values().all(|kind| began <= kind.first),
         "nothing is counted from before the node stood: {counted:?}"
@@ -60,6 +75,10 @@ fn counts(counted: &Unlike) -> Vec<(&str, u64)> {
         .collect()
 }
 
+/// What a message to the whole machine's group is refused in.
+const MACHINES: &str = "#machine is the whole machine's, which a worker hears and can't say to: \
+                        answer what is said there with a message of its own, by address";
+
 /// A hold another session said to the whole machine, as a store keeps
 /// it.
 fn machines_hold() -> Value {
@@ -69,9 +88,9 @@ fn machines_hold() -> Value {
     })
 }
 
-// Nothing said which refusals a session on a machine made for the
-// person would not have met, or how often one was: each was found
-// when a session tripped on it and told of it (16 December 2026).
+// A refusal a session on a machine made for the person would not
+// have met is known only where it is counted as it is made: a
+// session that trips on one tells of it late, once, or never.
 #[tokio::test]
 async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_machine() {
     let (answered, counted) = counted_for(Some(machines_hold()), |now| {
@@ -87,14 +106,35 @@ async fn a_refusal_a_session_meets_because_it_is_a_workers_is_counted_on_its_mac
         ]
     })
     .await;
-    assert!(answered[0].get("Ok").is_some(), "{answered:?}");
-    let whys: Vec<&str> = (answered[1..].iter())
+    let sent = answered.first().and_then(|sent| sent.get("Ok"));
+    assert!(sent.is_some(), "the first is sent: {answered:?}");
+    let whys: Vec<&str> = (answered.iter().skip(1))
         .map(|refused| refused["Err"].as_str().unwrap_or_default())
         .collect();
-    assert!(whys[1].contains("whole machine's"), "{whys:?}");
-    assert!(whys[2].contains("whole machine's"), "{whys:?}");
-    assert!(whys[3].contains("can't say a hold"), "{whys:?}");
-    assert!(whys[4].contains("which a worker can't say"), "{whys:?}");
+    assert_eq!(
+        whys.get(..4),
+        Some(
+            &[
+                "#peer/p9r1ki is no group of the mesh's, nor a peer by address",
+                MACHINES,
+                MACHINES,
+                "a worker can't say a hold",
+            ][..]
+        ),
+        "each refused in its own words, whole"
+    );
+    // Its id is stamped by the millisecond, so the words after it are
+    // asked whole.
+    let steering = whys.get(4).and_then(|why| why.split_once(" is "));
+    assert_eq!(
+        steering.map(|(_, steers)| steers),
+        Some(
+            "what is the whole machine's alone, which a worker can't say; what the whole \
+             machine hears is answered by a message of its own, by address, naming none it \
+             answers"
+        ),
+        "and the answer to what the machine heard: {whys:?}"
+    );
     assert_eq!(
         counts(&counted),
         [
@@ -179,5 +219,91 @@ async fn a_message_refused_for_its_own_shape_is_counted_as_no_difference() {
         .filter(|one| one.get("Err").is_none())
         .collect();
     assert!(given.is_empty(), "each is refused: {given:?}");
+    assert!(counted.kinds.is_empty(), "and none is counted: {counted:?}");
+}
+
+/// A refusal of the kind `kind` a session's harness says it made.
+fn saying(kind: &str) -> Value {
+    json!({"Unlike": {"kind": kind}})
+}
+
+// A session's own harness refuses it things on a worker machine that
+// it does on a machine made for the person, where no node stands to
+// count them. It says each to its node by the kind's name, and the
+// node counts it as one it made itself: by that name, with the
+// node's own words of what it is about and whom it last refused.
+// One hold saying a kind over and over raises it no further than
+// one under its bar, so a count that starts cells is never run up
+// by one harness; the saying past that is answered as dropped.
+#[tokio::test]
+async fn a_refusal_a_sessions_harness_says_is_counted_by_name_twice_a_day_a_hold() {
+    let (answered, counted) = asked_for(None, |_| {
+        vec![
+            saying("harness:spawn"),
+            saying("harness:spawn"),
+            saying("harness:spawn"),
+            saying("harness:git"),
+        ]
+    })
+    .await;
+    let spawn = json!({"Ok": {"Counted": {"kind": "harness:spawn"}}});
+    assert_eq!(
+        answered,
+        [
+            spawn.clone(),
+            spawn,
+            json!({"Ok": {"Uncounted": {"kind": "harness:spawn", "most": 2}}}),
+            json!({"Ok": {"Counted": {"kind": "harness:git"}}}),
+        ],
+        "the third of a kind from one hold is dropped, and another kind is its own"
+    );
+    assert_eq!(counts(&counted), [("harness:git", 1), ("harness:spawn", 2)]);
+    let spawned = counted.kinds.get("harness:spawn");
+    assert_eq!(
+        spawned.map(|kind| (kind.about.join(" "), kind.by.as_deref())),
+        Some(("harness spawn session fence".to_owned(), Some("7WRKR1"))),
+        "about what this build says of the kind, by the address the node holds it under"
+    );
+}
+
+// What a session says is taken for a name on the build's own list of
+// what a harness refuses and nothing else: a kind the node counts
+// where it refuses, a name of no kind, and a saying that carries any
+// word beside the name are each refused and counted as nothing, so no
+// session raises a count the node keeps itself or writes a word of
+// its own into a machine's record.
+#[tokio::test]
+async fn a_saying_of_no_harness_kind_or_of_more_than_a_name_is_refused_and_counted_as_none() {
+    let (answered, counted) = asked_for(None, |_| {
+        vec![
+            saying("socket:steer"),
+            saying("harness:anything"),
+            json!({"Unlike": {"kind": "harness:spawn", "by": "P9R1KI"}}),
+            json!({"Unlike": {"kind": "harness:spawn", "about": ["a", "word"]}}),
+        ]
+    })
+    .await;
+    let whys: Vec<&str> = (answered.iter())
+        .map(|refused| refused["Err"].as_str().unwrap_or_default())
+        .collect();
+    let no_kind = |name: &str| {
+        format!(
+            "{name:?} is no refusal a session's harness makes, and every other is counted \
+             where this node makes it: say one of harness:spawn, harness:git, \
+             harness:carry-git, harness:reload"
+        )
+    };
+    let (counted_here, unknown) = (no_kind("socket:steer"), no_kind("harness:anything"));
+    assert_eq!(
+        whys.get(..2),
+        Some(&[counted_here.as_str(), unknown.as_str()][..]),
+        "a name the harness may not say is refused, naming those it may"
+    );
+    let more = |key: &str| format!("not an ask of the worker socket: unknown field `{key}`");
+    let begins = |at: usize, key: &str| whys.get(at).is_some_and(|why| why.starts_with(&more(key)));
+    assert!(
+        begins(2, "by") && begins(3, "about"),
+        "a key beside the name is no ask at all: {whys:?}"
+    );
     assert!(counted.kinds.is_empty(), "and none is counted: {counted:?}");
 }

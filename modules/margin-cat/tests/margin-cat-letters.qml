@@ -63,8 +63,15 @@ QtObject {
         const sat4 = [1, 2, 3, 4].map(count => Ledge.plan(Mail.bare(), count, false).done);
         expect("so the pile grows toward the bag and nothing else shifts as the count changes",
             [sat4.map(done => [done.bag, done.puppy.x]), Letters.LIP],
-            [[[46, 66], [46, 66], [46, 66], [46, 66]], 56]);
-        const sits = [Mail.DRAWN.sits, Mail.DRAWN.wags, Mail.DRAWN.perks].map(Ledge.across);
+            [[[51, 76], [51, 76], [51, 76], [51, 76]], 56]);
+        // Joel, 2026-12-16: "the mailbag is smaller than the letters".
+        const bag = Drawings.poses[Mail.DRAWN.bag].map(Ledge.inked).filter(row => row.length > 0);
+        const edges = [Math.min(...bag.map(row => row[0])),
+            Math.max(...bag.map(row => row[row.length - 1]))];
+        expect("his bag is wider and taller than a letter",
+            [edges, bag.length, edges[1] - edges[0] > right - left, bag.length > ink.length],
+            [[Letters.BAG_INK.left, Letters.BAG_INK.right], Letters.BAG_INK.tall, true, true]);
+        const sits = [Mail.DRAWN.sits, Mail.DRAWN.wags, Mail.DRAWN.looks].map(Ledge.across);
         expect("and the room a ledge needs is out to the last ink of the puppy as it sits",
             [Math.max(...sits.map(inks => inks[1])), Letters.REACH - Letters.SEAT - 1], [27, 27]);
         const onLeft = Letters.laid(Ledge.sat({ count: 4, side: -1 }));
@@ -97,7 +104,7 @@ QtObject {
             [1, -1, 1]);
         expect("where one side alone has room for the pile, the bag and the puppy, on that side",
             [side({ column: { left: 0, top: 34, width: 640 } }),
-                side({ column: { left: 0, top: 34, width: 694 } }),
+                side({ column: { left: 0, top: 34, width: 704 } }),
                 side({ column: { left: 520, top: 34, width: 480 } })], [-1, 1, 1]);
         const tight = Letters.laid(Ledge.sat({ count: 4,
             column: { left: 555, top: 34, width: 80 } }));
@@ -140,7 +147,7 @@ QtObject {
             [Letters.kept(near.seat, 1000, corner, Letters.laid(near).spans),
                 Letters.kept({ x: 388, y: 300 }, 1000, corner, null),
                 Letters.laid(Ledge.sat({ count: 0 })).spans],
-            [[{ from: 906, to: 1000 }, { from: 760, to: 835 }], [], null]);
+            [[{ from: 906, to: 1000 }, { from: 750, to: 835 }], [], null]);
         const rows = { held: Letters.laid(Ledge.sat({ count: 4, side: -1 })),
             free: Letters.laid(Ledge.sat({ count: 4 })) };
         expect("with something on it the ledge keeps its side, as many as lie whole there",
@@ -173,9 +180,9 @@ QtObject {
         const one = Ledge.plan(Mail.bare(), 1, false);
         const all = Ledge.drawn(one);
         const during = name => all.filter(on => on.beat === name);
-        expect("in with his bag, the bag set down, the letter out, carried, set, nudged; he sits",
-            Ledge.beats(one), ["comes", "unloads", "takes", "carries", "lowers", "sets", "backs",
-                "crouches", "nudges", "sits", "wags"]);
+        expect("in with his bag, the bag set down, the letter out under his head, nudged; he sits",
+            Ledge.beats(one), ["comes", "hails", "unloads", "unpacks", "crouches", "nudges",
+                "sits", "wags", "looks"]);
         const first = all[0].stands;
         expect("nothing appears: he comes along her top from behind its end, facing her",
             [Ledge.pace.ends - first.puppy.x <= 2, first.puppy.faces,
@@ -185,53 +192,95 @@ QtObject {
         expect("his trot stops over two shorter steps, and the bag is set down where it stays",
             [during("comes").slice(-3).map(on => on.stands.puppy.x),
                 during("unloads").map(on => on.stands.bag), one.done.bag],
-            [[56, 55, 54], [null, null, 46], 46]);
-        const taken = during("takes").map(on => on.stands.held);
+            [[48, 47, 46], [null, null, 51], 51]);
+        // Out from under the bag's lip to the ground under his lowered
+        // head, two pixels a drawing, and up in his jaws from there, for
+        // the one somebody waits on.
+        const taking = Ledge.drawn(Ledge.plan(one.done, 2, true)).filter(on => on.beat === "takes");
         expect("the letter comes out of the bag in his jaws, seen nowhere before",
-            [taken.map(held => held !== null), taken[3], Ledge.posed(during("takes"))],
-            [[false, false, false, true, true], { x: 41, y: -3, over: false },
-                Mail.DRAWN.bagNoses.concat(["puppyCarryingA", "puppyCarryingB"])]);
-        const set = during("sets")[0].stands;
-        expect("an empty ledge's letter is carried to her side and seated with three short nudges",
-            [during("lowers").map(on => [on.stands.held.x, on.stands.held.y]), set.lie,
-                during("nudges").map(on => on.stands.lie[0])],
-            [[[20, -2], [20, 0]], [20], [20, 18, 18, 16, 16, 14]]);
-        expect("he backs eight pixels off it, and crouches through each drawing between",
-            [during("backs").slice(-1)[0].stands.puppy.x - set.puppy.x,
-                Ledge.posed(during("crouches"))],
-            [8, ["puppyStanding", "puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"]]);
+            [taking.filter(on => on.stands.lie.length > 1).map(on => on.stands.lie[1]),
+                taking.filter(on => on.stands.held !== null).map(on => on.stands.held),
+                Array.from(new Set(Ledge.posed(taking)))],
+            [[47, 45, 43, 41, 39, 37, 35, 33], [0, -2].map(y => ({ x: 31, y, over: false })),
+                ["puppyLoweringA", "puppyLoweringB"]]);
+        // Fewer, bigger gestures (Joel, 2026-12-16: "the puppy needs more
+        // attention on the quality of its animations and natural flow of
+        // what it does"): no further by itself than out from under the
+        // lip, then shoves his nose glides through, a breath between.
+        const nudged = during("nudges");
+        expect("an empty ledge's letter stops under his head and is shoved to her side in three",
+            [during("unpacks").map(on => on.stands.lie[0]),
+                Array.from(new Set(Ledge.posed(during("unpacks")))),
+                nudged.map(on => on.stands.lie[0]), Ledge.posed(nudged),
+                nudged.map(on => Math.round(on.ms / Trots.TICK)),
+                [2, 4, 6, 8, 10, 12, 17].map(Mail.shoved)],
+            [[47, 45, 43, 41, 39, 37, 35, 33, 31], ["puppyLoweringB"],
+                [31, 29, 27, 25, 23, 23, 21, 19, 17, 17, 15, 14],
+                ["puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingB", "puppyNosingB",
+                    "puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingB",
+                    "puppyNosingA", "puppyNosingB", "puppyNosingB"],
+                [10, 3, 3, 3, 4, 12, 3, 3, 4, 12, 3, 10],
+                [[2], [2, 2], [4, 2], [6, 2], [6, 4], [6, 4, 2], [8, 6, 3]]]);
+        // No trot run backwards: he goes down and back in one movement.
+        expect("he sinks eight pixels back off it into his crouch, and never trots backwards",
+            [during("crouches").concat(nudged.slice(0, 1)).map(on => on.stands.puppy.x),
+                Ledge.posed(during("crouches")), Ledge.beats(one).includes("backs")],
+            [[46, 48, 50, 52], ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"], false]);
         const sits = Ledge.posed(during("sits"));
-        expect("to his seat he turns about through his sit, trots forwards and sits square on",
-            [sits.slice(0, 7), sits.slice(7, -3).every(pose => pose.endsWith(">")
-                && Mail.DRAWN.trots.includes(pose.slice(0, -1))), sits.slice(-3)],
+        // Side on and turned to her, never square on to him for longer
+        // than the one drawing of a turn (Joel, 2026-12-15: "he just
+        // starees at me").
+        const facing = all.filter(on => on.stands.puppy.pose === Mail.DRAWN.turned);
+        const veer = Mail.DRAWN.veers.none;
+        expect("to his seat he turns about, trots out past it, and turns to her as he sits, "
+            + "square on for one drawing of each turn and never held",
+            [sits.slice(0, 7), sits.slice(7, -5).every(pose => pose.endsWith(">")
+                && Mail.DRAWN.trots.includes(pose.slice(0, -1))), sits.slice(-5),
+                facing.map(on => Math.round(on.ms / Trots.TICK)), Mail.DRAWN.sits,
+                Ledge.posed(during("wags").concat(during("looks")))],
             [["puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA", "puppyStanding",
-                "puppySettling", "puppyWaiting", "puppySettling>"], true,
-                ["puppyStanding>", "puppySettling>", "puppyWaiting"]]);
+                veer, "puppyWaiting", `${veer}>`], true,
+                [`${veer}>`, "puppyWaiting", veer, "puppySettling", "puppyOffering"], [5, 5],
+                "puppyOffering", ["puppyOfferingWag", "puppyLookingUp", "puppyOffering"]]);
         expect("and there he sits, his bag beside him, for as long as a letter lies",
             one.done, { side: 1, lie: [14], shut: null,
-                puppy: { pose: "puppyWaiting", x: 66, faces: -1, set: "sat" },
-                held: null, bag: 46, offers: false, seen: 0 });
+                puppy: { pose: "puppyOffering", x: 76, faces: -1, set: "sat" },
+                held: null, bag: 51, offers: false, seen: 0 });
         const several = [2, 3, 4].map(count => Ledge.plan(Mail.bare(), count, false));
-        expect("of several he lays all but the last out of the bag in one go",
+        const out = several.map(showing => Ledge.drawn(showing)
+            .filter(on => on.beat === "unpacks").slice(-1)[0].stands.lie);
+        expect("several come out one behind another, as they'll lie, and go home together",
             [Ledge.beats(several[0]), several.map(showing =>
-                Ledge.drawn(showing).filter(on => on.beat === "sets").length),
+                Ledge.drawn(showing).some(on => on.stands.held !== null)), out,
                 several.map(showing => showing.done.lie)],
-            [["comes", "unloads", "unpacks", "takes", "carries", "lowers", "sets", "backs",
-                "crouches", "nudges", "sits", "wags"], [1, 1, 1],
+            [Ledge.beats(one), [false, false, false],
+                [[26, 31], [21, 26, 31], [16, 21, 26, 31]],
                 [[14, 19], [14, 19, 24], [14, 19, 24, 29]]]);
-        const under = several.map(showing => Ledge.drawn(showing).filter(on => on.beat === "nudges")
-            .map(on => on.stands.lie[on.stands.lie.length - 1]).filter((out, at) => at % 2 === 1));
-        expect("the last is set down clear of the bag's mouth and nudged under the pile's edge",
-            [under, several.map(showing => Ledge.drawn(showing).find(on => on.beat === "sets")
-                .stands.lie.slice(-1)[0] + Letters.INK.right < Letters.LIP)],
-            [[[29, 27, 25, 23, 21, 19], [28, 26, 24], [29]], [true, true, true]]);
+        const under = several.map(showing => Array.from(new Set(Ledge.drawn(showing)
+            .filter(on => on.beat === "nudges")
+            .map(on => on.stands.lie[on.stands.lie.length - 1]))));
+        // Out from under the lip onto the ground, never lifted only to
+        // be set down where it lies.
+        expect("the last stops clear of the bag's mouth, and his nose is on it all the way home",
+            [under, out.map(lie => lie.slice(-1)[0] + Letters.INK.right < Letters.LIP)],
+            [[[31, 29, 27, 25, 23, 21, 19], [31, 29, 27, 25, 24], [31, 29]],
+                [true, true, true]]);
         expect("once he's in, no laying takes over seven seconds to the puppy sat",
             [one].concat(several)
                 .map(showing => Ledge.seated(showing) - showing.steps[0].ms < 7000),
             [true, true, true, true]);
         expect("every drawing he's shown in is one the theme has",
-            [].concat(...Object.values(Mail.DRAWN)).filter(pose => pose !== ""
-                && Drawings.poses[pose] === undefined), []);
+            [].concat(...Object.values(Mail.DRAWN).map(named => typeof named === "string"
+                || Array.isArray(named) ? named : Object.values(named))).filter(pose =>
+                pose !== "" && Drawings.poses[pose] === undefined), []);
+        // Stood in for by the drawing nearest each until 2026-12-16, when
+        // a turn showed his half-sit and a stop his own stride again.
+        const between = [Mail.DRAWN.squats, Mail.DRAWN.heaves]
+            .concat(Object.values(Mail.DRAWN.veers), Object.values(Mail.DRAWN.halts));
+        const others = [Mail.DRAWN.stands, Mail.DRAWN.settles, Mail.DRAWN.sits]
+            .concat(Mail.DRAWN.carries, Mail.DRAWN.posts, Mail.DRAWN.bears);
+        expect("the nine drawings between are each its own, none played under another's name",
+            [new Set(between).size, between.filter(pose => others.includes(pose))], [9, []]);
     }
 
     // The bar every drawing keeps (Joel, 2026-12-14: "we also need to make
@@ -245,11 +294,15 @@ QtObject {
             want(2, false), want(1, false), want(4, false), want(4, true), want(2, true),
             want(3, true), away, want(4, false, { enters: -1 }), want(1, true), want(1, false),
             want(0, false)];
-        const square = [Mail.DRAWN.fronts, Mail.DRAWN.offers, Mail.DRAWN.bearsAbout];
-        const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.bagNoses[2]];
+        const square = [Mail.DRAWN.fronts, Mail.DRAWN.bearsAbout];
+        const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.lowers[1]];
         const broken = [];
         let furthest = 0;
         let backed = 0;
+        // How long letters have slid with no nose on them, and whether he
+        // moved meanwhile.
+        let loose = 0;
+        let stirs = false;
         let from = Mail.bare();
         for (const wanted of round) {
             const showing = Posts.shows(from, wanted, Ledge.pace);
@@ -263,7 +316,7 @@ QtObject {
                 // Far off on his way he goes at her chase's pace
                 // (margin-cat-rounds.qml).
                 const far = was.puppy
-                    && Math.abs(was.puppy.x - Mail.NOSES) >= Trots.FAR - Mail.TURNS;
+                    && Math.abs(was.puppy.x - Mail.OVER) >= Trots.FAR - Mail.TURNS;
                 if (Math.abs(stepped) > (far ? 4 : 2))
                     broken.push(`${told}: the puppy moves ${stepped}`);
                 const backs = was.puppy?.faces === now.puppy?.faces
@@ -280,10 +333,20 @@ QtObject {
                     const slid = now.lie.map((out, at) => Math.abs(out - was.lie[at]));
                     if (slid.some(by => by > 2))
                         broken.push(`${told}: a letter slides ${slid}`);
-                    // But out of the bag as he holds one out (waits()), or
-                    // into it as he stands at it with one in his jaws.
-                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose) && !now.held)
-                        broken.push(`${told}: a letter moves with no nose on it or on the flap`);
+                    // But out of the bag or into it with one in his jaws,
+                    // and then inside a movement of his own, in under a
+                    // third of a second (Joel, 2026-12-16: "natural flow
+                    // of what it does").
+                    const byItself = slid.some(by => by > 0) && !moves.includes(now.puppy?.pose);
+                    if (byItself && !now.held)
+                        broken.push(`${told}: a letter moves with no nose on it or over it`);
+                    if (!byItself && loose > 0 && !stirs)
+                        broken.push(`${told}: letters slid while he was still`);
+                    stirs = byItself && (stirs || was.puppy.pose !== now.puppy.pose
+                        || was.puppy.x !== now.puppy.x);
+                    loose = byItself ? loose + on.ms : 0;
+                    if (loose > 1000 / 3 + 1)
+                        broken.push(`${told}: letters slide by themselves for ${loose} ms`);
                 }
                 // From the pile to his jaws or back, it's where it was.
                 const laid = now.lie.length - was.lie.length;
@@ -298,14 +361,15 @@ QtObject {
         }
         expect("every drawing holds whole frames, nothing by the pile moves over two pixels a "
             + "drawing, nor on his way within 240 of it over two a frame, "
-            + "and a letter moves only in his jaws, by his nose, or as it holds the flap",
+            + "and a letter moves only in his jaws, by his nose, under it at his bag, or "
+            + "for a third of a second as he moves with one in his jaws",
             broken, []);
         expect("he never backs more than eight pixels: any further he turns for",
             [furthest, Mail.BACKS], [8, 8]);
         const leaving = Ledge.drawn(Posts.shows(Ledge.plan(Mail.bare(), 1, false).done,
             Ledge.want(0, false), Ledge.pace)).filter(on => on.beat === "goes");
         expect("turned from her, his trot starts over two shorter steps, as it stops",
-            leaving.slice(0, 3).map(on => on.stands.puppy.x), [51, 52, 54]);
+            leaving.slice(0, 3).map(on => on.stands.puppy.x), [43, 44, 46]);
         expect("the theme's slowdown stretches every drawing's hold",
             Posts.shows(Mail.bare(), Ledge.want(2, false), { slowdown: 2, ends: 140 }).ends,
             2 * Ledge.plan(Mail.bare(), 2, false).ends);
@@ -327,21 +391,25 @@ QtObject {
         expect("he fetches the pile's outermost letter, takes it up, and sits up holding it out",
             [Ledge.beats(waiting), waiting.done.lie, waiting.done.held, waiting.done.offers,
                 waiting.done.puppy],
-            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 55, y: -2, over: false }, true,
-                { pose: Mail.DRAWN.offers, x: 66, faces: -1, set: "offering" }]);
+            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 65, y: -2, over: false }, true,
+                { pose: Mail.DRAWN.sits, x: 76, faces: -1, set: "offering" }]);
         const carried = Ledge.posed(Ledge.drawn(waiting).filter(on => on.beat === "sits"));
-        expect("with it in his jaws he turns through the drawing that holds it square on",
-            [carried[0], carried.slice(1, -1).every(pose => pose.endsWith(">")
-                && Mail.DRAWN.carries.includes(pose.slice(0, -1))), carried[carried.length - 1]],
-            [Mail.DRAWN.fronts, true, `${Mail.DRAWN.fronts}>`]);
+        const veer = Mail.DRAWN.veers.letter;
+        expect("with it in his jaws he turns three quarters round, square on for one drawing, "
+            + "and on round, and sits down through a drawing half-risen",
+            [carried.slice(0, 3), carried.slice(3, -4).every(pose => pose.endsWith(">")
+                && Mail.DRAWN.carries.includes(pose.slice(0, -1))), carried.slice(-4)],
+            [[veer, Mail.DRAWN.fronts, `${veer}>`], true,
+                [`${veer}>`, `${Mail.DRAWN.fronts}>`, veer, Mail.DRAWN.heaves]]);
         const row = Letters.laid(Ledge.sat({ count: 3, side: 1 }));
         expect("her report says the letters his to see, where they lie, and that he's offered one",
             [Letters.said(Object.assign({ beat: "" }, waiting.done), row, 3),
                 Letters.said(Object.assign({ beat: "sits" }, sat3), row, 3)],
             [{ asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619],
-                puppy: { pose: Mail.DRAWN.offers, x: 666, up: 1, offers: true }, beat: "" },
+                puppy: { pose: Mail.DRAWN.sits, x: 676, up: 1, offers: true }, beat: "" },
                 { asked: 3, letters: 3, drawn: 3, side: 1, at: [614, 619, 624],
-                    puppy: { pose: "puppyWaiting", x: 666, up: 1, offers: false }, beat: "sits" }]);
+                    puppy: { pose: "puppyOffering", x: 676, up: 1, offers: false },
+                    beat: "sits" }]);
         expect("and nothing where she's nowhere",
             Letters.said(Mail.bare(), null, 2),
             { asked: 2, letters: 0, drawn: 0, side: 0, at: [], puppy: null, beat: "" });
@@ -350,7 +418,7 @@ QtObject {
         const straight = Ledge.plan(Mail.bare(), 3, true);
         expect("coming to somebody waiting, he has that letter in his jaws already as he comes in",
             [Ledge.beats(straight), straight.done.lie, straight.done.offers],
-            [["comes", "unloads", "sits", "offers", "slips"], [14, 19], true]);
+            [["comes", "hails", "unloads", "sits", "offers"], [14, 19], true]);
         const coming = Ledge.drawn(straight).filter(on => on.beat === "comes");
         const dipped = on => /(AOn|COn)$/.test(on.stands.puppy.pose);
         expect("on his way in his bag is on and the letter at his mouth, a row lower as he dips",
@@ -358,22 +426,42 @@ QtObject {
                 && on.stands.bag === null && on.stands.held.x === on.stands.puppy.x - Mail.JAWS
                 && on.stands.held.y === (dipped(on) ? Mail.DIPS : Mail.CARRIED)),
                 coming.some(dipped), coming[0].stands.puppy.x, coming[coming.length - 1].stands],
-            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(54, Mail.DIPS),
-                puppy: { pose: "puppyBearingAOn", x: 54, faces: -1, set: "afoot" } })]);
-        const shrugs = Ledge.drawn(straight).filter(on => on.beat === "unloads");
-        expect("he shrugs the bag off before him where it lies, the letter in his jaws throughout",
+            [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(46, Mail.DIPS),
+                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot", lifted: 0,
+                    past: 0 } })]);
+        const shrugs = Ledge.drawn(Ledge.plan(Mail.bare(), 1, true))
+            .filter(on => on.beat === "unloads");
+        expect("he shrugs the bag off behind him where it lies, the letter in his jaws throughout",
             [Ledge.posed(shrugs), shrugs.map(on => on.stands.bag),
-                shrugs.every(on => on.stands.puppy.x === 54 && on.stands.held.x === 41
+                shrugs.every(on => on.stands.puppy.x === 46 && on.stands.held.x === 33
                     && on.stands.held.y === Mail.CARRIED)],
-            [[Mail.DRAWN.bears[Trots.STOOD], "puppyUnslingingA", "puppyUnslingingB",
-                Mail.DRAWN.carries[Trots.STOOD]], [null, null, null, Letters.BAG], true]);
-        // The rest come out by themselves as he holds it, as one more does
-        // later: once in, it's held out as soon as a puppy can sit down.
+            [["puppyUnslingingA", "puppyUnslingingB", Mail.DRAWN.carries[Trots.STOOD]],
+                [null, null, Letters.BAG], true]);
+        // Where he stops, his tail goes on a drawing, never a dead halt,
+        // and that's when she looks over at him.
+        const hailed = Ledge.drawn(straight).filter(on => on.beat === "hails");
+        expect("stopped at the bag's place his tail follows through, a fifth of a second in all",
+            [Ledge.posed(hailed), hailed.map(on => Math.round(on.ms / Trots.TICK)),
+                Ledge.posed(Ledge.drawn(Ledge.plan(Mail.bare(), 1, false))
+                    .filter(on => on.beat === "hails"))],
+            [[Mail.DRAWN.halts.both, Mail.DRAWN.bears[Trots.STOOD]], [6, 6],
+                [Mail.DRAWN.halts.bag, Mail.DRAWN.posts[Trots.STOOD]]]);
+        // The rest spill out as the bag lands and he turns from it, all
+        // at once and inside a third of a second: once in, it's held out
+        // as soon as a puppy can sit down.
+        const shown = Ledge.drawn(straight);
+        const spilt = shown.filter(on => on.stands.shut !== null);
+        expect("the rest spill out of his bag as it lands, in under a third of a second",
+            [spilt.every(on => on.stands.held !== null && on.stands.bag === Letters.BAG),
+                spilt.reduce((ms, on) => ms + on.ms, 0) < 334, spilt[0].stands.lie,
+                shown.findIndex(on => on.stands.bag !== null) === shown.indexOf(spilt[0]),
+                new Set(Ledge.posed(spilt)).size > 2],
+            [true, true, [47, 47], true, true]);
         const offered = showing => showing.steps.slice(0, showing.steps.findIndex(step =>
             step.stands.offers)).reduce((ms, step) => ms + step.ms, 0) - showing.steps[0].ms;
-        expect("once he's in, it's held out inside two seconds, however many more are in his bag",
-            [offered(straight) < 2000, offered(straight), straight.steps[0].beat],
-            [true, offered(Ledge.plan(Mail.bare(), 1, true)), "comes"]);
+        expect("once he's in, it's held out inside 2.5 seconds, however many more are in his bag",
+            [offered(straight) < 2500, Math.round(offered(straight)), straight.steps[0].beat],
+            [true, Math.round(offered(Ledge.plan(Mail.bare(), 1, true))), "comes"]);
         // The corner's line is no end to come by: he comes by her other
         // side and turns to her at the bag's place, square on to him a
         // moment, the letter laid over him as he turns with one alone.
@@ -382,12 +470,12 @@ QtObject {
         const about = Ledge.drawn(round).filter(on => on.beat === "turns");
         expect("come by her other side, he turns to her with his bag on and the letter in his jaws",
             [Ledge.beats(round), round.done.lie, round.done.offers,
-                Ledge.drawn(round).every(on => on.stands.held !== null || on.beat === "slips"
-                    || on.stands.offers), Ledge.posed(about),
+                Ledge.drawn(round).every(on => on.stands.held !== null), Ledge.posed(about),
                 about.map(on => [on.stands.puppy.x, on.stands.puppy.faces, on.stands.held])],
-            [["comes", "turns", "unloads", "sits", "offers", "slips"], [14, 19], true, true,
-                [`${Mail.DRAWN.bearsAbout}>`, Mail.DRAWN.bearsAbout],
-                [[51, 1, Mail.fronts(51)], [53, -1, Mail.fronts(53)]]]);
+            [["comes", "turns", "hails", "unloads", "sits", "offers"], [14, 19], true, true,
+                [`${Mail.DRAWN.veers.both}>`, `${Mail.DRAWN.bearsAbout}>`, Mail.DRAWN.veers.both],
+                [[43, 1, Mail.jaws(43, Mail.CARRIED, 1)], [44, 1, Mail.fronts(44)],
+                    [45, -1, Mail.jaws(45, Mail.CARRIED)]]]);
         // Far off he gallops with both, the letter a row lower with him
         // where he's stretched out.
         const rushing = Ledge.drawn(Posts.shows(Mail.bare(), Ledge.want(1, true),
@@ -399,22 +487,24 @@ QtObject {
                 ? Mail.DIPS : Mail.CARRIED))], [true, true]);
         const joined = Ledge.plan(waiting.done, 4, true);
         const slipping = Ledge.drawn(joined);
-        expect("one more as he holds one out: he keeps holding it, and it slides out to the pile",
-            [Ledge.beats(joined), slipping.every(on => on.stands.offers && on.stands.held.x === 55
+        const sliding = slipping.filter(on => on.stands.shut === Letters.LIP);
+        expect("one more as he holds one out: he keeps holding it, and it slides out to the pile "
+            + "as he wags",
+            [Ledge.beats(joined), slipping.every(on => on.stands.offers && on.stands.held.x === 65
                 && on.stands.puppy.set === "offering"), slipping[0].stands.lie,
-                slipping.slice(0, -1).every(on => on.stands.shut === Letters.LIP), joined.done.lie,
+                sliding.length, slipping.slice(sliding.length).every(on =>
+                    on.stands.shut === null && on.stands.lie[2] === 24), joined.done.lie,
                 joined.done.shut, joined.steps[joined.steps.length - 1].rest,
                 Ledge.plan(Ledge.plan(waiting.done, 2, true).done, 3, true).done.lie],
-            [["slips"], true, [14, 19, 48], true, [14, 19, 24], null, true, [19, 24]]);
+            [["wags"], true, [14, 19, 47], 12, true, [14, 19, 24], null, true, [19, 24]]);
         // At ease he's never still for long, and never busy (ruling 3).
         const idle = (from, roll) => Ledge.posed(Ledge.drawn(Posts.idles(from, roll, Ledge.pace)));
-        expect("sat, he wags or pricks his ears now and then; holding a letter out, he wags",
+        expect("sat, he wags or looks up at her now and then; holding a letter out, he wags",
             [idle(sat3, 0.2), idle(sat3, 0.3), idle(waiting.done, 0.8),
                 Posts.idles(Mail.bare(), 0.2, Ledge.pace)],
-            [["puppyWaitingWag", "puppyWaiting", "puppyWaitingWag", "puppyWaiting"],
-                ["puppyWaitingPerked", "puppyWaiting"],
-                [Mail.DRAWN.offersWag, Mail.DRAWN.offers, Mail.DRAWN.offersWag, Mail.DRAWN.offers],
-                null]);
+            [["puppyOfferingWag", "puppyOffering", "puppyOfferingWag", "puppyOffering"],
+                ["puppyLookingUp", "puppyOffering"],
+                ["puppyOfferingWag", "puppyOffering", "puppyOfferingWag", "puppyOffering"], null]);
         // More of his own to do (Joel, 2026-12-15: "i want more attention on
         // the dog", "he just starees at me"), each begun and ended in his sit.
         const scratch = idle(sat3, 0.8);
@@ -423,8 +513,8 @@ QtObject {
                 [0.5, 0.8].every(roll => Ledge.drawn(Posts.idles(sat3, roll, Ledge.pace))
                     .every(on => on.stands.puppy.x === Letters.SEAT
                         && on.stands.puppy.set === "sat"))],
-            [["puppyLookingUp", "puppyWaiting"],
-                ["puppyScratchingA", "puppyScratchingB", "puppyScratchingA"], 8, "puppyWaiting",
+            [["puppyLookingUp", "puppyOffering"],
+                ["puppyScratchingA", "puppyScratchingB", "puppyScratchingA"], 8, "puppyOffering",
                 true]);
         const down = Posts.idles(sat3, 0.9, Ledge.pace);
         const lain = Ledge.drawn(down).map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
@@ -432,8 +522,9 @@ QtObject {
         expect("or he lies down by his crouch, chin on his paws, and is up and sat at his next",
             [lain, down.done.puppy.set, Ledge.posed(Ledge.drawn(up)).slice(0, 4), up.done.puppy,
                 Ledge.beats(Ledge.plan(down.done, 4, false))[0]],
-            [[["puppySettling", 67], ["puppyStanding", 68], ["puppyCrouchingA", 68],
-                ["puppyCrouchingB", 69], ["puppyCrouchingC", 70], ["puppyLying", 72]], "lying",
+            [[["puppySettling", 77], [Mail.DRAWN.squats, 78], ["puppyStanding", 78],
+                ["puppyCrouchingA", 78], ["puppyCrouchingB", 79], ["puppyCrouchingC", 80],
+                ["puppyLying", 80]], "lying",
                 ["puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA", "puppyStanding"],
                 sat3.puppy, "fetches"]);
         // Her top may end where his sit does: what's drawn further out
@@ -458,7 +549,7 @@ QtObject {
         const answered = Ledge.plan(held, 2, false);
         expect("answered, the letter he held out goes back in his bag, and he sits at ease",
             [Ledge.beats(answered), answered.done.lie, answered.done.held, answered.done.puppy.set],
-            [["tucks", "sits", "wags"], [14, 19], null, "sat"]);
+            [["tucks", "sits", "wags", "looks"], [14, 19], null, "sat"]);
         const read = Ledge.plan(answered.done, 1, false);
         const closing = Ledge.drawn(read);
         expect("one read from the pile is gone at once, and one gesture closes it to her side",
@@ -557,6 +648,25 @@ QtObject {
         expect("her window dragged with her on it, it goes with her at once",
             Letters.lays(up, doing({ home: moved, place: moved })),
             { laid: moved, drawn: moved, here: true });
+        // Her workspace slid off under the row, by a key or held between
+        // two under his fingers (Joel, 2026-12-16: "same with the dog &
+        // mail &etc").
+        const rest = { on: false, moved: false };
+        const slide = [doing({ sliding: true }),
+            doing({ sliding: true, moving: true, sitting: false }), doing({ sliding: true }),
+            doing()];
+        const rode = slide.reduce((all, now) =>
+            all.concat([Letters.rides(all[all.length - 1], now)]), [rest]);
+        expect("the ground sliding under it, the row is held as it lay; a move seen then is kept",
+            rode, [rest, { on: true, moved: false }, { on: true, moved: true },
+                { on: true, moved: true }, rest]);
+        const after = Letters.slid({ on: true, moved: true }, doing());
+        expect("a move's slide done, it's gone at once, though she sits next where she sat last",
+            [Letters.lays(up, after), Letters.grounded(after)],
+            [{ laid: null, drawn: home, here: false }, false]);
+        expect("a swipe let go back where it began is no move: the row goes on as it lay",
+            Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
+            { laid: home, drawn: home, here: true });
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the

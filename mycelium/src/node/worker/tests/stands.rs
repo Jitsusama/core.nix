@@ -30,9 +30,12 @@ mod kept;
 mod left_unsaid;
 mod let_go_said;
 mod named_here;
+mod node_before;
+mod not_presenting;
 mod outlived;
 mod path_named;
 mod raced;
+mod read_once;
 mod refused;
 mod restarts;
 mod rouse;
@@ -97,6 +100,27 @@ fn connects<'a>(
         pid,
         started,
     }
+}
+
+/// What a session says of itself as `address` ([`presence`]), on a
+/// quest of that address's own. The sessions the worker machine
+/// holds beside a case's are all of one quest, and a session judged
+/// not presenting is told to those of its quest: that is its own
+/// web's case to hold (`not_presenting.rs`), and none of the cases
+/// of whom its lead and the book name.
+fn on_own_quest(session: &str, address: &str) -> serde_json::Value {
+    let mut said = presence(session, address);
+    said["quest"] = json!(format!("QEST-20261106-{address}"));
+    said
+}
+
+/// What this thread's log keeps of whom a session judged not
+/// presenting is told and on what ground, which its notice is too
+/// short to say.
+fn grounds() -> String {
+    let mut said = crate::lines::said();
+    said.retain(|line| line.contains(" is told as a longer notice would say:"));
+    said.join("\n")
 }
 
 /// How many lines this thread's log holds that say `what`.

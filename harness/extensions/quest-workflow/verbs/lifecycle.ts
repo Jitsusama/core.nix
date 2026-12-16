@@ -12,6 +12,13 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import {
+	aKind,
+	KIND_WORDS,
+	PRIORITY_WORDS,
+	saidId,
+	saidKind,
+} from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { sessionRealmName } from "../../../lib/internal/machine/realm.ts";
 import {
@@ -73,6 +80,7 @@ import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
 import { splitAtBirth } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
+import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
 
 /**
@@ -107,7 +115,6 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
-import { parentlessRefusal } from "./create-parent.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -145,21 +152,19 @@ export function reclassify(
 	state: QuestState,
 	params: QuestToolParams,
 ): QuestResult {
-	if (!state.questId) return refuse("Load a quest first.");
+	if (!state.questId) return refuse("Extend a hypha first.");
 	const kind = params.kind as QuestKind | undefined;
 	if (!kind || !QUEST_KINDS_SET.has(kind)) {
 		return refuse(
-			`Pass the new kind: quest, subquest or sidequest (got "${params.kind ?? ""}").`,
+			`Pass the new kind: ${KIND_WORDS} (got "${params.kind ?? ""}").`,
 		);
 	}
+	const tag = saidId(state.questId);
 	const from = state.questKind;
 	const result = setLoadedKind(state, kind);
 	if (!result.ok) return refuse(result.guidance);
 	if (!result.changed) {
-		return ok(`Quest ${state.questId} is already a ${kind}.`, {
-			from,
-			to: kind,
-		});
+		return ok(`${tag} is already ${aKind(kind)}.`, { from, to: kind });
 	}
 	state.questKind = kind;
 	// Journal the kind change so undo can reverse a misclassification
@@ -169,8 +174,9 @@ export function reclassify(
 			{ id: state.questId, field: "kind", old: from, new: kind },
 		]);
 	}
-	appendJourneyEntry(state, `Reclassified from ${from ?? "?"} to ${kind}.`);
-	return ok(`Quest ${state.questId} is now a ${kind} (was ${from ?? "?"}).`, {
+	const was = from ? saidKind(from) : "?";
+	appendJourneyEntry(state, `Reclassified from ${was} to ${saidKind(kind)}.`);
+	return ok(`${tag} is now ${aKind(kind)} (was ${was}).`, {
 		from,
 		to: kind,
 	});
@@ -197,9 +203,7 @@ export async function create(
 ): Promise<QuestResult> {
 	const kind = (params.kind ?? "sidequest") as QuestKind;
 	if (!QUEST_KINDS_SET.has(kind)) {
-		return refuse(
-			`Unknown kind "${params.kind}". Use quest, subquest or sidequest.`,
-		);
+		return refuse(`Unknown kind "${params.kind}". Use ${KIND_WORDS}.`);
 	}
 	let seededAlias: QuestAlias | undefined;
 	let seededTitle: string | undefined = params.title?.trim() || undefined;
@@ -218,12 +222,12 @@ export async function create(
 		const lookup = lookupAliasDetail(aliasIdx, ref);
 		if (lookup.kind === "collision") {
 			return refuse(
-				`Alias ${ref.type}:${ref.value} is already on multiple quests (${lookup.questIds.join(", ")}). Resolve the duplicate before adding it again.`,
+				`Alias ${ref.type}:${ref.value} is already on several hyphae (${lookup.questIds.join(", ")}). Resolve the duplicate before adding it again.`,
 			);
 		}
 		if (lookup.kind === "hit") {
 			return refuse(
-				`Quest ${lookup.questId} already has alias ${ref.type}:${ref.value}. Load it instead: \`quest load ${lookup.questId}\`.`,
+				`Hypha ${lookup.questId} already has alias ${ref.type}:${ref.value}. Extend it instead: \`hypha extend ${saidId(lookup.questId)}\`.`,
 			);
 		}
 		seededAlias = { type: ref.type, value: ref.value };
@@ -240,7 +244,7 @@ export async function create(
 
 	if (!seededTitle) {
 		return refuse(
-			"Give a title in the `title` param (the quest's H1 heading). When passing `url`, the fetcher provides one when it can; otherwise the title is yours to choose.",
+			"Give a title in the `title` param (the hypha's H1 heading). When passing `url`, the fetcher provides one when it can; otherwise the title is yours to choose.",
 		);
 	}
 	ensureQuestsRoot(state);
@@ -253,7 +257,7 @@ export async function create(
 	// invisible. Refuse up front instead.
 	if (params.priority !== undefined && !(params.priority in PRIORITY_ORDER)) {
 		return refuse(
-			`Unknown priority "${params.priority}". Use driving, active, queued, bench or someday.`,
+			`Unknown priority "${params.priority}". Use ${PRIORITY_WORDS}.`,
 		);
 	}
 	const priority = (params.priority as QuestPriority) ?? "active";
@@ -265,17 +269,9 @@ export async function create(
 	// than mint an orphan.
 	if (parent !== null && !index.quests.has(parent)) {
 		return refuse(
-			`Parent quest "${parent}" not found. Create the parent first, or omit parent for a top-level quest.`,
+			`Leading hypha "${parent}" not found. Germinate it first, or leave out \`leading\` for a hypha that branches from none.`,
 		);
 	}
-	const parentless =
-		parent === null
-			? parentlessRefusal(
-					state.questId,
-					(quest) => index.quests.get(quest)?.doc.frontMatter,
-				)
-			: undefined;
-	if (parentless) return refuse(parentless);
 	const summaryParts: string[] = [];
 	if (params.note?.trim()) summaryParts.push(params.note.trim());
 	if (seededExcerpt) summaryParts.push(`Source excerpt: ${seededExcerpt}`);
@@ -345,7 +341,7 @@ export async function create(
 	const path = join(dir, "README.md");
 	if (existsSync(path)) {
 		return refuse(
-			`Quest directory ${dir} already exists. Mint a new ID and retry.`,
+			`The folder ${dir} already exists. Germinate again for a new tag.`,
 		);
 	}
 	// Born readable or not born at all. Every other quest writer refuses
@@ -356,7 +352,7 @@ export async function create(
 	// good state to compare against.
 	if (!parseQuestFrontMatter(body)) {
 		return refuse(
-			`Refusing to create ${id}: the scaffolded README has front matter the parser cannot read back, so the quest would exist and never be found.`,
+			`Refusing to germinate ${id}: the scaffolded README has front matter the parser cannot read back, so the hypha would exist and never be found.`,
 		);
 	}
 	mkdirSync(dir, { recursive: true });
@@ -374,7 +370,8 @@ export async function create(
 		);
 	}
 	for (const line of born.journey) appendJourneyByPath(dir, line);
-	const made = `Created ${kind} ${id} at ${displayPath(path)}${born.clause}`;
+	const tag = saidId(id);
+	const made = `Germinated ${saidKind(kind)} ${tag} (${id}) at ${displayPath(path)}${born.clause}`;
 	const details = { id, path, kind, ...born.details };
 	// A session already on a quest is usually filing a follow-up or a
 	// subquest for later, or for another session, so it stays on its
@@ -383,7 +380,7 @@ export async function create(
 	// hand.
 	if (state.questId) {
 		return ok(
-			`${made}. This session stays on ${state.questId}: \`quest load ${id}\` to work on it here, or \`quest spawn id: ${id}\` to give it a session of its own.`,
+			`${made}. This session stays on ${saidId(state.questId)}: \`hypha extend ${tag}\` to work on it here, or \`hypha inoculate id: ${tag}\` to give it a session of its own.`,
 			details,
 		);
 	}
@@ -392,7 +389,7 @@ export async function create(
 	// A tab that starts with `create` is on the quest exactly as one that
 	// loads it is; leaving it unrecorded is how restore lost such tabs.
 	moveSessionOnto(state, ctx, { questId: null, questDir: null });
-	return ok(made, details);
+	return ok(`${made}. ${STATE_IT_FIRST}`, details);
 }
 
 /**
@@ -482,7 +479,7 @@ export async function load(
 		if (cwd) targetId = questIdFromCwd(state, cwd);
 		if (!targetId) {
 			return refuse(
-				"Pass the quest's id (e.g. `id: QEST-20260603-AAA111`) or run from inside a tree registered on a quest.",
+				"Pass the hypha's tag (e.g. `id: AAA111`, or its long id `QEST-20260603-AAA111`) or run from inside a tree registered on one.",
 			);
 		}
 	}
@@ -521,18 +518,19 @@ export async function load(
 			status: s.status,
 		}));
 
-	let message = `Loaded ${state.questId}: ${state.questTitle ?? ""}`;
+	const tag = saidId(state.questId ?? "");
+	let message = `This session extends ${tag} (${state.questId}): ${state.questTitle ?? ""}`;
 	if (resumable.length > 0) {
-		message += `. ${count(resumable.length, "prior session")} on file; run \`quest recent\` to pick one to resume`;
+		message += `. ${count(resumable.length, "prior session")} on file; run \`hypha recent\` to pick one to resume`;
 	}
 	if (attached) {
-		message += ". Tracking this pi session on the quest.";
+		message += ". Tracking this pi session on the hypha.";
 	}
 	if (pruned > 0) {
 		message += `. Pruned ${count(pruned, "phantom session")}.`;
 	}
 	if (reconciled.length > 0) {
-		message += `. Detached this session from ${count(reconciled.length, "other quest")}.`;
+		message += `. Detached this session from ${count(reconciled.length, "other hypha", "other hyphae")}.`;
 	}
 	if (focused) message += ` ${focused}`;
 	if (peers) message += ` ${peers}`;
@@ -551,13 +549,13 @@ export async function load(
 export function unload(state: QuestState): QuestResult {
 	if (!state.questId) {
 		const pending = state.pendingQuest?.questId;
-		if (!pending) return refuse("No quest loaded.");
+		if (!pending) return refuse("This session extends no hypha.");
 		unloadQuest(state);
-		return ok(`Let go of ${pending}, which hadn't loaded yet.`);
+		return ok(`Let go of ${saidId(pending)}, yet to be extended.`);
 	}
 	const prior = state.questId;
 	unloadQuest(state);
-	return ok(`Unloaded ${prior}.`);
+	return ok(`Retracted from ${saidId(prior)}. Its record stands as it was.`);
 }
 
 export async function show(
@@ -568,14 +566,16 @@ export async function show(
 	// changing what is loaded; otherwise show the loaded quest.
 	if (params.id) {
 		const projection = await showQuestById(state, params.id);
-		if (!projection) return refuse(`No quest with id "${params.id}".`);
+		if (!projection) return refuse(`No hypha with id "${params.id}".`);
 		return ok(renderShow(projection), { projection, readOnly: true });
 	}
 	if (!state.questDir) {
-		return refuse("No quest loaded. Pass an id to inspect a specific quest.");
+		return refuse("This session extends no hypha. Pass a tag to read one.");
 	}
 	const projection = await showLoaded(state);
-	if (!projection) return refuse("Could not project the loaded quest.");
+	if (!projection) {
+		return refuse("Could not read the hypha this session extends.");
+	}
 	return ok(renderShow(projection), { projection, readOnly: false });
 }
 
@@ -744,7 +744,7 @@ export function list(state: QuestState, params: QuestToolParams): QuestResult {
 
 export function focus(state: QuestState, params: QuestToolParams): QuestResult {
 	if (!state.questDir)
-		return refuse("Load a quest before focusing a document.");
+		return refuse("Extend a hypha before focusing a document.");
 	if (!params.id) {
 		return refuse("Pass the document id (e.g. PLAN-20260603-...).");
 	}
@@ -763,11 +763,11 @@ export function focus(state: QuestState, params: QuestToolParams): QuestResult {
 		);
 		if (owner) {
 			return refuse(
-				`${params.id} belongs to ${owner.questId}${owner.questTitle ? ` (${owner.questTitle})` : ""}, not to the loaded quest. Load that quest first, then focus it.`,
+				`${params.id} belongs to ${owner.questId}${owner.questTitle ? ` (${owner.questTitle})` : ""}, not to the hypha this session extends. Extend that one first, then focus it.`,
 			);
 		}
 		return refuse(
-			`No document ${params.id} in this quest. Expected it at ${path}.`,
+			`No document ${params.id} in this hypha. Expected it at ${path}.`,
 		);
 	}
 	const result = focusDocument(state, path);

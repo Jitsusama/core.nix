@@ -1120,7 +1120,7 @@ LED = (
     "Eleven of the March receipts name two trips, and the totals are filed by trip.\n\n"
     f"{ASKED}\n\nI stopped at the first of them, so the other 140 wait."
 )
-# What follows the second answer is more than a row says after a name, so it's said at its side.
+# What follows the second answer is more than its row can say whole, so it's said at its side.
 BOTH = "it counts in both totals, so the month's spend reads double until the split is mended"
 TRIPS = [
     {"value": "first", "label": "The First Trip", "description": "it counts in that trip alone"},
@@ -1181,6 +1181,12 @@ def context_stands(shown: Json) -> str:
     assert not head["cut"], head
     assert head["stands"].startswith("holds up "), head
     assert not shown["drawer"]["out"], shown["drawer"]
+    # From the question he reads where each answer leads, on its row: all of one that
+    # fits there, and one that doesn't cut at a whole word with a mark saying there's more.
+    leads = shown["notesStanding"]
+    assert leads["The First Trip"] == "it counts in that trip alone", leads
+    assert leads["Both Trips"].endswith("\u2026"), leads
+    assert BOTH.startswith(leads["Both Trips"][:-1] + " "), leads
     # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
     assert shown["inView"] == {"top": 0, "bottom": 4}, shown
     # Its path, too long for the line with its count, is cut from its root: never the menu
@@ -1196,13 +1202,14 @@ def context_stands(shown: Json) -> str:
 def a_count_goes_by_the_numbers_drawn(desktop: Desktop) -> None:
     """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is.
 
-    That row's answer says what follows it at its side, whole, being too long for its row.
+    That row's answer says what follows it at its side, whole, its row having cut it.
     """
 
     def aside(shown: Json) -> bool:
         on = shown["selected"] or {}
         said = shown["drawer"]["out"] and shown["drawer"]["body"] == BOTH
-        return on.get("name") == "Both Trips" and on.get("note") == "" and said
+        cut = shown["noteCut"] and shown["noted"].endswith("\u2026")
+        return on.get("name") == "Both Trips" and cut and said
 
     desktop.machine.send_chars("2G")
     desktop.launcher_until(aside)
@@ -1358,6 +1365,141 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     assert len(shown["rows"]) == 1, shown
     assert shown["selected"]["note"] == "plug in to keep going", shown
     past_the_last(desktop)
+
+
+# What the session asks where its letter holds more than the card it opened in: what led to
+# it in more than three lines, a third answer and a fourth, and, where it serves no answers,
+# the parts it says apart, as its harness writes them in its presence: what led to it, what
+# it holds up, the options it lists in one line of some 600 letters, as long as an ask may
+# carry, and the one it would choose.
+LED_LONG = (
+    "Eleven of the March receipts name two trips, and the totals are filed by trip. The first"
+    " is a rail ticket bought for Lisbon and used again for Porto, and the other ten are meals"
+    f" on days both trips cover.\n\n{ASKED}\n\nI stopped at the first of them, so the other"
+    " 140 wait."
+)
+MORE = [
+    {"value": "days", "label": "Split It by Day", "description": "each trip takes its days"},
+    {"value": "ana", "label": "Neither, Ask Ana", "description": "it waits until she says"},
+]
+OPTIONS = (
+    "file it under the first trip it names, so each receipt counts once and the Porto total"
+    " reads low by what Lisbon took; file it under both trips, so each trip's total is whole"
+    " and the month's spend reads double until the split is mended; split it by the days each"
+    " trip covers, so both totals stay true and eleven receipts each gain a second line; hold"
+    " all eleven in Unfiled until Ana says which trip paid, so nothing is filed wrong and"
+    " March closes late; file each under the trip that paid its card, so the ledger matches"
+    " the bank and a trip may show a meal nobody ate on it"
+)
+LISTED = {
+    "ledTo": LED_LONG.replace(f"\n\n{ASKED}\n\n", " "),
+    "holdsUp": "March's other 140 receipts",
+    "options": OPTIONS,
+    "recommended": "split it by the days each trip covers, since both totals stay true",
+}
+# The lines of what led to a letter its card is never cut under, and all it kept before.
+LEAST = 3
+
+
+def asked_anew(desktop: Desktop, ask: Json, shot: str) -> Json:
+    """Have the session ask this in place of what it asked; open its letter, and shoot it.
+
+    Super+N is pressed until the letter it opens is the session's with these answers, since
+    the shell hears what a session asks a moment after it's written.
+    """
+    machine = desktop.machine
+    labels = [str(one["label"]) for one in ask.get("ask", {}).get("choices", [])]
+    since = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    wants = {"kind": "question", "since": since, "said": ASKED, **ask}
+    desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": wants})
+
+    def there(shown: Json) -> bool:
+        answers = [row for row in shown["rows"] if row in {one["label"] for one in TRIPS + MORE}]
+        named = shown["held"][-1:] == ["A quest of its own & whole"]
+        return named and answers == labels and shown["letterLaid"] is not None
+
+    def opened(_: bool) -> bool:
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        if there(desktop.showing()):
+            return True
+        desktop.close_launcher()
+        return False
+
+    retry(opened, timeout=dt.timedelta(seconds=60))
+    shown = desktop.launcher_until(there)
+    # Said in the run's log, so a card laid another way says how it was laid.
+    machine.log(f"{shot}: {shown['letterLaid']}, {shown['letter']}, {shown['card']}")
+    if desktop.values["shots"]:
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(there))
+    return shown
+
+
+def all_on_the_glass(desktop: Desktop, shown: Json) -> int:
+    """Hold a letter to its words whole over every row, still as he crosses them; give its height.
+
+    What led to it is more than the three lines a card kept before, and none of it is cut;
+    its last row is on the glass with its first; and the card stands where it stood once
+    the cursor is on that last row, since it's laid once as the letter opens.
+    """
+    head, laid, card = shown["letter"], shown["letterLaid"], shown["card"]
+    assert not head["cut"], head
+    assert head["lines"] == head["whole"] == laid["lines"], (head, laid)
+    assert head["whole"] > LEAST, head
+    assert laid["rows"] == len(shown["rows"]), (laid, shown["rows"])
+    assert shown["inView"] == {"top": 0, "bottom": len(shown["rows"]) - 1}, shown["inView"]
+    assert 0 < card["top"] < card["foot"] < card["screen"], card
+    desktop.machine.send_chars("G")
+    last = desktop.launcher_until(lambda now: (now["selected"] or {}).get("name") == "Put It Off")
+    assert (last["card"]["top"], last["card"]["foot"]) == (card["top"], card["foot"]), last
+    assert last["letter"]["led"] == head["led"], last["letter"]
+    desktop.close_launcher()
+    return int(card["foot"] - card["top"])
+
+
+def options_said(shown: Json) -> None:
+    """Hold an ask that serves no answers to its options said under what led to it.
+
+    As many lines of them as the card, as tall as its screen lets it be, holds over its
+    question, never under three; and where they're cut, whole at the question's side.
+    """
+    head, laid = shown["letter"], shown["letterLaid"]
+    assert "so the other 140 wait.\nI'd choose: split it by the days" in head["led"], head
+    assert "stay true.\nOptions:\nFile it under the first trip" in head["led"], head
+    assert "took\nFile it under both trips" in head["led"], head
+    assert head["lines"] == laid["lines"], (head, laid)
+    assert head["lines"] >= min(LEAST, head["whole"]), head
+    assert head["cut"] == (head["lines"] < head["whole"]), head
+    assert head["stands"] == "holds up March's other 140 receipts", head
+    assert shown["inView"] == {"top": 0, "bottom": laid["rows"] - 1}, (shown["inView"], laid)
+    assert shown["drawer"]["out"] == head["cut"], shown["drawer"]
+    assert (OPTIONS in str(shown["drawer"].get("body", ""))) == head["cut"], shown["drawer"]
+
+
+def test_super_n_keeps_a_letters_words_and_answers_on_the_glass(desktop: Desktop) -> None:
+    """A letter with more to say than its card opened with stands taller, before it cuts.
+
+    An ask of three answers, then of four, each led to by more than three lines: all of what
+    led to it, its question, every answer and its other rows are on the glass at once, the
+    card taller for the fourth answer and still as the cursor goes down it. Then an ask that
+    serves no answers and lists its options in a line of 600 letters: they and the one it
+    would choose are said under what led to it, the choice first and each option on a line
+    of its own, as far as the card holds them.
+    """
+    desktop.pi_session()
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
+    try:
+        choices = {"choices": [*TRIPS, MORE[0]], "recommended": "first"}
+        three = asked_anew(desktop, {"asked": LED_LONG, "ask": choices}, "letter-three-answers")
+        stood = all_on_the_glass(desktop, three)
+        choices = {"choices": TRIPS + MORE, "recommended": "first"}
+        four = asked_anew(desktop, {"asked": LED_LONG, "ask": choices}, "letter-four-answers")
+        assert all_on_the_glass(desktop, four) > stood, (four["card"], three["card"])
+        listed = asked_anew(desktop, {"parts": LISTED}, "letter-options-listed")
+        options_said(listed)
+        desktop.close_launcher()
+    finally:
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
 
 
 # A binding that throws or assigns the wrong type only warns, and

@@ -1882,8 +1882,8 @@ export function createTreeMemory(
 				// The machine will not say when we started, so we cannot write
 				// an identity anybody could check later. Recording the tree
 				// without one is right: it reads as unattributable, which is
-				// held, and a tree wrongly held costs disk where a tree
-				// wrongly reclaimed costs work.
+				// held by every rule but the idle ones, which go by its use
+				// (sweep-idle.ts): wrongly held costs disk, wrongly taken work.
 				// Under the lock all the same, since a sweep judges a record's
 				// use under it.
 				await underLocks(keysAt(held), async () => {

@@ -5,7 +5,8 @@ other areas' screen is too small to hold the card and its drawer at: 1.5, as the
 as the laptop does. A session sits a step in under its orchestrator; a meter stands over dictation
 rather than on it; AI spend's budgets stand behind one row; and what's found by its meaning sits
 below what typing found, each shot for a person to judge. A budget's Cells is pressed, opening
-the cells that draw on it in Agents. An ErgoDox unplugged goes from the
+the cells that draw on it in Agents, and a branch's Its Cell in Code, opening the cell at work
+in its tree. An ErgoDox unplugged goes from the
 keyboard's layout and the launcher, and comes back plugged in. The Home Network lays out the eero
 daemon's record, and Bluetooth's Nearby hears a device of BlueZ's emulator while it's open, and only
 then. The launcher's rows, vi modes, plates and file picker are looks areas of their own
@@ -20,6 +21,7 @@ from __future__ import annotations
 import json
 import shlex
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
@@ -36,7 +38,7 @@ from looks_session import (
 from PIL import Image
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
     from PIL import Image
@@ -1146,7 +1148,9 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     """
     desktop.down_to("Start New Work")
     desktop.step_in()
-    desktop.launcher_until(lambda shown: shown["rows"] == ["From a Link", "On a Quest"])
+    desktop.launcher_until(
+        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Quest"]
+    )
     desktop.down_to("On a Quest")
     desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
@@ -1790,6 +1794,68 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
         desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
 
 
+# The page of the session pi_session makes is named by its quest's title, and how many times
+# Code is opened for a repository made since to be listed, each waited on this long.
+PI_CELL = "A quest of its own & whole"
+OPENINGS = 4
+LISTED_WITHIN = timedelta(seconds=5)
+
+
+def listed_soon(desktop: Desktop, row: str) -> bool:
+    """Say whether the launcher comes to list this row before a short wait is out."""
+    try:
+        desktop.launcher_until(partial(lists, row), timeout=LISTED_WITHIN)
+    except AssertionError:
+        return False
+    return True
+
+
+def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
+    desktop: Desktop,
+) -> None:
+    """In Code, step into a branch pi's own folder has out, and press Its Cell.
+
+    The branch's tree is git's to name and the session's folder the node's, which only a real
+    checkout and a real session's record bring together under the shell, as only a real
+    programs daemon showed Switch Branch listing no branch. Return on a repository opens its
+    page and on a branch switches to it, so Tab goes into each. Switch Branch's branches are
+    asked of git only once it's the row selected, so Return there may come before them: it
+    steps in all the same, and they're listed as they come.
+    """
+    git = "GIT_CONFIG_GLOBAL=/dev/null git -C ~/src/alpha"
+    # Made well before the branch is stepped into, whose Its Cell is listed of the sessions
+    # the shell knows then.
+    desktop.pi_session()
+    try:
+        desktop.as_account(
+            "GIT_CONFIG_GLOBAL=/dev/null git init -q -b main ~/src/alpha"
+            f" && {git} remote add origin git@github.com:someone/alpha.git"
+            f" && {git} -c user.name=Test -c user.email=test@example.org"
+            " commit -q --allow-empty -m one"
+            f" && {git} worktree add -q -b held ~/my-tree"
+        )
+        # The launcher lists a repository made since only from an opening after the one whose
+        # read of the disk found it, so Code is opened until it's listed.
+        for _ in range(OPENINGS):
+            desktop.as_account("qs ipc call launcher collection code")
+            desktop.launcher_ready()
+            if listed_soon(desktop, "alpha"):
+                break
+            desktop.close_launcher()
+        for row, key in (("alpha", "tab"), ("Switch Branch", "ret"), ("held", "tab")):
+            desktop.launcher_until(partial(lists, row))
+            desktop.down_to(row)
+            desktop.step_in(key)
+        desktop.launcher_until(partial(lists, "Its Cell"))
+        desktop.shoot("launcher-code-branch-its-cell")
+        desktop.down_to("Its Cell")
+        desktop.machine.send_key("ret")
+        desktop.launcher_until(partial(pages, PI_CELL))
+    finally:
+        desktop.close_launcher()
+        desktop.as_account("rm -rf ~/src/alpha ~/my-tree")
+
+
 # What's typed for the meaning daemon's stand-in to find by its meaning, the words in the keys
 # of the things it finds for it, among those the launcher told it of, and the place it finds,
 # Screens, whose Brightness stands in its stead.
@@ -2409,12 +2475,40 @@ def radios_seen(desktop: Desktop, seen: bool) -> None:
         bluez_set(desktop, adapter, "Discoverable", "b", "true" if seen else "false")
 
 
+@contextmanager
+def both_sides_said(desktop: Desktop) -> Iterator[None]:
+    """Add what BlueZ and the launcher each hold to a wait in Nearby's case that ends unmet.
+
+    The case ended unmet twice on one loaded builder (2026-12-16). Once the launcher listed
+    its adapter off 38 s after both were powered: the shell had missed BlueZ powering it as
+    it listed it, mended in Quickshell (bluetooth-reads-an-adapter-anew.patch). Once, after
+    BlueZ started again, no radio ever looked, which isn't explained. So an unmet wait says
+    both sides: BlueZ's word of each adapter, powered, looking and seen, and the launcher's
+    rows with their sides.
+    """
+    try:
+        yield
+    except AssertionError as unmet:
+        asked = "org.bluez.Adapter1 Powered Discovering Discoverable 2>&1"
+        held = [
+            desktop.machine.execute(f"busctl get-property org.bluez {adapter} {asked}")[1].split()
+            for adapter in ADAPTERS
+        ]
+        shown = desktop.showing()
+        said = (
+            f"{unmet}\nBlueZ holds of each adapter, powered, looking and seen: {held}; the "
+            f"launcher lists {shown['rows']} with sides {shown['seen']['sides']}"
+        )
+        raise AssertionError(said) from unmet
+
+
 def looks_soon(desktop: Desktop) -> None:
     """Wait for the launcher's adapter, whichever it is, to look for devices."""
-    desktop.machine.wait_until_succeeds(
-        " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
-        timeout=timedelta(seconds=30),
-    )
+    with both_sides_said(desktop):
+        desktop.machine.wait_until_succeeds(
+            " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
+            timeout=timedelta(seconds=30),
+        )
 
 
 def buds(shown: dict[str, Any]) -> list[bool]:
@@ -2455,7 +2549,8 @@ def nearby_heard(desktop: Desktop, at_each_scale: list[str], values: dict[str, A
                 lambda shown: (shown["selected"] or {}).get("name") == "Bluetooth"
             )
             desktop.step_in()
-            desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
+            with both_sides_said(desktop):
+                desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
             # Not looking yet: only Nearby looks.
             assert not looking(desktop)
             desktop.down_to("Nearby")

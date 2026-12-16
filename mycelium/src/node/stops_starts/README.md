@@ -1,7 +1,24 @@
 # A Node's Look at What It Would Stop or Start, in Cases
 
-What `../stops_starts.rs` keeps in a file of its own:
+What `../stops_starts.rs` keeps in files of their own:
 
+- `armed.rs`: the file that arms a node, which root lays outside
+  the node's state folder and which names the machines it may stop:
+  how it is read, what is taken, what a line says of a machine the
+  node's book of makes doesn't hold, and what the log is told as
+  the arming changes.
+- `acts.rs`: what an armed node does by its look: which line has
+  it ask to stop a machine, how seldom it asks, and the asking
+  itself, which stops only a make of the node's own book, or a
+  machine the file says the place and asker of that says this
+  node made it, on which the machine's own record and the node
+  say nothing is there.
+- `empties.rs`: how an armed node empties a machine its watch
+  would empty: the second file of root's that says which program
+  moves a machine's sessions, where they land, the cordon it keeps
+  on the machine meanwhile, and how a machine emptied is stopped
+  at a later look, or left up and given work again.
+- `tests/`: the cases of those three.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

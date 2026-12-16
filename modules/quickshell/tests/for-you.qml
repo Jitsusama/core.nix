@@ -1448,6 +1448,60 @@ QtObject {
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
+        // A question its session asks again says when it was first asked: it has
+        // waited since then, where that is a time before this asking's start.
+        const askedAgain = first => ({ since: "2026-12-07T14:34:00.000Z", firstSince: first });
+        expect("a question asked again has waited since it was first asked",
+            Asks.waitedSince("question", askedAgain("2026-12-07T13:40:00.000Z")),
+            "2026-12-07T13:40:00.000Z");
+        expect("a first asking that is no earlier time, or on another kind, is its start's",
+            [["question", "2026-12-07T14:34:00.000Z"], ["question", "2026-12-07T15:00:00.000Z"],
+                ["question", "an hour ago"], ["question", 1796650800000], ["question", null],
+                ["question", undefined], ["approval", "2026-12-07T13:40:00.000Z"]]
+                .map(([kind, first]) => Asks.waitedSince(kind, askedAgain(first))),
+            Array(7).fill("2026-12-07T14:34:00.000Z"));
+        expect("an ask that says no start has waited since none",
+            [Asks.waitedSince("question", { since: "" }), Asks.waitedSince("question", undefined),
+                Asks.waitedSince("question", { firstSince: "2026-12-07T13:40:00.000Z" })],
+            [null, null, null]);
+        // A choice whose pick bids of a post in his name says its change and whether it
+        // posts: read as the daemon reads it, and unread, which the daemon refuses, where
+        // either is out of shape.
+        const change = "https://example.test/pull/7";
+        const bids = (said, mode) => ({ value: "v", label: "Looks Fine to Me",
+            description: "nothing is posted", bid: { change: said, mode: mode } });
+        expect("a choice bids the change and mode it says, and nothing where it says no bid",
+            [Asks.bidOf(bids(change, "post")), Asks.bidOf(bids(change, "decline")),
+                Asks.bidOf({ value: "v" }), Asks.bidOf({ value: "v", bid: null }),
+                Asks.bidOf(undefined)],
+            [{ change: change, mode: "post" }, { change: change, mode: "decline" },
+                null, null, null]);
+        expect("a bid of a mode a row doesn't take, or of a change that is none, blank at an "
+            + "end, too long or holds a control character, is unread",
+            [bids(change, "show"), bids(change, undefined), bids("", "post"),
+                bids(` ${change}`, "post"), bids("c".repeat(301), "post"),
+                bids("a\nb", "post"), bids(7, "post"), { value: "v", bid: "post" },
+                { value: "v", bid: false }].map(one => Asks.bidOf(one)),
+            Array(9).fill(false));
+        expect("a change of three hundred letters is bid whole",
+            Asks.bidOf(bids("c".repeat(300), "post")).change.length, 300);
+        // Its row says it in the launcher's words alone: a session writes its label and
+        // what follows it, and could word a post as a no.
+        const bidSaid = { bidPost: "Post", bidDecline: "Don't", bidPosts: "posts on {change}",
+            bidDeclines: "nothing on {change}" };
+        const posts = Asks.bidWorded(bids(change, "post"), bidSaid);
+        const declines = Asks.bidWorded(bids("$& {change}", "decline"), bidSaid);
+        expect("a choice that bids is said in the launcher's words, its change at its side, "
+            + "and none of its session's label or of what its session says follows it",
+            [posts.label, posts.side, posts.follows, posts.description, posts.value,
+                declines.label, declines.side, declines.follows],
+            ["Post", change, `posts on ${change}`, `posts on ${change}`, "v",
+                "Don't", "$& {change}", "nothing on $& {change}"]);
+        const plain = { value: "v", label: "Carry On", description: "it carries on" };
+        const unread = bids(change, "show");
+        expect("a choice that bids nothing, and one whose bid is unread, are said as they are",
+            [Asks.bidWorded(plain, bidSaid) === plain, Asks.bidWorded(unread, bidSaid) === unread],
+            [true, true]);
         // An answer is held to the thing its want names: one its session asks beside its
         // first where it names that one's, else its first, as the daemon finds it.
         const firstOf = { answers: { want: "w-first" },

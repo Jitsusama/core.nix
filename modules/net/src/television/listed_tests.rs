@@ -4,6 +4,9 @@
 
 use std::cell::Cell;
 
+use serde_json::json;
+
+use super::super::super::tests::device;
 use super::super::{App, OTHERWISE, REFUSED};
 use super::*;
 
@@ -106,7 +109,6 @@ fn a_status_is_listed_again_only_where_it_may_mean_later() {
     for (status, again) in [
         (400, false),
         (403, false),
-        (404, false),
         (408, true),
         (425, true),
         (429, true),
@@ -231,6 +233,72 @@ fn a_tv_silent_to_its_time_keeps_what_it_last_said_and_no_list_starts_past_it() 
         (silent("timeout: global"), true, true),
         "a TV silent to its time was said otherwise, listed once, or listed past its time"
     );
+}
+
+#[test]
+fn only_a_tv_whose_page_says_its_on_is_waited_on() {
+    let gateway = Stands::Stranger(Some("a gateway".to_owned()));
+    let every = [
+        (Stands::On, WARMS),
+        (Stands::Standby, Duration::ZERO),
+        (Stands::Silent("timed out".to_owned()), Duration::ZERO),
+        (Stands::Unsent("no route".to_owned()), Duration::ZERO),
+        (Stands::Stranger(None), Duration::ZERO),
+        (gateway, Duration::ZERO),
+        (Stands::Unpowered, Duration::ZERO),
+    ];
+    let waits: Vec<_> = every.iter().map(|(stands, _)| warms_for(stands)).collect();
+    let wanted: Vec<_> = every.iter().map(|(_, warms)| *warms).collect();
+    assert_eq!(waits, wanted, "a TV not on was waited on, or one on wasn't");
+}
+
+#[test]
+fn a_list_stops_asking_at_its_own_time_the_wait_s_end_or_the_first_list_s() {
+    let now = Instant::now();
+    let (first, by) = (now + LISTED, now + WARMS);
+    let late = by
+        .checked_sub(Duration::from_secs(1))
+        .expect("the wait outlasts a second");
+    let mid = now + Duration::from_secs(20);
+    let cases = [
+        (now, now, first, "a list unwaited had less than its time"),
+        (mid, by, mid + LISTED, "a mid-wait list ran long or short"),
+        (late, by, by, "a list near the wait's end ran past it"),
+    ];
+    for (begun, by, wanted, said) in cases {
+        assert_eq!(bound(begun, by, first), wanted, "{said}");
+    }
+}
+
+// A TV silent of its apps fails as its own page said it stands: one on is
+// tried again, since a wake would change nothing; one giving another
+// hardware address is said as maybe not the TV; one in standby is woken.
+#[test]
+fn a_tv_silent_of_its_apps_fails_as_its_page_said_it_stands() {
+    let tv = device("Living Room", &["television"], &["10.0.0.90"]);
+    let (again, gone) = (Exit::TryAgain, Exit::Unavailable);
+    let cases = [
+        (Stands::On, again, " apps", "says it's on; timeout"),
+        (Stands::Standby, gone, " wake", "in standby; timeout"),
+        (Stands::Stranger(None), gone, "", "on a cable"),
+    ];
+    for (stands, exit, then, whys) in cases {
+        let said = format!("{stands:?}");
+        let failure = unlisted(&tv, stands, "timeout: global").json(false);
+        let reason = failure["why"].as_str().unwrap_or_default();
+        assert_eq!(
+            (&failure["exit"], &failure["try"]),
+            (
+                &json!(exit.code()),
+                &json!(format!("home devices mac:02:00:00:00:00:90{then}"))
+            ),
+            "a TV that stands {said} failed otherwise or offered otherwise"
+        );
+        assert!(
+            whys.split("; ").all(|why| reason.contains(why)),
+            "a TV that stands {said} was given another reason: {reason}"
+        );
+    }
 }
 
 #[test]

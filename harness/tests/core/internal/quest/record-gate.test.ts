@@ -74,6 +74,18 @@ describe("judgeRecordWrite", () => {
 		}
 	});
 
+	it("keeps hand writes out of the lines the person typed", () => {
+		const rel = "attachments/journey/lines-2026-12-16-from-osprey.md";
+		for (const via of ["tool", "bash"] as const) {
+			const refusal = judge({ path: q(rel), via, exists: true });
+			expect(refusal?.rule, via).toBe("lines-by-hand");
+			expect(refusal?.reason, via).toContain("`quest lines`");
+		}
+		expect(judge({ path: q(rel), effect: "remove" })?.rule).toBe(
+			"document-removed",
+		);
+	});
+
 	it("keeps hand writes out of the harness log", () => {
 		for (const via of ["tool", "bash"] as const) {
 			const refusal = judge({ path: q("harness.log"), via, exists: true });

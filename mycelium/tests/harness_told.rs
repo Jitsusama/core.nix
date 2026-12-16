@@ -11,11 +11,13 @@ use std::fs;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::Child;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use harness_judged::{Asking, aloud, judged, of_a_late_reading};
 use process::{made, mycelium};
 use serde_json::Value;
 
+mod harness_judged;
 mod process;
 
 /// How long the node has to start.
@@ -47,29 +49,61 @@ fn started(home: &Path, flags: &[&str], said: Option<&str>) -> Running {
     started_with(home, flags, said)
 }
 
+/// What a node says of the link it is told where the place gave
+/// its look no answer within its second
+/// (`src/facts/built_from/at_start.rs`).
+const NO_LOOK: &str = "gave its look no answer within";
+
 /// [`started`], with `said` a variable and what its unit says in it.
+/// A node gives its look at a link it is told one second of the
+/// real clock, and says so where a machine too busy gave the look
+/// none: such a start judges nothing of the link, so the node is
+/// stopped and started anew, its journal begun again and that said
+/// aloud, for as long as a start has; each start has that long to
+/// serve, so the last may end that much later.
 fn started_with(home: &Path, flags: &[&str], said: Option<(&str, &str)>) -> Running {
     let runtime = home.join("r");
-    let mut private = fs::DirBuilder::new();
-    private.mode(0o700).create(&runtime).expect("made");
     let mut words = vec!["node", "--machine", "kestrel"];
     words.extend_from_slice(flags);
-    let mut node = mycelium(home, &words);
-    if let Some((variable, said)) = said {
-        node.env(variable, said);
+    let until = Instant::now() + PATIENCE;
+    loop {
+        let mut private = fs::DirBuilder::new();
+        private.mode(0o700).create(&runtime).expect("made");
+        let mut node = mycelium(home, &words);
+        if let Some((variable, said)) = said {
+            node.env(variable, said);
+        }
+        let journal = fs::File::create(home.join("journal")).expect("its journal is made");
+        let node = Running(node.stderr(journal).spawn().expect("the node starts"));
+        let socket = runtime.join("mycelium").join("work.sock");
+        made(&runtime, &socket, PATIENCE);
+        if self::said(home, NO_LOOK) == 0 {
+            return node;
+        }
+        drop(node);
+        assert!(
+            Instant::now() < until,
+            "a node's look at the link it is told is answered within its second at some start \
+             begun in {} s",
+            PATIENCE.as_secs()
+        );
+        aloud(&format!(
+            "a node under {} is started anew: the place {NO_LOOK} its second",
+            home.display()
+        ));
+        fs::remove_dir_all(&runtime).expect("its runtime folder taken away");
     }
-    let journal = fs::File::create(home.join("journal")).expect("its journal is made");
-    let node = Running(node.stderr(journal).spawn().expect("the node starts"));
-    let socket = runtime.join("mycelium").join("work.sock");
-    made(&runtime, &socket, PATIENCE);
-    node
 }
 
 /// How many lines of the journal of the node under `home` hold
-/// `words`.
+/// `words`, those of a reading that wasn't done in time left out
+/// ([`of_a_late_reading`]): a case that reaches a count was judged
+/// by a reading done in time ([`ask`]), and a later measure's
+/// late one is none of what it asks.
 fn said(home: &Path, words: &str) -> usize {
     let journal = fs::read_to_string(home.join("journal")).expect("its journal");
-    journal.lines().filter(|line| line.contains(words)).count()
+    let lines = journal.lines().filter(|line| !of_a_late_reading(line));
+    lines.filter(|line| line.contains(words)).count()
 }
 
 /// How many lines of the journal of the node under `home` end in
@@ -158,16 +192,48 @@ fn link_to(home: &Path, name: &str, commit: &str) -> String {
 
 /// What the node under `home` says its machine's sessions start
 /// under, as `mycelium machine` prints it: null where it says
-/// nothing.
+/// nothing. A node that doesn't answer in as long as a start has
+/// fails the case that asked, and so does one whose answer is no
+/// machine: either says so with the journal that node kept, its
+/// home being gone once the case has failed.
 fn starts_under(home: &Path) -> Value {
-    let said = mycelium(home, &["machine"])
-        .output()
-        .expect("mycelium runs");
-    let said: Value = serde_json::from_slice(&said.stdout).expect("its machine, as JSON");
+    let journal = || fs::read_to_string(home.join("journal")).unwrap_or_default();
+    let Some(said) = Asking::of(home).printed(PATIENCE) else {
+        panic!(
+            "`mycelium machine` under {} hadn't ended in {} s; its node's journal: {}",
+            home.display(),
+            PATIENCE.as_secs(),
+            journal()
+        );
+    };
+    let said: Value = serde_json::from_slice(&said).unwrap_or_else(|error| {
+        panic!(
+            "what `mycelium machine` printed is its machine, as JSON: {error}; its node's \
+             journal: {}",
+            journal()
+        )
+    });
     let machine = said
         .pointer("/Ok/Machine")
         .unwrap_or_else(|| panic!("the node answers with its machine: {said}"));
     machine.get("starts_under").cloned().unwrap_or(Value::Null)
+}
+
+/// [`starts_under`], or none where the journal of the node under
+/// `home` then holds a line of a reading of its link that wasn't
+/// done in time. A measure gives its reading one second of the
+/// real clock and says nothing where a machine too busy gave it
+/// none, the first such always told its log: what the node says
+/// from then judges nothing of the link, so its case is run anew
+/// ([`judged`]), the line that was found said aloud.
+fn ask(home: &Path) -> Option<Value> {
+    let says = starts_under(home);
+    let journal = fs::read_to_string(home.join("journal")).expect("its journal");
+    let late = journal.lines().find(|line| of_a_late_reading(line));
+    if let Some(late) = late {
+        aloud(&format!("a node under {} said: {late}", home.display()));
+    }
+    late.is_none().then_some(says)
 }
 
 /// What a node says of a link it is told and takes.
@@ -222,28 +288,31 @@ fn pointed(link: &str) -> u64 {
 // the link's own time.
 #[test]
 fn a_unit_says_the_link_its_sessions_harness_stands_at_and_the_machine_says_its_commit() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let link = link_to(home, "current", COMMIT);
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &link)));
-    let says = starts_under(home);
-    assert_eq!(
-        says["commit"], COMMIT,
-        "the commit its harness is named by: {says}"
-    );
-    assert_eq!(
-        says["since"].as_u64(),
-        Some(pointed(&link)),
-        "since the link's own time: {says}"
-    );
-    let taken = format!("kestrel's node is told {link} {LINK_TAKEN}");
-    assert_eq!(said(home, &taken), 1, "the link its unit said, once");
-    assert_eq!(
-        ended(home, &taken),
-        1,
-        "and no more after it: a link stands there"
-    );
-    drop(node);
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let link = link_to(home, "current", COMMIT);
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &link)));
+        let says = ask(home)?;
+        assert_eq!(
+            says["commit"], COMMIT,
+            "the commit its harness is named by: {says}"
+        );
+        assert_eq!(
+            says["since"].as_u64(),
+            Some(pointed(&link)),
+            "since the link's own time: {says}"
+        );
+        let taken = format!("kestrel's node is told {link} {LINK_TAKEN}");
+        assert_eq!(said(home, &taken), 1, "the link its unit said, once");
+        assert_eq!(
+            ended(home, &taken),
+            1,
+            "and no more after it: a link stands there"
+        );
+        drop(node);
+        Some(())
+    });
 }
 
 // A link said with a slash after it names the link still, never the
@@ -253,29 +322,32 @@ fn a_unit_says_the_link_its_sessions_harness_stands_at_and_the_machine_says_its_
 // own time.
 #[test]
 fn a_link_said_with_a_slash_after_it_is_read_as_the_link_it_names() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let link = link_to(home, "current", COMMIT);
-    let slashed = format!("{link}/./");
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &slashed)));
-    let taken = format!("kestrel's node is told {link} {LINK_TAKEN}");
-    assert_eq!(said(home, &taken), 1, "the link named with no slash, once");
-    assert_eq!(
-        said(home, &format!("{link}/")),
-        0,
-        "and with a slash or a dot after it nowhere"
-    );
-    let says = starts_under(home);
-    assert_eq!(
-        says["commit"], COMMIT,
-        "the commit the link's own target is named by: {says}"
-    );
-    assert_eq!(
-        says["since"].as_u64(),
-        Some(pointed(&link)),
-        "since the link's own time: {says}"
-    );
-    drop(node);
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let link = link_to(home, "current", COMMIT);
+        let slashed = format!("{link}/./");
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &slashed)));
+        let taken = format!("kestrel's node is told {link} {LINK_TAKEN}");
+        assert_eq!(said(home, &taken), 1, "the link named with no slash, once");
+        assert_eq!(
+            said(home, &format!("{link}/")),
+            0,
+            "and with a slash or a dot after it nowhere"
+        );
+        let says = ask(home)?;
+        assert_eq!(
+            says["commit"], COMMIT,
+            "the commit the link's own target is named by: {says}"
+        );
+        assert_eq!(
+            says["since"].as_u64(),
+            Some(pointed(&link)),
+            "since the link's own time: {says}"
+        );
+        drop(node);
+        Some(())
+    });
 }
 
 // A node told a link where none stands as it starts says so once,
@@ -292,81 +364,91 @@ fn a_link_said_with_a_slash_after_it_is_read_as_the_link_it_names() {
 // to say.
 #[test]
 fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let link = home.join("current");
-    let link = link.to_str().expect("a path of plain words");
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
-    let absent = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {NO_LINK}");
-    assert_eq!(ended(home, &absent), 1, "said once, whole");
-    let says = starts_under(home);
-    assert_eq!(says, Value::Null, "no link there, so nothing is said");
-    assert_eq!(
-        link_to(home, "current", COMMIT),
-        link,
-        "the link laid there"
-    );
-    let says = starts_under(home);
-    assert_eq!(says["commit"], COMMIT, "the link laid is read: {says}");
-    assert_eq!(said(home, link), 1, "and nothing more is said of it");
-    drop(node);
-
-    let other = tempfile::tempdir().expect("a home");
-    let other = other.path();
-    let folder = other.join(COMMIT);
-    fs::create_dir_all(folder.join("share/agentic-harness")).expect("a folder laid");
-    fs::write(folder.join("share/agentic-harness/commit"), COMMIT).expect("its file");
-    let folder = folder.to_str().expect("a path of plain words");
-    let node = started_with(other, &[], Some(("MYCELIUM_HARNESS_LINK", folder)));
-    let no_link = format!("mycelium: kestrel's node is told {folder} {LINK_TAKEN}, {NOT_A_LINK}");
-    assert_eq!(ended(other, &no_link), 1, "a folder is no link, said once");
-    let says = starts_under(other);
-    assert_eq!(says, Value::Null, "a folder says nothing");
-    assert_eq!(said(other, folder), 1, "and no measure says more of it");
-    drop(node);
-
-    let third = tempfile::tempdir().expect("a home");
-    let third = third.path();
-    fs::write(third.join("plain"), COMMIT).expect("a plain file");
-    let under = third.join("plain/current");
-    let under = under.to_str().expect("a path of plain words");
-    let node = started_with(third, &[], Some(("MYCELIUM_HARNESS_LINK", under)));
-    let unseen = format!(
-        "mycelium: kestrel's node is told {under} {LINK_TAKEN}, which it can't look at: Not a \
-         directory (os error 20), {UNSEEN}"
-    );
-    assert_eq!(
-        ended(third, &unseen),
-        1,
-        "a link named under a file, said once"
-    );
-    let says = starts_under(third);
-    assert_eq!(
-        says,
-        Value::Null,
-        "a place that can't be looked at says nothing"
-    );
-    assert_eq!(said(third, under), 1, "and no measure says more of it");
-    drop(node);
-
-    let fourth = tempfile::tempdir().expect("a home");
-    let fourth = fourth.path();
-    fs::write(fourth.join("plain"), OTHER).expect("a file that is no folder");
-    let aimed = fourth.join("current");
-    std::os::unix::fs::symlink(fourth.join("plain/build"), &aimed).expect("a link laid");
-    let aimed = aimed.to_str().expect("a path of plain words");
-    let node = started_with(fourth, &[], Some(("MYCELIUM_HARNESS_LINK", aimed)));
-    let says = starts_under(fourth);
-    drop(node);
-    let stands = format!("mycelium: kestrel's node is told {aimed} {LINK_TAKEN}");
-    assert_eq!(
-        ended(fourth, &stands),
-        1,
-        "a link whose target can't be reached stands, and is said as taken"
-    );
-    assert_eq!(says, Value::Null, "a build not reached says nothing");
-    let why = "can't be read: Not a directory (os error 20)";
-    assert_eq!(said(fourth, why), 1, "and a measure says why, once");
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let link = home.join("current");
+        let link = link.to_str().expect("a path of plain words");
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+        let absent = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {NO_LINK}");
+        assert_eq!(ended(home, &absent), 1, "said once, whole");
+        let says = ask(home)?;
+        assert_eq!(says, Value::Null, "no link there, so nothing is said");
+        assert_eq!(
+            link_to(home, "current", COMMIT),
+            link,
+            "the link laid there"
+        );
+        let says = ask(home)?;
+        assert_eq!(says["commit"], COMMIT, "the link laid is read: {says}");
+        assert_eq!(said(home, link), 1, "and nothing more is said of it");
+        drop(node);
+        Some(())
+    });
+    judged(|| {
+        let other = tempfile::tempdir().expect("a home");
+        let other = other.path();
+        let folder = other.join(COMMIT);
+        fs::create_dir_all(folder.join("share/agentic-harness")).expect("a folder laid");
+        fs::write(folder.join("share/agentic-harness/commit"), COMMIT).expect("its file");
+        let folder = folder.to_str().expect("a path of plain words");
+        let node = started_with(other, &[], Some(("MYCELIUM_HARNESS_LINK", folder)));
+        let no_link =
+            format!("mycelium: kestrel's node is told {folder} {LINK_TAKEN}, {NOT_A_LINK}");
+        assert_eq!(ended(other, &no_link), 1, "a folder is no link, said once");
+        let says = ask(other)?;
+        assert_eq!(says, Value::Null, "a folder says nothing");
+        assert_eq!(said(other, folder), 1, "and no measure says more of it");
+        drop(node);
+        Some(())
+    });
+    judged(|| {
+        let third = tempfile::tempdir().expect("a home");
+        let third = third.path();
+        fs::write(third.join("plain"), COMMIT).expect("a plain file");
+        let under = third.join("plain/current");
+        let under = under.to_str().expect("a path of plain words");
+        let node = started_with(third, &[], Some(("MYCELIUM_HARNESS_LINK", under)));
+        let unseen = format!(
+            "mycelium: kestrel's node is told {under} {LINK_TAKEN}, which it can't look at: Not a \
+             directory (os error 20), {UNSEEN}"
+        );
+        assert_eq!(
+            ended(third, &unseen),
+            1,
+            "a link named under a file, said once"
+        );
+        let says = ask(third)?;
+        assert_eq!(
+            says,
+            Value::Null,
+            "a place that can't be looked at says nothing"
+        );
+        assert_eq!(said(third, under), 1, "and no measure says more of it");
+        drop(node);
+        Some(())
+    });
+    judged(|| {
+        let fourth = tempfile::tempdir().expect("a home");
+        let fourth = fourth.path();
+        fs::write(fourth.join("plain"), OTHER).expect("a file that is no folder");
+        let aimed = fourth.join("current");
+        std::os::unix::fs::symlink(fourth.join("plain/build"), &aimed).expect("a link laid");
+        let aimed = aimed.to_str().expect("a path of plain words");
+        let node = started_with(fourth, &[], Some(("MYCELIUM_HARNESS_LINK", aimed)));
+        let says = ask(fourth)?;
+        drop(node);
+        let stands = format!("mycelium: kestrel's node is told {aimed} {LINK_TAKEN}");
+        assert_eq!(
+            ended(fourth, &stands),
+            1,
+            "a link whose target can't be reached stands, and is said as taken"
+        );
+        assert_eq!(says, Value::Null, "a build not reached says nothing");
+        let why = "can't be read: Not a directory (os error 20)";
+        assert_eq!(said(fourth, why), 1, "and a measure says why, once");
+        Some(())
+    });
 }
 
 // A node told a link that stands and leads to nothing that stands
@@ -378,30 +460,33 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
 // sees what to lay there or what was mistyped.
 #[test]
 fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_once_laid() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let (link, build) = (home.join("current"), home.join(COMMIT));
-    std::os::unix::fs::symlink(&build, &link).expect("a link to nothing laid");
-    let link = link.to_str().expect("a path of plain words");
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
-    let nowhere = leads_nowhere(build.to_str().expect("a path of plain words"));
-    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
-    assert_eq!(ended(home, &nowhere), 1, "said once, whole");
-    let says = starts_under(home);
-    assert_eq!(
-        says,
-        Value::Null,
-        "a link that leads to nothing says nothing"
-    );
-    assert_eq!(said(home, link), 1, "and no measure says more of it");
-    fs::create_dir(&build).expect("the build laid where the link leads");
-    let says = starts_under(home);
-    assert_eq!(
-        says["commit"], COMMIT,
-        "the build laid there is read: {says}"
-    );
-    assert_eq!(said(home, link), 1, "and nothing more is said of the link");
-    drop(node);
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let (link, build) = (home.join("current"), home.join(COMMIT));
+        std::os::unix::fs::symlink(&build, &link).expect("a link to nothing laid");
+        let link = link.to_str().expect("a path of plain words");
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+        let nowhere = leads_nowhere(build.to_str().expect("a path of plain words"));
+        let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
+        assert_eq!(ended(home, &nowhere), 1, "said once, whole");
+        let says = ask(home)?;
+        assert_eq!(
+            says,
+            Value::Null,
+            "a link that leads to nothing says nothing"
+        );
+        assert_eq!(said(home, link), 1, "and no measure says more of it");
+        fs::create_dir(&build).expect("the build laid where the link leads");
+        let says = ask(home)?;
+        assert_eq!(
+            says["commit"], COMMIT,
+            "the build laid there is read: {says}"
+        );
+        assert_eq!(said(home, link), 1, "and nothing more is said of the link");
+        drop(node);
+        Some(())
+    });
 }
 
 // Where a link leads is said in the link's own words, by its first
@@ -411,44 +496,47 @@ fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_onc
 // as a place where nothing stands.
 #[test]
 fn a_link_that_leads_to_nothing_is_said_with_where_it_leads_as_the_link_says_it() {
-    let home = tempfile::tempdir().expect("a home");
-    let link = home.path().join("current");
-    let beside = format!("versions/{OTHER}");
-    std::os::unix::fs::symlink(&beside, &link).expect("a link to a name beside it");
-    let link = link.to_str().expect("a path of plain words");
-    let node = started_with(home.path(), &[], Some(("MYCELIUM_HARNESS_LINK", link)));
-    let says = starts_under(home.path());
-    drop(node);
-    assert_eq!(says, Value::Null, "a link to nothing says nothing");
-    let nowhere = leads_nowhere(&beside);
-    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
-    assert_eq!(
-        ended(home.path(), &nowhere),
-        1,
-        "said once, whole, in the link's own words"
-    );
-    let made = home.path().join(&beside);
-    let made = made.to_str().expect("a path of plain words");
-    assert_eq!(
-        said(home.path(), made),
-        0,
-        "and by no path made of them, at the start or at a measure"
-    );
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let link = home.path().join("current");
+        let beside = format!("versions/{OTHER}");
+        std::os::unix::fs::symlink(&beside, &link).expect("a link to a name beside it");
+        let link = link.to_str().expect("a path of plain words");
+        let node = started_with(home.path(), &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+        let says = ask(home.path())?;
+        drop(node);
+        assert_eq!(says, Value::Null, "a link to nothing says nothing");
+        let nowhere = leads_nowhere(&beside);
+        let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
+        assert_eq!(
+            ended(home.path(), &nowhere),
+            1,
+            "said once, whole, in the link's own words"
+        );
+        let made = home.path().join(&beside);
+        let made = made.to_str().expect("a path of plain words");
+        assert_eq!(
+            said(home.path(), made),
+            0,
+            "and by no path made of them, at the start or at a measure"
+        );
 
-    let other = tempfile::tempdir().expect("a home");
-    let chained = other.path().join("current");
-    std::os::unix::fs::symlink("second", &chained).expect("a link to a second link");
-    std::os::unix::fs::symlink(&beside, other.path().join("second")).expect("the second link");
-    let chained = chained.to_str().expect("a path of plain words");
-    let node = started_with(other.path(), &[], Some(("MYCELIUM_HARNESS_LINK", chained)));
-    drop(node);
-    let through = leads_nowhere("second");
-    let through = format!("mycelium: kestrel's node is told {chained} {LINK_TAKEN}, {through}");
-    assert_eq!(
-        ended(other.path(), &through),
-        1,
-        "a way that ends at nothing past a second link is said by its first hop"
-    );
+        let other = tempfile::tempdir().expect("a home");
+        let chained = other.path().join("current");
+        std::os::unix::fs::symlink("second", &chained).expect("a link to a second link");
+        std::os::unix::fs::symlink(&beside, other.path().join("second")).expect("the second link");
+        let chained = chained.to_str().expect("a path of plain words");
+        let node = started_with(other.path(), &[], Some(("MYCELIUM_HARNESS_LINK", chained)));
+        drop(node);
+        let through = leads_nowhere("second");
+        let through = format!("mycelium: kestrel's node is told {chained} {LINK_TAKEN}, {through}");
+        assert_eq!(
+            ended(other.path(), &through),
+            1,
+            "a way that ends at nothing past a second link is said by its first hop"
+        );
+        Some(())
+    });
 }
 
 /// A folder shut to every account, opened to its own again once its
@@ -482,51 +570,56 @@ impl Drop for Shut {
 // and says so aloud.
 #[test]
 fn a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words() {
-    use std::io::Write;
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let shut = home.join("shut");
-    fs::create_dir(&shut).expect("a folder laid");
-    let link = link_to(&shut, "current", COMMIT);
-    let shut = Shut::at(&shut);
-    if fs::symlink_metadata(&link).is_ok() {
-        let aloud = "a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words \
-                     judged nothing: this account looks past a folder shut to it\n";
-        let said = std::io::stderr().write_all(aloud.as_bytes());
-        said.expect("said aloud");
-        return;
-    }
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &link)));
-    let says = starts_under(home);
-    drop(node);
-    drop(shut);
-    let unseen = format!(
-        "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which it can't look at: \
-         Permission denied (os error 13), {SHUT_OUT}"
-    );
-    assert_eq!(ended(home, &unseen), 1, "said once, whole");
-    assert_eq!(said(home, &link), 1, "and no measure says more of it");
-    assert_eq!(says, Value::Null, "a place not looked at says nothing");
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let shut = home.join("shut");
+        fs::create_dir(&shut).expect("a folder laid");
+        let link = link_to(&shut, "current", COMMIT);
+        let shut = Shut::at(&shut);
+        if fs::symlink_metadata(&link).is_ok() {
+            aloud(
+                "a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words judged \
+                 nothing: this account looks past a folder shut to it",
+            );
+            return Some(());
+        }
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &link)));
+        let says = ask(home)?;
+        drop(node);
+        drop(shut);
+        let unseen = format!(
+            "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which it can't look at: \
+             Permission denied (os error 13), {SHUT_OUT}"
+        );
+        assert_eq!(ended(home, &unseen), 1, "said once, whole");
+        assert_eq!(said(home, &link), 1, "and no measure says more of it");
+        assert_eq!(says, Value::Null, "a place not looked at says nothing");
+        Some(())
+    });
 }
 
 // A node given the flag, whose unit says the variable too, reads the
 // link its flag names and the other nowhere.
 #[test]
 fn a_flag_names_the_harnesss_link_over_what_the_unit_says() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let (flagged, unit) = (
-        link_to(home, "flagged", COMMIT),
-        link_to(home, "said", OTHER),
-    );
-    let flag = format!("--harness-link={flagged}");
-    let node = started_with(home, &[&flag], Some(("MYCELIUM_HARNESS_LINK", &unit)));
-    let says = starts_under(home);
-    assert_eq!(
-        says["commit"], COMMIT,
-        "the commit of the harness its flag's link leads to: {says}"
-    );
-    drop(node);
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let (flagged, unit) = (
+            link_to(home, "flagged", COMMIT),
+            link_to(home, "said", OTHER),
+        );
+        let flag = format!("--harness-link={flagged}");
+        let node = started_with(home, &[&flag], Some(("MYCELIUM_HARNESS_LINK", &unit)));
+        let says = ask(home)?;
+        assert_eq!(
+            says["commit"], COMMIT,
+            "the commit of the harness its flag's link leads to: {says}"
+        );
+        drop(node);
+        Some(())
+    });
 }
 
 // A link not named whole from the root is passed on as it is said:
@@ -535,26 +628,29 @@ fn a_flag_names_the_harnesss_link_over_what_the_unit_says() {
 // node runs.
 #[test]
 fn a_unit_that_names_a_link_not_whole_from_the_root_is_said_once_and_no_link_is_read_by_it() {
-    let home = tempfile::tempdir().expect("a home");
-    let home = home.path();
-    let link = link_to(home, "current", COMMIT);
-    let here = std::env::current_dir().expect("where the tests run");
-    let up = "../".repeat(here.components().count() - 1);
-    let unwhole = format!("{up}{}", link.trim_start_matches('/'));
-    assert!(
-        fs::symlink_metadata(&unwhole).is_ok_and(|link| link.is_symlink()),
-        "{unwhole} leads to the link from where the node runs"
-    );
-    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &unwhole)));
-    let passed = format!(
-        "passes over the harness link it was told, {unwhole}: it isn't named whole from the \
-         root, as `--harness-link`"
-    );
-    assert_eq!(said(home, &passed), 1, "said once, with its name as given");
-    let says = starts_under(home);
-    assert_ne!(
-        says["commit"], COMMIT,
-        "a link not named whole from the root is read by nothing: {says}"
-    );
-    drop(node);
+    judged(|| {
+        let home = tempfile::tempdir().expect("a home");
+        let home = home.path();
+        let link = link_to(home, "current", COMMIT);
+        let here = std::env::current_dir().expect("where the tests run");
+        let up = "../".repeat(here.components().count() - 1);
+        let unwhole = format!("{up}{}", link.trim_start_matches('/'));
+        assert!(
+            fs::symlink_metadata(&unwhole).is_ok_and(|link| link.is_symlink()),
+            "{unwhole} leads to the link from where the node runs"
+        );
+        let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &unwhole)));
+        let passed = format!(
+            "passes over the harness link it was told, {unwhole}: it isn't named whole from the \
+             root, as `--harness-link`"
+        );
+        assert_eq!(said(home, &passed), 1, "said once, with its name as given");
+        let says = ask(home)?;
+        assert_ne!(
+            says["commit"], COMMIT,
+            "a link not named whole from the root is read by nothing: {says}"
+        );
+        drop(node);
+        Some(())
+    });
 }

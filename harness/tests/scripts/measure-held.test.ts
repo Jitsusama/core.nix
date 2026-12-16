@@ -11,6 +11,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ import {
 import { openDb } from "../../lib/core/internal/sqlite/db.ts";
 import { openTurnStore } from "../../lib/core/observability/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
+import { keepOwnLine } from "../../lib/internal/session/own-lines.ts";
 import { measure, whileBusy } from "../../scripts/measure.ts";
 
 /** Five tries, each meeting a 5 s busy timeout, fit well inside this. */
@@ -103,15 +105,40 @@ describe("a measure beside a pass holding the ledger", () => {
 			const release = claimLease(dir);
 			expect(release, "the case's own pass took the lease").toBeDefined();
 			const freed = setTimeout(() => release?.(), 200);
+			// One live cell and one line typed to it, where the mesh and the
+			// record of his lines keep them, so the section on what cells
+			// are for is in the report and reads the folders they are in.
+			const session = "019a0000-0000-7000-8000-0000abcd1234";
+			const presences = join(stateDir("mesh-workflow"), "presence");
+			mkdirSync(presences, { recursive: true });
+			writeFileSync(
+				join(presences, `${session}.json`),
+				JSON.stringify({ session, addresses: ["CELL01"], groups: [] }),
+			);
+			const now = Date.now();
+			expect(
+				keepOwnLine(stateDir("own-lines"), {
+					at: now - 60_000,
+					session,
+					machine: "kestrel",
+					words: "what is your purpose?",
+					how: "typed",
+				}),
+				"the line was kept",
+			).toBeUndefined();
 			try {
 				const out = await measure({
-					now: Date.now(),
+					now,
 					span: "day",
 					out: join(home, "measure.md"),
 					leaseWaitMs: 60_000,
 					leaseLookMs: 50,
 				});
 
+				const report = readFileSync(out, "utf8");
+				expect(report).toContain("## What Cells Are For");
+				expect(report).toContain("Of 1 live cell on 1 machine");
+				expect(report).toContain("Joel typed 1 line, to 1 cell");
 				expect(readFileSync(out, "utf8")).not.toContain("didn't index");
 				expect(readStamp(dir)).toMatchObject({ ok: true, by: "measure" });
 			} finally {
@@ -136,6 +163,37 @@ describe("a measure beside a pass holding the ledger", () => {
 				ok: true,
 				by: "measure",
 			});
+		},
+		PAST_EVERY_RETRY_MS,
+	);
+
+	it(
+		"holds the nodes behind where it is given what asks the node, and not otherwise",
+		async () => {
+			const machines = JSON.stringify({
+				Ok: {
+					Machines: [{ name: "kestrel", state: "ready", revision: 1797400000 }],
+				},
+			});
+			const without = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "without.md"),
+			});
+			const out = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "measure.md"),
+				nodes: async (program, args) =>
+					program === "mycelium" && args[0] === "machines"
+						? machines
+						: undefined,
+			});
+
+			expect(readFileSync(without, "utf8")).not.toContain("Nodes Behind");
+			expect(readFileSync(out, "utf8")).toMatch(
+				/\n## Nodes Behind Green\n\n.*behind: \*\*none\*\* of 1 that said/,
+			);
 		},
 		PAST_EVERY_RETRY_MS,
 	);

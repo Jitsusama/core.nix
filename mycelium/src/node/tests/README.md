@@ -30,7 +30,9 @@ areas sharing one would hide one from a reader:
   handed on until it ends, and an older node's refusal is heard as
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
-  `acted/refused.rs` holds the older node's refusal and the line
+  `acted/dialled.rs` holds an act a worker this machine dialled
+  asks, handed on to the machine it names and counted,
+  `acted/refused.rs` the older node's refusal and the line
   each refusal leaves, and `acted/held_apart.rs` an act whose
   machine declares how far apart its runs are held, refused when
   asked sooner.
@@ -241,6 +243,8 @@ areas sharing one would hide one from a reader:
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
   lane elsewhere held as an id a hold here bears is told by no id.
+  `told_idle/minute.rs` holds the minute's work to ask for the
+  telling and a running node's loop to run it at its next minute.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
@@ -573,7 +577,7 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one session of a quest at a time and
+  agents; a reason that holds; a quest's sessions in one turn and
   four quests' between a pair of machines, a fifth refused by the
   oldest turn's quest and asked once one goes, a refusal letting the
   turn go; a machine not given the quest to write, refused with whose
@@ -657,6 +661,17 @@ areas sharing one would hide one from a reader:
   the node reads its own maker for itself, never marked as given too,
   begun in a scratch kept for the asking room alone and nowhere else,
   for no quest, and counted with those let as given, in the same eight.
+- `runs_dialled.rs`: a run a worker asks of the machine that dialled
+  it. It is strictly fenced whatever it says of who asks, asked by no
+  person, begun in the scratch of its quest where that quest counts
+  here and else in a scratch kept for the worker alone, and counted
+  four at once for one worker and eight for all, the refusal saying
+  the count. An agent's run from any other machine that names no
+  folder and no quest that counts here begins in a scratch kept for
+  the machine that asked, and one naming a folder begins in it.
+- `runs_dialled/`: what else a worker asks of the machine that
+  dialled it, each a module of that file: the lanes it sprouts
+  there, held to four at once for each worker.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -1131,7 +1146,11 @@ areas sharing one would hide one from a reader:
   plain word, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
-  same.
+  same. One that says the person typed its words bears that word as
+  the node lays it, where the node saw the person's own login ask;
+  said by an asker it didn't see so, of a steer that does an act or
+  names another writer, or as anything but `true`, it is refused
+  whole, in words that end on the way round, and nothing written.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and
@@ -1389,7 +1408,9 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, and the `start` kind of the daemon interface.
+  began ended, the first session that names a hold and the cell
+  told of it, the `start` kind of the daemon interface, and how the
+  holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1923,4 +1944,18 @@ areas sharing one would hide one from a reader:
   another machine too, the hold found of it kept. Any other word
   moved, and a session come or ended, judges whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once.
+  A judgement lists what is held once. A word only a session's own
+  cell reads (its step, its footer, what it has used), said or taken
+  back, makes no model again: that cell alone says it, heard when
+  its session said it, and every other record is the one it was. A
+  word the networks read beside it, and a word of a session that
+  shares its address, make the model as they always did.
+- `no_further.rs`: a line a client says that would go no further
+  than the machine it is said on. On a worker, one said under a name
+  only another machine's session holds, or under a name no session
+  holds by an asker in no hold, is refused whole where no session
+  standing here hears it, and kept saying why where one does, when
+  it stays on its machine; a session's own line, one said on a
+  machine that declares no worker or that made one still standing,
+  one to the whole machine and one said while the presences read
+  short each go as any line does.

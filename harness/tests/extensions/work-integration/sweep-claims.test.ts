@@ -27,8 +27,8 @@ import {
 	judgedProviders,
 	registerTreeSweeps,
 	sweepAndLog,
-	useSigns,
 } from "../../../extensions/work-integration/sweep.ts";
+import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import type { Exec } from "../../../lib/core/exec/index.ts";
 import {
 	lockBusyMessage,
@@ -406,9 +406,9 @@ it("asks every sweep to rest 90 minutes after any sweep ends", async () => {
 	expect(rests, "the rest each sweep was asked for").toEqual([90 * 60 * 1000]);
 	expect(
 		idleAsks,
-		"a host's sweep, on its thread, keeps the library's few idle takes and finishes no stopped removals",
+		"a host's sweep keeps the library's few idle takes, and paces where no sweeper outside starts (sweep-host-paced.test.ts)",
 	).toEqual([
-		{ takes: undefined, within: undefined, paused: false, finishes: false },
+		{ takes: undefined, within: undefined, paused: true, finishes: true },
 	]);
 });
 

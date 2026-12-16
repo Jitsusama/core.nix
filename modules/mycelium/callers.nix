@@ -1,6 +1,6 @@
 # Calls to mycelium in core's tree that no other check asks of the locked
 # program, for checks.nix's mycelium-takes-its-callers-words. Not yet every
-# one: elsewhere's and nix-offload's share, nix-offload's start,
+# one: nix-offload's share and its start,
 # pain-points' sessions and send, and system's machines and health have no
 # row, so a lock that refuses their words passes. Each row gives the
 # file it's in, its marks (its text, each as that file writes it, so a call
@@ -90,6 +90,14 @@ in
     realm
     ++ [
       "balance"
+      "--follow"
+    ]
+  ))
+  # The vita unit, which counts the realm's health each minute.
+  (holds ./home.nix [ "\"vita\"\n    \"--follow\"" ] "vita" (
+    realm
+    ++ [
+      "vita"
       "--follow"
     ]
   ))
@@ -334,40 +342,6 @@ in
     "starts"
     "resume"
   ])
-  # elsewhere's run of a job, and its placing of one.
-  (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
-    [
-      "run"
-      "--need"
-      "machine=somewhere"
-    ]
-    ++ realm
-    ++ [
-      "--folder"
-      "/home/someone/scratch"
-    ]
-  ))
-  (holds ../elsewhere/src/room.rs
-    [
-      "vec![\"place\".to_owned()]"
-      "\"--need\".to_owned()"
-      "\"--prefer\".to_owned()"
-      "\"--lasts\".to_owned()"
-    ]
-    "place"
-    (
-      [
-        "place"
-        "--need"
-        "machine=somewhere"
-        "--prefer"
-        "machine=elsewhere"
-        "--lasts"
-        "1h"
-      ]
-      ++ realm
-    )
-  )
   # The portal's joining of a session.
   (holds ../portal/src/cells.rs [ "&[\"attach\", held]" ] "attach" (
     realm
@@ -450,6 +424,40 @@ in
         "machine=somewhere"
         "--folder"
         "/tmp"
+      ]
+    )
+  )
+  # The record of open work, asking each realm's node which cells are
+  # there. The fields it reads of each line are held by no check: where
+  # the nodes list sessions and name no quest on any, it writes nothing.
+  (holds ../open-quests/record_list.py
+    [ "[node, \"--realm\", realm, \"cells\", \"--all\", \"--output\", \"json\"]" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--all"
+        "--output"
+        "json"
+      ]
+    )
+  )
+  # How it takes a cell to stand that holds its quest: the five words it
+  # reads as up to take a turn, which the node takes as standings to
+  # list by, so one the node respells fails here before every cell that
+  # stands so reads as holding nothing.
+  (holds ../open-quests/record_list.py
+    [ "UP = {\"moving\", \"quiet\", \"needs-you\", \"stuck\", \"paused\"}" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--standing"
+        "moving,quiet,needs-you,stuck,paused"
+        "--output"
+        "json"
       ]
     )
   )
