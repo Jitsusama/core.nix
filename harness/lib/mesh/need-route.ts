@@ -273,6 +273,13 @@ export function needId(asker: string, at: number): string {
 /** How long the node has to list a kind: a realm's every cell or tie. */
 const LIST_PATIENCE_MS = 2000;
 
+/**
+ * How long it has when asked once more: twice as long, since it is
+ * asked again only where it answered one list and not another, which
+ * is a node alive and busy.
+ */
+const LIST_PATIENCE_AGAIN_MS = 2 * LIST_PATIENCE_MS;
+
 /** Words too short to tell one cell's work from another's. */
 const SHORTEST_WORD = 3;
 
@@ -1436,7 +1443,9 @@ export const NEED_AGAIN_MS = 10 * 60 * 1000;
  * the asker is always said here, since it alone keeps such a cell from
  * being taken: `live` names it too, as one a need may be found through.
  * A record the folder won't take is left unkept rather than refusing the send: the
- * measure misses one line, and the asker still reaches its cell.
+ * measure misses one line, and the asker still reaches its cell. A
+ * door that lists one kind and leaves its cells or ties unanswered is
+ * asked once more before the need is given up there.
  */
 export async function needAt(
 	socket: string | undefined,
@@ -1459,11 +1468,21 @@ export async function needAt(
 	let refused = false;
 	for (const [door, workers] of doors) {
 		if (door === undefined) continue;
-		const [cells, ties, hubs] = await Promise.all([
-			listAt(door, "cell", CELL_FIELDS, LIST_PATIENCE_MS),
-			listAt(door, "tie", ["strength", "heard", "today"], LIST_PATIENCE_MS),
-			listAt(door, "hub", HUB_FIELDS, LIST_PATIENCE_MS),
-		]);
+		const listed = (patience: number) =>
+			Promise.all([
+				listAt(door, "cell", CELL_FIELDS, patience),
+				listAt(door, "tie", ["strength", "heard", "today"], patience),
+				listAt(door, "hub", HUB_FIELDS, patience),
+			]);
+		let [cells, ties, hubs] = await listed(LIST_PATIENCE_MS);
+		// A door that answered one list and left its cells or ties
+		// unanswered is alive and late, as a busy machine's is, so it is
+		// asked once more: a need was lost so with nothing wrong. One
+		// that answered nothing is down, and is waited on no longer.
+		const late = cells === undefined || ties === undefined;
+		if (late && [cells, ties, hubs].some((list) => list !== undefined)) {
+			[cells, ties, hubs] = await listed(LIST_PATIENCE_AGAIN_MS);
+		}
 		if (!lists(cells) || !lists(ties)) {
 			if (workers) refused = cells !== undefined || ties !== undefined;
 			continue;

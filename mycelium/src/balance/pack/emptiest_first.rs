@@ -48,13 +48,14 @@ pub(super) fn fills(cores: impl Iterator<Item = u32>, silent: u32) -> f64 {
 
 /// Whether the rest of `weighed` would carry the work of them all
 /// with each of `gone` gone: two or more are left, the cores taken
-/// fit in what the rest may fill ([`fills`]), the memory in use
+/// and the `held`, those of runs machines hold unplaced, fit in
+/// what the rest may fill ([`fills`]), the memory in use
 /// fits in the share of the rest's that a machine may use, and one
 /// of the rest has space by the reading's own lines. Where one of
 /// `gone` takes sessions, that one with space takes them too, and
 /// the memory in use on those that take sessions fits in that
 /// share of the ones left: a session lands only where one may.
-pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32) -> bool {
+pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32, held: f64) -> bool {
     let stays = |one: &&Weighed| !gone.iter().any(|gone| std::ptr::eq(*gone, *one));
     let rest = || weighed.iter().filter(stays);
     let sessions_go = gone.iter().any(|gone| gone.takes_sessions);
@@ -62,7 +63,7 @@ pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32) -> bo
     let sum = |those: &mut dyn Iterator<Item = &Weighed>, of: fn(&Weighed) -> u64| {
         those.fold(0_u64, |sum, one| sum.saturating_add(of(one)))
     };
-    let taken: f64 = weighed.iter().map(|one| one.taken).sum();
+    let taken = weighed.iter().map(|one| one.taken).sum::<f64>() + held;
     let used = |one: &Weighed| one.used;
     let memory = |one: &Weighed| one.memory;
     rest().count() >= 2
@@ -78,7 +79,8 @@ pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32) -> bo
 /// What a reading whose verdict is one fewer says beside it: the
 /// names of those of `ranked` whose going alone the rest of
 /// `weighed` would carry, in their order, and how many from the
-/// front of those could go together. Each count is weighed with all
+/// front of those could go together, with the `held` cores of runs
+/// unplaced to carry too. Each count is weighed with all
 /// before it gone and ends at the first the rest wouldn't carry, so
 /// the number is of the front of the list and of no other pick from
 /// it.
@@ -86,10 +88,11 @@ pub(super) fn said(
     weighed: &[Weighed],
     ranked: &[&Weighed],
     silent: u32,
+    held: f64,
 ) -> (Vec<String>, Option<usize>) {
-    let alone = |one: &&Weighed| carried(weighed, &[*one], silent);
+    let alone = |one: &&Weighed| carried(weighed, &[*one], silent, held);
     let alone: Vec<&Weighed> = ranked.iter().copied().filter(alone).collect();
-    let together = |many: &usize| carried(weighed, &alone[..*many], silent);
+    let together = |many: &usize| carried(weighed, &alone[..*many], silent, held);
     let fewer = (1..=alone.len()).take_while(together).count();
     let names = alone.iter().map(|one| one.machine.name.clone());
     (names.collect(), (fewer > 0).then_some(fewer))

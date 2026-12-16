@@ -25,6 +25,12 @@
  * the place, so it still reads back after a host rebuilt the log with
  * new ids. An entry read names the entries either side of it, so the
  * model can step through what was said around it.
+ *
+ * A read of the history on disk is bounded too, in what it reads: one
+ * wide recall read every log a long session had rolled over from and
+ * left gigabytes of them in the machine's page cache. A read that
+ * stops at its bound says where, and an answer made from it says how
+ * to go on from there.
  */
 
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
@@ -44,6 +50,41 @@ export const PAGE_CHARS = 16_000;
 /** Characters of an entry a hit shows around its first match. */
 export const SNIPPET_CHARS = 900;
 
+/** Most entries one call scores from the logs on disk. */
+export const ENTRIES_MOST = 10_000;
+
+/** Most bytes of logs one call reads from disk: a gibibyte. */
+export const BYTES_MOST = 1024 * 1024 * 1024;
+
+/**
+ * How far back one call reads the logs on disk: it starts no older
+ * log once those it has read pass either figure, so a call costs at
+ * most `bytes` and the rest of the log that passed it.
+ */
+export interface Bounds {
+	readonly entries: number;
+	readonly bytes: number;
+}
+
+/** The bounds every call of the tool reads under. */
+export const BOUNDS: Bounds = { entries: ENTRIES_MOST, bytes: BYTES_MOST };
+
+/** Where a read of the logs on disk stopped at its bounds. */
+export interface Stopped {
+	/** The oldest entry it read, which a later call goes on from. */
+	readonly id: string;
+	/** When that entry was written, as its log says. */
+	readonly at?: string;
+	/** The size of the nearest log left unread, where it can be read. */
+	readonly unreadBytes?: number;
+	/** The bounds it read under. */
+	readonly bounds: Bounds;
+	/** How many entries it scored from disk. */
+	readonly scored: number;
+	/** How many bytes of logs it read. */
+	readonly bytes: number;
+}
+
 /** One entry of the log as text, under the id that reads it back. */
 export interface EntryText {
 	readonly id: string;
@@ -54,8 +95,11 @@ export interface EntryText {
 export interface Hit {
 	readonly id: string;
 	readonly score: number;
-	/** The window of the entry around its first match. */
-	readonly snippet: string;
+	/**
+	 * The window of the entry around its first match. An answer keeps it
+	 * for the hits its page shows, and the id and score of the rest.
+	 */
+	readonly snippet?: string;
 }
 
 /** What one recall produced: a page to show and everything behind it. */
@@ -68,6 +112,8 @@ export type Recalled =
 			readonly hits: readonly Hit[];
 			/** What follows the page, when hits are left over. */
 			readonly more?: string;
+			/** Where the read behind it stopped, and how to go on from there. */
+			readonly stopped?: string;
 	  }
 	| {
 			readonly kind: "entry";
@@ -84,6 +130,8 @@ export interface RecallRequest {
 	readonly entryId?: string;
 	/** 1-based page of hits. */
 	readonly page?: number;
+	/** The entry an earlier call stopped at, to go on from there. */
+	readonly olderThan?: string;
 }
 
 function textOfParts(content: unknown): string {
@@ -362,6 +410,36 @@ export function markOf(
 	};
 }
 
+/**
+ * What entries hold of the entry a request reads by id or reference:
+ * not it, it with nothing said before it, or it and what stands
+ * before it, which is all an answer shows.
+ */
+export type Held = "no" | "first" | "yes";
+
+/**
+ * What `marks` and the entries after them hold of the entry `asked`
+ * reads, given what those `after` them hold.
+ */
+export function heldWith(
+	after: Held,
+	marks: readonly Marked[],
+	asked: Asked,
+): Held {
+	if (after === "yes" || asked.entryId === undefined) return after;
+	const says = marks.findIndex((mark) => mark.said);
+	if (after === "first") return says === -1 ? "first" : "yes";
+	let at = -1;
+	marks.forEach((mark, index) => {
+		const wanted = asked.prefix
+			? mark.named
+			: mark.said && mark.id === asked.entryId && at === -1;
+		if (wanted) at = index;
+	});
+	if (at === -1) return "no";
+	return says < at ? "yes" : "first";
+}
+
 /** Mark every entry of `entries`, their calls read with their results. */
 export function markEntries(
 	entries: readonly SessionEntry[],
@@ -426,11 +504,51 @@ function snippetOf(
 	const end = Math.min(text.length, start + SNIPPET_CHARS);
 	const before = start > 0 ? "... " : "";
 	const after = end < text.length ? " ..." : "";
-	return `${before}${text.slice(start, end)}${after}`;
+	// A slice is a view of the text it was cut from, and keeps all of it
+	// alive while the window lives: a copy lets the entry go.
+	return Buffer.from(
+		`${before}${text.slice(start, end)}${after}`,
+		"utf16le",
+	).toString("utf16le");
 }
 
 function rendered(hit: Hit): string {
-	return `[${hit.id}] ${hit.snippet}`;
+	return `[${hit.id}] ${hit.snippet ?? ""}`;
+}
+
+/** A count of bytes in mebibytes, to one place. */
+function mebibytes(bytes: number): string {
+	return (bytes / (1024 * 1024)).toLocaleString("en", {
+		maximumFractionDigits: 1,
+	});
+}
+
+/** Where a read stopped, in words, and how a call goes on from there. */
+function stoppedNote(stopped: Stopped): string {
+	const { bounds, id } = stopped;
+	const when = stopped.at ? `, written ${stopped.at}` : "";
+	const nearest =
+		stopped.unreadBytes === undefined
+			? ""
+			: `, the nearest ${mebibytes(stopped.unreadBytes)} MiB`;
+	return (
+		`This call stopped at its bound of ${bounds.entries.toLocaleString("en")} entries ` +
+		`or ${mebibytes(bounds.bytes)} MiB of logs read from disk, whichever comes first: ` +
+		`it read ${stopped.scored.toLocaleString("en")} entries and ` +
+		`${mebibytes(stopped.bytes)} MiB, back to entry ${id}${when}. ` +
+		`At least one older log is unread${nearest}. ` +
+		`Ask again with olderThan set to ${id} to go on from there, under the same bound. ` +
+		"Rarer words leave fewer hits to page through, and an entry read by " +
+		"entryId is read back only to the log that holds it."
+	);
+}
+
+/** That nothing in the logs a stopped call read is `what`, and where it stopped. */
+function unfound(what: string, stopped: Stopped): Recalled {
+	return {
+		kind: "none",
+		view: `No entry in the logs this call read ${what}. ${stoppedNote(stopped)}`,
+	};
 }
 
 /** Split the hits into pages, each within the hit and character caps. */
@@ -470,15 +588,22 @@ export function recall(
 /**
  * Answer one recall from entries already marked against it, in log
  * order: what `recall` answers for the entries they were marked from.
+ * Where the read that marked them `stopped` at its bounds, an answer
+ * that didn't find the entry asked for, and every search, says so.
  */
 export function answer(
 	marked: readonly Marked[],
 	request: RecallRequest,
 	asked: Asked = askedBy(request),
+	stopped?: Stopped,
 ): Recalled {
 	if (asked.entryId) {
-		if (asked.prefix) return readByRef(marked, asked.entryId);
-		return readOne(marked, asked.entryId);
+		const read = asked.prefix
+			? readByRef(marked, asked.entryId)
+			: readOne(marked, asked.entryId);
+		if (read.kind !== "none" || !stopped) return read;
+		const what = asked.prefix ? "says the paragraph" : "has id";
+		return unfound(`${what} ${asked.entryId}`, stopped);
 	}
 
 	const query = request.query?.trim() ?? "";
@@ -492,6 +617,7 @@ export function answer(
 	}
 	const hits = hitsOf(marked, asked.words);
 	if (hits.length === 0) {
+		if (stopped) return unfound(`matches "${query}"`, stopped);
 		return {
 			kind: "none",
 			view: `No entry in this session's log matches "${query}".`,
@@ -516,10 +642,14 @@ export function answer(
 	// stored hits.
 	const named = after.slice(0, PAGE_HITS).map((h) => h.id);
 	const unnamed = after.length - named.length;
+	const shown = new Set(page);
 	return {
 		kind: "hits",
 		view: page.map(rendered).join("\n\n"),
-		hits,
+		hits: hits.map((hit) =>
+			shown.has(hit) ? hit : { id: hit.id, score: hit.score },
+		),
+		...(stopped ? { stopped: stoppedNote(stopped) } : {}),
 		...(after.length === 0
 			? {}
 			: {

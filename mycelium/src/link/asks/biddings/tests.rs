@@ -24,6 +24,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, 
 use tokio::io::{WriteHalf, split};
 use tokio::net::UnixListener;
 
+mod arranged;
 mod heard;
 mod told;
 
@@ -365,6 +366,12 @@ fn one_the_node_keeps_none_of_is_said_of_its_whys_first_tenth_and_ten_times_as_m
 /// what it asked. Any other ask, as a link's of what its machine is,
 /// is answered that this node answers none such.
 async fn bidden_next(listener: &UnixListener, answer: &Value) -> Value {
+    asked_next(listener, "Bidden", answer).await
+}
+
+/// As [`bidden_next`], of the ask named `ask`, which is `Bidden`
+/// there.
+async fn asked_next(listener: &UnixListener, ask: &str, answer: &Value) -> Value {
     loop {
         let (stream, _) = tokio::time::timeout(PATIENCE, listener.accept())
             .await
@@ -375,7 +382,7 @@ async fn bidden_next(listener: &UnixListener, answer: &Value) -> Value {
         let line = lines.next_line().await.expect("the ask is read");
         let asked: Value =
             serde_json::from_str(&line.expect("an ask is said")).expect("an ask is JSON");
-        let bidden = asked.get("Bidden").is_some();
+        let bidden = asked.get(ask).is_some();
         let other = json!({"Err": "a node of these cases answers a bidding alone"});
         let says = if bidden { answer } else { &other };
         let wrote = writing.write_all(format!("{says}\n").as_bytes()).await;

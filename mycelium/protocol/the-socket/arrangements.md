@@ -14,13 +14,13 @@ A surface of theirs asks the node to keep one with
 
 | Field | What it is |
 | --- | --- |
-| `host` | the host the author asks on, by its name, such as `harbour.example`: 1 to 100 letters, each an ASCII letter that shows, the last no dot |
+| `host` | the host the author asks on, by its name, such as `harbour.example`: 1 to 100 letters, each an ASCII letter that shows, the first no `-`, the last no dot |
 | `author` | the author's login there: 1 to 100 such letters |
 | `repository` | the one repository, as its host names it, such as `wren/oars`: 1 to 200 such letters |
 | `paths` | the paths it is narrowed to, a list of 32 at the most, empty for the whole repository |
 | `mode` | `post` or `show` |
 | `state` | `stands`, or `ended` to end the one kept |
-| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters that show, the first no `-`, with no blank at either end |
 | `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
 
 A path is said from its repository's top, as `charts/tide`: 1 to 300
@@ -43,7 +43,11 @@ repository where that one says it was made later. It answers
 The node keeps one arrangement of the person with an author for a
 repository of a host, and holds those three names blind to ASCII
 case: `Wren/Oars` and `wren/oars` are one, kept as the newest write
-said it. An arrangement is ended by an ask that says
+said it. It is held to those names and never to the account behind
+them: where a login is renamed the arrangement stays with the old
+name, and covers whoever takes that name next until the person ends
+it; and two logins a host tells apart by case alone are one here. An
+arrangement is ended by an ask that says
 `ended` of the same three; what else that ask says is kept with it
 and covers nothing.
 
@@ -66,6 +70,11 @@ kept` where the ask was read, and nothing is kept:
 - ``no arrangement is kept: `host` holds a letter no name on a host
   does; a name is ASCII letters that show``, and so for `author` and
   `repository`;
+- ``no arrangement is kept: `host` begins with `-`, which a tool
+  handed it reads as other than a name``, and so for `author`,
+  `repository` and `by`;
+- ``no arrangement is kept: `by` holds a letter that doesn't show``,
+  or ``… `by` begins or ends with a blank``;
 - ``no arrangement is kept: `host` ends with a dot``;
 - ``no arrangement is kept: `paths` are 32 at the most``;
 - ``no arrangement is kept: path 3 of `paths` is 1 to 300 letters``,
@@ -80,6 +89,10 @@ kept` where the ask was read, and nothing is kept:
 - `no arrangement is kept: this node's file of arrangements couldn't
   be written (WHY), so what it held stands; ask again once it can
   be`, WHY being the system's own word for what failed;
+- `no arrangement is kept: this node's file of arrangements couldn't
+  be copied aside first (WHY), so what it held stands; ask again once
+  it can be`, where the node's start left entries of the file out
+  and the copy kept of them before the first write can't be made;
 - `no arrangement is kept: this node couldn't read its file of
   arrangements when it started and has left it as it is; its log
   says why, and it keeps an arrangement once the file is put right
@@ -99,13 +112,23 @@ then bring back what stood there. An arrangement that stands never
 lapses: it stands until the person ends it. At most 1024 are kept,
 standing and ended together; a new one past that takes the place of
 the one ended longest ago, and where none is ended it is refused. A
+node whose file lists more as it starts keeps them and says so in
+its log, and each one made then lets ended ones go until 1024 are
+kept or none is ended. A
 file that doesn't parse is moved aside as the node starts, as
 `arrangements-<realm>.json.bad.<millis>`; one that can't be opened,
 or moved, is left as it is and never written, and every ask is
 refused until it is put right and the node starts again. An entry
 that reads as no arrangement is left out by itself, and the log says
-how many were: an arrangement that can't be read whole covers
-nothing.
+how many were and which, by their places in the list counted from 1:
+an arrangement that can't be read whole covers nothing. So is one
+that shares its three names with another the file lists that stands
+in its place. The first write after a start that left any out drops
+them, so the file as it stood is copied beside it first, as
+`arrangements-<realm>.json.left-out.<millis>`. As it starts the node
+also says in its log how many arrangements stand to post and for
+which authors, the first 16 named, so one laid in the file by no
+press shows there.
 
 Of two arrangements for one author and repository the later `at`
 stands. Of two made at the same instant the ended one stands, then
@@ -121,6 +144,11 @@ A reader lists or watches the kind `arrangement`
 ([The Daemon Interface](the-daemon-interface.md#the-daemon-interface)):
 one record for each arrangement kept, ended ones among them, the
 arrangement's ten fields beside the interface's own, heard at `at`.
+A record of one a link brought says `from` too, the machine that
+told it, as the file does below; one made at this node says none.
+`from` moves while a record stands, and `hello` names it so. A
+reader built before it that refuses a field it doesn't know reads
+such a record as no arrangement, the request held for the person.
 A reader finds an author's by the `host`, `author` and `person`
 fields, folding ASCII case, and parses no key; it posts under one
 only where `state` is `stands` and `mode` is `post`. No record for an
@@ -128,11 +156,64 @@ author's repository, one that is ended, and a node that knows no
 such kind, all read as no arrangement: the request is held for the
 person. A session that has the worker socket alone lists and watches
 the kind there, as here
-([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
-December 2026; a strict one reads none.
+([The Worker Socket](the-worker-socket.md#the-worker-socket)); a
+strict one reads none.
 
-An arrangement is written at a socket alone. No link carries one,
-and a worker machine's node keeps none of its own asking: nothing an
-agent runs is a surface the node proves. So a session on a worker
-machine that reads for an arrangement finds none today, and every
-request there is held for the person.
+A link's end hands its node an arrangement the machine at its other
+end told it with `{"Arranged": {"from", "arrangement"}}`: `from` is
+that machine, and `arrangement` the arrangement's ten fields as it
+told them. It is answered `{"Arrangement": {…}}`, the arrangement the
+node then holds for that author and repository: the one handed, with
+`from`, where it stands over the one held by the order above,
+written to the file first, and else the one held, which stays. The
+node keeps the person and the `at` it was told with, and the machine
+that told it, whatever `from` the arrangement told says itself: its
+file lays that one out with `from` beside the arrangement's ten
+fields, and one with no `from` was made at this node. A node built
+before `from` reads such an entry as no arrangement and leaves it
+out; it is told again as the link next opens.
+
+The node takes it from whom it takes a bidding a link heard
+([Biddings](biddings.md#biddings)): its own process, where it keeps
+its links, and the end of its link with the machine its record says
+made it. It refuses any other asker `no arrangement is kept: an
+arrangement a link heard is handed this node only by a link's end in
+its own process or the end of its link with the machine that made it,
+never by another client of its socket`, its log saying so once a run.
+It refuses, each opening `no arrangement is kept: `:
+
+- one handed in a name that is no machine's, before it asks who hands
+  it, the name never said back: `` `from` names no machine: a machine's
+  name is 1 to 255 letters, digits, `-`, `_` and `@` ``;
+- one that reads as no arrangement:
+  `what "<from>" told reads as no arrangement (<why>)`, `<why>` shown
+  by its first 140 letters, each that ends a line or draws nothing a
+  blank, so the refusal whole is under 240 letters where the
+  machine's name is 34 or fewer;
+- one of another person: `what "<from>" told is "<person>"'s, and this
+  node keeps its one person's alone`;
+- one that says it was made more than 300 seconds past the node's
+  clock, which kept would stand over every ending made after it where
+  the clock is right, since none lapses: `it says it was made more
+  than 300 seconds past this node's clock; set the clock of the
+  machine it was made at, or this one's, and it is kept when told
+  again`;
+- one past the most with none ended: `1024 are kept and none of them
+  is ended; end one this node keeps, and it is kept when told again`;
+- one the file can't take, as an ask at the socket is refused.
+
+A link's end asks it, of each arrangement the other end told that it
+takes: an end the node keeps, and an end the other machine dialled
+where that machine made this one. An end the node keeps tells the
+other end each arrangement made at the node, an ended one as any (A
+Link, frame 38): one a link brought is told to no machine, so an
+arrangement goes one link from the node it was made at and no
+further, and nothing a machine tells wakes a link. So what the person
+arranges at the machine their worker machines are made from reaches
+each one it dials and is kept there as that machine's, where each
+session but a strict one reads it, and an ending made there reaches
+them the same way. One made at a machine that dialled none of its
+links reaches no other: an end the other machine dialled tells none
+yet, and takes none from a machine beside its own. A worker machine's
+node keeps none of its own asking: nothing an agent runs is a surface
+the node proves.

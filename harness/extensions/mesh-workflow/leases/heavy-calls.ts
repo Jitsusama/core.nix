@@ -25,9 +25,13 @@ import {
 	KIND_SAID,
 	type Kind,
 	kindOf,
+	type Told,
 	whatOf,
 } from "../../../lib/internal/priority/queue.ts";
+import { isTimedWait } from "../../../lib/internal/priority/timed-wait.ts";
+import { waitProgramHere } from "../../../lib/internal/priority/wait-programs.ts";
 import { scrubSecrets } from "../../../lib/internal/secrets/secrets.ts";
+import type { Heavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	type LeaseEvent,
 	leaseSubject,
@@ -113,15 +117,11 @@ function isKind(subject: string): subject is Kind {
 export interface HeavyCalls {
 	/**
 	 * A bash call is starting: the heavy work it runs, if any.
-	 * `timedProjects` are the words this machine's config tells of the
-	 * projects whose runs are timed, by which a timed run is known;
+	 * `told` is what this machine's config tells the queue of its
+	 * place, by which a timed run and a place's own builder are known;
 	 * left out, none is one.
 	 */
-	called(
-		toolCallId: string,
-		command: unknown,
-		timedProjects?: readonly string[],
-	): string | undefined;
+	called(toolCallId: string, command: unknown, told?: Told): string | undefined;
 	/** A call answered, with these parts. */
 	answered(toolCallId: string, content: readonly unknown[]): void;
 	/** A job a call handed off has ended. */
@@ -162,13 +162,16 @@ export type WaitingCall = readonly [toolCallId: string, jobId: string];
  * Heavy calls whose work is running, from `carried` on: the calls a
  * reload handed over from the runtime before, whose work runs on. The
  * jobs that only wait are kept in `waiting`, which the caller owns, so
- * a carry can read them.
+ * a carry can read them. `heavyNow` says the machine's heavy builders
+ * and checkouts as its config last told them, for a command taken up
+ * with no time to ask.
  */
 export function createHeavyCalls(
 	heavy: (event: LeaseEvent) => void,
-	why: (command: string, timedProjects: readonly string[]) => string = whatOf,
+	why: (command: string, told: Told) => string = whatOf,
 	carried: readonly HeavyCall[] = [],
 	waiting: Map<string, string> = new Map(),
+	heavyNow: () => Heavy = () => ({}),
 ): HeavyCalls {
 	const calls = new Map<string, string>(carried);
 	// Each command running, until it answers or hands off.
@@ -192,15 +195,11 @@ export function createHeavyCalls(
 		});
 	};
 	// The heavy work a command runs by its kind, claimed, if it runs any.
-	const ofKind = (
-		toolCallId: string,
-		command: string,
-		timedProjects: readonly string[] = [],
-	) => {
-		const subject = kindOf(command, { home: homedir(), timedProjects });
+	const ofKind = (toolCallId: string, command: string, told: Told = {}) => {
+		const subject = kindOf(command, { ...told, home: homedir() });
 		if (subject === undefined) return undefined;
 		calls.set(toolCallId, subject);
-		heavy({ take: { subject, why: why(said(command), timedProjects) } });
+		heavy({ take: { subject, why: why(said(command), told) } });
 		return subject;
 	};
 	const ended = (toolCallId: string) => {
@@ -210,10 +209,10 @@ export function createHeavyCalls(
 		if (![...calls.values()].includes(subject)) heavy({ release: subject });
 	};
 	return {
-		called(toolCallId, command, timedProjects = []) {
+		called(toolCallId, command, told = {}) {
 			if (typeof command !== "string") return undefined;
 			commands.set(toolCallId, command);
-			return ofKind(toolCallId, command, timedProjects);
+			return ofKind(toolCallId, command, told);
 		},
 		answered(toolCallId, content) {
 			const command = commands.get(toolCallId);
@@ -221,7 +220,11 @@ export function createHeavyCalls(
 			const jobId = handedOffAs(content);
 			if (jobId === undefined) ended(toolCallId);
 			else if (!calls.has(toolCallId) && command !== undefined) {
-				if (onlyWaits(command)) waiting.set(toolCallId, bareJob(jobId));
+				// A sleep until a clock time works a sum on names, and a
+				// program the machine's setting names is a script: the wider
+				// reader refuses both, and each waits as surely as any other.
+				if (onlyWaits(command) || isTimedWait(command, waitProgramHere))
+					waiting.set(toolCallId, bareJob(jobId));
 				else background(toolCallId, jobId, command);
 			}
 		},
@@ -236,10 +239,11 @@ export function createHeavyCalls(
 			ended(toolCallId);
 		},
 		takenUp(toolCallId, jobId, label) {
-			// Read with no word of the timed projects, which nothing here
-			// was handed: a timed run taken up is leased as work in the
-			// background, not by its kind.
-			if (ofKind(toolCallId, label) !== undefined) return;
+			// Read by the heavy builders and checkouts last told, as the
+			// command was when it was called, and with no word of the timed
+			// projects, which nothing here was handed: a timed run taken up
+			// is leased as work in the background, not by its kind.
+			if (ofKind(toolCallId, label, heavyNow()) !== undefined) return;
 			if (wholeWait(label)) waiting.set(toolCallId, bareJob(jobId));
 			else if (!waiting.has(toolCallId)) background(toolCallId, jobId, label);
 		},

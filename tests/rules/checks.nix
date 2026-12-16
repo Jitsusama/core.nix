@@ -464,6 +464,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
+        mycelium-tells-unlisted =
+          script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
+            { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
             { };

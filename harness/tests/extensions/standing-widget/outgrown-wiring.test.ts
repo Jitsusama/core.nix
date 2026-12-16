@@ -20,7 +20,11 @@ import {
 	outgrownRecord,
 	tellOutgrown,
 } from "../../../extensions/standing-widget/outgrown.ts";
-import type { ReadingPlaces } from "../../../extensions/standing-widget/reading.ts";
+import type { LandingPlaces } from "../../../extensions/standing-widget/reading.ts";
+import {
+	type OutgrownTold,
+	onOutgrownTold,
+} from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnOnMeshAsk,
 	OWN_ON_MESH_ASK,
@@ -41,7 +45,7 @@ const HEADER =
 
 const questState = useQuestsRoot();
 let base: string;
-let places: ReadingPlaces;
+let places: LandingPlaces;
 /** What the mesh answers of the session, or nothing where no mesh is loaded. */
 let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
 beforeEach(() => {
@@ -51,10 +55,15 @@ beforeEach(() => {
 		readings: join(base, "readings"),
 		ownChanges: join(base, "own-changes"),
 		waiting: join(base, "waiting"),
+		trunkHeld: join(base, "trunk-held"),
+		// No node says a build here, so no host is asked of one.
+		built: async () => undefined,
+		gh: async () => undefined,
 		questOf: async () => QUEST,
 		questsOf: async () => questState().questsRoot,
 	};
 	seedQuest(questState(), "Calm Water", { id: QUEST });
+	listening.clear();
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(NOON);
 });
@@ -80,16 +89,26 @@ function recorded(): Record<string, unknown>[] {
 	);
 }
 
-/** A bus on which the mesh answers what it holds of the session. */
+/** Who hears each channel of the bus, let go before each test. */
+const listening = new Map<string, ((data: unknown) => void)[]>();
+
+/**
+ * A bus on which the mesh answers what it holds of the session, and
+ * whoever listens hears what is said.
+ */
 const bus = {
 	emit: (channel: string, data: unknown) => {
+		for (const hear of listening.get(channel) ?? []) hear(data);
 		if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
 		if (mesh === undefined || data.session !== SESSION) return;
 		data.cell = mesh.cell;
 		data.unanswered = [...mesh.unanswered];
 		data.waits = mesh.waits;
 	},
-	on: () => () => {},
+	on: (channel: string, hear: (data: unknown) => void) => {
+		listening.set(channel, [...(listening.get(channel) ?? []), hear]);
+		return () => {};
+	},
 };
 
 /** A pi that keeps what an extension hands it, on a branch of `start`'s entries. */
@@ -258,6 +277,39 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept(OUTGROWN_ENTRY)).toEqual([line]);
+	});
+
+	// The machine's record stays where the session was told. Its presence
+	// crosses every link, so the mesh keeps the telling's time there for
+	// the harness of a cell the session starts.
+	it("says each telling on the bus once, with its time and its signs and no count", async () => {
+		const heard: OutgrownTold[] = [];
+		onOutgrownTold(bus, (told) => heard.push(told));
+		const session = loaded();
+		await compacted(session, 3);
+
+		await session.stands();
+		vi.setSystemTime(NOON + 60_000);
+		await session.stands();
+
+		expect(heard).toEqual([
+			{
+				session: SESSION,
+				toldAt: "2026-12-16T12:00:00.000Z",
+				signs: ["summarizing"],
+			},
+		]);
+	});
+
+	it("says nothing on the bus while no sign holds", async () => {
+		const heard: OutgrownTold[] = [];
+		onOutgrownTold(bus, (told) => heard.push(told));
+		const session = loaded();
+		await compacted(session, 2);
+
+		await session.stands();
+
+		expect(heard).toEqual([]);
 	});
 
 	it("is not told again at the next call, and is once it has compacted again", async () => {

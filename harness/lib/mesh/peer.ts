@@ -29,7 +29,6 @@
  * pass that state around. Pure readers it uses stand outside it, above.
  */
 
-import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
@@ -88,16 +87,18 @@ import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
+import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
+import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
 import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
-import { heldTreesOf } from "./scope.ts";
+import { heldTreesOf, sharedRepositories } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
 import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
@@ -210,6 +211,12 @@ export interface Peer {
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
 	/**
+	 * The acts it holds for its person's word, longest standing first:
+	 * what an end for good takes back, since nobody is left to do them
+	 * (asks-ended.ts). A question or a blocked line is no such act.
+	 */
+	readonly asks: readonly Want[];
+	/**
 	 * The live peer it left its quest's address to, since that peer
 	 * already signed with it (see address.ts).
 	 */
@@ -299,6 +306,12 @@ export interface Peer {
 	 */
 	end(): void;
 	/**
+	 * Say the end its session is making was chosen, by the session or
+	 * its person, in every presence from here: said once what it held
+	 * for its person's word is settled, and before {@link end}.
+	 */
+	chooseEnd(): void;
+	/**
 	 * Say the step a run is on: the tool it is running, and what the call
 	 * is about (see step.ts). Said at most once every STEP_MS, since the
 	 * desktop watches presence and a run starts a tool every few seconds;
@@ -338,6 +351,12 @@ export interface Peer {
 	 * Say its footer as it stands, at once (see Presence's `footer`).
 	 */
 	setFooter(footer: SaidFooter): void;
+	/**
+	 * Say its last telling that its work has outgrown one cell, at
+	 * once (see Presence's `outgrown`). One out of shape leaves what
+	 * stood as it was.
+	 */
+	setOutgrown(toldAt: string, signs: readonly string[]): void;
 	/**
 	 * Say what the person said in it of themselves, at once: that they
 	 * left or are back, since when. One out of shape leaves what stood
@@ -623,16 +642,8 @@ export function localPeer(at: Surroundings): Peer {
 	// its process and so its window as they were. A park ends the process
 	// or the screen, and what wakes is shown wherever it is opened next.
 	// A process killed leaves its presence as it stood, and a later one
-	// given its pid is told apart by when it started.
-	let screen =
-		before?.screen !== undefined &&
-		before.state !== "parked" &&
-		before.owner !== undefined &&
-		at.owner !== undefined &&
-		before.owner.pid === at.owner.pid &&
-		sameProcess(before.owner.startedAt, at.owner.startedAt)
-			? before.screen
-			: undefined;
+	// given its pid is told apart by when it started (presence-run.ts).
+	let screen = sameRun(before, at.owner) ? before?.screen : undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
 	// which holds none: so that and when they wrote is read from the
@@ -644,8 +655,12 @@ export function localPeer(at: Surroundings): Peer {
 	// Judged anew by each start, from its window and its log.
 	let ownWindow = false;
 	let parked = false;
+	// When its run began, read once: the same at every write after.
+	const began = beganKept(before, at, now());
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
+	// Whether the end it is making was chosen, once it has said so.
+	let endChosen = false;
 	// The file its holder wakes it on, while it's parked.
 	let wakeFile: string | undefined;
 	let scopes: string[] = [];
@@ -873,6 +888,9 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever draws the footer says it again as
 	// the session starts (lib/internal/session/footer.ts).
 	let footer: Footer | undefined;
+	// Carried through a start: a session is told again only once it has
+	// compacted since or gained a sign, so nothing would say it anew.
+	let outgrown: Outgrown | undefined = before?.outgrown;
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
@@ -913,7 +931,9 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && parked ? { paused: true as const } : {}),
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
+			began,
 			...(ended ? { ended } : {}),
+			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
 			...(busy && step ? { step: stepName(step) } : {}),
@@ -949,6 +969,9 @@ export function localPeer(at: Surroundings): Peer {
 			// gone until it is woken, so none is said for either: what
 			// one held from before would read as how it stands now.
 			...(footer && !ended && !parked ? { footer } : {}),
+			// Said by an ended session too: a cell it started may make its
+			// hypha after, and reads the telling its start came after here.
+			...(outgrown ? { outgrown } : {}),
 			// Said by an ended session too: it is the person's word, not
 			// the session's state.
 			...(person ? { person } : {}),
@@ -1091,6 +1114,7 @@ export function localPeer(at: Surroundings): Peer {
 			addresses,
 			worksOn: work.worksOn,
 			owns: ownsWith(work.owns, kept),
+			shared: sharedRepositories(work.owns, scopes),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
 		// By the address it holds, so one signing as itself for a node's
@@ -1264,6 +1288,11 @@ export function localPeer(at: Surroundings): Peer {
 		get wants() {
 			return shownFirst(personal());
 		},
+		get asks() {
+			return personal()
+				.filter((one) => one.kind === "approval")
+				.sort((one, other) => Date.parse(one.since) - Date.parse(other.since));
+		},
 		get senses() {
 			return [...senses.values()];
 		},
@@ -1295,6 +1324,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setFooter(next) {
 			footer = footerToSay(next);
+			publish();
+		},
+		setOutgrown(toldAt, signs) {
+			const next = outgrownToSay(toldAt, signs);
+			if (next === undefined) return;
+			outgrown = next;
 			publish();
 		},
 		setPerson(word) {
@@ -1466,6 +1501,11 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			publish();
+		},
+		chooseEnd() {
+			if (endChosen) return;
+			endChosen = true;
 			publish();
 		},
 		setStep(tool, detail = "") {

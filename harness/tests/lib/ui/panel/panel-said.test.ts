@@ -83,7 +83,7 @@ function standing(): Extract<WantEvent, { since: string }> {
 }
 
 /** Answer the standing want as its reader would, naming the raising it read. */
-function answer(given: GivenAnswer): boolean {
+function answer(given: GivenAnswer): boolean | "line" {
 	const want = standing();
 	return answerWant(
 		wantId(want.kind, want.since),

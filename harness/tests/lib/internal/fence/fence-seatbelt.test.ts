@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import {
+	JOB_CREATION_DENIED,
 	MAC_HIDDEN,
 	MAC_PROGRAMS,
 	MAC_READ_ONLY,
@@ -274,6 +275,24 @@ describe("the fence's mounts as a profile", () => {
 		}
 	});
 
+	// A link at a held name leads its rules to where it points, so the
+	// name itself is held too: one planted before the fence held it can't
+	// be taken away and a folder of a command's own put in its place.
+	it("keeps a held name itself from being removed, as named and as it leads", () => {
+		const named = "/var/folders/ab/xy/C/a-node";
+		const { profile } = seatbeltProfile(["--ro-bind", named, named], {
+			sockets: [],
+			real: (path) => path.replace(/^\/var\//, "/private/var/"),
+			heldFromRoot: [named],
+		});
+
+		for (const name of [named, `/private${named}`]) {
+			expect(profile, name).toContain(
+				`(deny file-write-unlink (literal "${name}"))`,
+			);
+		}
+	});
+
 	it("keeps a held cache from writes in a strict run whose folder holds it", () => {
 		const cache = "/var/folders/ab/xy/T/jiti";
 		const { profile } = seatbeltProfile(
@@ -369,6 +388,25 @@ describe("what a fenced command reaches beyond its files", () => {
 		]) {
 			expect(MACH_ALLOWED, `${way} stays refused`).not.toContain(way);
 		}
+	});
+
+	it("hands launchd no job, by a rule of its own and never one that allows it", () => {
+		// What stands in for a user manager on a Mac: a job submitted to
+		// the account's launchd domain runs outside every profile. macOS
+		// refuses a sandboxed `launchctl submit` or bootstrap unless the
+		// profile allows the operation by name (macOS 26, 16 December), so
+		// the deny is written, and no line may ever allow it. Read on the
+		// profile's fixed opening, which every fenced command's holds; no
+		// case here runs launchctl under it.
+		expect(JOB_CREATION_DENIED).toBe("(deny job-creation)");
+		const lines = profile.split("\n");
+		expect(lines, "the profile lost its own refusal").toContain(
+			JOB_CREATION_DENIED,
+		);
+		expect(
+			lines.filter((line) => /\(allow[^)]*\bjob-creation\b/.test(line)),
+			"a line of the profile lets a fenced command submit a job",
+		).toEqual([]);
 	});
 
 	it("signals and reads only processes of its own sandbox", () => {

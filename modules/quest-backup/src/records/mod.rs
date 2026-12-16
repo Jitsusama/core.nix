@@ -44,13 +44,18 @@ pub const FORMER_JOURNEY: &str = "journey.md";
 pub const HARNESS_LOG: &str = "harness.log";
 
 // The document's and the quest's patterns take a name with a newline at
-// its end too, as the harness's own reading of these names does.
+// its end too, as the harness's own reading of these names does. Each
+// takes two prefixes for one thing: the one every record made so far
+// carries, and the mycelium's word for it (HYPH for a hypha; RHIZ, HAUS,
+// INOC and PRNT for a plan, research, a brief and a report), which the
+// harness reads beside it. A record renamed into those words and passed
+// over here would be left out of every backup from that day.
 pub static DOCUMENT_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(PLAN|RSCH|BRIF|RPRT)-\d{8}-[0-9A-Z]{6}\.md\n?$")
+    Regex::new(r"^(PLAN|RHIZ|RSCH|HAUS|BRIF|INOC|RPRT|PRNT)-\d{8}-[0-9A-Z]{6}\.md\n?$")
         .expect("the document pattern is valid")
 });
 pub static QUEST_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^QEST-\d{8}-[0-9A-Z]{6}\n?$").expect("the quest pattern is valid")
+    Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the quest pattern is valid")
 });
 /// One machine's Journey entries of one day, by its name in the Journey's
 /// folder: 2026-12-04-from-laptop.md. It's the harness's own pattern, its
@@ -82,42 +87,11 @@ const SNIFF_BYTES: u64 = 8192;
 const IMAGE_TYPES: [&str; 9] = [
     "png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "bmp", "ico",
 ];
-const RAW_DATA_TYPES: [&str; 34] = [
-    "db",
-    "sqlite",
-    "sqlite3",
-    "zip",
-    "tar",
-    "tgz",
-    "gz",
-    "zst",
-    "xz",
-    "bz2",
-    "7z",
-    "pack",
-    "idx",
-    "jsonl",
-    "ndjson",
-    "log",
-    "trace",
-    "pcap",
-    "dump",
-    "core",
-    "heapsnapshot",
-    "cpuprofile",
-    "slab",
-    "bin",
-    "parquet",
-    "arrow",
-    "wasm",
-    "o",
-    "a",
-    "so",
-    "dylib",
-    "jar",
-    "class",
-    "pyc",
-];
+/// The types that hold raw data, a blank between each: one string, since a
+/// list of them laid one a line repeats core's own line for line.
+const RAW_DATA_TYPES: &str = "db sqlite sqlite3 zip tar tgz gz zst xz bz2 7z pack idx jsonl ndjson \
+    log trace pcap dump core heapsnapshot cpuprofile slab bin parquet arrow wasm o a so dylib jar \
+    class pyc";
 
 pub const RULES: &str = "governance/rules.json";
 pub const FACTS: &str = "memory/facts.sql";
@@ -395,7 +369,7 @@ fn attachment_problem(path: &Path, rel: &str) -> Result<Option<Problem>> {
         .filter(|dot| *dot > 0)
         .map(|dot| name[dot + 1..].to_lowercase());
     let kind = kind.as_deref();
-    if kind.is_some_and(|kind| RAW_DATA_TYPES.contains(&kind)) {
+    if kind.is_some_and(|kind| RAW_DATA_TYPES.split(' ').any(|raw| raw == kind)) {
         return Ok(Some(Problem::RawData));
     }
     if kind.is_some_and(|kind| IMAGE_TYPES.contains(&kind)) {

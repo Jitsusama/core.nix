@@ -1048,15 +1048,32 @@ class Watched:
         return machines
 
     def hears(self, *answers: Mapping[str, object]) -> socket.socket:
-        """Take the watch's call as the node, check what it asks, and answer it with these."""
+        """Take the watch's call as the node, check what it asks, and answer it with these.
+
+        As a node does, which speaks the interface a watch is asked in only on a connection
+        that opens with `hello`, and answers that first.
+        """
         node, _ = self.listener.accept()
         with node.makefile("rw") as told:
+            greeting = json.loads(told.readline())
+            assert greeting == {"id": 0, "ask": "hello"}, f"the watch opened with {greeting}"
+            kinds = {"session": {"live": ["state", "machine"]}}
+            hello = {"id": 0, "version": 1, "domain": "node", "state": "answering", "kinds": kinds}
             ask = json.loads(told.readline())
             asks = ("watch", "session", ["state", "machine"])
             assert (ask["ask"], ask["kind"], ask["when"]) == asks, ask
-            answered = [{"id": ask["id"], **answer} for answer in answers]
+            answered = [hello, *({"id": ask["id"], **answer} for answer in answers)]
             told.write("".join(json.dumps(answer) + "\n" for answer in answered))
             told.flush()
+        return node
+
+    def hears_as_another_ask(self, *said: str) -> socket.socket:
+        """Take the watch's call as a node that takes it for no watch, and say only these.
+
+        The line stays open after, as a node's does that refused an ask in its own words.
+        """
+        node, _ = self.listener.accept()
+        node.sendall("".join(f"{line}\n" for line in said).encode())
         return node
 
 
@@ -1190,6 +1207,26 @@ def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
             ends(watching, re.escape("  the node refused the watch: unknown-ask"))
 
 
+def a_node_that_hears_no_watch_is_said_and_dialled_again(realm: Realm) -> None:
+    realm.machine("far-one").log(1, written=LONG_QUIET)
+    unwatched = "the node isn't watched: "
+    with watched(realm, "--json", f"--dials-again={PAUSE}") as watching:
+        watching.passed()
+        # A node that takes the ask for one of its own protocol's refuses it in a line that
+        # bears no id, and hangs up on nothing.
+        refusal = '{"Err":"not a request: unknown variant `id`, expected one of `Sessions`"}'
+        with watching.hears_as_another_ask(refusal):
+            other = f"{unwatched}the node took the watch for another ask: {refusal}"
+            assert watching.said.line_with(unwatched) == other
+            # One that says nothing at all is given its time, and no longer.
+            with watching.hears_as_another_ask():
+                nothing = f"{unwatched}the node answered the watch nothing in {2 * PAUSE:g} seconds"
+                assert watching.said.line_with(unwatched) == nothing
+                # And each time it is dialled again, until it answers as a node watched does.
+                with watching.hears({"records": []}):
+                    watching.said.line_with("the node is watched")
+
+
 def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Realm) -> None:
     far = realm.machine("far-one")
     far.log(1, written=LONG_QUIET)
@@ -1216,6 +1253,57 @@ def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Rea
     assert not kept.exists() or named(1) not in kept.read_text(), kept.read_text()
     realm.reads_with(realm.necromass)
     assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
+
+
+def a_run_that_answered_is_left_to_end_by_itself(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1)
+    far.closed(1)
+    # A node's command that is a moment ending once its run has answered, as one that
+    # hears of the run's end from another machine is, and keeps each run it saw end.
+    node, ended = realm.root / "node-ends-slowly", realm.root / "ended"
+    keeps = f'[ "$1" != run ] || {{ sleep {PAUSE}; echo "$ended" >> {ended}; }}'
+    lines = [f"#!{shutil.which('sh')}", f'{realm.node} "$@"', "ended=$?", keeps, "exit $ended"]
+    node.write_text("".join(f"{line}\n" for line in lines))
+    node.chmod(0o755)
+    realm.node = str(node)
+    assert realm.became() == {("far-one", session(1)): "wrote"}
+    # Each of its asks ended as its run did, none stopped as it said its last word.
+    assert realm.asked_of("far-one") == ["lists", "about", "reads"]
+    kept = ended.read_text().split() if ended.exists() else []
+    assert kept == ["0", "0", "0"], f"of three runs that answered, {kept} ended by themselves"
+
+
+def an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone(
+    realm: Realm,
+) -> None:
+    realm.machine("far-one").log(1)
+    # A node's command whose run never answers, and starts what holds its answer open in
+    # a session of its own, where stopping the run doesn't reach, for as long as the
+    # case's realm stands.
+    node = realm.root / "node-holds-open"
+    holds = [
+        f"#!{sys.executable}",
+        "import os, sys, time",
+        "if sys.argv[1] != 'run':",
+        f"    os.execv({realm.node!r}, sys.argv)",
+        "if os.fork() == 0:",
+        "    os.setsid()",
+        f"    while os.path.exists({str(realm.root)!r}):",
+        f"        time.sleep({PAUSE})",
+        "    os._exit(0)",
+        f"time.sleep({LONG})",
+    ]
+    node.write_text("".join(f"{line}\n" for line in holds))
+    node.chmod(0o755)
+    realm.node = str(node)
+    # The watch says the machine out of reach for its time, and watches on.
+    with watched(realm, "--json", "--gives-a-machine=4", "--stops-after=30") as watching:
+        [whole] = watching.passed()
+        assert (whole["reached"], whole["why"]) == (False, "it took longer than 5 seconds"), whole
+        with watching.hears({"records": []}):
+            watching.said.line_with("the node is watched")
+        assert watching.process.poll() is None, "the watch ended on an answer held open"
 
 
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
@@ -1795,7 +1883,10 @@ def main() -> None:
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
+        a_node_that_hears_no_watch_is_said_and_dialled_again,
         a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
+        a_run_that_answered_is_left_to_end_by_itself,
+        an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone,
         a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,
