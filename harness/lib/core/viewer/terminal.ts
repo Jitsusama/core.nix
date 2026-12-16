@@ -52,8 +52,18 @@ const LEFT: ViewerEdit = {
 };
 
 /** What a viewer that typed a quit and didn't confirm it is told as it goes. */
-/** What each viewer is told as a conversation it watched closes for everyone. */
+/**
+ * What each viewer is told as a conversation it watched ends for good,
+ * and of no other end, so a window may read it as that.
+ */
 export const CLOSED = "Conversation closed";
+
+/**
+ * What each viewer is told as its host lets go a conversation that hasn't
+ * ended: the host stops or restarts, it parks with no screen to keep them
+ * on, or another holder takes it. A window waits for it and joins again.
+ */
+export const STOPPED = "Conversation stopped, not ended";
 
 /**
  * What each viewer is told as its conversation is released, handed back to

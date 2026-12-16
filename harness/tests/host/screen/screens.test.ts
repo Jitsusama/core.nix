@@ -492,6 +492,50 @@ describe("hosted screens", () => {
 		expect(closed.disconnect).toHaveBeenCalledWith("Conversation closed");
 	});
 
+	// On 15 December a window's one-line reader couldn't tell a conversation
+	// that quit for good from one its host had only let go, since both said
+	// "Conversation closed".
+	it("tells its viewers an end that isn't for good apart from a close, so only an end for good says closed", async () => {
+		const screens = host();
+		await screens.screens.opened(screens.view("a"));
+		await screens.screens.opened(screens.view("b"));
+		await screens.screens.opened(screens.view("c"));
+		const stopped = sink();
+		const closed = sink();
+		const released = sink();
+		screens.viewer.attach(attach("a"), stopped);
+		screens.viewer.attach(attach("b"), closed);
+		screens.viewer.attach(attach("c"), released);
+
+		await screens.screens.closed("a", "host stopped", false);
+		await screens.screens.closed("b", "closed, asked by the launcher", true);
+		await screens.screens.closed("c", "released, asked by the cutover", false);
+
+		expect(stopped.disconnect, "a stop").toHaveBeenCalledWith(
+			"Conversation stopped, not ended",
+		);
+		expect(closed.disconnect, "an end for good").toHaveBeenCalledWith(
+			"Conversation closed",
+		);
+		expect(released.disconnect, "a release").toHaveBeenCalledWith(
+			"Conversation released",
+		);
+	});
+
+	it("tells a viewer that joined before its screen started, as the conversation parks, that it stopped and hasn't ended", async () => {
+		const { ask } = asker();
+		const screens = host(ask);
+		void screens.screens.askProjectTrust?.("a", "/p", "Trust?", ["Trust"]);
+		const early = sink();
+		screens.viewer.attach(attach("a"), early);
+
+		await screens.screens.parked?.("a", () => Promise.resolve());
+
+		expect(early.disconnect).toHaveBeenCalledWith(
+			"Conversation stopped, not ended",
+		);
+	});
+
 	it("a conversation closed from elsewhere stops its screen without closing it again", async () => {
 		const screens = host();
 		const a = screens.view("a");
