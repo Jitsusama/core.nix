@@ -1173,7 +1173,8 @@ PanelWindow {
         // that had it drawn, as its plan does.
         unride();
         going = plan;
-        crossed = Shown.tops(plan, Paths.columns(tiles, 0), { wide: size, tall: size, air });
+        crossed = Shown.tops(plan, Paths.columns(tilesOf(space?.id), 0),
+            { wide: size, tall: size, air });
         if (fresh)
             begunAt = window.FramePresentation.framesBegun;
         goes(walker);
