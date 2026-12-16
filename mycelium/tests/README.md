@@ -818,6 +818,16 @@ reader.
   as somebody is at it: in a kitty window and in a terminal that
   names none, to a node that came up after it began, and as a
   hold's own program only while that hold counts a terminal
+- `vita.rs`: `mycelium vita` asking a stand-in node once, each kind
+  narrowed to the fields it reads, and saying the swarm's health as
+  one count: how its cells stand, a stuck one as stuck; the day's
+  ends by how; the questions, the talk, the receptors, what is for
+  the person and what landed, each with when it was read; a kind the
+  node doesn't hold, and what no record says, unread with why and
+  never none; well only where nothing that can be wrong is and all
+  of that was read; each web by itself, the worst first; and the
+  same drawn for a person, whether it is well on its first line and
+  only the webs holding what is wrong named under the rows
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
   joined to its hold, waiting again as the last goes, ending its
