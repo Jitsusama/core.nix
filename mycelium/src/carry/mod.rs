@@ -57,6 +57,7 @@ use std::fmt::Write as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
 use self::answer::answered;
 pub(crate) use self::arrival::arriving;
