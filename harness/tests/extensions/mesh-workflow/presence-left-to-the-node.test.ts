@@ -8,9 +8,13 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HEARD_CARRIED } from "../../../extensions/mesh-workflow/peer/start-presence.ts";
+import {
+	HEARD_CARRIED,
+	SENSES_CARRIED,
+} from "../../../extensions/mesh-workflow/peer/start-presence.ts";
 import { HEARD_KEPT } from "../../../lib/mesh/heard-kept.ts";
 import { presenceFileName } from "../../../lib/mesh/presence.ts";
+import { SENSES_KEPT } from "../../../lib/mesh/senses-kept.ts";
 import { PRESENCE_KEPT } from "../../../lib/mesh/worker-presences.ts";
 import {
 	agreed,
@@ -35,7 +39,12 @@ const room = () => ({
 /** A presence as the node is said one. */
 type Said = {
 	Presence?: {
-		presence?: { session?: string; ended?: string; groups?: string[] };
+		presence?: {
+			session?: string;
+			ended?: string;
+			groups?: string[];
+			wanting?: { said?: string }[];
+		};
 	};
 };
 
@@ -206,6 +215,51 @@ describe("a session on a room, saying its presence to the node", () => {
 			),
 		);
 		expect(presences(held).at(-1)?.groups).not.toContain("#skynet");
+	});
+
+	// A kill that lets no shutdown run keeps no presence, and the node
+	// removed its file with its connection: its log's senses are the
+	// only copy, and a start that read none kept none over them.
+	it("comes back from a runtime that died holding the senses its log kept, and is told", async () => {
+		vi.spyOn(process, "getuid").mockReturnValue((process.getuid?.() ?? 0) + 1);
+		const wanted = "changes/git.example/jsama/tern/14 on=state";
+		const branch: unknown[] = [];
+		const { held, tools, entries } = await startedOnARoom(branch);
+		await tools
+			.get("mesh_sense")
+			?.execute("call-1", { action: "want", said: wanted });
+		// It dies here: no shutdown runs, and its log holds what it sensed.
+		branch.push(
+			...entries
+				.filter((one) => one.type === SENSES_KEPT)
+				.map(({ type, data }) => ({ type: "custom", customType: type, data })),
+		);
+		expect(branch, "its log kept the sense as its own").toEqual([
+			expect.objectContaining({ data: expect.objectContaining({ session }) }),
+		]);
+		const before = presences(held).length;
+
+		const again = await startSession(room(), {}, branch);
+
+		await vi.waitFor(() =>
+			expect(
+				presences(held).slice(before).at(-1)?.wanting,
+				"said to the node again with the sense",
+			).toEqual([expect.objectContaining({ said: wanted })]),
+		);
+		expect(
+			again.sent
+				.filter((one) => one.message.customType === SENSES_CARRIED)
+				.map((one) => one.message.content),
+		).toEqual([
+			expect.stringContaining(
+				"presence on this machine was gone when it started",
+			),
+		]);
+		expect(
+			again.entries.filter((one) => one.type === SENSES_KEPT),
+			"and its log keeps them still",
+		).toEqual([]);
 	});
 
 	// The round on #2886: one kept with no end read as never having stopped.
