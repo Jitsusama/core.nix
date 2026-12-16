@@ -7,11 +7,15 @@
 # So every service of the account's is given one more OnFailure=, by a
 # drop-in for the kind, which runs that command with the unit's name
 # (said.sh). A unit added tomorrow says its failing with no line of its
-# own. The unit that says it is given none back, or its own failing would
-# say itself without end. A unit systemd starts again by itself never
-# fails in its eyes until it gives up, so says nothing until then. Only
-# the account's units: the system's, which run as root, keep nothing in
-# the account's count yet. Skipped, not failed, on a machine without the
+# own. The unit that says it is kept out of the drop-in, or its own
+# failing would say itself without end. A unit is counted where it was
+# left failed: one that is up again or coming back by the time it is
+# asked after is passed over, so a unit that crashes and is started again
+# each time says nothing until it is given up on. Only the account's
+# units: the system's, which run as root, keep nothing in the account's
+# count yet. The unit names no realm, so the line is kept in the home
+# realm's count, and on a machine in two realms a session of the further
+# one is told of none. Skipped, not failed, on a machine without the
 # harness, and a Mac, with no systemd, gets none.
 {
   config,
@@ -25,7 +29,11 @@ let
   count = "${config.jitsusama.pi-packages.harness.install}/current/scripts/own-pain.ts";
   said = pkgs.writeShellApplication {
     name = "pi-unit-pain";
-    runtimeInputs = [ pkgs.nodejs ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.nodejs
+      pkgs.util-linux
+    ];
     text = builtins.readFile ./said.sh;
   };
 in
@@ -39,8 +47,13 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = "${lib.getExe said} %i ${count} ${lib.getExe' pkgs.systemd "systemctl"}";
-        # Beneath what Joel uses: a line appended, at most a file read.
+        # Beneath what Joel uses. A counted failure starts a node that
+        # reads the count's files, so the script says one unit six times
+        # an hour at most and runs the nodes one at a time (said.sh).
         Slice = "background.slice";
+        # A node takes under a second; one still going after two minutes,
+        # waiting its turn behind many or wedged, is not worth its line.
+        TimeoutStartSec = "2min";
       };
     };
     xdg.configFile = {
@@ -50,11 +63,12 @@ in
         [Unit]
         OnFailure=pi-unit-pain@%N.service
       '';
-      # An empty value clears the list, and a unit's own folder is read
-      # after its kind's, so this one has no unit run when it fails.
-      "systemd/user/pi-unit-pain@.service.d/90-says-none-of-its-own.conf".text = ''
-        [Unit]
-        OnFailure=
+      # A list of units can't be emptied by a later file, so the saying
+      # unit is kept out by a file of the same name in its own folder,
+      # which systemd reads in place of the kind's, as systemd.unit(5)
+      # shows for a template every service starts on failing.
+      "systemd/user/pi-unit-pain@.service.d/50-pi-unit-pain.conf".text = ''
+        # In place of the kind's file of this name, so this unit starts none as it fails.
       '';
     };
   };
