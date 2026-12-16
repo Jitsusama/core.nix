@@ -1379,6 +1379,31 @@ that holds none is never said. A cell told so takes it as a pointer
 to read the source by its own reach, never as proof of what the
 source holds.
 
+`{"ReceptorSays": {"source", "state", "every", "pid", "hour", "today",
+"addressed"}}`, a connection's first and only ask, says how a reader
+stands as a source's receptor, answered `{"Ok": "ReceptorSaid"}` once
+the node has written the record into its own receptors' folder, as
+`mycelium receptors say` writes it beside a node of its own account
+([Receptors](receptors.md#receptors)). On a worker machine the reader
+runs as the worker's account and its node as another, so a record
+the reader wrote in its own account's folder is read by nobody, and
+no receptor of that machine would show among its cells. It takes the
+seven fields and no other, a key past them refused, so it names no
+change or event, which only a receptor beside its own person's node
+keeps, and no realm: the record is the node's own realm's. The source
+is `changes` or one the node's table of senses says, and the words are
+held as a local say holds them. The node writes the record as itself,
+and whose say it was is the kernel's word, the worker's account, said
+on the node's log once a minute a source. `pid` is the asker's word
+alone: it is what `mycelium cells` shows and what marks the record off
+once no such process runs, so a wrong one ends the record early and
+does no more. A source is said at most twelve times within a minute
+of its first say, and at most thirty-two sources within one; the next
+is refused at once and nothing waits. Only a node started with
+`--worker-senses` takes it, as it takes what was found; a node from
+before it refuses it as no ask it knows, which a reader notes once
+and goes on.
+
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
 cell at that address was told, at once or waiting: `{"Ok": {"Sensed":

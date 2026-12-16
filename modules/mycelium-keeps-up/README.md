@@ -56,9 +56,10 @@ hours on. An ask
 update-to-main refuses, or doesn't answer before a switch begins, is put
 off and asked again at each look. A refusal may be for good, as of a
 commit behind what the Mac now runs, and what passed is asked for ahead
-of every newer green, so one put off at each ask for six hours is given
-up, kept and told with the why update-to-main gave, and the green after
-it is built. The six hours are of refusals: looks that asked nothing, as
+of every newer green, so one whose refusals have counted six hours is
+given up, kept and told with the why update-to-main gave, and the green
+after it is built; each look that is refused says how far the count has
+come. The six hours are of refusals: looks that asked nothing, as
 with someone at the Mac all day, refused nothing, so the time from one
 refusal to the next counts for an hour at the most. Six refusals at the
 least follow the first, then, and no gap throws the count away: a Mac
@@ -72,7 +73,9 @@ the commit it last asked for, on battery, with less than 30,720 MiB free
 under `/nix` or a memory level under 25, while a cargo runs or while
 another build holds its lock.
 
-What it tells goes to the command the machine names, within a minute,
+It tells three things, each once: a red kept, an ask kept or given up,
+and a pass given up because the green was set back behind it. What it
+tells goes to the command the machine names, within a minute,
 and what that answers is kept beside the build's words. The telling is
 judged by how the command ends, so a machine names one that ends
 unsuccessfully where nothing was sent; `mycelium send` alone ends well
@@ -109,7 +112,16 @@ call that is on, from one that is the commit's. So while such a hold
 stands, each green is built, put off for six hours, given up and told
 with the refusal's own words, and the green after it is built: one
 build in six hours, as with no hold, and a telling for each. The file
-above stops the builds too.
+above stops the builds too. Nor does the count fall: refusals that were
+the machine's and days apart, as seven calls that each met an ask, give
+a good commit up as one refused for good is, and the green after it is
+built and asked for in its place.
+
+Two earlier builds of this, core a101f9b2 and 82437958, which no
+machine ran, kept a time in `put-off` where this keeps a count. A Mac
+taken back to either reads the count as a time and gives that commit up
+at its next refusal: remove `put-off` from the state first. The builds
+before those keep no such file.
 
 ## What It Keeps
 

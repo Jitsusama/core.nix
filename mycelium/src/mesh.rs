@@ -28,24 +28,21 @@ pub use omni::{OmniRefused, omni, omni_said};
 /// a hold before a reboot, means nothing on another machine.
 const MACHINE_TARGETS: [&str; 3] = ["#machine", "#all", "#global"];
 
+/// The key its node keeps a line under that goes no further than the
+/// machine it was said on, and why: `held-elsewhere` or `held-nowhere`.
+pub const NO_FURTHER: &str = "no_further";
+
 /// Whether a mesh message is its machine's alone: sent to the machine-wide
 /// group, or answering a message that was, as `earlier` finds it, or said
 /// by one of its receptors, whose signals stay on their machine as the
-/// receptors' records do.
+/// receptors' records do, or kept as one going no further ([`NO_FURTHER`]).
 pub fn stays_here(body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
-    if body
-        .get("from")
-        .and_then(Value::as_str)
-        .is_some_and(crate::stimuli::speaks_as_receptor)
-    {
+    let said = |key: &str| body.get(key).and_then(Value::as_str);
+    if said("from").is_some_and(crate::stimuli::speaks_as_receptor) || said(NO_FURTHER).is_some() {
         return true;
     }
-    to_machine(body)
-        || body
-            .get("re")
-            .and_then(Value::as_str)
-            .and_then(earlier)
-            .is_some_and(|answered| to_machine(&answered))
+    let answers = || said("re").and_then(earlier);
+    to_machine(body) || answers().is_some_and(|answered| to_machine(&answered))
 }
 
 /// Whether a mesh message is sent to the machine-wide group.
