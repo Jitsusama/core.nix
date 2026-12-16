@@ -228,7 +228,7 @@ fn what_is_put_while_an_end_is_waited_out_is_kept_behind_what_he_typed() {
     let (heard, journal, folder) = crate::journal::tests::listening("put");
     let mut opened = on_rooms_that_end_with(3);
     opened.window.journal = journal;
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
     its_join_ends(&mut opened);
     opened.type_in("p");
     let asked = opened.copied.try_iter().map(|ask| (ask.address, ask.times));

@@ -56,10 +56,13 @@ function change(url: string): OwnChange {
 
 type State = "OPEN" | "MERGED" | "CLOSED";
 
-/** What one query asked: the name each pull request was asked under. */
+/**
+ * What one query asked: the name each pull request was asked under,
+ * whatever it asks of the repository before the pull request.
+ */
 function askedIn(query: string): { name: string; number: number }[] {
 	const asked =
-		/(p\d+): repository\(owner: "acme", name: "widgets"\) \{ defaultBranchRef \{ name \} pullRequest\(number: (\d+)\)/g;
+		/(p\d+): repository\(owner: "acme", name: "widgets"\) \{[^()]*pullRequest\(number: (\d+)\)/g;
 	return [...query.matchAll(asked)].map(([, name = "", number = ""]) => ({
 		name,
 		number: Number(number),

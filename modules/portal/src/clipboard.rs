@@ -9,8 +9,9 @@
 //!
 //! Only a portal on a Wayland desktop reads one. Through ssh the
 //! clipboard it could read is a machine's he isn't at, and with no
-//! Wayland display there's no `wl-paste` to ask: the key is then
-//! the cell's, as it was.
+//! Wayland display there's no `wl-paste` to ask: which of the two
+//! it is the window is told, so it can say why nothing was pasted
+//! (window/pasting.rs).
 //!
 //! What the clipboard calls a picture is a word from outside, so it
 //! is held to the mark a picture of that kind opens with, and to a
@@ -50,15 +51,29 @@ const KINDS: [(&str, &str, Mark); 4] = [
 /// The kinds the clipboard says words by.
 const WORDS: [&str; 4] = ["text/plain", "utf8_string", "string", "text"];
 
+/// Why a portal reads no clipboard where it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    /// It runs through ssh: the clipboard it could read is a
+    /// machine's he isn't at.
+    Ssh,
+    /// It runs on no Wayland desktop: there's no `wl-paste` to ask.
+    Desk,
+}
+
 /// The program that reads the clipboard of the desktop the portal
-/// runs on, or none where it runs on none it can read; `set` says
-/// what the environment names a variable.
-pub fn here(set: impl Fn(&str) -> Option<String>) -> Option<&'static str> {
+/// runs on, or why it reads none where it runs; `set` says what
+/// the environment names a variable.
+pub fn here(set: impl Fn(&str) -> Option<String>) -> Result<&'static str, Unread> {
     let named = |name: &str| set(name).is_some_and(|value| !value.is_empty());
     if named("SSH_CONNECTION") || named("SSH_TTY") {
-        return None;
+        return Err(Unread::Ssh);
     }
-    named("WAYLAND_DISPLAY").then_some("wl-paste")
+    if named("WAYLAND_DISPLAY") {
+        Ok("wl-paste")
+    } else {
+        Err(Unread::Desk)
+    }
 }
 
 /// What the clipboard held.
@@ -274,18 +289,20 @@ mod tests {
                 held.map(|(_, value)| (*value).to_owned())
             })
         };
-        assert_eq!(with(&[("WAYLAND_DISPLAY", "wayland-1")]), Some("wl-paste"));
-        assert_eq!(with(&[("DISPLAY", ":0")]), None, "a display of X's");
-        assert_eq!(with(&[]), None, "no display");
-        assert_eq!(with(&[("WAYLAND_DISPLAY", "")]), None, "one set to nothing");
+        let desk = [("WAYLAND_DISPLAY", "wayland-1")];
+        assert_eq!(with(&desk), Ok("wl-paste"), "a Wayland desktop");
+        let none = Err(Unread::Desk);
+        assert_eq!(with(&[("DISPLAY", ":0")]), none, "a display of X's");
+        assert_eq!(with(&[]), none, "no display");
+        assert_eq!(with(&[("WAYLAND_DISPLAY", "")]), none, "one set to nothing");
         // Through ssh the clipboard is a machine's he isn't at.
         let far = [("WAYLAND_DISPLAY", "wayland-1"), ("SSH_TTY", "/dev/pts/3")];
-        assert_eq!(with(&far), None, "a tty of ssh's");
+        assert_eq!(with(&far), Err(Unread::Ssh), "a tty of ssh's");
         let far = [
             ("WAYLAND_DISPLAY", "wayland-1"),
             ("SSH_CONNECTION", "10.0.0.2 1 10.0.0.3 22"),
         ];
-        assert_eq!(with(&far), None, "a connection of ssh's");
+        assert_eq!(with(&far), Err(Unread::Ssh), "a connection of ssh's");
     }
 
     #[test]

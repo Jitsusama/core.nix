@@ -91,6 +91,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
 	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
+	"scripts/runs-refused-there.ts": () =>
+		import("../../../scripts/runs-refused-there.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),
@@ -100,6 +102,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
 	"scripts/where-sessions-run.ts": () =>
 		import("../../../scripts/where-sessions-run.ts"),
 	"scripts/windows-elsewhere.ts": () =>

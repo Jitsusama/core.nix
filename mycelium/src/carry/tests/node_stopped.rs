@@ -102,7 +102,14 @@ fn a_node_that_stops_is_said_by_the_machine_the_carry_is_handed_as_where_it_runs
     };
     let mut lines = Vec::new();
     let mut say = |line: &Value| lines.push(line.clone());
-    let done = carry(&mut realm, QUEST, "osprey", "tern", Asked::Person, &mut say);
+    let done = carry(
+        &mut realm,
+        QUEST,
+        "osprey",
+        "tern",
+        Asked::Person(false),
+        &mut say,
+    );
     assert_eq!(
         done.map(|carried| carried.step),
         Err(Failed { step: Step::Answer }),
