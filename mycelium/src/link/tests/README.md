@@ -83,9 +83,7 @@ module:
   its minute, moves nothing of it. Another worker's word of a
   session held so, as one carried to it says, waits that minute out
   and is kept, and waits out an end said 24 seconds after it and
-  held again by a link made anew. And a presence that says what its
-  node holds its session stuck on is kept as one that says none,
-  with no word of it in the store. In `away.rs`, word that the
+  held again by a link made anew. In `away.rs`, word that the
   other end's node is away holds the sessions it names that the
   link keeps out of reach, from when the node went, and ends none;
   it takes back each end held for a session's presence, one a Have
@@ -253,6 +251,18 @@ module:
   its log; an act it asks is held to no system, and the log names
   it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
+- `said_stuck.rs`: what a node says a session is stuck on, across a
+  link. It crosses beside the presence of that session and of no
+  other, as it comes, moves or is taken back, at once where the
+  session was quiet for its pace and else as the pace ends, in a
+  whole presence and in no patch. The end that hears it keeps it with
+  every put of that presence, one held to put again among them,
+  through the patches after it, lets it go at a presence that says
+  none, and keeps none past the most a store keeps. A home node
+  passes it on beside the stub of a session it relays. An end apart
+  from its node tells what a watch of the node's records says of
+  the sessions that run here, keeps none past that node, and takes
+  the next node's first answer whole.
 - `stands.rs`: how sessions stand on this machine, asked over its
   link. An end hands the ask to its own node as any asker's at its
   socket, only for an end something proved and only where it names no
