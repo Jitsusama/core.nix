@@ -517,11 +517,11 @@ drew. What a done act changed is served before it's answered
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
-and one where eero lists the thermostat off the network, and given up
-once a round lists the device with no thermostat; an act that ends while
-the house lists no such device is kept for the next round that lists it,
-and one that ends on a device listed with no thermostat serves nothing,
-though it answers done; and a TV's power as set or an app opened or
+and one where eero lists the thermostat off the network, given up once
+a round lists the device with no thermostat; a thermostat's act ending
+while the house lists no such device is kept for the next round listing
+it, and one that ends on a device listed with no thermostat serves
+nothing, though answered done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
