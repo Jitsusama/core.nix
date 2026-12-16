@@ -47,6 +47,14 @@ export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
 export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
 
 /**
+ * Why a session stays where its launcher did not say so: what it is
+ * told is what was said as it began, since a launcher laid since may
+ * say it and this process still began without the word.
+ */
+export const LAUNCHER_UNSAID =
+	"this machine's launcher did not say, as this session began, that it keeps a conversation across a start";
+
+/**
  * The variable a room's launcher sets to `1` where it begins a start
  * made again in the folder a carried session arrived in: it asks
  * `pi-carry begins` which folder the record of the id it is given
