@@ -17,6 +17,8 @@ use super::*;
 
 // And the lanes such a worker sprouts there.
 mod lanes;
+// And where a run handed on for one says it was asked.
+mod asked_on;
 
 /// A worker skiff dialled.
 pub(super) const WORKER: &str = "osprey";
@@ -48,6 +50,14 @@ pub(super) fn asked_from(machine: &str, script: &str) -> Run {
         quest: Some(THEIRS.to_owned()),
         ..run_of("skiff", script)
     }
+}
+
+/// `run` as it is read of a machine that says it was asked on
+/// `machine`.
+pub(super) fn saying_asked_on(run: &Run, machine: &str) -> Run {
+    let mut said = serde_json::to_value(run).expect("a run writes");
+    said["asked_on"] = json!(machine);
+    serde_json::from_value(said).expect("it reads back")
 }
 
 /// The scratch skiff keeps under `dir` for `machine` alone, made.

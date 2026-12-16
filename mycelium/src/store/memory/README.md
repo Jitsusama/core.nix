@@ -14,6 +14,8 @@ it is:
 - `gone.rs`: the sessions elsewhere the store let go, the latest of
   each session a machine ran with when it was let go, as the folders
   keep it.
+- `leaves.rs`: the answer the node's judge of what leaves a machine
+  gave for a message, kept and told as the folders keep and tell it.
 - `links.rs`: how each machine's links fared: when each ended, every
   one kept, and why the last was refused with when that was kept, by
   the clock as the refusal is kept or as a case dates it, until a
