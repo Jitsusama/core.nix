@@ -40,6 +40,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio::sync::watch;
 
+mod declares;
 mod started;
 
 use super::super::own_file;

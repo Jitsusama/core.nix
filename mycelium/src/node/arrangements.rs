@@ -13,6 +13,7 @@
 //! no machine; and each arranged here is handed to the node's links
 //! to tell the machines they reach ([`kept_beside`]).
 
+mod declared;
 mod heard;
 mod kept;
 
