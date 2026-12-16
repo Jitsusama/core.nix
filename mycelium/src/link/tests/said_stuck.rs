@@ -145,6 +145,54 @@ async fn a_word_crosses_at_once_of_a_session_quiet_for_its_pace_and_else_as_the_
     assert!(holds(&skiff, "kest01"), "its presence stands all along");
 }
 
+// Once a session's moved leases went, the next change a far end reads
+// of it goes at once and not on the pace. Its node's word alone is no
+// such change, so it waits its pace as any word does; and it takes
+// nothing from the change to come, which goes at once still, with
+// the word as it then reads.
+#[tokio::test(start_paused = true)]
+async fn a_word_alone_after_a_moved_lease_waits_its_pace_and_one_beside_a_read_change_does_not() {
+    let skiff = Memory::default();
+    let step = |step: &str| json!({"session": "16V6F4", "step": step});
+    skiff.start_here("16V6F4", step("reading"), true);
+    let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+    let of_it = |frame: &Frame| presence_of(frame, "16V6F4");
+    skiff.hold_here(
+        "16V6F4",
+        json!({"session": "16V6F4", "leases": [{"kind": "change", "subject": "a"}]}),
+    );
+    heard_until(&mut lines, of_it).await;
+    let leased_at = tokio::time::Instant::now();
+
+    let (first, later) = (word("hold a0 has run 45 s"), word("hold a0 has run 105 s"));
+    skiff.say_stuck("16V6F4", Some(&first));
+    let alone = heard_until(&mut lines, of_it).await;
+    let alone_at = tokio::time::Instant::now();
+    assert_eq!(
+        alone.last().and_then(stuck_said),
+        Some(&first),
+        "the word alone went: {alone:?}"
+    );
+    assert!(
+        alone_at >= leased_at + paced::PACE,
+        "the word alone went before its pace, as a change a far end reads"
+    );
+
+    skiff.say_stuck("16V6F4", Some(&later));
+    skiff.start_here("16V6F4", step("editing"), true);
+    let both = heard_until(&mut lines, of_it).await;
+    let last = both.last().expect("a presence of it");
+    assert!(
+        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing")
+            && stuck_said(last) == Some(&later),
+        "the step and the word went together: {both:?}"
+    );
+    assert!(
+        tokio::time::Instant::now() < alone_at + paced::PACE,
+        "the first change read after the leases moved waited on the word's pace"
+    );
+}
+
 // A patch bears no such word. So a session whose word moved goes
 // whole, to an end that takes patches too, and one whose body alone
 // moved goes as a patch, which says nothing of the word.

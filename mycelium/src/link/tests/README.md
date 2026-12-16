@@ -255,7 +255,9 @@ module:
   link. It crosses beside the presence of that session and of no
   other, as it comes, moves or is taken back, at once where the
   session was quiet for its pace and else as the pace ends, in a
-  whole presence and in no patch. The end that hears it keeps it with
+  whole presence and in no patch. A word alone after a moved lease
+  waits its pace, and the first change read after it goes at once
+  still. The end that hears it keeps it with
   every put of that presence, one held to put again among them,
   through the patches after it, lets it go at a presence that says
   none, and keeps none past the most a store keeps. A home node
