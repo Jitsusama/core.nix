@@ -267,45 +267,30 @@ onLinux {
       started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
       table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
       mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      grammar = builtins.fromJSON (builtins.readFile ./senses.json);
-      # A value of a kind, plain or the reader's longest and largest.
       plain = {
         id = "ABC123DEF";
         stamp = "20261216.150000";
         count = 4;
         time = "2026-12-16T15:00:00Z";
       };
-      longest = {
-        id = lib.concatStrings (lib.genList (_: "A") 32);
-        stamp = "99991231.235959";
-        count = 999999999;
-        # As late as the node's clock goes: it ends on 30 December 9999,
-        # short of the year's end, and a time past it is refused.
-        time = "9999-12-30T21:59:59Z";
-      };
-      # What a level or a field of `kind` holds, from `of`: a word of a
-      # list its first.
-      value = of: kind: if lib.isList kind then lib.head kind else of.${kind};
-      # A line of `shape` with every field, its values taken from `of`.
-      line =
-        of: shape:
-        builtins.toJSON {
-          unit = lib.concatStringsSep "/" (
-            [
-              "calendar"
-              "work"
-            ]
-            ++ map (value of) shape
-          );
-          fields = lib.mapAttrs (_: value of) grammar.fields;
-        };
-      # A line of UNIT with FIELDS alone, as the reader hands one.
-      said =
-        unit: fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "calendar/work/${unit}";
-        };
+      # A line as the reader hands one, and every shape and field the
+      # grammar says, plain and at the longest.
+      inherit
+        (import ../mycelium/readers/lines.nix { inherit lib; } {
+          beneath = [
+            "calendar"
+            "work"
+          ];
+          grammar = builtins.fromJSON (builtins.readFile ./senses.json);
+          inherit plain;
+          longest = {
+            id = lib.concatStrings (lib.genList (_: "A") 32);
+            stamp = "99991231.235959";
+          };
+        })
+        said
+        whole
+        ;
       meeting = state: answer: {
         inherit state answer;
         starts = plain.time;
@@ -326,13 +311,8 @@ onLinux {
         (said "events/ABC123DEK/20261216.150000" (meeting "on" "no"))
         (said "events/ABC123DEL" { state = "gone"; })
       ];
-      sound = handed ++ map (line plain) grammar.units ++ map (line longest) grammar.units;
-      one =
-        fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "calendar/work/events/ABC123DEF";
-        };
+      sound = handed ++ whole;
+      one = said "events/ABC123DEF";
       # Lines no reader may hand on, each alone.
       unsound = [
         (one { title = "planted-words"; })
@@ -521,42 +501,26 @@ onLinux {
       started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
       table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
       mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
-      # A value of a kind, plain or the reader's longest and largest.
       plain = {
         id = "19B2C3D4E5F60718";
         count = 4;
         time = "2026-12-16T15:00:00Z";
       };
-      longest = {
-        id = lib.concatStrings (lib.genList (_: "A") 32);
-        count = 999999999;
-        # As late as the node's clock goes, as the calendar's above.
-        time = "9999-12-30T21:59:59Z";
-      };
-      # What a level or a field of `kind` holds, from `of`: a word of a
-      # list its first.
-      value = of: kind: if lib.isList kind then lib.head kind else of.${kind};
-      # A line of `shape` with every field, its values taken from `of`.
-      line =
-        of: shape:
-        builtins.toJSON {
-          unit = lib.concatStringsSep "/" (
-            [
-              "mail"
-              "work"
-            ]
-            ++ map (value of) shape
-          );
-          fields = lib.mapAttrs (_: value of) grammar.fields;
-        };
-      # A line of UNIT with FIELDS alone, as the reader hands one.
-      said =
-        unit: fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "mail/work/${unit}";
-        };
+      # A line as the reader hands one, and every shape and field the
+      # grammar says, plain and at the longest.
+      inherit
+        (import ../mycelium/readers/lines.nix { inherit lib; } {
+          beneath = [
+            "mail"
+            "work"
+          ];
+          grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
+          inherit plain;
+          longest.id = lib.concatStrings (lib.genList (_: "A") 32);
+        })
+        said
+        whole
+        ;
       conversation = state: from: {
         inherit state from;
         messages = plain.count;
@@ -577,13 +541,8 @@ onLinux {
         (said "threads/19B2C3D4E5F6071A" (conversation "quiet" "him"))
         (said "threads/19B2C3D4E5F6071B" { state = "none"; })
       ];
-      sound = handed ++ map (line plain) grammar.units ++ map (line longest) grammar.units;
-      one =
-        fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "mail/work/threads/19B2C3D4E5F60718";
-        };
+      sound = handed ++ whole;
+      one = said "threads/19B2C3D4E5F60718";
       # Lines no reader may hand on, each alone.
       unsound = [
         (one { subject = "planted-words"; })
