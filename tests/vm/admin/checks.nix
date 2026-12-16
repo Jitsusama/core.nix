@@ -77,6 +77,10 @@ onLinux {
   vm-the-locked-node-recalls-by-pi-s-reader = import ./locked-node-recalls.nix {
     inherit self pkgs;
   };
+  # Whether a machine written from core's outputs alone runs the node, the
+  # harness, the portal, the agents daemon and a sprout shows only with
+  # the account's own systemd starting each from what core gives.
+  vm-a-machine-of-core-alone-runs-the-mycelium = import ./core-alone.nix { inherit self pkgs; };
   # Whether a machine updates itself to signed main, and goes back when it
   # isn't whole, shows only with systemd, a real switch and Nix building.
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {

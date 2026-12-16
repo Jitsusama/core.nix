@@ -1,4 +1,10 @@
-import fs, { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import fs, {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -61,6 +67,29 @@ describe("the folders made before a fence is laid", () => {
 		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
 	});
 
+	// Made where none of the four has run yet: a link a command laid
+	// at the folder's name would be followed by every write its
+	// program makes from outside the fence, and a clone laid whole
+	// would be the one the watch's git, or the to-do daemon's, reads.
+	it.each([
+		["the pains' listener's state folder", ".local/state/pain-points"],
+		["the folder of the readers' marks", ".local/state/sense-reader"],
+		[
+			"the folder of the clone the delivery watch keeps",
+			".local/state/cadence/core.git",
+		],
+		["the folder of the to-do daemon's own clone", ".local/state/to-do"],
+	])("makes %s too, the person's alone", (_what, folder) => {
+		const at = home();
+		mkdirSync(join(at, ".local"));
+
+		makeFoldersFirst(at);
+
+		const made = statSync(join(at, folder), { throwIfNoEntry: false });
+		expect(made?.isDirectory(), "a folder").toBe(true);
+		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
+	});
+
 	// Made where no portal has run yet: a link a command laid at the
 	// folder's name would be followed by every write the portal makes.
 	it("makes the person's portal's state folder too, the person's alone", () => {
@@ -115,7 +144,10 @@ describe("the folders made before a fence is laid", () => {
 
 	it("leaves one a keeper laid as it stands", () => {
 		const at = home();
-		mkdirSync(join(at, ROADS), { recursive: true, mode: 0o755 });
+		mkdirSync(join(at, ROADS), { recursive: true });
+		// Set after it is made: a mode given as it is made is cut by the
+		// mask the run was started under, which need not leave 0755.
+		chmodSync(join(at, ROADS), 0o755);
 
 		makeFoldersFirst(at);
 

@@ -4474,8 +4474,9 @@ What each studio round settled, newest first, with the reason.
   its jaws, do it all together inside a third of a second of a movement
   of its own, where they slid one after another for over a second
   while it stood. Each stop on its feet has a drawing of follow-through,
-  and once sat it wags and looks up at her. Nine drawings between are
-  played under the nearest ones the theme has until they're drawn.
+  and once sat it wags and looks up at her. Nine drawings between, its
+  haunches half down, half risen with a letter, three quarters round and
+  its tail swung over at a stop, are the theme's own since the same day.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
