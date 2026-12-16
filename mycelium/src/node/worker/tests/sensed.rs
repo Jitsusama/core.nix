@@ -270,16 +270,16 @@ async fn a_machines_reader_says_what_it_found_and_a_lane_reads_it_as_the_workers
             json!({"Ok": {"Sensed": []}}),
             "and nothing that hasn't moved since the count it read"
         );
-        let rested = std::fs::read_to_string(&rests).expect("the tray rests");
-        assert!(
-            rested.contains("\"lanes\":true"),
-            "that lanes say into the tray rests with it: {rested}"
-        );
     })
     .await
     .expect("the worker's side ran");
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
+    let rested = std::fs::read_to_string(&rests).expect("the tray rests");
+    assert!(
+        rested.contains("\"lanes\":true"),
+        "that lanes say into the tray rests with it: {rested}"
+    );
 }
 
 // Which session a hold runs is that hold's own word, and so is the

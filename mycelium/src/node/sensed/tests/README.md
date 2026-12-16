@@ -174,6 +174,10 @@ a module of `tests.rs` that shares its helpers:
   together each take their own, a unit two records take moves at
   the count of the last, a move no record took wakes no wait, and
   counts that rest as no map of whole numbers are counts of none.
+- `rest_paced.rs`: how often the tray is put to rest, on the
+  helpers of `again.rs`. A tray said into again within a minute of
+  its last rest holds the move back, yet to rest, and rests it at
+  the first asking past the minute.
 - `taken.rs`: that a line a room is told is one its source's reader
   may say, on the helpers of `machines.rs`. An open change going on is
   told with its state. A change its reader ended while it was held
