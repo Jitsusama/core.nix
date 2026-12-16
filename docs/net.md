@@ -733,6 +733,24 @@ other marks, and lines that read as merge-net's own, pass as they are.
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
 
+A run of `changed-checks` builds these checks too, since every change
+moves them. At a tree that holds origin's main one that fails there
+fails the run, as any check does. At a tree that doesn't, each is built
+alone, after the rest, and a failure is said under its log and blocks
+nothing (`tools/changed-checks/src/lands.rs`): what such a check says
+of a tree cut from an older main is no word on what lands, and ready
+judges that. On 16 December thirteen heads cut while main failed one of
+them, the held count of repeated lines for seven and the size of a
+folder's rules for six, failed their runs on it alone once main was
+mended, each after everything else was built. The list is read from
+origin's main, so a change can't add a name to the list that excuses
+it. A head behind main that fails one by its own lines learns it from
+ready; where ready is asked on a machine that weighs nothing at the
+merge, the net is the first to say. A check off the list that fails at
+a head's merge base and that the change moves too still fails the run,
+and so does one of these in a run nix-offload sent to an evaluator and
+builds itself (`modules/nix-offload/offload/src/changed.rs`).
+
 ## VM Tests Held Before the Merge
 
 Last, it refuses a head until each VM test `needs` named for it
