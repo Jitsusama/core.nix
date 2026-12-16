@@ -842,8 +842,9 @@ reader.
   hold's own program only while that hold counts a terminal
 - `vita.rs`: `mycelium vita` asking a stand-in node once, each kind
   narrowed to the fields it reads, and saying the swarm's health as
-  one count: how its cells stand, a stuck one as stuck; the day's
-  ends by how; the questions, the talk, the receptors, what is for
+  one count: how its cells stand, a stuck one as stuck, and one out
+  of reach under three minutes as lately so and nothing wrong; the
+  day's ends by how; the questions, the talk, the receptors, what is for
   the person and what landed, each with when it was read; a kind the
   node doesn't hold, and what no record says, unread with why and
   never none; well only where nothing that can be wrong is and all
