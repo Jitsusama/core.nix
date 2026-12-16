@@ -114,7 +114,12 @@ module:
   leaves it out moves nothing of it; a link ended inside the
   minute says how they fared till then, the line of it counts a
   hold taken back and held anew once, and a presence held back of
-  a session an away names owes no proof of a carry.
+  a session an away names owes no proof of a carry. In
+  `made_anew.rs`, a link made anew while the other end's node is
+  away: a Have behind word of the going ends nothing of what the
+  link before left, at a home node and at any other end, and the
+  node's answer gives each its minute; a Have ahead of that word
+  lets go at once at an end that holds no end.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
@@ -230,6 +235,13 @@ module:
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
+- `node_goes.rs`: what an end that runs apart from its node says of
+  that node's sessions as it goes: each one the node kept is named
+  in an `Away` and not said ended, a `Back` follows the node's
+  answer, and one that presents again goes whole; where the node
+  stands, its end is said a few seconds on; an end whose node is
+  gone as its link opens says so ahead of its Have; and a far end
+  that reads neither word is said each end as it comes.
 - `nodes_own.rs`: what a worker's own node says under its machine's
   name, as how a carry it took on ended. It is kept as it comes where
   something held the worker to its name before it said one, and
