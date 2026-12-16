@@ -31,7 +31,15 @@ or not: the act, the session, the origin that asked and what came of
 it. A page's `hello` is answered with the acts it
 may ask now, as `acts`, none where it is barred; and a page barred only
 by the name it was served under is told the origin that may, as
-`acting`, so it can go there (`kit/act.ts`). The server answers only its
+`acting`, so it can go there (`kit/act.ts`). On Linux the server takes an
+act only from a browser proven as Joel's (`src/proof.rs`): it keeps a
+word in `~/.local/state/local-sites-word/`, and a page whose browser
+doesn't hold it is told `prove` in its `hello`, the link `sites-prove:`,
+which it follows by itself. The desktop hands that link to
+`local-sites --config FILE prove`, which lays a ticket beside the word
+and opens it in the browser; the browser then keeps the word as a cookie
+for 400 days, through its own restarts and the server's, and the page
+draws its acts. The server answers only its
 own names on
 loopback, and opens a feed only to its own pages.
 

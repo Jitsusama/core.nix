@@ -97,9 +97,18 @@ which acts that page may ask now, as `acts`, an empty list where it may ask
 none, and, to a page barred only by the name it was served under, the origin
 that may, as `acting`, and it keeps a line of every act asked, taken or
 not. That keeps a document, and a page
-elsewhere, from acting through Joel's browser; a process on the machine that
-reaches the server's port can say any origin, so an act is as open as that
-port is.
+elsewhere, from acting through Joel's browser. A process on the machine that
+reaches the server's port can say any origin, so where the server's config
+names a folder for a word (`proof`) it takes an act only from a browser
+proven as Joel's: one whose cookie `proven` holds that word, given it at
+`/proven` for a ticket the server's own prover laid in that folder within
+the last minute, once. To a page on the acting name whose browser holds no
+such cookie its `hello` says no act and, as `prove`, the link
+`sites-prove:`, which the page follows so the desktop runs the prover.
+`prove` is left out of every other `hello`: to a proven browser, to a page
+on a plain name, on a feed that names no act and on a server told no
+folder. An act is then as closed as that folder and the browser's own store
+are.
 
 A daemon that reads only what's asked for, as Programs makes a preview
 once it's got, hands daemon-serve a `fresh` that reads what each get, list
