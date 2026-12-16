@@ -23,22 +23,34 @@
  * too. Two lists of vitest.config.ts may grow all the same (GROWS),
  * at their end only: the entries a list held when its digest was
  * taken count as any line does, and an entry after them, of the one
- * shape said there, changes no digest. So a test of the process lane
- * can't leave it, to nowhere or to the other list. Each name in that
- * lane's list is a file of that plain path, so a folder named like a
- * test, or a suite moved from under its name, is refused. Every
- * whole-host suite stays named in it, since it is the only lane `pnpm
- * test:host` runs. And the package's top holds no further config for
- * vitest to find.
+ * shape said there, changes no digest. So a test the process lane
+ * held then can't leave it, to nowhere or to the other list. Each
+ * name in that lane's list is a file of that plain path, so a folder
+ * named like a test, or a suite moved from under its name, is
+ * refused. Every whole-host suite stays named in it, since it is the
+ * only lane `pnpm test:host` runs. And the package's top holds no
+ * further config for vitest to find.
  *
- * A held file changes in two changes, then: one that adds its new
- * digest to HELD, which the refusal names, and then the one that
- * changes the file. The first carries nothing to weigh the digest by,
+ * A held file changes in two changes, then: one that puts its new
+ * entry in HELD, which the refusal names whole, and then the one that
+ * changes the file. The first carries nothing to weigh the entry by,
  * so it says what the file is to become, and whoever reads the second
- * holds it to that. A digest allows one text: a file changed again
- * before it lands goes round again. A file keeps two digests at most:
- * the one before stays until the file next changes, so one step back
- * is one change, and no older text comes back unasked.
+ * holds it to that. An entry is the digest of a file's whole text
+ * and, for vitest.config.ts, how many entries each growing list had
+ * then: a digest taken anew takes in every entry there is, and each
+ * text is read by its own counts. An entry allows one text: a file
+ * changed again before it lands goes round again. A file keeps two
+ * entries at most: the one it has, and beside it the one it is to
+ * have or, until then, the one it had, so one step back is one
+ * change, and no older text comes back unasked. The older gives way
+ * in the change that adds the next.
+ *
+ * What the lists cost: a list's last line is the one free place, so
+ * two changes that each name a test there don't merge, and the second
+ * to land takes main in first. And a list's opening and closing lines
+ * are this rule's own, so one of them changes in three: a change that
+ * takes the list out of GROWS and holds the file whole, the change of
+ * the line, and one that names the list again.
  *
  * What this doesn't hold, each a reader's to weigh:
  * - a test named in PROCESS_TESTS anew, which leaves the unit lane for
@@ -46,6 +58,9 @@
  *   then taken out, which goes back to the unit lane, where a suite
  *   that asks for a host skips, since only `pnpm test:host` gives it
  *   one;
+ * - a test's file emptied of its cases, and one made a link: the gate
+ *   writes a link out as a file holding its target, so main's copy
+ *   reads it as a file, and only a head's own run of this refuses it;
  * - a retry or a skip a test or a setup file asks for itself, and the
  *   setup files and reporters whole, which run in every file of a
  *   lane;
@@ -63,6 +78,8 @@
 
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -103,14 +120,21 @@ const RUNS: Record<string, string[]> = {
 const CONFIG = "vitest.config.ts";
 
 /**
- * Each file that decides what a lane runs, beside every digest of it
+ * One text a held file may have: the digest of it whole, and after it
+ * how many entries each list of GROWS, in that order, had when it was
+ * taken, which the digest takes in.
+ */
+type Held = [is: string, ...holds: number[]];
+
+/**
+ * Each file that decides what a lane runs, beside every text of it
  * this rule allows: the one it has, and beside it either the one it
  * had before or the one it is about to have.
  */
-const HELD: Record<string, string[]> = {
-	[CONFIG]: ["805826811bd453c1ff1e3199e22ebd42"],
-	"vitest.browser.config.ts": ["171255166b2a8c43bcbb02f8fadac2b0"],
-	"tests/setup/scripts-as-text.ts": ["2d2139f2430a04d4a3ea5c1654558031"],
+const HELD: Record<string, Held[]> = {
+	[CONFIG]: [["805826811bd453c1ff1e3199e22ebd42", 5, 131]],
+	"vitest.browser.config.ts": [["171255166b2a8c43bcbb02f8fadac2b0"]],
+	"tests/setup/scripts-as-text.ts": [["2d2139f2430a04d4a3ea5c1654558031"]],
 };
 
 /** A list of a held file that may grow at its end. */
@@ -121,8 +145,6 @@ interface Grows {
 	closes: string;
 	/** A line that may join it: one entry, of one shape. */
 	entry: RegExp;
-	/** How many entries, from its first, the file's digest takes in. */
-	held: number;
 }
 
 /** The tests of the process lane, each named whole, with no pattern. */
@@ -130,22 +152,19 @@ const PROCESS: Grows = {
 	opens: "const PROCESS_TESTS = [",
 	closes: "];",
 	entry: /^\t"tests\/[\w./-]+\.test\.ts",$/,
-	held: 131,
 };
 
 /**
  * The lists of vitest.config.ts that may grow: the files whose change
  * reruns every test, where one more only reruns more, at the gate's
- * cost in time alone, and the tests of the process lane. A digest
- * taken anew takes in every entry the list then has: `held` is raised
- * to their count in the change that adds it.
+ * cost in time alone, and the tests of the process lane. Their order
+ * here is the order of the counts in an entry of HELD.
  */
 const GROWS: Grows[] = [
 	{
 		opens: "export const RERUN_EVERYTHING = [",
 		closes: "].map((file) => join(import.meta.dirname, file));",
 		entry: /^\t"[^"\\]+",$/,
-		held: 5,
 	},
 	PROCESS,
 ];
@@ -197,24 +216,25 @@ function emptied(text: string): string[] {
  * A held file's `text` without the entries its lists have grown by: a
  * line between a list's opening and the first line that closes it,
  * where it is one entry of that list's shape and comes after as many
- * as the list holds. Every other line stays, so an entry held, a list
- * closed another way, or a line among the entries that is no entry,
- * is still read.
+ * as `holds` gives that list. Every other line stays, so an entry
+ * held, a list closed another way, or a line among the entries that
+ * is no entry, is still read.
  */
-function outside(text: string, grows: Grows[]): string {
+function outside(text: string, grows: Grows[], holds: number[]): string {
 	const kept: string[] = [];
-	let list: Grows | undefined;
+	let at = -1;
 	let seen = 0;
 	for (const line of text.split("\n")) {
+		const list = grows[at];
 		if (list?.entry.test(line) === true) {
 			seen += 1;
-			if (seen > list.held) continue;
+			if (seen > (holds[at] ?? seen)) continue;
 		}
 		kept.push(line);
 		if (list === undefined) {
-			list = grows.find((each) => each.opens === line);
+			at = grows.findIndex((each) => each.opens === line);
 			seen = 0;
-		} else if (line === list.closes) list = undefined;
+		} else if (line === list.closes) at = -1;
 	}
 	return kept.join("\n");
 }
@@ -242,25 +262,37 @@ const digest = (text: string): string =>
 
 /**
  * What is wrong with the held file `file`, whose text is `text` or
- * which is gone, against the digests `allowed`, where the lists
- * `grows` of it may grow: nothing, or one line.
+ * which is gone, against the texts `allowed`, where the lists
+ * `grows` of it may grow: nothing, or one line. A text fits an entry
+ * that counts no more of a list than the list has, so an entry never
+ * holds a place a test is yet to be named at.
  */
 function moved(
 	file: string,
 	text: string | undefined,
-	allowed: string[],
+	allowed: Held[],
 	grows: Grows[] = [],
 ): string[] {
 	if (text === undefined)
 		return [`${file} is gone, and this rule holds it: ${TWICE}`];
-	const lost = grows.find((list) => listed(text, list) === undefined);
+	const lists = grows.map((list) => listed(text, list));
+	const lost = grows.find((_, at) => lists[at] === undefined);
 	if (lost !== undefined)
 		return [
 			`${file} doesn't open \`${lost.opens}\` once and close it, ` +
-				"so this rule can't tell that list's entries from its other lines",
+				"so this rule can't tell that list's entries from its other lines. " +
+				"Where one of those two lines must change, first land a change " +
+				"that takes the list out of GROWS",
 		];
-	const now = digest(outside(text, grows));
-	if (allowed.includes(now)) return [];
+	const has = lists.map((list) => list?.length ?? 0);
+	const fits = allowed.some(
+		([is, ...holds]) =>
+			holds.length === has.length &&
+			holds.every((count, at) => count <= (has[at] ?? 0)) &&
+			is === digest(outside(text, grows, holds)),
+	);
+	if (fits) return [];
+	const now = JSON.stringify([digest(text), ...has]);
 	const free =
 		grows.length > 0
 			? " but for an entry added at the end of a list that may grow, " +
@@ -269,7 +301,8 @@ function moved(
 	return [
 		`${file} is not as this rule holds it: every line of it counts${free}. ` +
 			`Put it back as main has it; where it must change, ${TWICE}, ` +
-			`by adding "${now}" to HELD beside the digest there`,
+			`by putting ${now} in HELD beside the entry ${file} has now, ` +
+			"in place of any other there",
 	];
 }
 
@@ -306,10 +339,14 @@ const unplain = (text: string, isFile: (path: string) => boolean): string[] =>
 				"so no lane runs what it names",
 		);
 
-/** Whether `path` under the package's top is a file, and no link to one. */
-function isPlainFile(path: string): boolean {
+/**
+ * Whether `path` under `top` is a file, and no link to one. The gate
+ * writes a link out as a file, so there a link reads as one: the
+ * header says so among what this doesn't hold.
+ */
+function isPlainFile(path: string, top = TOP): boolean {
 	try {
-		return lstatSync(join(TOP, path)).isFile();
+		return lstatSync(join(top, path)).isFile();
 	} catch {
 		return false;
 	}
@@ -370,14 +407,14 @@ const SMALL = [
 	"",
 ].join("\n");
 
-/** SMALL's two lists, each held at the entries SMALL gives it. */
-const SMALL_GROWS = GROWS.map((list) => ({
-	...list,
-	held: list === PROCESS ? 2 : 1,
-}));
+/** The one entry SMALL is held by, with the entries its two lists have. */
+const SMALL_HELD: Held[] = [[digest(SMALL), 1, 2]];
 
-/** The one digest SMALL is held by. */
-const SMALL_HELD = [digest(outside(SMALL, SMALL_GROWS))];
+/** SMALL with one more test named at the process lane's end. */
+const GROWN = SMALL.replace(
+	'two.test.ts",\n];',
+	'two.test.ts",\n\t"tests/more.test.ts",\n];',
+);
 
 /** SMALL with `old` written as `now`: `old` must be in it. */
 function changed(old: string, now: string): string {
@@ -387,7 +424,7 @@ function changed(old: string, now: string): string {
 
 /** What the rule finds in a vitest.config.ts of `text` held as SMALL is. */
 const finds = (text: string): string =>
-	moved(CONFIG, text, SMALL_HELD, SMALL_GROWS).join("\n");
+	moved(CONFIG, text, SMALL_HELD, GROWS).join("\n");
 
 describe("the checks stay whole", () => {
 	it("has each name a gate runs run its own check", () => {
@@ -409,8 +446,9 @@ describe("the checks stay whole", () => {
 			expect(found, found.join("\n")).toEqual([]);
 			expect(
 				allowed.length,
-				`HELD keeps more than two digests of ${file}: take out all but ` +
-					"the one it has and the one it had before",
+				`HELD keeps more than two entries of ${file}: keep the one it has ` +
+					"now and one more, the one it is about to have or else the one " +
+					"it had before",
 			).toBeLessThanOrEqual(2);
 		},
 	);
@@ -440,14 +478,8 @@ describe("the checks stay whole", () => {
 		expect(
 			finds(changed('\t"package.json",', '\t"package.json",\n\t"more/**",')),
 		).toBe("");
-		expect(
-			finds(
-				changed(
-					'two.test.ts",\n];',
-					'two.test.ts",\n\t"tests/more.test.ts",\n];',
-				),
-			),
-		).toBe("");
+		expect(GROWN).not.toBe(SMALL);
+		expect(finds(GROWN)).toBe("");
 		expect(strays([CONFIG, "vitest.browser.config.ts"])).toEqual([]);
 	});
 
@@ -512,7 +544,9 @@ describe("the checks stay whole", () => {
 	it("finds a list it can't tell the entries of", () => {
 		const lost =
 			`${CONFIG} doesn't open \`${PROCESS.opens}\` once and close it, ` +
-			"so this rule can't tell that list's entries from its other lines";
+			"so this rule can't tell that list's entries from its other lines. " +
+			"Where one of those two lines must change, first land a change " +
+			"that takes the list out of GROWS";
 
 		expect(
 			finds(changed('two.test.ts",\n];', 'two.test.ts",\n].slice(0, 1);')),
@@ -521,14 +555,59 @@ describe("the checks stay whole", () => {
 		expect(finds(changed(PROCESS.opens, "const OTHER = ["))).toBe(lost);
 	});
 
-	it("says the digest that allows a held file's change, and takes it", () => {
+	it("says the entry that allows a held file's change, and takes it", () => {
 		const text = changed("retry: 0", "retry: 1");
-		const now = digest(outside(text, SMALL_GROWS));
+		const now: Held = [digest(text), 1, 2];
 		const both = [...SMALL_HELD, now];
 
-		expect(finds(text)).toContain(`by adding "${now}" to HELD`);
-		expect(moved(CONFIG, text, both, SMALL_GROWS)).toEqual([]);
-		expect(moved(CONFIG, SMALL, both, SMALL_GROWS)).toEqual([]);
+		expect(finds(text)).toContain(
+			`by putting ${JSON.stringify(now)} in HELD beside the entry`,
+		);
+		expect(moved(CONFIG, text, both, GROWS)).toEqual([]);
+		expect(moved(CONFIG, SMALL, both, GROWS)).toEqual([]);
+	});
+
+	// The file as it stands is read by the counts of the entry it had,
+	// and the file to come by its own: neither entry moves the other.
+	it("takes a list that has grown into the entry a change then names", () => {
+		const text = GROWN.replace("retry: 0", "retry: 1");
+		const now: Held = [digest(text), 1, 3];
+		const both = [...SMALL_HELD, now];
+		const more = '\t"tests/more.test.ts",\n';
+
+		expect(finds(text)).toContain(`by putting ${JSON.stringify(now)} in`);
+		expect(moved(CONFIG, GROWN, both, GROWS)).toEqual([]);
+		expect(moved(CONFIG, text, both, GROWS)).toEqual([]);
+		expect(moved(CONFIG, text.replace(more, ""), [now], GROWS)).toHaveLength(1);
+		expect(
+			moved(
+				CONFIG,
+				text.replace(more, `${more}\t"tests/most.test.ts",\n`),
+				[now],
+				GROWS,
+			),
+		).toEqual([]);
+	});
+
+	it("counts a list anew once a held entry has left it in two changes", () => {
+		const fewer = changed('\t"tests/one.test.ts",\n', "");
+		const now: Held = [digest(fewer), 1, 1];
+		const grown = fewer.replace("\n];", '\n\t"tests/more.test.ts",\n];');
+
+		expect(finds(fewer)).toContain(`by putting ${JSON.stringify(now)} in`);
+		expect(grown).not.toBe(fewer);
+		expect(moved(CONFIG, grown, [now], GROWS)).toEqual([]);
+	});
+
+	it("finds an entry that counts more of a list than it has, or counts none", () => {
+		const right = JSON.stringify(SMALL_HELD[0]);
+
+		expect(
+			moved(CONFIG, SMALL, [[digest(SMALL), 1, 5]], GROWS).join(),
+		).toContain(`by putting ${right} in`);
+		expect(moved(CONFIG, SMALL, [[digest(SMALL)]], GROWS).join()).toContain(
+			`by putting ${right} in`,
+		);
 	});
 
 	it("finds a held file gone, or changed where no list may grow", () => {
@@ -536,7 +615,7 @@ describe("the checks stay whole", () => {
 			`${CONFIG} is gone, and this rule holds it`,
 		);
 		const plugin = "tests/setup/scripts-as-text.ts";
-		const held = [digest(SMALL)];
+		const held: Held[] = [[digest(SMALL)]];
 		expect(moved(plugin, SMALL, held)).toEqual([]);
 		expect(
 			moved(
@@ -576,6 +655,23 @@ describe("the checks stay whole", () => {
 		expect(
 			unplain(changed('"tests/one.', '"tests/../tests/one.'), () => true),
 		).toHaveLength(1);
+	});
+
+	it("tells a file from a folder, a link and nothing, where links are kept", async () => {
+		const top = await mkdtemp(join(tmpdir(), "plain-"));
+		try {
+			await writeFile(join(top, "file"), "");
+			await mkdir(join(top, "folder"));
+			await symlink("file", join(top, "link"));
+
+			expect(
+				["file", "folder", "link", "none"].map((name) =>
+					isPlainFile(name, top),
+				),
+			).toEqual([true, false, false, false]);
+		} finally {
+			await rm(top, { recursive: true, force: true });
+		}
 	});
 
 	it("finds a config vitest can find by itself beside the held ones", () => {

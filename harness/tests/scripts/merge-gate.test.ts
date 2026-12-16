@@ -63,6 +63,7 @@ import {
 	PRESET,
 	PROCESS_TEST,
 	packageJson,
+	processTestNamed,
 	RETRY,
 	RULE_OFF_LINE,
 	SKIP_LIST,
@@ -2775,9 +2776,8 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	it("lets a change by its rules that names one more test at the process lane's end", async () => {
 		const checkout = await harness();
 		const sha = await change(checkout, {
-			"vitest.config.ts": vitestConfig(
-				`${PROCESS_TEST}];`,
-				`${PROCESS_TEST}\t"tests/host/fenced/one-more.test.ts",\n];`,
+			"vitest.config.ts": processTestNamed(
+				"tests/host/fenced/one-more.test.ts",
 			),
 			"tests/host/fenced/one-more.test.ts":
 				'import { it } from "vitest";\n\nit("passes", () => {});\n',

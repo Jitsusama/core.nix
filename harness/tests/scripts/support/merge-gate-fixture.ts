@@ -158,8 +158,10 @@ const NAMED_TESTS = [
 const CROWDED = "Many entries because the process lane names each one.\n";
 /** The line of the config that says how often a failed case is asked again. */
 export const RETRY = "retry: HOST_CASE_RETRIES,";
-/** A line of it that names a test of the process lane. */
+/** A line of it that names a test the process lane's digest takes in. */
 export const PROCESS_TEST = '\t"tests/host/fenced/fence-stage.test.ts",\n';
+/** The line that opens the process lane's list, and the one that closes it. */
+const PROCESS_LIST = ["const PROCESS_TESTS = [\n", "\n];\n"] as const;
 
 /**
  * vitest's config with its `old` written as `now`. Throws where the
@@ -170,6 +172,23 @@ export function vitestConfig(old: string, now: string): string {
 	if (!VITEST_CONFIG.includes(old))
 		throw new Error(`vitest.config.ts no longer holds ${old}`);
 	return VITEST_CONFIG.replace(old, now);
+}
+
+/**
+ * vitest's config with the test `path` named at the end of the
+ * process lane's list, whatever the list ends on. Throws where the
+ * config holds no such list.
+ */
+export function processTestNamed(path: string): string {
+	const opens = VITEST_CONFIG.indexOf(PROCESS_LIST[0]);
+	const closes = VITEST_CONFIG.indexOf(PROCESS_LIST[1], opens);
+	if (opens < 0 || closes < 0)
+		throw new Error("vitest.config.ts no longer holds PROCESS_TESTS as a list");
+	return [
+		VITEST_CONFIG.slice(0, closes),
+		`\n\t"${path}",`,
+		VITEST_CONFIG.slice(closes),
+	].join("");
 }
 
 /** The Biome version a package.json pins. */
