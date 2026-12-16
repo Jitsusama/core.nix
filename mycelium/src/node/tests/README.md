@@ -916,8 +916,9 @@ areas sharing one would hide one from a reader:
   nothing; and only a machine that keeps its maker and declares
   itself a worker carries one its judge wasn't asked of.
   `shown/README.md` says what its parts hold, a typed line, a
-  run sent on to another machine and a session whose presence
-  says the person chose its realm. With the
+  run sent on to another machine, a session whose presence says
+  the person chose its realm and the documents of a quest of
+  another realm. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
