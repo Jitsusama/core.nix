@@ -64,11 +64,18 @@ pub(super) fn looks(dir: &Path) -> PathBuf {
     folder
 }
 
-/// The only line of the day's file in `folder`.
-pub(super) fn kept_line(folder: &Path) -> Value {
+/// Each line of the day's file in `folder`, the first kept first.
+fn kept_lines(folder: &Path) -> Vec<Value> {
     let day = Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC).date();
     let kept = fs::read_to_string(folder.join(format!("{day}.jsonl"))).expect("the day's file");
-    serde_json::from_str(kept.trim()).expect("one line")
+    (kept.lines())
+        .map(|line| serde_json::from_str(line).expect("a line"))
+        .collect()
+}
+
+/// The last line of the day's file in `folder`.
+pub(super) fn kept_line(folder: &Path) -> Value {
+    kept_lines(folder).pop().expect("one line at the least")
 }
 
 /// Whether `skiff`'s node keeps work off osprey by a cordon of its
@@ -391,6 +398,28 @@ async fn an_emptying_cordons_the_machine_and_runs_the_program_over_its_sessions(
         ),
         "the line says whose node emptied which machine onto which: {line}"
     );
+    let lines = kept_lines(&folder);
+    assert_eq!(lines.len(), 2, "a line as it begins and one as it ends");
+    let began = &lines[0];
+    assert_eq!(
+        (
+            &began["machine"],
+            &began["word"],
+            &began["empty"],
+            &began["to"],
+            &began["began"],
+            &began["ended"]
+        ),
+        (
+            &json!("skiff"),
+            &json!("armed"),
+            &json!("osprey"),
+            &json!("tern"),
+            &json!(true),
+            &Value::Null
+        ),
+        "the first says the emptying began, and no end: {began}"
+    );
     assert!(
         emptying.begin("kestrel", Instant::now()),
         "the next emptying may begin"
@@ -424,6 +453,11 @@ async fn a_program_that_ends_badly_lifts_the_cordon_and_says_its_last_words() {
     let later = Instant::now() + SETTLED_AFTER;
     assert_eq!(emptied.waiting(&may, later), Vec::<String>::new());
     let line = kept_line(&folder);
+    assert_eq!(
+        kept_lines(&folder)[0]["began"],
+        json!(true),
+        "a line as it began"
+    );
     assert_eq!(line["ended"]["unemptied"]["code"], json!(1), "{line}");
     assert!(
         (line["ended"]["unemptied"]["said"].as_str())
@@ -450,6 +484,11 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
         line["ended"]["not_ours"].is_string(),
         "its book holds no make of it, and the file says no place: {line}"
     );
+    assert_eq!(
+        kept_lines(&folder).len(),
+        1,
+        "an emptying that never began keeps no line that it did"
+    );
     fs::remove_dir_all(&folder).expect("the folder goes");
     let folder = looks(dir.path());
     let nowhere = Asked {
@@ -465,6 +504,11 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
         .asks_empty(nowhere, held(), folder.clone())
         .await;
     assert_eq!(kept_line(&folder)["ended"], json!("no_landing"));
+    assert_eq!(
+        kept_lines(&folder).len(),
+        1,
+        "nor does one with nowhere to land"
+    );
     assert_eq!(emptied_with(dir.path()), None, "the program isn't run");
     assert!(!cordoned(&skiff), "no work is kept off the machine");
 }

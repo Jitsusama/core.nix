@@ -23,6 +23,7 @@ import { createServer, type Socket } from "node:net";
 import { constants } from "node:os";
 import { dirname } from "node:path";
 import { reap } from "../shell/reap.ts";
+import { socketName } from "../socket-name.ts";
 import { NIX_STORE, nestedProgram } from "./fence-nest.ts";
 import { isSignal } from "./fence-nest-ask.ts";
 
@@ -108,7 +109,7 @@ export function serveNest(serve: NestServe): Promise<never> {
 			// the listen; nothing else writes here but the fence's commands.
 			mkdirSync(dirname(serve.socket), { recursive: true, mode: 0o700 });
 			rmSync(serve.socket, { force: true });
-			server.listen(serve.socket, begin);
+			server.listen(socketName(serve.socket), begin);
 		} catch (error) {
 			server.emit("error", error);
 		}

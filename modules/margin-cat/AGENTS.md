@@ -1545,14 +1545,11 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   up, planted, at her pace"
 - Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
   to from a crouch on it, and a side with less than her height of it over a ledge, or over
-  a gap taller than she is, she still leaps onto level. Whether her step down and her reach
-  up look right to him he says on his laptop.
-- Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
-  just starees at me": with the mail he now comes over the screen's edge or drops in from
-  over its top, never out of bare desktop at her window's corner, and waits turned from
-  him. Left: a case of the view drawing him past her top only then, and his word on his
-  laptop.
-- Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
+  a gap taller than she is, she still leaps onto level.
+- Owed since 2026-12-15: his just appearing: with the mail he now comes over the screen's
+  edge or drops in from over its top, never out of bare desktop at her window's corner, and
+  waits turned from him. Left: a case of the view drawing him past her top only then, and
+  his word on his laptop.
 
 ### What He Saw on 16 December: Nine Things
 
@@ -1569,9 +1566,12 @@ bottom of the screen where it disappears. the yarn ball itself looks too much li
 ball."
 
 His bag is now a satchel bigger than a letter both ways, worn on his back with every leg
-seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
+seen under it. At 16:33Z: "he holds a letter smaller than the ones that are put down which
+looks like shit". Its end lay hidden behind his chest; it's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
+- Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
+  none of it hidden"
 - Held by `margin-cat-journeys.qml`: "into a corner in her stride and out of it her ink goes
   under a fifth of her length"
 - Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15

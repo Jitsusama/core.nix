@@ -11,6 +11,7 @@ import {
 	SESSION_FOOTER,
 	SESSION_FOOTER_LAID,
 } from "../../../lib/internal/session/footer.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { TONE_READ_EVERY_MS } from "../../../lib/mesh/footer-tone.ts";
 import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
@@ -268,7 +269,9 @@ describe("a session's tones, tried at its own node", () => {
 		});
 		servers.push(server);
 		met.server = server;
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		const env = {
 			MYCELIUM_REALM: "work",
 			XDG_RUNTIME_DIR: runtime,
