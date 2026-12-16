@@ -119,7 +119,7 @@ import {
 	OWN_HOMES,
 	rowsMadeFirst,
 } from "../fence/fence-home.ts";
-import { recordedInShell } from "../fence/fence-log.ts";
+import { loggerFolders, recordedInShell } from "../fence/fence-log.ts";
 import { agentsNixDoor, type NixDoorDisk } from "../fence/fence-nix-door.ts";
 import { fenceNpmrc } from "../fence/fence-npmrc.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
@@ -766,7 +766,10 @@ export function sandboxFor(
 	env: NodeJS.ProcessEnv = process.env,
 	platform: NodeJS.Platform = process.platform,
 	// Never PATH: a fenced command can write to folders on it (system-program.ts).
-	find: (program: string) => string | undefined = systemProgram,
+	find: (
+		program: string,
+		folders?: readonly string[],
+	) => string | undefined = systemProgram,
 	github: GitHubTokenSource = sessionTokens,
 	gcloud: CloudGrantSource = sessionGrants,
 	staged: (env: NodeJS.ProcessEnv) => boolean = inFirstStageAsStarted,
@@ -781,7 +784,8 @@ export function sandboxFor(
 	// back, so nothing a reload or a record keeps carries them (fence-stage.ts).
 	const { name, note } = askedSandbox(env, SANDBOX_NAMES, staged);
 	if (!name) return { kind: "none" };
-	const logger = find("logger");
+	// A Mac keeps its logger outside every profile (fence-log.ts).
+	const logger = find("logger", loggerFolders(platform));
 	const asked = askedFor(
 		name,
 		platform,
