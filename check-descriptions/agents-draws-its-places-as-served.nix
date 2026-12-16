@@ -17,7 +17,8 @@
   leaves no place watched ahead; each step says whether its rows were held ahead, kept from
   before or asked as it was taken, and the place watched ahead says once it has answered;
   a cell's page is watched ahead from its row though the row's Return is an act, a step's
-  watch is asked at the step though a place asked ahead has not answered,
+  watch is asked at the step though a place asked ahead has not answered, which is let go
+  with the step past it,
   one place is watched ahead at a time, its rows and head, the one rested on before let go
   with all the shell holds of it as the next rests, and a rest tells no step; rested on five
   rows in turn whose places are kept, the daemon is asked to watch the top alone; a place

@@ -2022,10 +2022,11 @@ ShellRoot {
         if (rows === 0 && Date.now() - restedAt < restWait)
             return;
         Expect.same("a step's watch is asked at the step and its rows come, though a place"
-            + " asked ahead has not answered, and the step says its rows were asked then",
-            [aheadAsked("footprint"), rows > 0,
-                (places.watched[root.keptBack]?.keys.length ?? 0), stepsInto("footprint")],
-            [1, true, 0, ["its rows were asked at the step"]]);
+            + " asked ahead has not answered, which is let go with the step past it, and"
+            + " the step says its rows were asked then",
+            [aheadAsked("footprint"), rows > 0, root.keptBack in places.watched,
+                places.heldLately.includes(root.keptBack), stepsInto("footprint")],
+            [1, true, false, false, ["its rows were asked at the step"]]);
         root.keptBack = "";
         // Back in Cells, resting on another cell's row, whose page nothing has asked for.
         const skiff = named(places.rowsOf("cells"), "Skiff Repairs");

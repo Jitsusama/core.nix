@@ -289,16 +289,16 @@ QtObject {
                 Mycelium.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
             ["networks", "machines", "cell/TIDE01", "", "", ""]);
         // Which place watched ahead is let go with all it holds as the watch moves off it.
-        const steps = ["mycelium", "networks"];
+        const heldNow = ["mycelium", "networks"];
         Expect.same("a place the watch ahead leaves is let go with what it holds: for another"
             + " place or for none; not while it stays the one watched, where a step holds it"
             + " now or held it before, nor where none was watched",
-            [Mycelium.passedBy("cell/TIDE01", "cell/REEF02", steps, false),
-                Mycelium.passedBy("cell/TIDE01", "", steps, false),
-                Mycelium.passedBy("cell/TIDE01", "cell/TIDE01", steps, false),
-                Mycelium.passedBy("networks", "", steps, false),
-                Mycelium.passedBy("machines", "", steps, true),
-                Mycelium.passedBy("", "machines", steps, false)],
+            [Mycelium.passedBy("cell/TIDE01", "cell/REEF02", heldNow, false),
+                Mycelium.passedBy("cell/TIDE01", "", heldNow, false),
+                Mycelium.passedBy("cell/TIDE01", "cell/TIDE01", heldNow, false),
+                Mycelium.passedBy("networks", "", heldNow, false),
+                Mycelium.passedBy("machines", "", heldNow, true),
+                Mycelium.passedBy("", "machines", heldNow, false)],
             [true, true, false, false, false, false]);
 
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
