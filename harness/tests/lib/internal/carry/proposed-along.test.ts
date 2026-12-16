@@ -235,14 +235,14 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 			stands: {
 				state: "merged" as const,
 				onTrunk: true,
-				mergeRead: true,
+				mergeRead: true as const,
 				readAt: JUDGED_AT,
 				mergedAt: JUDGED_AT,
 			},
 		}));
-		expect(toJudge(merged, JUDGED_AT + 3_600_000).map((one) => one.url)).toEqual(
-			[change(2)],
-		);
+		expect(
+			toJudge(merged, JUDGED_AT + 3_600_000).map((one) => one.url),
+		).toEqual([change(2)]);
 	});
 
 	it("leave a change kept there as it is spelled there, and a judgement that stands there", () => {
@@ -307,7 +307,9 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 			arriving,
 		);
 
-		expect(existsSync(join(record, QUEST)), "the quest arrived for").toBe(false);
+		expect(existsSync(join(record, QUEST)), "the quest arrived for").toBe(
+			false,
+		);
 		expect(existsSync(join(record, other)), "the quest it names").toBe(false);
 		expect(keptProposed(record, [SESSION])).toEqual([change(2)]);
 		expect(left).toEqual([

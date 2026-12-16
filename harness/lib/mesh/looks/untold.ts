@@ -51,7 +51,8 @@
  * judges each by the same cases; a judgement it kept says so.
  */
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { isRecord } from "../../internal/record.ts";
 import { undoOf } from "../../internal/session/landing-undo.ts";
 import type { sayLanded } from "../../internal/session/landings.ts";
 import { isSaidNoticeKind } from "../../internal/session/notice-kind.ts";
@@ -76,6 +77,13 @@ export const UNTOLD_LINE =
  * it too `old` to be news.
  */
 export type Judged = "said" | "untold" | "kept" | "old";
+
+/** Every way the net leaves a change. */
+const JUDGEMENTS: readonly Judged[] = ["said", "untold", "kept", "old"];
+
+/** Whether `how` is a way the net leaves a change. */
+export const isJudged = (how: unknown): how is Judged =>
+	JUDGEMENTS.some((one) => one === how);
 
 /** The version of a kept judgement's shape. */
 const JUDGED_VERSION = 1;
@@ -142,6 +150,27 @@ export function keepJudged(
 	}
 	remember(file);
 	return true;
+}
+
+/**
+ * How the change `file` keeps was left and when, for a carry to name
+ * beside the change (../../internal/carry/proposed-along.ts): nothing
+ * where it wasn't judged, or its judgement doesn't read.
+ */
+export function judgedOf(
+	file: string,
+): { readonly how: Judged; readonly at: number } | undefined {
+	let said: unknown;
+	try {
+		said = JSON.parse(readFileSync(judgedFile(file), "utf8"));
+	} catch {
+		// Not judged yet, or torn: nothing is known of how it was left.
+		return undefined;
+	}
+	if (!isRecord(said) || !isJudged(said.how)) return undefined;
+	return typeof said.at === "number" && Number.isSafeInteger(said.at)
+		? { how: said.how, at: said.at }
+		: undefined;
 }
 
 /** The file that marks a change as merged by the fault road, beside the change's own. */
