@@ -4,6 +4,8 @@ What `../declared.rs` keeps apart from itself for its length:
 
 - `basin.rs`: the basin a machine is lent from, read by itself and
   left out alone where it is no name as a DNS label is one.
+- `escapes.rs`: which characters a log line escapes in a name
+  another wrote, and a text with each of them escaped.
 - `for_a_person.rs`: what a machine says for a person to read, what
   an hour there costs and what it is called, each read by itself
   and left out alone where its shape isn't read.
