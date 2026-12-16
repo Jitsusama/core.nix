@@ -39,7 +39,7 @@ mod work_disk;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
-pub use hardware::{Accelerator, Power};
+pub use hardware::{Accelerator, Cpu, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
@@ -981,21 +981,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// A machine's processor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Cpu {
-    /// Its name, such as "Intel(R) Core(TM) Ultra X7 358H".
-    pub model: Option<String>,
-    /// How many it runs at once: the machine's, not what this process may
-    /// use.
-    pub cores: Option<u32>,
-    /// The share of the last few seconds its cores spent busy, 0 to 1, as
-    /// [`busy`](crate::busy) counts it; unknown from a node too old to say,
-    /// a system that doesn't count it, or before a stretch has passed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub busy: Option<f64>,
 }
 
 /// This boot's id, where the system mints one at each boot: the id the
