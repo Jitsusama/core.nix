@@ -1381,11 +1381,12 @@ letter left it takes its bag up and trots out by the pile's end.
 When she leaves her seat for another window it packs up: the pile slid in
 under the lip one letter after another, the bag taken up by its strap. The
 letter somebody waits on stays in its jaws (Joel, 2026-12-14: "i need to
-have some indication that something needs me"): the pile goes into the bag
-by itself as it sits holding that letter out, it shrugs the bag on over its
-shoulder with its jaws never letting go, and it goes, comes and walks along
-her top with both, so that letter is out of his sight only for as long as
-the puppy is. It stands with the bag on until
+have some indication that something needs me"): it gets up and goes to the
+bag with it, and only then, as it stands over the bag, does the pile go in
+by itself, so the pile is gathered up by a puppy that came for it and never
+by one sat still; it shrugs the bag on over its shoulder with its jaws
+never letting go, and it goes, comes and walks along her top with both, so
+that letter is out of his sight only for as long as the puppy is. It stands with the bag on until
 she's off its top, so it never passes her, and goes out by the end on the
 side she left by. At her new top it comes in by the end on the side she
 came from, once she has sat, passing behind her where the pile lies on her
@@ -1461,8 +1462,8 @@ Whether the trot looks right now, his eye says on his own screen.
   bag and trots out"
 - Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag, and he
   takes it up and stands"
-- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: the pile goes into the
-  bag as he sits holding it"
+- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: he's at the bag with
+  it before the pile goes in"
 - Held by `margin-cat-rounds.qml`: "he shrugs his bag on with that letter in his jaws, and
   stands with both"
 - Held by `margin-cat-rounds.qml`: "he goes after her with it in his jaws, by either end,

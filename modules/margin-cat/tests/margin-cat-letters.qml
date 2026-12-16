@@ -280,8 +280,9 @@ QtObject {
                     const slid = now.lie.map((out, at) => Math.abs(out - was.lie[at]));
                     if (slid.some(by => by > 2))
                         broken.push(`${told}: a letter slides ${slid}`);
-                    // But out of the bag as he holds one out (waits()).
-                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose) && !now.offers)
+                    // But out of the bag as he holds one out (waits()), or
+                    // into it as he stands at it with one in his jaws.
+                    if (slid.some(by => by > 0) && !moves.includes(now.puppy?.pose) && !now.held)
                         broken.push(`${told}: a letter moves with no nose on it or on the flap`);
                 }
                 // From the pile to his jaws or back, it's where it was.

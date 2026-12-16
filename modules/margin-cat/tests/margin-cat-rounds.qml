@@ -34,11 +34,17 @@ QtObject {
         const all = Ledge.drawn(leaves);
         const bearing = { pose: Mail.DRAWN.bears[Trots.STOOD], x: 54, faces: -1, set: "laden" };
         const slid = all.filter(on => on.beat === "packs");
-        expect("she leaves as he holds one out: the pile goes into the bag as he sits holding it",
-            [Ledge.beats(leaves), slid.every(on => on.stands.offers && on.stands.held.x === 55
-                && on.stands.puppy.set === "offering"), slid[0].stands.lie,
-                slid[slid.length - 1].stands.lie, slid[slid.length - 1].stands.shut],
-            [["packs", "loads"], true, [14, 21], [], null]);
+        // The pile goes in only once he's up and at the bag with the letter:
+        // gathered up by him, never as he sits still.
+        const there = slid.findIndex(on => on.stands.puppy.x === Mail.NOSES);
+        expect("she leaves as he holds one out: he's at the bag with it before the pile goes in",
+            [Ledge.beats(leaves), slid.every(on => on.stands.held !== null), there > 0,
+                slid.slice(0, there + 1).every(on => on.stands.lie.join() === "14,19"),
+                slid.slice(there + 1).every(on => on.stands.puppy.x === Mail.NOSES
+                    && on.stands.held.x === Mail.NOSES - Mail.JAWS),
+                slid[there + 1].stands.lie, slid[slid.length - 1].stands.lie,
+                slid[slid.length - 1].stands.shut],
+            [["packs", "loads"], true, true, true, true, [14, 21], [], null]);
         const loading = all.filter(on => on.beat === "loads");
         expect("he shrugs his bag on with that letter in his jaws, and stands with both",
             [Ledge.posed(loading).slice(-3), loading.every(on => on.stands.held !== null),

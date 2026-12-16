@@ -4220,10 +4220,12 @@ What each studio round settled, newest first, with the reason.
   that letter back in the bag with the rest, so the one thing on the
   ledge that says somebody waits was out of sight for the whole pack, go
   and come, some ten seconds at every change of window. Now it keeps it:
-  the pile goes into the bag by itself as it sits holding the letter
-  out, the mirror of the letters that come out of the bag while it holds
-  one, and the one more time a letter moves with no nose on it or on the
-  flap; it shrugs the bag on over its shoulder as it shrugs it off, its
+  it gets up and goes to the bag with the letter, and as it stands over
+  the bag the pile goes in by itself, the mirror of the letters that
+  come out of the bag while it holds one, and the one more time a letter
+  moves with no nose on it or on the flap. The pile moves only once the
+  puppy has come for it, never as it sits still, so it reads as the
+  puppy's gathering up; it shrugs the bag on over its shoulder as it shrugs it off, its
   jaws never letting go; and it goes out, comes in and walks along her
   top with both, in strides and a gallop drawn for that. Where its way
   wants it turned about, it turns as it does with a letter alone, square

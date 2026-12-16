@@ -75,9 +75,11 @@ function slides(to, drawings, beat) {
 // he has `seen` laid, to lay out again where she sits next. Where it
 // `keeps` the letter it holds out, somebody waiting on it yet as she
 // leaves her seat, that letter stays in its jaws (Joel, 2026-12-14: "i
-// need to have some indication that something needs me"): the pile goes
-// into the bag by itself as it sits holding it, as letters come out of
-// one (slips()), and it takes the bag up with that letter held.
+// need to have some indication that something needs me"): it gets up and
+// goes to the bag with it, and only then does the pile go into the bag by
+// itself, as letters come out of one (slips()), so the pile is seen
+// gathered up by a puppy that has come for it and never by one sat still;
+// then it takes the bag up with that letter held.
 function packs(to, seen, keeps) {
     const held = to.now.held !== null;
     const kept = held && keeps && to.now.puppy.set === "offering";
@@ -85,6 +87,8 @@ function packs(to, seen, keeps) {
         Mail.tucks(to);
     }
     if (to.now.lie.length > 0 && kept) {
+        Mail.rises(to, "packs");
+        Mail.walks(to, Mail.NOSES, "packs");
         stows(to.now.lie).forEach((lie, at, all) => {
             Mail.show(to, Mail.HELD.slides, "packs",
                 { lie, shut: at === all.length - 1 ? null : Letters.LIP });
