@@ -44,7 +44,8 @@
 //! mark too, and the realm its README names, in [`leaves`], and
 //! what that judge answered is kept by its day in [`judged`]. Which
 //! quests say an ask's words is answered in [`chemosense`], on the
-//! terms a read is.
+//! terms a read is, and how often one asker is answered that is
+//! counted in [`paced`].
 
 use std::collections::VecDeque;
 use std::fs;
@@ -71,6 +72,7 @@ mod judged;
 mod leaves;
 mod marked;
 mod open;
+mod paced;
 mod pieces;
 mod shapes;
 mod words;
@@ -148,6 +150,8 @@ pub(super) struct Documents {
     /// turn its asks are answered in.
     words: Mutex<chemosense::Map>,
     matching: Arc<Semaphore>,
+    /// How often each asker was answered one.
+    paces: Mutex<paced::Paces>,
     /// The lines the log said within the last [`TOLD_AGAIN`].
     said: Mutex<VecDeque<(String, Instant)>>,
     /// Of each line the log said within the last [`TOLD_AGAIN`] with
@@ -166,6 +170,7 @@ impl Documents {
             patience: TURN_WAIT,
             words: Mutex::default(),
             matching: Arc::new(Semaphore::new(1)),
+            paces: Mutex::default(),
             said: Mutex::default(),
             named: Mutex::default(),
         }
