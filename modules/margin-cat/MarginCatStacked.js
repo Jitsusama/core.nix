@@ -428,12 +428,12 @@ function sides(now, at) {
 
 // From out of sight beyond `foot`'s side, the drop or the leap up onto
 // what it `lands` on, and on to its seat `to`, timed: null where there's
-// no way on from there.
+// no way on from there. Down, it hangs as on the side it came down by, never the screen's edge.
 function below(foot, lands, to, at) {
     const now = Paths.columns(at.now, 0);
     const up = at.lift < 0;
     const facing = Math.sign(lands.x - foot.x) || Math.sign(to.x - foot.x) || at.facing || 1;
-    const way = peeks(foot.x, up, facing, at);
+    const way = peeks(foot.x, up, foot.side ?? facing, at);
     way.facing = facing;
     Ways.leap(way, lands, 0, up ? "springs" : "drops");
     if (lands.kind === "side") {

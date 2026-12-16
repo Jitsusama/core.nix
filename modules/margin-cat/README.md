@@ -447,6 +447,19 @@ she drops on her feet now. And a seat on the floor was taken for one on
 the tops, so she walked the top to over it and then straight down the
 window's face; she goes round by a side.
 
+Two more moments had her paws to the screen's edge on the right side.
+Come along the floor to under it, she walked into the strip with her
+back to the window, crouched and sprang as she stood, and was drawn
+reared against the screen's edge for a tenth of a second before she
+twisted round to climb. She turns to the window first now, a turn of
+its own as at a route's start, then crouches and springs paws to it
+(`MarginCatPaths.js`'s `ontoSide()`). And come in from the workspace
+above she peered in over the screen's top, by a top's corner, hung as
+her last heading had her, which at a corner by the screen's edge was
+with her feet to that edge, for more than a second before she dropped.
+She hangs there as on the side she came down by
+(`MarginCatStacked.js`'s `below()`).
+
 ## A Workspace Going Up or Down Under Her
 
 Joel, 16 December: "the cat still stays fixed on the screen when moving

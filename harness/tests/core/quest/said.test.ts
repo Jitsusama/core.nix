@@ -84,6 +84,7 @@ describe("the mycelium's words for what the workflow keeps", () => {
 describe("a hypha's tag", () => {
 	it("is the six letters and digits its long id ends in", () => {
 		expect(tagOf("QEST-20261128-F0BKO3")).toBe("F0BKO3");
+		expect(tagOf("HYPH-20261128-F0BKO3")).toBe("F0BKO3");
 		expect(tagOf("F0BKO3")).toBe("F0BKO3");
 		expect(saidId("QEST-20261128-F0BKO3")).toBe("F0BKO3");
 		expect(saidId("PLAN-20261128-F0BKO3")).toBe("PLAN-20261128-F0BKO3");

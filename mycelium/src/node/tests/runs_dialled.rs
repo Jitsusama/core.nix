@@ -15,6 +15,9 @@ use super::runs_beside::{GOES_ON, heard, refused, says_beside, taken};
 use super::runs_made_alike::begun;
 use super::*;
 
+// And the lanes such a worker sprouts there.
+mod lanes;
+
 /// A worker skiff dialled.
 pub(super) const WORKER: &str = "osprey";
 

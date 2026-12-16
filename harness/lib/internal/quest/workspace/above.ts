@@ -19,14 +19,14 @@
 
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId } from "../creation/id.ts";
 
 /** The folder beside the quests' scratches the copies lie in. */
 export const ABOVE = ".above";
 
 /** Whether `id` is a quest's id, which names a folder and nothing else. */
 export function isQuest(id: string): boolean {
-	return isId(id) && prefixOf(id) === "QEST";
+	return isHyphaId(id);
 }
 
 /** Where the copies brought for `quest` lie, under the scratches at `workspaces`. */
