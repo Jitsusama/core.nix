@@ -139,6 +139,21 @@ does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
 realm, and a link carries a message's file whole, as it always has.
 
+A `Send` on a machine that declares itself a worker is judged by the
+name it is said under, since another machine takes a worker's line
+only from a session it holds a presence for. One said under a name
+only another machine's session answers to, as the presences held here
+say, or under a name no session holds by a process the kernel puts in
+no hold here, goes no further than this machine. Where no session
+standing here hears it (none answers to an address it names, or lists
+a group it names or one within it), it is answered `Err` in one line
+that opens with the machine's name, and nothing is kept. Where one
+does, the message is kept carrying `no_further`, `held-elsewhere` for
+the first and `held-nowhere` for the second, and no link says it to
+another machine. A message to the machine-wide group, one said while
+the reading of presences came up short, and one said on a worker that
+made a machine still standing are not judged so, and go as before.
+
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
 its machine's claim while it runs, so these are the machines the node
