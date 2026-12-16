@@ -32,8 +32,24 @@
  * (../../../extensions/mesh-workflow/peer/waits-swept.ts).
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { sessionAddress } from "../../mesh/address.ts";
 import type { Look } from "../../mesh/looks/looks.ts";
-import type { SaidToDo } from "../../mesh/presence-to-dos.ts";
+import {
+	type SaidToDo,
+	toDosSaid,
+	toDosToSay,
+} from "../../mesh/presence-to-dos.ts";
+import {
+	addWaiting,
+	type Knowing,
+	type WaitingItem,
+	waitingFolder,
+	waitingOf,
+} from "../../mesh/waiting.ts";
+import { questsDir } from "../paths.ts";
+import { withQuestLock } from "../quest/io.ts";
 import { type KeptWant, standingWants } from "../session/kept-wants.ts";
 import { keepArrivedWants } from "./arrived-wants.ts";
 import {
@@ -41,7 +57,9 @@ import {
 	keepArrivedLooks,
 	type LookingHandover,
 	looksAlong,
+	questArrivedFor,
 } from "./looks-along.ts";
+import { messageOf } from "./message.ts";
 
 /** A done file as it may name what its session has waiting. */
 export interface StandingHandover extends LookingHandover {
@@ -56,35 +74,158 @@ export interface ArrivingWaiting extends ArrivingLooks {
 	readonly questsAt?: string;
 }
 
+/** How an item is known that a done file doesn't keep, as it is said. */
+const UNKEPT = ["check", "signal:file"];
+
 /**
- * What `session` has waiting on its person for `quest`, for its carry
- * to name; nothing yet.
+ * Those of `held`, a quest's items, that a carry of `session` names,
+ * as its presence says each: the ones it owns, the most a presence
+ * says. One a sweep put off for want of a session goes as ready,
+ * which it is again once its session runs.
+ */
+function namedAlong(held: readonly WaitingItem[], session: string): SaidToDo[] {
+	return toDosToSay(
+		held
+			.filter((one) => one.owner?.session === session)
+			.map((one) => (one.wasReady ? { ...one, ready: true } : one)),
+	);
+}
+
+/**
+ * What `session` has waiting on its person for `quest` in `from`, for
+ * its carry to name ({@link namedAlong}); nothing where it owns none
+ * or has no quest, so its done file says nothing of them.
  */
 export function waitingAlong(
-	_session: string,
-	_quest: string | undefined,
-	_from?: string,
+	session: string,
+	quest: string | undefined,
+	from: string = waitingFolder(),
 ): readonly SaidToDo[] | undefined {
-	return undefined;
+	if (quest === undefined) return undefined;
+	const said = namedAlong(waitingOf(from, quest), session);
+	return said.length > 0 ? said : undefined;
 }
+
+/** Whether `how`, as a to-do says it, is kept where `toDo` arrives. */
+const keptHow = (how: string | undefined, toDo: SaidToDo): boolean =>
+	how === undefined ||
+	how === "person" ||
+	(!UNKEPT.includes(how) && toDo.machine !== undefined);
+
+/** Whether `toDo` arrives known done, and ready, as it was said. */
+const keptWhole = (toDo: SaidToDo): boolean =>
+	keptHow(toDo.done, toDo) && keptHow(toDo.readyBy, toDo);
 
 /**
  * What to tell a session before it leaves of the items in `along`
- * that arrive as the person's to say; nothing yet.
+ * that arrive as the person's to say, or nothing where each arrives
+ * known as it was.
  */
 export function checksStaying(
-	_along: readonly SaidToDo[] | undefined,
+	along: readonly SaidToDo[] | undefined,
 ): string | undefined {
-	return undefined;
+	const staying = (along ?? []).filter((toDo) => !keptWhole(toDo));
+	if (staying.length === 0) return undefined;
+	return `What this session has waiting on its person goes with it, but how ${staying.length === 1 ? "one item is" : `${staying.length} items are`} known done or ready does not: a check's command, the path of a file and a signal that names no machine stay on this machine, so each arrives as the person's to say. Once this session runs where it lands, say each again with mesh_wait, with how it is known there: ${staying.map((toDo) => toDo.id).join(", ")}.`;
 }
 
-/** Keeps the items `handover` names as its session's own; none yet. */
+/** `how` as an item's file keeps it, the person's where it isn't kept. */
+function knowing(how: string | undefined, toDo: SaidToDo): Knowing {
+	return how !== undefined && how !== "person" && keptHow(how, toDo)
+		? { signal: how.slice("signal:".length) }
+		: { by: "person" };
+}
+
+/**
+ * `toDo` as an item of `quest` that `session`, not yet started, owns,
+ * said here at `now`: the time this machine's sweep holds what another
+ * machine says of its session against.
+ */
+function arrivedItem(
+	toDo: SaidToDo,
+	quest: string,
+	session: string,
+	now: Date,
+): WaitingItem {
+	const { when, at, deadline, machine, steps, raisedAt } = toDo;
+	return {
+		id: toDo.id,
+		title: toDo.title,
+		why: toDo.why ?? "",
+		minutes: toDo.minutes,
+		...(when === undefined ? {} : { when }),
+		window: null,
+		quest,
+		ready: toDo.ready,
+		doneWhen: knowing(toDo.done, toDo),
+		...(toDo.ready || toDo.readyBy === undefined
+			? {}
+			: { readyWhen: knowing(toDo.readyBy, toDo) }),
+		...(at === undefined ? {} : { at }),
+		...(deadline === undefined ? {} : { deadline }),
+		...(machine === undefined ? {} : { where: { machine } }),
+		...(steps === undefined ? {} : { steps }),
+		// Ended until its start here says it runs (../../mesh/waiting.ts).
+		owner: { session, address: sessionAddress(session), state: "ended" },
+		...(raisedAt === undefined ? {} : { raisedAt }),
+		...(toDo.said > 0 ? { said: toDo.said } : {}),
+		checkedAt: now.toISOString(),
+	};
+}
+
+/** What becomes of an item that isn't kept, as the line ends. */
+const STAYS =
+	"An item not kept here is said by no session here, and stands on the machine it left until its session says it again.";
+
+/**
+ * Keeps the items `handover` names as its session's own in the
+ * waiting folder `arriving` names, this machine's where it names
+ * none, in the file of the quest arrived for and under that quest's
+ * lock where the quest is here. Its caller has held the done file to
+ * the session asked to arrive. An item of another quest than the one
+ * arrived for is passed over, as is one that reads as no to-do, and
+ * one that stands here under the same name from a later saying
+ * stays as it is. What isn't kept is told once, with why; nothing is
+ * thrown: the arrival is whole without them.
+ */
 export function keepArrivedWaiting(
-	_handover: StandingHandover,
-	_arriving: ArrivingWaiting,
-	_now?: Date,
+	handover: StandingHandover,
+	arriving: ArrivingWaiting,
+	now = new Date(),
 ): void {
-	// Nothing is kept yet.
+	const named = handover.waiting;
+	if (!Array.isArray(named) || named.length === 0) return;
+	const { session } = handover;
+	const quest = questArrivedFor(handover, arriving.scratch);
+	const read = toDosSaid(named).toDos ?? [];
+	const own = read.filter((toDo) => toDo.quest === quest);
+	let kept = 0;
+	let failed: string | undefined;
+	try {
+		if (quest !== undefined && own.length > 0) {
+			const folder = arriving.waitingInto ?? waitingFolder();
+			const dir = join(arriving.questsAt ?? questsDir(), quest);
+			const keep = (): void => {
+				const here = new Map(
+					waitingOf(folder, quest).map((one) => [one.id, one.said ?? 0]),
+				);
+				for (const toDo of own) {
+					if ((here.get(toDo.id) ?? -1) > toDo.said) continue;
+					addWaiting(folder, arrivedItem(toDo, quest, session, now), now);
+					kept += 1;
+				}
+			};
+			if (existsSync(dir)) withQuestLock(dir, keep);
+			else keep();
+		}
+	} catch (error) {
+		// Its work and its log still arrive; the line says the rest.
+		failed = messageOf(error);
+	}
+	if (kept === named.length) return;
+	arriving.wantsLeft?.(
+		`Of the ${named.length} its done file says session ${session} has waiting on its person, ${kept} ${kept === 1 ? "is" : "are"} kept here${failed === undefined ? ": the rest read as no item of the quest arrived for, or stand here from a later saying" : ` and the keeping stopped (${failed})`}. ${STAYS}`,
+	);
 }
 
 /** Where what a session has standing is read, each given in tests. */
