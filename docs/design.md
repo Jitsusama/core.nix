@@ -3874,6 +3874,88 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Slack's bots are learned from Slack, and a thread's reply that
+  names him knocks** (2026-12-16, Joel having asked why channel
+  names were typed into a list at all, under the same word of his
+  as the entries below: "let's build it and iterate as we go
+  along"). The entry below on what he set in Slack left two things:
+  the bots whose direct messages are only counted were still a list
+  a machine typed, and a reply in a thread that names him by a
+  group's handle lay with no sound. A notice names a direct
+  message's sender by name alone, so which names are bots' must be
+  known before one comes. Slack's daemon already asks Slack who
+  each direct message is with, to name it, a few each round, and
+  Slack marks a bot there (`is_bot`). So
+  the daemon keeps each such name as it learns it, by workspace,
+  for no ask more of Slack, and says them with what he set
+  (`addressed`'s `bots`); the notices daemon counts a direct
+  message from one of them, or from one the machine gives, as it
+  does a channel he reads every message of. They're kept in a file
+  in the runtime folder, beside the messages done and for its
+  owner alone as that is: the rounds name
+  ten conversations each and the notices daemon reads what he set
+  every ten minutes, so without the file every bot would knock for
+  a quarter of an hour after each update restarted the daemon. At
+  home that day 14 of his 85 direct messages were bots', each with
+  a whole name and no shown one, so the whole name is what's kept,
+  and each of the three the machine typed was one of them by that
+  name; the other eleven knocked until now and are counted from
+  here, as the page he read says of a bot's direct message. Slack's
+  own bot isn't marked one and stays a person: it's who reminds him
+  of what he asked it to. Anybody who may add a program to the
+  workspace names it, so a bot that goes by the whole name of a
+  person he has a direct message with is said as no bot, since a
+  person silenced costs more than a bot that knocks. Asking Slack's
+  daemon who sent a direct message as its
+  notice comes was turned down, since a person's knock would then
+  wait on, or be lost with, a daemon that's down; so was reading
+  every direct message's person at each `addressed`, 170 asks of
+  Slack. A reply the notices daemon asks of, any with words by the
+  entries below, that was none of the channel's posts is now looked
+  for: among the channel's newest where it was sent there too, and
+  else in the threads of the channel's newest hundred messages last
+  replied to since two minutes before it came, three at most, the
+  last replied to first, each read from then. Found, it's said
+  `named` where it holds his id or the id of a group he's in, as a
+  post is, and the notices daemon has it to him: it knocks and is
+  what needs him, in a channel he reads every message of too. Short
+  replies repeat each other, so of several alike the reply is the
+  one its notice trailed, the newest that came no later than it,
+  and one "thanks" that names him doesn't make the next knock. The
+  journal says such a reply by its notice's id, apart from a post,
+  and each direct message from a bot by its id, so a day's journal
+  shows how many were counted with no sound.
+  That's two to five asks of Slack for a reply's notice where one
+  was, for some 55 replies a day, so they rest on a wait of their
+  own: Slack asking them to stop costs no post its answer. None is
+  begun later than a second and a half into the search, since the
+  notices daemon waits three for the whole answer, and what Slack
+  refuses is said in the journal once for each reason, by the
+  channel's id. Known wrong: a bot's message
+  knocks until the round that names it and the next read of what he
+  set, up to ten minutes on; a bot renamed is learned by its new
+  name only once the daemon starts again, and none is ever
+  forgotten; the file goes at a reboot, so each is learned again;
+  a person is told from a bot of their name by their profile's
+  whole name alone, and only once a round has named their direct
+  message, so one whose notices name them otherwise is counted as
+  the bot that took their name;
+  and the bots a machine typed still hold until the lists go. A
+  reply isn't found, and lies with no sound as before, where its
+  thread began further back than the channel's newest hundred
+  messages, where more than three threads were replied to in those
+  two minutes, or more than thirty replies came in its own; where
+  the answer takes longer than the three seconds the notices daemon
+  waits, which that daemon's journal then says as Slack's daemon
+  not answering; in a group's direct message, which isn't asked of;
+  where it holds no word but the mention; and where it's answered
+  in its own words before its notice comes, when it's taken for
+  that answer. That a thread's first
+  post says when it was last replied to, and comes first among its
+  replies, was read at home in one channel where every message
+  begins a thread, 8 threads and 18 replies, none mentioning a
+  group; no reply that names him by a group has yet been seen
+  found on his machine.
 - **A meeting he's in with others knocks as it starts** (2026-12-16,
   under the same word of Joel's as the entries below: "let's build
   it and iterate as we go along"; the page he'd read says the
@@ -4012,9 +4094,10 @@ What each studio round settled, newest first, with the reason.
   ask through the next notice's, said once, where each went on
   through it, and a wait asked of reading his settings apart, so
   neither costs the other its answer. Known wrong: a bot's direct
-  message is still told by the machine's list; a group's handle in a
-  thread's reply still isn't told, since only a channel's posts are
-  read for it; until the first read after a start only the machine's
+  message was still told by the machine's list, and a group's handle
+  in a thread's reply wasn't told, since only a channel's posts were
+  read for it, both until the entry at the top; until the first read
+  after a start only the machine's
   lists hold, and with none every channel's notice is to him, which
   on a machine nobody signs in to Slack on lasts; where Slack won't
   list the groups, a post names him by his own id alone; two posts

@@ -1180,7 +1180,11 @@ in
               options.bots = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
-                description = "Senders whose direct messages are a program's, not a person's.";
+                description = ''
+                  Senders whose direct messages are a program's, not a
+                  person's, beside those the program's daemon learns
+                  there (`posted`).
+                '';
               };
               options.everyMessage = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
@@ -1203,8 +1207,9 @@ in
             channel not set to tell him every message is a reply in a
             thread he follows: it reaches as far and lies for him the same
             way, and makes no sound, unless the program's daemon says it
-            was a post (`posted`). His names and the channels he set to
-            every message are read from the program itself where its
+            was a post, or a reply that names him (`posted`). His names,
+            the channels he set to every message and the bots that
+            write to him are read from the program itself where its
             daemon says them, so nothing here need be given; what is
             given is held to as well. With no names given or read a
             mention can't be told from such a reply, so both sound. The

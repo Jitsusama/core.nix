@@ -67,7 +67,21 @@ another in a circle.
   `untold`, with what undoes it and no word of what changes for the
   person, and the session is told with its next turn so its reply
   can say what the merger didn't. Nothing is said of a merge a
-  landing here already tells of, of one whose merge commit
+  landing here already tells of, of one a session here heard said
+  landed (`landing-heard.ts`), of one whose merge commit
   `review_offer merge` made, or of one more than a day old
   (`lib/mesh/looks/untold.ts`). A quest with no session left on the
   machine is read by nobody, so a merge of its is said by nobody.
+- `landing-heard.ts`: hearing that a change of the session's quest
+  landed, said on any machine. Every landing a tool says is told to
+  its repository's network (`../landing-notes.ts`), and a session
+  that hears that note for a change its quest's record keeps writes
+  the change as said, so a merge made on another machine, a squash
+  or a rebase among them, is not told to the person as one that
+  told them nothing. It is heard as each message is taken, live and
+  at a start's catch-up, whether or not the note reaches the
+  session, and it writes the change's judgement alone, so a note
+  forged in a landing's form hides that one line from the person
+  and says nothing landed. A note heard
+  after the net already said the merge untold mends nothing, and a
+  session that starts later than its catch-up reaches hears none.

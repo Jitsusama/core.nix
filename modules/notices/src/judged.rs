@@ -296,6 +296,13 @@ impl Judge {
         }
     }
 
+    /// Whether a notice is a direct message from a bot, which its
+    /// sender's notices are counted for with no sound.
+    pub fn from_a_bot(&self, notice: &Notice) -> bool {
+        let addressed = self.addressed.get(&notice.app.to_lowercase());
+        addressed.is_some_and(|addressed| addressed.from_a_bot(&notice.summary))
+    }
+
     /// What to ask its sender's daemon of a notice just judged, where it's
     /// a channel's that only the channel's history can tell of.
     pub fn asks(&self, notice: &Notice) -> Option<Asked> {
