@@ -139,7 +139,10 @@ another in a circle.
   it is journalled as no session's, so no session's `undo`
   takes it. A row an ended session held for the person's word
   over that hypha's conclude or retire is taken out of its kept
-  rows, so no start raises one over a closed hypha. Still wrong: a machine of theirs that says no build
+  rows, so no start raises one over a closed hypha. A hypha whose
+  held conclude the person answered "Keep It Open" is passed
+  over, whatever its session asked since: only a word of theirs
+  is newer than theirs. Still wrong: a machine of theirs that says no build
   is not held against; a machine that is ended before
   the update lands takes the record with it, so its hyphae stay
   open; a revert that names no commit is not read; and a revert

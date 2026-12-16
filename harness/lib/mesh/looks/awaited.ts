@@ -24,12 +24,22 @@
  * stands. Any later conclude or retire of it that is not so held
  * forgets it, so one concluded by its session and opened again is
  * not concluded on the older word.
+ *
+ * A conclude the person left undone on its row ("Keep It Open") is
+ * kept too, as each conclude is asked: the seal asks anew once
+ * their answer has waited half a day, and the row it then raises
+ * says nothing of the answer before it. Kept beside the record, it
+ * has delivery pass the hypha over whatever was asked since.
  */
 
 import { stateDir } from "../../internal/paths.ts";
 import { openCount, openOnQuest, questsListed } from "../open-on-quest.ts";
 import { waitingFolder } from "../waiting.ts";
-import { forgetConcludeAwaits, keepConcludeAwaits } from "./delivered.ts";
+import {
+	forgetConcludeAwaits,
+	keepConcludeAwaits,
+	keepLeftOpen,
+} from "./delivered.ts";
 import { ownChangesBeside } from "./own-changes.ts";
 import { ownChanges } from "./own-landed.ts";
 import type { Undelivered } from "./undelivered.ts";
@@ -39,6 +49,29 @@ interface Loaded {
 	readonly questId?: string | null;
 	readonly questDir?: string | null;
 	readonly questsRoot: string;
+}
+
+/**
+ * The act on `quest` that the seal holds for the person's word, as
+ * it names one (extensions/quest-workflow/verbs/seal-asked.ts): what
+ * the row of that act is kept under.
+ */
+export function sealActKey(
+	action: "conclude" | "retire",
+	quest: string,
+): string {
+	return `seal:${action}:${quest}`;
+}
+
+/**
+ * Keep that the person left the conclude of the hypha `state` has
+ * loaded undone on its row, where `left` says they had as this
+ * conclude or retire was asked: read before the seal is asked, which
+ * may ask them anew and so forget it.
+ */
+export function keepLeftAtSeal(state: Loaded, left: boolean): void {
+	if (!left || !state.questId) return;
+	keepLeftOpen(ownChangesBeside(stateDir("looks")), state.questId);
 }
 
 /** Whether nothing is open on the hypha `state` has loaded, as the seal counts. */

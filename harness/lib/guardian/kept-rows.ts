@@ -193,32 +193,51 @@ export function takeKeptRows(
 	writeKeptRows(from, [], dir);
 }
 
+/** The sessions that keep a file of rows in `dir`, by the ids their files are named for. */
+function sessionsKept(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => name.slice(0, -".json".length));
+	} catch {
+		// No session kept a row on this machine.
+		return [];
+	}
+}
+
 /**
  * Take the rows of the acts `keys` name out of every session's file,
  * as what did such an act by another road than its session does:
  * the act is done, so no start of a session that held a row for it
- * raises one over it. It is for acts whose sessions have ended; a
- * session that runs holds its rows in its process, lowers them
- * itself, and writes its file anew from what it holds.
+ * raises one over it. It is for acts whose sessions have ended: a
+ * session that runs holds its rows in its process and writes its
+ * file anew from what it holds. A file its session wrote between
+ * the reading and the writing here is left as that session wrote it.
  */
 export function dropKeptRowsOf(
 	keys: readonly string[],
 	dir = keptRowsDir(),
 ): void {
-	let files: string[];
-	try {
-		files = readdirSync(dir);
-	} catch {
-		// No session kept a row on this machine.
-		return;
-	}
-	for (const name of files) {
-		if (!name.endsWith(".json")) continue;
-		const session = name.slice(0, -".json".length);
+	for (const session of sessionsKept(dir)) {
 		const rows = readKeptRows(session, dir);
 		const stand = rows.filter(({ key }) => !keys.includes(key));
-		if (stand.length < rows.length) writeKeptRows(session, stand, dir);
+		if (stand.length === rows.length) continue;
+		const now = JSON.stringify(readKeptRows(session, dir));
+		if (now === JSON.stringify(rows)) writeKeptRows(session, stand, dir);
 	}
+}
+
+/**
+ * Whether a session's file says the person left the act `key` undone
+ * on its row: their answer, kept past the end of the session that
+ * was told it.
+ */
+export function leftKeptRowOf(key: string, dir = keptRowsDir()): boolean {
+	return sessionsKept(dir).some((session) =>
+		readKeptRows(session, dir).some(
+			(row) => row.key === key && row.left === true,
+		),
+	);
 }
 
 /**

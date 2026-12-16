@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	dropKeptRowsOf,
 	type KeptRow,
+	leftKeptRowOf,
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
@@ -215,15 +216,35 @@ describe("the rows a session takes from the one it carries on from", () => {
 
 describe("an act done by another road than its session", () => {
 	it("leaves every session's file without its row, and with the rows of other acts", () => {
+		const retire = { ...CLOSE, key: "seal:retire:H1" };
 		writeKeptRows("s-1", [CLOSE, MERGE], dir);
-		writeKeptRows("s-2", [CLOSE], dir);
+		writeKeptRows("s-2", [CLOSE, retire], dir);
 		writeKeptRows("s-3", [MERGE], dir);
+		fs.writeFileSync(join(dir, "note.txt"), "no session's file");
 
-		dropKeptRowsOf([CLOSE.key, "seal:retire:H1"], dir);
+		dropKeptRowsOf([CLOSE.key, retire.key], dir);
 
 		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
 		expect(readKeptRows("s-2", dir)).toEqual([]);
 		expect(readKeptRows("s-3", dir)).toEqual([MERGE]);
+		expect(fs.readFileSync(join(dir, "note.txt"), "utf8")).toBe(
+			"no session's file",
+		);
+	});
+
+	it("is known as left by the person where any session's file says so of it", () => {
+		writeKeptRows("s-1", [CLOSE, { ...MERGE, left: true }], dir);
+		const before = leftKeptRowOf(CLOSE.key, dir);
+		writeKeptRows("s-2", [{ ...CLOSE, left: true }], dir);
+
+		expect(before, "another act's answer was read as this one's").toBe(false);
+		expect(leftKeptRowOf(CLOSE.key, dir), "their answer was not read").toBe(
+			true,
+		);
+		expect(
+			leftKeptRowOf(CLOSE.key, join(dir, "none")),
+			"a folder that is not there said they left it",
+		).toBe(false);
 	});
 
 	it("does nothing where no session kept a row", () => {

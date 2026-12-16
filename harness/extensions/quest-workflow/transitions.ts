@@ -20,6 +20,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { keptPriority } from "../../lib/core/quest/said.ts";
+import { leftOnItsRow } from "../../lib/guardian/wanted.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import {
 	type AsyncMutex,
@@ -41,7 +42,11 @@ import { setJournalSession } from "../../lib/internal/quest/fields/structural-jo
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
-import { keepAwaitedAtSeal } from "../../lib/mesh/looks/awaited.ts";
+import {
+	keepAwaitedAtSeal,
+	keepLeftAtSeal,
+	sealActKey,
+} from "../../lib/mesh/looks/awaited.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
@@ -576,6 +581,11 @@ async function dispatch(
 				params.action,
 				params,
 				signal,
+			);
+			// Their "Keep It Open" is kept before the seal may ask them anew.
+			keepLeftAtSeal(
+				state,
+				leftOnItsRow(ctx, sealActKey("conclude", state.questId ?? "")),
 			);
 			const held = sealHeld(
 				state,

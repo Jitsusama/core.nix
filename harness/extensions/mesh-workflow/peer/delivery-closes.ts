@@ -41,6 +41,14 @@
  * the conclude takes both acts out of every session's kept rows
  * (lib/guardian/kept-rows.ts).
  *
+ * A hypha whose held conclude the person answered "Keep It Open" is
+ * passed over: their word holds it open, and only a word of theirs
+ * is newer. It is read from the kept row of the session they
+ * answered, and kept beside the hypha's record from then on and
+ * from each conclude asked after their answer, so a conclude asked
+ * anew and not answered, and a swept file, lift nothing. A hypha
+ * sealed by another road has it forgotten.
+ *
  * One hypha whose record can't be read or written holds up no
  * other: it is passed over, and held again at a later turn.
  */
@@ -53,7 +61,10 @@ import {
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { createQuestState } from "../../../lib/core/quest/state.ts";
 import { bulkConcludeOrRetire } from "../../../lib/core/quest/verbs/structural.ts";
-import { dropKeptRowsOf } from "../../../lib/guardian/kept-rows.ts";
+import {
+	dropKeptRowsOf,
+	leftKeptRowOf,
+} from "../../../lib/guardian/kept-rows.ts";
 import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
@@ -64,17 +75,21 @@ import {
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { FROM_PERSON, isAddress } from "../../../lib/mesh/address.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
+import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
 import {
 	buildsSaid,
 	concludeAwaits,
 	type Delivery,
 	deliveredLine,
 	deliveryOf,
+	forgetLeftOpen,
 	heldAgainst,
 	keepHeldAgainst,
+	keepLeftOpen,
 	keepOnce,
 	keepTried,
 	leaveForGood,
+	leftOpen,
 	leftOpenLine,
 	triedAgainst,
 	undoneLine,
@@ -199,12 +214,25 @@ function depthOf(index: QuestIndex, quest: string): number {
 }
 
 /**
+ * Whether the person left the conclude of `quest` undone on its row,
+ * as its record in `dir` or a session's kept row says: kept beside
+ * the record once read, so it holds past the file that said it.
+ */
+function leftOpenByThem(dir: string, quest: string): boolean {
+	if (leftOpen(dir, quest)) return true;
+	if (!leftKeptRowOf(sealActKey("conclude", quest))) return false;
+	keepLeftOpen(dir, quest);
+	return true;
+}
+
+/**
  * `quest` as a hypha delivery may conclude, or nothing where it may
  * not: it keeps a record in `dir` written within thirty days, is in
  * `index` and not sealed, has nobody on it as `heard` tells, has a
- * landing and no change still to settle, and was asked for by a cell
- * or had its conclude held for delivery with the changes it has now.
- * One whose record can't be read now is passed over.
+ * landing and no change still to settle, was asked for by a cell or
+ * had its conclude held for delivery with the changes it has now,
+ * and the person did not leave its conclude undone. One whose record
+ * can't be read now is passed over.
  */
 function awaitingOne(
 	dir: string,
@@ -215,7 +243,11 @@ function awaitingOne(
 ): Awaiting | undefined {
 	const entry = index.quests.get(quest);
 	if (entry === undefined || someoneOn(heard, index, quest)) return undefined;
-	if (isSealedStatus(entry.doc.frontMatter.status)) return undefined;
+	if (isSealedStatus(entry.doc.frontMatter.status)) {
+		// Sealed by another road: a word from before it holds nothing after.
+		if (leftOpen(dir, quest)) forgetLeftOpen(dir, quest);
+		return undefined;
+	}
 	if (now - writtenAt(ownerFolder(dir, quest)) > LEFT_ASKED_FOR_MS) {
 		return undefined;
 	}
@@ -228,6 +260,7 @@ function awaitingOne(
 		}
 		const urls = changes.map(({ url }) => url);
 		if (!cell && !concludeAwaits(dir, quest, urls)) return undefined;
+		if (leftOpenByThem(dir, quest)) return undefined;
 		return {
 			quest,
 			dir: entry.dir,
@@ -389,9 +422,11 @@ function conclude(
 	} catch {
 		// Concluded with the bulk conclude's line alone.
 	}
-	// The acts the seal holds for the person's word, as it names them
-	// (extensions/quest-workflow/verbs/seal-asked.ts): done or moot now.
-	dropKeptRowsOf([`seal:conclude:${one.quest}`, `seal:retire:${one.quest}`]);
+	// The acts the seal holds for the person's word: done or moot now.
+	dropKeptRowsOf([
+		sealActKey("conclude", one.quest),
+		sealActKey("retire", one.quest),
+	]);
 	return true;
 }
 
