@@ -117,8 +117,9 @@
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
   which its row says first until he has, and saying when he last wrote in it only
-  where its presence says a moment not ahead of the clock, straight after what it
-  needs him for or is doing, what it last chose peeked at from its
+  where its presence says a time as text that is after 1970 began and no more than a
+  minute ahead of the clock, ahead of what it waits on, landed, spent and holds, in
+  its fold where it asks him at length, what it last chose peeked at from its
   plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
