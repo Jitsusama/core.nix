@@ -21,7 +21,9 @@ and one kind of run any machine asks.
   let go; a run saying a command, a folder or an act beside its
   commit, an id that isn't whole or no one machine is refused
   before anything is laid. It is handed on with its command beside
-  its commit, and a far node from before the word is said as one.
+  its commit, and a far node from before the word is said as one;
+  the person's own is handed on unjudged and an agent's only as a
+  run of its session would be.
   What it laid is kept a day past its end, eight to a machine, the
   rest let go as the next begins, and its last line says so.
 - `lanes.rs`: the lanes a worker sprouts on the machine that dialled

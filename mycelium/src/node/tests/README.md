@@ -45,8 +45,8 @@ areas sharing one would hide one from a reader:
   line's most each stop the command, its asker told why. An asker
   that hangs up before the end stops it, the command reading no
   end, and so does one that hangs up while the command reads
-  nothing. An act, a second command and too many bytes start
-  nothing, and a run that says it came from another machine is fed
+  nothing. An act, a second command, a commit and too many bytes
+  start nothing, and a run that says it came from another machine is fed
   as any asked here. `run_fed/linked.rs` holds a fed run placed on
   another machine: fed across a link this node dialled and kept by
   both nodes, stopped there where its asker or the link goes before

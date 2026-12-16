@@ -2,7 +2,7 @@
 //! declares in a scratch of the run's own and runs the command
 //! there, strictly fenced whoever asked it.
 //!
-//! The person's words, 11 December 2026: "we need to support running
+//! The person's words: "we need to support running
 //! commands across machines connected to the mycelium." A run found
 //! on the far machine only what that machine already held, so a
 //! check of a change ran there only once somebody had carried the
@@ -216,18 +216,27 @@ async fn a_run_at_a_commit_saying_more_than_its_commit_is_refused_whole() {
         serde_json::from_value::<Run>(said).expect("it reads as a run")
     };
     for (asked, says) in [
-        (with("command", json!(["true"])), "names a command of its own"),
+        (
+            with("command", json!(["true"])),
+            "names a command of its own",
+        ),
         (with("folder", json!("/var/empty")), "names a folder"),
         (with("act", json!({"name": "says-so"})), "says it is an act"),
     ] {
         let why = refused(&link, asked).await;
         assert!(why.contains(says), "one that {says} is refused so: {why}");
         assert!(
-            why.ends_with("`mycelium run --need machine=MACHINE --commit REPOSITORY@ID -- COMMAND`"),
+            why.ends_with(
+                "`mycelium run --need machine=MACHINE --commit REPOSITORY@ID -- COMMAND`"
+            ),
             "ending on the ask that works: {why}"
         );
     }
-    for (repository, id) in [("nest", "0123abc"), ("nest", &ID.to_uppercase()), ("../nest", ID)] {
+    for (repository, id) in [
+        ("nest", "0123abc"),
+        ("nest", &ID.to_uppercase()),
+        ("../nest", ID),
+    ] {
         let asked = at_commit(&persons("skiff", "true"), repository, id);
         let why = refused(&link, asked).await;
         assert!(
@@ -290,6 +299,31 @@ async fn a_far_node_from_before_a_run_at_a_commit_is_said_as_one() {
     );
 }
 
+// Every run at a commit is fenced as a strict agent's, and who asked
+// it stays who the node judged: its command leaves this machine as
+// any run's does, so the one judge of what leaves it is asked of an
+// agent's, here one no session is proved of, and never of the
+// person's own, which the two cases above hand on.
+#[tokio::test]
+async fn an_agents_run_at_a_commit_leaves_its_machine_only_as_a_run_of_its_session_would() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    keeps_wren_paid_for(&link);
+    let wren = link.asks.running_as("wren", vec![Ran::Exited(0)]);
+    let agents = Run {
+        by: Some(By::Agent(crate::declared::Kind::Fence)),
+        ..run_of("wren", "true")
+    };
+    assert_eq!(
+        refused(&link, at_commit(&agents, "nest", ID)).await,
+        "skiff sends wren no run of this session: its node finds it on no quest its realm \
+         shares, so its words stay: run it on skiff instead",
+        "an agent's is put to the judge as any run it asks is"
+    );
+    let crossed = wren.lock().expect("what wren was asked");
+    assert!(crossed.is_empty(), "and wren is asked nothing");
+}
+
 // KP0L6A's terms: the end's line names the folder kept and when it
 // goes; a laid commit is kept a day past its run's end and a machine
 // keeps eight, the rest let go as the next such run begins.
@@ -314,18 +348,29 @@ async fn a_laid_commit_is_kept_past_its_run_and_let_go_as_a_later_one_begins() {
     let (_, err, ended) = heard_both(said).await;
     assert_eq!(ended, Ran::Exited(0), "it ran");
     let after = kept(dir.path());
-    assert_eq!(after.len(), 8, "the one ended two days ago is let go: {after:?}");
+    assert_eq!(
+        after.len(),
+        8,
+        "the one ended two days ago is let go: {after:?}"
+    );
     assert!(!old.exists(), "{after:?}");
-    let own = after.last().expect("its own, the newest");
+    let made = |name: &&String| name.len() > "commit.8".len();
+    let own = after
+        .iter()
+        .find(made)
+        .expect("its own, named by when it began");
     let laid = scratch.join(own).join("tmp").join("nest");
-    assert!(laid.join("laid").exists(), "what it laid is kept past its end");
-    let line = err.lines().last().unwrap_or_default();
     assert!(
-        line.starts_with("skiff keeps") && line.contains(&laid.display().to_string()),
+        laid.join("laid").exists(),
+        "what it laid is kept past its end"
+    );
+    let ending = err.lines().last().unwrap_or_default();
+    assert!(
+        ending.starts_with("skiff keeps") && ending.contains(&laid.display().to_string()),
         "its last line names the folder kept, the machine first: {err}"
     );
     assert!(
-        line.contains("or sooner once 8 later ones are kept"),
+        ending.contains("or sooner once 8 later ones are kept"),
         "and when it goes: {err}"
     );
     let (_, said) = link.run(asked).await.expect("it is taken");

@@ -354,7 +354,14 @@ fn a_run_that_says_the_flag_twice_tolerates_both_taints() {
 fn a_run_names_the_commit_it_runs_at_and_no_folder_or_input_beside_it() {
     let at = "nest@0123456789abcdef0123456789abcdef01234567";
     let line = |more: &[&'static str]| {
-        let line = ["mycelium", "run", "--need", "machine=osprey", "--commit", at];
+        let line = [
+            "mycelium",
+            "run",
+            "--need",
+            "machine=osprey",
+            "--commit",
+            at,
+        ];
         let typed = (line.into_iter().chain(more.iter().copied())).chain(["--", "true"]);
         Command::try_parse_from(typed).map(|asked| asked.action)
     };
