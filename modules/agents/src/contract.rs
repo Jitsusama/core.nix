@@ -41,11 +41,52 @@ pub fn now_ms() -> i64 {
 /// Lays beside the collection `inputs` hold a status whose heartbeat
 /// is of the contract's moment, so that spend-watch vouches for it.
 pub fn vouching(inputs: &mut Inputs) {
+    vouching_read(inputs, Value::Null);
+}
+
+/// The same, the status saying `read` as when its watch last read
+/// every log (`logsReadAt`), where that is anything at all.
+pub fn vouching_read(inputs: &mut Inputs, read: Value) {
     let (heard, now) = (std::time::Instant::now(), now_ms());
     inputs.spend_watch.collected(inputs.spend.clone());
-    let beat = json!({"heartbeat": now / 1000});
+    let mut beat = json!({"heartbeat": now / 1000});
+    if !read.is_null() {
+        beat["logsReadAt"] = read;
+    }
     inputs.spend_watch.beat(Some(&beat), true, (heard, now));
     inputs.spend_watch.show(&mut inputs.spend, heard);
+}
+
+/// An id as pi makes a session's, begun at `ms` since 1970: a UUID of
+/// version 7, which opens with that instant.
+pub fn id_begun(ms: i64) -> String {
+    let hex = format!("{ms:012x}");
+    format!("{}-{}-7000-8000-000000000000", &hex[..8], &hex[8..])
+}
+
+/// Gives the session `key` of `realm` a new id begun at `ms`, as a cell
+/// whose address an earlier id held, the watch's books naming the new
+/// id as they named the old; the id is returned.
+pub fn resumed(realm: &mut Value, key: &str, ms: i64) -> String {
+    let id = id_begun(ms);
+    realm["session"][key]["presence"]["session"] = json!(id);
+    for book in ["sessionsOver", "sessions", "sessionsToday"] {
+        if let Some(said) = realm["spend"][book].get(key).cloned() {
+            realm["spend"][book][&id] = said;
+        }
+    }
+    id
+}
+
+/// Lays in `realm`'s collection the watch's book by quest, which says it
+/// names the month's spenders and names `quests`, each a quest's whole
+/// id with what it says that quest spent over each span.
+pub fn by_quest(realm: &mut Value, quests: &[(&str, Value)]) {
+    realm["spend"]["questsOver"] = json!({});
+    realm["spend"]["questsOverNames"] = json!("month");
+    for (quest, said) in quests {
+        realm["spend"]["questsOver"][*quest] = said.clone();
+    }
 }
 
 /// The realm's records of `kind` as the node serves them, each keyed

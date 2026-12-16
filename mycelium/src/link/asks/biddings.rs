@@ -344,10 +344,7 @@ impl Unkepts {
         if many != 10_u64.pow(many.ilog10()) {
             return None;
         }
-        let shown = why.chars().take(WHY_SHOWN);
-        let why: String = shown
-            .map(|c| if crate::declared::escaped(c) { ' ' } else { c })
-            .collect();
+        let why = crate::record::letters::shown(why, WHY_SHOWN);
         let of = kind.of();
         let count = match many {
             1 => format!("the first of this link {of}, and the next is said when there are ten"),

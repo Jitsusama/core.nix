@@ -309,6 +309,9 @@ pub struct Folders {
     /// The machine rows last read of the claims folder, which every
     /// clone of this store reads and keeps between asks.
     rows: Arc<rows::Rows>,
+    /// The sessions gone last read of the claims folder, kept between
+    /// asks as the rows are ([`gone`]).
+    gone: Arc<gone::Kept>,
     /// What each worker's links left to be watched once they ended,
     /// until the machine's one watch takes it up.
     watched: super::left::Watched,
@@ -782,6 +785,7 @@ impl Folders {
             listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
+            gone: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
@@ -3855,15 +3859,6 @@ struct Saying {
     before: Option<(String, Value)>,
     now: Option<(String, Value)>,
     later: bool,
-}
-
-/// A session another machine ran, as kept once let go here.
-#[derive(Deserialize, serde::Serialize)]
-struct Gone {
-    /// When it was let go, in milliseconds since the epoch.
-    at: i64,
-    /// Its presence, as its machine last wrote it.
-    presence: Value,
 }
 
 /// Now, in milliseconds since the epoch.

@@ -234,7 +234,7 @@ impl<'s, 'a> Page<'s, 'a> {
 
     /// Spend's figures: its costliest cells, each by what it spent today.
     fn spenders(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.spent())
+        page::spenders(&self.place, &self.spent(), &self.survey.spans)
     }
 
     /// What its cells hold together, processors as cores and memory in
@@ -620,10 +620,8 @@ mod tests {
             &json!([{"said": "\u{2026}"}]),
             "a node yet to say a machine has ruled none it runs on out of reach"
         );
-        let unspent = |_: &str| None;
         let unread = Survey {
             spend_seen: SpendSeen::Unread,
-            spent: &unspent,
             ..read.survey()
         };
         let charts = place(&unread, "repo.charts").expect("charts is listed");
@@ -634,7 +632,6 @@ mod tests {
         );
         let shared = Survey {
             spend_seen: SpendSeen::Hidden,
-            spent: &unspent,
             ..read.survey()
         };
         let charts = place(&shared, "repo.charts").expect("charts is listed");
@@ -660,7 +657,6 @@ mod tests {
             let empty = Survey {
                 networks: vec![&adrift],
                 spend_seen,
-                spent: &unspent,
                 ..read.survey()
             };
             let post = place(&empty, "outside.post").expect("the post's network is listed");

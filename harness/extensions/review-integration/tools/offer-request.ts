@@ -51,6 +51,7 @@ export interface OfferParams {
 	expectedHead?: string;
 	person?: string;
 	noticeKind?: SaidNoticeKind;
+	undo?: string;
 	reviewers?: string[];
 	labels?: string[];
 	labelMode?: "add" | "set";

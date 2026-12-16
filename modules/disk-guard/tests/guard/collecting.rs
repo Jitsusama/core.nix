@@ -2577,6 +2577,17 @@ fn linking_waits_for_a_spare_moment_and_a_healthy_store() {
     steps_then_wait(&mut guard, &SAVING);
     assert!(saving.linked().is_empty(), "{:?}", saving.linked());
 
+    // A battery is the person's, whatever its charge: neither the
+    // store's routine listing nor its linking is spent from one.
+    let unplugged = Store::new();
+    let mut guard = unplugged.guard(unplugged.config("0%", "0%"));
+    steps_then_wait(&mut guard, &crate::daemon::on_battery(100));
+    assert_eq!(
+        (lists(&unplugged), unplugged.linked()),
+        (0, Vec::new()),
+        "a healthy store was listed or linked off the charger, on a full battery"
+    );
+
     let pressed = Store::new();
     let mut guard = pressed.guard(pressed.config("100%", "0%"));
     pressed.step_until(&mut guard, |store| {

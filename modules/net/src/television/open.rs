@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
-use super::super::power::{Stands, standing};
+use super::super::power::{Stands, mine, standing};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
@@ -115,6 +115,8 @@ pub(crate) enum Paged {
     /// It answered with what isn't a page: a status, or more than a TV's
     /// page says.
     Otherwise(String),
+    /// This machine couldn't ask, which says nothing of the TV: why.
+    Unsent(String),
 }
 
 /// Why the TV didn't take an act.
@@ -292,7 +294,7 @@ fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
     match standing(mac, ask) {
         Stands::On => Ok(()),
         Stands::Standby => Err(Unacted::Standby),
-        Stands::Silent(why) => Err(Unacted::Silent(why)),
+        Stands::Silent(why) | Stands::Unsent(why) => Err(Unacted::Silent(why)),
         Stands::Stranger(what) => Err(Unacted::Stranger(what)),
         Stands::Unpowered => Err(Unacted::Unpowered),
     }
@@ -398,6 +400,7 @@ fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
         Err(ureq::Error::BodyExceedsLimit(_)) => {
             Paged::Otherwise("it said more than a TV's page does".to_owned())
         }
+        Err(error) if mine(&error) => Paged::Unsent(error.to_string()),
         Err(error) => Paged::Silent(error.to_string()),
     }
 }
@@ -429,15 +432,12 @@ fn unsent(error: &ureq::Error) -> bool {
         ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)
         | ureq::Error::HostNotFound
         | ureq::Error::ConnectionFailed => true,
-        ureq::Error::Io(io) => matches!(
-            io.kind(),
-            ErrorKind::ConnectionRefused
-                | ErrorKind::HostUnreachable
-                | ErrorKind::NetworkUnreachable
-                | ErrorKind::NetworkDown
-                | ErrorKind::AddrNotAvailable
-                | ErrorKind::PermissionDenied
-        ),
+        ureq::Error::Io(io) => {
+            matches!(
+                io.kind(),
+                ErrorKind::ConnectionRefused | ErrorKind::HostUnreachable
+            ) || mine(error)
+        }
         _ => false,
     }
 }

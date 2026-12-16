@@ -904,7 +904,7 @@ ShellRoot {
             "summary of mycelium"]);
         Expect.same("its parts, its names and its acts, in the daemon's order", names(rows),
             ["Standing", "Work", "Cells", "Networks", "Machine", "AI Spend", "Footprint",
-                "Landed", "Address", "Quest", "Session", "Folder", "Go To", "Talk", "Favourite",
+                "Landed", "Address", "Quest Id", "Session", "Folder", "Go To", "Talk", "Favourite",
                 "Map", "Pause", "Carry Home", "Stop"]);
         const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
         Expect.same("a cell on another's page is a door, its Return still Go To",

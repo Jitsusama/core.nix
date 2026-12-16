@@ -13,6 +13,8 @@ mod anchor;
 mod backing;
 mod band;
 #[cfg(target_os = "linux")]
+mod battery;
+#[cfg(target_os = "linux")]
 mod beats_told;
 mod budgets;
 mod caches;

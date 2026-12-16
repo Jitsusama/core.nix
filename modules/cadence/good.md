@@ -232,12 +232,24 @@ holding a space, as one broken across two lines does, is counted too.
   looks give those: one form whether an opener leads or several are given by as many.
   Where the looks give three openers or fewer each is said with its count, so none is
   said one hour and gone the next as a count moves. Where they give more, which three are
-  named moves as a count moves by one, the third named among them, and one that gives way
-  is counted with its looks. It is a warning and no count rests on it: a look's
+  named moves as a count moves by one, up or down: one look more of an opener only counted
+  can leave the third named out, and one look fewer of any of the three, as when a look
+  leaves the days read, can leave that one out, the first said among them. One that gives
+  way is counted with its looks. In every form the line ends by saying that
+  `cadence landed --format json` gives, for each look it passes over when it is run, the
+  id, the session and the opener as the file holds them. The two don't read the same
+  looks: the hour reads those of sessions with no work named for them and
+  `cadence landed` those of every session, each at its own moment, so the two can say
+  different counts, openers and first looks at once with nothing wrong in either, and a
+  look the hour said can be gone when the command is run. It is a warning and no count
+  rests on it: a look's
   id, its opener and its session are its file's words, and whoever writes the folder can
-  write as many files as it likes. It can outvote the rest, give a harness's own opener
-  with an id that sorts first and be the look said beside it, so one file has a session
-  of its choosing named as one to ask, or, among openers as many give, give any name
+  write as many files as it likes. It can outvote the rest. It can give an opener said as
+  a harness's is, with an id that sorts first, and be counted among the harness's looks
+  and said beside them: any record is said as every record is, and names are said alike
+  that differ only in what a short word doesn't keep. So one file has a session of its
+  choosing named as one to ask and, where the looks give three openers or fewer, a word
+  of its choosing said each hour. Or, among openers as many give, it can give any name
   where a harness's opener is no name, or a name that sorts ahead of a harness's, so a
   harness's is only counted. Nor are the openers
   known a guard against a written file, since one that names no opener is read as his
@@ -487,7 +499,11 @@ holding a space, as one broken across two lines does, is counted too.
 - Measures: `pains-said-again`
 - Target: 0 pains in the last day that he had to say again: one saying the same as a pain told
   closed before he said it, or one whose own words say he has said it before. A floor, since
-  the hearer knows two pains as one by their words and hears one machine's logs.
+  the hearer knows two pains as one by their words and hears one machine's logs. It misses a
+  repeat of under four words of meaning, one said before the hearer's run first saw the
+  closing, and words that say he has said it before in a way the hearer holds no mark for.
+  The row never leads the hour: a day's passing alone moves it, and the hearer sends each
+  pain to its owner itself.
 - Joel, 11 Nov 18:4x: "we need to learn from all pain points with all the things and be in a
   constant improvement loop. nothing can be out of spec for this."
 - Over costs him: he says a thing twice. A fix told closed didn't hold, or a rule he gave

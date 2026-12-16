@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 
+use super::super::{App, OTHERWISE, REFUSED};
 use super::*;
 
 /// A list in which the TV said nothing of any app, for `why`.

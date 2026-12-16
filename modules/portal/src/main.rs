@@ -108,7 +108,7 @@ fn help() -> Help {
             "--to PID",
             "have the window that process runs show the cell, and open none",
         )
-        .option("--wait", "wait for the node, or the cell, to be there")
+        .option("--wait", "wait for the node, or the cell of that address")
         .exit(
             Exit::Failed,
             "the join ended badly, or the terminal couldn't be drawn on",
