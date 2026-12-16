@@ -65,6 +65,9 @@ const FLAGS: [&str; 9] = [
 /// How many of `FLAGS` it can't start without.
 const NEEDED: usize = 7;
 
+/// A minute, in the milliseconds notices are dated by.
+const MINUTE: i64 = 60_000;
+
 /// Where it serves, keeps and reads.
 struct Args {
     socket: PathBuf,
@@ -458,17 +461,17 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     // notice the shell has been told of is already kept.
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking, from_bots) = {
+        let (told, owed, asking, silent) = {
             let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
             if let Err(why) = store::write(&kept, &held.holding) {
                 eprintln!("notices: can't write {}: {why}", kept.display());
             }
             let owed = std::mem::take(&mut held.owed);
             let asking = std::mem::take(&mut held.asking);
-            let from_bots = std::mem::take(&mut held.from_bots);
-            (records(&mut held), owed, asking, from_bots)
+            let silent = held.silent();
+            (records(&mut held), owed, asking, silent)
         };
-        counted(&from_bots);
+        counted(&silent.0, &silent.1);
         shared.change(told, json!({}));
         for (id, asked, at) in asking {
             ask(Arc::clone(&state), asker.clone(), id, asked, at);
@@ -483,12 +486,22 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 }
 
 /// Says each direct message from a bot in the journal, so a day's shows
-/// how many were counted with no sound: by its notice's id, as the
-/// journal holds no word of a sender's.
-fn counted(from_bots: &[u32]) {
+/// how many were counted with no sound, and each kept from knocking
+/// since its conversation had (`unknocked`, with how long since, in
+/// milliseconds), so a day's shows how long letters lay unread while
+/// messages came in silence: by its notice's id, as the journal holds
+/// no word of a sender's.
+fn counted(from_bots: &[u32], unknocked: &[(u32, i64)]) {
     for id in from_bots {
         eprintln!(
             "notices: notice {id} was a direct message from a bot, so it's counted with no sound"
+        );
+    }
+    for (id, since) in unknocked {
+        let minutes = since / MINUTE;
+        eprintln!(
+            "notices: notice {id} made no sound, since its conversation knocked {minutes} \
+             minutes before and that lies unread"
         );
     }
 }

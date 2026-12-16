@@ -28,5 +28,10 @@
   and the journal told what was read by its counts alone, again as the bots known grow,
   and each direct message from a bot by its notice's id; and a post the program's daemon says
   names him is to him in a channel he hears every message of too, as is a thread's reply it
-  says names him, which lay with no sound until then
+  says names him, which lay with no sound until then; and a conversation knocks once while
+  its notice lies unread, the next to him making no sound and lying for him from its own
+  coming until he reads it, one after notices were held knocking where none of the run had,
+  a thread that only lay knocking at the first to him, his safe word's and a critical one
+  knocking whatever lies unread, an answer that would knock held to the same one knock, and
+  each kept quiet so left for the journal by its id with how long since the knock
 ''
