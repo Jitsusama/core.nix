@@ -200,18 +200,27 @@ describe("the marker a host that starts rests a conversation on", () => {
 	it("is one naming this boot's token, though the boot's time reads later than its file's", async () => {
 		const parks = await marked(THIS_BOOT);
 
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, -1))).toBe(true);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, -1)),
+			"rested on, by its token",
+		).toBe(true);
 	});
 
 	it("is none naming another boot's token, which that start resumes", async () => {
 		const parks = await marked(EARLIER_BOOT);
 
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, 1))).toBe(false);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, 1)),
+			"rested on, though it names another boot",
+		).toBe(false);
 	});
 
 	it("is none whose boot can't be judged now, which a moment on may read as an earlier boot's", async () => {
 		const named = await marked(EARLIER_BOOT);
-		expect(restsOn(A, WAKE, named, boot(undefined, 1), vi.fn())).toBe(false);
+		expect(
+			restsOn(A, WAKE, named, boot(undefined, 1), vi.fn()),
+			"rested on, while this boot's token won't read",
+		).toBe(false);
 
 		const plain = await marked();
 		expect(
@@ -222,6 +231,7 @@ describe("the marker a host that starts rests a conversation on", () => {
 				{ token: () => THIS_BOOT, booted: () => undefined },
 				vi.fn(),
 			),
+			"rested on, while the boot's time won't read",
 		).toBe(false);
 	});
 
@@ -244,15 +254,27 @@ describe("the marker a host that starts rests a conversation on", () => {
 	it("is one naming no token that was written since the boot began, and none written before", async () => {
 		const parks = await marked();
 
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, 1))).toBe(true);
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, -1))).toBe(false);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, 1)),
+			"rested on, written since the boot began",
+		).toBe(true);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, -1)),
+			"rested on, written before the boot began",
+		).toBe(false);
 	});
 
 	it("is none naming another holder's wake, or where there is none", async () => {
 		const parks = await marked(THIS_BOOT, "/elsewhere/wake");
 
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, 1))).toBe(false);
-		expect(restsOn(A, WAKE, join(dir, "none"), boot(THIS_BOOT, 1))).toBe(false);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, 1)),
+			"rested on, though another holder's wake is named",
+		).toBe(false);
+		expect(
+			restsOn(A, WAKE, join(dir, "none"), boot(THIS_BOOT, 1)),
+			"rested on, where no marker is",
+		).toBe(false);
 	});
 });
 
@@ -312,7 +334,10 @@ describe("a given-up child's conversation", () => {
 			expect(restGivenUp(entry(), place), "rested").toBeUndefined();
 
 			expect(written(host), "the earlier boot's token gone").toEqual(before);
-			expect(restsOn(A, before.wake, host.parks, place.booted)).toBe(true);
+			expect(
+				restsOn(A, before.wake, host.parks, place.booted),
+				"rested on, by its new file's time",
+			).toBe(true);
 			host.parked.unwatch(A);
 		});
 

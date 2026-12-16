@@ -124,6 +124,7 @@ describe("a marker naming this boot's token", () => {
 
 		expect(
 			askWake("s-live", "2-80ECO2-1-aaaa", folder, new Date(), stepped()),
+			"its wake asked",
 		).toBe(true);
 		expect(existsSync(join(folder, "s-live.wake")), "its wake written").toBe(
 			true,
@@ -153,7 +154,9 @@ describe("a marker naming another boot's token", () => {
 			askWake("s-old", "2-80ECO2-1-aaaa", folder, new Date(), steady()),
 			"a wake no holder watches is never asked",
 		).toBe(false);
-		expect(existsSync(join(folder, "s-old.wake"))).toBe(false);
+		expect(existsSync(join(folder, "s-old.wake")), "a wake written").toBe(
+			false,
+		);
 	});
 
 	it("goes at the next start, and only it", () => {
@@ -203,12 +206,15 @@ describe("a marker naming a token where this boot's can't be read", () => {
 	it("stands as a park, and no start clears it, since nothing judges it", () => {
 		const path = parked("s-live", THIS_BOOT);
 
-		expect(isParked("s-live", folder, stepped(UNREAD))).toBe(true);
+		expect(
+			isParked("s-live", folder, stepped(UNREAD)),
+			"a park, its boot untold",
+		).toBe(true);
 		expect(readParked("s-live", folder, stepped(UNREAD))?.session).toBe(
 			"s-live",
 		);
 		expect(clearOutlivedParks(folder, stepped(UNREAD))).toEqual([]);
-		expect(existsSync(path)).toBe(true);
+		expect(existsSync(path), `${path} stands`).toBe(true);
 	});
 });
 
@@ -217,9 +223,15 @@ describe("a marker naming no token, as one made before markers named one", () =>
 		const path = parked("s-plain");
 
 		expect(madeIn(path, steady())).toBe("this");
-		expect(isParked("s-plain", folder, steady())).toBe(true);
+		expect(
+			isParked("s-plain", folder, steady()),
+			"a park, written since the boot began",
+		).toBe(true);
 		expect(madeIn(path, stepped())).toBe("another");
-		expect(isParked("s-plain", folder, stepped())).toBe(false);
+		expect(
+			isParked("s-plain", folder, stepped()),
+			"a park, written before the boot began",
+		).toBe(false);
 		expect(clearOutlivedParks(folder, stepped())).toEqual(["s-plain"]);
 	});
 
@@ -231,7 +243,10 @@ describe("a marker naming no token, as one made before markers named one", () =>
 		};
 
 		expect(madeIn(path, untimed)).toBe("untold");
-		expect(isParked("s-plain", folder, untimed)).toBe(true);
+		expect(
+			isParked("s-plain", folder, untimed),
+			"a park, the boot's time untold",
+		).toBe(true);
 	});
 
 	it.each<[string, unknown]>([
@@ -299,7 +314,9 @@ describe("a marker naming no token, as one made before markers named one", () =>
 describe("a marker that isn't there", () => {
 	it("was made in no boot, and is no park", () => {
 		expect(madeIn(parkedPath("s-none", folder), steady())).toBeUndefined();
-		expect(isParked("s-none", folder, steady())).toBe(false);
+		expect(isParked("s-none", folder, steady()), "a park, with no marker").toBe(
+			false,
+		);
 		expect(markerRead(parkedPath("s-none", folder), steady())).toBeUndefined();
 	});
 
@@ -315,7 +332,10 @@ describe("a marker that isn't there", () => {
 		const unlookable = `${parkedPath("s-long", folder)}${"x".repeat(5000)}`;
 
 		expect(() => madeIn(unlookable, steady())).toThrow(/ENAMETOOLONG/);
-		expect(isParked(`s-long${"x".repeat(5000)}`, folder, steady())).toBe(false);
+		expect(
+			isParked(`s-long${"x".repeat(5000)}`, folder, steady()),
+			"a park, by a name too long to look at",
+		).toBe(false);
 	});
 });
 
