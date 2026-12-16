@@ -99,13 +99,17 @@ impl Folders for Here {
     }
 }
 
-/// Counts the disk `path` is on by walking each of `declared`'s roots
-/// that lie on it, as `who`, laying the swap files the kernel lists
-/// (`swaps`) to none: none where `stop` said to stop before the
-/// walk's end. A class with no root on this disk is another disk's,
-/// and a disk no class has a root on isn't counted: a walk of nothing
-/// learns nothing, and kept it would read as a count made.
+/// Counts the disk the open folder `on` is on, which `path` named, by
+/// walking each of `declared`'s roots that lie on it, as `who`, laying
+/// the swap files the kernel lists (`swaps`) to none: none where `stop`
+/// said to stop before the walk's end. The disk is the handle's, so
+/// whoever asked what kind of disk that is asked of the one walked,
+/// whatever `path` has come to name since. A class with no root on
+/// this disk is another disk's, and a disk no class has a root on isn't
+/// counted: a walk of nothing learns nothing, and kept it would read as
+/// a count made.
 pub fn disk(
+    on: &OwnedFd,
     path: &Path,
     declared: &BTreeMap<String, Class>,
     swaps: &[std::path::PathBuf],
@@ -113,7 +117,7 @@ pub fn disk(
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
-    let disk = crate::pool::pool(path)?;
+    let disk = crate::pool::pool_held(on)?;
     let Some(Walked {
         classes,
         notes,

@@ -352,7 +352,17 @@ impl Account {
             .into_iter()
             .filter(|swap| crate::pool::pool(&swap.path).is_ok_and(|on| on == here))
             .collect();
-        let counted = kept(counts).into_iter().find(|count| count.disk == here);
+        // A Btrfs pool is numbered by its filesystem's own id, which
+        // stays its own. Any other disk is numbered by its device, which
+        // a restart can hand to another disk, so a count kept under
+        // that number is this disk's only while a root of a class it
+        // counted lies here: the other disk's roots don't.
+        let lies_here = |count: &Counted| {
+            let mut roots = count.classes.iter().flat_map(|class| &class.roots);
+            pool.is_some() || roots.any(|root| crate::pool::pool(root).is_ok_and(|on| on == here))
+        };
+        let mut counted = kept(counts).into_iter();
+        let counted = counted.find(|count| count.disk == here && lies_here(count));
         let (between, counted_at) = counted
             .as_ref()
             .map_or((0, None), |count| (count.between, Some(count.at)));

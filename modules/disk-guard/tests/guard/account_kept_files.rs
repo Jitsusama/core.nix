@@ -15,7 +15,7 @@
 //! a glance, which is held here to the kernel's own count.
 
 use crate::account_kept::{DECEMBER_9, SHORT, least, measured, store_read, written};
-use crate::accounting::{account, counted, sysfs};
+use crate::accounting::{account, counted_on, sysfs};
 use crate::cli::{Machine, write_file};
 use disk_guard::accounting::{names_no_place, pool};
 use disk_guard::cli::{
@@ -140,7 +140,6 @@ fn says_both_guards_days(said: &Value) {
 /// the store's owner is is written here, concluded.
 fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 11] {
     let (env, root) = (&machine.env, &machine.root);
-    let disk = disk_guard::pool::pool(root).unwrap();
     let machines = |file: &str| env.system_state.join(file);
     // The quest the store's owner is, over before any file comes: it
     // is the account's config that says where it is read.
@@ -169,7 +168,7 @@ fn steps(machine: &Machine) -> [(PathBuf, &'static str, String); 11] {
         (
             machines(disk_guard::accounting::KEPT),
             "classes",
-            serde_json::to_string(&[counted(disk, DECEMBER_9)]).unwrap(),
+            serde_json::to_string(&[counted_on(root, DECEMBER_9)]).unwrap(),
         ),
         (machines(disk_guard::written::FILE), "written", written()),
         (

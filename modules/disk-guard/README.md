@@ -4043,10 +4043,8 @@ let go thirty days on, as any disk's not counted since is.
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. Such a disk is known by its device's number, which a restart may give another disk:
-  count it again after one. A Btrfs disk whose trees can't be reached, as where
-  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
-  clones is a Mac's alone.
+  said. A Btrfs disk whose trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is
+  refused and never walked in their place. What follows of clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first
@@ -4091,7 +4089,16 @@ let go thirty days on, as any disk's not counted since is.
   so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
   every root is on another disk is that disk's to count and isn't said here; a disk no class
   has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
-  still names every declared class, one rooted on another disk at nothing.
+  still names every declared class, one rooted on another disk at nothing. The command holds
+  open the folder it was asked of, asks of that handle whether the disk is Btrfs, and walks
+  the handle's disk: asked by name twice, a name aimed at a Btrfs disk between the two would
+  have that disk walked and its trees' count replaced.
+- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart
+  may give another disk. So the account says a count kept under a disk's number only where a
+  root of a class it counted still lies on that disk: after a restart that moved the numbers
+  it says the disk isn't counted, where it would have said another disk's classes as this
+  one's at that count's hour, until root counts it again. A count whose every root is gone
+  since reads the same way.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
