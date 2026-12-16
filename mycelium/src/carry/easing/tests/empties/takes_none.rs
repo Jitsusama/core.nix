@@ -21,7 +21,12 @@ fn said_beside(others: &[Machine]) -> Value {
     let realm: Vec<Machine> = std::iter::once(skiff)
         .chain(others.iter().cloned())
         .collect();
-    first_look(&realm, &[cell("s1")])["empties"][0].clone()
+    let line = first_look(&realm, &[cell("s1")]);
+    let said = line["empties"]
+        .as_array()
+        .expect("what it says of emptying");
+    assert_eq!(said.len(), 1, "it says of S1, and of no other");
+    said[0].clone()
 }
 
 /// What is said of S1 where skiff's node may carry to no machine.
@@ -34,6 +39,8 @@ fn by_the_rule() -> Value {
     )
 }
 
+/// No machine skiff's node hears of would take a carry, each for a
+/// cause of its own, and no reading is among them: the rule is said.
 #[test]
 fn a_session_stays_by_the_rule_of_who_takes_a_carry_where_no_machine_heard_of_would() {
     assert_eq!(said_beside(&[]), by_the_rule(), "skiff hears of no other");
@@ -62,6 +69,8 @@ fn a_session_stays_by_the_rule_of_who_takes_a_carry_where_no_machine_heard_of_wo
     );
 }
 
+/// Tern would take a carry and is too full, so a reading is why:
+/// wren, which would take none, doesn't turn that into the rule.
 #[test]
 fn a_named_worker_too_full_is_said_by_its_space_though_one_unnamed_stands_beside_it() {
     assert_eq!(
