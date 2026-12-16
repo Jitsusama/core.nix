@@ -21,8 +21,6 @@
 //! has them kept after ([`Starts::keeps_first`]). The address is its
 //! presence's own word, as the id is, and proves nothing.
 
-use std::io::Write;
-
 use serde::{Deserialize, Serialize};
 
 use super::Hold;
@@ -164,18 +162,12 @@ impl Starts {
     /// Appends `lines`, a line for each first naming kept, to the
     /// book's file.
     fn write_first(&self, book: &mut Book, lines: &str) {
-        let written = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut file| file.write_all(lines.as_bytes()));
-        match written {
-            Ok(()) => book.written += lines.len() as u64,
-            Err(error) => said!(
+        if let Err(error) = self.appends(book, lines) {
+            said!(
                 "the first session to name a hold isn't kept in {}: {error}. The start keeps \
                  it while this node runs, and the file says it when it is next written whole",
                 self.file.display()
-            ),
+            );
         }
     }
 }

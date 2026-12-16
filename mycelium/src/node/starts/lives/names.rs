@@ -383,18 +383,21 @@ impl Starts {
             lines.push_str(&line);
             lines.push('\n');
         }
-        let written = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut file| file.write_all(lines.as_bytes()));
-        match written {
-            Ok(()) => book.written += lines.len() as u64,
-            Err(error) => said!(
+        if let Err(error) = self.appends(book, &lines) {
+            said!(
                 "a session's naming of a hold isn't kept in {}: {error}. The start keeps it \
                  while this node runs, and the file says it when it is next written whole",
                 self.file.display()
-            ),
+            );
         }
+    }
+
+    /// Appends `lines` to the book's file in one write, and counts
+    /// them as written where they were.
+    pub(super) fn appends(&self, book: &mut Book, lines: &str) -> std::io::Result<()> {
+        let mut file = (std::fs::OpenOptions::new().create(true).append(true)).open(&self.file)?;
+        file.write_all(lines.as_bytes())?;
+        book.written += lines.len() as u64;
+        Ok(())
     }
 }
