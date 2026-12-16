@@ -1186,6 +1186,7 @@ mod tests {
     mod fed;
     mod out_of_shape;
     mod quests;
+    mod regrows;
 
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};

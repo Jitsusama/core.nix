@@ -229,7 +229,9 @@ module:
   that tern made the machine a case keeps, how an end starts on a
   link another machine dialled, apart from its node, and the start
   of a lane a session on tern sprouts on skiff with no repository,
-  with what skiff answers each other start of a worker it dialled.
+  with what skiff answers each other start of a worker it dialled,
+  and what two asks refused alike leave: each answered why, the
+  node asked nothing, and what the log said of it.
 - `marks_ahead.rs`: a link let in while the millisecond past its
   machine's last drop is less than a keep ahead of the clock, as a
   clock set back leaves it. The link is let in at that millisecond,
@@ -459,6 +461,16 @@ module:
   node's own dial of a line of its SSH file did, or of a word of
   its start that is the name its far end says, and refused over
   any other in words that say what proves a link and end on a way.
+- `regrows.rs`: a regrow one machine's node asks of another's. The
+  end hands it to its node as that machine's, with who asked there,
+  for a machine beside, the machine that made this one and a line
+  its own dial reached, and answers what its node answers; an end no
+  key proved, an ask that names a session past its bound or an asker
+  that is no address, and a worker of this machine are each refused
+  in one fixed line, the node handed nothing. And the end that
+  asks: a regrow its node hands it is sent only to an end whose
+  hello says `regrows`, and to one that doesn't its node is told at
+  once that nothing was asked.
 - `worker_sprouts.rs`: a lane a worker sprouts on the machine that
   dialled it. Its start is handed to this machine's node said
   proven, with gates answered or none; a worker's start that is no

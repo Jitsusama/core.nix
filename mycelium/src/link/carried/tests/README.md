@@ -39,3 +39,6 @@ its length:
   with them, and an ask that names one is put to no end whose
   hello says no `entries_as` and handed to no link whose `Carry`
   said none.
+- `regrows.rs`: a regrow as the node hands it to such a link.
+  It is handed to no link whose `Carry` never said `regrows`, the
+  asking answered in words that end on the way that stands.

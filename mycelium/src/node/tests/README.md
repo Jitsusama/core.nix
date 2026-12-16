@@ -1820,7 +1820,7 @@ areas sharing one would hide one from a reader:
   asked for its cell in the hold begun, as its line kept them. None
   is regrown,
   each in its own words, where no line names it, it is another
-  machine's, two lines keep it, it is present, it ended itself and
+  machine's that no link reaches, two lines keep it, it is present, it ended itself and
   took that back in no later line, its hold was ended as asked, the
   node set out to regrow it three times within the hour, a strictly
   fenced session asks, a cell asks while the person has stopped
@@ -1830,6 +1830,8 @@ areas sharing one would hide one from a reader:
   look, and regrown by when asked within the day; one laid aside is
   believed only as the node's own, and goes after a day, as a line
   names its session again, where it doesn't read and past 256.
+  `regrown/` holds one carried to another machine's node, and one
+  told and asked again while it is under way.
 - `bulk_sent.rs`: a session's scratch parts sent as a node is asked
   at its socket. A send whose carry is marked as going to the
   machine is answered with its parts, nothing of them sent, and how
