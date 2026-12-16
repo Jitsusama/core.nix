@@ -33,8 +33,9 @@ pub const QUIET_SECONDS: i64 = 1200;
 
 /// How many cores taken on a machine that holds no session say it
 /// has work in hand, as a run lent to it: one whole core, which a
-/// machine that only keeps itself doesn't take.
-pub const IN_HAND: f64 = 1.0;
+/// machine that only keeps itself doesn't take. The least a run in
+/// hand is counted as taking, so a machine whose run sleeps has it.
+pub const IN_HAND: f64 = crate::placement::HELD;
 
 /// How long after the line before it a line may be read and still
 /// follow it unbroken: two and a half minutes, one line missed of
