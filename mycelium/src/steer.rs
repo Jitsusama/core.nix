@@ -793,6 +793,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 
 #[cfg(test)]
 mod tests {
+    mod again;
     mod asleep;
     mod unread;
     use super::*;
