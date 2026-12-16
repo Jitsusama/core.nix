@@ -720,7 +720,10 @@ impl Screens {
     /// that look, so the next asks after the same apps first. It still has
     /// the apps its last look answered as apps through `KEPT_THROUGH`
     /// failed looks in a row, which a busy few minutes don't take from it,
-    /// and none after, so a look that never comes back can't keep them.
+    /// and none after, so a look that never comes back can't keep them:
+    /// the look that drops them says so and forgets which it answered, so
+    /// the next look to answer asks after each again rather than serving
+    /// the list Home has just said isn't known (apps kept round's F14).
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
     /// one within the hour, as does one holding a cut-short sweep's asks
@@ -771,6 +774,15 @@ impl Screens {
                     let failed = before.unwrap_or_default().saturating_add(1);
                     if failed <= KEPT_THROUGH {
                         tv.apps = named(&last.has);
+                    } else if failed == KEPT_THROUGH + 1 {
+                        if let Some(kept) = self.shown.get_mut(&tv.mac) {
+                            kept.has.clear();
+                        }
+                        said.push(format!(
+                            "net: the TV {}'s apps aren't known after {KEPT_THROUGH} failed \
+                             looks in a row, until a look answers",
+                            tv.mac
+                        ));
                     }
                     // Counted where the doc says, so asks that keep failing
                     // still reach the hour's sweep; one at a doubling isn't,

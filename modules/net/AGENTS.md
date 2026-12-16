@@ -302,9 +302,9 @@ opens itself, which never took a proxy.
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
   `apps` stay those the last look answered as apps through five failed
-  looks in a row, and are none after. Such a minute reads as an input
-  does: the Apps row says nothing beside it, and each app is offered
-  to open alone. A TV
+  looks in a row, each minute read as an input, each app offered
+  alone; from the sixth, said once, none, and the Apps row says not
+  known yet. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -463,12 +463,12 @@ device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
 network with `away` true, `last_on` when its source last saw it (an RFC
-3339 time, or null when it never said), its maker and model as its
-figures and a null `network`, since the network holds no entry for one
-away. `home::away` leaves out one a device on the network holds by its
+3339 time or null), its maker and model as its figures and a null
+`network`, since the network holds no entry for one away. eero's fold,
+so every reader, leaves out one a device on the network holds by its
 id, or by the hardware address its id names, in any case, as the home
-page does, and the later of one listed twice; another address the row
-was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
+page does, and the later of one listed twice; a dock's address holds
+nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -517,11 +517,11 @@ drew. What a done act changed is served before it's answered
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
-and one where eero lists the thermostat off the network, and given up
-once a round lists the device with no thermostat; an act that ends while
-the house lists no such device is kept for the next round that lists it,
-and one that ends on a device listed with no thermostat serves nothing,
-though it answers done; and a TV's power as set or an app opened or
+and one where eero lists the thermostat off the network, given up once
+a round lists the device with no thermostat; a thermostat's act ending
+while the house lists no such device is kept for the next round listing
+it, and one that ends on a device listed with no thermostat serves
+nothing, though answered done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
@@ -646,22 +646,23 @@ offers `power standby` again, never the bare key or a wake.
   ask for; instead each app's own page on 8001, which needs no token,
   answers its id with the app's name and whether it's running and on
   screen, or a 404 where it isn't installed. net asks after each id in
-  `television/apps.txt`, the community's list, four at a time, each at
-  most a second, following no redirect and read to 4 KiB, which takes
-  about a second on the home network. A name with a control in it, or
-  past 100 characters, is no app's, since it's said on a terminal. A
-  TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, is listed again, with a
-  wait shown, for up to 45 seconds, but only where its own page, giving
-  its hardware address, says it's on, since a TV just woken says nothing
-  of its apps for ten to forty seconds after its page says so. A TV in
-  standby, off or not the TV is listed once, so it fails in seconds. A
-  list is listed again only while some id went unasked or failed for a
+  `television/apps.txt`, four at a time, each at most a second,
+  following no redirect and read to 4 KiB. A name with a control in it,
+  or past 100 characters, is no app's. A TV that says no app within
+  ten seconds, or fails the first ask of each four with none
+  answered, is listed again for up to 45 seconds, but only where its
+  own page, giving its hardware address, says it's on, since a TV just
+  woken says no apps for 10 to 40 seconds after that. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds; a
+  box whose answer isn't a TV's page is refused unasked. A list is
+  listed again only while some id went unasked or failed for a
   reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
-  one refused or answered otherwise at every id. Still silent, it fails the
-  list as a TV in standby, offering `wake`; one that says some lists them, and
-  says how many ids net didn't learn either way of, refused, cut short or not
-  reached in time. Away from home nothing is asked. They're said with
+  one refused or answered otherwise at every id. Still silent, it fails as
+  its page said: on, offering `apps` again; another hardware address, as
+  maybe not the TV (a cabled TV gives its Wi-Fi one); else `wake`. One
+  that says some lists them, and says how many ids net didn't learn
+  either way of, refused, cut short or not reached in time. Away from
+  home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
   An app not in the list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no

@@ -590,8 +590,8 @@ fn a_tv_put_in_standby_shows_no_app() {
     });
     said.apps = said.app.iter().cloned().collect();
     let mut woken = said.clone();
-    set_to(&mut said, "standby", Heard::As);
-    set_to(&mut woken, "on", Heard::As);
+    set_to(&mut said, "standby", true);
+    set_to(&mut woken, "on", true);
     assert_eq!(
         (
             (said.app.is_some(), said.apps.len()),
@@ -804,7 +804,7 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
     };
     let power = format!("row:home:{TELEVISION}:power");
     let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
-    mended(&served, TELEVISION, |said| set_to(said, "on", Heard::As));
+    mended(&served, TELEVISION, |said| set_to(said, "on", true));
     let after = rows(&served.house().expect("a round was served"), &words);
     assert_eq!(
         keyed(&after, &power)["side"],
@@ -822,15 +822,19 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
 
 // A wake nobody heard changes nothing the round said: not the TV's power,
 // which its own row would draw beside its silent mark, nor whether it
-// answers, whether the round found it silent or answering.
+// answers, whether the round found it silent, on, or answering in a
+// standby a written on would hide.
 #[test]
 fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
     let words = Words::launchers();
-    for round in [asleep(), golden()] {
+    for round in [asleep(), golden(), powered_as(Some("standby"), true)] {
         let served = serving(Some(&round));
-        mended(&served, TELEVISION, |said| {
-            set_to(said, "on", Heard::Unheard);
-        });
+        let (acting, _) = standing_in(Ok((true, false)));
+        assert_eq!(
+            answered(&served, &acting, &set_power("on")),
+            json!({"done": true}),
+            "a wake sent wasn't done"
+        );
         assert_eq!(
             rows(&served.house().expect("a round was served"), &words),
             rows(&round, &words),

@@ -78,6 +78,14 @@ let
     pkgs.gnused
   ];
   gitPackages = builtins.filter (source: lib.hasPrefix "git:" source) cfg.sources;
+  # The harness by the name it had as a repository of its own, which it
+  # keeps as a package now that it is this repository's `harness` folder.
+  harnessOnceApart = "git:github.com/Jitsusama/agentic-harness.pi";
+  # Whether this account's harness is that one, and so this repository's
+  # to place: an account whose harness is another package says where its
+  # own comes from.
+  harnessIsHere =
+    cfg.harness.source == harnessOnceApart && builtins.elem harnessOnceApart gitPackages;
   urlOf = source: "https://${lib.removePrefix "git:" source}";
   # What an update is told of one package: where it is fetched from, the
   # place it is kept under, which is its own name's whatever repository
@@ -301,9 +309,16 @@ in
           in `folders` where it keeps its name, and no module's own, but
           for cadence's, whose program reads the harness's mirror at a
           path it was built with.
+
+          Left at its default, the harness is installed from this
+          repository's `harness` folder and follows `refs/judged/main`,
+          the main the harness's own gate judged whole, unless the
+          account says its own `folders` or `follows` for it. Before
+          this was the default a machine that said neither went on
+          fetching the repository the harness left.
         '';
         type = lib.types.str;
-        default = "git:github.com/Jitsusama/agentic-harness.pi";
+        default = harnessOnceApart;
       };
       install = lib.mkOption {
         description = ''
@@ -357,6 +372,19 @@ in
         message = "jitsusama.pi-packages.follows gives ${lib.concatStringsSep ", " misfollowed} a ref that isn't said whole: refs, then two names or more of letters, digits, -, _ and ., none starting or ending with a dot, ending .lock or holding two dots together, as refs/judged/main is.";
       }
     ];
+
+    # Where the harness comes from when the account says nothing: this
+    # repository's folder, at the main its gate judged whole. Each is a
+    # default alone, so an account's own word for either wins whole.
+    jitsusama.pi-packages.folders = lib.mkIf harnessIsHere {
+      ${harnessOnceApart} = lib.mkDefault {
+        repository = "github.com/Jitsusama/core.nix";
+        folder = "harness";
+      };
+    };
+    jitsusama.pi-packages.follows = lib.mkIf harnessIsHere {
+      ${harnessOnceApart} = lib.mkDefault "refs/judged/main";
+    };
 
     home.packages = [ configured ];
 

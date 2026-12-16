@@ -392,7 +392,8 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
 /// What a TV's Apps row says: the app on its screen; that the TV isn't
 /// answering, as its apps aren't then offered; that they're known once
 /// it's on, as a TV in standby isn't looked at; or that which it has
-/// isn't known yet, while it has answered as none of them.
+/// isn't known yet, while it has answered as none of them, as before
+/// its first look answers or past a few failed looks in a row.
 fn apps_side(
     place: &Place,
     apps: &[ScreenApp],

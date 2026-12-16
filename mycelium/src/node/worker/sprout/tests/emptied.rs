@@ -117,7 +117,7 @@ async fn a_lane_in_its_askers_tree_on_a_machine_being_emptied_is_refused_with_wh
             "skiff is being emptied and 5e551011's tree is on it alone, so nothing sprouts in \
              {}: sprout with no repository (--in none), or ask again once its session has \
              moved",
-            dir.path().display()
+            dir.path().canonicalize().expect("the folder").display()
         ),
         "it says why nothing begins in the folder asked, and ends on what its asker can do"
     );
