@@ -3893,8 +3893,12 @@ What each studio round settled, newest first, with the reason.
   screen, and one let through before its answer knocks, its card
   up. Known wrong: one heard inside another's burst is named by no
   line, as its knock makes no sound; his safe word's line names no
-  notice; that the taking hands what it heard to the knock is still
-  read, not run; and one held at both ends is told to the shell as
+  notice, nor one that chimes heard with it; a knock made while a
+  call is on is said as knocked though the calls program let no
+  sound play, so a count of lines is over by those; how the taking
+  works out that one came, which numbers it gathers and that it
+  hands them to the knock are still read, not run, since no check
+  loads the notices' own taking; and one held at both ends is told to the shell as
   raised though nothing shows or sounds for it.
 - **Slack's bots are learned from Slack, and a thread's reply that
   names him knocks** (2026-12-16, Joel having asked why channel
@@ -4024,8 +4028,9 @@ What each studio round settled, newest first, with the reason.
   one is on it knocks; the journal's line for the knock still says
   it was for a message to him; and that the shell knocks for a
   raise is read, not run by a check, as it was for Slack's, though
-  here a reminder still open makes that the usual way; both until
-  the entry at the top.
+  here a reminder still open makes that the usual way; the first
+  until the entry on the knock's line of the same day, which holds
+  the second's choice by a check and leaves its hand-off read.
 - **A meeting's notice says which of his four kinds it is**
   (2026-12-16, under the same word of Joel's as the entries below:
   "let's build it and iterate as we go along"). The entry below on
