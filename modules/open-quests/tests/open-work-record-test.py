@@ -251,6 +251,29 @@ def a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives(kept: 
     assert "    Said of it: ASLEEP said it carries it.\n" in record
 
 
+def a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives(kept: Kept) -> None:
+    kept.lists([quest("AAAAAA", 2), quest("BBBBBB", 2), quest("CCCCCC", 1), quest("DDDDDD", 1)])
+    kept.said(
+        {
+            "AAAAAA": {"as": "taken", "cell": ["HOLDER", "SECOND"]},
+            "BBBBBB": {"as": "taken", "cell": ["HOLDER", "ASLEEP"]},
+            "CCCCCC": {"as": "taken", "cell": []},
+            "DDDDDD": {"as": "taken", "cell": ["HOLDER", 7]},
+        }
+    )
+    kept.node_says(
+        [
+            session("HOLDER", "ZZZZZZ"),
+            session("SECOND", "YYYYYY", "quiet"),
+            session("ASLEEP", "XXXXXX", "dormant"),
+        ]
+    )
+    record = kept.written()
+    assert counted(record) == ((4, 3), (4, 3))
+    assert "[AAAAAA]" not in record
+    assert "[BBBBBB]" in record
+
+
 def a_quest_its_owner_put_down_is_listed_apart_and_not_counted(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 4), quest("BBBBBB", 1)])
     kept.said({"AAAAAA": {"as": "rests", "said": "Its owner put it down until the spring."}})
@@ -568,6 +591,7 @@ def main() -> None:
         a_cell_dormant_or_out_of_reach_holds_nothing_and_is_said,
         a_quest_one_live_cell_of_two_is_on_is_held,
         a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives,
+        a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives,
         a_quest_its_owner_put_down_is_listed_apart_and_not_counted,
         a_quest_whose_documents_stay_home_is_counted_by_its_id_alone,
         an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them,

@@ -32,7 +32,9 @@ one that is there says a record was written.
 
 `--words` names a file of what was said of a quest by whoever answers for it, which no file
 of the quest's own holds: `{"quests": {ID: {"as": HOW, "said": WORDS, "cell": ADDRESS}}}`.
-`taken` with a `cell` gives an open quest to that cell while it is live. `rests` lists an
+`taken` with a `cell` gives an open quest to that cell while it is live; a list of cells that
+carry it between them gives it to them while every one is live, since the lines of one that
+is not are then nobody's. `rests` lists an
 open quest as put down by its owner. `closed`, `done`, `taken` and `rests` each settle what
 an ended quest left, which then is counted and not listed. Any other word, as `named`, is
 shown beside its quest and settles nothing. The file is whatever a session wrote, so it is
@@ -341,6 +343,15 @@ def live_below(quest: str, children: dict[str, list[str]], live: dict[str, list[
     return False
 
 
+def carried(word: Json, answers: set[str]) -> bool:
+    """Say whether a quest is kept as carried by cells that are every one live."""
+    named = word.get("cell")
+    cells = [named] if isinstance(named, str) else named
+    if word.get("as") != "taken" or not isinstance(cells, list) or not cells:
+        return False
+    return all(isinstance(one, str) and one in answers for one in cells)
+
+
 def judged(
     found: Record, quests: list[Json], cells: list[Cell], said: dict[str, Json]
 ) -> dict[str, list[Cell]]:
@@ -356,7 +367,7 @@ def judged(
         if not open_lines(quest):
             if not live_below(quest["id"], children, live):
                 found.quiet.append(quest)
-        elif live.get(quest["id"]) or (word.get("as") == "taken" and word.get("cell") in answers):
+        elif live.get(quest["id"]) or carried(word, answers):
             found.held.append(quest)
         elif quest.get("home"):
             found.home.append(quest)
