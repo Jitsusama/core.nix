@@ -144,7 +144,7 @@ pub(super) fn is_sum(said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{PutOff, asks};
+    use super::super::{PutOff, Session, asks};
     use serde_json::{Value, json};
 
     /// The sum `want` is served with, as a session's record and each
@@ -331,6 +331,104 @@ mod tests {
             plain,
             "an ask with a part named as a look's kind of notice, but not on its look, \
              summed as the one before it"
+        );
+    }
+
+    /// A look to read, as a session lays one that asks nothing back:
+    /// that it was seen is the one answer it offers, and it says its
+    /// kind of notice where `kind` names one.
+    fn read(kind: Option<&str>, title: &str) -> Value {
+        let mut want = json!({"id": "approval@2026-12-16T09:00:00.000Z", "kind": "approval",
+            "said": "Read the report", "since": "2026-12-16T09:00:00.000Z",
+            "ask": {"choices": [{"value": "seen", "label": "Seen"}],
+                "allowOther": false, "raised": 3, "look": {"kind": "page",
+                "target": "https://example.test/report", "title": title}}});
+        if let Some(kind) = kind {
+            want["ask"]["look"]["noticeKind"] = json!(kind);
+        }
+        want
+    }
+
+    /// The sum `read` had, laid as of interest under the title The
+    /// report, while a look's kind of notice was summed with the rest:
+    /// what the daemon at d9e7fbfd served of it, and so what a file
+    /// written before the kind left the sum keeps.
+    const AS_IT_WAS: &str = "bde255e98d0c0325";
+
+    /// A look that says a kind of notice is served the sum it had
+    /// while the kind was summed (`sumWas`) beside the one it has now,
+    /// so what was kept of it before is still held to be it. No other
+    /// ask is served one, and a look that says otherwise is apart
+    /// under both.
+    #[test]
+    fn a_look_that_says_a_kind_is_served_the_sum_it_had_too() {
+        let served = |want: &Value| asks("SKIFF", want, (&PutOff::default(), 0));
+        let kind = served(&read(Some("interest"), "The report"));
+        assert_eq!(
+            kind["sumWas"],
+            json!(AS_IT_WAS),
+            "a look that says a kind of notice isn't served the sum it had while the kind \
+             was summed"
+        );
+        assert_eq!(
+            kind["sum"],
+            served(&read(None, "The report"))["sum"],
+            "a look that says a kind of notice sums otherwise than the same look saying none"
+        );
+        let question = json!({"id": "question@2026-12-16T09:00:00.000Z", "kind": "question",
+            "said": "Which tide?", "since": "2026-12-16T09:00:00.000Z"});
+        let unkind = [read(None, "The report"), look(), question];
+        assert_eq!(
+            unkind.map(|want| served(&want)["sumWas"].clone()),
+            [Value::Null, Value::Null, Value::Null],
+            "whether an ask that says no kind of notice, a look to read, a look with \
+             answers and a question in turn, is served no sum it had"
+        );
+        let other = served(&read(Some("interest"), "The report, again"));
+        assert!(
+            other["sum"] != kind["sum"]
+                && other["sumWas"] != kind["sumWas"]
+                && other["sumWas"] != kind["sum"]
+                && other["sum"] != kind["sumWas"],
+            "a look that says another title summed as the one before it, now or as it was"
+        );
+    }
+
+    /// A look he put off before the kind left the sum is kept under
+    /// the sum it had (`AS_IT_WAS`). Laid again it is still the one he
+    /// put off, to its record and to its session's standing, and rings
+    /// for nothing; one that says otherwise under its name is another
+    /// ask, as ever.
+    #[test]
+    fn a_look_put_off_under_the_sum_it_had_is_still_put_off() {
+        let want = read(Some("interest"), "The report");
+        let known = asks("SKIFF", &want, (&PutOff::default(), 0))["known"]
+            .as_str()
+            .unwrap_or("none served")
+            .to_owned();
+        let mut put_off = PutOff::default();
+        let _ = put_off.put(&known, AS_IT_WAS, 1_000);
+        let held = |want: &Value| {
+            let record = asks("SKIFF", want, (&put_off, 2_000));
+            let session = json!({"standing": "running",
+                "presence": {"addresses": ["SKIFF"], "wants": want}});
+            (
+                record["putOff"] == true,
+                record["rings"] == true,
+                put_off.holds_for(Session(&session), 2_000),
+            )
+        };
+        assert_eq!(
+            held(&want),
+            (true, false, true),
+            "whether a look put off under the sum it had with its kind is served put off, \
+             rings, and holds its session put off"
+        );
+        assert_eq!(
+            held(&read(Some("interest"), "The report, again")),
+            (false, false, false),
+            "whether a look that says another title, under the name of one he put off, is \
+             served put off, rings, and holds its session put off"
         );
     }
 
