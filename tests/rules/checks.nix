@@ -315,6 +315,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # built as a machine repository builds them, so they're held to it, once
   # the rule is seen to judge its planted repository as planted
   # (core-is-read-by-its-outputs.sh). None reads inside core, so none waits.
+  # It sees a path after the name `core` alone: one written from a file's
+  # own folder, or after `self`, as core's tests name their own files, is
+  # unseen. rules-here gives every rule the whole tree, so there it holds
+  # all of core to the same, which names no path after `core` either.
   the-examples-read-core-by-its-outputs = self.lib.coreIsReadByItsOutputs pkgs {
     name = "the-examples-read-core-by-its-outputs";
     src = ../../examples;
