@@ -140,7 +140,8 @@ pub struct Unbroken {
 /// A verdict held unbroken: the verdict, the machine it names,
 /// whether that machine holds sessions where the pack says, the
 /// time of the first line that held them, as that line said it and
-/// as read, and the time of the last.
+/// as read, the time of the last, and those every one of them said
+/// could go with the machine ([`with`]).
 #[derive(Debug)]
 struct Held {
     verdict: Verdict,
@@ -149,6 +150,21 @@ struct Held {
     since: String,
     began: jiff::Timestamp,
     last: jiff::Timestamp,
+    abreast: Vec<String>,
+}
+
+/// Those `pack` says could go together with `machine`, the emptiest
+/// first: the first `fewer` of its `emptiest_first`, less `machine`.
+fn with(pack: Option<&Pack>, machine: Option<&String>) -> Vec<String> {
+    let could = pack.map_or(&[][..], |pack| &pack.emptiest_first);
+    let together = pack.and_then(|pack| pack.fewer).unwrap_or(0);
+    let others = |name: &&String| Some(*name) != machine;
+    could
+        .iter()
+        .take(together)
+        .filter(others)
+        .cloned()
+        .collect()
 }
 
 impl Unbroken {
@@ -170,7 +186,12 @@ impl Unbroken {
     /// sessions wrongly for a minute stops nothing. A machine with
     /// no session and work in hand is neither to stop nor to empty,
     /// and a pack whose emptiest isn't the machine held says nothing
-    /// of that machine, so each breaks the count too.
+    /// of that machine, so each breaks the count too. Beside a stop
+    /// or an emptying it names those that may go at once with the
+    /// machine: each that every line of the count said could go
+    /// together with it ([`with`]), as this line orders them, since
+    /// any of a set the others would carry the going of is carried
+    /// with fewer gone.
     pub fn take(&mut self, pack: Option<&Pack>, at: &str) -> Option<Would> {
         let Ok(read) = at.parse::<jiff::Timestamp>() else {
             self.held = None;
@@ -198,30 +219,41 @@ impl Unbroken {
                 && held.last <= read
                 && read.duration_since(held.last).as_secs() <= MISSED_SECONDS
         });
-        let held = self.held.insert(unbroken.unwrap_or_else(|| Held {
-            verdict,
-            machine: machine.clone(),
-            holds,
-            since: at.to_owned(),
-            began: read,
-            last: read,
-        }));
-        held.last = read;
-        let would = |act, machine| Would {
+        let mut abreast = with(pack, machine.as_ref());
+        let held = self.held.insert(match unbroken {
+            Some(held) => {
+                abreast.retain(|name| held.abreast.contains(name));
+                Held {
+                    last: read,
+                    abreast,
+                    ..held
+                }
+            }
+            None => Held {
+                verdict,
+                machine: machine.clone(),
+                holds,
+                since: at.to_owned(),
+                began: read,
+                last: read,
+                abreast,
+            },
+        });
+        let would = |act, machine, abreast| Would {
             act,
             machine,
             since: held.since.clone(),
-            abreast: Vec::new(),
+            abreast,
         };
         if verdict == Verdict::OneMore {
-            return Some(would(Act::Start, None));
+            return Some(would(Act::Start, None, Vec::new()));
         }
         let machine = machine?;
         if read.duration_since(held.began).as_secs() < QUIET_SECONDS {
             return None;
         }
         let act = if holds? { Act::Empty } else { Act::Stop };
-        Some(would(act, Some(machine)))
+        Some(would(act, Some(machine), held.abreast.clone()))
     }
 }
 
