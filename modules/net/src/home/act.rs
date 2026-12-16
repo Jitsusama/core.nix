@@ -239,6 +239,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         }
         Asked::Press { device, key } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
+            // By its id, which the command's lookup takes first: a TV's is
+            // its hardware address, one to a device, so no name another
+            // device shares can turn the press aside.
             ran(&television.id, &["devices", &television.id, "press", key])
         }
         Asked::App { device, app, open } => {

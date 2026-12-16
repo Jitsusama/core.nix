@@ -2180,6 +2180,11 @@ in
     console = "v";
     means = "a television";
   };
+  printer = {
+    glyph = nerd "f042a";
+    console = "p";
+    means = "a printer, with its ink and the pages it has printed";
+  };
   phone = {
     glyph = nerd "f011c";
     console = "t";

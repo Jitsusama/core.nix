@@ -274,6 +274,17 @@ pub fn signed(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
         .is_ok()
 }
 
+/// Where pair-setup's every step is posted.
+const SETUP: &str = "/pair-setup";
+
+/// What pair-setup's first round trip left: the accessory's salt and its
+/// SRP public number, which the code proves against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Begun {
+    salt: Vec<u8>,
+    public: Vec<u8>,
+}
+
 /// Pairs `controller` with the accessory behind `exchange`, by its setup
 /// `code` in HAP's form, `123-45-678`, and answers the accessory as it
 /// signed itself.
@@ -283,20 +294,42 @@ pub fn setup(
     controller: &Controller,
     random: &dyn SecureRandom,
 ) -> Result<Accessory, Missed> {
-    const PATH: &str = "/pair-setup";
+    let begun = begin(exchange)?;
+    finish(exchange, &begun, code, controller, random)
+}
+
+/// Pair-setup's first round trip, which an Apple TV answers by showing
+/// the code on its screen, so the code is only asked for after it.
+pub fn begin(exchange: &mut dyn Exchange) -> Result<Begun, Missed> {
     let started = Items::new()
         .with(kind::STATE, &[1])
         .with(kind::METHOD, &[0]);
-    let answer = step(exchange, PATH, &started, 2)?;
+    let answer = step(exchange, SETUP, &started, 2)?;
     let salt = answer
         .get(kind::SALT)
         .ok_or(Missed::Unlike("it gave no salt"))?;
     let public = answer
         .get(kind::PUBLIC_KEY)
         .ok_or(Missed::Unlike("it gave no public number"))?;
+    Ok(Begun {
+        salt: salt.to_vec(),
+        public: public.to_vec(),
+    })
+}
+
+/// The rest of pair-setup once `begun`, proving `code` and swapping
+/// long-term keys under the key it leaves.
+pub fn finish(
+    exchange: &mut dyn Exchange,
+    begun: &Begun,
+    code: &str,
+    controller: &Controller,
+    random: &dyn SecureRandom,
+) -> Result<Accessory, Missed> {
+    const PATH: &str = SETUP;
     let mut secret = [0; 32];
     random.fill(&mut secret).map_err(|_| Missed::Unrandom)?;
-    let proven = srp::client(salt, public, code, &secret).ok_or(Missed::Forged)?;
+    let proven = srp::client(&begun.salt, &begun.public, code, &secret).ok_or(Missed::Forged)?;
     let proving = Items::new()
         .with(kind::STATE, &[3])
         .with(kind::PUBLIC_KEY, &proven.public)
@@ -438,4 +471,4 @@ pub fn remove(exchange: &mut dyn Exchange, controller: &Controller) -> Result<()
 
 #[cfg(test)]
 #[path = "pairing_tests.rs"]
-mod tests;
+pub(crate) mod tests;

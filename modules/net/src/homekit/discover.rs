@@ -6,13 +6,36 @@
 //! firewall may not leave; so the question goes to the accessory's own
 //! address, from a port of net's, with the unicast-answer bit set, and the
 //! accessory answers net directly (RFC 6762's section 5.5).
+//!
+//! An Apple TV says where it takes Companion Link the same way, under a
+//! service of its own, so each ask names the service it asks after.
 
 use std::io;
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-/// The service every `HomeKit` accessory on IP advertises, by its labels.
-const SERVICE: [&[u8]; 3] = [b"_hap", b"_tcp", b"local"];
+/// A DNS-SD service, by its labels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Service([&'static [u8]; 3]);
+
+impl Service {
+    /// The service every `HomeKit` accessory on IP advertises.
+    pub const HAP: Service = Service([b"_hap", b"_tcp", b"local"]);
+    /// The service an Apple TV takes Companion Link on.
+    pub const COMPANION: Service = Service([b"_companion-link", b"_tcp", b"local"]);
+
+    /// The question for every instance of the service, asking a unicast
+    /// answer.
+    fn question(self) -> Vec<u8> {
+        asking(&[(self.0.to_vec(), 12)])
+    }
+}
+
+impl Default for Service {
+    fn default() -> Self {
+        Service::HAP
+    }
+}
 
 /// What a caller needs of the advert. Verify, and every act after it,
 /// dials the port alone; only pair reads the TXT's flags, so only pair
@@ -83,8 +106,9 @@ fn said(txt: &[String], key: &str) -> Option<String> {
 }
 
 /// The question for every `_hap._tcp` instance, asking a unicast answer.
+#[cfg(test)]
 fn question() -> Vec<u8> {
-    asking(&[(SERVICE.to_vec(), 12)])
+    Service::HAP.question()
 }
 
 /// The questions, each of DNS's record kind for a name by its labels,
@@ -176,15 +200,16 @@ const INSTANCES: usize = 16;
 /// isn't turned away by a full window.
 #[derive(Debug, Default)]
 struct Heard {
+    service: Service,
     instances: Vec<(Vec<Vec<u8>>, Half)>,
     first: Option<usize>,
 }
 
 impl Heard {
-    /// Takes in what the answer `packet` says of `_hap._tcp` instances;
+    /// Takes in what the answer `packet` says of the service's instances;
     /// one that won't read adds nothing.
     fn hear(&mut self, packet: &[u8]) {
-        let Some(mut records) = records(packet) else {
+        let Some(mut records) = records(packet, self.service) else {
             return;
         };
         records.sort_by_key(|(_, record)| matches!(record, Record::Txt(_)));
@@ -247,10 +272,10 @@ impl Heard {
     fn question(&self) -> Vec<u8> {
         match self.accessory() {
             Some((owner, _)) => asking(&[
-                (SERVICE.to_vec(), 12),
+                (self.service.0.to_vec(), 12),
                 (owner.iter().map(Vec::as_slice).collect(), 16),
             ]),
-            None => question(),
+            None => self.service.question(),
         }
     }
 
@@ -275,9 +300,10 @@ enum Record {
     Txt(Vec<String>),
 }
 
-/// The SRV and TXT records the answer `packet` gives `_hap._tcp`
-/// instances, each with its instance's name; none where it won't read.
-fn records(packet: &[u8]) -> Option<Vec<(Vec<Vec<u8>>, Record)>> {
+/// The SRV and TXT records the answer `packet` gives instances of
+/// `service`, each with its instance's name; none where it won't read.
+fn records(packet: &[u8], service: Service) -> Option<Vec<(Vec<Vec<u8>>, Record)>> {
+    let Service(labels) = service;
     let count = |at: usize| {
         Some(usize::from(u16::from_be_bytes([
             *packet.get(at)?,
@@ -296,11 +322,11 @@ fn records(packet: &[u8]) -> Option<Vec<(Vec<Vec<u8>>, Record)>> {
         let kind = u16::from_be_bytes([head[0], head[1]]);
         let length = usize::from(u16::from_be_bytes([head[8], head[9]]));
         let data = packet.get(next + 10..next + 10 + length)?;
-        let an_instance = owner.len() > SERVICE.len()
+        let an_instance = owner.len() > labels.len()
             && owner
                 .iter()
                 .rev()
-                .zip(SERVICE.iter().rev())
+                .zip(labels.iter().rev())
                 .all(|(label, service)| label.eq_ignore_ascii_case(service));
         if an_instance {
             match kind {
@@ -347,19 +373,25 @@ const TXT_ROUNDS: usize = 2;
 /// Where the accessory at `address` listens, its SRV's port: verify's,
 /// and every act after it's, which dial the port alone.
 pub fn listening(address: IpAddr) -> io::Result<u16> {
-    ask(SocketAddr::new(address, 5353), Needs::Port).map(|advertised| advertised.port)
+    listening_for(address, Service::HAP)
+}
+
+/// Where the device at `address` takes `service`, its SRV's port.
+pub fn listening_for(address: IpAddr, service: Service) -> io::Result<u16> {
+    let at = SocketAddr::new(address, 5353);
+    ask(at, service, Needs::Port).map(|advertised| advertised.port)
 }
 
 /// What the accessory at `address` says of itself, its TXT's flags with
 /// its port: pair's, which alone asks whether it takes a pairing.
 pub fn advert(address: IpAddr) -> io::Result<Advertised> {
-    ask(SocketAddr::new(address, 5353), Needs::Flags)
+    ask(SocketAddr::new(address, 5353), Service::HAP, Needs::Flags)
 }
 
-/// What the accessory answering mDNS at `at` says of itself: at once
-/// where what's in is all the caller `needs`, and otherwise what came by
-/// the last round's end.
-fn ask(at: SocketAddr, needs: Needs) -> io::Result<Advertised> {
+/// What the device answering mDNS at `at` says of itself under `service`:
+/// at once where what's in is all the caller `needs`, and otherwise what
+/// came by the last round's end.
+fn ask(at: SocketAddr, service: Service, needs: Needs) -> io::Result<Advertised> {
     let socket = UdpSocket::bind(SocketAddr::new(
         if at.is_ipv4() {
             IpAddr::from([0, 0, 0, 0])
@@ -371,7 +403,7 @@ fn ask(at: SocketAddr, needs: Needs) -> io::Result<Advertised> {
     let mut buffer = [0; 9000];
     gather(
         at.ip(),
-        needs,
+        (service, needs),
         |question| socket.send_to(question, at).map(|_| ()),
         |until| read_until(&socket, &mut buffer, until),
     )
@@ -415,17 +447,21 @@ fn waited_past(kind: io::ErrorKind) -> bool {
     )
 }
 
-/// `ask`'s rounds over `send`, which puts a question to the accessory,
-/// and `receive`, which gives the next datagram and its sender until the
-/// instant it's given, or none once that has passed. Only what `address`
-/// sends is heard. Each round's reads share the one deadline.
+/// `ask`'s rounds after `service`, for what the caller `needs`, over
+/// `send`, which puts a question to the accessory, and `receive`, which
+/// gives the next datagram and its sender until the instant it's given,
+/// or none once that has passed. Only what `address` sends is heard.
+/// Each round's reads share the one deadline.
 fn gather(
     address: IpAddr,
-    needs: Needs,
+    (service, needs): (Service, Needs),
     mut send: impl FnMut(&[u8]) -> io::Result<()>,
     mut receive: impl FnMut(Instant) -> io::Result<Option<(Vec<u8>, IpAddr)>>,
 ) -> io::Result<Advertised> {
-    let mut heard = Heard::default();
+    let mut heard = Heard {
+        service,
+        ..Heard::default()
+    };
     let (mut round, mut port_at) = (0, None);
     while round < port_at.map_or(ROUNDS, |at: usize| ROUNDS.max(at + 1 + TXT_ROUNDS)) {
         send(&heard.question())?;
@@ -447,10 +483,7 @@ fn gather(
 }
 
 fn unsaid() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::TimedOut,
-        "it didn't say where it listens for HomeKit",
-    )
+    io::Error::new(io::ErrorKind::TimedOut, "it didn't say where it listens")
 }
 
 #[cfg(test)]
