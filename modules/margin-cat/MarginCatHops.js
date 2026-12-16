@@ -21,6 +21,10 @@ const NEAR = 2 * Letters.SQUARE;
 const CLEAR = 4;
 // How far in from its square's edge its nose is, the way it faces.
 const NOSE = 3;
+// How far a hop rises over the higher of its two tops, as its jump over
+// a gap does: its paws as hers do and its body half that, its air
+// drawings standing low in their square (Follows.LEAPS).
+const RISES = Follows.LEAPS.rises - Follows.LEAPS.lifts;
 // The longest a hop may take, in ms: beside a window's side it takes what
 // its height gives, and across to a floating window it's an arc that's
 // seen whole. And how far across such an arc goes: never under two of its
@@ -56,9 +60,9 @@ function beside(ends, room) {
 // which it faces, and backs off: null where it's longer than a hop
 // beside a side may be.
 function hop(from, to, lane, backs) {
-    const ms = lasts(from.up, to.up, Follows.LEAPS.rises);
+    const ms = lasts(from.up, to.up, RISES);
     return ms > LONGEST.beside ? null
-        : { hops: backs ? "backs" : "drops", from, to, lane, ms };
+        : { hops: backs ? "backs" : "drops", from, to, lane, rises: RISES, ms };
 }
 
 // Its way from one of its own column's tops to another, `stack` their
@@ -95,7 +99,7 @@ function chosen(columns) {
             for (const was of best) {
                 const gap = was.top.from - top.to;
                 const level = Math.abs(was.top.up - top.up) < 0.5;
-                const ms = level ? 300 : lasts(was.top.up, top.up, Follows.LEAPS.rises);
+                const ms = level ? 300 : lasts(was.top.up, top.up, RISES);
                 const fits = gap >= 0 && gap <= NEAR && (level || ms <= LONGEST.beside);
                 if (fits && (least === null || was.ms + ms < least.ms)) {
                     least = { top, ms: was.ms + ms, hops: was.hops.concat([{ was: was.top, top,
@@ -137,19 +141,19 @@ function crossed(hops) {
 // `from`, at `x`, to `to`: from as near where it stands as leaves it a
 // leap, and from no further off than is easy where its top lets it
 // choose; rising a sixth of the way across over the higher top and
-// never less than its jump does, down whole on the end of the other
-// nearest it and never nearer her than the bag's place. Null where no
-// such arc is short enough, or it would come up through the corner of a
-// top beside it.
+// never less than its jump does, down whole on the other as near the
+// bag's place as that leap is easy, never nearer her than it. Null
+// where no such arc is short enough, or it would come up through the
+// corner of a top beside it.
 function arced(from, to, x) {
-    const lands = Math.floor(Math.min(to.to - Letters.SQUARE,
-        from.to - Letters.SQUARE - ACROSS.least));
     const least = Math.max(to.from, Mail.OVER);
+    const lands = Math.floor(Math.min(to.to - Letters.SQUARE,
+        from.to - Letters.SQUARE - ACROSS.least, Math.max(least, x - ACROSS.easy)));
     const off = Math.round(Math.max(from.from,
         Math.min(from.to - Letters.SQUARE, Math.max(lands + ACROSS.least,
             Math.min(x, lands + ACROSS.easy)))));
     const across = off - lands;
-    const rises = Math.max(Follows.LEAPS.rises, across / 6);
+    const rises = Math.max(RISES, Math.round(across / 6));
     const ms = lasts(from.up, to.up, rises);
     if (lands < least || across < ACROSS.least || across > ACROSS.most
         || ms > LONGEST.across) {

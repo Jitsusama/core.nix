@@ -42,8 +42,12 @@ const OUTS = 6;
 const SQUATS = { backs: 6, springs: 10 };
 // The rows each of a hop's drawings has clear over its ink, as
 // Follows.LEAPS.clear has its jump's: under a screen's top with no room
-// over its square each rises that far, its bag never cut off.
-const CLEAR = { gathers: 5, springs: 2, rises: 4, tucks: 7, reaches: 4, drops: 7, lands: 3 };
+// over its square each rises that far, its bag never cut off. Its
+// jump's three stand low in their square and are played LIFTS up, its
+// bag where the others have it.
+const CLEAR = { gathers: 5, springs: 2, rises: Follows.LEAPS.clear,
+    tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 7, lands: 3 };
+const LIFTS = Follows.LEAPS.lifts;
 
 // How the ledge `stands` with the puppy on a top `up` its pixels over
 // her ground: lifted that far, drawn past her top's end, the letter in
@@ -137,7 +141,7 @@ function hop(to, leg, bears) {
     const off = leg.from;
     const on = leg.to;
     const ceiling = to.screen.top - Letters.SQUARE;
-    const top = Math.max(off.up, on.up) + (leg.rises ?? Follows.LEAPS.rises);
+    const top = Math.max(off.up, on.up) + leg.rises;
     const pull = Follows.LEAPS.gravity;
     const ups = Math.sqrt((2 * (top - off.up)) / pull);
     const downs = Math.sqrt((2 * (top - on.up)) / pull);
@@ -174,10 +178,9 @@ function hop(to, leg, bears) {
     const drawn = {
         gathers: { pose: air.gathers, jaws: air.jaws.gathers },
         springs: { pose: air.springs, jaws: air.jaws.springs },
-        rises: { pose: jump.rises, jaws: jump.jaws.rises },
-        tucks: { pose: jump.tucks, jaws: bears ? jump.jaws.tucks + Follows.TUCKS : undefined,
-            set: Follows.TUCKS },
-        reaches: { pose: jump.reaches, jaws: jump.jaws.reaches },
+        rises: { pose: jump.rises, jaws: jump.jaws.rises, set: LIFTS },
+        tucks: { pose: jump.tucks, jaws: jump.jaws.tucks, set: LIFTS },
+        reaches: { pose: jump.reaches, jaws: jump.jaws.reaches, set: LIFTS },
         drops: { pose: air.drops[0], jaws: air.jaws.drops?.[0] },
         lands: { pose: air.drops[1], jaws: air.jaws.drops?.[1] }
     };
@@ -292,6 +295,9 @@ function plays(to, chase, wait) {
                 trots(leg.runs - Mail.TURNS, [], hurries);
             }
             faced(-1);
+            // Stood a moment facing the window, so its turn is over
+            // before it squats.
+            Mail.show(to, Mail.HELD.stands, "follows", {});
         } else if (leg.runs !== from) {
             faced(leg.runs > from ? 1 : -1);
         }
