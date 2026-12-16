@@ -31,13 +31,7 @@ import {
 	laidLateSaid,
 	layLanded,
 } from "../../../../lib/internal/carry/scratch-late.ts";
-import {
-	arrivals,
-	fakeClock,
-	QUEST,
-	SESSION,
-	scratchOf,
-} from "./support/arriving.ts";
+import { arrivals, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { wrote } from "./support/scratch-archive.ts";
 
@@ -79,7 +73,7 @@ async function cameOn(record: Partial<ArrivalRecord> = {}) {
 	const { whole } = await arriveAt(
 		folder(made, "arriving"),
 		from,
-		fakeClock(),
+		undefined,
 		[],
 		{ scratchLaid: (laid) => told.push(laid) },
 	);
@@ -101,6 +95,15 @@ async function cameOn(record: Partial<ArrivalRecord> = {}) {
 		lands: () => renameSync(held, join(from, ARCHIVE)),
 	};
 }
+
+/** A scratch whose archive wasn't laid, for `why`, as a record says one. */
+const unlaidFor = (why: string): ScratchLaid => ({
+	stayed: [{ path: ARCHIVE, why, needed: true }],
+	stayedNeeded: 1,
+	laid: false,
+	files: 0,
+	bytes: 0,
+});
 
 /** The session's arrival as its record under `scratch` says it now. */
 const recorded = (scratch: string) =>
@@ -260,22 +263,8 @@ describe("an arrival's record, read for an archive still to land", () => {
 			},
 		],
 		[
-			"couldn't open its archive, which waiting doesn't mend",
-			{
-				scratch: {
-					laid: false,
-					files: 0,
-					bytes: 0,
-					stayed: [
-						{
-							path: ARCHIVE,
-							why: "the archive couldn't be opened (EACCES)",
-							needed: true,
-						},
-					],
-					stayedNeeded: 1,
-				},
-			},
+			"found its archive no plain file, which waiting doesn't mend",
+			{ scratch: unlaidFor("the archive is no plain file") },
 		],
 		["is dated ahead of this machine's clock", { at: iso(CAME + 3_600_000) }],
 		["names no machine it came from", { from: "../kestrel" }],
