@@ -58,6 +58,8 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+mod regrow;
+pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
 mod saying;
 pub use saying::Saying;
@@ -313,6 +315,13 @@ pub enum Request {
     /// Answered once the new session is present, with
     /// [`Response::Forked`].
     Fork(Fork),
+    /// Begin a session of this machine again on its own conversation
+    /// under a new hold, as `mycelium regrow` says: in the folder,
+    /// tree and fence this node kept of its last hold, a hold of it
+    /// whose program is not presenting ended first. The person, a
+    /// session of this machine not strictly fenced or the node asks
+    /// it. Answered once it is present, with [`Response::Regrew`].
+    Regrow(Regrow),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -2100,6 +2109,8 @@ pub enum Response {
     Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<Regrew>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
     Running {
         /// The machine it runs on.

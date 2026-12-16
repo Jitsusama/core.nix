@@ -101,6 +101,7 @@ mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod proved;
+mod regrown;
 mod returning;
 mod tree_again;
 #[cfg(target_os = "linux")]
@@ -14779,7 +14780,7 @@ impl<S: Store> Shared<S> {
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
-            Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
+            Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
@@ -25024,6 +25025,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Recall(asked)) => shared.recall_for(&asked).await.into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
+        Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {

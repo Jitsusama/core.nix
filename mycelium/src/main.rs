@@ -140,6 +140,8 @@ mod forking;
 use forking::{Forking, fork};
 #[path = "main/glimpsing.rs"]
 mod glimpsing;
+#[path = "main/regrowing.rs"]
+mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::glimpse::Daemon;
 #[path = "main/keeper.rs"]
@@ -1031,6 +1033,20 @@ enum Action {
     /// the new session is present, and says how to join it.
     #[command(after_help = "Example:\n  mycelium fork HARBOR -- try the other way")]
     Fork(Forking),
+    /// Begins a session again under a new hold: what ran in its old one is lost.
+    ///
+    /// For a session of this machine that is gone: its hold ended, or
+    /// runs a program that was not presenting. It comes back as itself,
+    /// on its own conversation, in the folder, tree and fence this
+    /// machine's node kept of it, never where the asker stands. A hold
+    /// of it that still runs is ended first, once the node judged its
+    /// program not presenting; the commands it ran and what it sensed
+    /// end with it, and the session is told so. The person, or any
+    /// session here not strictly fenced, may ask. It answers once the
+    /// session is present, saying how long that took, and ends 1 where
+    /// it regrew none, saying why.
+    #[command(after_help = "Example:\n  mycelium regrow HARBOR")]
+    Regrow(regrowing::Regrowing),
     /// Lists the places work can begin in here.
     ///
     /// Each checkout under ~/src, the trunk's tree of each bare
@@ -4137,6 +4153,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             asked,
         ),
         Action::Fork(asked) => fork(&socket, asked),
+        Action::Regrow(asked) => return regrowing::regrow(&socket, worker.as_deref(), &asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, via_worker, asked),
         Action::Act(asked) => return acting::act_there(&socket, via_worker, asked),

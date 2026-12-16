@@ -50,6 +50,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
+
+- `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
+  asks its node's own socket or the worker socket it was told.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
