@@ -953,4 +953,5 @@ scripts/pi-sweep.ts OUTSIDE_STALL_STEP_MS
 scripts/pi-sweep.ts OUTSIDE_STALL_WAIT_MS
 scripts/pi-sweep.ts OUTSIDE_STOPS_JUDGING_AT_MS
 scripts/pi-verbs.ts REST_AFTER_MS
+scripts/runs-by-pair.ts SLACK_MS
 scripts/void-owner.ts ASK_TIMEOUT_MS
