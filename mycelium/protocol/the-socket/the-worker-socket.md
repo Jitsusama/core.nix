@@ -2148,7 +2148,11 @@ took it all. That answer says, beside `machine` and `held`, the `address`
 that session is present as, where the sessions this node lists show
 one alone in that hold; where they show more it says none, the word
 left out, and the log says how many, as for a lane on a worker machine
-beside this one. Until 11 December 2026 it was answered as it began,
+beside this one. It says too the `fence` this node declared for the
+lane's start, `strict` or `fence`, which the machine that begins the
+lane runs it in or refuses, so its asker knows what the lane can't
+reach that its own hold can; a node from before this leaves the word
+out. Until 11 December 2026 it was answered as it began,
 before any session of it was present, so its answer said no address and
 its asker had to find whom it began by that hold among the sessions
 listed. Where no session of it is present by then the lane is

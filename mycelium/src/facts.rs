@@ -1192,7 +1192,7 @@ pub const FENCES_HELD: bool = cfg!(target_os = "macos");
 /// stands. Not cheap where it is read: a laptop's battery is read from its
 /// embedded controller, and each read blocks until it answers, so the node
 /// asks once a minute, never as each session changes, and Linux reads its
-/// supplies once in half a minute however often it is asked.
+/// supplies once in half a minute where their listing is whole.
 #[must_use]
 pub fn power(sources: &Sources) -> Option<Power> {
     let host = sources
@@ -1316,7 +1316,7 @@ mod here {
     }
 
     /// What it runs on, as its power supplies said when they were
-    /// last read, half a minute ago at the most.
+    /// last read: half a minute ago at the most where read whole.
     pub(super) fn power() -> Option<Power> {
         sys_class::supplies().and_then(|supplies| linux::power(&supplies))
     }
