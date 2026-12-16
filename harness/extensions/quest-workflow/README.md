@@ -1045,7 +1045,11 @@ while it waits its turn leaves without running.
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was
-  open within the minute and a row had stood for each. With a
+  open within the minute and a row had stood for each. The
+  second way is said with what it costs: the row rings them and
+  is for work they asked for or took up, and the reason for
+  closing a hypha a cell asked for goes to that cell, with no
+  row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered

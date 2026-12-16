@@ -28,6 +28,11 @@
  * `reason` raises the row, which says what is open and that reason,
  * a later reason in place of an earlier. A retire always gave one.
  *
+ * The second way is said with what it costs ({@link rowOffered}).
+ * Told only that a reason raises a row, a cell took it as the way
+ * to close and rang the person, on 16 December, over a hypha a cell
+ * had asked for.
+ *
  * One of those sessions settled what was open by rewriting three
  * unchecked items of its plan as prose. That is a session's to do,
  * and it is said: what was unchecked at a refusal is kept by the
@@ -196,6 +201,22 @@ const HELD_AS_THEIRS = {
 		since: "you wrote in its session",
 	},
 } as const;
+
+/**
+ * What a conclude refused for giving no reason is told of the row a
+ * reason raises: that it rings the person and is for work they asked
+ * for or took up, and that the reason for closing a hypha a cell
+ * asked for goes to that cell, with no row. With `cellFirst`, where
+ * the hypha is held only because nothing says a cell asked for it,
+ * the cell's road is said before the row's.
+ */
+function rowOffered(cellFirst: boolean): string {
+	const row =
+		"A conclude by the same call with a `reason` raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up";
+	return cellFirst
+		? `Where a cell asked for this hypha, say to that cell why it should close with that open and leave the hypha open, raising no row. ${row}.`
+		: `${row} that should close with that open. Where a cell asked for this hypha and its record doesn't say so, say your reason to that cell and leave the hypha open, raising no row.`;
+}
 
 /**
  * What a quest made now in `session`, whose loaded quest is `loaded`,
@@ -618,7 +639,7 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}`,
 		);
 	}
 	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;
