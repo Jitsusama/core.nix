@@ -79,7 +79,7 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		written(at, "tmp/target/debug/app");
 		mkdirSync(join(at, "tmp", "jiti"));
 
-		expect(await scratchIn(at, QUEST, [], true)).toEqual({
+		expect(await scratchIn(at, QUEST, [], { tmpGoes: true })).toEqual({
 			quest: QUEST,
 			folder: at,
 			names: ["tmp/run/.env", "tmp/target/"],
@@ -88,12 +88,38 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		});
 	});
 
+	it("names no hidden name below its top for a machine that lays one, and still the one right in it", async () => {
+		const at = scratch();
+		written(at, ".stays/note.md");
+		written(at, "flows/main/.gitignore");
+		written(at, "flows/main/.npmrc");
+		written(at, "tmp/run/.env.example");
+		written(at, "tmp/run/.keep");
+		const names = (lays: { tmpGoes?: boolean; hiddenGoes?: boolean }) =>
+			scratchIn(at, QUEST, [], lays).then((said) =>
+				said !== undefined && "names" in said ? said.names : said,
+			);
+
+		expect(await names({ tmpGoes: true, hiddenGoes: true })).toEqual([
+			".stays/",
+			"flows/main/.npmrc",
+			"tmp/run/.env.example",
+		]);
+		expect(await names({ tmpGoes: true })).toEqual([
+			".stays/",
+			"flows/main/.gitignore",
+			"flows/main/.npmrc",
+			"tmp/run/.env.example",
+			"tmp/run/.keep",
+		]);
+	});
+
 	it("names its tmp where that stays whole for a machine that lays it", async () => {
 		const at = scratch();
 		written(at, "tmp/.git/HEAD");
 		written(at, "tmp/src/main.ts");
 
-		expect(await scratchIn(at, QUEST, [], true)).toEqual({
+		expect(await scratchIn(at, QUEST, [], { tmpGoes: true })).toEqual({
 			quest: QUEST,
 			folder: at,
 			names: ["tmp/"],

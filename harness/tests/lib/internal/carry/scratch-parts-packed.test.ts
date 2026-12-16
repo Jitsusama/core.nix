@@ -378,6 +378,9 @@ describe("what the machine a carry goes to lays of its scratch", () => {
 	/** A landing's word from before it laid the temporary folder. */
 	const parts = '{"takes":1,"roomTrees":false,"scratchParts":true}';
 
+	/** A landing's word from before it laid a hidden name. */
+	const tmp = '{"takes":1,"roomTrees":false,"scratchTmp":true}';
+
 	it("is parts only where its node says its bulk road reaches and the landing says it lays parts", () => {
 		expect(laysFor({ to: "tern", bulk: true, takes: parts }, MACHINE)).toEqual({
 			parts: MACHINE,
@@ -398,15 +401,53 @@ describe("what the machine a carry goes to lays of its scratch", () => {
 	});
 
 	it("is the temporary folder by the landing's word alone, whatever its node says of a road", () => {
-		expect(laysFor({ to: "tern", takes: lays }, MACHINE)).toEqual({
+		expect(laysFor({ to: "tern", takes: tmp }, MACHINE)).toEqual({
 			tmpGoes: true,
 		});
 		expect(laysFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
 			parts: MACHINE,
 			tmpGoes: true,
+			hiddenGoes: true,
 		});
 		const no = '{"takes":1,"roomTrees":false,"scratchTmp":"yes"}';
 		expect(laysFor({ to: "tern", takes: no }, MACHINE), "no true").toEqual({});
+	});
+
+	it("is a hidden name below the top by the landing's word alone, and by no other of its words", () => {
+		const hidden = '{"takes":1,"roomTrees":false,"scratchHidden":true}';
+		expect(laysFor({ to: "tern", takes: hidden }, MACHINE)).toEqual({
+			hiddenGoes: true,
+		});
+		expect(laysFor({ to: "tern", takes: lays }, MACHINE)).toEqual({
+			tmpGoes: true,
+			hiddenGoes: true,
+		});
+		const no = '{"takes":1,"roomTrees":false,"scratchHidden":1}';
+		expect(laysFor({ to: "tern", takes: no }, MACHINE), "no true").toEqual({});
+	});
+
+	it("takes a hidden name below the top into a carry's archive by that word, and leaves it named without", async () => {
+		for (const [takes, files] of [
+			[lays, 2],
+			[tmp, 1],
+		] as const) {
+			const at = places();
+			wrote(at.scratch, "lab/notes.md", "read\n");
+			wrote(at.scratch, "lab/.gitignore", "out/\n");
+
+			const went = await packedWhole(
+				{
+					scratch: at.scratch,
+					session: { id: SESSION },
+					...laysFor({ to: "tern", takes }, MACHINE),
+				},
+				at.into,
+				[[], []],
+			);
+
+			expect(went?.said.files, takes).toBe(files);
+			expect(went?.said.stayedNeeded, takes).toBe(2 - files);
+		}
 	});
 
 	it("takes the temporary folder into a carry's archive by that word, and leaves it whole without", async () => {
