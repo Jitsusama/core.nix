@@ -100,3 +100,54 @@ describe("an arrangement the list declared for every repository", () => {
 		expect(arrangementFrom(listing(ended, every()), OF)).toBeUndefined();
 	});
 });
+
+// A login can be given up and taken by another, who would then hold
+// the standing right for every repository. Where a host numbers its
+// accounts, the list names the author by that number, said as
+// `id:` and the number, which no login can spell.
+describe("one for every repository on a host that numbers its accounts", () => {
+	/** The node's record of what the list declared for account 1284. */
+	const numbered = (over: object = {}) =>
+		every({
+			key: 'arrangement:["person","harbour.example","id:1284","*"]',
+			author: "id:1284",
+			...over,
+		});
+	const BY_NUMBER = { ...OF, account: "1284" };
+
+	it("is read for the change whose author's number the list names", () => {
+		const read = arrangementFrom(listing(numbered()), BY_NUMBER);
+
+		expect(read?.mode).toBe("post");
+		expect(read?.author).toBe("id:1284");
+	});
+
+	it("gives a login nothing where the change says its author's number", () => {
+		expect(arrangementFrom(listing(every()), BY_NUMBER)).toBeUndefined();
+	});
+
+	it("is not read for another account that took the login", () => {
+		const taken = { ...OF, account: "99" };
+
+		expect(arrangementFrom(listing(numbered()), taken)).toBeUndefined();
+	});
+
+	it("is not read for a login spelled as the number, or a change that says none", () => {
+		const digits = { ...OF, author: "1284" };
+
+		expect(arrangementFrom(listing(numbered()), digits)).toBeUndefined();
+		expect(arrangementFrom(listing(numbered()), OF)).toBeUndefined();
+	});
+
+	it("gives way to one kept for the repository by the author's login", () => {
+		const ended = pressed({ state: "ended", at: "2026-12-15T19:00:00.000Z" });
+
+		expect(
+			arrangementFrom(listing(numbered(), ended), BY_NUMBER),
+		).toBeUndefined();
+		expect(
+			arrangementFrom(listing(numbered(), pressed({ mode: "show" })), BY_NUMBER)
+				?.mode,
+		).toBe("show");
+	});
+});
