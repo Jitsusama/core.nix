@@ -38,6 +38,38 @@ async fn stood_asked_over(shaped: fn(Connection) -> Connection) -> (Value, Vec<V
     (answer, asked)
 }
 
+/// A provider's program's dial of the place named tern.
+pub(super) fn placed_at_tern(connection: Connection) -> Connection {
+    Connection {
+        way: Some("lender tern".to_owned()),
+        ..dialled_by_a_program(connection)
+    }
+}
+
+// A dial by a provider's program proves no name, and a worker so
+// made has nothing else to prove it to its maker: refused, it reads
+// its maker's take nowhere. The dial is this node's own, at a place
+// this node was told, so the machine it reached is answered, whether
+// or not the place is the name it says.
+#[tokio::test]
+async fn a_machine_this_nodes_program_dialled_is_answered_how_a_take_went() {
+    type Shaped = fn(Connection) -> Connection;
+    let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
+    let dials: [(&str, Shaped); 2] = [
+        ("at a place that isn't its name", dialled_by_a_program),
+        ("at the place it names itself as", placed_at_tern),
+    ];
+    for (place, shaped) in dials {
+        let (answer, asked) = stood_asked_over(shaped).await;
+        assert_eq!(answer, answered, "{place}: as its node answered");
+        assert_eq!(
+            asked,
+            [json!({"Stood": {"machine": "skiff"}})],
+            "{place}: its node is asked of skiff alone, and told nothing of the asker"
+        );
+    }
+}
+
 // This node's own `--ssh` pins no name, so its far end is held to
 // nothing but its hello, and is told nothing of this machine's take.
 #[tokio::test]

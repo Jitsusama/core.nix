@@ -289,7 +289,9 @@ module:
   its log.
 - `stood_dialled.rs`: how this machine's take went, asked by the
   machine at the far end of a link this machine's own node dialled.
-  One this node's own `--ssh` reached, which pins no name, is
+  One a provider's program reached is answered, at the place it
+  names itself as or at another, though that dial proves no name;
+  one this node's own `--ssh` reached, which pins no name, is
   refused.
 - `started_keys.rs`: a start's answer that says keys this end doesn't
   know, an address among them, read off the link whole.
