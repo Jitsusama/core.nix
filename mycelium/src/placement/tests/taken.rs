@@ -17,6 +17,21 @@ fn paid(said: u32, waiting: Option<u32>, busy: Option<f64>) -> Machine {
     kestrel
 }
 
+/// `machine` lent whole to a bench, so its queue takes no run beside.
+fn lent_whole(mut machine: Machine) -> Machine {
+    machine.room.as_mut().expect("a room").lent = Some(crate::room::Lent {
+        to: "bench".to_owned(),
+        until: "2026-10-29T07:00:00Z".to_owned(),
+    });
+    machine
+}
+
+/// `machine` last heard at `at`.
+fn heard_at(mut machine: Machine, at: jiff::Timestamp) -> Machine {
+    machine.room.as_mut().expect("a room").said_at = at.to_string();
+    machine
+}
+
 /// `machine` with no run in hand, running or waiting.
 fn idle(mut machine: Machine) -> Machine {
     let room = machine.room.as_mut().expect("a room");
