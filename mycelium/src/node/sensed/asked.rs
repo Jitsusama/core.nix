@@ -68,6 +68,12 @@ impl Asking {
         let mut senses = self.senses.values().flat_map(|(_, senses)| senses);
         senses.any(|sense| sense.unit().holds(unit))
     }
+
+    /// Whether some place's sense is of a unit `within` takes.
+    pub(super) fn senses_by(&self, within: &dyn Fn(&Unit) -> bool) -> bool {
+        let mut senses = self.senses.values().flat_map(|(_, senses)| senses);
+        senses.any(|sense| within(sense.unit()))
+    }
 }
 
 /// One place that senses this node, whose senses the tray holds until

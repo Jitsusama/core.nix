@@ -3316,11 +3316,13 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. A unit nothing at the node sensed at some
-    time since a receptor last said it is told in no line until a
-    receptor says it again, since it may have moved with nothing
-    reading it, and is then told at the count of that saying, moved
-    or not. A change held with a state its ending
+    first and each once. A unit nothing at the node sensed, as
+    narrowly as what now asks of it does, at some time since a
+    receptor last said it is told in no line until a receptor says
+    it again, since it may have moved with nothing reading it, and
+    is then told at the count of that saying, moved or not: a sense
+    or an ask of a wider unit kept it read for none that asks of it
+    more narrowly, and an ask that stands keeps read what it is of. A change held with a state its ending
     disagrees with is told without `state`: one ended and still
     open, as one its reader ended with no state is, and one merged
     or closed and going on, as only a file at rest can have a node
@@ -3382,9 +3384,9 @@ The lines are:
     ask of a unit it didn't ask of before, or whose link opened anew, is
     to ask after nought, and is told all the node holds of what it
     asks of but such a unit, which it is told once a receptor has
-    read it for the ask. The five minutes pass as time awake does, so an end is
-    to ask more often than that for what it asks of to go on being
-    held. Nothing of a worker machine rests. No
+    read it for the ask. The five minutes pass as time awake does, so
+    an end is to ask more often than that for what it asks of to go on
+    being held. Nothing of a worker machine rests. No
     receptor is asked yet to read a unit only a worker machine senses;
     and as yet the node answers at once, holding no ask, so an asking
     end is to wait before it asks again; the five minutes run from
