@@ -1,6 +1,7 @@
 # The NixOS machine gcp-provider makes (modules/gcp-provider), as far as
-# core holds it: its accounts fixed, who its sshd lets in, and its
-# metadata server left to root.
+# core holds it: its accounts fixed, who its sshd lets in, its metadata
+# server left to root, and what root keeps of that metadata for the
+# node and says back by it.
 #
 # Its accounts are the ones its configuration says: Google's guest agent,
 # which makes a sudoer of every ssh-keys user, OS Login and the metadata's
@@ -29,9 +30,22 @@
 # what is held here is that no account and no key comes of the
 # metadata by itself, not that the project's account is kept out.
 #
+# The node runs as the account mycelium and what it starts as worker,
+# the two sharing the group mesh and nothing else, each by a number
+# fixed here, since a session's root part takes in nothing but numbers.
+# Neither reads the metadata, so root keeps at the first boot, on the
+# boot disk, what the node reads of it: the realm, the VM's name, its
+# end and the machine that made it, beside the declaration the node is
+# started with (node-said.sh). Metadata changed after the provider made
+# the VM changes nothing the node was told, but for an end put off.
+#
+# Root says two things back by the VM's guest attributes, which the
+# provider reads over Google's API with no link to the machine: its
+# host key, which every link pins, and whether its node runs.
+#
 # A repository that makes machines imports this into the machine its
-# image is built from, and says the rest of that machine itself: its
-# accounts, what else its sshd holds to, and what the node runs.
+# image is built from, and says the rest of that machine itself: what
+# it declares, what else its sshd holds to, and what the node runs.
 {
   config,
   lib,
@@ -41,6 +55,8 @@
 let
   cfg = config.jitsusama.gcp-node;
   nodeKeys = pkgs.callPackage ../node-keys/package.nix { };
+  nodeSaid = import ./node-said.nix { inherit pkgs; };
+  curl = lib.getExe pkgs.curl;
 in
 {
   options.jitsusama.gcp-node = {
@@ -66,6 +82,51 @@ in
       readOnly = true;
       description = "The program that prints one of the VM's own metadata, as node-keys asks it.";
     };
+    said = lib.mkOption {
+      type = lib.types.str;
+      default = "/var/lib/mycelium-said";
+      readOnly = true;
+      description = ''
+        Where root keeps what the node reads of the VM's metadata, on
+        the boot disk as the keys are, for a unit of the node's to read.
+      '';
+    };
+    nodeSaid = lib.mkOption {
+      type = lib.types.package;
+      default = nodeSaid;
+      readOnly = true;
+      description = "The program that keeps it, as the machine's unit runs it.";
+    };
+    declared = lib.mkOption {
+      type = lib.types.attrsOf lib.types.anything;
+      example = {
+        agents = [ ];
+      };
+      description = ''
+        What the machine declares to its realm, as mycelium reads a
+        declaration: its agents and its fences. It's written to
+        /etc/mycelium/declared.json, and the node is started with it
+        and the end root kept beside it.
+      '';
+    };
+    myceliumUid = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 1000;
+      readOnly = true;
+      description = "The number of the account the node runs as.";
+    };
+    workerUid = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 1001;
+      readOnly = true;
+      description = "The number of the account what the node starts runs as, and of its group.";
+    };
+    meshGid = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 1500;
+      readOnly = true;
+      description = "The number of the group the two accounts share.";
+    };
   };
 
   config = {
@@ -76,6 +137,38 @@ in
     security.googleOsLogin.enable = lib.mkForce false;
     systemd.services.google-guest-agent.enable = false;
     systemd.services.google-shutdown-scripts.enable = false;
+
+    users.users.mycelium = {
+      isNormalUser = true;
+      uid = cfg.myceliumUid;
+      # Its user manager runs the node from boot, with nobody logged in.
+      linger = true;
+      extraGroups = [ "mesh" ];
+    };
+    users.users.worker = {
+      isNormalUser = true;
+      uid = cfg.workerUid;
+      group = "worker";
+      # Its user manager runs from boot too, so what it's lent outlasts
+      # the ssh that lent it.
+      linger = true;
+      extraGroups = [ "mesh" ];
+    };
+    # worker's group is its own, so no file shared with the users group
+    # is worker's to read or write.
+    users.groups.worker.gid = cfg.workerUid;
+    # The group of mycelium and worker alone.
+    users.groups.mesh.gid = cfg.meshGid;
+
+    environment.etc."mycelium/declared.json".text = builtins.toJSON cfg.declared;
+
+    # What a boot cut off while keeping left beside the folders, cleared
+    # before they're kept, since only the folders themselves are read.
+    systemd.tmpfiles.rules = [
+      "R ${cfg.keptKeys}.taking-* - - - - -"
+      "R ${cfg.said}.taking-* - - - - -"
+      "R ${cfg.said}.later-* - - - - -"
+    ];
 
     # The metadata server answers only root, at either of its addresses.
     # DNS still reaches it, since the VM's resolver is there, and so does
@@ -146,6 +239,140 @@ in
       unitConfig = {
         StartLimitIntervalSec = 900;
         StartLimitBurst = 5;
+      };
+    };
+
+    systemd.services.node-said = {
+      description = "Keep what the node reads of the VM's metadata, once";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      # Started again by a switch to a system that declares otherwise, so
+      # what's kept follows it (node-said.sh's follows), or whose
+      # node-said is another, so what a newer one keeps, such as `takes`,
+      # reaches a machine switched past the boot that kept its folder.
+      restartTriggers = [
+        config.environment.etc."mycelium/declared.json".source
+        nodeSaid
+      ];
+      environment = { inherit (cfg) said; };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = lib.getExe nodeSaid;
+        Restart = "on-failure";
+        RestartSec = 10;
+        # Why it refused or gave up goes to the serial console too, which
+        # the provider reads with no login, since nobody logs in here as
+        # root, who alone reads this unit's journal, while the node only
+        # says nothing is kept yet.
+        StandardError = "journal+console";
+      };
+      unitConfig = {
+        StartLimitIntervalSec = 900;
+        StartLimitBurst = 5;
+      };
+    };
+
+    systemd.services.host-key-published = {
+      description = "Publish the host key over Google's API";
+      wantedBy = [ "multi-user.target" ];
+      # Once the network is up, so the metadata server answers, and asked
+      # again while it doesn't or while the key isn't there yet, since a
+      # key never published is a VM never linked.
+      after = [
+        "sshd-keygen.service"
+        "network-online.target"
+      ];
+      wants = [
+        "sshd-keygen.service"
+        "network-online.target"
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = 10;
+        # Why it failed goes to the serial console too, as node-keys'
+        # does, since every link pins the host key, so a VM that never
+        # published one lets nobody in to read its journal.
+        StandardError = "journal+console";
+      };
+      unitConfig = {
+        StartLimitIntervalSec = 900;
+        StartLimitBurst = 20;
+      };
+      # Kept in Nix because it's one call, naming curl and the metadata
+      # server's address by what this file says of them. The key is read
+      # first, so a key not there yet fails the unit, to be asked again,
+      # rather than publishing an empty one for good. It asks as
+      # node-said does (node-said.sh): reading no .curlrc, through no
+      # proxy, so no proxy swallows the key every link pins.
+      script = ''
+        key=$(${pkgs.coreutils}/bin/cut -d' ' -f1-2 /etc/ssh/ssh_host_ed25519_key.pub)
+        [[ "$key" == ssh-ed25519\ ?* ]] || exit 1
+        ${curl} -q --noproxy '*' -fsS --max-time 30 \
+          --retry 20 --retry-all-errors --retry-delay 3 \
+          -X PUT -H 'Metadata-Flavor: Google' --data "$key" \
+          ${cfg.metadata}/instance/guest-attributes/hostkeys/ssh-ed25519
+      '';
+    };
+
+    # A user manager that fails is started again, so one failed start
+    # doesn't leave the machine with no node until its next boot. A
+    # drop-in, so user@.service stays as it ships.
+    systemd.services."user@${toString cfg.myceliumUid}" = {
+      overrideStrategy = "asDropin";
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = "10s";
+      };
+    };
+
+    # Whether the node runs, said from two minutes after boot and each
+    # minute on, written again only when it changes: to the guest
+    # attribute room/node, which the machine's maker reads over Google's
+    # API with no link to it, and each "down" to the console too, so a
+    # machine that comes back without its node is never lost in silence.
+    systemd.services.node-down-said = {
+      description = "Say whether the machine's node runs";
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RuntimeDirectory = "node-down-said";
+        RuntimeDirectoryPreserve = true;
+        StandardError = "journal+console";
+      };
+      # Kept in Nix because it's two reads and one call, naming
+      # systemctl, curl and the metadata server's address by what this
+      # file says of them. It asks as host-key-published does, reading
+      # no .curlrc, through no proxy; a word not sent is sent again a
+      # minute later.
+      script = ''
+        said=/run/node-down-said
+        systemctl=${config.systemd.package}/bin/systemctl
+        manager=user@${toString cfg.myceliumUid}
+        node=$($systemctl --user --machine=mycelium@ \
+          is-active mycelium-node.service 2>/dev/null) || true
+        managed=$($systemctl is-active "$manager.service" 2>/dev/null) || true
+        word=up
+        [[ "$node" == active ]] ||
+          word="down: mycelium-node ''${node:-unreachable}, $manager ''${managed:-unknown}"
+        [[ -r "$said/last" && "$(<"$said/last")" == "$word" ]] && exit 0
+        [[ "$word" == up ]] || printf 'room: the node is %s\n' "$word" >&2
+        ${curl} -q --noproxy '*' -fsS --max-time 30 \
+          --retry 3 --retry-all-errors --retry-delay 3 \
+          -X PUT -H 'Metadata-Flavor: Google' --data "$word" \
+          ${cfg.metadata}/instance/guest-attributes/room/node
+        printf '%s' "$word" >"$said/last"
+      '';
+    };
+    systemd.timers.node-down-said = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "1min";
       };
     };
   };

@@ -15,9 +15,42 @@ let
   node = bareNixos [
     self.nixosModules.gcp-node
     ../gcp-image/as-compute-image.nix
+    { jitsusama.gcp-node.declared = declared; }
   ];
   inherit (node) config pkgs;
   unit = config.systemd.services.node-keys;
+  # What the checks' machine declares: no agents, and the three fences
+  # a made machine declares, so a word node-said wrote under one shows.
+  declared = {
+    agents = [ ];
+    fence = {
+      strict = { };
+      fence = { };
+      none = { };
+    };
+  };
+  # node-said as the machine builds it, which its unit must run.
+  nodeSaid = import ./node-said.nix { inherit pkgs; };
+  # The same program over a stand-in metadata server and that
+  # declaration as a file, for the test to run all node-said.nix makes
+  # of it, the server it asks included; given `also`, over a system that
+  # declares that too. The file is written out, its fences in the order
+  # the test reads them back in, which builtins.toJSON would sort.
+  nodeSaidOver =
+    also:
+    import ./node-said.nix {
+      inherit pkgs;
+      curl = pkgs.writeShellScriptBin "curl" (builtins.readFile ./metadata-stands-in.sh);
+      declared = pkgs.writeText "declared.json" ''
+        {"agents":[],"fence":{"strict":{},"fence":{},"none":{}}${also}}
+      '';
+    };
+  # How the machine asks its guest attributes, with no .curlrc and no
+  # proxy, as plain words to look for in a unit's script.
+  asksAttribute = builtins.unsafeDiscardStringContext "${lib.getExe pkgs.curl} -q --noproxy '*' -fsS --max-time 30";
+  script = unit: builtins.unsafeDiscardStringContext unit.script;
+  said = config.systemd.services.node-said;
+  published = config.systemd.services.host-key-published;
   # What node-keys asks the metadata with, written here word for word
   # rather than built from attribute.nix, so attribute.nix losing -q,
   # --noproxy or its time limit, or asking elsewhere, fails the hold.
@@ -38,6 +71,99 @@ let
   '';
 in
 onLinux {
+  # node-said keeps what the metadata says once, in the shapes the
+  # provider writes and no other, an end put off taken and a sooner one
+  # not, the declaration following the system's, a kept machine saying
+  # so, and each folder synced, in the locale the machine gives its
+  # units (modules/gcp-node/a-made-machine-keeps-what-its-metadata-says.sh).
+  a-made-machine-keeps-what-its-metadata-says =
+    pkgs.runCommandLocal "a-made-machine-keeps-what-its-metadata-says"
+      {
+        nativeBuildInputs = [
+          pkgs.coreutils
+          pkgs.gnused
+          pkgs.jq
+        ];
+      }
+      ''
+        LOCALE_ARCHIVE=${config.i18n.glibcLocales}/lib/locale/locale-archive \
+          ${lib.getExe pkgs.bash} ${./a-made-machine-keeps-what-its-metadata-says.sh} \
+          ${lib.getExe (nodeSaidOver "")} ${config.i18n.defaultLocale} \
+          ${lib.getExe (nodeSaidOver '',"system":"later"'')}
+        touch $out
+      '';
+
+  # What root keeps of the metadata is kept on the boot disk, never in
+  # /run, which a reset clears, so metadata changed and the VM reset
+  # would be read again; by node-said.nix's program, the one the test
+  # above runs, wanted at boot, run again 10 s after a failed run, five
+  # runs in fifteen minutes at most, started again when the declaration
+  # or the program is another, saying on the console why it failed; and
+  # what a boot cut off while keeping is cleared before the next keeps.
+  a-made-machine-keeps-its-metadata-on-its-boot-disk =
+    holds "a-made-machine-keeps-its-metadata-on-its-boot-disk"
+      "A machine given gcp-node keeps what the node reads of its metadata elsewhere than /var/lib/mycelium-said, or by another program than node-said.nix's, or its node-said unit no longer runs as it must, so metadata changed after the machine was made could reach its node."
+      (
+        config.jitsusama.gcp-node.said == "/var/lib/mycelium-said"
+        && said.environment.said == "/var/lib/mycelium-said"
+        && said.wantedBy == [ "multi-user.target" ]
+        && said.after == [ "network-online.target" ]
+        && said.wants == [ "network-online.target" ]
+        &&
+          said.restartTriggers == [
+            config.environment.etc."mycelium/declared.json".source
+            nodeSaid
+          ]
+        && said.unitConfig.StartLimitIntervalSec == 900
+        && said.unitConfig.StartLimitBurst == 5
+        &&
+          said.serviceConfig == {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            ExecStart = lib.getExe nodeSaid;
+            Restart = "on-failure";
+            RestartSec = 10;
+            StandardError = "journal+console";
+          }
+        && config.environment.etc."mycelium/declared.json".text == builtins.toJSON declared
+        && lib.all (rule: lib.elem rule config.systemd.tmpfiles.rules) [
+          "R /var/lib/mycelium-keys.taking-* - - - - -"
+          "R /var/lib/mycelium-said.taking-* - - - - -"
+          "R /var/lib/mycelium-said.later-* - - - - -"
+        ]
+      );
+
+  # The machine says its host key and whether its node runs by its guest
+  # attributes, each asked as node-said asks, with no .curlrc and no
+  # proxy: the key once the network is up, read first so none is
+  # published empty, asked again while it fails; the node's word from
+  # two minutes after boot and each minute on; and the node's account's
+  # manager started again when it fails.
+  a-made-machine-says-its-own-key-and-its-node =
+    holds "a-made-machine-says-its-own-key-and-its-node"
+      "A machine given gcp-node no longer publishes its host key or its node's word as it must, so its maker could link to a machine it can't tell, or never hear that its node is down."
+      (
+        published.wantedBy == [ "multi-user.target" ]
+        && published.serviceConfig.Restart == "on-failure"
+        && published.unitConfig.StartLimitBurst == 20
+        && lib.hasInfix ''[[ "$key" == ssh-ed25519\ ?* ]] || exit 1'' published.script
+        && lib.hasInfix asksAttribute (script published)
+        && lib.hasInfix "http://169.254.169.254/computeMetadata/v1/instance/guest-attributes/hostkeys/ssh-ed25519" published.script
+        && lib.hasInfix asksAttribute (script config.systemd.services.node-down-said)
+        && lib.hasInfix "http://169.254.169.254/computeMetadata/v1/instance/guest-attributes/room/node" config.systemd.services.node-down-said.script
+        && config.systemd.timers.node-down-said.wantedBy == [ "timers.target" ]
+        &&
+          config.systemd.timers.node-down-said.timerConfig == {
+            OnBootSec = "2min";
+            OnUnitActiveSec = "1min";
+          }
+        && config.systemd.services."user@1000".serviceConfig.Restart == "on-failure"
+        && config.users.users.mycelium.uid == 1000
+        && config.users.users.mycelium.linger
+        && config.users.users.worker.uid == 1001
+        && config.users.groups.mesh.gid == 1500
+      );
+
   # A machine given the module takes no account from its metadata: its
   # accounts are its configuration's alone, with OS Login, Google's guest
   # agent and the metadata's shutdown scripts off.
