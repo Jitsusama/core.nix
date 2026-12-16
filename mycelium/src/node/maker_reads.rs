@@ -451,6 +451,9 @@ mod tests {
     use crate::node::tests::holding_skiff;
     use crate::store::memory::Memory;
 
+    // What it asks of a source its own receptor reads.
+    mod unread;
+
     /// How long a case waits on what should come at once.
     const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -474,7 +477,12 @@ mod tests {
     /// it reaching wren, which carries what a machine senses.
     async fn carrying_wren(folder: &Path) -> Carried {
         let processes = Processes::Folder("/nowhere/proc".into());
-        let skiff = holding_skiff(folder, Memory::default(), None, processes);
+        carried_to_wren(holding_skiff(folder, Memory::default(), None, processes)).await
+    }
+
+    /// `skiff` with a link another process carries to it reaching
+    /// wren, which carries what a machine senses.
+    async fn carried_to_wren(skiff: Shared<Memory>) -> Carried {
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
         let asks = skiff.asks.clone();
