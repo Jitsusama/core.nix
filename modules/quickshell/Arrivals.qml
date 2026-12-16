@@ -17,7 +17,10 @@
 // one card that shows anew rather than two saying different things. Whose
 // words change while it tells the same, as the tokens' minutes count
 // down, has its card said again in place too, without rising; one Joel
-// has put away stays away until it tells something new.
+// has put away stays away until it tells something new. What a piece
+// `says` of how it stands rides on its notice as hints, each a yes or a
+// no, which the notices daemon judges it by, and counts among its words,
+// so one that changes is said again in place as well.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
@@ -59,7 +62,15 @@ Scope {
     // What a notice of a piece says, as one string to compare.
     function words(piece) {
         return JSON.stringify([root.summary(piece), root.message(piece)]
-            .concat(piece.actions.map(root.offered)));
+            .concat(piece.actions.map(root.offered), root.hinted(piece)));
+    }
+
+    // What a piece says of how it stands, as the hints its notice
+    // carries, in the order of their names.
+    function hinted(piece) {
+        const says = piece.says ?? {};
+        return Object.keys(says).sort()
+            .map(name => `--hint=boolean:${name}:${says[name] === true}`);
     }
 
     // What a piece's notice says as its summary: its hint, unless it
@@ -191,7 +202,9 @@ Scope {
     // marked as its mark's when it's to be taken back; or, given what its
     // notice said last, says it again in place of that one, whose
     // notify-send then gives way to this one's, raised again once the
-    // server has it when it's `raising`.
+    // server has it when it's `raising`. Its words come after `--`, so
+    // a meeting named with a dash first is read as its name, never as
+    // an option of notify-send's, which could say a hint over its own.
     function say(fact, was, raising) {
         const piece = fact.piece;
         const mark = fact.entry.mark;
@@ -204,8 +217,9 @@ Scope {
                 .concat(was === null ? [] : [`--replace-id=${was.id}`])
                 .concat(piece.now ? ["--urgency=critical"] : [])
                 .concat(piece.withdraws ? [`--hint=string:x-arrival:${mark}`] : [])
+                .concat(root.hinted(piece))
                 .concat(actions.map((action, index) => `--action=${index}=${root.offered(action)}`))
-                .concat([root.summary(piece)],
+                .concat(["--", root.summary(piece)],
                     root.message(piece) === "" ? [] : [root.message(piece)])
         });
         told[mark] = {
