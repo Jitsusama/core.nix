@@ -609,6 +609,9 @@ reader.
   and nothing printed where a word is no source (64), or where no
   node answers, its socket can't be dialled or it says what is no
   unit (1)
+- `receptors_listed.rs`: what `mycelium cells` says of the realm's
+  receptors against a stand-in node, a row for each under their
+  heading through a pipe and a line for each with `-o json`
 - `reviewed.rs`: `mycelium receptors say reviews` keeping the changes
   asking review in its own items file, its owner's alone, an author
   said with one kept as the address after its number's `@`, and
