@@ -26,6 +26,14 @@
  * merged is delivered; so is one whose landing was undone. The
  * person is told nothing.
  *
+ * A hypha a cell asked for that the person wrote in is theirs to
+ * close, and is left the same way. No session is on it whose own
+ * log a seal would read, so the logs of the sessions its record
+ * names are read here as a seal reads those of its other sessions
+ * (lib/internal/quest/sessions/wrote-in-another.ts): a line of
+ * theirs in one leaves it open, and so does one of them this
+ * machine can't read, which may hold one.
+ *
  * The conclude is a bulk conclude's, which `reopen` takes back:
  * status, priority and the documents' stage. It is journalled as no
  * session's, so the `undo` of the session whose clock took the turn
@@ -72,6 +80,7 @@ import {
 	journalSession,
 	setJournalSession,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
+import { wroteInAnother } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { FROM_PERSON, isAddress } from "../../../lib/mesh/address.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
@@ -364,6 +373,27 @@ function openBeside(
 	return openCount(open) + (whole ? 0 : 1);
 }
 
+/** What a cell's hypha has that makes it the person's to close, as its asker is told. */
+const THEIRS_BY = {
+	wrote: "a line of the person's in one of its sessions",
+	unread:
+		"a session this machine can't read, which the person may have written in",
+} as const;
+
+/**
+ * What `one` has that makes it the person's to close, as
+ * {@link THEIRS_BY} says it, or nothing: a cell asked for it and a
+ * session its record names among the hyphae of `index` holds a line
+ * of theirs, or can't be read on this machine. One the person asked
+ * for had its conclude held on their session's word already.
+ */
+function theirsBy(index: QuestIndex, one: Awaiting): string | undefined {
+	if (one.asker === undefined) return undefined;
+	const named = index.quests.get(one.quest)?.doc.frontMatter.sessions ?? [];
+	const by = wroteInAnother(one.dir, named, undefined);
+	return by === undefined ? undefined : THEIRS_BY[by];
+}
+
 /** Whether `quest` reads as sealed now among the hyphae under `root`. */
 function sealedNow(root: string, quest: string): boolean {
 	const status = questsListed(root)?.quests.get(quest)?.doc.frontMatter.status;
@@ -451,8 +481,8 @@ interface Held {
 
 /**
  * Whether `one` may still be concluded as it was read: read afresh,
- * it has nobody on it, the same changes standing the same, and
- * nothing open beside them.
+ * it has nobody on it, the same changes standing the same, nothing
+ * open beside them and nothing that makes it the person's to close.
  */
 async function standsYet(
 	pass: DeliveryPass,
@@ -468,13 +498,17 @@ async function standsYet(
 	if (again === undefined || !sameChanges(again.changes, one.changes)) {
 		return false;
 	}
-	return openBeside(pass, dir, fresh, again) === 0;
+	return (
+		openBeside(pass, dir, fresh, again) === 0 &&
+		theirsBy(fresh, again) === undefined
+	);
 }
 
 /**
  * Hold `one` against the builds of `held`, asking its changes' host,
- * and conclude it where it is delivered with nothing else open:
- * whether it was concluded. What was found is kept against those
+ * and conclude it where it is delivered with nothing else open and
+ * is not the person's to close ({@link theirsBy}): whether it was
+ * concluded. What was found is kept against those
  * builds, but for no answer and for a hypha that changed while its
  * host was asked, which are tried again. The hyphae are listed
  * afresh for it, since one under it may have been concluded earlier
@@ -490,7 +524,8 @@ async function heldOne(
 	const index = questsListed(pass.questsRoot);
 	if (index === undefined) return false;
 	const open = openBeside(pass, dir, index, one);
-	if (open > 0 && wasSaid(dir, one.quest)) {
+	const theirs = theirsBy(index, one);
+	if ((open > 0 || theirs !== undefined) && wasSaid(dir, one.quest)) {
 		// Said already and still open: nothing to ask of anybody.
 		keepHeldAgainst(dir, one.quest, held.builds);
 		return false;
@@ -512,10 +547,13 @@ async function heldOne(
 		tellOnce(pass, dir, one, line, held.now);
 		return false;
 	}
-	if (open > 0) {
+	if (open > 0 || theirs !== undefined) {
 		keepHeldAgainst(dir, one.quest, held.builds);
 		const beside = `${count(open, "thing")} open beside what it merged`;
-		const line = leftOpenLine(named(one), delivery, beside);
+		const has = [open > 0 ? beside : undefined, theirs]
+			.filter((held) => held !== undefined)
+			.join(" and ");
+		const line = leftOpenLine(named(one), delivery, has);
 		tellOnce(pass, dir, one, line, held.now);
 		return false;
 	}
