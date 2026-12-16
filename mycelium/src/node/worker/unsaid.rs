@@ -147,6 +147,7 @@ mod web;
 mod works;
 
 pub(super) use judge::{Closed, END_HELD, Judge, PACE};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting};
 use notice::{By, Names, SessionStood};
 
 /// When a finding was last told of each hold, by its wake, so of one

@@ -313,7 +313,7 @@ Item {
         const along = heads === null ? null
             : drawnAt !== null && Letters.there(drawnAt, next) ? [next.x, next.y].join() : "sets";
         const chase = heads === null || along === "sets" ? null : { gaps: heads.gaps,
-            her: now.place ? ahead(now.place) : 0,
+            her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? next.left - (Date.now() - heard.at) : 0 };
         wentBy = set.here || !up || onward !== null || heads !== null ? null
             : Letters.went(wentBy, lies, now, { wide, way: trail.way });
