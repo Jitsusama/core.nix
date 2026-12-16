@@ -58,7 +58,11 @@ const packed = (
 	may = true,
 ) =>
 	packedWhole(
-		{ scratch: at.scratch, session: { id: SESSION }, ...(may && { parts: MACHINE }) },
+		{
+			scratch: at.scratch,
+			session: { id: SESSION },
+			...(may && { parts: MACHINE }),
+		},
 		at.into,
 		[[], []],
 		{ one: ONE, part: PART, disk: ROOMY, ...limits },

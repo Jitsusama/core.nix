@@ -149,13 +149,15 @@ export async function packedBeside(
 	session: string,
 	taken: readonly string[],
 	left: readonly string[] = [],
+	bounds: Bounds = BOUNDS,
 ): Promise<
 	| { readonly said: ScratchPacked; readonly placed: readonly string[] }
 	| undefined
 > {
 	if (scratch === undefined) return undefined;
 	const name = scratchArchiveOf(session);
-	const said = await packScratch({ scratch, into, name, taken, left });
+	const packing = { scratch, into, name, taken, left, bounds };
+	const said = await packScratch(packing);
 	if (said === undefined) {
 		const within = join(scratch, sep);
 		if (taken.some((tree) => tree.startsWith(within))) return undefined;
@@ -180,7 +182,7 @@ export function wentThenLeft(
 }
 
 /** One entry that goes, and where it lies on the disk. */
-interface Going {
+export interface Going {
 	readonly path: string;
 	readonly at: string;
 	readonly folder: boolean;
@@ -203,7 +205,7 @@ interface Apart {
 }
 
 /** `one` as a record names it where it stays. */
-function saidAt(one: Going): string {
+export function saidAt(one: Going): string {
 	return one.apart ? `${one.apart.named}/${one.path}` : one.path;
 }
 
@@ -212,7 +214,7 @@ const TMP = "tmp";
 const TMP_CACHE = "jiti";
 
 /** How a file is opened: no link followed, no pipe waited on. */
-const READ_AS_FILE =
+export const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
 /**
@@ -272,7 +274,7 @@ export async function staysOf(
  * folder stays whole. Given `weigh`, each folder left as build output
  * or as a cache says its bytes, as far as that has entries left.
  */
-async function planned(
+export async function planned(
 	packing: Packing,
 	bounds: Bounds,
 	weigh?: Weighing,
@@ -649,12 +651,12 @@ async function staysAs(
 }
 
 /** Why a file or folder that couldn't be read stays. */
-function unread(error: unknown): string {
+export function unread(error: unknown): string {
 	return `it couldn't be read (${errnoOf(error) ?? messageOf(error)})`;
 }
 
 /** The bytes `going` takes of an archive: its header, and a file's blocks. */
-function blocksOf(going: Going): number {
+export function blocksOf(going: Going): number {
 	return BLOCK + going.size + paddingAfter(going.size);
 }
 
@@ -754,7 +756,7 @@ interface Holding {
  * system gives that a path, and otherwise of its path, which leaves
  * an instant.
  */
-async function liesAt(
+export async function liesAt(
 	handle: FileHandle,
 	one: Going,
 	root: string,
