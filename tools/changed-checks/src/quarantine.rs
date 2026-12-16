@@ -48,12 +48,19 @@ impl Listing {
 pub struct Held {
     pub test: String,
     pub listings: Vec<Listing>,
+    /// Why any failure of it blocks nothing, where that is no entry of
+    /// main's list: a check judged at what the head lands as
+    /// (`lands.rs`), which no entry holds.
+    pub judged: Option<&'static str>,
 }
 
 impl Held {
     /// Say why a failure in `failed` blocks nothing, naming the entry of
     /// each subtest that failed, or the one holding the whole test.
     pub fn said(&self, failed: &BTreeSet<String>) -> String {
+        if let Some(why) = self.judged {
+            return why.to_owned();
+        }
         if let Some(whole) = self
             .listings
             .iter()
@@ -77,13 +84,16 @@ impl Held {
     }
 
     /// Whether a failure in `failed`, the subtests its log says failed,
-    /// blocks nothing: any failure when an entry holds the whole test, and
-    /// otherwise one naming only subtests its entries hold, so a log naming
-    /// none, as a build that never ran its tests gives, still blocks.
+    /// blocks nothing: any failure when an entry holds the whole test or
+    /// the check is judged where it lands, and otherwise one naming only
+    /// subtests its entries hold, so a log naming none, as a build that
+    /// never ran its tests gives, still blocks.
     pub fn excuses(&self, failed: &BTreeSet<String>) -> bool {
-        self.listings
-            .iter()
-            .any(|listing| listing.subtests.is_empty())
+        self.judged.is_some()
+            || self
+                .listings
+                .iter()
+                .any(|listing| listing.subtests.is_empty())
             || (!failed.is_empty() && self.unlisted(failed).is_empty())
     }
 
@@ -233,6 +243,7 @@ pub fn parse(listed: &str) -> Result<Vec<Held>, String> {
             None => held.push(Held {
                 test: test.to_owned(),
                 listings: vec![listing],
+                judged: None,
             }),
         }
     }
@@ -297,6 +308,7 @@ mod tests {
                     owner: Some(12),
                     subtests: BTreeSet::new(),
                 }],
+                judged: None,
             }
         );
         assert_eq!(

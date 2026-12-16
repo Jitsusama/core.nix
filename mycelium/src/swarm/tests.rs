@@ -113,7 +113,7 @@ fn the_overview_lists_every_team_worst_first_nested_with_their_counts() {
     let expected = [
         "work · 6 running · 1 needs you · 1 paused",
         "",
-        "                                          need you  stuck  moving  quiet",
+        "                                          NEED YOU  STUCK  MOVING  QUIET",
         "Harbour                                                         1      1",
         "  Kelp                                           1",
         "Reef                                                            1",
@@ -135,7 +135,7 @@ fn a_team_says_its_lead_landing_teams_within_sessions_and_meetings() {
         "Harbour · led by Harbour's lead",
         "landed Hear the Tide · skiff#12 · 15:54",
         "",
-        "                                          need you  stuck  moving  quiet",
+        "                                          NEED YOU  STUCK  MOVING  QUIET",
         "Kelp                                             1",
         "",
         "paused     Paused one",
@@ -397,7 +397,7 @@ fn each_team_leads_with_its_short_name_and_the_list_says_how_to_type_one() {
     let expected = [
         "work · 0 running",
         "",
-        "                                          need you  stuck  moving  quiet",
+        "                                          NEED YOU  STUCK  MOVING  QUIET",
         "tide-pool  Harbour Tide Pool: Closures…                         2",
         "Reef                                                            1",
         "galley     Galley v3: How Harbour Ships                                1",
@@ -481,7 +481,7 @@ fn drawn_whole_the_counts_line_up_after_the_widest_name_and_nothing_trails() {
     let expected = [
         "work · 6 running · 1 needs you · 1 paused",
         "",
-        "              need you  stuck  moving  quiet",
+        "              NEED YOU  STUCK  MOVING  QUIET",
         "Harbour                             1      1",
         "  Kelp               1",
         "Reef                                1",
@@ -1290,7 +1290,7 @@ fn drawn_whole_what_each_session_does_lines_up_after_the_widest_name() {
     assert_eq!(
         lines[3..],
         [
-            "      need you  stuck  moving  quiet",
+            "      NEED YOU  STUCK  MOVING  QUIET",
             "Kelp         1",
             "",
             "paused     Paused one",
@@ -1373,7 +1373,7 @@ fn marks_line_up_within_a_block_and_each_kind_on_its_own() {
     );
     // Swarm's four headers take 32 columns, so a lead of 48 keeps them
     // within 80 and one of 49 doesn't.
-    let counts = "  need you  stuck  moving  quiet";
+    let counts = "  NEED YOU  STUCK  MOVING  QUIET";
     let (fits, runs_on) = ("x".repeat(48), "y".repeat(49));
     assert_eq!(
         aligned(&format!(
@@ -1389,16 +1389,16 @@ fn marks_line_up_within_a_block_and_each_kind_on_its_own() {
     );
     assert_eq!(
         aligned(&format!(
-            "\u{fdd0}  need you  stuck  moving  quiet  dormant\n{fits}\u{fdd0}  1"
+            "\u{fdd0}  NEED YOU  STUCK  MOVING  QUIET  DORMANT\n{fits}\u{fdd0}  1"
         )),
-        format!("  need you  stuck  moving  quiet  dormant\n{fits}\n  1"),
+        format!("  NEED YOU  STUCK  MOVING  QUIET  DORMANT\n{fits}\n  1"),
         "with five headers, 41 columns, a lead of 48 runs on"
     );
 }
 
 #[test]
 fn a_row_that_runs_on_leaves_no_gap_and_spaces_out_no_figure() {
-    let counts = "  need you  stuck  moving  quiet";
+    let counts = "  NEED YOU  STUCK  MOVING  QUIET";
     let pad = " ".repeat(48);
     // A lead of 48 sets the column, as the widest that fits; a run-on
     // row's lead never does.
