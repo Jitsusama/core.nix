@@ -836,7 +836,8 @@ Scope {
             return;
         const offers = door.cloudOffersAt > 0 || door.cloudUnoffered !== "";
         // A cell for a line no cell claimed begins at no place (beginVoid), so it waits
-        // on what the cloud offers alone and reads no place.
+        // on what the cloud offers alone and reads no place; with nothing offered it
+        // begins here (TalkVoid.js's beginsOn).
         const nowhere = Void.unplaced(start);
         const at = nowhere ? (offers || anyway === true ? { place: "", by: null } : null)
             : Starts.askedAt(start.ahead, { offers, anyway: anyway === true },
@@ -851,7 +852,8 @@ Scope {
             return;
         }
         const before = door.sprouts;
-        door.sprout(Starts.KEY, start.seed, place, "cloud");
+        door.sprout(Starts.KEY, start.seed, place, Void.beginsOn(start,
+            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)));
         if (door.sprouts === before)
             started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
     }

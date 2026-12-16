@@ -107,6 +107,15 @@ function unplaced(start) {
     return typeof start?.line === "string" && start.line !== "";
 }
 
+// Where a start asked here begins, as Agents' sprout is told: in the cloud,
+// as every start typed on the line does; but one of a line no cell claimed
+// begins here ("") where the cloud offers no machine (`offering`), since he
+// asked for no cloud and a realm without one would leave each such line
+// with no cell.
+function beginsOn(start, offering) {
+    return unplaced(start) && offering !== true ? "" : "cloud";
+}
+
 // What the program is told of how a start went (`stands`, as TalkStarts.js's
 // stood gives it), `began` the start as the line held it: its line by its key
 // where the program wrote it down, else his words as sent, for it to write

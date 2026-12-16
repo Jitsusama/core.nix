@@ -91,6 +91,11 @@ QtObject {
             [Void.unplaced(began), Void.unplaced(typed), Void.unplaced(null),
                 Void.unplaced({ line: "" })],
             [true, false, false, false]);
+        Expect.same("its cell begins in the cloud where a machine is offered, else here; "
+            + "a start typed here in the cloud either way",
+            [Void.beginsOn(began, true), Void.beginsOn(began, false),
+                Void.beginsOn(typed, true), Void.beginsOn(typed, false)],
+            ["cloud", "", "cloud", "cloud"]);
         Expect.same("a start that's up is told by its line, with the cell and its machine",
             Void.stood({ started: true, address: "OSPR01" }, began),
             { at: when(7, 5, 12), line: key, cell: { address: "OSPR01", machine: "skiff" } });
