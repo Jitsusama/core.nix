@@ -295,8 +295,10 @@ pub fn spent(realm: &Realm, cell: &Cell) -> Option<(f64, Value)> {
         return None;
     }
     let inputs = realm.inputs;
-    let (said, dollars) =
-        cell_spend::amount(inputs.spend.as_ref(), inputs.sharing, cell.session.id())?;
+    let spend = inputs.spend.as_ref();
+    let short = cell_spend::short(spend, cell.session, realm.now_ms, "today");
+    let who = cell_spend::Who::of(cell.session);
+    let (said, dollars) = cell_spend::amount(spend, inputs.sharing, who, short)?;
     Some((dollars, json!({"said": said, "keep": 1})))
 }
 

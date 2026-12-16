@@ -8,7 +8,9 @@ stand-in session beside it, in agents.slice, keeps waking on time. Through a cal
 hears in the account's PipeWire, builds and jobs are each held to a quarter of the processors
 and agents to the half hosts.nix gives them, a share of the machine's own, each held again when
 something clears it mid-call, and let go once it ends, each to the quota a hand laid on it before
-the call or through it. On a second
+the call or through it. On battery, which the kernel's stand-in charger gives, agents' work in
+jobs-work.slice is held to one processor and jobs.slice above it is left as it was, till the
+charger is back. On a second
 machine, whose second core is named its efficient one, agents' work and builds run on that core
 alone, while Joel's own terminal work runs on either. The programs the units run are hosts.nix's,
 given as the `values` fixture.
@@ -70,6 +72,13 @@ BRAKED_AGAIN = "Found {} let go mid-call, and braked it again."
 LET_GO = "Let go of builds, jobs and agents, no call on."
 # What the sorter says of a slice it leaves at a quota another laid on it.
 PUT_BACK = "Put {} back to the quota another laid on it"
+# The slice agents' work runs in, under jobs, which the battery holds.
+WORK = f"{JOBS}/jobs-work.slice"
+# The kernel's stand-in charger, test_power's, which the test unplugs and plugs in again.
+CHARGER = "/sys/module/test_power/parameters/ac_online"
+# How long the sorter may take to hold agents' work once the charger goes, or to let it go once
+# it's back: it reads the supplies twice a minute, and a set waits half a minute after the last.
+HOLDING = dt.timedelta(seconds=90)
 # The sorter's journal, read as root.
 SORTER = "journalctl -b _SYSTEMD_USER_UNIT=jobs-sorter.service -o cat --no-pager"
 
@@ -148,11 +157,11 @@ def said(machine: BaseMachine) -> str:
     )
 
 
-def held_to(machine: BaseMachine, cpu_max: dict[str, str]) -> None:
+def held_to(machine: BaseMachine, cpu_max: dict[str, str], within: dt.timedelta = BRAKING) -> None:
     """Wait until each slice's cpu.max reads its own of cpu_max, saying what the sorter heard."""
     try:
         for folder, wanted in cpu_max.items():
-            machine.wait_until_succeeds(f"grep -qx '{wanted}' {folder}/cpu.max", timeout=BRAKING)
+            machine.wait_until_succeeds(f"grep -qx '{wanted}' {folder}/cpu.max", timeout=within)
     except Exception:
         print(said(machine))
         raise
@@ -279,6 +288,28 @@ def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
         assert still == sorter, f"the sorter was started again mid-test: {sorter} then {still}"
     finally:
         call_is_over(up, quiet)
+
+
+def test_the_battery_holds_agents_work_to_one_processor_till_the_charger_is_back(
+    up: BaseMachine, values: dict[str, Any]
+) -> None:
+    """On battery agents' work holds one processor and jobs above it none; the charger frees it."""
+    sleep = values["sleep"]
+    try:
+        # Work in the slice, so it is there to read.
+        placed = "--slice=jobs-work.slice --unit=an-agents-job"
+        up.succeed(f"systemd-run -M alice@ --user {placed} {sleep} 1047")
+        held_to(up, {WORK: f"max {PERIOD}"})
+        jobs = read(up, f"{JOBS}/cpu.max")
+        up.succeed(f"echo off > {CHARGER}")
+        held_to(up, {WORK: f"{PERIOD} {PERIOD}"}, within=HOLDING)
+        above = read(up, f"{JOBS}/cpu.max")
+        assert above == jobs, f"jobs.slice, holding Joel's own work, went from {jobs} to {above}"
+        up.succeed(f"echo on > {CHARGER}")
+        held_to(up, {WORK: f"max {PERIOD}"}, within=HOLDING)
+    finally:
+        up.execute(f"echo on > {CHARGER}")
+        up.execute(user("stop an-agents-job.service"))
 
 
 # The cores the pinned machine names as its efficient ones, as hosts.nix gives them, and all of

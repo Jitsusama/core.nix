@@ -46,11 +46,11 @@ fn with_no_repository() -> Value {
     json!({"words": ["plan the trip"], "folder": "none"})
 }
 
-// A session on a cloud machine being emptied sprouted a lane with no
-// repository and was refused: its start named its own machine, which
-// takes no work. Such a lane is nowhere yet, so it begins on a cloud
-// machine beside, one a sprout there may name, and never on the one
-// that made its asker's machine.
+// A lane with no repository is nowhere yet, so one a session on a
+// cloud machine being emptied sprouts begins on a cloud machine
+// beside, one a sprout there may name, and never on the one that
+// made its asker's machine: its start names no machine, where one
+// naming its asker's own, which takes no work, is refused.
 #[tokio::test]
 async fn a_lane_with_no_repository_asked_on_a_machine_being_emptied_begins_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -111,17 +111,15 @@ async fn a_lane_in_its_askers_tree_on_a_machine_being_emptied_is_refused_with_wh
     let refused = sprouts(&skiff, json!({"words": ["plan the trip"]}))
         .await
         .expect_err("a lane in the asker's tree begins nowhere while skiff is emptied");
-    assert!(
-        refused.starts_with(
-            "skiff is being emptied and 5e551011's tree is on it alone, so nothing sprouts in "
+    assert_eq!(
+        refused,
+        format!(
+            "skiff is being emptied and 5e551011's tree is on it alone, so nothing sprouts in \
+             {}: sprout with no repository (--in none), or ask again once its session has \
+             moved",
+            dir.path().display()
         ),
-        "it says why nothing begins: {refused}"
-    );
-    assert!(
-        refused.ends_with(
-            ": sprout with no repository (--in none), or ask again once its session has moved"
-        ),
-        "it ends on what its asker can do: {refused}"
+        "it says why nothing begins in the folder asked, and ends on what its asker can do"
     );
     assert!(
         !refused.contains("--tolerate"),
@@ -250,9 +248,12 @@ async fn a_lane_is_sent_to_no_machine_beside_whose_agent_fence_runs_nothing() {
     let refused = sprouts(&skiff, with_no_repository())
         .await
         .expect_err("the one cloud machine beside runs nothing in the agent fence");
-    assert!(
-        refused.starts_with("skiff is being emptied and no machine beside it"),
-        "refused as a lane no machine beside takes: {refused}"
+    assert_eq!(
+        refused,
+        "skiff is being emptied and no machine beside it that a sprout on it may name takes \
+         a lane now, so 5e551011 sprouts nothing: ask again once one does, or once its \
+         session has moved",
+        "refused as a lane no machine beside takes, with what to do"
     );
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
@@ -335,9 +336,11 @@ async fn a_lane_on_a_worker_that_costs_nothing_is_sent_nowhere_while_it_is_empti
     let refused = sprouts(&skiff, with_no_repository())
         .await
         .expect_err("skiff takes no work while it is emptied");
-    assert!(
-        refused.starts_with("nowhere: skiff "),
-        "refused by the judge that places every start: {refused}"
+    assert_eq!(
+        refused,
+        "nowhere: skiff refuses: it is being emptied; work that names no machine goes \
+         wherever one takes it",
+        "refused by the judge that places every start, in its words"
     );
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),

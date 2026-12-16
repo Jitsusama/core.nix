@@ -387,7 +387,8 @@ impl<'s, 'a> Page<'s, 'a> {
     /// AI Spend's figures: the costliest of its cells, each by what it
     /// spent today.
     fn spent(&self) -> Vec<Row> {
-        page::spenders(&self.place, &self.survey.costliest(&self.cells))
+        let spent = self.survey.costliest(&self.cells);
+        page::spenders(&self.place, &spent, &self.survey.spans)
     }
 
     /// What it uses of its memory, "71.0 GB of 384 GB", and that share.
@@ -769,13 +770,11 @@ mod tests {
         let mut aged = read.spend().clone();
         aged["rent"]["machines"]["harbour"] = json!({"rate": 0.02, "running": true});
         aged["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
-        let unspent = |_: &str| None;
         let nothing = json!({"sessionsOver": {}});
         let stale = Survey {
             rent: Rent::read(Some(&aged), NOW),
             rent_lapsed: Rent::lapsed(Some(&aged), NOW),
             rent_listed: rent::listed(Some(&aged)),
-            spent: &unspent,
             spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
             ..read.survey()
         };
@@ -794,14 +793,12 @@ mod tests {
     #[test]
     fn a_machine_rent_cant_rule_out_or_lists_with_no_figure_says_its_rent_unread() {
         let read = Read::new();
-        let unspent = |_: &str| None;
         let nothing = json!({"sessionsOver": {}});
         let side = |spend: &Value| {
             let survey = Survey {
                 rent: Rent::read(Some(spend), NOW),
                 rent_lapsed: Rent::lapsed(Some(spend), NOW),
                 rent_listed: rent::listed(Some(spend)),
-                spent: &unspent,
                 spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
                 ..read.survey()
             };
@@ -1284,11 +1281,9 @@ mod tests {
     #[test]
     fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
         let read = Read::new();
-        let unspent = |_: &str| None;
         let nothing = json!({"sessionsOver": {}});
         let quiet = Survey {
             rent: None,
-            spent: &unspent,
             spans: spend_spans::Book::unspent(&nothing, read.survey().cells),
             ..read.survey()
         };
@@ -1327,7 +1322,6 @@ mod tests {
             let shared = Survey {
                 spend_seen: SpendSeen::Hidden,
                 rent: None,
-                spent: &unspent,
                 ..read.survey()
             };
             let made = place(&shared, name).expect("the machine is listed");
