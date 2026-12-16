@@ -39,7 +39,7 @@
 		"./ts-import-specifiers": "./scripts/ts-import-specifiers.ts"
 	},
 	"scripts": {
-		"check": "pnpm lint && pnpm typecheck && pnpm knip && vitest run --changed origin/main && pnpm test:browser:changed && pnpm load-check",
+		"check": "pnpm lint && pnpm typecheck && pnpm knip && vitest run --changed origin/main && vitest run --project unit --project process tests/package && pnpm test:browser:changed && pnpm load-check",
 		"lint": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lint.ts check .",
 		"lint:fix": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lint.ts check --write .",
 		"typecheck": "tsc --noEmit",
