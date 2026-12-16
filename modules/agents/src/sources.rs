@@ -1934,6 +1934,74 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// An ask held through a park rings no second time at its session's
+    /// wake, whenever the daemon started between: during the park, when
+    /// the parked presence still names it, or after the wake has said
+    /// it again, when only the file says it was held. The record that
+    /// says the ask again still names it, and is read as the ask said:
+    /// one row, heard. And a name of an ask this daemon never kept, as
+    /// of a row beneath a session's first, serves nothing.
+    #[test]
+    fn an_ask_held_through_a_park_rings_no_more_though_the_daemon_started_since() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-woke-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let names = json!([{"want": "question@2026-12-15T12:00:00.000Z", "raised": 2}]);
+        let mut asking = skiff_asking();
+        asking["presence"]["wants"]["ask"]["raised"] = json!(2);
+        let mut resting = skiff_anew();
+        resting["key"] = json!("session:a");
+        resting["standing"] = json!("parked");
+        resting["presence"]["heldAsks"] = names.clone();
+        let mut waking = asking.clone();
+        waking["presence"]["heldAsks"] = names;
+        let started = || {
+            let mut inputs = Inputs::default();
+            let file = paths.kept.with_file_name(wants::kept::FILE);
+            inputs.kept_wants = wants::kept::Kept::read(&file).0;
+            inputs
+        };
+        let hears = |inputs: &mut Inputs, one: &Value, ms: i64| {
+            let said = json!({"records": [one.clone()]});
+            let _ = heard_at(inputs, &paths, Heard::Sessions(said), ms);
+        };
+        let woken = |inputs: &Inputs, ms: i64| {
+            let stood = skiff_want(inputs, ms)?;
+            Some(["unheard", "rings"].map(|part| stood[part].clone()))
+        };
+        let said_again = Some([Value::Null, json!(false)]);
+
+        let mut inputs = Inputs::default();
+        hears(&mut inputs, &asking, NOON);
+        hears(&mut inputs, &resting, NOON + 1_000);
+        let mut during = started();
+        hears(&mut during, &resting, NOON + 2_000);
+        hears(&mut during, &waking, NOON + 3_000);
+        assert_eq!(
+            woken(&during, NOON + 3_000),
+            said_again,
+            "an ask said again at the wake, and still named, by a daemon started during \
+             the park isn't the one ask heard, or rings anew"
+        );
+        let mut after = started();
+        hears(&mut after, &waking, NOON + 4_000);
+        assert_eq!(
+            woken(&after, NOON + 4_000),
+            said_again,
+            "an ask held through a park rings anew for a daemon started after its wake"
+        );
+
+        let _ = fs::remove_dir_all(&folder);
+        let mut unkept = Inputs::default();
+        hears(&mut unkept, &resting, NOON);
+        assert_eq!(
+            skiff_want(&unkept, NOON),
+            None,
+            "a held ask this daemon never kept was served on its name alone"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
     /// A session started anew under SKIFF's address, as the node says
     /// one that asks him nothing yet.
     fn skiff_anew() -> Value {

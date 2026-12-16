@@ -117,15 +117,18 @@ Nor does the count fall: refusals that were the machine's and days
 apart, as seven calls that each met an ask, give a good commit up as
 one refused for good is, and the green after it is built and asked for
 in its place. A person takes a giving up back by removing `refused`
-from the state: the commit is asked for again at the next look.
+from the state, while no newer green has passed here: the commit is
+asked for again at the next look. The file keeps an ask that failed
+twice as well, so removing it has that commit asked for again too.
 
 Two earlier builds of this, core a101f9b2 and 82437958, which no
 machine ran, kept a time in `put-off` where this keeps a count. A Mac
 taken back to either reads the count as a time and gives that commit up
-at its next refusal. So lay `held` first, which stops every look from
-writing the file again, remove `put-off` from the state, and remove
-`held` once the Mac runs the earlier build. The builds before those
-keep no such file.
+at its next refusal. So lay `held` first, which stops every look that
+opens after it, and wait until the last look in the log has ended,
+since one already asking writes the file as its ask ends. Then remove
+`put-off` from the state, and remove `held` once the Mac runs the
+earlier build. The builds before those keep no such file.
 
 ## What It Keeps
 

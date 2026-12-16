@@ -132,7 +132,7 @@ impl<S: Store> End<S> {
                     "{here}'s node dials it by a line of its SSH file, and the ways it keeps \
                      speak against that name at the address dialled"
                 ),
-                Dialled::Unpinned => {
+                Dialled::Unpinned | Dialled::Word => {
                     format!("{here}'s node dials it by a way that pins no name")
                 }
             }

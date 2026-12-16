@@ -1377,8 +1377,9 @@ it, and her yarn lying where it comes to lie fades.
   turns to her as he sits"
 - Held by `margin-cat-letters.qml`: "stopped at the bag's place his tail follows through, a
   fifth of a second in all"
-- Held by `margin-cat-letters.qml`: "the rest spill out of his bag as it lands, in under a
-  third of a second"
+- Held by `margin-cat-letters.qml`: "a forepaw flicks the rest out of it, in under a third
+  of a second"
+- Held by `margin-cat-rounds.qml`: "he tugs them out of his bag, twice for a fan of them"
 - Held by `margin-cat-letters.qml`: "the last stops clear of the bag's mouth, and his nose is
   on it all the way home"
 - Held by `margin-cat-letters.qml`: "several come out one behind another, as they'll lie, and
@@ -1393,8 +1394,7 @@ it, and her yarn lying where it comes to lie fades.
   bag and trots out"
 - Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag, and he
   takes it up and stands"
-- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: the pile goes in as he
-  reaches the bag with it"
+- Held by `margin-cat-rounds.qml`: "at the bag he rakes the pile in with a forepaw"
 - Held by `margin-cat-rounds.qml`: "he shrugs his bag on with that letter in his jaws, and
   stands with both"
 - Held by `margin-cat-rounds.qml`: "he goes after her with it in his jaws, by either end,
@@ -1473,9 +1473,8 @@ it, and her yarn lying where it comes to lie fades.
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
   the ledge while it packs, goes out, comes in and lays out again: twelve or thirteen
   seconds, nine with a letter held out.
-- Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
-  out of the bag under a head that holds one drawing, no tug on them; the spill and the
-  whisk-in have no paw or tug on them; it hides its bag as it packs.
+- Owed since 2026-12-16: "natural flow of what it does" is not whole: it hides its bag
+  as it packs, and a letter come as it sits holding one out slides out with no paw on it.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`settle()`), and that a slide's end clears the row in its own turn

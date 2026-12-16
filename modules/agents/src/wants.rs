@@ -39,6 +39,7 @@ use crate::session::{Lives, Session};
 
 mod bid;
 pub mod kept;
+mod own_words;
 mod parts;
 mod summed;
 
@@ -1427,6 +1428,11 @@ fn marked(held: &str) -> String {
 fn offering(wants: &Value) -> Option<String> {
     let offered = answers(wants);
     let choices = offered["choices"].as_array()?;
+    // One that offers no choice, only his own words, is known as it
+    // was before it offered them (wants/own_words.rs).
+    if choices.is_empty() {
+        return None;
+    }
     if let Some(raised) = offered["raised"].as_u64() {
         return Some(format!("raised:{raised}"));
     }
@@ -1500,7 +1506,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
         })
         .collect();
     if choices.is_empty() {
-        return Value::Null;
+        return own_words::offered(ask, &want).unwrap_or(Value::Null);
     }
     let (first, rest): (Vec<Value>, Vec<Value>) = choices
         .into_iter()
@@ -1661,6 +1667,12 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
+    }
+    // One kept while its session is unheard says so in its own words
+    // (`kept_answer`).
+    let heard = record["unheard"] != true;
+    if let Some(why) = own_words::picked(offered, said, &address).filter(|_| heard) {
+        return Some(Err(why));
     }
     let mut steer = json!({
         "act": "answer",
