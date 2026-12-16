@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ended::EndedOn;
 use super::first::{self, NamedFirst};
+use super::first_session::First;
 use super::{Hold, hold_of, landed, landed_as};
 use crate::declared::Kind;
 use crate::node::starts::{Book, Kept, Starts};
@@ -69,6 +70,8 @@ pub(in crate::node::starts) enum Line {
     Names(Names),
     /// A hold a start began ended.
     Ended(EndedOn),
+    /// A session named a hold first ([`super::first_session`]).
+    First(First),
 }
 
 /// The hold named and the session that names it, with the session
@@ -194,6 +197,7 @@ impl Book {
         match line {
             Line::Names(names) => self.named_back(names),
             Line::Ended(on) => self.ended_back(on),
+            Line::First(first) => self.first_back(first),
         }
     }
 
@@ -290,12 +294,19 @@ impl Starts {
         let mut book = self.lock();
         let mut named = NamedFirst::of(book.lines(), &present);
         let (mut added, mut over, mut later) = (Vec::new(), Vec::new(), Vec::new());
+        let mut firsts = Vec::new();
         let mut tell = |start: &mut Kept, at: usize| {
             let (hold, sessions) = &naming[at];
             for session in sessions {
                 let before = named.before(session, *hold).cloned();
+                let unnamed = start.session.is_empty() && start.first_session.is_none();
                 let let_go = match tells(start, session, Some(&present), before.is_some()) {
-                    Told::Added => None,
+                    Told::Added => {
+                        if unnamed {
+                            firsts.push((*hold, *session));
+                        }
+                        None
+                    }
                     Told::Took(let_go) => Some(let_go),
                     Told::Over => {
                         over.push((*hold, *session));
@@ -338,6 +349,7 @@ impl Starts {
         let stands: Vec<Hold> = book.lines().filter(names_one).filter_map(hold_of).collect();
         (book.past.named).extend(stands.into_iter().map(|hold| (hold, now)));
         self.write_namings(&mut book, &added);
+        book.notes_first(firsts);
         book.says_later(&present, later);
         let mut ninths = Vec::new();
         for ((machine, held), session) in over {
@@ -371,18 +383,21 @@ impl Starts {
             lines.push_str(&line);
             lines.push('\n');
         }
-        let written = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut file| file.write_all(lines.as_bytes()));
-        match written {
-            Ok(()) => book.written += lines.len() as u64,
-            Err(error) => said!(
+        if let Err(error) = self.appends(book, &lines) {
+            said!(
                 "a session's naming of a hold isn't kept in {}: {error}. The start keeps it \
                  while this node runs, and the file says it when it is next written whole",
                 self.file.display()
-            ),
+            );
         }
+    }
+
+    /// Appends `lines` to the book's file in one write, and counts
+    /// them as written where they were.
+    pub(super) fn appends(&self, book: &mut Book, lines: &str) -> std::io::Result<()> {
+        let mut file = (std::fs::OpenOptions::new().create(true).append(true)).open(&self.file)?;
+        file.write_all(lines.as_bytes())?;
+        book.written += lines.len() as u64;
+        Ok(())
     }
 }

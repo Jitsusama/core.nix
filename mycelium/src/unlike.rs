@@ -7,7 +7,8 @@
 //! [`Kind`] is the list of those differences, each with what the other
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
-//! worker socket, its lend, and each end of a link, a process of its
+//! worker socket, where a session's harness says what it refused
+//! itself, its lend, and each end of a link, a process of its
 //! own where another machine dialled it, all into one file of their
 //! realm's in mycelium's own folder ([`kept_in`]), which the nodes of
 //! a machine's realms share. A refusal is rare beside all a node
@@ -429,7 +430,7 @@ mod tests {
             );
             let (place, what) = name.split_once(':').expect("where, then what");
             assert!(
-                ["socket", "link", "lend"].contains(&place) && !what.is_empty(),
+                ["socket", "link", "lend", "harness"].contains(&place) && !what.is_empty(),
                 "{name} says where it is refused, then what"
             );
             let about = kind.about();

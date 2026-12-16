@@ -10,18 +10,18 @@ use crate::node::stops_starts::armed::{Armed, Arming, May, Outside, armed, armed
 
 /// This test's own user, which stands for root where a case lays a
 /// file that is taken: a test can lay nothing as root.
-fn me() -> u32 {
+pub(super) fn me() -> u32 {
     rustix::process::getuid().as_raw()
 }
 
 /// Sets the mode of `path`.
-fn mode(path: &Path, mode: u32) {
+pub(super) fn mode(path: &Path, mode: u32) {
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode");
 }
 
 /// A folder under `dir` held as root's would be, and the file in it
 /// that would arm a node, not yet laid.
-fn folder(dir: &Path) -> PathBuf {
+pub(super) fn folder(dir: &Path) -> PathBuf {
     let folder = dir.join("mycelium");
     fs::create_dir(&folder).expect("the folder");
     mode(&folder, 0o755);
@@ -29,7 +29,7 @@ fn folder(dir: &Path) -> PathBuf {
 }
 
 /// Lays `said` in `file` as root would.
-fn lay(file: &Path, said: &str) {
+pub(super) fn lay(file: &Path, said: &str) {
     fs::write(file, said).expect("the file");
     mode(file, 0o644);
 }
