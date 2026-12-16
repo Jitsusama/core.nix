@@ -105,8 +105,9 @@ impl LeftOut {
             Gift::Stop => {
                 "so no copy is given it from here, and nothing here asks it the stop, no \
                  press's record that stands being kept here to ask it by: once one is \
-                 kept the press's own road asks it, and until then its node is asked \
-                 again in an hour while the stop stands"
+                 kept, as a look keeps one afresh only for a stop said on this machine, \
+                 the press's own road asks it, and until then its node is asked again \
+                 in an hour while the stop stands"
             }
             Gift::Resume | Gift::Removal => "so it is asked nothing more of it",
         };

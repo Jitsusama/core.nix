@@ -240,6 +240,24 @@ fn starts_refused_again_are_told_and_those_that_couldnt_be_are_rationed() {
 }
 
 #[test]
+fn starts_refused_at_the_look_that_keeps_a_pause_afresh_arent_said_refused_again() {
+    let mut tending = Tending::default();
+    let afresh = Tended {
+        afresh: vec!["nothing was kept".to_owned()],
+        ..asked("stop-all-1", &["work"])
+    };
+    assert_eq!(
+        tending.lines(&afresh, 0),
+        vec![
+            "<4>nothing was kept".to_owned(),
+            "refused agents' starts in work, open while a stop stands".to_owned(),
+        ],
+        "no press is known to have refused them under a pause a look keeps afresh, so \
+         that look doesn't say one did"
+    );
+}
+
+#[test]
 fn starts_let_go_after_each_ask_are_a_warning_told_hourly() {
     let mut tending = Tending::default();
     let again = asked("stop-all-1", &["work"]);

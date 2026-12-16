@@ -126,6 +126,34 @@ fn a_resume_under_a_plan_naming_no_mycelium_says_one_wait_of_starts_and_machines
 }
 
 #[test]
+fn a_step_that_opens_with_this_machines_own_words_says_them_once() {
+    let named = |machine: &str| Took {
+        machine: machine.to_owned(),
+        ..left("s1", &[STARTS])
+    };
+    let alone = format!(", and no try finds one{NAMED}");
+    assert_eq!(
+        pause::said("resuming", &[named(pause::THIS_MACHINE)], None),
+        format!("resuming nothing fully; {STARTS}{alone}"),
+        "a machine whose name can't be read goes by pineapple's own words, and a step \
+         that opens with them isn't said after them as well"
+    );
+    assert_eq!(
+        pause::said(
+            "resuming",
+            &[named("here"), named(pause::THIS_MACHINE)],
+            None
+        ),
+        format!(
+            "resuming nothing fully; here {STARTS}{alone}; 'this machine' {STARTS}, and \
+             no try finds one{SUCH}"
+        ),
+        "a machine with a name is said ahead of the step, as is one beyond it that \
+         chose those words for its name, in quotes"
+    );
+}
+
+#[test]
 fn a_line_cut_where_it_said_the_plan_whole_says_it_whole_of_each_machine() {
     let long = format!("couldn't thaw {}.scope: why", "a".repeat(8_000));
     let thaw = "couldn't thaw a.scope: why";

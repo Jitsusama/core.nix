@@ -378,8 +378,10 @@ const NOTED_SUCH: &str = ", and no look tries again until the try its record not
 /// `wait`, one [`waits`] answered, as a line that has said the plan a
 /// try must read says it again: the want of a mycelium is one cause
 /// for every machine the plan leaves, and its words said whole after
-/// each would fill the line with them where a stop reached many. Any
-/// other wait is its own machine's and is said whole each time.
+/// each would fill the line with them where a stop reached many, and
+/// how a machine out of reach is tried again ([`UNTIL_REACHED`]) is
+/// said short after the first for the same reason. Any other wait
+/// is its own machine's and is said whole each time.
 pub(super) fn said_again(wait: &'static str) -> &'static str {
     match wait {
         UNTIL_NAMED => UNTIL_SUCH,
@@ -421,7 +423,11 @@ fn unnamed(step: &str) -> bool {
 /// ([`until`]), since no look tries a step before it reads; then
 /// another's, where `held` says one holds every undo back; and only
 /// then the want of a mycelium, which holds no undo back
-/// ([`may_stand`]) and is said of the steps it leaves alone.
+/// ([`may_stand`]) and is said of the steps it leaves alone; and,
+/// where no step wants one and each says its machine was out of
+/// reach, how such a machine is tried again ([`UNTIL_REACHED`]).
+/// A try the stop's record notes is said over these by the line
+/// itself ([`beside_noted`]).
 pub(super) fn waits(failed: &[String], held: bool) -> Option<&'static str> {
     if let Some(until) = failed.iter().find_map(|step| until(step)) {
         return Some(until);

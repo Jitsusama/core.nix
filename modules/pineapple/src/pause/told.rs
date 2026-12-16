@@ -301,7 +301,15 @@ fn said_as(
         } else {
             ", so its agents may run on"
         };
-        line = format!("{line}; {at} {}{so}", one.failed.join(", "));
+        let steps = one.failed.join(", ");
+        // A step that opens with the words that stand for this
+        // machine says them itself: said bare ahead of it as well,
+        // they would be said twice.
+        line = if at == THIS_MACHINE && steps.starts_with(THIS_MACHINE) {
+            format!("{line}; {steps}{so}")
+        } else {
+            format!("{line}; {at} {steps}{so}")
+        };
     }
     let said = if unasked.is_empty() {
         cut(line.clone(), LINE_MOST)
@@ -434,16 +442,31 @@ fn counted(kept: &[Owed], rest: &[Owed]) -> String {
 /// while a stop stands, were refused again.
 #[must_use]
 pub fn refused_again(realms: &[String]) -> String {
+    refused_open(realms, " again")
+}
+
+/// As [`refused_again`], at the look that kept a stop's pause afresh
+/// (src/pause/afresh.rs): no press is known to have refused them
+/// under that pause, a press whose pause took no write having
+/// refused none, so the line doesn't say one did.
+#[must_use]
+pub fn refused_afresh(realms: &[String]) -> String {
+    refused_open(realms, "")
+}
+
+/// The line of agents' starts in `realms` found open and refused,
+/// `again` saying whether they were refused before.
+fn refused_open(realms: &[String], again: &str) -> String {
     let named: Vec<&str> = realms
         .iter()
         .map(String::as_str)
         .filter(|realm| !realm.is_empty())
         .collect();
     if named.is_empty() {
-        "refused agents' starts again, open while a stop stands".to_owned()
+        format!("refused agents' starts{again}, open while a stop stands")
     } else {
         format!(
-            "refused agents' starts again in {}, open while a stop stands",
+            "refused agents' starts{again} in {}, open while a stop stands",
             and(&named)
         )
     }

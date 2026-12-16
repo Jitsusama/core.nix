@@ -19,7 +19,9 @@ use super::standing::{
     told_beside, unlooked,
 };
 use super::told::recordless;
-use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
+use super::{
+    Minding, Plan, Runs, Tended, named, one_line, refused_afresh, refused_again, said, tend_minding,
+};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -330,7 +332,12 @@ impl Tending {
             .cloned()
             .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
-            lines.push(refused_again(&first));
+            let kept_afresh = !tended.afresh.is_empty();
+            lines.push(if kept_afresh {
+                refused_afresh(&first)
+            } else {
+                refused_again(&first)
+            });
         }
         for realm in &first {
             self.unheld.remove(&starts_of(realm));

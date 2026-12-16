@@ -187,22 +187,22 @@ fn a_note_said_as_over_under_another_gift_has_no_line_left_to_count() {
             })
             .collect();
         let over = as_another(None, how);
-        let closed = [
-            told.tells(&over, 4),
-            told.spent(&over),
-            told.tells(&over, 5),
-        ];
+        let ended = told.tells(&over, 4);
+        // Read here: any telling after makes one anew under the key.
+        let held = told.last.len();
+        let closed = [ended, told.spent(&over), told.tells(&over, 5)];
         let after = [
             told.tells(&of_note(Some("down 0"), Noted::Unwritten), 6),
             told.tells(&as_another(Some("down 0"), Noted::Unwritten), 7),
         ];
         assert_eq!(
-            (failing, closed, after, told.last.len()),
-            (vec![true; 4], [true, false, false], [true, true], 1),
+            (failing, held, closed, after),
+            (vec![true; 4], 0, [true, false, false], [true, true]),
             "{gift:?}: four lines told of the note failing as the stop's, and its end \
              as another's, said once: the line says nothing of lines spent, since the \
              note failing next as the stop's again, which only a count let go tells, \
-             or as the other's, is told, and nothing is held of the note but that"
+             or as the other's, is told, and nothing is held of the note once its \
+             end is said"
         );
     }
 }

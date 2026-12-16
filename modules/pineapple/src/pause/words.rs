@@ -55,9 +55,12 @@ pub fn one_line(said: &str, gap: &str) -> String {
     cut(plain(said, gap), SAID_MOST)
 }
 
-/// `word` as a person types it at a shell: as it is where it holds
+/// `word` as a person types it at sh: as it is where it holds
 /// only letters, digits, dots, dashes and underscores, and in single
-/// quotes otherwise.
+/// quotes otherwise, as sh reads them. A shell that reads a
+/// backslash inside single quotes as more than itself, as fish does,
+/// reads one that holds a backslash otherwise; the one name this is
+/// said of is whole (src/pause/words/names.rs) and holds none.
 #[must_use]
 pub fn typed(word: &str) -> String {
     let plain = |one: char| one.is_ascii_alphanumeric() || "._-".contains(one);
@@ -149,7 +152,8 @@ fn breaks(character: char) -> bool {
 /// last two of each plane and the thirty-two from U+FDD0. journald
 /// keeps a line holding one, and journalctl shows the line as
 /// `[NNB blob data]` in place of its words unless asked for all of
-/// it, as it does one holding a control character other than a tab,
+/// it, as it does one holding a control character other than a tab
+/// or a line's end,
 /// so a name holding one would hide the only line that tells of it.
 fn noncharacter(character: char) -> bool {
     let code = u32::from(character);
@@ -668,7 +672,7 @@ mod tests {
             .collect();
         assert!(
             kept.is_empty(),
-            "journalctl shows a line holding a control character but a tab, or one \
+            "journalctl shows a line holding a control character but a tab or a line's end, or one \
              Unicode sets aside as no character, as blob data, so each breaks what \
              another machine says as a line's end does; these were kept: {kept:?}"
         );
