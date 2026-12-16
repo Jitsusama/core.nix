@@ -4694,11 +4694,11 @@ mod tests {
     }
 
     /// What an unheard record serves first since he answered its first
-    /// (kept.rs's `moved_up`) takes no answer here until its session
-    /// is heard: what is kept holds his answer to the first alone, and
-    /// a second told kept went nowhere.
+    /// (kept.rs's `moved_up`) takes his answer as that first did, and
+    /// so does a thing it says beside its first: what is kept holds an
+    /// answer for each thing a session asks.
     #[test]
-    fn an_answer_to_one_moved_up_while_unheard_is_refused_and_says_so() {
+    fn an_answer_to_one_moved_up_or_beside_while_unheard_is_kept() {
         let want = "question@2026-11-13T05:00:00.000Z";
         let mut unheard = skiff_asks();
         unheard[0]["unheard"] = json!(true);
@@ -4706,14 +4706,28 @@ mod tests {
         let held = Wants::default();
         let _ = held.hold(unheard.iter(), 0);
         let said = json!({"ask": "answer", "address": "SKIFF", "value": "high", "want": want});
+        let mut two = skiff_asks();
+        two[0]["unheard"] = json!(true);
+        let other = "question@2026-11-13T05:00:09.000Z";
+        two[0]["also"] = json!([{"wants": "question", "since": "2026-11-13T05:00:09.000Z",
+            "answers": {"want": other, "raised": 1, "choices": [{"value": "low"}]}}]);
+        let both = Wants::default();
+        let _ = both.hold(two.iter(), 0);
+        let beside = json!({"ask": "answer", "address": "SKIFF", "value": "low", "want": other});
         assert_eq!(
-            held.kept_answer(&said, 0),
-            Some(Err(
-                "SKIFF isn't heard now, and only the first thing it asks is answered from \
-                 here until it is"
-                    .to_owned()
-            )),
-            "an answer to what an unheard record serves moved up was told kept"
+            (held.kept_answer(&said, 0), both.kept_answer(&beside, 0)),
+            (
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": want, "value": "high"})
+                ))),
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": other, "value": "low"})
+                )))
+            ),
+            "an answer to what an unheard record serves moved up, and to a thing it says \
+             beside its first, as each is kept"
         );
     }
 

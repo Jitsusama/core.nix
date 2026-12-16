@@ -1983,6 +1983,190 @@ mod tests {
         );
     }
 
+    /// SKIFF unheard asking three things, his yes kept for the first
+    /// two, each named by its own want, with the two beside as made.
+    fn two_of_three_answered() -> (Kept, Value, Value) {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": second["answers"]["want"], "value": "yes"});
+        let _ = kept.answered("SKIFF", &first, NOON + 2_000);
+        let _ = kept.answered("SKIFF", &next, NOON + 3_000);
+        (kept, second, third)
+    }
+
+    /// SKIFF's record as its session, back, says its first and `beside`.
+    fn skiff_back(beside: &[&Value]) -> [Value; 1] {
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!(beside);
+        asked
+    }
+
+    /// Each thing an unheard session asks takes an answer of its own:
+    /// his answer to what moved up is kept beside his answer to the
+    /// first, a second to it is not, and the next thing is served
+    /// first, nothing handed the node while its session is unheard.
+    /// What is kept of the thing beside says no line of his came
+    /// (`writtenTo`), as no kept record does. Before, one answer was
+    /// all an address could hold, so what moved up was his to read and
+    /// not to answer (2026-12-16).
+    #[test]
+    fn each_thing_an_unheard_session_asks_takes_an_answer_of_its_own() {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        kept.asks[0].record["also"][0]["writtenTo"] = json!(AT);
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": second["answers"]["want"], "value": "yes"});
+        let took = [
+            kept.answered("SKIFF", &first, NOON + 2_000),
+            kept.answered("SKIFF", &next, NOON + 3_000),
+            kept.answered("SKIFF", &next, NOON + 3_500),
+        ];
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 4_000);
+        let shown = after.first().cloned().unwrap_or_default();
+        let beside = |one: &&Stood| one.record["beside"] == true;
+        let written: Vec<Value> = kept
+            .asks
+            .iter()
+            .filter(beside)
+            .map(|one| one.record["writtenTo"].clone())
+            .collect();
+        assert_eq!(
+            (
+                took,
+                after.len(),
+                &shown["known"],
+                &shown["movedUp"],
+                shown["also"].as_array().map(Vec::len),
+                kept.to_give(NOON + 4_000).len(),
+                written
+            ),
+            (
+                [true, true, false],
+                1,
+                &third["known"],
+                &json!(true),
+                Some(0),
+                0,
+                vec![Value::Null]
+            ),
+            "an unheard session's three asks, as (his answer to the first, to the second \
+             and to the second again kept, how many records are served, the name of its \
+             first, moved up, how many beside it, how many answers are handed the node, \
+             the line of his each thing kept beside says came)"
+        );
+    }
+
+    /// As its session is back saying them, each answer goes to its own
+    /// want, one in the node's hands at a time, and an ask whose
+    /// answer the node took is shown no more while its session says
+    /// that raising, beside the first as at it.
+    #[test]
+    fn the_answers_owed_one_session_go_each_to_its_own_want_one_at_a_time() {
+        let (mut kept, second, third) = two_of_three_answered();
+        let asked = skiff_back(&[&second, &third]);
+        let mut handed = Vec::new();
+        let mut shown = Vec::new();
+        for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+            let now = served(&mut kept, &asked, Heard::Unheard, at);
+            shown.push((now.len(), now.first().map(|one| one["known"].clone())));
+            let wants = |one: &Give| one.ask["want"].clone();
+            handed.push(kept.to_give(at).iter().map(wants).collect::<Vec<_>>());
+            let _ = kept.given("SKIFF", &Gave::Took);
+        }
+        let last = (1, Some(third["known"].clone()));
+        assert_eq!(
+            (handed, shown),
+            (
+                vec![
+                    vec![json!(format!("question@{AT}"))],
+                    vec![second["answers"]["want"].clone()],
+                    vec![]
+                ],
+                vec![last.clone(), last.clone(), last]
+            ),
+            "a session back saying three things, two of them answered while it was \
+             unheard, over three makings, as (the wants handed an answer at each, how \
+             many records are served at each and the name of its first)"
+        );
+    }
+
+    /// An answer to one beside the first ends as an answer to a first
+    /// does: let go, and said, where its session says that ask
+    /// otherwise now; and where its session is back without the ask,
+    /// owed on, and handed it as words once it has stood quiet.
+    #[test]
+    fn an_answer_to_one_beside_ends_as_an_answer_to_a_first_does() {
+        let (mut kept, second, third) = two_of_three_answered();
+        let mut reworded = second.clone();
+        reworded["sum"] = json!("zz");
+        let mut otherwise = kept.clone();
+        let asked = skiff_back(&[&reworded, &third]);
+        let lines = otherwise.heard(&asked, |_| Heard::Unheard, NOON + 5_000);
+        let _ = served(&mut kept, &skiff_back(&[&third]), Heard::Unheard, NOON + 5_000);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 6_000);
+        let early = kept.to_give(NOON + 6_000).len();
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 36_000);
+        let said = words(&kept, NOON + 36_000).unwrap_or_default();
+        assert_eq!(
+            (lines, early, said.contains("asked at 2026-12-15T12:00:05.000Z")),
+            (
+                vec![
+                    "agents: his answer kept for SKIFF wasn't given: what it asks under \
+                     question@2026-12-15T12:00:05.000Z says otherwise now than when he \
+                     answered"
+                        .to_owned()
+                ],
+                0,
+                true
+            ),
+            "his answer to a thing beside the first, as (the journal's lines where its \
+             session says that thing otherwise, how many answers are handed as its \
+             session is back without it, whether its words go once that session stood \
+             quiet half a minute): {said}"
+        );
+    }
+
+    /// A daemon started again holds no answer: each one he gave an
+    /// unheard session is said lost once, and the record is served
+    /// whole as one, its first saying when he answered it; answered
+    /// again, the next moves up saying when he answered that.
+    #[test]
+    fn answers_to_what_one_session_asks_lost_with_a_daemon_are_each_said_once() {
+        let (mut kept, second, _) = two_of_three_answered();
+        let (mut read, lines, _) = started_again(&mut kept, "agents-beside-lost");
+        let after = served(&mut read, &[], Heard::Unheard, NOON + 9_000);
+        let shown = after.first().cloned().unwrap_or_default();
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = read.answered("SKIFF", &first, NOON + 10_000);
+        let next = served(&mut read, &[], Heard::Unheard, NOON + 11_000);
+        let moved = next.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                lines.len(),
+                after.len(),
+                &shown["sum"],
+                &shown["answeredAt"],
+                shown["also"].as_array().map(Vec::len),
+                &moved["known"],
+                &moved["answeredAt"]
+            ),
+            (
+                2,
+                1,
+                &json!("aa"),
+                &json!(NOON + 2_000),
+                Some(2),
+                &second["known"],
+                &json!(NOON + 3_000)
+            ),
+            "a daemon started again on two answers to one unheard session, as (how many \
+             losses the journal says, how many records are served, the sum of its first, \
+             when he answered that, how many stand beside it; then, the first answered \
+             again, the name of what moves up and when he answered that)"
+        );
+    }
+
     #[test]
     fn an_ask_stands_while_its_session_is_unheard_and_says_so() {
         let mut kept = Kept::default();
