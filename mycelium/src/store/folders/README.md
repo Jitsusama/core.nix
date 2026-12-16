@@ -78,5 +78,6 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   node's marks are laid on what is answered, never on what is kept.
   The files of another ending are kept by the same reading, each
   ending by a keeping of its own: the sessions gone are kept so.
+  Its cases are in `rows/tests.rs`.
 - `tests/`: the cases of `../folders.rs` kept apart from it, whose
   own note says each file.
