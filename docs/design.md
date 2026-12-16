@@ -3805,14 +3805,27 @@ What each studio round settled, newest first, with the reason.
   History; the rest is none. A conversation's one
   notice is the heaviest kind of those it took the place of unread,
   and a notice said again in place is the kind its new words say, so
-  a battery running low that turns critical needs him. An answer from
-  Slack's daemon changes a notice's kind though notices are held or
-  its card has gone, since what a thing is doesn't wait on its card.
-  Three sorts say no kind, and the shell goes on placing them as it
-  did: its own that For You lists as what they ask, a session's
-  question and a want; the calendar's (`senders.json`'s `unsaid`),
-  since `none` would file a meeting he is due in under History; and
-  any notice kept from before. Known wrong: the calendar's notice
+  a battery running low that turns critical needs him and one
+  charging again no longer does. An answer from Slack's daemon
+  changes a notice's kind though notices are held or its card has
+  gone, since what a thing is doesn't wait on its card, and never to
+  a lighter one than it took from an unread one whose place it took.
+  Four sorts say no kind, and the shell goes on
+  placing them as it did: its own that For You lists as what they
+  ask, a session's question and a want; the calendar's and a call's
+  (`senders.json`'s `unsaid`), since `none` would file a meeting he
+  is due in, or a call ringing for him, under History; any notice
+  kept from before; and one kept with a kind this build doesn't
+  know, as a later build may write, which reads as none said where
+  failing on it would set the whole history aside. The glossary's
+  "notice kind" is another thing, what a notice is about as its
+  program files it; these are "his four kinds" there. Known wrong: a
+  call's notice says neither that it rings nor that it was missed,
+  so neither has a kind yet; a notice of ordinary urgency that asks
+  something of him, as the one to sign in to a network does, is
+  `none`; a notice said again in place forgets a heavier kind it
+  took from one whose place it took, which none of the senders that
+  say one again do; the calendar's notice
   can't say whether others are in the meeting or whether it has
   begun, which the shell's own piece knows (`Starting.qml`) and is
   to say as hints on it, and nothing sends a notice for an
