@@ -33,6 +33,10 @@
 //! missed the call what was decided or what came next, the larger
 //! model's as the smaller's: of 84 turns in them with words that settle
 //! something, 11 were quoted, and stood unmarked among the rest.
+//! Such a quote stands first only where its words name what they're
+//! about (`summary_names.rs`) and two verdicts bear it out, since with
+//! one, 16 of the 40 lines that stood first on four of his calls said
+//! a decision, a task or what happens next.
 //!
 //! Long because the passes, the words each is asked in and the code
 //! that holds a quote to its line are read against one another: a
@@ -88,9 +92,9 @@ const MOST_COMES: usize = 3;
 /// How many of the lines a part's answer names are asked about for
 /// those, so a model that names every line costs a part no more than
 /// this many lines copied, twice where a copy isn't the line's, and
-/// judged. A line too short to quote is never asked about and isn't
-/// counted: agreement is often a few words, named before the
-/// sentence that says what was agreed.
+/// judged, twice where the first verdict is yes. A line too short to
+/// quote is never asked about and isn't counted: agreement is often
+/// a few words, named before the sentence that says what was agreed.
 const MOST_COMES_TRIED: usize = 5;
 
 /// How many of a line's words a quote may skip between two it keeps, as
@@ -141,7 +145,8 @@ const NONE_KEPT: &str = "- No line was picked as worth reading.";
 
 /// What stands over the quotes that say what comes of the call, where
 /// there are some. It says they were said, not that it is so: one
-/// speaker's words and a model's yes are all that put a line here.
+/// speaker's words and a model's yes, said twice, are all that put a
+/// line here.
 const WHAT_COMES: &str = "Said about what was decided, or who is to do what:";
 
 /// What stands over the other quotes then.
@@ -448,14 +453,17 @@ impl Call<'_> {
         if self.told_before(index, start) || named(&words, &line.who) {
             return Ok(None);
         }
-        let prompt = match kind {
-            Kind::Comes => self.comes_of_it_prompt(index, &words),
-            Kind::Known => self.keep_prompt(index, &words),
+        let borne = match kind {
+            // Code first, which costs no question, then the second
+            // verdict only on what the first bore out.
+            Kind::Comes => {
+                names::its_thing(&words)
+                    && yes(ask, &self.comes_of_it_prompt(index, &words))?
+                    && yes(ask, &self.to_come_prompt(index, &words))?
+            }
+            Kind::Known => yes(ask, &self.keep_prompt(index, &words))?,
         };
-        let verdict = ask(&prompt, VERDICT_TOKENS)?;
-        // Gemma sometimes answers in bold, **NO**.
-        let verdict = verdict.trim().trim_matches('*').trim().to_uppercase();
-        Ok(verdict.starts_with("YES").then(|| {
+        Ok(borne.then(|| {
             format!(
                 "- {}, to {}: \"{words}\" [{}]",
                 line.who,
@@ -599,6 +607,28 @@ impl Call<'_> {
         )
     }
 
+    /// Whether a quote the verdict before bore out is of something
+    /// still to come, asked of the quote by itself in other words, so
+    /// the two err apart. Of 62 quotes read by hand (a public
+    /// meeting's and ones written as calls are spoken, 2026-12-16),
+    /// 20 said a decision, a task or what happens next, 36 didn't and
+    /// 6 could be read either way. That verdict alone kept 18 of the
+    /// 20 and let 10 of the 36 by; with this one the same 18 are kept
+    /// and 7 let by, 5 of them agreements that name nothing, which
+    /// code drops before either is asked. This one alone let 18 by,
+    /// so it's asked second, and only of what the first passed. Its
+    /// ask refuses a question and not a request: of 4 tasks asked of
+    /// someone as a question it kept all 4.
+    fn to_come_prompt(&self, index: usize, quote: &str) -> String {
+        format!(
+            "On a call, {} said: \"{quote}\"\n\nAnswer YES only if these words are about \
+             something still to be done or something just decided. Answer NO if they tell \
+             of something that already happened, explain how or why something is, give an \
+             opinion, ask or wonder, joke, or say goodbye.",
+            self.said[index].who,
+        )
+    }
+
     /// Whether a quote is worth showing, asked with the whole line in
     /// view, so a quote that drops what turns its meaning is seen to.
     /// Asked for a point worth knowing and the speaker's own view, Gemma
@@ -619,6 +649,17 @@ impl Call<'_> {
             line.text,
         )
     }
+}
+
+/// Whether the model answers `prompt` yes.
+fn yes(
+    ask: &mut dyn FnMut(&str, usize) -> Result<String, String>,
+    prompt: &str,
+) -> Result<bool, String> {
+    let verdict = ask(prompt, VERDICT_TOKENS)?;
+    // Gemma sometimes answers in bold, **NO**.
+    let verdict = verdict.trim().trim_matches('*').trim().to_uppercase();
+    Ok(verdict.starts_with("YES"))
 }
 
 /// The lines of `part` an answer names, each once, in the answer's order.
@@ -851,6 +892,10 @@ fn someone_like(words: &[String]) -> bool {
         .windows(2)
         .any(|pair| SOMEONE_LIKE.contains(&pair[0].as_str()) && pair[1] == "like")
 }
+
+/// Whether a quote names what it's about.
+#[path = "summary_names.rs"]
+mod names;
 
 #[cfg(test)]
 #[path = "summary_tests.rs"]
