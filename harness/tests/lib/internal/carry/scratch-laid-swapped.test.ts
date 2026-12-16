@@ -7,8 +7,16 @@
  * that file. Nothing is laid, and nothing read, through such a link.
  */
 
+import { createHash } from "node:crypto";
 import type { PathLike, StatSyncOptions } from "node:fs";
-import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import {
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { folder, removeAll } from "./support/machines.ts";
@@ -73,12 +81,16 @@ const NOW = 1_797_350_000;
 
 const made: string[] = [];
 let layScratch: typeof import("../../../../lib/internal/carry/scratch-laid.ts").layScratch;
+let layParts: typeof import("../../../../lib/internal/carry/scratch-parts-laid.ts").layParts;
 
 beforeEach(async () => {
 	// Read afresh, so the laying's own file calls are the ones above.
 	vi.resetModules();
 	({ layScratch } = await import(
 		"../../../../lib/internal/carry/scratch-laid.ts"
+	));
+	({ layParts } = await import(
+		"../../../../lib/internal/carry/scratch-parts-laid.ts"
 	));
 });
 
@@ -93,6 +105,91 @@ afterEach(() => {
 function laid(archive: string, scratch: string): void {
 	layScratch({ archive, scratch, now: NOW * 1000 });
 }
+
+/** The name of part `n` of the scratch a session brought in parts. */
+const named = (n: number) => `01a19111-swap.scratch.${n}.tar`;
+
+/**
+ * A scratch and two parts of a file each where the node brought
+ * them, as a done file says them; and the laying of them.
+ */
+function inParts() {
+	const scratch = folder(made, "scratch");
+	const from = join(scratch, "bulk", "skiff");
+	mkdirSync(from, { recursive: true });
+	const parts = ["first", "second"].map((holds, at) => {
+		const file = named(at + 1);
+		const path = `${holds}.txt`;
+		const held = readFileSync(
+			archiveOf(join(from, file), [{ path, holds: `${holds}\n` }]),
+		);
+		const sha256 = createHash("sha256").update(held).digest("hex");
+		return { file, bytes: held.length, sha256 };
+	});
+	const lay = () => layParts({ parts, from, scratch, now: NOW * 1000 });
+	return { scratch, from, lay };
+}
+
+describe.each([
+	["goes by the folder it holds open", true],
+	["has only the folder's path to go by", false],
+])("a scratch's parts laid where the laying %s", (_how, descriptors) => {
+	it("are laid whole, and taken away", () => {
+		hand.descriptors.here = descriptors;
+		const { scratch, from, lay } = inParts();
+
+		expect(lay()).toMatchObject({ laid: true, files: 2, stayed: [] });
+		expect(readdirSync(from)).toEqual([]);
+		expect(readdirSync(scratch).sort()).toEqual([
+			"bulk",
+			"first.txt",
+			"second.txt",
+		]);
+	});
+
+	it("lay no part written again since its sum was counted", () => {
+		hand.descriptors.here = descriptors;
+		const { scratch, from, lay } = inParts();
+		const other = join(folder(made, "other"), "b.tar");
+		archiveOf(other, [{ path: "theirs.txt", holds: "theirs\n" }]);
+		hand.waits.push({
+			act: "renamed",
+			ends: "/first.txt",
+			does: () => renameSync(other, join(from, named(2))),
+		});
+
+		const said = lay();
+
+		expect(hand.waits).toEqual([]);
+		expect(said).toMatchObject({ laid: false, files: 1, partsHere: true });
+		expect(said.stayed[0]).toMatchObject({
+			path: `bulk/skiff/${named(2)}`,
+			why: "it was written since its sum was counted, and it stays here, as does each part after it",
+		});
+		expect(readdirSync(scratch).sort()).toEqual(["bulk", "first.txt"]);
+	});
+
+	it("lay nothing from a folder put where theirs stood since it was opened", () => {
+		hand.descriptors.here = descriptors;
+		const { scratch, from, lay } = inParts();
+		hand.waits.push({
+			act: "renamed",
+			ends: "/first.txt",
+			does: () => {
+				renameSync(from, join(scratch, "bulk", "moved"));
+				mkdirSync(from);
+				archiveOf(join(from, named(2)), [
+					{ path: "theirs.txt", holds: "theirs\n" },
+				]);
+			},
+		});
+
+		lay();
+
+		expect(hand.waits).toEqual([]);
+		expect(readdirSync(scratch)).not.toContain("theirs.txt");
+	});
+});
 
 describe.each([
 	["goes by the folders it holds open", true],

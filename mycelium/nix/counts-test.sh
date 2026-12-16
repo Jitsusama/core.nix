@@ -456,6 +456,35 @@ now_put "${old_words}" "src/a.rs 1"
 raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "${risen}" \
   "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
   "the three lists are read, the old words last, and a list that wasn't there was empty"
+# The kinds of frame that bear a session's words past no judge of what
+# leaves a machine, a kind a line: the list only shrinks, so each line
+# main's lacks is said as a long file's is, and a kind gone is not.
+unjudged=tests/leaves-unjudged.txt
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" "# Only shrinks." Message Run
+was_put "${unjudged}" "# Only shrinks, as it was." Message Presence Run
+raised "" "a kind gone from those that pass no judge, and none come, raises nothing"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message Told Run
+was_put "${unjudged}" Message Run
+raised "${unjudged}: Told 1, main has 0" \
+  "a kind laid among those that pass no judge is named, as a long file listed is"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message
+raised "${unjudged}: Message 1, main has 0" \
+  "a list of such kinds that wasn't there was empty, so its every line is named"
+trees
+mkdir "${dir}/tests"
+now_put "${long}" a.sh
+now_put "${old_words}" "src/a.rs 1"
+now_put "${unjudged}" Told
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" \
+  "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0" \
+  "${unjudged}: Told 1, main has 0")" \
+  "the four lists are read, the kinds that pass no judge last"
 trees
 now_put "${suppressed}" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two"
 was_put "${suppressed}" "a.rs 1" "b.rs 1" "c.rs 1" "d.rs 1"
@@ -497,6 +526,34 @@ now_put src/a.rs "// On 1 December 2026 it held."
 now_put "${long}" a.sh
 raised "${long}: a.sh 1, main has 0" "a tree that raises a list is told of the list alone"
 led "${listed}" "and ends on the list's way out, its dated comment left for the next ask"
+# A Rust file that can't be read is no file without a day in it: the
+# ask ends above 0 and says which reading failed, in either tree, so
+# the gate refuses on what went unsaid. An account that reads a file
+# shut to all, as root does, can't show it, and says so.
+unsaid="counts.sh: can't read the Rust"
+for shut in "the tree" "main's tree"; do
+  trees
+  now_put src/a.rs "fn a() {}"
+  was_put src/a.rs "fn a() {}"
+  unread="${dir}/src/shut.rs"
+  if [[ ${shut} == main* ]]; then unread="${was}/src/shut.rs"; fi
+  printf '%s\n' "// On 2 December 2026 it fell." > "${unread}"
+  chmod 000 "${unread}"
+  if [[ -r ${unread} ]]; then
+    echo "counts-test: the unread file case is skipped, since this account reads a file" \
+      "shut to all"
+  else
+    code=0
+    said=$(cd "${dir}" &&
+      GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised "${was}" 2>&1) || code=$?
+    if ((code == 0)) || [[ ${said} != *"${unsaid}"*"comments that name a day"* ]]; then
+      echo "FAIL a Rust file in ${shut} that can't be read ends the ask above 0, saying" \
+        "so: it exits ${code}, saying: ${said}" >&2
+      failed=1
+    fi
+  fi
+  chmod 600 "${unread}"
+done
 # What names a day: a month's name with a day before it or a year
 # after it, the month whole or as its short form, and a date in
 # figures standing alone. What is code names none, in a string, between

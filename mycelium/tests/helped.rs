@@ -6,7 +6,8 @@
 //! it, and alone lists the options every command takes. What a
 //! command says at length stands under its options, no word of it
 //! gone. Through a pipe every help keeps within sixty columns, and at
-//! a terminal within eighty. What bare `mycelium` says is as it was.
+//! a terminal within eighty. Bare `mycelium`, and a command typed with
+//! none of those under it, print that help on stdout and end done.
 
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -209,17 +210,26 @@ fn a_terminal_with_the_width_reads_a_command_s_help_within_eighty() {
 }
 
 // A command named with none of those under it is answered with its
-// help, laid as its help is when asked.
+// help on stdout, laid as its help is when asked, and ends done.
 #[test]
-fn a_group_named_with_none_of_its_commands_gets_its_help_as_it_is_laid() {
-    let ran = mycelium(&["lend"]).output().expect("mycelium runs");
-    assert_eq!(ran.status.code(), Some(64), "{ran:?}");
-    let said = String::from_utf8(ran.stderr).expect("its help is text");
+fn a_group_named_with_none_of_its_commands_prints_its_help_as_it_is_laid() {
+    let said = piped(&["lend"]);
     assert!(
         said.starts_with("Usage: mycelium lend <COMMAND>\n\n"),
         "the line to type first: {said}"
     );
-    assert_eq!(said, piped(&["lend", "-h"]), "the help `lend -h` draws");
+    for group in ["stops", "lend", "forge", "web", "hyphae", "receptors"] {
+        assert_eq!(
+            piped(&[group]),
+            piped(&[group, "-h"]),
+            "the help `{group} -h` draws"
+        );
+    }
+    assert_eq!(
+        at_a_terminal(&["lend"], 100),
+        at_a_terminal(&["lend", "-h"], 100),
+        "at a terminal too"
+    );
 }
 
 #[test]
@@ -252,13 +262,20 @@ fn a_command_with_commands_under_it_lists_them_under_one_heading() {
     );
 }
 
+// Only a leaf acts: bare `mycelium` prints the help `-h` draws, its
+// commands under their headings, where a help is read.
 #[test]
-fn bare_mycelium_says_what_it_is_an_example_and_where_its_help_is() {
+fn bare_mycelium_prints_the_help_its_letter_draws() {
+    let said = piped(&[]);
+    assert!(
+        said.starts_with("Usage: mycelium [OPTIONS] [COMMAND]\n\n"),
+        "the line to type first: {said}"
+    );
+    assert_eq!(said, piped(&["-h"]), "through a pipe");
     assert_eq!(
-        piped(&[]),
-        "mycelium: a nimble core for agent networks\n\n\
-         Example:\n  mycelium networks\n\n\
-         Every command: mycelium --help\n"
+        at_a_terminal(&[], 100),
+        at_a_terminal(&["-h"], 100),
+        "at a terminal, set to its width"
     );
 }
 

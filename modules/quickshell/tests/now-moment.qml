@@ -7645,7 +7645,7 @@ ShellRoot {
         // its want carries Yes and No, is answered in its row the same way.
         Sessions.wanting = [{ address: "WANTF", title: "Session F", presence: {
             session: "s-f", addresses: [], wants: { kind: "approval", since: since,
-                said: "Run tool_gateway_enable_backend" } } }];
+                said: "Run enable_a_backend_of_tools" } } }];
         agents.wants = { WANTF: { answers: { want: "approval@2026-11-12T07:00:00.000Z",
             own: false, choices: [{ value: "yes", label: "Yes", description: "",
                 recommended: false }, { value: "no", label: "No", description: "",
@@ -9556,7 +9556,7 @@ ShellRoot {
                 said: said } } });
         WaitingOnYou.now = [toDo("Sign In")];
         Sessions.wanting = [asks("WANTG", "question", "Which branch?"),
-            asks("WANTH", "approval", "Run tool_gateway_enable_backend"),
+            asks("WANTH", "approval", "Run enable_a_backend_of_tools"),
             asks("WANTI", "question", "Push it?")];
         agents.wants = {
             WANTH: { answers: { want: "approval@2026-11-17T07:00:00.000Z", own: false,

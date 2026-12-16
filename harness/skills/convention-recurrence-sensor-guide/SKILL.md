@@ -168,7 +168,7 @@ node scripts/ask-sensor.ts [--days N] [--json <file>] [--samples <file>]
 It reads this machine's session logs for the last seven days and
 prints a row a UTC day. An ask is a run's last reply marked
 `Needs you:`, a `Blocked:` line, a question a run closed on, a
-question on the `ask` panel, a look with choices or a to-do. What
+question on the ask tool's panel, a look with choices or a to-do. What
 he did with it is read from the first line he said to that session
 after it, from his pick, or from the session's own taking back:
 
