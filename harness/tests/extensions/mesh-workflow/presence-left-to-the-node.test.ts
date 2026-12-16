@@ -272,6 +272,8 @@ describe("a session on a room, saying its presence to the node", () => {
 			session,
 			footer: { drawn: true, left: [], right: [{ text: meter, rank: 10 }] },
 		});
+		// The second is told for its words alone, so the third is held.
+		emit(SESSION_FOOTER, line("11%"));
 		emit(SESSION_FOOTER, line("12%"));
 		emit(SESSION_FOOTER, line("13%"));
 
