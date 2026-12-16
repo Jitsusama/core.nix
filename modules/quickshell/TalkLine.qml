@@ -853,7 +853,7 @@ Scope {
         }
         const before = door.sprouts;
         door.sprout(Starts.KEY, start.seed, place, Void.beginsOn(start,
-            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)));
+            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)), Starts.DOOR);
         if (door.sprouts === before)
             started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
     }
