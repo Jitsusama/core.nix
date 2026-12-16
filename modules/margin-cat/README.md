@@ -216,8 +216,12 @@ wherever its next would be nearer her than the bag's place
 (`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
 from, since it never passes her. Packed as she's 200 pixels ahead, it
 halts about a second and a half after she sits, and the pile is laid a
-second and a half after that. Known wrong: a change of her mind it
-hears only at its next rest, so it finishes its run first; and while
+second and a half after that. Where she changes her mind as it runs,
+bound for another seat or for none it can run to, its run is cut short
+where it is, on her ground and never in the air: stood, through its
+gather where it galloped, and its hail, a third of a second, and it's
+set after her anew from there (`strays()`, `Follows.stops`), so it never
+runs on past her to a seat she left for another. Known wrong: while
 niri scrolls her window under her it's drawn where the tops will rest.
 
 Where her way climbs or drops, as to a stack's lower window or a

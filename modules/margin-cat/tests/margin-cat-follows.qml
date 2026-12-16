@@ -144,6 +144,23 @@ QtObject {
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
             [true, true, 86]);
+        // Her mind changes as he trots, and as he gallops: cut where he is.
+        const drawn = Ledge.drawn(run).map(on => on.stands);
+        const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
+        const bolts = Ledge.drawn(ran(packed(1, false), 0, 0)).map(on => on.stands)
+            .find(on => on.puppy.pose === Mail.DRAWN.gallops[1]);
+        const cut = [trots, bolts].map(on => Follows.stops(on, paced(packed(1, false).lies, {})));
+        expect("her mind changed, his run is cut short where he is: stood, his hail, in sight",
+            [cut.map(Ledge.beats), cut.map(all => all.steps.map(frames)),
+                cut.map(all => all.steps.map(step => step.stands.puppy.pose.slice(5))),
+                cut.map(all => [all.done.puppy.set, all.done.puppy.past]),
+                cut.every(all => all.steps.every(step => step.stands.puppy.past === 1)
+                    && all.steps[all.steps.length - 1].rest),
+                cut[0].done.puppy.x === trots.puppy.x, cut[1].done.puppy.x === bolts.puppy.x],
+            [[["hails"], ["hails"]], [[6, 6, 6], [4, 6, 6, 6]],
+                [["PostingB", "PostingWag", "PostingB"],
+                    ["BoltingD", "PostingB", "PostingWag", "PostingB"]],
+                [["laden", 1], ["laden", 1]], true, true, true]);
         // She's only 40 pixels past him as he's packed, walking yet.
         const close = ran(packed(1, false), 722, 6000);
         const waits = close.steps.filter(step => step.beat === "follows" && !step.way);

@@ -8,5 +8,5 @@
   workspace moved from under the row takes it off in the turn the slide ends, the puppy
   keeping count of what it had laid; and her setting off along level tops has it pack,
   stand, and run after her over the gap between them in sight, held behind her where she
-  tarries
+  tarries and halted where it is as she changes her mind
 ''

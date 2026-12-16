@@ -355,3 +355,33 @@ function runs(to, chase) {
     Mail.halts(to, "hails", {});
     to.steps[to.steps.length - 1].rest = true;
 }
+
+// Its run after her cut short where it `stands`, a drawing of its run
+// on her ground, as she changes her mind: stood there, through its
+// gather where it galloped, and its hail, where the script may stop, so
+// it's set after her anew from where it is and never runs on, past her,
+// to a seat she isn't bound for (Joel, 2026-12-15: "follow after the
+// kitty"). It's drawn past her top's end yet, wherever that leaves it,
+// and every drawing is its hail's, none its run's, so none is cut again.
+function stops(stands, at) {
+    const to = Mail.script(stands, at);
+    const { x, faces, pose } = to.now.puppy;
+    const gallops = Rounds.gaited(to.now.held !== null).gallops;
+    if (gallops.indexOf(pose) >= 0) {
+        const gathers = gallops[gallops.length - 1];
+        Mail.show(to, Trots.GALLOPS, "hails", {
+            puppy: Mail.posed(gathers, x, "laden", faces),
+            held: to.now.held === null ? null : Mail.borne(gathers, x, faces)
+        });
+    }
+    Rounds.stood(to, x, faces);
+    Mail.show(to, Mail.HELD.stands, "hails", {});
+    Mail.halts(to, "hails", {});
+    to.now.puppy.past = 1;
+    for (const step of to.steps) {
+        step.stands.puppy.past = 1;
+    }
+    to.steps[to.steps.length - 1].rest = true;
+    const ends = to.steps.reduce((ms, step) => ms + step.ms, 0);
+    return { steps: to.steps, ends, done: Mail.copied(to.now) };
+}

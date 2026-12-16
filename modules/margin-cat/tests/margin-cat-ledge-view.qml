@@ -319,7 +319,34 @@ ShellRoot {
                 expect("the pile lies beside her on the window she went to",
                     [ledge.within, ledge.side, ledge.lie.length, ledge.stands.seen],
                     [{ from: 20, to: 364 }, 1, 2, 0]);
-                ends();
+                strays();
+            });
+        });
+    }
+
+    // She sets off back for the east window, to a seat with room on his
+    // side of it, he's to run after her, and she changes her mind for a
+    // way he can't run: his run is cut short where he is, through a
+    // drawn halt, and he goes after her from there.
+    function strays(): void {
+        const back = { x: 600, y: 336, left: 2500, column: east, tops: [west, east] };
+        const runs = () => (ledge.showing?.steps ?? [])
+            .some(step => step.beat === "follows" && step.way);
+        doing = does({ sitting: false, departing: true, bound: back });
+        until("his run back planned", runs, () => {
+            const from = ledge.puppyAt;
+            doing = does({ sitting: false, departing: true });
+            until("his run cut short", () => ledge.showing !== null && !runs(), () => {
+                expect("her mind changes as he runs: he halts where he is, never run on",
+                    [beats(ledge.showing), ledge.puppyAt > 46, from - ledge.puppyAt < 8,
+                        ledge.showing.done.puppy.set, ledge.past],
+                    ["hails", true, true, "laden", 1]);
+                until("his going after her planned", () => ledge.showing !== null
+                    && beats(ledge.showing) !== "hails", () => {
+                    expect("halted, he goes after her from where he stands",
+                        [beats(ledge.showing), ledge.drawnAt], ["goes", { x: 600, y: 336 }]);
+                    ends();
+                });
             });
         });
     }

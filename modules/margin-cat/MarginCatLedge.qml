@@ -122,6 +122,9 @@ Item {
     // then, and it's kept once she has sat, since the tops she crossed
     // are his way after her yet.
     property var heard: ({ bound: null, at: 0 })
+    // How many frames running she has been bound elsewhere than where
+    // the puppy runs to (strays()).
+    property int strayed: 0
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -237,6 +240,21 @@ Item {
             || drawnAt === null || !Letters.there(drawnAt, one) || (next.puppy.lifted ?? 0) > 0)
             return false;
         return next.puppy.x < puppyAt && next.puppy.x < ahead(doing.place) + Mail.OVER;
+    }
+
+    // Whether she has changed her mind as the puppy runs after her, its
+    // `next` drawing on her ground: bound for another seat than the one
+    // the ledge is drawn at, or for none it can run to and not sat there.
+    // Three frames of it, since her seat and her doing are told apart, and
+    // its run is cut short where it is (Follows.stops), so it never runs
+    // on past her to a seat she left for another.
+    function strays(next: var): bool {
+        const one = doing.bound ?? null;
+        const runs = next.beat === "follows" && !next.done && drawnAt !== null
+            && (next.puppy.lifted ?? 0) === 0;
+        const off = runs && !Letters.there(drawnAt, one ?? home);
+        strayed = off ? strayed + 1 : 0;
+        return strayed > 2;
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -409,6 +427,10 @@ Item {
             // edge, which is each drawing's edge too, a hold of four
             // frames would show as three on one pass and five the next.
             const now = Posts.frame(ledge.showing, ledge.played() + Trots.TICK / 2);
+            if (ledge.strays(now)) {
+                ledge.shows(Follows.stops(now, ledge.paced()));
+                return;
+            }
             if (ledge.crowds(now)) {
                 ledge.since -= frameTime * 1000;
                 return;
