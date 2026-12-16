@@ -53,6 +53,7 @@ import {
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
+import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
@@ -688,7 +689,10 @@ export function refusalText(refusal: Refused): string {
 		case "unsettled":
 			return `Message ${refusal.id ?? "(no id)"} was answered for by the node, but this session couldn't note it, so its own reading of that send may be stale: ${refusal.why}`;
 		case "presence":
-			return `The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`;
+			return (
+				givenUpText(refusal) ??
+				`The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`
+			);
 		case "watch":
 			return `The node refused this session's watch, so messages from elsewhere don't reach it: ${refusal.why}`;
 		case "leases":

@@ -8,7 +8,8 @@
  * Its own process looks instead, every few minutes while it is at
  * rest, and says the reading as a turn the harness starts. Nothing
  * outside the session does this: no cell watches another, and a
- * parked session has no process to look, so none is woken by it.
+ * parked session has no process to look: it is woken at the time it
+ * named as it parked (will.ts), and told by its own look then.
  *
  * On 14 December one message woke ten quiet sessions on a desktop at
  * once and its memory reclaimer gave up for seven seconds while Joel
@@ -50,6 +51,7 @@ import { hosted } from "../../lib/core/session/index.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { startedItself } from "../../lib/internal/reload/started-again.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
+import { isParkAsk, PARK_ASK } from "../../lib/internal/session/park.ts";
 import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	type FlowLine,
@@ -65,6 +67,7 @@ import {
 	takeTurn,
 } from "../../lib/mesh/own-flow.ts";
 import { ownMission, ownRecordCounted } from "../../lib/mesh/own-record.ts";
+import { readAtWake, takeWoken } from "../../lib/mesh/own-wake.ts";
 import {
 	isUnansweredSaid,
 	type RemainsKept,
@@ -128,12 +131,12 @@ function userText(entry: unknown): string | undefined {
 }
 
 /**
- * The remains `session` put to its web that have gone two hours with
- * no answer and of which it has not yet been told, as its `entries`
- * show; nothing where it kept none, they went to the network, or a day
- * has passed.
+ * The remains `session` put to its web of which it has not yet been
+ * told that nobody answered, as its `entries` show, however long ago
+ * they were put; nothing where it kept none, they went to the network,
+ * or a day has passed.
  */
-function unanswered(
+export function remainsUntold(
 	dir: string,
 	session: string,
 	entries: readonly unknown[],
@@ -142,9 +145,7 @@ function unanswered(
 	const kept = remainsKept(dir, session);
 	if (kept === undefined || kept.by !== "web") return undefined;
 	const put = Date.parse(kept.at);
-	if (now - put < UNTAKEN_AFTER_MS || !remainsStand(kept, now)) {
-		return undefined;
-	}
+	if (!remainsStand(kept, now)) return undefined;
 	const told = entries.some((entry) => {
 		const text = userText(entry);
 		const at =
@@ -154,6 +155,19 @@ function unanswered(
 		return text !== undefined && isUnansweredSaid(text) && at >= put;
 	});
 	return told ? undefined : kept;
+}
+
+/** Those remains, once they have gone two hours with no answer. */
+function unanswered(
+	dir: string,
+	session: string,
+	entries: readonly unknown[],
+	now: number,
+): RemainsKept | undefined {
+	const kept = remainsUntold(dir, session, entries, now);
+	return kept !== undefined && now - Date.parse(kept.at) >= UNTAKEN_AFTER_MS
+		? kept
+		: undefined;
 }
 
 /**
@@ -176,6 +190,8 @@ export async function flowAtRest(
 		readonly entries: readonly unknown[];
 		readonly waitingOn: boolean;
 		readonly now: number;
+		/** When a wake at the time it named started it, where one did. */
+		readonly wokenAt?: number;
 	},
 ): Promise<FlowTold | undefined> {
 	const quest = await places.questOf(at.session);
@@ -184,13 +200,17 @@ export async function flowAtRest(
 		sessionAddress(at.session),
 		...(quest === undefined ? [] : [questAddress(quest)]),
 	];
-	const log = flowInLog(at.entries, own);
+	const entries =
+		at.wokenAt === undefined
+			? at.entries
+			: readAtWake(at.entries, at.wokenAt, own);
+	const log = flowInLog(entries, own);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
 	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
 	// A session that put its remains most often says in its strip that
 	// it waits on their answer, so that line holds no telling of them.
-	const left = unanswered(places.flow, at.session, at.entries, at.now);
+	const left = unanswered(places.flow, at.session, entries, at.now);
 	if (left !== undefined) {
 		const put = { id: left.id, to: left.to };
 		const mesh = askOwnFlow(bus, at.session, undefined, put);
@@ -292,8 +312,11 @@ export function flowWatch(
 	still: StillPlaces = stillPlaces(pi, flow),
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
+	let session: string | undefined;
 	let looking = false;
 	let began = 0;
+	// When a wake at the time it named started it, until it has looked.
+	let wokenAt: number | undefined;
 	const stop = () => {
 		clearInterval(timer);
 		timer = undefined;
@@ -310,21 +333,38 @@ export function flowWatch(
 				entries: ctx.sessionManager.getBranch(),
 				waitingOn: waitingOn(),
 				now: Date.now(),
+				...(wokenAt === undefined ? {} : { wokenAt }),
 			});
 			// Looked at again, since the reading took a while to count.
 			if (told !== undefined && atRest(ctx)) pi.sendUserMessage(told.said);
 			if (told === undefined) await stillLook(still, pi, ctx, atRest);
 		} finally {
 			looking = false;
+			wokenAt = undefined;
 		}
 	};
+	// A session woken to read its flow parks in five minutes where no
+	// window views it, which may be before its first look: the wake
+	// would have told it nothing. Two looks on, it is held no longer.
+	pi.events?.on(PARK_ASK, (data: unknown) => {
+		if (!isParkAsk(data) || data.restart || data.goesOn) return;
+		if (wokenAt === undefined || data.session !== session) return;
+		if (Date.now() - wokenAt >= 2 * everyMs) return;
+		data.refusals.push(
+			"it was woken at the time it named and has not read its flow yet",
+		);
+	});
 	pi.on("session_start", (_event, ctx) => {
 		stop();
 		if (!ctx.hasUI && !hosted()) return;
 		// A start the session made itself, to take a harness laid for it,
-		// reopened nothing, so it waits out no half hour.
+		// and one at the time it named as it parked, reopened nothing, so
+		// neither waits out the half hour.
 		const branch = ctx.sessionManager.getBranch();
-		began = startedItself(branch, Date.now()) ? 0 : Date.now();
+		session = ctx.sessionManager.getSessionId();
+		wokenAt = takeWoken(flow, session, Date.now()) ? Date.now() : undefined;
+		const unopened = wokenAt !== undefined || startedItself(branch, Date.now());
+		began = unopened ? 0 : Date.now();
 		timer = setInterval(() => {
 			look(ctx).catch(() => {
 				// A context gone stale or a record that can't be read says

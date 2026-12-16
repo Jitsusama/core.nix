@@ -3,9 +3,11 @@
  * bubblewrap around landrun, with every variable the shell exports but
  * those naming the desktop, and the doors each fenced command is handed
  * to Nix, SSH's agent and GitHub, and the fence's own `wl-copy` and
- * `wl-paste` ahead on its path.
+ * `wl-paste` ahead on its path. The model gateway's key is among what
+ * stays out (`fence-gateway-key.ts`).
  */
 
+import { VARIABLE_NAME } from "../../budget/record.ts";
 import { quoted, SANDBOXED_COMMAND } from "../sandbox/sandbox-shell.ts";
 import { type ArgsFile, BWRAP_MOST_ARGS } from "./fence-args-file.ts";
 import {
@@ -13,6 +15,12 @@ import {
 	OWN_CGROUP_COUNT,
 	OWN_CGROUP_READ,
 } from "./fence-cgroup.ts";
+import {
+	BUDGET_KEYS_READ,
+	gatewayKeyUnset,
+	OWN_KEY_VARIABLES,
+	unlessLaidKey,
+} from "./fence-gateway-key.ts";
 import {
 	type GitHubDoor,
 	openedOutside,
@@ -77,7 +85,14 @@ export const ARGS_FD = 3;
  * `../sandbox/sandbox.ts`), is set for bubblewrap alone and named to
  * landrun, as `sandboxedCommand` hands strict's, so no command line of
  * bubblewrap's or landrun's shows it, and no cloud variable of the
- * person's goes in. The text itself holds the values, so pi's spawner
+ * person's goes in. Nor does the gateway's key, under the harness's
+ * own variables, any of `withheld`, those the machine says it goes
+ * under, or one a budget laid, which the shell reads from its own list
+ * as the command starts: none is named to landrun, and bubblewrap is
+ * started in a subshell that has dropped them, so neither program's
+ * own environment holds the key, whatever a command inside can read of
+ * them, while the shell that runs on after the command keeps its own.
+ * The text itself holds the values, so pi's spawner
  * carries it in a variable rather than as an argument. When `args` is the
  * file holding them (`fence-args-file.ts`), bubblewrap reads them from
  * it, so the text stays short however many there are.
@@ -95,6 +110,8 @@ export function fencedCommand(
 		readonly homes?: readonly (readonly [string, string])[];
 		/** Variables set for this command alone, by name, whatever the shell exports. */
 		readonly passed?: Readonly<Record<string, string>>;
+		/** Variables never handed on, by name: those the gateway's key goes under. */
+		readonly withheld?: readonly string[];
 		readonly github?: GitHubDoor;
 		readonly shims?: string;
 		readonly display?: string;
@@ -102,8 +119,14 @@ export function fencedCommand(
 ): string {
 	const homes = fence.homes ?? [];
 	const passed = handedOn(fence.passed);
+	// A name alone, so none can add a pattern or a word to the shell's.
+	const keys = [
+		...OWN_KEY_VARIABLES,
+		...(fence.withheld ?? []).filter((name) => VARIABLE_NAME.test(name)),
+	];
 	const unset = [
 		...UNSET,
+		...keys,
 		...homes.map(([name]) => name),
 		...passed.map(([name]) => name),
 		...(fence.shims ? ["PATH"] : []),
@@ -120,13 +143,15 @@ export function fencedCommand(
 	const known = bwrapWords(fence);
 	return [
 		...openedOutside(fence.github),
-		`__pi_env=(); for __pi_name in $(compgen -e); do case $__pi_name in ${unset}) ;; *) __pi_env+=(--env "$__pi_name");; esac; done`,
+		BUDGET_KEYS_READ,
+		`__pi_env=(); for __pi_name in $(compgen -e); do case $__pi_name in ${unset}) ;; *) ${unlessLaidKey("__pi_name", '__pi_env+=(--env "$__pi_name")')};; esac; done`,
 		OWN_CGROUP_READ,
 		// The variables passed and the cgroup's words are known only here,
 		// and bubblewrap counts them too, so here is where a line it would
 		// refuse is said.
 		`if [ $((${known} + \${#__pi_env[@]} + ${OWN_CGROUP_COUNT})) -gt ${BWRAP_MOST_ARGS} ]; then printf '%s\\n' "The fence would hand bubblewrap $((${known} + \${#__pi_env[@]} + ${OWN_CGROUP_COUNT})) arguments, past the ${BWRAP_MOST_ARGS} it takes; they grow with the trees this session holds and the variables it exports, so release the trees it is done with." >&2; exit 126; fi`,
 		[
+			`( ${gatewayKeyUnset(keys)};`,
 			`${SANDBOXED_COMMAND}=${quoted(command)}`,
 			...passed.map(([name, value]) => `${name}=${quoted(value)}`),
 			quoted(fence.bwrap),
@@ -158,7 +183,7 @@ export function fencedCommand(
 				: []),
 			...homes.map(([name, path]) => `--env ${quoted(`${name}=${path}`)}`),
 			...passed.map(([name]) => `--env ${name}`),
-			`-- bash -c ${quoted(stub)}`,
+			`-- bash -c ${quoted(stub)} )`,
 		].join(" "),
 	].join("\n");
 }

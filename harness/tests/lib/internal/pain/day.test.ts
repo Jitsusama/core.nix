@@ -8,9 +8,19 @@ import { describe, expect, it } from "vitest";
 import { painDay } from "../../../../lib/internal/pain/day.ts";
 import { keepPain } from "../../../../lib/internal/pain/kept.ts";
 import { signOf } from "../../../../lib/internal/pain/met.ts";
-import { countPain, painPut } from "../../../../lib/internal/pain/sore.ts";
+import {
+	countPain,
+	countProgramPain,
+	painPut,
+} from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { BODY_SIGN, BODY_WORDS, pain } from "./support/seeded.ts";
+import {
+	BODY_SIGN,
+	BODY_WORDS,
+	COPY_SIGN,
+	copyFailed,
+	pain,
+} from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-day-");
 
@@ -58,6 +68,7 @@ describe("a day of a machine's pains", () => {
 			refused: 6,
 			failed: 5,
 			sessions: 4,
+			programs: 0,
 			signatures: 2,
 			// The most met first.
 			kinds: [
@@ -125,9 +136,29 @@ describe("a day of a machine's pains", () => {
 			refused: 0,
 			failed: 0,
 			sessions: 0,
+			programs: 0,
 			signatures: 0,
 			kinds: [],
 			found: [],
+			put: 0,
+		});
+	});
+
+	it("counts what a program said of itself apart from any session", async () => {
+		await keepPain(folder(), pain(1));
+		for (const hoursAgo of [4, 3, 2, 1, 0]) {
+			await countProgramPain(folder(), copyFailed(hoursAgo));
+		}
+
+		expect(await painDay(folder(), "2026-12-16")).toMatchObject({
+			met: 6,
+			sessions: 1,
+			programs: 5,
+			kinds: [
+				{ sign: COPY_SIGN, met: 5, sessions: 0 },
+				{ sign: BODY_SIGN, met: 1, sessions: 1 },
+			],
+			found: [{ sign: COPY_SIGN, tool: "program:machine-update", told: 0 }],
 			put: 0,
 		});
 	});

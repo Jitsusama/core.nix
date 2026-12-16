@@ -117,11 +117,11 @@ bidding, the review held for the person. A reader finds a change's by the
 change, and a node that knows no such kind, both read as no bidding:
 the review is held for the person. A session that has the worker
 socket alone lists and watches the kind there, as here
-([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
-December 2026; a strict one reads none.
+([The Worker Socket](the-worker-socket.md#the-worker-socket)); a
+strict one reads none.
 
 A link's end hands its node a bidding the machine at its other end
-told it with `{"Bidden": {"from", "bidding"}}`, from 15 December 2026:
+told it with `{"Bidden": {"from", "bidding"}}`:
 `from` is that machine, and `bidding` the bidding's six fields as it
 told them, its `showing` with them where it names one. It is answered
 `{"Bidding": {…}}`, the bidding the node then holds for that change
