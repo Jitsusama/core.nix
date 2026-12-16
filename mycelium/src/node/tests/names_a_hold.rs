@@ -13,6 +13,8 @@ use super::*;
 mod ended;
 // And what a node's daemon interface lists of the book's starts.
 mod listed;
+// And how the holds of relayed starts ended, as it says and is told.
+mod relayed;
 
 /// The hold on tern the book started, and one it never did.
 const STARTED: &str = "7e4a0b12";

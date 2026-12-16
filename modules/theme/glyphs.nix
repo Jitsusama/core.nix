@@ -1281,18 +1281,23 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.pouncing;
   };
-  # Head first over the end of a window's top and down its side, in three
+  # Head first over the end of a window's top and down its side, in six
   # drawings, her body bent over its corner in each so no drawing of her
   # level or upright is ever swung a quarter turn there (Joel, 2026-12-15:
   # "i do fine her wrapping around window corners looking stupid"). Each is
   # drawn against the corner, the window to its lower right, and
   # modules/margin-cat/MarginCatPosed.js's ROUNDS says where in its square
-  # the corner is. A: crouched on the top's end, her head tipped a third
-  # of the way down past it and her fore paws on the side under her chin.
-  # B: her fore half down the side, her back bent over the corner, her
-  # hind paws still on the top. C: all of her down the side but the hind
-  # paw still hooked on the top. Turned over its diagonal each is the same
-  # corner come up over, her head first onto the top.
+  # the corner is, each a step on from the one before so she's never seen
+  # to jump between two (Joel, 2026-12-16: "the corners are better, but
+  # not good enough"). A: crouched at the end, a fore paw let down past
+  # it. B: her head tipped a third of the way down past it and her fore
+  # paws on the side under her chin. C: her head down past the top and a
+  # fore leg down the side. D: her fore half down the side, her back bent
+  # over the corner, her hind paws still on the top. E: her rump come to
+  # the corner and tipping over it, one hind paw on the top. F: all of her
+  # down the side but the hind paw still hooked on the top. Turned over
+  # its diagonal each is the same corner come up over, her head first onto
+  # the top.
   roundingA = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1310,6 +1315,24 @@ in
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.roundingC;
+  };
+  roundingD = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingD;
+  };
+  roundingE = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingE;
+  };
+  roundingF = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.roundingF;
   };
   # The sitting cat moving a little while Joel types, each held a few
   # hundred ms (2RCBOJ, ffa36f8a), so each changes one thing of
@@ -2111,6 +2134,223 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBoltingD;
+  };
+  # Drawings between his others, so none is swapped for the next (Joel, 2026-12-16
+  # 06:19Z: "the puppy needs more attention on the quality of its animations and
+  # natural flow of what it does"). Stood out of a trot his tail goes the other way
+  # once before it's still: plain, with his bag on, and with his bag and a letter
+  # (at column 10, row 18, as a stride has it).
+  puppyStandingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyStandingWag;
+  };
+  puppyPostingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingWag;
+  };
+  puppyBearingWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingWag;
+  };
+  # Three quarters round, between a stride and the drawing he turns about in: his
+  # head come round to him, his trunk still side on. Plain; with a letter in his
+  # jaws, its top edge ending at column 10, row 18, as a stride has it; with his
+  # bag on; and with both.
+  puppyVeering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyVeering;
+  };
+  puppyCarryingVeering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyCarryingVeering;
+  };
+  puppyPostingVeering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingVeering;
+  };
+  puppyBearingVeering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingVeering;
+  };
+  # His haunches going down, between puppyStanding and puppySettling, stood where
+  # he stands; and half risen with the letter, between puppyOffering and
+  # puppyCarryingB, its top edge ending at column 11, row 19.
+  puppySquatting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySquatting;
+  };
+  puppyOfferingRising = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyOfferingRising;
+  };
+  # At his bag's mouth, the bag stood in front of him with its lip at his column
+  # 11: his head down at the lip, then drawn back over planted legs with the
+  # letter. And a letter held as a stride holds it, a foreleg reaching forward
+  # and then drawn back, for sweeping one off the edge.
+  puppyTuggingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyTuggingA;
+  };
+  puppyTuggingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyTuggingB;
+  };
+  puppySweepingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySweepingA;
+  };
+  puppySweepingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySweepingB;
+  };
+  # The breath in his nosing, his tail eased a row; stood with his head lifted
+  # to her; and his forelegs down with his rump still half up, between
+  # puppyCrouchingC and puppyLying.
+  puppyNosingEasing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyNosingEasing;
+  };
+  puppyLookingOver = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyLookingOver;
+  };
+  puppyDowning = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyDowning;
+  };
+  # His way onto her top where its end is out in the screen's middle, and off it
+  # (Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies
+  # disappearing at a window edge instead of a screen edge"): fallen in from over
+  # the screen's top with his legs out and his ear flown up, his legs down for
+  # the ground, squashed onto it, and sprung up off it with his fore legs tucked.
+  puppyDroppingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyDroppingA;
+  };
+  puppyDroppingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyDroppingB;
+  };
+  puppyLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyLanding;
+  };
+  puppySpringing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySpringing;
+  };
+  # The same four with his bag on, its top a row behind him as he falls, and with
+  # his bag and a letter, its top edge ending at column 10 and at row 21, 17, 21
+  # and 15 in turn; and after each four his gather before the spring, his rump
+  # down under his bag as puppySquatting's is, the letter where he stands with it.
+  puppyPostingDroppingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingDroppingA;
+  };
+  puppyPostingDroppingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingDroppingB;
+  };
+  puppyPostingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingLanding;
+  };
+  puppyPostingSpringing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSpringing;
+  };
+  puppyPostingSquatting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSquatting;
+  };
+  puppyBearingDroppingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingDroppingA;
+  };
+  puppyBearingDroppingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingDroppingB;
+  };
+  puppyBearingLanding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingLanding;
+  };
+  puppyBearingSpringing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSpringing;
+  };
+  puppyBearingSquatting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSquatting;
+  };
+  # And over the gap from the screen's edge to her top's end where that's about
+  # his own length: one bound with nothing on, as his gallop's second drawing is
+  # with his bag.
+  puppyBounding = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBounding;
   };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy

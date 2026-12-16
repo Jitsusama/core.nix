@@ -26,12 +26,20 @@
  * each holds the conclude, said as what it is and never as a count
  * (lib/mesh/open-on-quest.ts).
  *
- * What this does not stop yet. Open is counted from the quest's own
- * record, and none of what it counts is delivery: a quest whose plan
- * is checked and whose changes are merged, with nothing of it on a
- * machine of theirs, still concludes on no word of theirs. Nor is a
- * quest held that a session closes by id without having it loaded,
- * as another session's sweep does.
+ * A merge is not a delivery, so what a quest merged that is not on a
+ * machine the person works at is open too
+ * (lib/mesh/looks/undelivered.ts): the conclude asks the machine's
+ * node what each of their machines is built from, and the changes'
+ * host where that build holds trunk, before anything is counted
+ * ({@link undeliveredAtSeal}). A change in a repository none of their
+ * machines is built from can't be held against any, so it holds
+ * nothing and is said with the conclude as one that could not be
+ * read ({@link saidWithSeal}); so is every change where no node
+ * answers. A change merged and then undone reads as delivered once
+ * a machine holds both.
+ *
+ * What this does not stop yet: a quest that a session closes by id
+ * without having it loaded, as another session's sweep does.
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody
@@ -41,7 +49,10 @@
  * one.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import {
 	auditQuestRecord,
 	isRecordSound,
@@ -59,13 +70,24 @@ import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
+import { builtFromAt } from "../../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
+import {
+	notOnSaid,
+	type Undelivered,
+	undeliveredAsked,
+	unreadSaid,
+} from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
+
+/** How long one ask of the changes' host may take as a quest concludes. */
+const HOST_PATIENCE_MS = 15_000;
 
 /** What the answer that keeps a quest open is called on its row. */
 const KEEP_IT_OPEN = "Keep It Open";
@@ -102,9 +124,15 @@ function askedByPerson(questsRoot: string, id: string): boolean {
 
 /**
  * What stands open on the loaded quest, a phrase each, said to
- * `whom` it waits on: none where nothing does.
+ * `whom` it waits on: none where nothing does. What it merged that
+ * is `undelivered` is said by the machine it is not on.
  */
-function openOn(state: QuestState, quest: string, whom: string): string[] {
+function openOn(
+	state: QuestState,
+	quest: string,
+	whom: string,
+	undelivered: Undelivered | undefined,
+): string[] {
 	const { planUnchecked, planUnread, liveChildren, changes, waiting } =
 		openOnQuest(
 			{
@@ -114,6 +142,7 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
 				waiting: waitingFolder(),
 			},
 			quest,
+			undelivered,
 		);
 	const open: string[] = [];
 	if (planUnchecked === undefined) {
@@ -140,7 +169,83 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
 	} else if (waiting > 0) {
 		open.push(`${count(waiting, "thing")} waiting on ${whom}`);
 	}
+	open.push(...notOnSaid(undelivered?.notOn ?? []));
 	return open;
+}
+
+/** Whether `params` asks to conclude the quest `state` has loaded, whole. */
+function concludesLoaded(
+	state: QuestState,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+): boolean {
+	const quest = state.questId;
+	return (
+		action === "conclude" &&
+		!!quest &&
+		!!state.questDir &&
+		(params.id ?? "").split(",").some((id) => id.trim() === quest) &&
+		params.scope !== "document" &&
+		params.dryRun !== true &&
+		state.questStatus !== "concluded"
+	);
+}
+
+/**
+ * What the loaded quest merged that is not on a machine the person
+ * works at, asked as `params` asks to conclude it: of this machine's
+ * node, what each machine is built from, and of the changes' host,
+ * through `pi`, where that build holds trunk. Nothing for any other
+ * call, or where the record of what it proposed can't be read. A
+ * quest with no change on trunk asks nobody.
+ */
+export async function undeliveredAtSeal(
+	state: QuestState,
+	pi: ExtensionAPI,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+	signal?: AbortSignal,
+): Promise<Undelivered | undefined> {
+	if (!state.questId || !concludesLoaded(state, action, params)) {
+		return undefined;
+	}
+	return undeliveredAsked(ownChangesBeside(stateDir("looks")), state.questId, {
+		trunkHeld: trunkHeldDir(),
+		built: () => builtFromAt(),
+		gh: async (args) =>
+			(
+				await pi.exec("gh", [...args], {
+					timeout: HOST_PATIENCE_MS,
+					...(signal ? { signal } : {}),
+				})
+			).stdout,
+		now: Date.now(),
+	});
+}
+
+/**
+ * The answer `result` of a conclude that went on, with what of the
+ * quest is `undelivered` said after it: the changes it merged that
+ * are not on a machine of the person's, where it concluded all the
+ * same (a session's own quest, or theirs on their yes), and those
+ * nothing could be held against. A refusal is answered as it was.
+ */
+export function saidWithSeal(
+	result: QuestResult,
+	undelivered: Undelivered | undefined,
+): QuestResult {
+	if (!result.ok || !undelivered) return result;
+	const notOn = notOnSaid(undelivered.notOn);
+	const said = [
+		...(notOn.length > 0
+			? [
+					`It concluded with ${SAID_TOGETHER.format(notOn)}: merged, not delivered.`,
+				]
+			: []),
+		...[unreadSaid(undelivered.unread)].filter((line) => line !== undefined),
+	];
+	if (said.length === 0) return result;
+	return { ...result, message: `${result.message} ${said.join(" ")}` };
 }
 
 /**
@@ -151,13 +256,16 @@ function openOn(state: QuestState, quest: string, whom: string): string[] {
  * list that names it is a call that does), or names a document, where
  * the seal would refuse it anyway, where a conclude finds nothing
  * open, where the quest is a session's, where their yes stands, and
- * where nothing shows the session's rows to them.
+ * where nothing shows the session's rows to them. What the quest
+ * merged that is `undelivered` is open with the rest, where the
+ * caller asked ({@link undeliveredAtSeal}).
  */
 export function sealHeld(
 	state: QuestState,
 	session: ExtensionContext,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
+	undelivered?: Undelivered,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -175,7 +283,7 @@ export function sealHeld(
 	const key = `seal:${action}:${quest}`;
 	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
 	const open = (whom: string) =>
-		action === "conclude" ? openOn(state, quest, whom) : [];
+		action === "conclude" ? openOn(state, quest, whom, undelivered) : [];
 	if (action === "conclude" && open("the person").length === 0) {
 		// Nothing is open any more, so a row raised while something was
 		// goes, a retire's with it: the quest concludes on no word of

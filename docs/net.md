@@ -74,6 +74,14 @@ through itself with `run-subtests --there` instead.
 that built what it named passed, from nix-offload's record of what passed
 at each commit.
 
+The harness asks it for a merge itself: `.pi/merge-gate.json`, at the top, names
+`merge-net ready` as this repository's merge gate, with sixty minutes to answer in, and
+`review_offer merge` runs what it names, with the head as its last word, on a machine whose own
+configuration names no other. It reads the file as origin's main holds it, so a change to the
+file takes hold once it has merged. Before that file, only a machine's configuration named the
+gate, and on 16 December eight merges asked on a cloud machine that named none went to GitHub
+unweighed, each refused for the `merge-net/ready` status only a yes writes.
+
 Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
 

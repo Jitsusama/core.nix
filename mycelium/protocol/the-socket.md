@@ -83,6 +83,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
+| `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
+| `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
@@ -706,7 +708,16 @@ then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
 no such value, being left out whole and never the want, and the look
-an ask stands for never said; and `held` and `answer`, each `true`
+an ask stands for never said; the `panel` a session whose harness
+draws nothing would have drawn of it, for the window that reads this
+record to draw: a `title` of one line and at most 200 characters, its
+`body`, a list of lines as written and never wrapped, each with no
+control character but the tab and each counting its characters and one
+more, to 32,000 at most, and `cut`, how many lines its session left
+out past that, from 1 to 2^53 - 1, a body that is no such list or
+counts past it being left out whole, its title and its count with it,
+and never the want, and a node from before this word (16 December
+2026) saying none; and `held` and `answer`, each `true`
 or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
@@ -1978,29 +1989,49 @@ minute those calls gave back, as the kernel counts them, from
 storage, the page cache, a socket or a pipe alike; `memory`, the
 bytes resident for it as last read; `sent`, the bytes its links sent
 in the last hour, or since it started where that is less, by the
-tally each link keeps, and `received`, the bytes they received over
-the same time, which no node counts yet; `disk`, the bytes its state
-folder takes, sized as the node starts and once an hour;
+tally each link keeps, and `received`, the bytes they took off their
+links over the same time, by the same tallies; `disk`, the bytes its
+state folder takes, sized as the node starts and once an hour;
 `busy_sessions`, the most sessions on the machine whose presence
 said busy at once over the seconds, so 0 is a node at rest; and
-`bar`, the most a node at rest may take over ten minutes, its
-`processor`, `read` and `written` as those are said: 0.05, 10000000
-and 1000000, a ruling of the crate's lead that rides here so that no
-reader keeps a copy. The share of a core is the node's process's
+`bar`, the most the node may take over ten minutes whatever runs on
+its machine, its `processor`, `read` and `written` as those are
+said: 0.05, 10000000 and 1000000 for a node at rest, and for each
+session of `busy_sessions` 0.01 more of a core and 250000 more
+written, to 0.15 and 5000000 at the most, `read` raised by none. It
+is a ruling of the crate's lead, and it rides here already raised so
+that no reader keeps a copy or works it out: a reader holds each
+figure to the bar as said, whether a session is busy or not. It is
+raised by the most busy at once at any count of the seconds, where
+the figures held to it are of the seconds whole. A node that read no
+session's presence whole at any of those counts says no
+`busy_sessions` and the bar at rest, which is under what its busy
+sessions would have raised it to. So does a node built before the
+bar was raised, whatever was busy: `busy_sessions` over 0 beside a
+`processor` of 0.05 is such a node's word, since no raised bar says
+it, and a reader that holds it to that bar holds it to less than is
+ruled. The share of a core is the node's process's
 alone; what it read and wrote, and its read calls, take in each
 process the node started, from when that one ended and the node took
 its ending, since its kernel counts them so. `sent` is a least: a
 tally is read once a minute, so what a link sent in its last minute
 is lost where another with the same machine began inside that
 minute, and a link dialled by a machine the node keeps no record of
-is not read. A count not read is absent, never 0: each rate while
+is not read. `received` is a least the same way. Both run behind: a
+link keeps its tally each minute, later while an act of a share
+holds it, and the node reads it at its own minute's count. A count
+not read is absent, never 0: `received` while a link that was up in
+its time counted none of what it took, as one whose end was built
+before a link counted it does until that link is made again, such a
+link taken as up where it began or sent anything since the count
+before, or last stood within ten minutes; each rate while
 `seconds` is under 60, so a node just started is judged by nobody,
 `read`, `written`, the two of its calls and `memory` on macOS,
 `busy_sessions` of a reading of presences that came up short, and
 `disk` until it is first sized, where the folder can't be read, and
 where it holds more than 2,000,000 entries. What a link another
 machine dialled takes is its own process's and is in none of these
-but `sent`. `node` itself is absent from a measure for no realm,
+but `sent` and `received`. `node` itself is absent from a measure for no realm,
 from a node built before the word, once that node's newest count is
 over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
@@ -2838,7 +2869,8 @@ worker home does;
 `lends_with_sessions`, the share of its cores it lends to runs while
 it holds sessions, a number from 0, none of them, to 1, all of them,
 read as no share in any other shape, which spoils nothing else
-declared, and a machine that declares no share lends all; and
+declared and is told to the log by that shape alone, and a machine
+that declares no share lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -4296,7 +4328,8 @@ home, as `src/reef`, is found under that account's home as
 node's own, which is closed to it; with no home recorded, the node's
 own is used. An agent's `"Run"` there reads the same home: a folder
 it names from home is found under it. One naming no folder, and told
-no scratch of its quest, begins in it where it is taken at the plain
+no scratch, its quest's or one kept for the machine that asked it
+(a run's `TMPDIR`, below), begins in it where it is taken at the plain
 fence, or where its command's first word names the realm's agent or
 `pi` bare. Taken strict with any other command it is refused by the
 machine that would run it, before anything runs, since that fence
@@ -4306,7 +4339,8 @@ name the folder of the work it's for: `mycelium run --folder DIR --
 COMMAND` ``; the log keeps it after `a run is refused:`. The
 person's run sent to a worker machine not booked here for him is run
 there as an agent's, so his plain run naming no folder begins in
-that home too.
+the scratch that machine keeps for his, and in that home only where
+it keeps none.
 A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
@@ -8321,6 +8355,59 @@ says what it answered of an arrival once in ten minutes for each
 answer it gives, and then how many went unsaid since, the asking
 machine and the session escaped.
 
+`"RelayedEnded"` asks how the holds ended that starts relayed from
+the machine `from` began on this one. A relayed start is counted by
+the node that relayed it and begun by the node it went to, and only
+the second is told how its hold ended, so only its book says a
+program that left as it began. The node answers by that book, of
+each hold on its own machine whose newest start `from` relayed.
+`ended` holds those whose start says an end,
+the newest start first and 64 at the most, each as `{"held",
+"after_ms", "exit"?, "signal"?}`: the hold's id here, how long after
+its holder held it the program left, and the code it left with or
+the signal that ended it, as the book keeps them. `cut` is how many
+more say an end and stand unsaid, left out where none does.
+`unsettled` is how many say no end yet and are named by no session,
+and `at` when the newest of those was asked, in milliseconds since
+1970, left out where none is. A hold a session named counts as
+neither: that session's own end tells of it. The answer is said
+whole each time it is asked, the book keeping no word of what it
+said before. It answers only the end of its link with `from`, by
+the proof `"Unbegun"` is answered by: how another session's hold
+ended is no session's to read. An ask with no `from` is refused,
+`MACHINE says how the holds of relayed starts ended only to the end
+of its link with the machine that relayed them`, and any other
+asker in those words and `, and this asker isn't proved that end`:
+each one fixed line that names nothing the asker chose. The node's
+log says nothing of an ask.
+
+`"EndedFrom"` tells a node how holds ended on the machine `from`,
+`ended` being what that machine's node answered a `"RelayedEnded"`.
+The node keeps each as it keeps the end of a hold of its own: on
+the newest start its book holds of that hold on `from`, where that
+start keeps no session and says no end yet, by one line of the
+book's file. An end of a hold the book holds no start of is
+dropped, and none is held for a start still landing: what a machine
+says is said whole each time, so such an end is told again. It
+answers `"Noted"` once each is kept or needed no keeping, and told
+the same again changes nothing. A telling is refused whole,
+`MACHINE takes no telling of how holds ended that is sent so: WHY`,
+where `from` could be no machine's name, where it tells of more
+than 64 holds, where it names no hold or one past 64 bytes, and
+where a hold it tells of ended by both a code and a signal; nothing
+is cut to fit. It is taken only from the end of this node's link
+with `from`, by the same proof, and from any other asker refused,
+`MACHINE is told how holds ended on a machine only by the end of
+its link with that machine, and this asker isn't proved that end`:
+a hold's end is its machine's to say. Where the book's file took no
+line of an end, the start keeps it while the node runs and the
+telling fails once, `MACHINE keeps how N of those holds ended only
+while its node runs: its book's file took no line of them, and says
+each when it is next written whole, so none need be told again`.
+The node's log says nothing of a telling. No link carries either
+word yet: until one does, a node that relayed a start says nothing
+of how its hold ended.
+
 `"Secret"` hands the node a secret's value the person released at
 the machine that made this one, with the one command he approved for
 it (frame 28). The node takes one only from the end of its link with
@@ -10635,7 +10722,17 @@ node said, taken only where that quest's ledger here names the
 asking machine among those sharing it, neither aside nor only above
 another, as for a shared quest's tree. That ledger names any
 linked machine that has once asked for a file of the quest, so it
-says which machines take part, not which are allowed. One a client
+says which machines take part, not which are allowed. An agent's run
+asked from another machine that names no `folder`, and no quest or
+one that isn't taken so, is told instead the `tmp` of a scratch this
+node keeps for the asking machine alone,
+`<scratch>/beside.<machine>/tmp`, a name no quest's id is, made as a
+quest's is, and begins there: it runs for no quest, and the one it
+named is its asker's own word, kept in its record as `"names"`. The
+home it began in before is one no fence lets a command take as its
+own, so it ended 126 having run nothing. One that runs the agent's
+own program is told no such scratch, and begins at home as its
+launcher expects. One a client
 here says is cleared, since only a node says it. Each folder below
 the scratch is made and opened without following a link, so the node
 makes nothing through a link; the path is what the run is told, and
@@ -10691,11 +10788,12 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by", "quest", "temporary",
-"untemporary"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "quest", "names",
+"temporary", "untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
-`"quest"` only where it runs for one, `"temporary"` the folder it
+`"quest"` only where it runs for one, `"names"` the quest its asker
+named where it runs for none, `"temporary"` the folder it
 was told as its `TMPDIR`, only on the machine running it, and
 `"untemporary"`, why, where that folder was refused there or no
 quest was proved for the session asking here, and `"asked_by"`
@@ -10706,6 +10804,12 @@ past 512 bytes, such as a lent job's script, is kept as its first 512
 or fewer, cut on a character's edge, then `... (N bytes, blake3
 HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
+The record keeps the newest and no more than 128 MiB: a line kept
+that finds `runs.jsonl` past 64 MiB sets it aside whole as
+`runs.jsonl.1`, in place of any set aside before, and begins a new
+file, so whoever reads the record reads `runs.jsonl.1` and then
+`runs.jsonl`, and what was set aside twice is gone. A file that
+can't be set aside is kept on in, and the node logs why.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 
@@ -11045,7 +11149,9 @@ act in its log, as `a run is refused: <why>`.
 Each machine an act crosses keeps it in `runs.jsonl` as a run, as
 `{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
 `"command"`, the words run, on the machine that runs it, then its
-end as a run's. `mycelium act NAME --on MACHINE` asks it once,
+end as a run's, in the same record under the same bound: 64 MiB a
+file, the newest and the one set aside before it, `runs.jsonl.1`.
+`mycelium act NAME --on MACHINE` asks it once,
 prints what it writes as it comes and exits with its code, or 255
 where it didn't run or its end was never heard, saying which: once
 a node answered `Running` the act may have run. Of a node here from

@@ -15,6 +15,8 @@ use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with}
 // What holds a read until its case frees it, and gives it up; the
 // cases of a harness's link beside hold their reading by it too.
 pub(super) mod gives_up;
+// How long a measure's sources say it waits for its work disk.
+mod as_sources_say;
 // How long a measure waits for its work disk.
 mod in_time;
 // How often the log is told that a disk's read wasn't done in time.

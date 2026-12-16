@@ -35,6 +35,16 @@
  * thing a session would add, which tools load on demand, is left
  * out, since only a running pi knows.
  *
+ * Where this machine's node lists machines, the report also holds
+ * those whose node is more than an hour behind the newest build a
+ * machine runs, as they stand when the measure is made, after the
+ * one-call turns (`behind-green.ts`).
+ *
+ * Just before the idle cells a day's measure says what each
+ * receptor of this machine's mycelium nodes fed its cells: how many
+ * cells sense each source and how often one was told of a change
+ * (`receptors-fed.ts`).
+ *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
  * unless `--out` names a file. The path is printed.
@@ -65,12 +75,14 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { receptorsSection } from "./receptors-fed.ts";
 import { runsSection } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
@@ -95,6 +107,12 @@ export async function measure(opts: {
 	span: Span;
 	out?: string;
 	top?: number;
+	/**
+	 * What asks this machine's node and git for the nodes behind; the
+	 * section is left out unless given, so a measure made for its other
+	 * figures waits on no machine.
+	 */
+	nodes?: Ask;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -144,6 +162,13 @@ export async function measure(opts: {
 		}
 	}
 	const indexed = passed ? undefined : unindexedSaid(readStamp(ledgerDir));
+	const behind =
+		opts.nodes === undefined
+			? undefined
+			: (await behindGreen({ now: opts.now, ask: opts.nodes })).replace(
+					/^#/gm,
+					"##",
+				);
 	const reader = await openLedgerReader(ledger);
 	let audit: string;
 	let oneCall: string;
@@ -200,12 +225,14 @@ export async function measure(opts: {
 		"",
 		oneCall.trimEnd(),
 		"",
+		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
 		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
 		"",
+		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
 		idle.trimEnd(),
 		"",
 		sensed.trimEnd(),
@@ -390,6 +417,7 @@ async function main(): Promise<void> {
 		measure({
 			now: Date.now(),
 			span,
+			nodes: ask,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),
