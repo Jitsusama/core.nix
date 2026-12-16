@@ -602,7 +602,7 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// is among them, and its test holds that nothing it reads isn't.
 /// Whether the session runs `here` is the node's own word of it,
 /// by which a file it points at is one of this machine's.
-pub const LINES: [&str; 13] = [
+pub const LINES: [&str; 14] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -616,6 +616,7 @@ pub const LINES: [&str; 13] = [
     "wants.ask.raised",
     "wants.ask.allowOther",
     "wants.ask.recommended",
+    "wants.panel",
 ];
 
 /// Every session the node holds, each with the three lines it keeps

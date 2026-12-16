@@ -512,6 +512,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         call-transcripts = dictation;
         call-under-load = pkgs.callPackage ../../modules/call-under-load/package.nix { };
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
+        calls-senses = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
         camera-guard = pkgs.callPackage ../../modules/camera-guard/package.nix { };
         changed-checks = pkgs.callPackage ../../tools/changed-checks/package.nix { };
         changes-github = pkgs.callPackage ../../modules/mycelium/changes-github/package.nix { };

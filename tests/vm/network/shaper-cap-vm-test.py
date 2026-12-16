@@ -299,7 +299,7 @@ def rig(machines: dict[str, BaseMachine]) -> Rig:
 
 
 def test_the_cap_is_on_and_the_line_empty(rig: Rig) -> None:
-    """The shaper holds agents' downloads in a class of their own, at the cap, from its start."""
+    """In a call the shaper holds agents' downloads in a class of their own, at the cap."""
     classes: list[Json] = json.loads(rig.client.succeed(f"tc -j class show dev {rig.ifb()}"))
     agents = next((c for c in classes if c["handle"] == AGENTS_CLASS), None)
     assert agents is not None, f"no class {AGENTS_CLASS} for agents:\n{rig.trace()}"
@@ -423,10 +423,14 @@ def test_with_no_call_on_agents_download_unpaced(rig: Rig) -> None:
         unpaced = rig.jobs_download()
     finally:
         rig.calling(on=True)
-    print(f"with no call on the jobs carried {unpaced} kbit/s, uncapped for {why}")
+    held = rig.jobs_download()
+    print(f"the jobs carried {unpaced} kbit/s with no call on, uncapped for {why}, {held} in one")
     assert why == "no-call", f"status said the cap was off for {why}:\n{rig.trace()}"
     assert unpaced >= CAP_KBIT * UNCAPPED_LEAST, (
         f"with no call on, the jobs carried {unpaced} kbit/s:\n{rig.trace()}"
+    )
+    assert held <= CAP_KBIT * CAP_MOST, (
+        f"once a call started, the jobs carried {held} kbit/s:\n{rig.trace()}"
     )
     journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
     said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
@@ -440,8 +444,11 @@ def test_with_no_call_on_agents_download_unpaced(rig: Rig) -> None:
 def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
     """A restart, as a switch makes, takes the queues back and holds agents to the cap again.
 
-    Taking an IFB back takes its filters off, so the cap is put on again rather than kept.
+    Taking an IFB back takes its filters off, so the cap is put on again rather than kept. A
+    restart in a call never lets it go: the shaper starts taking a call to be on, so it never
+    says the cap went for want of one.
     """
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
     rig.client.succeed("systemctl restart shaper")
     rig.client.wait_until_succeeds(
         "journalctl -u shaper -o cat --no-pager | grep -q 'taking back the queues eth1'",
@@ -453,3 +460,7 @@ def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
     assert capped <= CAP_KBIT * CAP_MOST, (
         f"after a restart the jobs carried {capped} kbit/s:\n{rig.trace()}"
     )
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
+    lapsed = "agents' downloads go uncapped while no call is on"
+    assert lapsed not in said_then, f"a restart in a call said {lapsed!r}:\n{said_then}"

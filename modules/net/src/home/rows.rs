@@ -392,7 +392,8 @@ fn key_rows(place: &Place, control: &str, keys: &[&str], words: &Words) -> Vec<V
 /// What a TV's Apps row says: the app on its screen; that the TV isn't
 /// answering, as its apps aren't then offered; that they're known once
 /// it's on, as a TV in standby isn't looked at; or that which it has
-/// isn't known yet, while it has answered as none of them.
+/// isn't known yet, while it has answered as none of them, as before
+/// its first look answers or past a few failed looks in a row.
 fn apps_side(
     place: &Place,
     apps: &[ScreenApp],
@@ -403,14 +404,19 @@ fn apps_side(
         return Some(words.said(APPS, "silent", &[]));
     }
     // Only an app the act takes gets a row (`app_rows`), so only one counts
-    // as known; the one on screen is named whatever its id.
+    // as known. A TV owning only to apps the act refuses borrows the words
+    // for one owning to none, knowingly: nothing of net's own makes such a
+    // TV, so a feed that does should give it words of its own. The app on
+    // screen is said by its name where the TV lists it, else by its id
+    // only where the act takes it, so an id nothing vetted never reaches
+    // the launcher as text.
     let offered = apps.iter().any(|app| plain_id(&app.id));
     if !offered && standing_by(place) {
         return Some(words.said(APPS, "standby", &[]));
     }
-    let shown = now.map(|id| {
-        let app = apps.iter().find(|app| app.id == id);
-        app.map_or_else(|| id.to_owned(), |app| app.name.clone())
+    let shown = now.and_then(|id| match apps.iter().find(|app| app.id == id) {
+        Some(app) => Some(app.name.clone()),
+        None => plain_id(id).then(|| id.to_owned()),
     });
     shown.or_else(|| (!offered).then(|| words.said(APPS, "unknown", &[])))
 }
