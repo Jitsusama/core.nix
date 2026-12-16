@@ -470,6 +470,15 @@ impl Inputs {
                 *stands = wants::kept::Heard::Held;
             }
         }
+        // Whether no record of the node's listing, read whole, names an
+        // address at all: more than unheard, which a presence gone says.
+        let named: Vec<String> = self
+            .sessions
+            .records()
+            .flat_map(|(_, one)| Session(one).addresses().map(capitals))
+            .collect();
+        let whole = self.answered.sessions;
+        let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
         let mut saying: HashMap<String, Vec<String>> = HashMap::new();
         for (key, one) in self.sessions.records() {
             let one = Session(one);
@@ -502,7 +511,11 @@ impl Inputs {
                 return wants::kept::Heard::Anew;
             }
             let stands = heard.get(address).copied();
-            stands.unwrap_or(wants::kept::Heard::Unheard)
+            stands.unwrap_or(if unlisted(address) {
+                wants::kept::Heard::Unlisted
+            } else {
+                wants::kept::Heard::Unheard
+            })
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
@@ -524,7 +537,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                self.kept_wants.answered(address, answer, *now);
+                if self.kept_wants.answered(address, answer, *now)
+                    && let Some(line) = self.kept_wants.beside_stands(address)
+                {
+                    eprintln!("{line}");
+                }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {
@@ -2113,6 +2130,70 @@ pub(crate) mod tests {
             ),
             (&json!(true), &json!(true), true),
             "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
+    /// What SKIFF asks says since when no session record has named
+    /// SKIFF, once the node's listing, read whole, has named none for a
+    /// quarter of an hour, and stands on unheard all the same: absence
+    /// alone ends no ask, a machine stopped for a night showing the
+    /// same, but three rows of ended sessions stood on his list saying
+    /// only that their session wasn't heard (2026-12-16). It says
+    /// nothing short of the quarter hour, which a session moving or
+    /// started again comes back inside, nor while the node's watch is
+    /// away, whose last list is no reading of who is left.
+    #[test]
+    fn an_ask_no_whole_listing_names_says_since_when_and_stands_on() {
+        let folder = std::env::temp_dir().join(format!("agents-unlisted-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let quarter = 15 * 60_000;
+        let kelp = |heard: i64| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:b", "standing": "running",
+                "heard": heard, "presence": {"addresses": ["KELP"]}}]}),
+            )
+        };
+        let since = |inputs: &Inputs, ms: i64| {
+            skiff_want(inputs, ms)
+                .map(|want| (want["unheard"].clone(), want["unlistedSince"].clone()))
+        };
+        let left = |away: bool| {
+            let mut inputs = Inputs::default();
+            let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+            let _ = heard_at(&mut inputs, &paths, said, NOON);
+            let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+            let _ = heard_at(&mut inputs, &paths, gone, NOON + 1_000);
+            if away {
+                let hung_up = Stands::Away("ended: the daemon hung up".to_owned());
+                let _ = heard_at(
+                    &mut inputs,
+                    &paths,
+                    Heard::SessionsStand(hung_up),
+                    NOON + 2_000,
+                );
+            }
+            let within = NOON + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(1), within);
+            let short = since(&inputs, within);
+            let past = NOON + 1_000 + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(2), past);
+            (short, since(&inputs, past))
+        };
+        let (listed, away) = (left(false), left(true));
+        let _ = fs::remove_dir_all(&folder);
+        let unsaid = Some((json!(true), Value::Null));
+        assert_eq!(
+            (listed, away),
+            (
+                (
+                    unsaid.clone(),
+                    Some((json!(true), json!("2026-12-15T12:00:01.000Z")))
+                ),
+                (unsaid.clone(), unsaid)
+            ),
+            "an ask whose session left a whole listing, as (unheard, unlisted since) a second \
+             short of the quarter hour and at it, then the same with the node's watch away"
         );
     }
 

@@ -3,6 +3,7 @@
 
 use crate::discover::{dir, file};
 use crate::parked::left_lately;
+use crate::quest_live::{live_quest, session, surveyed_at};
 use crate::survey::{DAY, config, find, now, offers, offers_sized, real, surveyed, written_ago};
 use disk_guard::activity::Process;
 use disk_guard::plan::Class;
@@ -62,7 +63,10 @@ fn what_a_quest_at_work_left_in_its_tmp_is_offered_by_its_last_write() {
         "only what nothing works in, unwritten for 6 h: {found:?}"
     );
     let offered = find(&found, &left);
-    assert_eq!(offered.candidate.class, Class::QuestTemp);
+    assert_eq!(
+        offered.candidate.class,
+        Class::QuestTemp { keeps: 7.0 * DAY }
+    );
     assert!(
         offered.candidate.idle > 7.9 * DAY,
         "dated by its last write: {}",
@@ -107,7 +111,7 @@ fn a_link_into_the_store_in_a_quests_tmp_is_offered_as_a_root() {
     );
     assert_eq!(
         find(&found, &other).candidate.class,
-        Class::QuestTemp,
+        Class::QuestTemp { keeps: 7.0 * DAY },
         "a link elsewhere is an ordinary entry"
     );
 }
@@ -156,7 +160,7 @@ fn what_a_quest_at_work_left_beside_its_tmp_is_offered_but_what_it_keeps() {
     let found = offers(&config, &[working], &|_| false);
     let paths: Vec<_> = found
         .iter()
-        .filter(|offer| offer.candidate.class != Class::QuestTemp)
+        .filter(|offer| !matches!(offer.candidate.class, Class::QuestTemp { .. }))
         .map(|offer| &offer.candidate.path)
         .collect();
     assert_eq!(
@@ -362,7 +366,10 @@ fn quest_scratch_found_young_is_dated_again_only_once_it_could_be_old_enough() {
         1,
         "six hours from its write only what's in tmp/ could be old: {found:?}"
     );
-    assert_eq!(find(&found, &lab).candidate.class, Class::QuestTemp);
+    assert_eq!(
+        find(&found, &lab).candidate.class,
+        Class::QuestTemp { keeps: 7.0 * DAY }
+    );
     let (found, _) = offers_sized(&config, began + 11.5 * HOUR, sizes);
     assert_eq!(
         find(&found, &clone).candidate.class,
@@ -558,7 +565,7 @@ fn a_live_quests_tmp_gives_up_what_it_left_two_days_unwritten() {
         "only the lab two days unwritten and a link elsewhere, not {kept:?}"
     );
     let offer = find(&found, &spent);
-    assert_eq!(offer.candidate.class, Class::QuestTemp);
+    assert_eq!(offer.candidate.class, Class::QuestTemp { keeps: 7.0 * DAY });
     let newest = whole(&spent);
     assert!(
         matches!(&offer.action, Action::LiveEntry { root, written }
@@ -567,55 +574,6 @@ fn a_live_quests_tmp_gives_up_what_it_left_two_days_unwritten() {
          goes: {:?}",
         offer.action
     );
-}
-
-/// A quest a live session works on, its config and its workspace.
-fn live_quest(home: &Path, id: &str) -> (disk_guard::config::Config, PathBuf) {
-    let quests = dir(&home.join("quests"));
-    let workspaces = dir(&home.join("workspaces"));
-    let sessions = dir(&home.join("sessions"));
-    file(
-        &quests.join(format!("{id}/README.md")),
-        &format!("---\nid: {id}\nstatus: active\nupdated: 2020-01-01\n---\n# At work\n"),
-    );
-    file(
-        &sessions.join(format!("{id}.json")),
-        &format!(r#"{{"quest":"{id}","process":{{"pid":41,"startTicks":500}}}}"#),
-    );
-    let config = config(&format!(
-        r#""workspaces": {{ "kind": "workspaces", "path": "{}", "quests": "{}",
-            "sessions": "{}" }}"#,
-        workspaces.display(),
-        quests.display(),
-        sessions.display()
-    ));
-    (config, dir(&workspaces.join(id)))
-}
-
-/// The session `live_quest` records, running in `cwd`.
-fn session(cwd: &Path) -> Process {
-    Process {
-        pid: 41,
-        uid: unsafe { libc::geteuid() },
-        start_ticks: 500,
-        cwd: Some(cwd.to_owned()),
-        readable: true,
-        ..Process::default()
-    }
-}
-
-/// What a survey at `at`, in wall seconds, offers with `processes` running.
-fn surveyed_at(config: &disk_guard::config::Config, processes: &[Process], at: f64) -> Vec<Offer> {
-    let ran = BTreeMap::new();
-    surveyed(
-        config,
-        processes,
-        &|_| false,
-        &ran,
-        &Uses::default(),
-        (at, Sizes::default()),
-    )
-    .0
 }
 
 /// The newest change a whole reading finds in `path`.

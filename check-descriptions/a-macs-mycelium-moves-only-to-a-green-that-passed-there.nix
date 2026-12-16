@@ -1,9 +1,14 @@
 ''
   one look of keeps-up.sh builds the check at a green it hasn't asked for, with its jobs and
   cores and inside its limit, and asks update-to-main for the input at that commit only once it
-  passes, saying that it asks before it does; where a command reads the node, it is run once an
-  ask went through and again for a minute while the node doesn't answer, what it found is kept
-  in the record beside the ask, and a node that doesn't answer is told; a green asked for is
+  passes, having said that it asks by the time it does; where a command reads the node, it is
+  run once an ask went through, with that ask kept, or one failed having said it was
+  switching, with that failure kept and, where the ask is given up, told, and after no other
+  ask; a read is given twenty seconds, killed five on, and seven are made at most while the
+  node doesn't answer; what it found and what it came after are kept in the record, and a
+  node that doesn't answer, a read that ended as one stopped at its limit does or a command
+  that couldn't be run is told under a name of its own, by a telling killed five seconds
+  past its minute; a green asked for is
   left alone; a red is built once more, at whatever the green then
   is, and two reds running are kept with the failed tests' names, told once and not built again;
   the pace holds a look after a pass, a move and a kept red; a green the remote's main doesn't

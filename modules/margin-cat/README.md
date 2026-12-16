@@ -187,7 +187,61 @@ following and not as leaving and coming back (Joel, 2026-12-15: "follow
 after the kitty when I move windows"; `MarginCatFollows.js`). It packs
 the moment she sets off: up off its seat and to the bag at its trot, a
 pixel a frame, where beside the pile it steps at half that; one rake of
-its forepaw takes the pile in; the bag goes on, and it springs from
+its forepaw takes the pile in; and the bag goes on, in about 1.7
+seconds.
+
+Where her way there is all along level tops and over the gaps between,
+it runs after her in sight (Joel, 2026-12-16: "the puppy, when moving
+across windows, needs to jump like the kitty instead of disappearing
+and reappearing"). Her screen says her seat to be, the ms till she sits
+on it and the tops her plan crosses (`doing.bound`). Packed, it stands
+with its bag on; in that turn the ledge is drawn at her seat to be and
+the puppy counted from there with no step of its own, drawn past her
+top's end to the screen's edge (`Follows.heads`), and it sets off after
+her (`Follows.runs`): turned to her first where it faced away, then
+along the tops to the bag's place by her seat, 46 pixels out, where it
+halts with one wag, its hail, and lays the pile out again as ever. It
+jumps each gap where she jumped it, in her shape and time: off the
+ground as its drawing comes over the further top's end, down as it's
+whole on the nearer, rising, tucked for a fifth of it about the top and
+reaching down, ten pixels up and 64 over the ground in 19 frames from
+its trot, flatter and sooner from its gallop, then its landing. The
+three are drawn low in their square, legs folded flat and the bag
+pressed to its back, ten rows clear over each as her leap's have: on
+his laptop a top window's top is one of its squares under the screen's,
+and it rises all the same. It leaves five pixels up, its bag where its
+trot had it, and climbs half her arc more (`Follows.LEAPS`), so its
+paws clear what hers do and its bag comes to the screen's edge at the
+tuck and is never cut off by it. While
+she walks it trails her at her walk's pace (`Trots.hers`): two of its
+pixels a frame on his laptop's screen and three on his desk's, where a
+pixel of its is two thirds of one, its trot's drawings turning by the
+ground so no foot skates. Where she's more than 240 pixels ahead as she
+walks it gallops first, to close, and is down to its trot by 240
+(`Follows.trails`). By what her plan said it's never within 62 pixels of
+her and stops no sooner than a quarter of a second after she sits;
+where that needs it, it stands and watches her go first, its tail
+wagging now and then. Once she has sat it gallops to 64 pixels short of
+its stop, no pile lying there yet. It gallops once in a run: of closing
+first and of trotting till she sits, it takes the way that's there
+sooner. Her plan is only
+a plan, so the view holds it in the drawing it's in, never in the air,
+wherever its next would be nearer her than the bag's place
+(`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
+from, since it never passes her. Packed as she's 200 pixels ahead, it
+halts about a second and a half after she sits, and the pile is laid a
+second and a half after that. Where she changes her mind as it runs,
+bound for another seat or for none it can run to, its run is cut short
+where it is, on her ground and never in the air: stood, through its
+gather where it galloped, and its hail, a third of a second, and it's
+set after her anew from there (`strays()`, `Follows.stops`), so it never
+runs on past her to a seat she left for another. Known wrong: while
+niri scrolls her window under her it's drawn where the tops will rest.
+
+Where her way climbs or drops, as to a stack's lower window or a
+floating one, where her next top has no room for it on the side it
+comes from, or on a move between workspaces, it goes after her by the
+air: with the bag on it springs from
 where the bag was with no turn and no wag, gone in about 1.7 seconds
 (1.3 with the letter somebody waits on in its jaws, 2.1 under the
 longest spring). It waits over the screen's top, unseen, and drops at
@@ -198,9 +252,9 @@ fan, and one shove of its nose takes it home: laid about 1.8 seconds
 after she sat, and then it goes to its seat as ever. With a letter
 waited on it lands with that in its jaws, flicks the rest out and
 hurries to its seat with it: held out inside two seconds of her
-sitting. On a hop of about a second it's still packing as she sits, so
-the pile is back three to four seconds after she set off; on a long
-walk of hers it's away for her walk and two seconds more. The ledge
+sitting. On a long walk of hers the pile is away for her walk and two
+seconds more, the puppy out of sight; onto a stack's lower window it
+lands up to 0.6 s after her. The ledge
 asks for this (`Letters.wants`' `after`) as she's off for another
 window or sat there, and not along the top it stands on.
 
@@ -243,6 +297,26 @@ those two paces it gallops, in the four drawings the theme has of it
 with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there
 until 2026-12-16.
+
+Moved to another workspace and back before the slide is done, the row
+rides home with the workspace she left and goes on as it lay, the puppy
+from the drawing it was held on (`MarginCatLetters.js`'s `slid()`, on her
+screen's `doing.back`). Her screen says the slide over a call before it
+says she's no longer moving, and the row was gone at once there until
+2026-12-16.
+
+Every case above holds the rule the round is planned with. That the view
+asks it rightly, `MarginCatLedge.qml` reading what her screen hands it,
+is held by `tests/margin-cat-ledge-view.qml`, which plays the ledge
+through Quickshell from the account's own files
+(`the-ledge-plays-what-her-screen-hands-it`): her setting off starts its
+pack, her sitting its drop, a slide of the ground holds the row, a row
+ridden home is kept, it's drawn past her top's end only on its way
+in, and her setting off along level tops has it pack, stand and run
+after her over the gap, held behind her where she tarries. It runs on
+the clock, so it holds what was planned and how things
+stand at each rest, and counts no frames. What her screen hands the
+ledge is `MarginCatScreen.qml`'s, and needs niri.
 
 ## The Puppy's Visit at Play
 
@@ -332,6 +406,29 @@ since its hail in passing is a fifth of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.
+
+She tells it where she's going, too. The puppy followed her only once
+she sat, so on a long way of hers (a window's side climbed whole is
+seven seconds) the ledge lay empty for her walk and its own after
+(Joel, 15 December: "follow after the kitty when I move windows"). Her
+way is planned whole before her first step, so in the turn she sets off
+for another window the ledge is handed her seat to be and the
+milliseconds till she sits on it (`doing.bound`, from
+`MarginCatShown.js`'s `bound()`), and again each time the way is
+planned anew. It's null while she sits or plays, and on a workspace's
+slide until niri has said her new column. Under the launcher's card her
+clock is held and the time isn't said again, so she sits later than
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. With those goes
+every tile of her workspace that's whole on the glass (`bound.tiles`,
+from `glass()`), from the left and down each stack, so where her way is
+a climb the puppy can still go by other tops, leap by leap. All are as
+her plan had them, the tiles where niri will bring them to rest. What
+the puppy makes of them is the ledge's.
 
 ## Her Yarn
 

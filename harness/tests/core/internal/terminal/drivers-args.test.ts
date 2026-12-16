@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	classifyKittyWindows,
 	createKittyDriver,
@@ -256,8 +256,25 @@ describe("kitty", () => {
 			"unix:@agentic-harness-kitty-x",
 		);
 		expect(kittyLaunchSocket("darwin", "x")).toMatch(
-			/^unix:\/.+agentic-harness-kitty-x\.sock$/,
+			/^unix:\/.+\/pi-kitty-x\.sock$/,
 		);
+	});
+
+	it("names a socket in a Mac's own temporary folder that a Unix address there holds whole", () => {
+		const id = "00000000-0000-4000-8000-000000000000";
+		const temporary = "/var/folders/xb/0123456789abcdefghijklmnopqrst/T";
+		vi.stubEnv("TMPDIR", `${temporary}/`);
+		try {
+			const address = kittyLaunchSocket("darwin", id);
+
+			expect(address).toBe(`unix:${temporary}/pi-kitty-${id}.sock`);
+			expect(
+				Buffer.byteLength(address.slice("unix:".length)),
+				"under the 104 bytes a Mac's address holds, its ending NUL counted",
+			).toBeLessThan(104);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 

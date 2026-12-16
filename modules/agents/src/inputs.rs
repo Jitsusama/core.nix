@@ -222,6 +222,9 @@ pub struct Inputs {
     pub budgets: Option<Value>,
     /// The harness's orchestrators file, or none.
     pub orchestrators: Option<Value>,
+    /// The daily measure's files of what each quest delivered, read as
+    /// a cell's page is made and no sooner (delivered.rs).
+    pub missions: crate::delivered::Kept,
     /// Whether the screen is shared, so no amount is said.
     pub sharing: bool,
     /// The harness's restore.json, or none.

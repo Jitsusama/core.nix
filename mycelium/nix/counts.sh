@@ -11,7 +11,8 @@
 # head it merges, with whatever bash and awk the machine has, so this keeps
 # to what a Mac's bash 3.2 and its awk do too.
 #
-#   counts.sh [--name-lines | --name-grown FOLDER | --name-raised FOLDER]
+#   counts.sh [--name-lines | --name-grown FOLDER | --name-raised FOLDER
+#     | --against FOLDER]
 #
 # With --name-lines it compares nothing and says each line it reads as
 # turning a linter off, as `PATH LINE`, so the gate can see which lines a
@@ -25,8 +26,10 @@
 # those of FOLDER, main's tree as the gate writes it out: each line
 # main's list lacks or counts lower, as `LIST: PATH N, main has M` for
 # the long files and `rise PATH M N` for the suppressions, whose count
-# the gate may let rise, and each line the plain run would misread, as
-# it stands, so the gate can keep the lists from rising. The third is
+# the gate may let rise, with the long files' words for it after on
+# its line, so the gate says a rise in this rule's words and writes
+# none of its own, and each line the plain run would misread, as it
+# stands, so the gate can keep the lists from rising. The third is
 # tests/old-words.txt, how many words each file may hold that the crate
 # is letting go: a case of tests/sources counts them, since only a
 # reader of Rust tells a name from a comment, and holds each file to
@@ -39,6 +42,13 @@
 # above 0 is summed on neither side, main's or the head's, and main's
 # is held at 0, so a head's line over it is named as risen; a path
 # main's list names twice is summed once, as its last line.
+# With --against it first holds the lists to those of FOLDER, main's
+# tree, as the gate does, and then runs as with nothing, so a writer
+# meets before a push what the gate would refuse after it: each line
+# --name-raised says, a rise in its words alone, and under them what
+# the gate says of such a head. A count that rises in a tree whose
+# nix/counts.sh is a file other than FOLDER's is said and not refused:
+# the gate alone judges that rise, by building the tree's reader.
 set -euo pipefail
 
 naming=""
@@ -46,8 +56,9 @@ was=""
 case ${1:-} in
   "") ;;
   --name-lines) naming=lines ;;
-  --name-grown | --name-raised)
+  --name-grown | --name-raised | --against)
     naming=${1#--name-}
+    naming=${naming#--}
     was=${2:-}
     if [[ ! -d ${was} ]]; then
       echo "counts.sh: $1 FOLDER compares with a copy of the tree as it" \
@@ -56,8 +67,8 @@ case ${1:-} in
     fi
     ;;
   *)
-    echo "counts.sh: say nothing, --name-lines, --name-grown FOLDER or" \
-      "--name-raised FOLDER, not $1" >&2
+    echo "counts.sh: say nothing, --name-lines, --name-grown FOLDER," \
+      "--name-raised FOLDER or --against FOLDER, not $1" >&2
     exit 64
     ;;
 esac
@@ -79,7 +90,8 @@ old_words_list=tests/old-words.txt
 # here, and neither is added to the old words' sum. A list that is no
 # file is read as empty, and each is given a last line, so the first is
 # never taken for the second.
-if [[ ${naming} == raised ]]; then
+raised_rows() {
+  local list before after whole rises summed
   for list in "${long_list}" "${suppression_list}" "${old_words_list}"; do
     before=""
     if [[ -f ${was}/${list} ]]; then before=$(< "${was}/${list}"); fi
@@ -116,7 +128,9 @@ if [[ ${naming} == raised ]]; then
       n + 0 > was[key] + 0 && !rises && !summed {
         print list ": " key " " n ", main has " was[key] + 0
       }
-      n + 0 > was[key] + 0 && rises { print "rise " key " " was[key] + 0 " " n }
+      n + 0 > was[key] + 0 && rises {
+        print "rise " key " " was[key] + 0 " " n " " list ": " key " " n ", main has " was[key] + 0
+      }
       END {
         if (summed && after > before) {
           print list ": " after " in all, main has " before + 0
@@ -125,7 +139,42 @@ if [[ ${naming} == raised ]]; then
       }
     ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}")
   done
+}
+if [[ ${naming} == raised ]]; then
+  raised_rows
   exit 0
+fi
+
+# Held to main's lists as the gate holds a head, in the gate's words. A
+# rise is refused where the tree's rule is main's own or the tree
+# brings none, and left to the gate where it is a file other than
+# main's, read whole on both sides.
+failed=0
+if [[ ${naming} == against ]]; then
+  naming=""
+  said="$(raised_rows)"
+  shrinks="counts.sh: this tree raises a list that only shrinks, above main's"
+  mend="fix the code the line names rather than listing it."
+  raised="$(sed '/^$/d; /^rise /d' <<< "${said}")"
+  if [[ -n ${raised} ]]; then
+    printf '%s\n' "${raised}" "${shrinks}: ${mend}" >&2
+    failed=1
+  fi
+  rises="$(sed -n 's/^rise [^ ]* [^ ]* [^ ]* //p' <<< "${said}")"
+  if [[ -n ${rises} ]]; then
+    printf '%s\n' "${rises}" >&2
+    mains=""
+    if [[ -f ${was}/nix/counts.sh ]]; then mains=$(< "${was}/nix/counts.sh"); fi
+    if [[ -f nix/counts.sh && $(< nix/counts.sh) != "${mains}" ]]; then
+      echo "counts.sh: this tree raises a count above main's and brings a" \
+        "nix/counts.sh other than main's, so the gate alone judges the rise, by" \
+        "building the tree's reader: it lets by the lines that reader counts in" \
+        "a Rust file left as main has it, and no other." >&2
+    else
+      printf '%s\n' "${shrinks}, with main's own reader: ${mend}" >&2
+      failed=1
+    fi
+  fi
 fi
 
 # The files git keeps or would keep, as nix/tree.sh reads them; in a copy
@@ -479,7 +528,6 @@ listed_lines() {
   fi
 }
 
-failed=0
 # A line with a space at either end would name another path than its
 # trimmed form, which is how the gate keys it, so neither list may hold one.
 long_lines="$(listed_lines "${long_list}")"

@@ -23,6 +23,7 @@ import {
 	showFar,
 } from "../../../../extensions/quest-workflow/verbs/far.ts";
 import { refuse } from "../../../../lib/core/quest/verbs/shared.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import type { Hypha, HyphaRecord } from "../../../../lib/mesh/hyphae.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
@@ -519,7 +520,9 @@ describe("the quest tool on a machine with a node to ask", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
 		const state = createQuestState({ questsRoot: join(root, "quests") });
 		const run = (params: Parameters<typeof handle>[3]) =>

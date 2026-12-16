@@ -68,6 +68,7 @@ import type { HeldTree, TreeProvider } from "./broker.ts";
 import type { GoingMark } from "./going.ts";
 import { lockRuns, type RemovalLock, removalLock } from "./sweep-lock.ts";
 import { saysTreeStands } from "./tree-ended.ts";
+import { recordFile } from "./tree-record-file.ts";
 
 /** Somewhere to write down what was cut. */
 export interface TreeMemory {
@@ -1449,8 +1450,7 @@ export function createTreeMemory(
 		return after.length > 0 ? { sessions: after } : {};
 	}
 
-	const fileFor = (key: string): string =>
-		join(dir, `${key.replaceAll("/", "-")}.json`);
+	const fileFor = (key: string): string => recordFile(dir, key);
 
 	/** A record file's times, to put back after a write that isn't an ask. */
 	const fileTimes = (
