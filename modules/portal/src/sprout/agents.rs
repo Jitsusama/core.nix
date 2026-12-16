@@ -579,4 +579,138 @@ mod tests {
         );
         gone(&folder);
     }
+
+    /// What a node says of work that needs a cloud machine where no
+    /// machine of its realm is one and no provider makes one.
+    const TAKES_NONE: &str =
+        "nowhere: skiff hasn't said a cloud machine; and no provider offers a machine";
+
+    /// What the journal is told of work asked once more.
+    fn asked_again() -> String {
+        format!(
+            "MESSAGE=new work is asked again with no need for a cloud machine: {TAKES_NONE}\n\
+             PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_SPROUT_NEED=none\n\
+             PORTAL_SPROUT_CLOUDLESS={TAKES_NONE}\n"
+        )
+    }
+
+    /// A command standing in for the node's on such a machine: asked
+    /// for a cloud machine it refuses by the node's code, and asked
+    /// for none it answers `unneeded`. Each ask is a line in `asks`.
+    fn cloudless(asks: &Path, unneeded: &Value) -> std::process::Command {
+        let quoted = |said: &Value| said.to_string().replace('\'', "'\\''");
+        let refused = json!({"Refused": {"code": "no_machine", "why": TAKES_NONE}});
+        stand_in(&format!(
+            "echo asked >> '{}'; case \" $0 $* \" in *' --need=cloud '*) echo '{}';; \
+             *) echo '{}';; esac",
+            asks.display(),
+            quoted(&refused),
+            quoted(unneeded)
+        ))
+    }
+
+    fn on_skiff(by: Road) -> Started {
+        Started {
+            machine: "skiff".to_owned(),
+            held: "0b0b0b0b".to_owned(),
+            ..gate(by)
+        }
+    }
+
+    // On a machine with no cloud machine and no provider the window
+    // started nothing: it asks all work to need a cloud machine, and
+    // the node's refusal was said as any (Joel, 11 December 2026: the
+    // portal has to work well in Shopify and non-Shopify
+    // environments).
+    #[test]
+    fn work_no_cloud_machine_takes_is_asked_of_the_command_once_more_with_no_such_need() {
+        let (heard, journal, folder) = listening("sprout-cloudless");
+        let asks = folder.join("asks");
+        let skiff = json!({"Ok": {"Started": {"machine": "skiff", "held": "0b0b0b0b"}}});
+        // No daemon is there to ask, so each ask is the command's.
+        let asked_of = |node| by_either(None, node, &journal, work(), &mend(), None);
+        let started = asked_of(cloudless(&asks, &skiff));
+        assert_eq!(
+            started,
+            Ok(on_skiff(Road::Command)),
+            "work no cloud machine takes, begun on a machine that does"
+        );
+        let entries: Vec<String> = std::iter::from_fn(|| next(&heard)).collect();
+        let by_command = "MESSAGE=new work is asked by the node's command, not through agents: ";
+        assert!(
+            entries.len() == 3
+                && entries[0].starts_with(by_command)
+                && entries[1] == asked_again()
+                && entries[2].starts_with(by_command),
+            "the journal is told of each ask's road and why it was asked again: {entries:?}"
+        );
+        // Refused with no such need too, it is said as the node said
+        // it that second time, and asked no third.
+        std::fs::remove_file(&asks).expect("the asks it counted");
+        let full = json!({"Err": "nowhere: skiff takes no more for now"});
+        let refused = asked_of(cloudless(&asks, &full));
+        let why = ["not sprouted", "nowhere: skiff takes no more for now"].map(str::to_owned);
+        assert_eq!(refused, Err(why.to_vec()), "the second ask's refusal");
+        let asked = std::fs::read_to_string(&asks).expect("the asks it counted");
+        assert_eq!(asked.lines().count(), 2, "asked once more and no oftener");
+        // And one that says the same of both is said in the window's
+        // words, the node's after.
+        let none = json!({"Refused": {"code": "no_machine", "why": TAKES_NONE}});
+        let twice = asked_of(cloudless(&asks, &none));
+        let why = ["not sprouted: no cloud machine takes it", TAKES_NONE].map(str::to_owned);
+        assert_eq!(twice, Err(why.to_vec()), "a node that takes it nowhere");
+        gone(&folder);
+    }
+
+    #[test]
+    fn work_the_daemon_s_node_has_no_cloud_machine_for_is_asked_of_it_with_no_such_need() {
+        let (heard, journal, folder) = listening("sprout-cloudless-agents");
+        let socket = folder.join("agents.sock");
+        let listens = UnixListener::bind(&socket).expect("a socket to listen on");
+        let refused = json!({"id": 1, "error": {"code": "unsprouted", "message": TAKES_NONE,
+            "refusal": "no_machine", "judged": {"code": "no_machine", "why": TAKES_NONE}}});
+        let skiff = json!({"id": 1, "sprouted": {"machine": "skiff", "held": "0b0b0b0b"}});
+        // The daemon's stand-in answers two askers in turn, and
+        // keeps the line each asked.
+        let took = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answer in [refused, skiff] {
+                let Ok((stream, _)) = listens.accept() else {
+                    break;
+                };
+                let mut lines = BufReader::new(stream);
+                let mut line = String::new();
+                let _ = lines.read_line(&mut line);
+                let _ = writeln!(lines.into_inner(), "{answer}");
+                asked.extend(serde_json::from_str::<Value>(&line).ok());
+            }
+            asked
+        });
+        let started = by_either(Some(&socket), kestrel(), &journal, work(), &mend(), None);
+        assert_eq!(
+            started,
+            Ok(on_skiff(Road::Agents)),
+            "the start the daemon answered the second ask by"
+        );
+        // An asker that says nothing, should the second never have
+        // come: the stand-in is waited on no longer than that.
+        drop(UnixStream::connect(&socket));
+        let asked = took.join().expect("the daemon's stand-in ended");
+        let line = json!({"id": 1, "ask": "sprout", "text": "mend the gate's hinge",
+            "realm": "work"});
+        let mut needing = line.clone();
+        needing["needs"] = json!(["cloud"]);
+        assert_eq!(
+            asked,
+            [needing, line],
+            "asked for a cloud machine, then with no such need"
+        );
+        assert_eq!(
+            next(&heard),
+            Some(asked_again()),
+            "the journal is told why it was asked again"
+        );
+        assert_eq!(next(&heard), None, "and of no command asked");
+        gone(&folder);
+    }
 }
