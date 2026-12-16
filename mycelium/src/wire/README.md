@@ -51,3 +51,5 @@ What `../wire.rs` keeps apart from itself for its length:
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
   starts, and how that word is read.
+- `watch.rs`: what a watch asks for, as a socket is asked for one:
+  which groups' messages, how many first, and whether sessions too.

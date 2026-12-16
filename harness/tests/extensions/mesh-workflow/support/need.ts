@@ -5,7 +5,13 @@
  * points at.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { FIND_WHO_OWNS_IT } from "../../../../extensions/mesh-workflow/tools/need.ts";
@@ -83,6 +89,37 @@ export function besideEndedOwner(
 		cells: [{ key: `cell:${OWNER}`, title: owner }],
 		ties: [tiedTo(OWNER, { strength: 1, heard, today: [0, 1] })],
 	});
+}
+
+/**
+ * A session on a machine whose node's own socket is not its to open:
+ * it is given the door alone, which lists `cells` and `ties`.
+ */
+export async function atADoor(
+	cells: object[],
+	ties: object[],
+	over: NodeJS.ProcessEnv = {},
+) {
+	const env = await node(cells, ties);
+	const door = join(env.XDG_RUNTIME_DIR ?? "", "mycelium", "work.sock");
+	return startSession({ MYCELIUM_WORKER_SOCKET: door, ...over });
+}
+
+/**
+ * A stand-in for the node's program, alone on a PATH: it keeps the
+ * door it was run with and what it was asked, and answers that a lane
+ * began. Answers the PATH and where it kept what it was asked.
+ */
+export function standInNode(): { path: string; asked: string } {
+	const bin = join(fixture.root, "stand-in-bin");
+	const asked = join(bin, "asked");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(
+		join(bin, "mycelium"),
+		`#!/bin/sh\nprintf '%s\\n' "$MYCELIUM_WORKER_SOCKET" "$@" > '${asked}'\nprintf '%s' '{"Ok":{"Sprouted":{"held":"221afaaf","machine":"skiff"}}}'\n`,
+	);
+	chmodSync(join(bin, "mycelium"), 0o755);
+	return { path: bin, asked };
 }
 
 /** That nothing was written for any peer to read. */

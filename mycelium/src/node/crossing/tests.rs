@@ -201,10 +201,8 @@ async fn heard(socket: &Path) -> tokio::task::JoinHandle<Message> {
     let (watching, ready) = tokio::sync::oneshot::channel();
     let hearing = tokio::task::spawn_blocking(move || {
         let mut watch = Client::connect(&socket).expect("the watch connects");
-        let answered = watch.ask(&Request::Watch {
-            groups: Some(Pattern::new("peer.*").expect("a valid pattern")),
-            recent: 0,
-        });
+        let peers = Pattern::new("peer.*").expect("a valid pattern");
+        let answered = watch.ask(&Request::Watch(crate::wire::Watch::of(Some(peers), 0)));
         assert_eq!(answered.expect("the node answers"), Ok(Response::Watching));
         let _ = watching.send(());
         loop {

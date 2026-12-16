@@ -15,11 +15,14 @@ use tokio::sync::mpsc;
 use super::super::super::tests::{P4242, alone_with, listed_as};
 use super::super::sprout::tests::beside::skiff_beside_machines;
 use super::super::sprout::tests::named::{declares_a_worker, maker_said, says, says_made_by};
+use super::super::sprout::tests::unlike::{counted, keeps_in};
 use super::super::tests::{Client, presence, worker_within};
 use super::*;
 use crate::facts::Attended;
 use crate::store::memory::Memory;
 use crate::wire::Ran;
+
+mod maker;
 
 /// How long a test waits on an answer before failing.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -240,6 +243,30 @@ async fn a_run_names_a_worker_machine_beside_this_one_and_no_other_machine() {
     assert!(
         !skiff.runs.journal.exists(),
         "nor placed: the record of runs keeps none"
+    );
+}
+
+// A session on a machine made for the person runs a command on any
+// machine of its realm; a worker's names only a worker machine beside
+// its own, and what it was refused for naming another was told to
+// that session and counted nowhere. Each such refusal is counted as
+// it is made, as the difference it is.
+#[tokio::test]
+async fn a_run_refused_the_machine_it_names_is_counted_each_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let state = dir.path().join("state");
+    keeps_in(&mut skiff, &state);
+    let _tern = skiff.asks.running_as("tern", Vec::new());
+    for machine in ["kestrel", "gull", "wren"] {
+        let why = refused(&skiff, on(machine)).await;
+        assert!(why.contains("runs nothing there"), "{why}");
+    }
+    assert_eq!(
+        counted(&state),
+        [("socket:run-there".to_owned(), 2)],
+        "its maker and a machine unknown here, each as it is refused, and \
+         not wren, which no link reaches now for a session anywhere"
     );
 }
 

@@ -169,6 +169,9 @@ export async function startSession(
 ) {
 	// No machine's owners file: a test reads only the one it writes.
 	env.PI_OWNERS_FILE ??= join(fixture.root, "no-owners.txt");
+	// No machine's stops of the person's: a test reads only one it writes.
+	env.PINEAPPLE_STOPS_DIR ??= join(fixture.root, "stops");
+	mkdirSync(env.PINEAPPLE_STOPS_DIR, { recursive: true });
 	// No machine's quest workspaces: a test reads only the arrival it records.
 	env.PI_QUEST_WORKSPACES ??= join(fixture.root, "no-workspaces");
 	// No machine's runtime folder either: one left unnamed falls back, on a
@@ -226,8 +229,16 @@ export async function startSession(
 		registerCommand: (name: string, command: Command) =>
 			commands.set(name, command),
 		events: {
-			on: (channel: string, handler: (data: unknown) => void) =>
-				bus.set(channel, [...(bus.get(channel) ?? []), handler]),
+			// Answers how to stop listening, as pi's bus does.
+			on: (channel: string, handler: (data: unknown) => void) => {
+				bus.set(channel, [...(bus.get(channel) ?? []), handler]);
+				return () => {
+					bus.set(
+						channel,
+						(bus.get(channel) ?? []).filter((one) => one !== handler),
+					);
+				};
+			},
 			emit: (channel: string, data: unknown) => {
 				emitted.push([channel, data]);
 				for (const handler of bus.get(channel) ?? []) handler(data);

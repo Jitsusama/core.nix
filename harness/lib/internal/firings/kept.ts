@@ -40,6 +40,13 @@ export interface Held {
 	readonly session: string;
 	/** What the mechanism said of itself where it did not fire, in a line. */
 	readonly why?: string;
+	/**
+	 * What it held for, where a count is matched against another record:
+	 * a sum or an id, never words. A line the person typed is named by
+	 * the sha256 of its words, so the lines kept can be counted against
+	 * the lines judged and carried with no word of them kept here.
+	 */
+	readonly ref?: string;
 }
 
 /** Past this size the file moves aside to `.1`, replacing the one there. */
@@ -53,6 +60,9 @@ const MECHANISM = /^[a-z][a-z-]{0,39}$/;
 
 /** The longest session id a line is read with. */
 const SESSION_MAX = 80;
+
+/** What a holding's reference may be: a sum or an id, and no words. */
+const REF = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,79}$/;
 
 /** The folder the machine's holdings are kept in. */
 export function firingsFolder(): string {
@@ -95,8 +105,13 @@ export async function keepHeld(folder: string, row: Held): Promise<boolean> {
 			() => 0,
 		);
 		if (size > FIRINGS_MAX_BYTES) await rename(file, movedAside(folder));
-		const { why, ...rest } = row;
-		const line = why === undefined ? rest : { ...rest, why: oneShortLine(why) };
+		const { why, ref, ...rest } = row;
+		const line = {
+			...rest,
+			...(why !== undefined && { why: oneShortLine(why) }),
+			// A reference that could hold words is dropped, never the line.
+			...(ref !== undefined && REF.test(ref) && { ref }),
+		};
 		await appendFile(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
 		return true;
 	} catch {
@@ -116,7 +131,7 @@ function rowOf(line: string): Held | undefined {
 		return undefined;
 	}
 	if (!isRecord(read)) return undefined;
-	const { at, mechanism, fired, session, why } = read;
+	const { at, mechanism, fired, session, why, ref } = read;
 	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
 	if (typeof mechanism !== "string" || !MECHANISM.test(mechanism)) {
 		return undefined;
@@ -133,6 +148,7 @@ function rowOf(line: string): Held | undefined {
 		fired,
 		session,
 		...(typeof why === "string" && { why: oneShortLine(why) }),
+		...(typeof ref === "string" && REF.test(ref) && { ref }),
 	};
 }
 

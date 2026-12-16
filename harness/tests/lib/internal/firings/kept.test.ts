@@ -50,6 +50,20 @@ describe("the file of what held and what fired", () => {
 		]);
 	});
 
+	it("keeps what a holding is counted against elsewhere, a sum and never words", async () => {
+		const sum = "9f".repeat(32);
+		await keepHeld(folder, held("2026-12-16T10:00:00.000Z", 1, { ref: sum }));
+		await keepHeld(
+			folder,
+			held("2026-12-16T10:01:00.000Z", 0, { ref: "fit the new pin" }),
+		);
+
+		const read = await heldSince(folder, Date.parse("2026-12-16T00:00:00Z"));
+
+		expect(read.map((line) => line.ref)).toEqual([sum, undefined]);
+		expect(readFileSync(firingsFile(folder), "utf8")).not.toContain("pin");
+	});
+
 	it("answers the holdings since a time, leaving out a line that is no holding", async () => {
 		await keepHeld(folder, held("2026-12-14T09:00:00.000Z", 1));
 		await keepHeld(folder, held("2026-12-15T10:00:00.000Z", 0));

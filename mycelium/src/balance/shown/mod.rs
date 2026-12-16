@@ -337,7 +337,7 @@ fn passed_over(loads: &[Load]) -> Option<String> {
 /// verdict, the machines that don't say their figures and what they
 /// lack ([`lacking`]), one fewer said beside them being said of as
 /// many as do say, and no verdict beside them saying where those
-/// that say lack the overhead among themselves; and last, those that
+/// that say hold more than they may fill alone; and last, those that
 /// refuse work and so aren't weighed ([`unweighed`]). None where none
 /// is weighed. No reason is made up: one more wanted for neither
 /// reason the pack shows is said plainly, and figures it doesn't
@@ -365,7 +365,7 @@ fn packs(pack: &Pack) -> Option<String> {
             let _ = write!(said, ", since {lacking}");
         }
         if pack.short {
-            said.push_str("; those that say haven't the overhead free among themselves");
+            said.push_str("; those that say hold more than they may fill among themselves");
         }
         said.push_str(&unweighed(pack));
         return Some(said);
@@ -526,16 +526,20 @@ fn memory_of(pack: &Pack, their: &str) -> Option<String> {
     ))
 }
 
-/// That fewer cores are free than are kept free, where the pack shows
-/// so: the free ones counted whole, a part of a core being none, so
-/// it never reads as many free as are kept.
+/// That more cores are taken than work may fill, where the pack
+/// shows so: a half of those left once the overhead is set aside
+/// ([`super::pack::may_fill`]). The taken are counted whole, a part
+/// of a core being one, and what may be filled without its part, so
+/// the two never read alike.
 fn short_of(pack: &Pack, their: &str) -> Option<String> {
     let ((cores, taken), overhead) = (pack.cores.zip(pack.cores_taken)).zip(pack.overhead_cores)?;
-    let free = (f64::from(cores) - taken).max(0.0);
-    (free < f64::from(overhead)).then(|| {
+    let fill = super::pack::may_fill(cores.saturating_sub(overhead));
+    (taken > fill).then(|| {
         format!(
-            "{:.0} of {their} {cores} cores are free, fewer than the {overhead} kept free",
-            free.floor()
+            "{:.0} of {their} {cores} cores are taken, more than {:.0}, \
+             half of those left with {overhead} set aside",
+            taken.ceil(),
+            fill.floor()
         )
     })
 }
