@@ -92,8 +92,8 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
-	ONLY_THE_PERSON_ACTS,
 	waitingRecords,
+	waitsTrailer,
 	whatWaits,
 	whatWaitsText,
 } from "./tools/person.ts";
@@ -744,7 +744,7 @@ export function registerTools(
 			return answer(
 				citeListing(openSessionStore(ctx), {
 					view: whatWaitsText(waits, now),
-					trailer: ONLY_THE_PERSON_ACTS,
+					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
 					unit: "cells needing the person, their looks, what they said, then what the quests have waiting",
 					narrowing:

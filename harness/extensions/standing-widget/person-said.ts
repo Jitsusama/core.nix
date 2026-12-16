@@ -11,7 +11,9 @@
  * is one short line. It reads this machine's record alone, and of it
  * the realm's the session runs in, which is where the record's writer
  * puts a line. Its answer is bounded whatever span is asked: the
- * count names twenty sessions at most.
+ * count names twenty sessions at most. On a machine that names a
+ * worker socket, which runs sessions away from the person's own, the
+ * answer says its count is of that machine alone.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -22,6 +24,7 @@ import {
 	type OwnLinesCounted,
 } from "../../lib/internal/session/own-lines-count.ts";
 import { ownLinesCountedText } from "../../lib/internal/session/own-lines-count-text.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
 
@@ -82,7 +85,8 @@ export function registerPersonSaid(pi: ExtensionAPI): void {
 				);
 			}
 			const counted = countOwnLines(stateDir("own-lines"), from, to);
-			return answered(ownLinesCountedText(counted, from, to), counted);
+			const away = workerSocket() !== undefined;
+			return answered(ownLinesCountedText(counted, from, to, away), counted);
 		},
 		renderCall(args, theme, context) {
 			return renderToolCall(
