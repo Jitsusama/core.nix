@@ -962,18 +962,32 @@ while it waits its turn leaves without running.
   nothing. A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
-  plan unchecked, child quests live, changes it proposed open,
+  plan unchecked, child quests live, changes it proposed open
+  (each asked of its host as the quest concludes, so one merged
+  since it was last read holds nothing, and what holds is named
+  as read open or as given no answer by its host;
+  `lib/mesh/looks/own-open.ts`),
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held on a row of the session's own, answered
+  the act is held for their word. A conclude that gives no
+  `reason` raises no row: it is refused with the two ways, to
+  close what is open or to conclude by the same call with a
+  `reason`, since on 16 December two sessions settled what was
+  open within the minute and a row had stood for each. With a
+  `reason`, as a retire always has, the act is held on a row of
+  the session's own, which says what is open and that reason,
+  a later reason in place of an earlier, answered
   Conclude It (or Retire It) or Keep It Open, and the session
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once. A
   conclude with nothing open seals on no
-  word of theirs and lowers the row. A session's quest, and
+  word of theirs and lowers the row; where items of its plan
+  left by an edit and not a tick since a conclude was refused,
+  its Journey line counts them ("Concluded the quest, with 2
+  items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
   person, seals as before.
 - A session on screen ends itself once its quest has ended
