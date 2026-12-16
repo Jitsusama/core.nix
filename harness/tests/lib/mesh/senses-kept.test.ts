@@ -237,6 +237,38 @@ describe("the senses a log keeps", () => {
 			carriedSaid({ ...held, from: "unnamed" }, [sense(1)]),
 		).toBeUndefined();
 	});
+
+	// A telling accounts for every line its entry held: those read are
+	// named, and the rest are counted, so none goes unsaid.
+	it("count the lines an entry holds that are no sense a cell may hold, and are told how many were left out", () => {
+		const entry = kept([sense(1)], "home", OWN);
+		const padded = {
+			...entry,
+			data: {
+				...entry.data,
+				senses: [...entry.data.senses, { ...sense(2), said: "no such line" }],
+			},
+		};
+		const left =
+			"was left out, as no sense is said so or more were kept than a cell may hold.";
+
+		const gone = sensesCarriedIn([padded], "home", GONE);
+
+		expect(gone).toEqual({
+			senses: [sense(1)],
+			machine: "home",
+			from: "gone",
+			dropped: 1,
+		});
+		expect(gone && carriedSaid(gone)).toContain(
+			`mesh_sense read says which and why. 1 line its log kept ${left}`,
+		);
+		expect(
+			carriedSaid({ senses: [], machine: "home", from: "gone", dropped: 2 }),
+		).toBe(
+			"This session's log last kept its senses on this machine, and none of them stands in its presence here. 2 lines its log kept were left out, as no sense is said so or more were kept than a cell may hold. mesh_sense read says what it holds.",
+		);
+	});
 });
 
 describe("keeping the senses a session holds", () => {

@@ -6,9 +6,11 @@
  * no presence of it is left there, as after a kill that kept none, the
  * senses its log names as its own stand again.
  */
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SENSES_CARRIED } from "../../../extensions/mesh-workflow/peer/start-presence.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { createPresences } from "../../../lib/mesh/presence.ts";
 import { type Sense, sensesIn } from "../../../lib/mesh/sense.ts";
 import { SENSES_KEPT, sensesToKeep } from "../../../lib/mesh/senses-kept.ts";
 import {
@@ -193,6 +195,40 @@ describe("a session's senses, carried in its log", () => {
 
 		expect(toldOf(again.sent)).toEqual([]);
 		expect(ownPresence()?.wanting).toEqual([SAID]);
+	});
+
+	// A hosted conversation's presence goes with it at each close, and a
+	// node removes one with its connection, so each such opening reads
+	// the log again: what it holds is laid once, never beside itself.
+	it("stand once each, and are told once, at every opening that finds no presence", async () => {
+		const env = noNode();
+		const kept = [keptBy(thisMachine(env), session)];
+		const first = await startSession(env, {}, kept);
+		await first.tools
+			.get("mesh_sense")
+			?.execute("call-1", { action: "want", said: WANTED });
+		createPresences(join(fixture.paths.mesh, "presence")).forget(session);
+
+		const again = await startSession(env, {}, [
+			...kept,
+			...asLogged(first.entries),
+		]);
+
+		expect(ownPresence()?.wanting, "each once").toEqual([
+			SAID,
+			expect.objectContaining({ said: WANTED }),
+		]);
+		expect(toldOf(first.sent)).toHaveLength(1);
+		expect(toldOf(again.sent)).toEqual([
+			expect.objectContaining({
+				message: expect.objectContaining({
+					content: expect.stringContaining(
+						`the 2 senses it had said stand again in its presence on this machine:\n${SAID.id}: ${SAID.said}\n`,
+					),
+				}),
+			}),
+		]);
+		expect(keptOf(again.entries), "its log keeps them already").toEqual([]);
 	});
 
 	// Every entry kept before entries named their session, which a

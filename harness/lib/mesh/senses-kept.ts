@@ -110,6 +110,12 @@ export interface CarriedSenses {
 	 * since gone; or kept here in an entry that names no session.
 	 */
 	readonly from: "carried" | "gone" | "unnamed";
+	/**
+	 * How many lines the entry held that are among no senses read from
+	 * it: no sense as one is said, a watch's, or past what a cell may
+	 * hold. Absent where every line was read.
+	 */
+	readonly dropped?: number;
 }
 
 /** What a start knows of its session, as far as its senses go. */
@@ -146,14 +152,16 @@ export function sensesCarriedIn(
 ): CarriedSenses | undefined {
 	const kept = newestKept(entries);
 	if (kept === undefined || !mayBeOf(kept.session, on)) return undefined;
-	const { senses } = kept;
-	if (kept.machine !== machine) {
-		return { senses, machine: kept.machine, from: "carried" };
-	}
+	const read = {
+		senses: kept.senses,
+		machine: kept.machine,
+		...(kept.dropped === 0 ? {} : { dropped: kept.dropped }),
+	};
+	if (kept.machine !== machine) return { ...read, from: "carried" };
 	// Whatever stands: a start that couldn't be told leaves a presence
 	// and the entry, and the next has to tell what the first didn't.
-	if (kept.session === undefined) return { senses, machine, from: "unnamed" };
-	return on.stood ? undefined : { senses, machine, from: "gone" };
+	if (kept.session === undefined) return { ...read, from: "unnamed" };
+	return on.stood ? undefined : { ...read, from: "gone" };
 }
 
 /**
@@ -219,6 +227,8 @@ function keyOf(
 interface Said {
 	readonly senses: readonly Sense[];
 	readonly machine: string;
+	/** How many lines it held that are among none of `senses`. */
+	readonly dropped: number;
 	/** The session it names, where it names one. */
 	readonly session?: string;
 }
@@ -240,7 +250,12 @@ function newestKept(entries: readonly unknown[]): Said | undefined {
 			const data = entry.data;
 			if (!isRecord(data) || !isKeptMachine(data.machine)) return undefined;
 			const senses = sensesIn(data.senses).filter((one) => one.watch !== true);
-			const said = { senses, machine: data.machine };
+			const lines = Array.isArray(data.senses) ? data.senses.length : 0;
+			const said = {
+				senses,
+				machine: data.machine,
+				dropped: lines - senses.length,
+			};
 			if (data.session === undefined) return said;
 			return isSessionNamed(data.session)
 				? { ...said, session: data.session }
@@ -256,7 +271,9 @@ function newestKept(entries: readonly unknown[]): Said | undefined {
  * or, where the entry names no session, which of them don't stand
  * here, none having been taken up. And that what moved meanwhile isn't
  * known, so a first word of each is where it stands and no move.
- * Nothing where there is none to tell of.
+ * Every line the entry held is accounted for: those read are named,
+ * and those that are no sense a cell may hold are counted as left
+ * out. Nothing where there is none to tell of.
  */
 export function carriedSaid(
 	carried: CarriedSenses,
@@ -268,10 +285,20 @@ export function carriedSaid(
 				(one) => !held.some((other) => other.id === one.id),
 			);
 	const many = told.length;
-	if (many === 0) return undefined;
+	const dropped = carried.dropped ?? 0;
+	const left =
+		dropped === 0
+			? ""
+			: ` ${count(dropped, "line")} its log kept ${verb(dropped, "was", "were")} left out, as no sense is said so or more were kept than a cell may hold.`;
+	if (many === 0) {
+		if (dropped === 0) return undefined;
+		const where =
+			carried.from === "carried" ? `on ${carried.machine}` : "on this machine";
+		return `This session's log last kept its senses ${where}, and none of them stands in its presence here.${left} mesh_sense read says what it holds.`;
+	}
 	const listed = told.map((one) => `${one.id}: ${one.said}`).join("\n");
 	if (!takesSensesUp(carried)) {
-		return `This session's log last kept its senses on this machine without naming the session that kept them, so none was taken up: a session forked from another starts with that one's log, and they may be that one's. Its log holds ${count(many, "sense")} that ${verb(many, "doesn't", "don't")} stand in its presence:\n${listed}\nmesh_sense want says one again, in the words after its id here, and its first word then says where what it names stands, not that it moved.`;
+		return `This session's log last kept its senses on this machine without naming the session that kept them, so none was taken up: a session forked from another starts with that one's log, and they may be that one's. Its log holds ${count(many, "sense")} that ${verb(many, "doesn't", "don't")} stand in its presence:\n${listed}\nmesh_sense want says one again, in the words after its id here, and its first word then says where what it names stands, not that it moved.${left}`;
 	}
 	const there = carried.from === "carried";
 	const senses = many === 1 ? "sense" : `${many} senses`;
@@ -279,5 +306,5 @@ export function carriedSaid(
 	const opens = there
 		? `This session was carried here from ${carried.machine}, and the ${senses} it said there ${stand}`
 		: `This session's presence on this machine was gone when it started, so what its log last kept here was read, and the ${senses} it had said ${stand}`;
-	return `${opens}:\n${listed}\nWhat changed while it ${there ? "was carried" : "had no presence"} isn't known here, so the first word of each says where it stands, not that it moved: read what it names yourself once. A unit this machine's node doesn't read is refused rather than held, and mesh_sense read says which and why.`;
+	return `${opens}:\n${listed}\nWhat changed while it ${there ? "was carried" : "had no presence"} isn't known here, so the first word of each says where it stands, not that it moved: read what it names yourself once. A unit this machine's node doesn't read is refused rather than held, and mesh_sense read says which and why.${left}`;
 }
