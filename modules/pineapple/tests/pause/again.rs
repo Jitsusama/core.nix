@@ -32,7 +32,7 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
             landed: Landed::MayThis,
             ..gave("slack-C1-1.000000", "mac", Gift::Stop)
         }],
-        "the Mac's refusal is said, as that of a run that ran and so may have left \
+        "the Mac's failure is said, as that of a run that ran and so may have left \
          the stop there, and it isn't asked again for the other stop"
     );
     assert_eq!(
@@ -755,6 +755,14 @@ fn a_run_that_failed_here_or_once_it_began_waits_a_minute_each_time() {
             let tried = carry(&mut carrier, &state, at, &mut here);
             assert_eq!(tried.len(), 1, "it's tried each minute: {tried:?}");
             assert!(tried[0].failed.is_some(), "and fails: {tried:?}");
+            assert_eq!(
+                tried[0].landed,
+                Landed::MayThis,
+                "a run that {how} is told as one that may have landed. Of this \
+                 machine's node found down that is a reading and no certainty, \
+                 nothing having left here: mycelium ends each error of its own \
+                 alike, so the line errs toward a machine that may have taken it"
+            );
             let until = carrier
                 .again_at(("mac", None), Gift::Resume, C1)
                 .expect("it waits to be tried again");

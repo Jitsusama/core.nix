@@ -1,7 +1,7 @@
 //! Why a machine couldn't take what it was given, and what that says
 //! of what the try left there.
 
-use super::node;
+use super::{Gift, node};
 
 /// Why a machine couldn't take what it was given: said plainly, whether
 /// mycelium never ran it there at all, or never put the act to its
@@ -81,11 +81,16 @@ pub enum Landed {
     /// record, and this one sent nothing or is read as one that
     /// can't have landed. Of a run mycelium says never ran that is
     /// a reading and no certainty: one whose link dropped as it
-    /// began ends the same way (`Failed::left_nothing`).
+    /// began ends the same way (`Failed::left_nothing`). Of the
+    /// carrier's own give it says less: that this give can't have
+    /// landed, was refused by its node, or worked, whatever was
+    /// asked before it (`Landed::of_give`).
     No,
     /// It may, from this ask: it failed where it may have landed all
     /// the same (`Took::reached`), and the press's record named the
-    /// machine as asked by none before it.
+    /// machine as asked by none before it. Of the carrier's own
+    /// give, of a stop, its resume or its end, only the first is
+    /// meant: the give may have landed, whatever was asked before.
     MayThis,
     /// It may, from an ask before this one: the press's record named
     /// the machine as asked already (`later.rs`), and this look sent
@@ -126,9 +131,14 @@ impl Landed {
     /// at, of a stop, its resume or its end: that it may hold what
     /// was given from this ask, where the failure reads as one that
     /// may have landed all the same ([`Failed::may_have_landed`]),
-    /// which the carrier's note is kept by as well, and nothing
+    /// which an end's note is kept by as well, and nothing
     /// where it reads as one that can't have, where its node
-    /// refused it, or where the give worked. Of an ask before it
+    /// refused it, or where the give worked. A give that this
+    /// machine's own node, being down, never took reads as one
+    /// that may have landed too, though nothing left here:
+    /// mycelium's client ends any error of its own the same way,
+    /// so nothing tells it from a run that failed there
+    /// (`tests/pause/again.rs`). Of an ask before it
     /// says nothing, though one may have landed: what that left is
     /// the note's to say, a copy of the stop or of its resume or
     /// something no record equals, and a clause of "an ask before"
@@ -137,12 +147,16 @@ impl Landed {
         Self::may(failed.is_some_and(Failed::may_have_landed), false)
     }
 
-    /// What a line that couldn't give the stop says of it after the
-    /// stop's name: which ask the machine may hold it from, and
-    /// nothing where none says it may or it holds it for certain,
-    /// which its line says another way.
-    pub(super) fn said(self) -> &'static str {
+    /// What a line that couldn't give `gift` says after the stop's
+    /// name. Of a stop, which ask the machine may hold it from. Of
+    /// a resume or an end, that the ask may have landed: "which it
+    /// may hold" there would read as the stop named just before
+    /// it, which a resume or an end that landed let go. Nothing
+    /// where none says it may or it holds it for certain, which
+    /// its line says another way.
+    pub(super) fn said(self, gift: Gift) -> &'static str {
         match self {
+            Self::MayThis if gift != Gift::Stop => ", though this ask may have landed",
             Self::MayThis => ", which it may hold from this ask",
             Self::MayBefore => ", which it may hold from an ask before",
             Self::MayEither => ", which it may hold from this ask or one before",

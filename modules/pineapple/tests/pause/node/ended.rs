@@ -143,8 +143,8 @@ fn an_end_that_may_have_landed_has_the_same_record_kept_again_given_anew() {
             landed: Landed::MayThis,
             ..gave(NAME, "room", Gift::Removal)
         }],
-        "the end is told as failed, its answer never having come, and as one the \
-         room may hold from this ask, which it does"
+        "the end is told as failed, its answer never having come, and as one that \
+         may have landed from this ask, which it did"
     );
     assert_eq!(
         (
