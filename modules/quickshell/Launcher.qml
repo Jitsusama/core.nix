@@ -1619,9 +1619,15 @@ Scope {
                 if (!seen.has(id)) {
                     seen.add(id);
                     out.push(Catalogue.entry(row, id, names, onlyHis(row)));
+                    // A row that only regroups what the row above it listed in
+                    // one run, as For You's menus do (Now.qml's madeMenuRow),
+                    // counts no step of its own, so a walk reaches what it
+                    // reached before them: a session's answers under Agents,
+                    // a look's acts under To Look At.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
-                            row, path, names.concat([row.name]), depth + 1);
+                            row, path, names.concat([row.name]),
+                            depth + (row.regroups === true ? 0 : 1));
                 }
             }
         };

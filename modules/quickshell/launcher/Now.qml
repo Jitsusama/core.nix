@@ -3075,24 +3075,30 @@ Provider {
     function pastKept(from) {
         return Lately.pastCount(source("notices")?.pastSummary ?? null, pastOf(from));
     }
-    readonly property var historyRow: whileWanted("history", () => resolvedCount === 0
-        ? null : member({
-        key: "on:waiting:history",
-        verb: "more",
-        stays: true,
-        name: Words.name("on:waiting:history"),
-        glyph: Words.glyph("on:waiting:history"),
-        hue: "muted",
-        side: provider.kept(resolvedCount),
-        note: (Words.of("on:waiting:history").said ?? {}).note ?? "",
-        empty: Words.of("on:waiting:history").empty,
-        nested: true,
-        thing: true,
-        drawer: () => provider.historyDrawer(),
-        verbs: () => provider.historyRows(),
-        targets: () => provider.historyRows(),
-        run: () => provider.launcher?.enter(provider.historyRow)
-    }))
+    // There with nothing resolved too, saying none, as the last of For
+    // You's four menus, which never move (waitingRows). Kept while it
+    // says the same, as Location's row is and for its reason: there at
+    // every opening, Now wanted again made it anew each time.
+    readonly property var historyRow: whileWanted("history", () => {
+        const side = provider.kept(resolvedCount);
+        return keptAlike(ownKept, "history", [side], () => member({
+            key: "on:waiting:history",
+            verb: "more",
+            stays: true,
+            name: Words.name("on:waiting:history"),
+            glyph: Words.glyph("on:waiting:history"),
+            hue: "muted",
+            side: side,
+            note: (Words.of("on:waiting:history").said ?? {}).note ?? "",
+            empty: Words.of("on:waiting:history").empty,
+            nested: true,
+            thing: true,
+            drawer: () => provider.historyDrawer(),
+            verbs: () => provider.historyRows(),
+            targets: () => provider.historyRows(),
+            run: () => provider.launcher?.enter(provider.historyRow)
+        }));
+    })
     // History's drawer, a place's (ForYouDrawers.js's historyDrawer): how
     // many it keeps from each source, as resolvedCount counts them, For
     // You's own first, its to-dos and looks, then the mail, Slack and the
@@ -3199,9 +3205,10 @@ Provider {
     // waiting it's still there, muted, saying so, since Now's top never
     // changes shape (the launcher's shape, RSCH-20261028-2NK1E5, landing
     // 5). It's a place, so Return steps in, as the right arrow does, to the
-    // most pressing first, or to a list saying nothing waits: the row acts
-    // the same whatever waits, so Super+O, Return, Return reaches the
-    // pressing thing and each press can be foreseen (VKCF3Z, 2026-10-29).
+    // four menus it always holds, Needs You first: the row acts the same
+    // whatever waits, so Super+O and three Returns reach the pressing
+    // thing, through Needs You, and each press can be foreseen (VKCF3Z,
+    // 2026-10-29; a menu for each category is Joel's, 2026-12-14).
     // Not a session whose want is an action, though, which is one of its
     // own items (Holding.js's wanting). It's counted once for For You's
     // count, in ForYouHolds.qml, which its row says (Y2YBTS,
@@ -4098,10 +4105,12 @@ Provider {
             () => Object.assign({}, row, { forYou: { kind: "do", source: "desktop" } }));
     }
     // How many each band holds, as they stand now (ForYou.js's banded):
-    // what needs Joel now, lifted looks and things to try among them, then
-    // what To Look At and To Try hold, which For You's row says as a run,
-    // "1 to do \u00b7 44 to look at \u00b7 2 to try", and home's Now row says
-    // the last two of while nothing needs Joel now (VKCF3Z, 3a92c450).
+    // what needs Joel now, the looks and things to try that block a session
+    // among them; those only their deadline lifts; then what To Look At and
+    // To Try hold. For You's row says them as a run, "1 to do \u00b7 44 to
+    // look at \u00b7 2 to try", one a deadline lifts among those to look at
+    // or to try, and home's Now row says the last two of while nothing needs
+    // Joel now (VKCF3Z, 3a92c450).
     // Being bound, they're banded as the items change, and again as time
     // alone lifts one, a deadline coming within the day (liftedAt), so the
     // counts say it then; For You's rows are banded again as it's stepped
@@ -4495,9 +4504,16 @@ Provider {
         cellNoticesKept.held = Cells.alike(cellNoticesKept.held, joined);
         return cellNoticesKept.held;
     }
-    readonly property int toLookAtCount: forYouBands.look.length
-    readonly property int toTryCount: forYouBands.try.length
-    // For You's row's side, the bands as a run (ForYou.js's bandsRun).
+    // How many wait to be looked at and to be tried, wherever among the menus:
+    // one only its deadline lifts is still one of them, though it stands in
+    // Important and nothing counts it as needing him (VV0WMB, 2026-12-15).
+    readonly property int toLookAtCount: forYouBands.look.length + dueOf(forYouBands, "look")
+    readonly property int toTryCount: forYouBands.try.length + dueOf(forYouBands, "try")
+    function dueOf(bands, kind) {
+        return bands.due.filter(item => item.kind === kind).length;
+    }
+    // For You's row's side, the bands as a run (ForYou.js's bandsRun): its
+    // to-do count is Needs You's inside, the one count of what needs him.
     readonly property var bandsSaid: ForYou.bandsRun({ now: toDoCount, look: toLookAtCount,
         try: toTryCount }, Words.of("on:waiting").said ?? {})
 
@@ -4688,14 +4704,22 @@ Provider {
         return row;
     }
 
-    // For You's own rows, each as it's for (ForYou.js's bands), the
-    // heaviest first in each: Desktop first while it holds a critical
-    // notice (latelyInForYou), since what's pressing leads, so Return,
-    // Return reaches a low battery before any question (42P0R4 and
-    // Y2YBTS, 2026-11-20); then what needs Joel now, under the cell behind
-    // each (cellRows), then To Look At, To Try and To Read, Later and
-    // History (VKCF3Z, 2026-11-09, and 2026-11-12 for To Read, which
-    // nothing counts).
+    // For You's own rows, its four menus, always all four and in this
+    // order, each a place he steps into (Joel, 2026-12-14 18:23Z: "the for
+    // you list with the groupings is not how launcher works, we would want
+    // a menu for each category"): Needs You, where somebody is stuck until
+    // he answers or acts; Important, his to read today with nobody stuck;
+    // Might Interest You, what was left for him to see or try; and History
+    // (VV0WMB's table of what each sender's things are, 2026-12-15). Inside
+    // each stand the rows For You listed in one run until then, the
+    // heaviest first in each (ForYou.js's bands). Needs You: Desktop first
+    // while it holds a critical notice (latelyInForYou), since what's
+    // pressing leads, so a low battery stands before any question (42P0R4
+    // and Y2YBTS, 2026-11-20), then what needs him now under the cell
+    // behind each (cellRows), and last Later, what he can't do yet, which
+    // nothing counts. Important: each look and thing to try that only its
+    // deadline lifts (ForYou.js's bandBy). Might Interest You: To Look At,
+    // To Try and To Read (VKCF3Z, 2026-11-09, and 2026-11-12 for To Read).
     // Each asking is a pass of the to-dos', sessions' and kinds' keeping,
     // so what's no longer there is let go; a look is let go once its file
     // is, since History's looks are kept beside them.
@@ -4728,8 +4752,21 @@ Provider {
         const tryRows = kindRow("try", bandRows(bands.try, now));
         const readRows = kindRow("read", bandRows(bands.read, now));
         lap("kinds");
-        const rows = lately.concat(cells, lookRows, tryRows, readRows,
-            laterRow === null ? [] : [laterRow], historyRow === null ? [] : [historyRow]);
+        const due = bandRows(bands.due, now);
+        menuHolds.needs = lately.concat(cells, laterRow === null ? [] : [laterRow]);
+        menuHolds.important = due;
+        menuHolds.interest = lookRows.concat(tryRows, readRows);
+        // What needs him is counted as For You's own row counts it (toDoCount), and
+        // led by what home's Now row names, never Agents' own row or Later's.
+        const needing = bands.all.length + criticalShown.length;
+        const seen = [kindHolds.look, kindHolds.try, kindHolds.read];
+        const rows = [
+            menuRow("needs", needing, needing === 0 ? ""
+                : homeItems(now).find(item => item.words === true)?.said ?? ""),
+            menuRow("important", due.length, due[0]?.name ?? ""),
+            menuRow("interest", seen.reduce((sum, held) => sum + held.length, 0),
+                seen.find(held => held.length > 0)?.[0].name ?? ""),
+            historyRow];
         keeps.forEach(keeping => keptOnly(keeping));
         for (const file of Object.keys(looksKept.rows)) {
             if (!(file in lookTexts))
@@ -4739,27 +4776,75 @@ Provider {
         return rows;
     }
 
+    // One of For You's menus, a place's row kept while it says the same:
+    // after its name what leads it and how many more it holds, as home's
+    // Now row says them ("Receipts Filed by Trip \u00b7 2 more"), and at its
+    // side how many, a bare count as a kind's row has. Holding none of
+    // what it counts it is there still and says so in its own words, and
+    // its list stepped into says its own empty line (Held.js's offers), so
+    // the four never move under his cursor. Needs You alone is drawn
+    // strong, while it counts any: how many For You's own row says are to
+    // do, and the tray's count, are of what it holds. What it holds is
+    // read as it's stepped into (menuHolds), written as For You is listed,
+    // as a kind's row reads its own (kindHolds) and for its reason.
+    function menuRow(menu, count, lead) {
+        const more = count > 1 ? waitingSaid("more", { count: count - 1 }) : "";
+        const note = count === 0 ? (Words.of(`for-you:menu:${menu}`).said ?? {}).none ?? ""
+            : [lead, more].filter(one => one !== "").join(" \u00b7 ");
+        const hue = menu === "needs" && count > 0 ? "strong" : "muted";
+        return keptAlike(menusKept, menu, [note, count, hue],
+            () => madeMenuRow(menu, note, count > 0 ? String(count) : "", hue));
+    }
+    readonly property var menusKept: keeper()
+    readonly property var menuHolds: ({})
+    function madeMenuRow(menu, note, side, hue) {
+        const id = `for-you:menu:${menu}`;
+        const held = () => provider.menuHolds[menu] ?? [];
+        const row = member({
+            key: `on:waitingOnYou:menu:${menu}`,
+            verb: "more",
+            stays: true,
+            name: Words.name(id),
+            glyph: Words.glyph(id),
+            hue: hue,
+            side: side,
+            note: note,
+            empty: Words.of(id).empty,
+            nested: true,
+            // It regroups what For You listed in one run, so the catalogue
+            // counts no step for it (Launcher.qml's catalogueWalked).
+            regroups: true,
+            verbs: held,
+            targets: held,
+            run: () => provider.launcher?.enter(row)
+        });
+        return row;
+    }
+
     // Where the row of the look `id` stands in Now, as a mycelium:look/ link
     // asks to open it (Launcher.qml's showLook): the steady ids of the rows
     // stepped through from home, and the look's own, or null where For You
-    // holds no look of that id. Among what needs Joel now it stands in For
-    // You itself, whichever session left it, as cellRows lays it out
-    // (behind); else in To Look At, To Read or History. Read from the
+    // holds no look of that id. Among what needs Joel now it stands in
+    // Needs You, whichever session left it, as cellRows lays it out
+    // (behind); lifted by its deadline alone, in Important; else in To Look
+    // At or To Read, inside Might Interest You, or in History. Read from the
     // bands For You lists (waitingRows) and from History's looks, never by
     // listing For You, since each asking of it is a pass of its keeping.
     function lookPlace(id) {
         const bands = bandsWhole(Date.now());
         const holds = band => band.some(item => item.look === id);
-        const through = holds(bands.all) ? []
-            : holds(bands.look) ? ["on:waitingOnYou:kind:look"]
-            : holds(bands.read) ? ["on:waitingOnYou:kind:read"]
+        const menu = name => `on:waitingOnYou:menu:${name}`;
+        const kind = holds(bands.look) ? "look" : holds(bands.read) ? "read" : null;
+        const through = holds(bands.all) ? [menu("needs")]
+            : holds(bands.due) ? [menu("important")]
+            : kind !== null ? [menu("interest"), `on:waitingOnYou:kind:${kind}`]
             : looks.history.some(one => one.id === id)
                 || lookedRows().some(row => row.look === id) ? ["on:waiting:history"] : null;
         // A link that leads to a look he took out with its row puts that
         // look back, since he asked for it; the rest of what he took out
         // there stays out.
-        if (through !== null && through.length > 0)
-            givenLeaves(ForYouGone.heldBack(givenGone, through[0], `look:${id}`));
+        if (kind !== null)
+            givenLeaves(ForYouGone.heldBack(givenGone, through[1], `look:${id}`));
         return through === null ? null : {
             trail: ["collection:on", "on:waitingOnYou"].concat(through),
             spot: `on:look:${id}`
@@ -4782,7 +4867,8 @@ Provider {
             : Array.from(row.made()).filter(one => one.heading !== true).map(agentsOwn);
         return latelyRows(now).filter(latelyComingIn).concat(
             cellRows(bands.all, now).reduce((rows, row) => rows.concat(opened(row)), []),
-            bandRows(bands.look, now), bandRows(bands.try, now), bandRows(bands.read, now));
+            bandRows(bands.due, now), bandRows(bands.look, now), bandRows(bands.try, now),
+            bandRows(bands.read, now));
     }
     // A row inside Agents as :filter tells it, an agent's as well as its
     // own kind, from where it came, kept while the row is.
@@ -5049,9 +5135,13 @@ Provider {
     // in are made again. Desktop and what's on screen are right under Now
     // while no critical notice waits (latelyInForYou), so it's the step's
     // key that says which, not only its depth (rounds 7 and 8, F77, F80).
+    // One of For You's menus held below it shows rows of places and
+    // things as For You did before it had menus, so it's asked as For You
+    // is; History, the fourth, shows the notices themselves.
     function noticesMoved(why) {
         const held = heldKeys();
-        if (held.length === 1 && !noticesShown.includes(held[0])) {
+        const inMenu = held.length === 2 && held[1].startsWith("on:waitingOnYou:menu:");
+        if (inMenu || held.length === 1 && !noticesShown.includes(held[0])) {
             Qt.callLater(Hearing.putOff(forYouTold));
             return;
         }
@@ -5628,12 +5718,13 @@ Provider {
         const bands = bandsAt(clock);
         const toDo = bands.now.length + bands.agent.length + criticalShown.length;
         if (toDo === 0) {
-            return ForYou.bandsRun({ look: bands.look.length, try: bands.try.length },
-                Words.of("on:waiting").said ?? {});
+            // As For You's own row counts them (toLookAtCount).
+            return ForYou.bandsRun({ look: bands.look.length + dueOf(bands, "look"),
+                try: bands.try.length + dueOf(bands, "try") }, Words.of("on:waiting").said ?? {});
         }
-        // The row of Lately's that leads For You (waitingRows) leads home
+        // The row of Lately's that leads Needs You (waitingRows) leads home
         // too, by the same test over the same bands, never making its rows,
-        // so home names what Return, Return reaches: its critical notice,
+        // so home names what stepping in reaches first: its critical notice,
         // or the row's own name once that's read or has no summary.
         const leading = latelyBands(clock).bands.map(band => band.source)
             .find(source => latelyComingIn({ forYou: { source: source } })) ?? null;
@@ -5643,7 +5734,7 @@ Provider {
         // Else what leads what needs him now as For You lays it out
         // (ForYouCells.js's leading): a session's ask, his to-do, or a look
         // or a landing lifted, by its own row's name. Agents leading, it's
-        // the heaviest Agents holds, which Return, Return steps in to, a
+        // the heaviest Agents holds, which a Return on Agents steps in to, a
         // to-do of a session asking nothing among them (round 5, F43).
         // Banded at this minute, as waitingRows is, since time alone moves a
         // to-do's weight and forYouBands isn't banded again for it (round 6).

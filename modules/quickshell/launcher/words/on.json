@@ -663,6 +663,36 @@
       "glyph": "look"
     },
     {
+      "id": "for-you:menu:needs",
+      "in": "on:waiting",
+      "name": "Needs You",
+      "glyph": "ask",
+      "empty": "Nothing needs you.",
+      "said": {
+        "none": "nothing needs you"
+      }
+    },
+    {
+      "id": "for-you:menu:important",
+      "in": "on:waiting",
+      "name": "Important",
+      "glyph": "marked",
+      "empty": "Nothing to read today.",
+      "said": {
+        "none": "nothing to read today"
+      }
+    },
+    {
+      "id": "for-you:menu:interest",
+      "in": "on:waiting",
+      "name": "Might Interest You",
+      "glyph": "look",
+      "empty": "Nothing new.",
+      "said": {
+        "none": "nothing new"
+      }
+    },
+    {
       "id": "for-you:source:sessions",
       "in": "on:waiting",
       "name": "Sessions",
