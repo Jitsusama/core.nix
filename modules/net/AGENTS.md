@@ -498,10 +498,12 @@ itself, since the kit's ending holds no answer a command writes, and
 journals its line, so a standby that pressed nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps all the round said, its power too, and one that answered nothing is
-served as the round had it. What a done act
-changed is served
-before it's answered (`Served::mended`): a thermostat as it read just
+hear it at keeps all the round said, its power too, and one whose page
+went unanswered when a standby asked, so nothing was pressed, is served
+as not answering with no power or app, rather than as the round had it,
+so its row doesn't go back to on once the launcher stops holding what it
+drew. What a done act changed is served before it's answered
+(`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
