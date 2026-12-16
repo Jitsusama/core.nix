@@ -40,6 +40,15 @@
 //! stood is kept in memory alone: a sorter that stops gives the slice
 //! back to no quota, as the unit's stop does for a call's brake.
 //!
+//! A set to hold that was said to fail may still have landed, as one
+//! the manager took after busctl gave up waiting. So after such a set a
+//! slice reading the hold's own quota is taken for this sorter's: on
+//! battery it is laid again, which changes nothing and claims it, and at
+//! the charger it is let go. A hand that laid exactly one processor in
+//! that half minute is told from it by nothing, and loses it at the
+//! charger; the doubt ends at the first set that lands, or the first
+//! look at the charger that reads the slice otherwise.
+//!
 //! The work held can lift the hold itself, since the quota is a
 //! property any process of the account may set: it is laid again, but a
 //! set made within [`AGAIN`] of the last waits, so a job clearing it
@@ -73,6 +82,8 @@ pub struct Hold {
     stood: Option<u64>,
     /// What the set now out asks: to hold, or to let go.
     asking: Option<bool>,
+    /// Whether a set to hold was said to fail and may have landed.
+    unsure: bool,
     /// When the last set was made.
     last: Option<Instant>,
 }
@@ -90,7 +101,14 @@ impl Hold {
         {
             return None;
         }
+        // A set to hold said to fail that landed all the same.
+        let landed_late = self.unsure && !self.holding && reads == Some(QUOTA);
         if on_battery {
+            if landed_late {
+                // Laid again to claim it; what stood is as that set kept it.
+                self.asking = Some(true);
+                return Some(QUOTA);
+            }
             if reads.is_some_and(|reads| reads <= QUOTA) {
                 return None;
             }
@@ -100,7 +118,8 @@ impl Hold {
             self.asking = Some(true);
             return Some(QUOTA);
         }
-        if !self.holding {
+        if !self.holding && !landed_late {
+            self.unsure = false;
             return None;
         }
         if reads != Some(QUOTA) {
@@ -117,11 +136,14 @@ impl Hold {
     /// journal says of it.
     pub fn set(&mut self, now: Instant) -> String {
         self.last = Some(now);
+        self.unsure = false;
         if self.asking.take() == Some(true) {
             let again = self.holding;
             self.holding = true;
             match (again, self.stood) {
-                (true, _) => "Found agents' work let go on battery, and held it again".to_owned(),
+                (true, _) => {
+                    "Found agents' work no longer held on battery, and held it again".to_owned()
+                }
                 (false, Some(stood)) => format!(
                     "Held agents' work to one processor, the machine on its battery, over the \
                      {stood} microseconds a second another laid on it"
@@ -146,7 +168,7 @@ impl Hold {
     /// once [`AGAIN`] has passed.
     pub fn failed(&mut self, now: Instant) {
         self.last = Some(now);
-        self.asking = None;
+        self.unsure |= self.asking.take() == Some(true);
     }
 }
 
@@ -261,7 +283,12 @@ mod tests {
     #[test]
     fn a_quota_somebody_set_under_the_hold_is_left_at_the_charger() {
         for theirs in [Some("50000 100000\n"), Some("400000 100000\n"), FREE] {
-            let (mut hold, later) = standing();
+            // A hold over the 3 processors a hand had laid.
+            let now = Instant::now();
+            let mut hold = Hold::default();
+            assert_eq!(hold.step(true, Some("300000 100000\n"), now), Some(QUOTA));
+            hold.set(now);
+            let later = now + AGAIN;
             assert_eq!(
                 hold.step(false, theirs, later),
                 None,
@@ -298,7 +325,7 @@ mod tests {
         );
         assert_eq!(
             hold.set(later),
-            "Found agents' work let go on battery, and held it again"
+            "Found agents' work no longer held on battery, and held it again"
         );
         // Raised by a hand to 2 processors: held again, and theirs is
         // what the charger puts back.
@@ -308,11 +335,81 @@ mod tests {
             Some(QUOTA),
             "a hold raised on battery wasn't laid again"
         );
-        hold.set(raised);
         assert_eq!(
-            hold.step(false, ONE, raised + AGAIN),
+            hold.set(raised),
+            "Found agents' work no longer held on battery, and held it again"
+        );
+        // Cleared after that: laid again, and the hand's 2 processors,
+        // which no clearing names anybody's, are still what stood.
+        let cleared = raised + AGAIN;
+        assert_eq!(
+            hold.step(true, FREE, cleared),
+            Some(QUOTA),
+            "a hold cleared on battery wasn't laid again"
+        );
+        hold.set(cleared);
+        assert_eq!(
+            hold.step(false, ONE, cleared + AGAIN),
             Some(2_000_000),
             "the 2 processors a hand laid over the hold weren't put back"
+        );
+    }
+
+    // Council 000003 on core#12398: a set to hold that busctl gave up on
+    // and the manager took all the same was never claimed, so the slice
+    // stayed at one processor on the charger.
+    #[test]
+    fn a_hold_said_to_fail_that_landed_is_this_sorters() {
+        // Found landed while still on battery: laid again and claimed,
+        // the hand's 4 processors kept.
+        let now = Instant::now();
+        let mut hold = Hold::default();
+        assert_eq!(hold.step(true, Some("400000 100000\n"), now), Some(QUOTA));
+        hold.failed(now);
+        let later = now + AGAIN;
+        assert_eq!(
+            hold.step(true, ONE, later),
+            Some(QUOTA),
+            "a hold that landed after its set was said to fail wasn't claimed"
+        );
+        assert_eq!(
+            hold.set(later),
+            "Held agents' work to one processor, the machine on its battery, over the 4000000 \
+             microseconds a second another laid on it"
+        );
+        assert_eq!(
+            hold.step(false, ONE, later + AGAIN),
+            Some(4_000_000),
+            "the 4 processors that stood under a hold landed late weren't put back"
+        );
+        // Found landed only at the charger: let go.
+        let mut hold = Hold::default();
+        assert_eq!(hold.step(true, FREE, now), Some(QUOTA));
+        hold.failed(now);
+        assert_eq!(
+            hold.step(false, ONE, later),
+            Some(u64::MAX),
+            "a hold that landed late stayed on the slice at the charger"
+        );
+        assert_eq!(
+            hold.set(later),
+            "Let go of agents' work, the machine on its charger"
+        );
+        // One that never landed leaves no doubt behind it: a hand's one
+        // processor laid on the charger afterwards is the hand's.
+        let mut hold = Hold::default();
+        assert_eq!(hold.step(true, FREE, now), Some(QUOTA));
+        hold.failed(now);
+        assert_eq!(hold.step(false, FREE, later), None, "a free slice was set");
+        assert_eq!(
+            hold.step(false, ONE, later + AGAIN),
+            None,
+            "a hand's one processor was cleared for a set that never landed"
+        );
+        assert_eq!(
+            hold.step(true, ONE, later + AGAIN),
+            None,
+            "a hand's one processor was claimed for a set that never landed"
         );
     }
 

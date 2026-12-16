@@ -19,9 +19,14 @@
 //! charger and battery are asked of its embedded controller and each
 //! read blocks until that answers (the node reads them once a minute
 //! for the same reason), and the sorter's loop sorts work and brakes for
-//! calls and must never wait on it. A machine that lists its supplies
-//! and has no battery of its own, a desk machine or a cloud one, is read
-//! once and never again.
+//! calls and must never wait on it. A machine whose first listing shows
+//! no battery of its own, a desk machine or a cloud one, is read once
+//! and never again. One that has shown a battery is read for as long as
+//! the sorter runs: a battery that leaves the listing a moment, as one
+//! does across a sleep or when its kind can't be read, then reads as no
+//! battery to drain, which lifts the hold, and is held again once it is
+//! back and draining. Ending there would leave the last answer standing
+//! for good, and a hold laid on battery would never lift.
 
 use std::fs;
 use std::path::Path;
@@ -79,30 +84,34 @@ impl Power {
 }
 
 /// Reads the supplies under `supplies` into `on_battery` every
-/// [`EVERY`], until they say the machine has no battery of its own.
+/// [`EVERY`], unless the first listing shows the machine has no battery
+/// of its own.
 fn follow(supplies: &Path, on_battery: &AtomicBool) {
-    let mut unread = false;
+    let (mut seen, mut unread) = (false, false);
     loop {
-        match supplied(supplies) {
-            Some(Supplied::NoBattery) => return,
-            Some(fed) => {
-                on_battery.store(fed == Supplied::Battery, Ordering::Relaxed);
-                unread = false;
-            }
-            None => {
-                on_battery.store(false, Ordering::Relaxed);
-                if !unread {
-                    eprintln!(
-                        "Can't list {}, so agents' work isn't held while the machine runs on \
-                         its battery.",
-                        supplies.display()
-                    );
-                }
-                unread = true;
-            }
+        let read = supplied(supplies);
+        if !reads_on(read, seen) {
+            return;
         }
+        seen |= matches!(read, Some(Supplied::Charger | Supplied::Battery));
+        on_battery.store(read == Some(Supplied::Battery), Ordering::Relaxed);
+        if read.is_none() && !unread {
+            eprintln!(
+                "Can't list {}, so agents' work isn't held while the machine runs on its \
+                 battery.",
+                supplies.display()
+            );
+        }
+        unread = read.is_none();
         thread::sleep(EVERY);
     }
+}
+
+/// Whether the supplies are read again after `read`: always once a
+/// battery of the machine's own was `seen`, and otherwise unless they
+/// list none.
+fn reads_on(read: Option<Supplied>, seen: bool) -> bool {
+    seen || read != Some(Supplied::NoBattery)
 }
 
 /// What the supplies listed under `supplies` say of the machine now, or
@@ -269,6 +278,68 @@ mod tests {
             Some(Supplied::NoBattery),
             "a supply of no kind read as a battery"
         );
+    }
+
+    // A charger listed offline beside a battery saying it is full: the
+    // battery's word stands, since the hold is for one seen draining.
+    #[test]
+    fn a_battery_not_draining_outranks_a_charger_listed_offline() {
+        for status in ["Full", "Not charging"] {
+            let topped = Supplies::of(
+                "topped",
+                &[
+                    ("BAT0", &[("type", "Battery"), ("status", status)]),
+                    UNPLUGGED,
+                ],
+            );
+            assert_eq!(
+                topped.says(),
+                Some(Supplied::Charger),
+                "a battery saying {status} read as draining for a charger listed offline"
+            );
+        }
+        // Two batteries, one filling: something feeds the machine.
+        let two = Supplies::of(
+            "two",
+            &[
+                DRAINING,
+                ("BAT1", &[("type", "Battery"), ("status", "Charging")]),
+                UNPLUGGED,
+            ],
+        );
+        assert_eq!(
+            two.says(),
+            Some(Supplied::Charger),
+            "two batteries, one charging, read as draining"
+        );
+    }
+
+    // Council 000003 on core#12398: one reading of no battery, as a
+    // battery's kind going unread gives, ended the thread with the last
+    // answer standing, so a hold laid on battery never lifted.
+    #[test]
+    fn a_battery_once_seen_is_read_for_good() {
+        assert!(
+            !reads_on(Some(Supplied::NoBattery), false),
+            "a machine listing no battery at first was read again"
+        );
+        for read in [
+            Some(Supplied::NoBattery),
+            Some(Supplied::Charger),
+            Some(Supplied::Battery),
+            None,
+        ] {
+            assert!(
+                reads_on(read, true),
+                "a machine that showed a battery stopped being read at {read:?}"
+            );
+        }
+        for read in [Some(Supplied::Charger), Some(Supplied::Battery), None] {
+            assert!(
+                reads_on(read, false),
+                "a machine not yet shown to lack a battery stopped being read at {read:?}"
+            );
+        }
     }
 
     #[test]
