@@ -152,6 +152,9 @@ export function registerTools(
 	atRunEnd: (run: () => void) => void = (run) => pi.on("agent_end", run),
 	// Where the quests keep what waits on the person, for person_needs.
 	asksFrom: () => AsksFrom | undefined = () => undefined,
+	// How something waits for this load's end, as `atRunEnd` for a run's.
+	atLoadEnd: (end: () => void) => void = (end) =>
+		pi.on("session_shutdown", end),
 ): void {
 	// A pick on a look raised before a reload is told through this load.
 	const tellPick = pickTeller(pi);
@@ -467,7 +470,7 @@ export function registerTools(
 	// A review the posting gate holds for the person's say is shown to
 	// them on a row the mesh words itself (tools/held-review.ts). It
 	// answers no more once this load ends, so a reload's next one does.
-	pi.on("session_shutdown", showHeldReviews(pi.events, local, tellPick));
+	atLoadEnd(showHeldReviews(pi.events, local, tellPick));
 
 	pi.registerTool({
 		name: "show_person",

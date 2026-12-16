@@ -277,6 +277,7 @@ export function onRuns(
 		m.unhearKeys = undefined;
 		m.unhearResize?.();
 		m.unhearResize = undefined;
+		for (const ended of m.atLoadEnd.splice(0)) ended();
 		// What still waits is not marked read, so the next start has it.
 		m.acts?.stop();
 		clearInterval(m.lookClock);

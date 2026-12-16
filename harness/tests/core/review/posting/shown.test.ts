@@ -65,16 +65,17 @@ const nothing = draft({ items: [], verdict: undefined, summary: undefined });
 
 describe("what a press lets go", () => {
 	const log = [entry(SHOWN_AT)];
-	const letsGo = (branch: unknown[], one: Marked, pressed = PRESSED) =>
-		pressLetsGo(branch, CHANGE, pressed, one, dated);
+	// Said as a word, so a failure says which way the press went.
+	const press = (branch: unknown[], one: Marked, pressed = PRESSED) =>
+		pressLetsGo(branch, CHANGE, pressed, one, dated) ? "goes" : "held";
 
 	it("lets go the draft they were shown before it", () => {
-		expect(letsGo(log, draft())).toBe(true);
+		expect(press(log, draft())).toBe("goes");
 	});
 
 	it("lets the same items go in another order", () => {
-		expect(letsGo(log, draft({ items: [...draft().items].reverse() }))).toBe(
-			true,
+		expect(press(log, draft({ items: [...draft().items].reverse() }))).toBe(
+			"goes",
 		);
 	});
 
@@ -96,12 +97,12 @@ describe("what a press lets go", () => {
 		["lost its summary", draft({ summary: undefined })],
 		["lost its verdict", draft({ verdict: undefined })],
 	])("lets go no draft that %s", (_what, one) => {
-		expect(letsGo(log, one)).toBe(false);
+		expect(press(log, one)).toBe("held");
 	});
 
 	it("lets nothing go that was shown only after it", () => {
-		expect(letsGo(log, draft(), Date.parse(SHOWN_AT) - 1)).toBe(false);
-		expect(letsGo([], draft())).toBe(false);
+		expect(press(log, draft(), Date.parse(SHOWN_AT) - 1)).toBe("held");
+		expect(press([], draft())).toBe("held");
 	});
 
 	it("is held to the newest showing before it, not an older one", () => {
@@ -110,43 +111,51 @@ describe("what a press lets go", () => {
 			showingOf(CHANGE, draft({ verdict: "approve" })),
 		);
 
-		expect(letsGo([...log, reshown], draft())).toBe(false);
-		expect(letsGo([...log, reshown], draft({ verdict: "approve" }))).toBe(true);
+		expect(press([...log, reshown], draft())).toBe("held");
+		expect(press([...log, reshown], draft({ verdict: "approve" }))).toBe(
+			"goes",
+		);
 	});
 
 	it("lets go what a publish it let go left, and not the whole again", () => {
 		const half = [...log, went(rest)];
 
-		expect(letsGo(half, rest)).toBe(true);
-		expect(letsGo(half, draft())).toBe(false);
+		expect(press(half, rest)).toBe("goes");
+		expect(press(half, draft())).toBe("held");
 	});
 
 	it("is spent once a publish it let go left nothing", () => {
 		const whole = [...log, went(nothing)];
 
-		expect(letsGo(whole, draft())).toBe(false);
-		expect(letsGo(whole, nothing)).toBe(false);
-		expect(letsGo(whole, draft({ items: [] }))).toBe(false);
+		expect(press(whole, draft())).toBe("held");
+		expect(press(whole, nothing)).toBe("held");
+		expect(press(whole, draft({ items: [] }))).toBe("held");
 	});
 
 	it("is not spent by what another press let go", () => {
-		expect(letsGo([...log, went(nothing, PRESSED - 1)], draft())).toBe(true);
+		expect(press([...log, went(nothing, PRESSED - 1)], draft())).toBe("goes");
 	});
 
 	it("lets go no draft with nothing in it", () => {
 		const empty = [entry(SHOWN_AT, showingOf(CHANGE, nothing))];
 
-		expect(letsGo(empty, nothing)).toBe(false);
+		expect(press(empty, nothing)).toBe("held");
 	});
 });
 
 describe("whether two showings are of the same review", () => {
 	it("says so of one draft shown twice", () => {
-		expect(sameShowing(shown, { ...showingOf(CHANGE, draft()) })).toBe(true);
+		expect(
+			sameShowing(shown, { ...showingOf(CHANGE, draft()) }),
+			"one draft shown twice is one showing",
+		).toBe(true);
 	});
 
 	it("says not of another change's, though the draft is the same", () => {
-		expect(sameShowing(shown, showingOf("another", draft()))).toBe(false);
+		expect(
+			sameShowing(shown, showingOf("another", draft())),
+			"another change's showing is another showing",
+		).toBe(false);
 	});
 });
 

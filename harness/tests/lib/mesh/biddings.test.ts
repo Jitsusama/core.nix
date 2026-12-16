@@ -97,10 +97,17 @@ describe("a bidding read from a node's list", () => {
 	it("is not read where a record for the change doesn't read whole, which may hold a post back", () => {
 		const torn = bid({ mode: "decline", at: "2026-12-15T19:00:00" });
 
-		expect(biddingUnread(listing(bid(), torn), CHANGE)).toBe(true);
-		expect(biddingUnread(listing(bid()), CHANGE)).toBe(false);
+		expect(
+			biddingUnread(listing(bid(), torn), CHANGE),
+			"a torn record for the change leaves its biddings unread",
+		).toBe(true);
+		expect(
+			biddingUnread(listing(bid()), CHANGE),
+			"records that all read whole are read",
+		).toBe(false);
 		expect(
 			biddingUnread(listing(bid(), { ...torn, change: "another" }), CHANGE),
+			"a torn record for another change holds nothing back here",
 		).toBe(false);
 	});
 

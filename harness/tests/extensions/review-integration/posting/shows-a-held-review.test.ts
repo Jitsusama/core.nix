@@ -10,7 +10,7 @@
  */
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shownFolder } from "../../../../extensions/review-integration/tools/draft-shown.ts";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
@@ -94,7 +94,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		const { reviews, rows } = over(4216);
 		await reviews();
 
-		expect(rows[0]?.file.startsWith(`${shownFolder()}/`)).toBe(true);
+		expect(dirname(rows[0]?.file ?? "")).toBe(shownFolder());
 		expect(shownFolder()).toBe(join(stateDir("review-integration"), "shown"));
 	});
 
@@ -347,6 +347,8 @@ describe("a review the person asked to see first", () => {
 
 		expect(await reviews()).toMatch(/tell your orchestrator/);
 		expect(rows).toEqual([]);
-		expect(existsSync(postedFile())).toBe(false);
+		expect(existsSync(postedFile()), "nothing is recorded as posted").toBe(
+			false,
+		);
 	});
 });
