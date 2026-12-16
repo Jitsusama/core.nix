@@ -265,7 +265,7 @@ pub(super) async fn serve<S: Store>(
         ) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
-        Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
+        Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
@@ -396,12 +396,7 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
                     Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
-                    Ok(Asked::StartedOwn { named: None }) => {
-                        own::started(self.shared, (self.pid, self.started))
-                    }
-                    Ok(Asked::StartedOwn { named: Some(of) }) => {
-                        own::joined(self.shared, (self.pid, self.started), &of).await
-                    }
+                    Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
                     Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
