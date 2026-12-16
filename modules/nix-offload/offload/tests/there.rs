@@ -9518,7 +9518,8 @@ fn a_run_here_gets_a_builders_shell_rather_than_its_callers() {
     fs::create_dir_all(&config).unwrap();
     fs::write(config.join("builds-itself"), "").unwrap();
     let (git_dir, index) = (run.tree.join(".git"), run.tree.join(".git/index"));
-    let callers: [(&str, &Path); 3] = [
+    let callers: [(&str, &Path); 4] = [
+        ("CHANGED_CHECKS_EVALUATED", &index),
         ("GIT_DIR", &git_dir),
         ("GIT_WORK_TREE", &run.tree),
         ("GIT_INDEX_FILE", &index),

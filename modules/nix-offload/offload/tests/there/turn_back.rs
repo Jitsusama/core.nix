@@ -8,7 +8,7 @@
 //! dropped as the shell started, or one never watched, passed them all
 //! (council 000004 of #12668, F28, F34, F35 and F48).
 
-use super::{Changed, GATE_KEPT, NO_SECOND, SH, executable};
+use super::{Changed, GATE_KEPT, NO_SECOND, SH, executable, git_alone};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -76,10 +76,11 @@ fn pipe(path: &Path) -> fs::File {
         .unwrap()
 }
 
-/// What a second run that waits `longest` seconds for a turn ended as,
-/// and what the first run said, where three of the four turns are held
-/// and the first run's shell goes on until the second has ended.
-fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, String) {
+/// What a second run that waits `longest` seconds for a turn ended as
+/// and said, and what the first run said, where three of the four turns
+/// are held and the first run's shell goes on until the second has
+/// ended.
+fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, String, String) {
     let changed = Changed::new();
     let (mut held, _) = four_held_here(&changed);
     held.pop();
@@ -98,6 +99,13 @@ fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, Strin
         });
         let mut letter = [0_u8; 1];
         (&began).read_exact(&mut letter).unwrap();
+        // Judged before the second starts: with the first over and its
+        // turn free, the second's shell would be the one that goes on,
+        // waiting for a letter this never reaches the writing of.
+        if letter != *b"b" {
+            let first = first.join().unwrap();
+            panic!("the first run's shell never began: {first:?}");
+        }
         // A change not committed, so the second sends a commit of its
         // own: a run asked the same at the first's commit is its twin,
         // and would wait for it to end rather than for a turn.
@@ -109,24 +117,21 @@ fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, Strin
         // a shell that was never told to end.
         (&go).write_all(b"g").unwrap();
         let first = first.join().unwrap();
-        assert_eq!(
-            letter, *b"b",
-            "the first run's shell never began: {first:?}"
-        );
         assert!(went_on, "the first run ended before the second: {first:?}");
         assert_eq!(first.status.code(), Some(0), "{first:?}");
         let said = String::from_utf8_lossy(&first.stderr).into_owned();
-        (second.status.code(), said)
+        let seconds = String::from_utf8_lossy(&second.stderr).into_owned();
+        (second.status.code(), seconds, said)
     })
 }
 
 #[test]
 fn a_changed_run_here_that_says_it_has_evaluated_lets_a_fifth_run_beside_its_build() {
-    let (second, said) = beside_a_run_that_goes_on(true, "60");
+    let (second, seconds, said) = beside_a_run_that_goes_on(true, "60");
     assert_eq!(
         second,
         Some(0),
-        "a run was kept out by one that had evaluated, which said: {said}"
+        "a run was kept out by one that had evaluated, which said: {said}\n{seconds}"
     );
     assert!(
         said.contains("nix-offload: this run has evaluated, ")
@@ -141,11 +146,16 @@ fn a_changed_run_here_that_says_it_has_evaluated_lets_a_fifth_run_beside_its_bui
 
 #[test]
 fn a_changed_run_here_that_says_nothing_holds_its_turn_while_its_shell_goes_on() {
-    let (second, said) = beside_a_run_that_goes_on(false, "1");
+    let (second, seconds, said) = beside_a_run_that_goes_on(false, "1");
     assert_eq!(
         second,
         Some(75),
         "a run was let in beside one still evaluating, which said: {said}"
+    );
+    // Every run nothing took ends 75, so the second says why it did.
+    assert!(
+        seconds.contains("this run waited 1 s for a changed-checks turn here and none was let go"),
+        "the second run ended 75 for another reason than the turn held: {seconds}"
     );
     assert!(
         said.contains(
@@ -153,5 +163,31 @@ fn a_changed_run_here_that_says_nothing_holds_its_turn_while_its_shell_goes_on()
              came that it had evaluated\n"
         ),
         "a turn held to the end wasn't said: {said}"
+    );
+}
+
+#[test]
+fn a_changed_run_here_whose_shell_cant_start_says_nothing_of_a_turn_held() {
+    // Council 000007 of #12763, F4 and F10: a run that took a turn and
+    // never began held it through nothing, and the words would be the
+    // first its asker read of a shell that couldn't start.
+    let changed = Changed::new();
+    let (mut held, _) = four_held_here(&changed);
+    held.pop();
+    fs::remove_file(changed.bin.join("sh")).unwrap();
+    let path = format!(
+        "{}:{}",
+        changed.bin.display(),
+        git_alone(changed.folder.path()).display()
+    );
+    let (ran, _) = changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[("PATH", &path)]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("changed-checks couldn't be run here: its shell, sh: "),
+        "{ran:?}"
+    );
+    assert!(
+        !said.contains("was held to its end"),
+        "a run that never began was said to hold its turn to its end: {said}"
     );
 }

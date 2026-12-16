@@ -73,7 +73,7 @@ struct Watched {
     pipe: PathBuf,
     _both: fs::File,
     done: fs::File,
-    watch: JoinHandle<()>,
+    watch: JoinHandle<bool>,
 }
 
 impl Back {
@@ -145,25 +145,32 @@ impl Back {
 
 /// Reads `reading` a letter at a time until the run says it has
 /// evaluated, when `turn` is given back, or its holder says the run is
-/// done. A pipe that can't be read gives nothing back.
-fn watch(mut reading: fs::File, turn: &Mutex<Vec<fs::File>>) {
+/// done. A pipe that can't be read gives nothing back. Whether it gave
+/// the turn back: a word that comes as the run ends may be read once
+/// the run's end took the turn and said it was held, and a second
+/// saying that it was given back to build beside would be false twice
+/// (council 000007 of #12763, F1), so only who empties the turn speaks.
+fn watch(mut reading: fs::File, turn: &Mutex<Vec<fs::File>>) -> bool {
     let began = Instant::now();
     let mut letter = [0_u8; 1];
     while reading.read_exact(&mut letter).is_ok() {
         match letter[0] {
             EVALUATED => {
-                given(turn);
+                if !given(turn) {
+                    return false;
+                }
                 eprintln!(
                     "nix-offload: this run has evaluated, {} s after it was started, so \
                      its changed-checks turn here is given back while it builds",
                     began.elapsed().as_secs()
                 );
-                return;
+                return true;
             }
-            DONE => return,
+            DONE => return false,
             _ => {}
         }
     }
+    false
 }
 
 /// Gives `turn` back, whoever held it last, and whether it was still
@@ -389,6 +396,23 @@ mod tests {
         assert!(stays_held(&asked), "let go with nothing said");
         drop(back);
         assert!(given_back(&asked), "held past its run");
+    }
+
+    #[test]
+    fn a_word_read_once_the_turn_went_at_the_runs_end_gives_nothing_back() {
+        let folder = tempfile::tempdir().unwrap();
+        let word = folder.path().join("word");
+        fs::write(&word, [EVALUATED]).unwrap();
+        let (held, _asked) = turn(folder.path());
+        let held = Mutex::new(held);
+        assert!(
+            watch(fs::File::open(&word).unwrap(), &held),
+            "a word that came while the turn was held gave nothing back"
+        );
+        assert!(
+            !watch(fs::File::open(&word).unwrap(), &held),
+            "a turn already gone was said to be given back"
+        );
     }
 
     #[test]
