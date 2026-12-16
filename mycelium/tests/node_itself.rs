@@ -26,8 +26,8 @@ struct Running(Child);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        // Waited for only where it was told to stop.
+        let _ = self.0.kill().and_then(|()| self.0.wait());
     }
 }
 
