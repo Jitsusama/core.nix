@@ -13,14 +13,17 @@
 //! program the file names, as `ssh` is: given the peer, the worker's
 //! name and the realm. What answers there is the far part's
 //! [`Parts::far_link_laid`], the one command a key between the
-//! machines is held to. Beside a link it takes two words, and by them
-//! the parts keep step with no clock set beforehand: each part says
-//! it is `ready` once its workers' nodes are linked, and the first,
-//! once every other is and the person's node holds every cell, tells
-//! each when the hold is to `begin`.
+//! machines is held to (`far-link.sh`). Beside a link it takes two
+//! words, and by them the parts keep step with no clock set
+//! beforehand: each part says it is `ready` once its workers' nodes
+//! are linked, and the first, once every other is and the person's
+//! node holds every cell, tells each when the hold is to `begin`.
+//! A part is ready until its hold is read, and none stops its nodes
+//! while another is, so no part reads a link ended by another's end.
 
+use std::cell::Cell;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -40,6 +43,49 @@ pub const READY_WITHIN: Duration = Duration::from_secs(1800);
 /// much longer for each cell of the realm: every part has its cells'
 /// watches still to open.
 const AHEAD: (Duration, Duration) = (Duration::from_secs(30), Duration::from_millis(5));
+
+/// How much further on, or how long ago, a part takes the begin it
+/// is told than the first part sets one: the telling's own time, and
+/// how far two machines' clocks may be apart.
+const TOLD_WITHIN: Duration = Duration::from_secs(120);
+
+/// How long a part whose hold is read waits on the others' before it
+/// stops its nodes.
+const OVER_WITHIN: Duration = Duration::from_secs(300);
+
+/// The command a dial from another part's machine runs, each `@NAME@`
+/// to be filled.
+const FAR_LINK: &str = include_str!("far-link.sh");
+
+/// How long before its hold the first part says when, for a realm of
+/// `cells` cells.
+fn ahead(cells: usize) -> Duration {
+    AHEAD.0 + AHEAD.1 * u32::try_from(cells).unwrap_or(u32::MAX)
+}
+
+/// What the command on another part's machine ended with, in words.
+fn answer(status: Option<i32>) -> String {
+    match status {
+        Some(75) => "its nodes were not linked yet".to_owned(),
+        Some(69) => "the run that laid its command had ended".to_owned(),
+        Some(127) => "no command was laid there".to_owned(),
+        Some(255) => "its machine was not reached".to_owned(),
+        Some(status) => format!("its command ended with status {status}"),
+        None => "the dial was killed".to_owned(),
+    }
+}
+
+/// Writes `file` as `said` only where nothing is, so never through a
+/// link another account laid in its place.
+fn written_new(file: &Path, said: &str) -> io::Result<()> {
+    let named = |error: io::Error| io::Error::other(format!("{}: {error}", file.display()));
+    let mut new = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(file)
+        .map_err(named)?;
+    new.write_all(said.as_bytes()).map_err(named)
+}
 
 /// What every part is given alike, as the file says it.
 #[derive(Deserialize)]
@@ -103,12 +149,26 @@ pub struct Parts {
     part: usize,
     given: Given,
     far_link: PathBuf,
+    /// What every part of one realm is asked alike, in one word.
+    agreed: String,
+    /// The second its hold began, once it is told.
+    begun: Cell<Option<u64>>,
+}
+
+impl Drop for Parts {
+    /// However the run ends, no command of it is left for a dial.
+    fn drop(&mut self) {
+        self.far_link_gone();
+    }
 }
 
 impl Parts {
     /// Part `part` of those `file` names, which lays the command a
-    /// dial from another part's machine runs at `far_link`.
-    pub fn read(file: &Path, part: usize, far_link: PathBuf) -> io::Result<Self> {
+    /// dial from another part's machine runs at `far_link`, in a
+    /// folder that is this account's alone, and answers `ready` only
+    /// to a part asked the same realm, which `agreed` names in one
+    /// word. What an earlier run left at `far_link` is taken away.
+    pub fn read(file: &Path, part: usize, far_link: PathBuf, agreed: String) -> io::Result<Self> {
         let given: Given = serde_json::from_slice(&fs::read(file)?)?;
         if part >= given.peers.len() {
             return Err(io::Error::other(format!(
@@ -133,11 +193,31 @@ impl Parts {
                 "where the command a dial runs is laid is named in words with no quote",
             ));
         }
-        Ok(Self {
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || "-.".contains(letter);
+        if !agreed.chars().all(plain) {
+            return Err(io::Error::other(format!(
+                "{agreed} is no one word for what the parts are asked alike"
+            )));
+        }
+        let parts = Self {
             part,
             given,
             far_link,
-        })
+            agreed,
+            begun: Cell::new(None),
+        };
+        // Found now, not once every node is started: a folder that
+        // can't be written, and what a run that was killed left.
+        parts.far_link_gone();
+        let tried = parts.said("laying");
+        written_new(&tried, "")?;
+        fs::remove_file(tried)?;
+        Ok(parts)
+    }
+
+    /// The second since the epoch this part's hold began, once told.
+    pub fn begun(&self) -> Option<u64> {
+        self.begun.get()
     }
 
     /// How many parts the realm is run as.
@@ -194,36 +274,32 @@ impl Parts {
         PathBuf::from(named)
     }
 
-    /// Lays the command a dial from another part's machine runs. It
-    /// takes two words and refuses anything else: a worker's name and
-    /// the realm, for which it runs that worker's way in `here`,
-    /// where only the workers of this part's machine have one;
-    /// `ready` and how many machines the realm is spread over, which
-    /// it answers once this part says it is ([`Parts::ready`]); or
-    /// `begin` and a second since the epoch, which it keeps for this
-    /// part to read ([`Parts::begin`]).
-    pub fn far_link_laid(&self, here: &Path, machines: usize) -> io::Result<()> {
+    /// Lays the command a dial from another part's machine runs
+    /// (`far-link.sh`). It takes two words and refuses anything else:
+    /// a worker's name and the realm, for which it runs that worker's
+    /// way in `here`, where only the workers of this part's machine
+    /// have one; `ready` and the word for what every part is asked
+    /// alike, which it answers while this part says it is
+    /// ([`Parts::ready`], [`Parts::over`]); or `begin` and a second
+    /// since the epoch, which it keeps once for this part to read
+    /// ([`Parts::begin`]). It answers only while this process lives.
+    pub fn far_link_laid(&self, here: &Path) -> io::Result<()> {
+        let Some(here) = here.to_str().filter(|here| !here.contains('\'')) else {
+            return Err(io::Error::other(
+                "the folder a realm is laid in is named in words with no quote",
+            ));
+        };
         self.far_link_gone();
-        let said = format!(
-            "#!/bin/sh\nset -f\nset -- $SSH_ORIGINAL_COMMAND\n\
-             [ \"$#\" -eq 2 ] || exit 64\n\
-             case \"$1\" in\n\
-             ready) [ \"$2\" = {machines} ] && [ -e '{ready}' ] && exit 0; exit 75 ;;\n\
-             begin) case \"$2\" in ''|*[!0-9]*) exit 64 ;; esac\n\
-             echo \"$2\" > '{begin}'; exit ;;\n\
-             tern-[0-9][0-9][0-9][0-9]) ;;\n\
-             *) exit 64 ;;\n\
-             esac\n\
-             [ \"$2\" = {REALM} ] || exit 64\n\
-             [ -x '{here}'/\"$1\" ] || exit 69\n\
-             exec '{here}'/\"$1\" link \"$1\" \"$2\"\n",
-            here = here.display(),
-            ready = self.said("ready").display(),
-            begin = self.said("begin").display(),
-        );
+        let said = FAR_LINK
+            .replace("@PID@", &std::process::id().to_string())
+            .replace("@AGREED@", &self.agreed)
+            .replace("@READY@", &self.said("ready").display().to_string())
+            .replace("@BEGIN@", &self.said("begin").display().to_string())
+            .replace("@REALM@", REALM)
+            .replace("@HERE@", here);
         // Renamed into place, so a dial never runs half of it.
         let staged = self.said("laying");
-        fs::write(&staged, said)?;
+        written_new(&staged, &said)?;
         fs::set_permissions(&staged, fs::Permissions::from_mode(0o700))?;
         fs::rename(staged, &self.far_link)
     }
@@ -235,6 +311,7 @@ impl Parts {
             self.far_link.clone(),
             self.said("ready"),
             self.said("begin"),
+            self.said("laying"),
         ] {
             // One never laid is as gone as one removed.
             let _ = fs::remove_file(gone);
@@ -242,11 +319,11 @@ impl Parts {
     }
 
     /// Runs the command on part `part`'s machine with `words`, and
-    /// says whether it answered well.
-    fn asked(&self, part: usize, words: &[&str]) -> io::Result<bool> {
+    /// says what it ended with, none where a signal ended the dial.
+    fn asked(&self, part: usize, words: &[&str]) -> io::Result<Option<i32>> {
         let reaching = self.reaching(part);
         let Some((program, rest)) = reaching.split_first() else {
-            return Ok(false);
+            return Ok(None);
         };
         let answered = Command::new(program)
             .args(rest)
@@ -255,7 +332,7 @@ impl Parts {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()?;
-        Ok(answered.success())
+        Ok(answered.code())
     }
 
     /// The parts that are not this one.
@@ -264,22 +341,40 @@ impl Parts {
     }
 
     /// Says this part's workers' nodes are started and linked, and as
-    /// the first part waits until every other part says so of a realm
-    /// spread over `machines` machines.
-    pub fn ready(&self, machines: usize) -> io::Result<()> {
-        fs::write(self.said("ready"), "")?;
+    /// the first part waits until every other part says so of the
+    /// same realm, saying each minute which it waits on and why. A
+    /// part asked another realm ends the wait at once.
+    pub fn ready(&self) -> io::Result<()> {
+        written_new(&self.said("ready"), "")?;
         if !self.first() {
             return Ok(());
         }
         let begun = Instant::now();
-        let asked = machines.to_string();
+        let mut said = begun;
         for part in self.others() {
-            while !self.asked(part, &["ready", &asked])? {
+            loop {
+                let status = self.asked(part, &["ready", &self.agreed])?;
+                match status {
+                    Some(0) => break,
+                    Some(65) => {
+                        return Err(io::Error::other(format!(
+                            "part {part} is asked another realm than this ({}): every part \
+                             is given the same cells, hold, day and workers beside",
+                            self.agreed
+                        )));
+                    }
+                    _ => {}
+                }
                 if begun.elapsed() > READY_WITHIN {
                     return Err(io::Error::other(format!(
-                        "part {part} had not said its nodes linked after {} s",
-                        READY_WITHIN.as_secs()
+                        "part {part} had not said its nodes linked after {} s: asked last, {}",
+                        READY_WITHIN.as_secs(),
+                        answer(status)
                     )));
+                }
+                if said.elapsed() > Duration::from_secs(60) {
+                    println!("waiting on part {part}: {}", answer(status));
+                    said = Instant::now();
                 }
                 thread::sleep(Duration::from_secs(1));
             }
@@ -287,30 +382,57 @@ impl Parts {
         Ok(())
     }
 
+    /// Says this part's hold is read, and waits a while until every
+    /// other part's is: a part that stopped its nodes sooner would
+    /// end links another part is still counting.
+    pub fn over(&self) {
+        // One never said is as gone as one removed.
+        let _ = fs::remove_file(self.said("ready"));
+        let begun = Instant::now();
+        let held = |part| matches!(self.asked(part, &["ready", &self.agreed]), Ok(Some(0)));
+        while begun.elapsed() < OVER_WITHIN && self.others().any(held) {
+            thread::sleep(Duration::from_secs(2));
+        }
+    }
+
     /// When the hold of a realm of `cells` cells begins: as the first
     /// part, a while from now, told to every other; as another, what
-    /// the first tells, waited for.
+    /// the first tells, waited for, and refused where it is further
+    /// from now than the first part sets one.
     pub fn begin(&self, cells: usize) -> io::Result<Begin> {
+        let now = || {
+            let since = SystemTime::now().duration_since(UNIX_EPOCH);
+            since.map_or(0, |since| since.as_secs())
+        };
         if self.first() {
-            let ahead = AHEAD.0 + AHEAD.1 * u32::try_from(cells).unwrap_or(u32::MAX);
-            let clock = SystemTime::now() + ahead;
-            let seconds = clock
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |since| since.as_secs());
+            let seconds = now() + ahead(cells).as_secs();
             for part in self.others() {
-                if !self.asked(part, &["begin", &seconds.to_string()])? {
+                let status = self.asked(part, &["begin", &seconds.to_string()])?;
+                if status != Some(0) {
                     return Err(io::Error::other(format!(
-                        "part {part} did not take when the hold begins"
+                        "part {part} did not take when the hold begins: {}",
+                        answer(status)
                     )));
                 }
             }
+            self.begun.set(Some(seconds));
             return Ok(Begin::at_clock(seconds));
         }
         let waited = Instant::now();
         loop {
             // Whole once its line is ended; half written, read again.
             let told = fs::read_to_string(self.said("begin")).unwrap_or_default();
-            if let Some(seconds) = told.strip_suffix('\n').and_then(|told| told.parse().ok()) {
+            let told: Option<u64> = told.strip_suffix('\n').and_then(|told| told.parse().ok());
+            if let Some(seconds) = told {
+                let (now, slack) = (now(), TOLD_WITHIN.as_secs());
+                if seconds > now + ahead(cells).as_secs() + slack || seconds + slack < now {
+                    return Err(io::Error::other(format!(
+                        "the hold was told to begin at {seconds}, and it is {now} here: \
+                         further off than the first part sets one, or than clocks that \
+                         agree are apart"
+                    )));
+                }
+                self.begun.set(Some(seconds));
                 return Ok(Begin::at_clock(seconds));
             }
             if waited.elapsed() > READY_WITHIN {

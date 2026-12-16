@@ -12,8 +12,13 @@
 //! it links itself. A link says nothing until it has kept its first
 //! tally, so one silent at the first read is counted from its
 //! beginning, not the hold's, and how many were is said.
+//!
+//! Read with them, from each worker's node's log: how many of its
+//! links ended or failed, so a link between two workers that went
+//! while the realm was held is counted on the part it went on.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
@@ -213,6 +218,23 @@ pub struct Crossed {
     /// The fewest other workers any worker's node that answered had
     /// a link standing with.
     beside: Option<usize>,
+    /// How many links the workers' nodes' logs say ended or failed
+    /// since each began.
+    gone: usize,
+    /// How many workers' nodes were asked: those that run here.
+    asked: usize,
+}
+
+/// Whether `line` of a node's log says a link ended or failed.
+pub fn link_gone(line: &str) -> bool {
+    line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
+}
+
+/// How many links the node's log at `log` says ended or failed.
+pub fn gone_in(log: &Path) -> usize {
+    // A node that wrote no log said no link ended.
+    let log = fs::read_to_string(log).unwrap_or_default();
+    log.lines().filter(|line| link_gone(line)).count()
 }
 
 impl Crossed {
@@ -265,6 +287,8 @@ pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crosse
         workers: summed,
         unread,
         beside,
+        gone: workers.iter().map(|home| gone_in(&home.log())).sum(),
+        asked: workers.len(),
     }
 }
 
@@ -273,7 +297,10 @@ pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crosse
 /// of it was one worker's for another, what the workers sent, what
 /// the person's own line carried both ways (what its node sent and
 /// what each worker sent over its link to it), and, where the workers
-/// sent each other anything, that apart.
+/// sent each other anything, that apart; and how many of the workers'
+/// links ended or failed between the two. Of a realm of `machines`
+/// workers of which only some run here, the person's line is said in
+/// its halves, the workers' on each part's own table.
 pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measure> {
     let seconds = after.at.duration_since(before.at).as_secs_f64().max(1.0);
     let up = after.workers.since(&before.workers);
@@ -314,25 +341,27 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
             "kB/s",
         )
         .noted(format!(
-            "{} of {machines} read: {}",
-            machines - failed,
+            "{} of {} here read: {}",
+            after.asked.saturating_sub(failed),
+            after.asked,
             up.kinds_said()
         )),
     );
-    if let Some(down) = &down {
-        measures.push(
-            Measure::said(
-                "links",
-                "the person's own line carried, both ways, a second",
-                kilobytes(down.whole + up.home) / seconds,
-                "kB/s",
-            )
-            .noted(
-                "what its node sent and what each worker sent over its link to it, \
-                 were every worker elsewhere",
-            ),
-        );
-    }
+    let whole = after.asked >= machines;
+    measures.extend(own_line(down.as_ref(), whole, &up, seconds));
+    measures.push(
+        Measure::said(
+            "links",
+            "workers' links here that ended or failed while held",
+            to_f64(after.gone.saturating_sub(before.gone)),
+            "",
+        )
+        .within(
+            0.0,
+            "a link between two workers that ends leaves their cells to the person's \
+             own line until another is dialled",
+        ),
+    );
     let between = up.whole.saturating_sub(up.home);
     if between > 0 {
         measures.push(
@@ -370,6 +399,35 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
     }
     measures.push(unread);
     measures
+}
+
+/// What the person's own line carried in `seconds`: both ways, of a
+/// `whole` realm whose every worker is here, where what its node
+/// sent `down` was read; and of one part, the half this part's
+/// workers sent `up` it.
+fn own_line(down: Option<&Sent>, whole: bool, up: &Sent, seconds: f64) -> Option<Measure> {
+    if !whole {
+        let half = Measure::said(
+            "links",
+            "this part's workers sent the person's node, a second",
+            kilobytes(up.home) / seconds,
+            "kB/s",
+        );
+        return Some(half.noted(
+            "the person's own line carried what its node sent and this of every \
+             part: the reader's to add",
+        ));
+    }
+    let both = Measure::said(
+        "links",
+        "the person's own line carried, both ways, a second",
+        kilobytes(down?.whole + up.home) / seconds,
+        "kB/s",
+    );
+    Some(both.noted(
+        "what its node sent and what each worker sent over its link to it, \
+         were every worker elsewhere",
+    ))
 }
 
 /// `bytes` in whole kilobytes of a thousand, which a figure holds

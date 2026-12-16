@@ -2,6 +2,11 @@
 //! with every part's figure beside it, and the count of the realm,
 //! which held a size only where every part did.
 //!
+//! They are one run's only where each says the same second its hold
+//! began, which the first part set and told the others: a result an
+//! earlier run left where a part of this one died before writing its
+//! own is refused, and so is one of other cells, hold or day.
+//!
 //! Nothing is summed or averaged: a part's figure is of its own
 //! machine, cells and nodes, and which of them add is the reader's to
 //! say. The first part's table alone has the person's node and the
@@ -67,16 +72,43 @@ fn every_part(files: &[PathBuf]) -> io::Result<Vec<Value>> {
             .as_array()
             .map(|steps| steps.iter().map(|step| step["cells"].as_u64()).collect())
             .unwrap_or_default();
-        (result["hold_seconds"].as_u64(), sizes)
+        let alike = (result["day"].clone(), result["cells_a_machine"].clone());
+        (result["hold_seconds"].as_u64(), sizes, alike)
     };
     let first = parts.first().map(asked);
     if parts.iter().any(|result| Some(asked(result)) != first) {
         return Err(io::Error::other(
-            "the parts did not run the same sizes for the same hold: a part still \
-             running has not written its last, and one asked otherwise is of another run",
+            "the parts did not run the same sizes of the same day for the same hold: a \
+             part still running has not written its last, and one asked otherwise is of \
+             another run",
         ));
     }
+    begun_together(&parts)?;
     Ok(parts)
+}
+
+/// Whether every part's hold began at the one second the first part
+/// set: a part that was never told it is one whose realm could not
+/// be held, and says so in its own table.
+fn begun_together(parts: &[Value]) -> io::Result<()> {
+    let mut begun = parts.iter().map(|result| result["part"]["begin"].as_u64());
+    let first = begun.next().flatten();
+    for (part, (begin, result)) in begun.zip(parts.iter().skip(1)).enumerate() {
+        let failed = (result["steps"].as_array().into_iter().flatten()).any(|step| {
+            step["past_bound"]
+                .as_array()
+                .is_some_and(|past| !past.is_empty())
+        });
+        let one_run = first.is_some() && (begin == first || (begin.is_none() && failed));
+        if !one_run {
+            return Err(io::Error::other(format!(
+                "part {}'s hold began at {begin:?} and the first part's at {first:?}: \
+                 they are not of one run, or the first never began one",
+                part + 1
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The measures of the `size`th size, every part's figures together,

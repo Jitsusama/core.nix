@@ -98,14 +98,30 @@ before the peer.
 
 A link to a worker on another part's machine is dialled as
 `ssh PEER WORKER REALM`. What answers there is the one command each
-part lays at `--far-link` once its nodes are started, which takes
-two words and refuses anything else: a worker's name and the realm,
-for which it runs that worker's `mycelium link`; `ready MACHINES`,
-which it answers once this part's workers' nodes are linked with
-each other; or `begin SECOND`, which it keeps in a file beside it.
-So the key between the machines can be held to that one command
-(`command="…/far-link"` beside it in `authorized_keys`). It is
-taken away when the nodes stop.
+part lays at `--far-link` once its nodes are started
+(`far-link.sh`), which takes two words and refuses anything else: a
+worker's name and the realm, for which it runs that worker's
+`mycelium link`; `ready AGREED`, which it answers while this part's
+workers' nodes are linked and its hold is not yet read, and refuses
+where the caller was asked other cells, hold, day or workers beside;
+or `begin SECOND`, which it keeps once in a file beside it. So the
+key between the machines can be held to that one command
+(`command="…/far-link",restrict` beside it in `authorized_keys`:
+`command` alone leaves forwarding open). What a holder of the key
+can then do is what a link may ask of a stand-in worker's node, and
+those two words. The command answers only while the run that laid
+it lives, and is taken away when its nodes stop or it ends in an
+error; a run that is killed leaves the file, which answers nobody.
+`--far-link` is in a folder no other account may write: the files
+beside it have set names.
+
+Each pair of workers on two machines holds one `ssh` session for as
+long as the realm stands, dialled from both ends at first: with `K`
+parts and `M` workers, a machine is asked for about
+`(M / K) × (M − M / K)` sessions, which its `sshd` must take
+(1,323 at 3,000 cells of 36 a machine over four). An `sshd` that
+sheds dials as they come is dialled again, which costs start time
+and none of the hold.
 
 The parts are started in any order and keep step by those words,
 with no time set beforehand. Each part starts its workers' nodes,
@@ -113,9 +129,17 @@ waits for their links to stand and says it is ready. The first then
 starts the person's node, waits for it to hold every cell and tells
 every other part the second the hold begins, half a minute on and
 five more seconds for each thousand cells; the others wait to be
-told. The day is played from that second by each machine's own
-clock, so the clocks must agree, and a part that stood ready after
-it says by how much and is past its bound.
+told, and refuse a second further off than that. The day is played
+from that second by each machine's own clock, so the clocks must
+agree: a part that stood ready after it says by how much and is
+past its bound, and each part counts the messages it heard before
+another's clock says they were written. Once its hold is read a
+part waits for the others' before it stops its nodes, so none
+counts a link another's end took.
+
+A part that dies leaves the others waiting: up to half an hour
+where it never said ready, and for the whole hold, counting what
+it lost, where it died after the begin was told.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \
@@ -130,7 +154,9 @@ and its machine. A message is counted by each part for the cells it
 holds, so the realm's figure is every part's together, and the realm
 held a size only where every part did. `--together` reads every
 part's result and says them as one: each measure with each part's
-figure beside it, none summed, and the count of them together.
+figure beside it, none summed, and the count of them together. It
+refuses results that are not of one run: each says the second its
+hold began, and they are one run's where that second is the same.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \
@@ -159,10 +185,13 @@ may write, since a node refuses a mesh that one may.
   between them, and their logs kept where a link went.
 - `parts.rs`: one realm run as parts, a part to a machine: what
   every part is given alike, when each size's hold begins, the way
-  to a worker on another part's machine and the one command that
-  answers a dial from one.
+  to a worker on another part's machine, and the words the parts
+  keep step by.
+- `far-link.sh`: the one command that answers a dial from another
+  part's machine, which `parts.rs` lays with its names filled. The
+  repository's check of shell scripts reads it; no test runs it.
 - `merged.rs`: the results of a realm run as parts read as one,
-  and the count of them together.
+  where they are of one run, and the count of them together.
 - `crossed.rs`: what crossed the links of a spread realm while it
   was held, as each node counts what it sent (`mycelium health`):
   the bytes a second the person's own line would carry were the

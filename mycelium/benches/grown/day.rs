@@ -129,6 +129,15 @@ impl Day {
         })
     }
 
+    /// This day in one number, the same wherever the same day is
+    /// read (FNV-1a over what the result file holds of it).
+    pub fn digest(&self) -> u64 {
+        let written = self.written().to_string();
+        let mixed =
+            |digest: u64, byte: u8| (digest ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+        written.bytes().fold(0xcbf2_9ce4_8422_2325, mixed)
+    }
+
     /// How many messages `cells` cells would have at the top of the
     /// mesh's folder, at the whole day's rate.
     pub fn at_the_top(&self, cells: usize) -> usize {

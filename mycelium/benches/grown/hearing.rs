@@ -92,6 +92,10 @@ struct Tally {
     /// sent once open.
     feed_first_bytes: AtomicU64,
     feed_bytes: AtomicU64,
+    /// Messages heard before they were written, as two machines'
+    /// clocks have it, and the furthest any was, in microseconds.
+    early: AtomicU64,
+    earliest: AtomicU64,
 }
 
 /// A watch's lines, read a chunk at a time: what is kept of the line
@@ -438,6 +442,19 @@ impl Hearing {
         }
     }
 
+    /// How many messages were heard before they were written: none on
+    /// one machine, and across two as many as their clocks' disagreeing
+    /// put there, each read as heard at once.
+    pub fn early(&self) -> Measure {
+        let furthest = self.tally.earliest.load(Ordering::Relaxed) / 1000;
+        let early = figure(self.tally.early.load(Ordering::Relaxed));
+        let named = "heard before written, by two clocks";
+        Measure::said("delivery", named, early, "").noted(format!(
+            "the furthest {furthest} ms before: no time from written to heard \
+             between parts is truer than the clocks agree"
+        ))
+    }
+
     /// What the watches heard of `played`, as measures.
     pub fn measures(&self, played: &Played, lost: usize, spread: bool) -> Vec<Measure> {
         let (told_within, told_since) = told_within(spread);
@@ -685,8 +702,14 @@ fn heard_in(
     let Some((index, written)) = opening(kept) else {
         return;
     };
+    let now = start.elapsed();
+    if let Some(before) = written.checked_sub(now) {
+        let before = u64::try_from(before.as_micros()).unwrap_or(u64::MAX);
+        tally.early.fetch_add(1, Ordering::Relaxed);
+        tally.earliest.fetch_max(before, Ordering::Relaxed);
+    }
     // Nobody hears once the run is done.
-    let _ = heard.send((index, start.elapsed().saturating_sub(written)));
+    let _ = heard.send((index, now.saturating_sub(written)));
 }
 
 /// Whether `line` holds `needle`.

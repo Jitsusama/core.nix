@@ -215,13 +215,24 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         (Some(file), Some(part)) => {
             let far_link = std::path::absolute(&asked.far_link)?;
-            Some(Parts::read(file, part, far_link)?)
+            // What the parts must be asked alike to be one realm.
+            let agreed = format!(
+                "{}-{}-{}-{}-{}-{:016x}",
+                asked.cells[0],
+                asked.a_machine.unwrap_or_default(),
+                asked.hold,
+                asked.beside.min(asked.cells[0]),
+                asked.passing,
+                day.digest()
+            );
+            Some(Parts::read(file, part, far_link, agreed)?)
         }
         _ => None,
     };
-    let shape = Shape {
+    let mut shape = Shape {
         a_machine: asked.a_machine,
         part: parts.as_ref().map(|parts| (parts.part(), parts.of())),
+        begin: None,
     };
     let run = Run {
         asked: &asked,
@@ -245,6 +256,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             ],
         });
         step.print();
+        shape.begin = parts.as_ref().and_then(Parts::begun);
         let failed = step.failed();
         steps.push(step);
         // Written after each size, so a later one that ends the run
@@ -303,10 +315,18 @@ fn measured(run: &Run, part: Part, cells: usize) -> Result<Step, Box<dyn Error>>
         measures.push(node.stopped()?);
         return Ok(Step { cells, measures });
     };
+    let machines = cells.div_ceil(each);
+    if let Some(parts) = part.filter(|parts| machines < parts.of()) {
+        return Err(format!(
+            "{machines} workers can't be run as {} parts: a part would hold none",
+            parts.of()
+        )
+        .into());
+    }
     let (spread, started) = spread::Spread::started(
         asked.folder.as_deref(),
         mycelium,
-        cells.div_ceil(each),
+        machines,
         (asked.beside, asked.beside_by),
         part,
     )?;
@@ -323,8 +343,10 @@ fn measured(run: &Run, part: Part, cells: usize) -> Result<Step, Box<dyn Error>>
             Err(error) => println!("its nodes' logs are not kept, as {error}"),
         }
     }
-    // No dial from another part's machine reaches a node once stopped.
+    // No part stops its nodes while another still reads its hold,
+    // and no dial from another part's machine reaches a node stopped.
     if let Some(parts) = part {
+        parts.over();
         parts.far_link_gone();
     }
     measures.extend(over?);
@@ -437,6 +459,7 @@ fn held(
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
     measures.push(hearing.late(&played));
+    measures.push(hearing.early());
     measures.extend(hearing.feeds());
     measures.extend(
         sampling

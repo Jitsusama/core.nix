@@ -25,6 +25,7 @@
 //! machine it runs on, and the person's node runs on the first part
 //! alone: the links between parts then cross a real network.
 
+use std::cmp::Reverse;
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt;
@@ -37,7 +38,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::bounds::Measure;
-use crate::crossed::{self, Crossed};
+use crate::crossed::{self, Crossed, link_gone};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
 use crate::parts::{self, Parts};
 
@@ -229,9 +230,9 @@ impl Spread {
         ];
         let person = match parts {
             Some(parts) => {
-                parts.far_link_laid(&here, machines)?;
+                parts.far_link_laid(&here)?;
                 measures.extend(linked(&workers, mycelium, (machines, beside))?);
-                parts.ready(machines)?;
+                parts.ready()?;
                 parts.first()
             }
             None => true,
@@ -269,9 +270,10 @@ impl Spread {
         self.person.as_ref().map(Node::pid)
     }
 
-    /// How many workers' nodes run here.
+    /// How many workers the realm is spread over, here or on another
+    /// part's machine.
     pub fn machines(&self) -> usize {
-        self.workers.len()
+        self.sockets.len()
     }
 
     /// What every node here says it has sent over its links, read now.
@@ -407,11 +409,17 @@ impl Spread {
         )
     }
 
+    /// Each worker whose node runs here, by its number, and its home.
+    fn numbered(&self) -> impl Iterator<Item = (usize, &Home)> {
+        let here = self.sockets.iter().enumerate();
+        let here = here.filter_map(|(machine, socket)| socket.as_ref().map(|_| machine));
+        here.zip(self.workers.iter().map(|(home, _)| home))
+    }
+
     /// The home of worker `machine`'s node, where it runs here.
     fn worker(&self, machine: usize) -> Option<&Home> {
-        self.sockets.get(machine)?.as_ref()?;
-        let before = self.sockets.iter().take(machine).flatten().count();
-        self.workers.get(before).map(|(home, _)| home)
+        let mut numbered = self.numbered();
+        numbered.find_map(|(worker, home)| (worker == machine).then_some(home))
     }
 
     /// The count of links the person's node's log says ended or
@@ -440,9 +448,11 @@ impl Spread {
         (count, why)
     }
 
-    /// Whether the person's node's log says any link ended or failed.
+    /// Whether the person's node's log says any link ended or failed,
+    /// or it runs on another part's machine, where the workers' logs
+    /// alone say what a link between two machines did.
     pub fn any_ended(&self) -> bool {
-        self.links_ended().0 > 0
+        self.person.is_none() || self.links_ended().0 > 0
     }
 
     /// Keeps in `folder` the end of the person's node's log, and of
@@ -450,12 +460,17 @@ impl Spread {
     /// ended or failed: a run on a machine nobody reads afterwards
     /// has its homes gone with it, and its table says only the one
     /// line before the first link went. Where the person's node runs
-    /// on another part's machine, the first few workers' here.
+    /// on another part's machine, the few workers' here whose logs
+    /// say the most links ended or failed.
     pub fn logs_kept(&self, folder: &Path) -> io::Result<()> {
         fs::create_dir_all(folder)?;
         if self.person.is_none() {
-            for (home, node) in self.workers.iter().take(WORKERS_KEPT) {
-                end_copied(&home.log(), &folder.join(format!("{}.log", node.pid())))?;
+            let mut most: Vec<(Reverse<usize>, usize, &Home)> = (self.numbered())
+                .map(|(worker, home)| (Reverse(crossed::gone_in(&home.log())), worker, home))
+                .collect();
+            most.sort_by_key(|&(gone, worker, _)| (gone, worker));
+            for (_, worker, home) in most.into_iter().take(WORKERS_KEPT) {
+                end_copied(&home.log(), &folder.join(format!("tern-{worker:04}.log")))?;
             }
             return Ok(());
         }
@@ -513,11 +528,6 @@ impl Spread {
         }
         Ok(stopped)
     }
-}
-
-/// Whether `line` of a node's log says a link ended or failed.
-fn link_gone(line: &str) -> bool {
-    line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
 }
 
 /// Whether `line` of a node's log says a newer link with a machine

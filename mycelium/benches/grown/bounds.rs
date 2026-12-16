@@ -47,6 +47,10 @@ pub struct Shape {
     /// Which part this run is and of how many, where the realm is run
     /// as parts.
     pub part: Option<(usize, usize)>,
+    /// The second since the epoch the hold every part shares began,
+    /// once this part was told it: what says its result is of one run
+    /// with the others'.
+    pub begin: Option<u64>,
 }
 
 /// What every run leaves out, whichever shape its realm has, said
@@ -300,7 +304,7 @@ pub fn write(
         "mycelium": mycelium,
         "hold_seconds": seconds,
         "cells_a_machine": shape.a_machine,
-        "part": shape.part.map(|(part, of)| json!({"part": part, "of": of})),
+        "part": shape.part.map(|(part, of)| json!({"part": part, "of": of, "begin": shape.begin})),
         "day": day.written(),
         "count": {
             "cells_held": held,
