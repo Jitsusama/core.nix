@@ -1,6 +1,9 @@
 //! The tests of Home: which devices are in the house, the controls each is
 //! declared with and where they stand, the answers, and the views at every
 //! width, all over the golden record.
+//!
+//! Long because every device's place, its controls and its views share the
+//! golden house, and a split would only copy it into each part.
 
 use terminal_kit::Pen;
 use terminal_kit::failure::shell_word;
