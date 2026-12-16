@@ -32,8 +32,9 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
             landed: Landed::MayThis,
             ..gave("slack-C1-1.000000", "mac", Gift::Stop)
         }],
-        "the Mac's failure is said, as that of a run that ran and so may have left \
-         the stop there, and it isn't asked again for the other stop"
+        "the Mac's failure is said, as that of a run that failed once its client \
+         started, read as one that may have left the stop there, and it isn't asked \
+         again for the other stop"
     );
     assert_eq!(
         unreached(&state, "slack-C1-1.000000"),
