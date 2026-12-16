@@ -29,7 +29,11 @@
 //! And an answer goes behind its sayer's presence the other way: one
 //! a session gave before it came to live on a worker this machine
 //! reached is held from that worker until a session there says the
-//! name that signed it, goes then, and is noted as held there.
+//! name that signed it, goes then, and is noted as held there. A
+//! link holds such an answer for the two hours a node counts a
+//! question as waiting, through its keeps and while the row the
+//! session left holds its name; every other line it holds an hour,
+//! and an answer too where one follows no sender.
 
 use super::*;
 
@@ -540,7 +544,7 @@ async fn an_answer_follows_its_sayer_to_no_worker_whose_lane_only_shares_its_nam
 /// as said on kestrel, a worker, where `labelled`, and as a session
 /// of skiff's own said it otherwise, which has ended here since and
 /// left its row, as one carried to another machine does.
-fn answered(skiff: &Memory, id: &str, labelled: bool) {
+pub(super) fn answered(skiff: &Memory, id: &str, labelled: bool) {
     let mut body = json!({"id": id, "from": "7ARV2T", "to": ["@20KSI7"], "re": "asked"});
     body["text"] = json!("done");
     if labelled {
@@ -623,6 +627,14 @@ async fn an_answer_said_here_goes_behind_its_sayer_to_the_worker_it_moved_to() {
     an_answer_goes_behind_its_sayer_to_tern(false).await;
 }
 
+/// The last turn of ten minutes, by the real clock, that fell two
+/// hours ago or before, in milliseconds: a link an answer follows
+/// its sender over sets aside one sent before it.
+fn answers_turn() -> i64 {
+    let ten = 10 * 60_000;
+    (now() - crate::unanswered::WITHIN_MS).div_euclid(ten) * ten
+}
+
 /// The id of the `n`th line 7ARV2T said, sent `minutes` ago.
 pub(super) fn ago(minutes: i64, n: usize) -> String {
     recent(minutes * 60_000, "7ARV2T", n)
@@ -667,5 +679,104 @@ async fn an_answer_is_held_an_hour_over_a_link_it_follows_no_sender_over() {
         (kept.contains(&young), kept.contains(&old)),
         (true, false),
         "the answer within its hour is kept for the next link, the other set aside: {kept:?}"
+    );
+}
+
+// A node counts a question as waiting for two hours, so a session
+// that comes to live on a worker is sent what it answered in those,
+// or it reads there as owing an answer it gave. The link holds an
+// answer that long through its keeps, and on to the turn of the ten
+// minutes after: one given 119 minutes before is held, and named
+// in the record kept for the next link, and one of 131 is set
+// aside, as is a line for the session itself said 61 minutes
+// before, which an hour holds as it does every line that is no
+// answer. One given a second after the last turn of ten minutes
+// that fell two hours before or earlier is over two hours old, or
+// within a second of it, and held still. That row judges nothing
+// where the ten minutes turn as the case runs, or turned under two
+// seconds before it, and says so.
+#[tokio::test(start_paused = true)]
+async fn an_answer_follows_its_sayer_to_a_worker_for_the_two_hours_its_question_waits() {
+    let skiff = skiff_with_an_asker();
+    let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+    let (within, past, theirs) = (ago(119, 0), ago(131, 1), ago(61, 2));
+    answered(&skiff, &within, true);
+    answered(&skiff, &past, true);
+    said(&skiff, &theirs, "@7ARV2T");
+    let turn = answers_turn();
+    let since_turn = now() - crate::unanswered::WITHIN_MS - turn;
+    let on_turn = recent(now() - turn - 1_000, "7ARV2T", 6);
+    answered(&skiff, &on_turn, true);
+    let marker = ago(0, 3);
+    said(&skiff, &marker, "#nobody");
+    let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+    early.extend(until_kept_as_held(&skiff, &mut lines, ("tern", &within)).await);
+    let any = [&within, &past, &theirs].map(|id| among(&early, id));
+    assert_eq!(any, [false; 3], "one went ahead of its session: {early:?}");
+    let kept = skiff.held_back("tern", 0);
+    let named = [&within, &past, &theirs].map(|id| kept.contains(id));
+    assert_eq!(
+        named,
+        [true, false, false],
+        "the record for the next link names the answer of 119 minutes alone: {kept:?}"
+    );
+    if since_turn > 2_000 && answers_turn() == turn {
+        assert!(
+            kept.contains(&on_turn),
+            "an answer is held until the ten minutes two hours end in have turned: {kept:?}"
+        );
+    } else {
+        eprintln!(
+            "skipped: ten minutes turned as this ran or just before, so its row judges nothing"
+        );
+    }
+
+    let terns = ago(0, 4);
+    let says_the_name = [reached_by("lane-1", &["7ARV2T"]), signed(&terns, "7ARV2T")];
+    says(&mut far_writing, &says_the_name).await;
+    until(&skiff, |store| store.message(&terns).is_some()).await;
+    let after = ago(0, 5);
+    said(&skiff, &after, "#nobody");
+    let went = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+    let fared = [&within, &past, &theirs].map(|id| among(&went, id));
+    assert_eq!(
+        fared,
+        [true, false, false],
+        "the answer of 119 minutes goes behind its sayer, and neither the one of 131 \
+         nor the line that answers nothing, of 61: {went:?}"
+    );
+}
+
+// A session carried to a worker is sent its answers once the row it
+// left holds its name no longer. Gull's row of the session stands
+// as tern's lane says the name and through two of the link's keeps,
+// and the answer, given ninety minutes before, is held from tern
+// all that while; gull's row is let go, and the answer goes with
+// the minute after.
+#[tokio::test(start_paused = true)]
+async fn an_answer_held_while_the_row_its_sayer_left_stands_follows_once_that_row_is_let_go() {
+    let skiff = skiff_with_an_asker();
+    let left = json!({"session": "lane-0", "addresses": ["7ARV2T"]});
+    let put = skiff.put_presence("lane-0", "gull", &left);
+    put.expect("a memory store puts");
+    let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+    says(&mut far_writing, &[reached_by("lane-1", &["7ARV2T"])]).await;
+    let told = |store: &Memory| (store.presences().iter()).any(|one| one.session == "lane-1");
+    until(&skiff, told).await;
+    let (answer, marker) = (ago(90, 0), ago(0, 1));
+    answered(&skiff, &answer, true);
+    said(&skiff, &marker, "#nobody");
+    let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+    early.extend(through_keeps(&mut lines, 2).await);
+    let ahead = among(&early, &answer);
+    assert!(!ahead, "it went while gull's row held the name: {early:?}");
+
+    let let_go = skiff.remove_presence("lane-0", "gull");
+    let_go.expect("a memory store lets a presence go");
+    let went = through_keeps(&mut lines, 2).await;
+    let followed = among(&went, &answer);
+    assert!(
+        followed,
+        "it went once the row it left was let go: {went:?}"
     );
 }

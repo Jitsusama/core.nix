@@ -21,8 +21,12 @@
 //!
 //! And how far back the first catch-up reads on a link to a machine
 //! linked at no time before, which reaches back to nothing: to one
-//! that is no worker it takes nothing said before the link.
+//! that is no worker it takes nothing said before the link, and to
+//! a worker what a session come to live there is owed. That case
+//! lays its lines by the helpers of the answers' cases in
+//! `ahead_unsaid.rs`.
 
+use super::ahead_unsaid::{ago, among, answered, skiff_with_an_asker};
 use super::*;
 
 /// An hour, which each case has its link stand before it lays a
@@ -227,5 +231,110 @@ async fn a_first_catch_up_to_a_machine_that_is_no_worker_takes_nothing_said_befo
         kestrel.message(&before),
         None,
         "a line for a peer from before the machines linked stays"
+    );
+}
+
+/// A link from skiff to tern, a worker skiff has linked at no time
+/// before, that has said its hello, an empty Have and a session of
+/// its own, lane-9, which says no name a case asks of; with what
+/// skiff said over it until it had said its machine. Skiff takes
+/// tern's frames in turn and its first catch-up answers the Have,
+/// so once skiff holds lane-9 that catch-up has run.
+async fn skiff_linked_to_a_new_worker(
+    skiff: &Memory,
+) -> (WriteHalf<DuplexStream>, FarLines, Vec<Frame>) {
+    let as_a_worker = |connection: Connection| Connection {
+        worker: true,
+        ..connection
+    };
+    let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), as_a_worker, None);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    let opening = [
+        Frame::Hello(realm("tern").hello()),
+        have,
+        reached_by("lane-9", &["9BY5T0"]),
+    ];
+    says(&mut far_writing, &opening).await;
+    let mut lines = BufReader::new(far_reading).lines();
+    let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    let holds_terns = |store: &Memory| {
+        let held = store.presences();
+        held.iter()
+            .any(|one| one.elsewhere.as_deref() == Some("tern"))
+    };
+    until(skiff, holds_terns).await;
+    (far_writing, lines, heard)
+}
+
+// A session is carried to a worker made for it as often as to one
+// that stood, and is owed there what it answered and what was said
+// to it. The link to a worker linked at no time before reaches back
+// to nothing, and its first catch-up takes, of what was said before
+// it, what names peers alone: an answer of the two hours a question
+// waits, and any other line of the hour one is held. The answer of
+// 119 minutes and the lines said half an hour before to the session
+// and to its own group go once tern's lane says the name, and none
+// before it. The answer of 121 minutes and the line said to the
+// session 61 minutes before go at no time. Nor do those of five
+// minutes before that name a group, alone or beside the session,
+// name what can't be judged beside it, or name nobody, though the
+// last is an answer: each is talk from before tern was linked.
+#[tokio::test]
+async fn a_first_catch_up_to_a_new_worker_takes_what_a_session_come_there_is_owed() {
+    let skiff = skiff_with_an_asker();
+    let (answer, old_answer) = (ago(119, 0), ago(121, 1));
+    answered(&skiff, &answer, true);
+    answered(&skiff, &old_answer, true);
+    let (theirs, old_theirs, talk) = (ago(30, 2), ago(61, 3), ago(5, 4));
+    said(&skiff, &theirs, "@7ARV2T");
+    said(&skiff, &old_theirs, "@7ARV2T");
+    said(&skiff, &talk, "#nobody");
+    let (own, beside, to_nobody) = (ago(30, 8), ago(5, 9), ago(5, 10));
+    said(&skiff, &own, "#peer/7arv2t");
+    let both = json!({"id": beside, "to": ["@7ARV2T", "#nobody"], "text": "for both"});
+    skiff.send_here(&beside, both);
+    let mut none = json!({"id": to_nobody, "from": "7ARV2T", "to": [], "re": "asked"});
+    none["text"] = json!("done");
+    skiff.send_here(&to_nobody, none);
+    let unjudged = ago(5, 11);
+    let either = json!({"id": unjudged, "to": ["@7ARV2T", "nobody"], "text": "for either"});
+    skiff.send_here(&unjudged, either);
+    let (mut far_writing, mut lines, mut early) = skiff_linked_to_a_new_worker(&skiff).await;
+    let marker = ago(0, 5);
+    said(&skiff, &marker, "#nobody");
+    early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
+    let all = [
+        &answer,
+        &theirs,
+        &own,
+        &old_answer,
+        &old_theirs,
+        &talk,
+        &beside,
+        &to_nobody,
+        &unjudged,
+    ];
+    assert_eq!(
+        all.map(|id| among(&early, id)),
+        [false; 9],
+        "one said before the link went ahead of the session that says the name: {early:?}"
+    );
+
+    let terns = ago(0, 6);
+    let says_the_name = [reached_by("lane-1", &["7ARV2T"]), signed(&terns, "7ARV2T")];
+    says(&mut far_writing, &says_the_name).await;
+    until(&skiff, |store| store.message(&terns).is_some()).await;
+    let after = ago(0, 7);
+    said(&skiff, &after, "#nobody");
+    let went = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+    assert_eq!(
+        all.map(|id| among(&went, id)),
+        [true, true, true, false, false, false, false, false, false],
+        "the answer of 119 minutes and the two lines of thirty go behind the session, and \
+         not the answer of 121, the line of 61, or one that names a group, nobody or what \
+         can't be judged: {went:?}"
     );
 }
