@@ -111,6 +111,7 @@ mod waiting;
 pub mod ways;
 mod ways_passed;
 mod weigh;
+pub(crate) mod written;
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -5640,16 +5641,13 @@ impl<S: Store> End<S> {
         if self.copies().is_some() {
             return relinked;
         }
-        // Written only where it says more than the last written did
-        // ([`stubs::Written`]); one the store refused is put again.
-        match (self.linked.kept.as_ref()).map(|kept| kept.more(&said)) {
-            Some(stubs::More::Nothing) => return relinked,
-            Some(stubs::More::Links(all)) => said.links = all,
-            Some(stubs::More::Else) | None => {}
+        // Written only where it says more than the last written did,
+        // and never with nothing declared over a record that declares
+        // while its node has yet to answer here ([`written::Kept`]).
+        let at = tokio::time::Instant::now();
+        if let Some(put) = (self.linked.kept).keep(&self.store, &mut said, answered, at) {
+            self.kept(&said.name, put);
         }
-        let put = self.store.put_machine(&said);
-        self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
-        self.kept(&said.name, put);
         relinked
     }
 

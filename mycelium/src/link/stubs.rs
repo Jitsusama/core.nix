@@ -497,7 +497,7 @@ pub struct Linked {
     /// links stand with were dropped, said once likewise.
     pub unnamed: bool,
     /// The other end's machine as this end last wrote it to the store.
-    pub kept: Option<Written>,
+    pub kept: super::written::Kept,
     /// The machines this end holds as ones the other links itself.
     pub spared: Spared,
     /// Whether the other end takes a word of who lives on the

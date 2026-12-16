@@ -3482,7 +3482,19 @@ node logs. The end hearing it keeps what the machine last declared
 over that link while it declares nothing, for 10 minutes at most, so
 a node restarting or slow to answer leaves its machine's ground as it
 was; past that, the machine reads as declaring nothing. A declaration
-said again replaces it at once. Where the node did answer, declaring
+said again replaces it at once. A new link has heard nothing over
+itself, so while its node has answered nothing on it, the end hearing
+it writes each such word with what its record of the machine declared
+at the first of them, for 10 minutes at most from that first, and as
+said past that. A link made again begins those 10 minutes again. A
+record that reads as having left stands for nothing, since its
+leaving may be the node's own word of a machine it let go, which a
+machine made again under that name never said. Only the record
+stands so: what the end shares with the machine goes by what this
+link heard. Whatever reads the record meanwhile reads that older
+word, as a node does that judges a carry to a machine beside it by
+what the machine declares. Where the node
+did answer, declaring
 nothing, or an end reading its declaration's file itself found it
 declares nothing or couldn't read it, the end says
 `declares_nothing: true` (left out when false),
