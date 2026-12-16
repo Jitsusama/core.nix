@@ -1,7 +1,8 @@
 /**
  * Reads the number each constant of the package's code says, and weighs
  * what the code says against its table of clocks, paces and bounds
- * (`data/clocks.json`), for `every-clock-has-its-row.test.ts`.
+ * (a row a file under `data/clocks/`, and the rows `data/clocks.json`
+ * still holds), for `every-clock-has-its-row.test.ts`.
  *
  * A constant's number is read from its source, never by loading the
  * module: a literal, or arithmetic over literals and other constants by
@@ -90,8 +91,11 @@ const SCRIPT_NUMBER = /^(\d+)[ \t]*(?:#.*)?$/;
 /** The table's version this rule reads. */
 const VERSION = 1;
 
-/** Where the table is, for the words a fault says. */
+/** Where the rows not yet in files of their own are, for the words a fault says. */
 const TABLE = "data/clocks.json";
+
+/** The folder that holds a row a file. */
+const ROWS = "data/clocks";
 
 /** Where the waiting list is, for the words a fault says. */
 const WAITING = "tests/package/runtime/clocks-waiting.txt";
@@ -404,6 +408,16 @@ function folderKeyOf(where: string, name: string): string {
 	return keyOf(where.slice(0, where.lastIndexOf("/") + 1), name);
 }
 
+/**
+ * The file a constant's row is kept in: its code file's path with `+`
+ * for each `/`, a `+`, and its name. Two changes that each add a clock
+ * then add two files, and git joins them with nothing to settle, where
+ * two rows added to one table met at the same line.
+ */
+export function rowFileOf(where: string, name: string): string {
+	return `${ROWS}/${where.replaceAll("/", "+")}+${name}.json`;
+}
+
 /** Whether two numbers are one, past what arithmetic in floats loses. */
 function same(one: number, other: number): boolean {
 	return Math.abs(one - other) <= 1e-9 * Math.max(1, Math.abs(one));
@@ -416,25 +430,28 @@ function inSource(row: Row): number | undefined {
 	return unit === undefined ? undefined : row.number * unit;
 }
 
-/** What is wrong with one row, set against what its file says. */
-function rowFaults(row: Row, said: SaidRead): string[] {
+/**
+ * What is wrong with one row, set against what its file says. `from`
+ * is where the row is kept, the table or a file of its own.
+ */
+function rowFaults(row: Row, said: SaidRead, from: string): string[] {
 	const at = keyOf(row.where, row.name);
 	const file = said.get(row.where);
 	if (file === undefined) {
 		return [
-			`${TABLE} has a row for ${at}, and the rule read no code file ${row.where}: say where the constant lives now, or take the row out with the constant`,
+			`${from} has a row for ${at}, and the rule read no code file ${row.where}: say where the constant lives now, or take the row out with the constant`,
 		];
 	}
 	const numbers = file.get(row.name);
 	if (numbers === undefined) {
 		return [
-			`${TABLE} has a row for ${at}, and ${row.where} declares no constant ${row.name}: name it as it is now, or take the row out with the constant`,
+			`${from} has a row for ${at}, and ${row.where} declares no constant ${row.name}: name it as it is now, or take the row out with the constant`,
 		];
 	}
 	const wanted = inSource(row);
 	if (wanted === undefined) {
 		return [
-			`${TABLE} says ${at} in "${row.unit}", and a constant named _MS is said in one of ${[...TIME_UNITS.keys()].join(", ")}`,
+			`${from} says ${at} in "${row.unit}", and a constant named _MS is said in one of ${[...TIME_UNITS.keys()].join(", ")}`,
 		];
 	}
 	return numbers.flatMap((number) => {
@@ -448,7 +465,7 @@ function rowFaults(row: Row, said: SaidRead): string[] {
 		}
 		if (same(number, wanted)) return [];
 		return [
-			`${at} says ${number} and its row in ${TABLE} says ${row.number} ${row.unit}: change the row's number in the change that changes the constant, and its why with it`,
+			`${at} says ${number} and its row in ${from} says ${row.number} ${row.unit}: change the row's number in the change that changes the constant, and its why with it`,
 		];
 	});
 }
@@ -459,16 +476,53 @@ function outOfOrder(lines: readonly string[]): string[] {
 }
 
 /**
+ * The rows kept a file each, by their key, and a fault for each file
+ * that is no row, is named for another constant than the one it says,
+ * or says a constant the table says too.
+ */
+function rowsInFiles(
+	files: ReadonlyMap<string, unknown>,
+	tabled: ReadonlySet<string>,
+): { rows: [row: Row, from: string][]; faults: string[] } {
+	const rows: [Row, string][] = [];
+	const faults: string[] = [];
+	for (const [file, entry] of files) {
+		if (!isRow(entry)) {
+			faults.push(
+				`${file} holds ${JSON.stringify(entry)}, which is no row: say its name, where, number, unit and why`,
+			);
+			continue;
+		}
+		const key = keyOf(entry.where, entry.name);
+		const named = rowFileOf(entry.where, entry.name);
+		if (file !== named) {
+			faults.push(
+				`${file} holds the row for ${key}, and a row's file is named for its code file and its constant: name it ${named}`,
+			);
+		}
+		if (tabled.has(key)) {
+			faults.push(
+				`${key} has a row in ${TABLE} and another in ${file}: a clock has one row, so take one of the two out`,
+			);
+		}
+		rows.push([entry, file]);
+	}
+	return { rows, faults };
+}
+
+/**
  * Everything wrong between the table, the waiting list and the code: a
  * fault a line, each saying what to do. `said` is what every code file's
  * constants say ({@link codeSaid}); `waiting` is the waiting list's
  * lines, a file and a name each, or a folder ending `/` and a name
- * ({@link folderKeyOf}).
+ * ({@link folderKeyOf}); `files` is what each file under the rows'
+ * folder holds, by its path ({@link rowFileOf}).
  */
 export function clockFaults(
 	table: unknown,
 	waiting: readonly string[],
 	said: SaidRead,
+	files: ReadonlyMap<string, unknown> = new Map(),
 ): string[] {
 	const { rows, faults } = rowsOf(table);
 	const rowed = rows.map((row) => keyOf(row.where, row.name));
@@ -477,7 +531,13 @@ export function clockFaults(
 			`${TABLE} has the row for ${key} out of order or twice: rows go by where, then name, each as LC_ALL=C sort orders it, once each`,
 		);
 	}
-	for (const row of rows) faults.push(...rowFaults(row, said));
+	for (const row of rows) faults.push(...rowFaults(row, said, TABLE));
+	const filed = rowsInFiles(files, new Set(rowed));
+	faults.push(...filed.faults);
+	for (const [row, from] of filed.rows) {
+		faults.push(...rowFaults(row, said, from));
+		rowed.push(keyOf(row.where, row.name));
+	}
 
 	for (const line of outOfOrder(waiting)) {
 		faults.push(
@@ -509,7 +569,7 @@ export function clockFaults(
 				byFolder.set(folder, (byFolder.get(folder) ?? 0) + 1);
 			} else {
 				faults.push(
-					`${key} is named like a clock and has no row: add one to ${TABLE} saying its number, unit and why`,
+					`${key} is named like a clock and has no row: add the file ${rowFileOf(where, name)} saying its name, where, number, unit and why`,
 				);
 			}
 		}

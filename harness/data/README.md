@@ -3,13 +3,24 @@
 What the package keeps as data, for its own code and for programs
 outside it to read from the install, so the two can't drift.
 
-- `clocks.json`: the package's clocks, paces and bounds, a row each:
+- `clocks/`: the package's clocks, paces and bounds, a row a file:
   how long something waits, how often it looks, how many it lets
   through. Each number is a constant in the code that uses it, and the
   row says the constant's `name`, `where` it is declared, its `number`,
   its `unit` and `why`. A constant named `_MS` says its row's number in
   `ms`, `s`, `min`, `h` or `d`; any other says the constant's own
-  number, its unit in words. Rows go by `where`, then `name`.
+  number, its unit in words. A row's file is named for its code file
+  and its constant, the path with `+` for each `/`, a `+` and the
+  name: `lib/mesh/need-start.ts` and `SEED_MOST_BYTES` make
+  `clocks/lib+mesh+need-start.ts+SEED_MOST_BYTES.json`. So two changes
+  that each add a clock add two files, and git joins them with nothing
+  to settle.
+- `clocks.json`: the rows of that table written before a row was a
+  file, one sorted array, by `where`, then `name`. The rule reads them
+  with the files, and a clock said in both fails. Add no row here: two
+  changes that do meet at one line, and one goes back to its writer.
+  A row moves to a file of its own in any change that touches it.
+  What follows is so of a row wherever it is kept.
   `tests/package/runtime/every-clock-has-its-row.test.ts` fails where
   a row and its constant say different numbers, where a row's constant
   is gone, and where a constant named `_MS`, `_AN_HOUR` or `_A_DAY`
@@ -28,8 +39,8 @@ outside it to read from the install, so the two can't drift.
   added beside a new constant does not. A bound named another way has
   a row only where somebody wrote one, and that row can leave with its
   number changed and nothing said. A row's `why` is prose nothing
-  checks. `version` changes only when a field changes meaning, and the
-  rule reads version 1 alone.
+  checks. `clocks.json`'s `version` changes only when a field changes
+  meaning, and the rule reads version 1 alone.
 - `fence-hidden.json`: what the agent fence keeps from every command,
   read by `lib/internal/fence/fence-hidden.ts`. Core's secret asks read it
   through the install's current link, to hide the same paths from a
