@@ -20,18 +20,22 @@
  * after it. The share carrying a rename of a growing hypha is the
  * node's to build (G2E0EI, 16 December 2026).
  *
- * Run it bare for what it would do. It writes only where it is told
- * two things nothing on a machine can read for it: that this machine's
- * node reads a hypha's id under `HYPH-` (`--node-takes-hyph`; a node
- * that doesn't passes a renamed record over), and where the node keeps
- * its shares (`--shared DIR`, once a realm, the `shared` folder of the
- * realm's mycelium state folder), or that it runs no node
- * (`--no-node`). Keep the printout: it is the record of what moved.
+ * Run it bare for what it would do. It writes only where this
+ * machine's node says it reads a hypha's id under `HYPH-`, since a
+ * node that doesn't passes a renamed record over: the node says
+ * `takes_hyph` of its own machine in `mycelium machines`, from what
+ * its own build reads, and no hand vouches for it (KP0L6A's ruling,
+ * 16 December 2026). It is told one thing nothing reads for it: where
+ * the node keeps its shares (`--shared DIR`, once a realm, the
+ * `shared` folder of the realm's mycelium state folder), or that the
+ * machine runs no node (`--no-node`), which asks none. Keep the
+ * printout: it is the record of what moved.
  *
- *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node]
- *     [--write --node-takes-hyph]
+ *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]
  */
 
+import { execFileSync } from "node:child_process";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
 import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
@@ -42,12 +46,20 @@ import {
 } from "../lib/internal/quest/workspace/workspace-root.ts";
 
 const USAGE =
-	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write --node-takes-hyph]";
+	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]";
+
+/** How long the node is given to list its machines. */
+const LIST_MS = 20_000;
+
+const NODE_UNSAID =
+	"Nothing is renamed: this machine's node doesn't say it reads a hypha's id under HYPH (no takes_hyph of this machine in `mycelium machines`), and a node that doesn't passes a renamed record over.";
 
 /** What the command line asked, or why it can't be done as asked. */
 export interface Asked {
 	readonly write: boolean;
 	readonly shared: readonly string[];
+	/** Whether the machine was said to run no node, so none is asked. */
+	readonly noNode: boolean;
 	readonly refused?: string;
 }
 
@@ -61,34 +73,74 @@ export function asked(args: readonly string[]): Asked {
 		if (word === "--shared" && folder !== undefined) {
 			shared.push(folder);
 			at += 1;
-		} else if (["--write", "--node-takes-hyph", "--no-node"].includes(word))
-			flags.add(word);
-		else return { write: false, shared, refused: USAGE };
+		} else if (["--write", "--no-node"].includes(word)) flags.add(word);
+		else return { write: false, shared, noNode: false, refused: USAGE };
 	}
 	const write = flags.has("--write");
-	if (flags.has("--no-node") && shared.length > 0)
-		return { write, shared, refused: USAGE };
-	if (write && !flags.has("--node-takes-hyph"))
+	const noNode = flags.has("--no-node");
+	if (noNode && shared.length > 0)
+		return { write, shared, noNode, refused: USAGE };
+	if (write && shared.length === 0 && !noNode)
 		return {
 			write,
 			shared,
-			refused:
-				"Nothing is renamed: say --node-takes-hyph once this machine's node reads a hypha's id under HYPH, since a node that doesn't passes a renamed record over.",
-		};
-	if (write && shared.length === 0 && !flags.has("--no-node"))
-		return {
-			write,
-			shared,
+			noNode,
 			refused:
 				"Nothing is renamed: name the folder the node keeps its shares in with --shared, once a realm, or say --no-node on a machine that runs none.",
 		};
-	return { write, shared };
+	return { write, shared, noNode };
+}
+
+/**
+ * Whether the node's list of machines says the machine `host` reads a
+ * hypha's id under `HYPH-`: its `takes_hyph` is `true`. A list that
+ * can't be read, one that names no such machine, and a machine that
+ * says nothing or any other word are all a no, as a node from before
+ * the word says nothing.
+ */
+export function nodeTakesHyph(listed: string | undefined, host: string) {
+	if (listed === undefined) return false;
+	let machines: unknown;
+	try {
+		machines = JSON.parse(listed)?.Ok?.Machines;
+	} catch {
+		return false;
+	}
+	if (!Array.isArray(machines)) return false;
+	const short = host.split(".")[0];
+	return machines.some(
+		(machine) =>
+			(machine?.name === host || machine?.name === short) &&
+			machine?.takes_hyph === true,
+	);
+}
+
+/** What this machine's node lists of its machines, or undefined where it lists none. */
+function machinesListed(): string | undefined {
+	try {
+		return execFileSync("mycelium", ["machines", "-o", "json"], {
+			encoding: "utf8",
+			maxBuffer: 64 * 1024 * 1024,
+			stdio: ["ignore", "pipe", "ignore"],
+			timeout: LIST_MS,
+		});
+	} catch {
+		return undefined;
+	}
 }
 
 async function main(): Promise<void> {
 	const said = asked(process.argv.slice(2));
 	if (said.refused !== undefined) {
 		console.error(said.refused);
+		process.exit(2);
+	}
+	if (
+		said.write &&
+		!said.noNode &&
+		!nodeTakesHyph(machinesListed(), hostname())
+	) {
+		console.error(NODE_UNSAID);
 		process.exit(2);
 	}
 	const registries = everyRealmsDir("state", "quest-workflow").map((dir) =>
@@ -99,7 +151,13 @@ async function main(): Promise<void> {
 	const beside = [...new Set([questWorkspacesRoot(), cacheWorkspacesRoot()])];
 	for (const dir of everyRealmsDir("data", "quest-workflow")) {
 		const root = join(dir, "quests");
-		const pass = reIdPass({ root, sessionsOn, beside, ...said });
+		const pass = reIdPass({
+			root,
+			sessionsOn,
+			beside,
+			shared: said.shared,
+			write: said.write,
+		});
 		process.stdout.write(formatPass(root, pass));
 	}
 	if (!said.write) console.log("Nothing was renamed; --write does it.");

@@ -1,0 +1,7 @@
+{
+	"name": "LIST_MS",
+	"where": "scripts/hypha-re-id.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the re-id of ended hyphae gives this machine's node to list its machines before it reads the node as not saying it takes a hypha's id under HYPH, and so renames nothing."
+}
