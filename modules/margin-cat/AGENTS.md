@@ -839,14 +839,11 @@ launched she's two rows lower over her push, and in flight she holds her head up
 reach. Her head's edge and her tail's tip, which the side of two of its drawings cut off,
 are drawn whole.
 
-The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. No end
-is drawn on the ball now: her paw keeps its end where she pinned the ball, and the shell
-lays it from there to the ball, as long as the ball has rolled (`README.md`, Her Yarn).
-The ball turns as a wheel does, an eighth of a turn a drawing, forward as it rolls one way
-and back the other, and lies as it stopped: a belt of strands through its middle turns with
-it, level, rising, upright, falling, with its other windings lying across the belt, so each
-of its four drawings is plainly another. It rolled in by itself then; since 16 Dec it
-drops in from above, wound, with no thread.
+The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. Her paw
+keeps its end now where she pinned the ball, and the shell lays it from there to the ball,
+as long as the ball has rolled (`README.md`, Her Yarn). The ball turns as a wheel does, an
+eighth of a turn a drawing, and lies as it stopped, each of its four drawings plainly
+another. Since 16 Dec it drops in from above, wound, with no thread.
 
 A play that brings its own thing where her yarn lies shows that thing from its first
 frame, coming in from the edge, while the lying yarn fades beside it: nothing waits behind
@@ -1607,10 +1604,17 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15
   degrees on from the one before"
-- Owed since 2026-12-16: never climbing the screen's side where
-  a window has none; she, the puppy and the mail staying on their window as a workspace
-  slides; nothing cut off at a window's edge; the butterfly never a beetle; the yarn wound,
-  dropped in from above, unravelling off the window's side to the screen's bottom; and the
-  puppy's flow, which The Puppy Brings the Letters holds with these words.
+- Held by `margin-cat-journeys.qml`: "from the floor she climbs the window in view by either
+  edge of the screen"
+- Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
+  drags its workspace"
+- Held by `margin-cat-games.qml`: "the yarn drops in from wholly over the screen's top, two
+  cells short of its paws"
+- Held by `margin-cat-games.qml`: "sent off her window's side she pays its thread out in
+  three beats, then lets go"
+- Held by `margin-cat-chases.qml`: "the butterfly flies in over the screen's edge, not her
+  window's, and off over it"
+- Owed since 2026-12-16: the puppy cut off at her top's end; the butterfly never a beetle;
+  and the puppy's flow, which The Puppy Brings the Letters holds with these words.
 
 [design]: ../../docs/design.md

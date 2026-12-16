@@ -24,6 +24,7 @@ import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/fir
 import { type NodeStart, startedFrom } from "../../../../lib/mesh/node.ts";
 import type { Need } from "../../../../lib/mesh/placement.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";
+import { useUnlikeSaid } from "../../../support/unlike-said.ts";
 
 vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
@@ -31,6 +32,9 @@ vi.mock("node:os", async (actual) => ({
 }));
 
 const ROOM = "v2s-gcp-provider-pur3w9-1796385722";
+
+/** The refusals said for a node to count, in each test. */
+const unlikeSaid = useUnlikeSaid();
 const QUEST = "QEST-20261025-85PKB2";
 
 /** A start's name, a session's kind of id, named at 16:21:29 UTC on 4 December. */
@@ -147,6 +151,9 @@ describe("the level a pi starts at on a cloud room", () => {
 		expect(asked, "the room's node is asked nothing").toEqual([]);
 		expect(shared, "no quest is shared").toEqual([]);
 		expect(made, "no folder is made").toEqual([]);
+		expect(unlikeSaid(), "a refusal only a room makes").toEqual([
+			"harness:spawn",
+		]);
 	});
 
 	// A room's node raises a start handed no fence to its fence, so only
