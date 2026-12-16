@@ -604,8 +604,8 @@ mod tests {
     // there with its status stamped as at work. No folder behind
     // the one found is asked, and so none of them can hold it; a
     // folder that can't be looked up is passed over; and the pass
-    // is told on that folder's disk and in its band, whichever is
-    // watched beside it.
+    // is told on that folder's disk, whichever is watched beside
+    // it, in the band handed with it or else in the disk's own.
     #[test]
     fn the_disk_a_pass_is_told_on_before_its_survey_is_looked_for_held_as_out() {
         let home = tempfile::tempdir().unwrap();
@@ -626,13 +626,14 @@ mod tests {
             boot: String::new(),
         };
         let took = || std::mem::take(&mut *looks.lock().unwrap());
-        let told = |guard: &mut Guard, folders: &[PathBuf]| {
+        let told_in = |guard: &mut Guard, folders: &[PathBuf], band: Option<Band>| {
             let asked = folders.iter().map(PathBuf::as_path);
-            let told = guard.tell_before_survey(&tick, asked, (None, Why::Clear));
+            let told = guard.tell_before_survey(&tick, asked, (band, Why::Clear));
             let on = guard.passing.as_ref();
             let on = on.map(|passing| (passing.path.clone(), passing.band));
             (told, on, took())
         };
+        let told = |guard: &mut Guard, folders: &[PathBuf]| told_in(guard, folders, None);
         let unwatched = told(&mut guard, &folders);
         guard.watch(&tick);
         guard
@@ -646,6 +647,7 @@ mod tests {
         let watched = told(&mut guard, &folders);
         let turned = [folders[0].clone(), folders[2].clone(), folders[1].clone()];
         let other = told(&mut guard, &turned);
+        let handed = told_in(&mut guard, &turned, Some(Band::Healthy));
         let held = |folders: &[PathBuf]| -> Vec<(PathBuf, bool)> {
             folders
                 .iter()
@@ -653,7 +655,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(
-            (unwatched, watched, other),
+            (unwatched, watched, other, handed),
             (
                 (false, None, held(&folders)),
                 (true, first, held(&folders[..2])),
@@ -661,13 +663,20 @@ mod tests {
                     true,
                     Some((PathBuf::from("/two"), Band::Filling)),
                     held(&turned[..2])
+                ),
+                (
+                    true,
+                    Some((PathBuf::from("/two"), Band::Healthy)),
+                    held(&turned[..2])
                 )
             ),
             "a pass was told at work on a disk nothing watched; or wasn't told on \
-             the disk, and in the band, of the first folder asked that could be \
-             looked up, whichever of two watched disks that lay on; or a folder's \
-             disk wasn't looked for up to that one and no further, or was with \
-             the step held as out by nothing"
+             the disk of the first folder asked that could be looked up, whichever \
+             of two watched disks that lay on, in that disk's band or in the one \
+             handed with it; or a folder's disk wasn't looked for up to that one \
+             and no further, or was with the step held as out by nothing; or the \
+             status the telling writes, in the case's own folder, couldn't be \
+             written, which leaves a pass told on none"
         );
     }
 

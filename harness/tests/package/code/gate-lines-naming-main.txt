@@ -3,6 +3,8 @@
 # its script's name, sorted. The case fails where a line here changes
 # or a new one comes: weigh what the line reads of main against
 # scripts/judged-by-main.txt, then say the line here as it now stands.
+gate-here.sh: if [[ -n ${asked_main:-} ]]; then
+gate-here.sh: landed=$(stored rev-list --since="$since" "$asked_main" 2> /dev/null) || landed=""
 gate-objects.sh: [[ $began_on =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
 gate-objects.sh: [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
 gate-objects.sh: asked_main=$main_id

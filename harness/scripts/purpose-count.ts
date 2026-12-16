@@ -22,10 +22,14 @@
  * cell known here only through another machine's link says its
  * address and nothing of its work, so it is counted apart as unread
  * rather than as a cell with no quest and no purpose, which it could
- * never mend. A presence whose process died is counted until the mesh
- * sweeps it, and a machine nobody types at holds no line of his, which
- * the section says rather than a nought. What could not be read is
- * said as that and never as none.
+ * never mend. A presence outlasts its session until the mesh sweeps
+ * it, and on Joel's laptop on 16 December those were 21 of the 37 the
+ * count took as live, so a session that is gone, by the one answer the
+ * mesh gives of who is there (liveness.ts), is left out and said as
+ * left. One that can't be judged, as a session elsewhere while no node
+ * answers, is taken as there, as the mesh takes it. A machine nobody
+ * types at holds no line of his, which the section says rather than a
+ * nought. What could not be read is said as that and never as none.
  *
  * Node runs it as it stands, for a cell that wants the count now:
  *
@@ -33,7 +37,7 @@
  */
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { isSessionId } from "../lib/core/session/roster.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
@@ -45,6 +49,13 @@ import {
 	countAsked,
 } from "../lib/internal/session/own-lines-asked.ts";
 import { isQuestId } from "../lib/mesh/hyphae.ts";
+import { census } from "../lib/mesh/liveness.ts";
+import {
+	type AskNode,
+	homeNodeSocket,
+	nodeSocket,
+	sessionsAt,
+} from "../lib/mesh/node.ts";
 import { presenceFrom } from "../lib/mesh/presence.ts";
 import { count, noun, verb } from "../lib/ui/count.ts";
 
@@ -78,6 +89,8 @@ export interface PurposeCount {
 	readonly unread: number;
 	/** The mesh folders that could not be listed, which may hold cells. */
 	readonly unlisted: number;
+	/** The sessions left out as gone, though a presence of theirs is kept. */
+	readonly left: number;
 	/** The lines the person typed here in the last day that ask a cell what it is for. */
 	readonly asked: AskedCounted;
 }
@@ -166,7 +179,8 @@ function questsStating(cells: readonly Cell[]): Map<string, Set<string>> {
 /**
  * Count `presences`, each as its file's JSON gives it, for the machine
  * `here`, with `asked` the lines counted beside them, as read at `now`
- * from mesh folders of which `unlisted` could not be listed.
+ * from mesh folders of which `unlisted` could not be listed. The
+ * sessions of `gone` are left out, and counted as left.
  */
 export function purposeCount(
 	presences: readonly unknown[],
@@ -174,8 +188,10 @@ export function purposeCount(
 	asked: AskedCounted,
 	now: number,
 	unlisted = 0,
+	gone: ReadonlySet<string> = new Set(),
 ): PurposeCount {
-	const every = cellsOf(presences, here);
+	const kept = cellsOf(presences, here);
+	const every = kept.filter((cell) => !gone.has(cell.session));
 	const cells = every.filter((cell) => !cell.stub);
 	const known = new Set(
 		cells.flatMap((cell) => cell.addresses.map((one) => one.toUpperCase())),
@@ -221,6 +237,7 @@ export function purposeCount(
 		),
 		unread: every.length - cells.length,
 		unlisted,
+		left: kept.length - every.length,
 		asked,
 	};
 }
@@ -248,6 +265,11 @@ function askedSaid(asked: AskedCounted): string {
 /** What the section says of the cells it could not count, or nothing. */
 function uncountedSaid(report: PurposeCount): string {
 	const said: string[] = [];
+	if (report.left > 0) {
+		said.push(
+			`${count(report.left, "presence")} of ${noun(report.left, "a session", "sessions")} that ${verb(report.left, "is", "are")} gone ${verb(report.left, "is", "are")} left out.`,
+		);
+	}
 	if (report.unread > 0) {
 		said.push(
 			`${count(report.unread, "more cell")} ${verb(report.unread, "is", "are")} known here only by address, through another machine's link, with nothing of ${noun(report.unread, "its", "their")} work to read.`,
@@ -342,13 +364,56 @@ function askedIn(
 }
 
 /**
- * The count as this machine holds it: the presences of every realm it
- * keeps a mesh for, read now, and the lines typed in the day before
- * `until`.
+ * The sessions of `presences`, each as its file's JSON gives it, that
+ * are gone: every presence of theirs that doesn't say it ended is
+ * judged so by `judge`, which asks `node` of a session elsewhere. One
+ * that says it ended is the count's own to leave out.
  */
-export function purposeCountHere(until: number): PurposeCount {
-	const listed = everyRealmsDir("state", "mesh-workflow").map((mesh) =>
-		presencesIn(join(mesh, "presence")),
+export async function sessionsGone(
+	presences: readonly unknown[],
+	node: AskNode,
+	judge: typeof census = census,
+): Promise<Set<string>> {
+	const asked = presences.flatMap((value) => {
+		const presence = presenceFrom(value);
+		return presence === undefined || presence.ended !== undefined
+			? []
+			: [presence];
+	});
+	const { present, gone } = await judge(asked, undefined, node);
+	const there = new Set(present.map((one) => one.session));
+	return new Set(
+		gone.map((one) => one.session).filter((session) => !there.has(session)),
+	);
+}
+
+/**
+ * The node that holds the sessions of the mesh kept in `mesh`: the
+ * home realm's for the machine's own folder, which is the first
+ * listed, and for another realm's the node named as its folder is.
+ */
+function nodeOf(mesh: string, home: boolean): AskNode {
+	const socket = home
+		? homeNodeSocket()
+		: nodeSocket({
+				...process.env,
+				MYCELIUM_REALM: basename(dirname(mesh)),
+			});
+	return () => sessionsAt(socket);
+}
+
+/**
+ * The count as this machine holds it: the presences of every realm it
+ * keeps a mesh for, read now and held against who is still there, and
+ * the lines typed in the day before `until`.
+ */
+export async function purposeCountHere(until: number): Promise<PurposeCount> {
+	const meshes = everyRealmsDir("state", "mesh-workflow");
+	const listed = meshes.map((mesh) => presencesIn(join(mesh, "presence")));
+	const gone = await Promise.all(
+		listed.map((presences, at) =>
+			sessionsGone(presences ?? [], nodeOf(meshes[at] ?? "", at === 0)),
+		),
 	);
 	const asked = askedIn(
 		everyRealmsDir("state", "own-lines"),
@@ -361,11 +426,12 @@ export function purposeCountHere(until: number): PurposeCount {
 		asked,
 		Date.now(),
 		listed.filter((one) => one === undefined).length,
+		new Set(gone.flatMap((sessions) => [...sessions])),
 	);
 }
 
-function main(): void {
-	const report = purposeCountHere(Date.now());
+async function main(): Promise<void> {
+	const report = await purposeCountHere(Date.now());
 	process.stdout.write(
 		process.argv.includes("--json")
 			? `${JSON.stringify({ kind: "purpose-count", ...report })}\n`
@@ -374,5 +440,5 @@ function main(): void {
 }
 
 if (import.meta.main) {
-	main();
+	await main();
 }
