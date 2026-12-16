@@ -54,6 +54,10 @@ const WAGS_SAT = ["puppySettlingWag", SITS];
 // sit to go, drawn facing the way it came and then the way it goes. It stood side on between
 // each, so it swung side on, round, side on (Joel, 2026-12-16 06:19Z: "natural flow").
 const TURNING = "puppyTurning";
+// Its turn about goes through its head square on, its body still the way it came and
+// then the way it goes, as its round's does: it went from facing her to facing away in
+// one mirrored step (Joel, 2026-12-16 06:19Z: "quality of its animations").
+const VEERS = "puppyVeering";
 // How long it shows each drawing between two poses, how long it's up before it turns,
 // and each swing of its tail, in ms at the theme's pace: none under two frames at 60 Hz,
 // and a wag about four swings a second.
@@ -151,10 +155,11 @@ function visit(at) {
     const drops = inward.drops;
     const still = (more, ms) => Object.assign({ from: near, to: near, facing: -dir, ms }, more);
     const eyed = BOWS + (at.pause ?? 0);
-    const leaves = [[TURNING, RISES, -dir], [TURNING, SHIFTS, dir]];
+    const leaves = [[TURNING, RISES, -dir], [VEERS, SHIFTS, -dir], [VEERS, SHIFTS, dir],
+        [TURNING, SHIFTS, dir]];
     const lands = drops ? drops.ms + DROPS.lands + DROPS.settles : 0;
     const springs = drops ? DROPS.gathers + drops.ms : 0;
-    const parts = trots.ms + RISES + SHIFTS + springs;
+    const parts = trots.ms + RISES + 3 * SHIFTS + springs;
     const puppy = {
         within: {
             left: x - spare.left - (dir < 0 ? inward.wider : 0),
