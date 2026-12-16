@@ -404,6 +404,11 @@ reader.
   counted, the memory it holds, the disk its state takes, nothing
   sent or received where it links with none, and the bar it is held
   to, with no rate while it has counted under a minute
+- `leaves-unjudged.txt`: the kinds of frame that bear what a session
+  wrote or read past no judge of what leaves a machine, a kind a
+  line, held to those `sources/leaves.rs` classes so and to main's
+  by `nix/counts.sh --name-raised`, so a head that sends a session's
+  words by a new kind of frame either has them judged or is refused
 - `library-readers.txt`: how many times each file hands a word
   another program said to `serde_json`'s own reader of a value, a
   path, a count and the keeper who owes its going a line, each held
