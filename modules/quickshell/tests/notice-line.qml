@@ -95,7 +95,7 @@ QtObject {
             ["a meeting's hint said as a word, not a yes, waits",
                 { urgency: "normal", chimes: true }, { "x-meeting-begun": "true" }, false],
             ["one the history hasn't made waits", undefined, undefined, false],
-            ["one that says no hints waits unless it's critical", { urgency: "normal", chimes: true },
+            ["one that chimes and says no hints waits", { urgency: "normal", chimes: true },
                 undefined, false]
         ];
         for (const [what, made, hints, want] of throughCalls)
