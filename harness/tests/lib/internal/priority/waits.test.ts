@@ -101,24 +101,17 @@ describe("why each job waits", () => {
 		expect(waitReasons([sent], tight, NOW).get("sent")).toBe("memory");
 	});
 
-	// 22 November: an `elsewhere run harness-check` bound for the Mac sat
-	// over half an hour behind the desktop's memory and CPU (1OGSE7).
-	it("gives a sent elsewhere run its turn while memory and CPU are pressed, when its booking fits", () => {
-		const sent = older("sent", 9_000, {
+	// 16 December: core.nix deleted `elsewhere` (f9813c8b), so a run of
+	// it is made here, and only a session on older code marks one sent.
+	it("holds a job that runs `elsewhere` while memory is pressed, though marked sent", () => {
+		const named = older("named", 9_000, {
 			what: "elsewhere run harness-check -- pnpm exec vitest run tests/lib",
 			needsGib: 4,
 			sent: true,
 		});
-		const busy = { ...pressed, cpuPressure: BUSY.cpuPressure };
 
-		expect(nextTurn([sent], busy, NOW)?.id).toBe("sent");
-		expect(waitReasons([sent], busy, NOW).get("sent")).toBe("order");
-		const tight = { ...busy, availableGib: 2 };
-		expect(nextTurn([sent], tight, NOW)).toBeUndefined();
-		expect(waitReasons([sent], tight, NOW).get("sent")).toBe("memory");
-		const { sent: _sent, ...unsent } = sent;
-		expect(nextTurn([unsent], busy, NOW)).toBeUndefined();
-		expect(waitReasons([unsent], busy, NOW).get("sent")).toBe("memory");
+		expect(nextTurn([named], pressed, NOW)).toBeUndefined();
+		expect(waitReasons([named], pressed, NOW).get("named")).toBe("memory");
 	});
 
 	it("holds a sent nix-offload there that may build here while idle, while memory is pressed", () => {
@@ -347,7 +340,7 @@ describe("why each job waits", () => {
 		it("still gives light quick work and a sent run their turns", () => {
 			const push = older("push", 8_000, light);
 			const sent = older("sent", 7_000, {
-				what: "elsewhere run harness-check -- pnpm exec vitest run tests/lib",
+				what: "direnv exec . changed-checks",
 				needsGib: 4,
 				sent: true,
 			});
