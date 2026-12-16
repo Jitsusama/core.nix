@@ -1426,19 +1426,23 @@ holder: on 16 December a release of a clean, pushed worktree gave
 up only the session's share, took its id off the record and said
 «Released» of a folder, a git entry and a row that all stood, 906
 MB of them; an hour on the session was refused that worktree as
-«another running session (pid 2)», pid 2 being its own pi. Such a
-row is now read as the session's own earlier pi, and no holder,
-where the tree's records name the asking conversation's own
-session and no other, the row names no conversation of a host, and
-its process is not seen running (`lib/core/work/holders.ts`). So
-the session releases its tree whole and takes it up again. A
-release that leaves a tree for other holders says how many and
-that nothing was removed, and a refusal says a holder counted in
-another pid namespace can't be seen from here, never that it
-runs. Left as they were: a record that names no session, as the
-ones those releases stripped, or another's beside the asker's
-still counts such a row, since nothing says whose it was, and so
-does every sweep, which asks nothing by name.
+«another running session (pid 2)», pid 2 being its own pi. A
+plain pi's row now says which session it ran, and a row that says
+the asking conversation's own session, started before the asker
+in a pid namespace the asker can't see, and not seen running, is
+read as the session's own earlier pi and no holder
+(`lib/core/work/holders.ts`). So the session releases its tree
+whole and takes it up again, and the sweep's log says each row so
+set aside (`ownEarlier`). A release that leaves a tree for other
+holders says how many and that nothing was removed, and a refusal
+says a holder counted in another pid namespace is not seen to
+have ended, never that it runs. Left as they were: a row written
+before rows said their session, as on every tree cut before this,
+still counts, since nothing says whose it was, and so does every
+row to a sweep, which asks nothing by name. Not known from a
+fence: that the earlier pi ended. The rule rests on a session's
+log being one pi's at a time; of two pis on one session in two
+fences, the later reads the earlier as ended.
 
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,

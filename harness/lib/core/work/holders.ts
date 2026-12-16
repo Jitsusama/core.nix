@@ -6,9 +6,10 @@
  * A row names a process, and a session outlives its process. In a host
  * a row carries its conversation, so a session started again is named
  * anew on its records (`reownSession`, memory.ts). A plain pi's row
- * carries none: the session is named only in the record's `sessions`,
- * and a row is read as the session's own earlier process from those
- * (`ownEarlier`).
+ * says which session it ran (`rowOf`), and by that a session started
+ * anew knows the process it ran in before (`ownEarlier`). A record's
+ * `sessions` say nothing of a row: a holder leaving takes its sessions
+ * off, the session that ran it among them, and leaves that one's row.
  */
 
 import {
@@ -47,6 +48,19 @@ export function sameOwner(one: SpacedOwner, two: SpacedOwner): boolean {
 	);
 }
 
+/** A row as a plain pi writes it: its process, and the session it ran. */
+export type HolderRow = Owner & { readonly ran?: string };
+
+/**
+ * `us` as written on a tree's record. A plain pi's row says the
+ * session `own` it runs, since nothing else on the record says whose
+ * a row is; a host's row names its conversation already.
+ */
+export function rowOf(us: Owner, own: string | undefined): HolderRow {
+	if (own === undefined || us.session !== undefined) return us;
+	return { ...us, ran: own };
+}
+
 /** Who asks after a tree's other holders. */
 export interface Asking {
 	/** The process or conversation asking, where the machine can say. */
@@ -56,20 +70,8 @@ export interface Asking {
 	 * the session that ran it, which a subagent's trees name too.
 	 */
 	readonly own: string | undefined;
-}
-
-/**
- * Whether every session the records of one tree name is `own`, and one
- * is: each row on them was then written by a process `own` ran in.
- * Never so for a record that names no session, another's beside it, or
- * only the session that ran the asker.
- */
-function namesOnly(trees: readonly HeldTree[], own: string | undefined) {
-	if (own === undefined) return false;
-	const sessions = trees.flatMap((tree): unknown[] =>
-		Array.isArray(tree.sessions) ? tree.sessions : [],
-	);
-	return sessions.length > 0 && sessions.every((one) => one === own);
+	/** Told each row set aside as the asker's own earlier process. */
+	readonly aside?: (row: Owner) => void;
 }
 
 /**
@@ -78,11 +80,14 @@ function namesOnly(trees: readonly HeldTree[], own: string | undefined) {
  * machine's, from where every process is seen.
  */
 function unseenFrom(owner: SpacedOwner, here: string | undefined): boolean {
+	const counted: unknown = owner.pidSpace;
 	return (
 		here !== undefined &&
 		here !== MACHINES_OWN &&
-		owner.pidSpace !== undefined &&
-		owner.pidSpace !== here
+		// As the standing reads it: a namespace that isn't a name is none.
+		typeof counted === "string" &&
+		counted.length > 0 &&
+		counted !== here
 	);
 }
 
@@ -97,22 +102,30 @@ function unseenFrom(owner: SpacedOwner, here: string | undefined): boolean {
  * all stood behind a «Released», and from taking it up again, refused
  * as another running session's (DATLCL, 16 December).
  *
- * Only a plain pi's row, which names no conversation, that the asker
- * can't see; only where the records name the asker's own session and
- * no other; and never a row seen running, since a session running
- * twice is two holders.
+ * Only a row that says it ran the asker's own session, started before
+ * the asker and counted where the asker can't see; never one seen
+ * running below it. A row an older harness wrote says no session and
+ * still counts.
+ *
+ * Not known: that the earlier process ended. From a fence beside it
+ * nothing tells, so this rests on a session's log being one pi's at a
+ * time, which the starts of a session are held to (quest-workflow's
+ * README, Held by default). Where two pis do run one session in two
+ * fences, the later reads the earlier as ended and the earlier counts
+ * the later.
  */
 function ownEarlier(
-	owner: SpacedOwner,
+	owner: SpacedOwner & HolderRow,
 	stands: Standing,
 	{ us, own }: Asking,
-	trees: readonly HeldTree[],
 ): boolean {
 	return (
 		stands === "unknown" &&
-		owner.session === undefined &&
-		unseenFrom(owner, us?.pidSpace) &&
-		namesOnly(trees, own)
+		own !== undefined &&
+		owner.ran === own &&
+		us !== undefined &&
+		owner.startedAt < us.startedAt &&
+		unseenFrom(owner, us.pidSpace)
 	);
 }
 
@@ -134,7 +147,8 @@ export async function holdersBeside(
 		if (others.some((one) => sameOwner(one, owner))) continue;
 		const stands = await standing(owner);
 		if (stands === "gone") continue;
-		if (!ownEarlier(owner, stands, asking, trees)) others.push(owner);
+		if (ownEarlier(owner, stands, asking)) asking.aside?.(owner);
+		else others.push(owner);
 	}
 	return others;
 }
@@ -143,9 +157,11 @@ export async function holdersBeside(
  * What a session asking for a worktree is told while `others` hold it,
  * read from the pid namespace `here`.
  *
- * A holder counted in another pid namespace can't be seen from this
- * one, so it is never said to run: it may have ended, and before this
- * a session was told its own earlier pi was «another running session».
+ * A holder counted in another pid namespace is never said to run:
+ * unless it runs below this one it can't be seen from here, and before
+ * this a session was told its own earlier pi was «another running
+ * session». It is said as not seen to have ended, true of it either
+ * way.
  */
 export function heldByOthers(
 	path: string,
@@ -161,10 +177,10 @@ export function heldByOthers(
 	}
 	if (unseen.length > 0) {
 		const pids = unseen
-			.map((owner) => `pid ${owner.pid}, counted in ${owner.pidSpace}`)
+			.map((owner) => `pid ${owner.pid} in ${owner.pidSpace}`)
 			.join("; ");
 		said.push(
-			`its record names a session this one can't see (${pids}), so whether it still works in it can't be told from here`,
+			`its record names a session counted in another pid namespace (${pids}), not seen to have ended from here`,
 		);
 	}
 	return `${path} is the worktree for this branch, and ${said.join(", and ")}. A worktree is one session's at a time, so name a different branch for this work.`;

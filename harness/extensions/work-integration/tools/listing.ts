@@ -286,9 +286,9 @@ export async function releaseTree(
 	if (gone.kept !== undefined) {
 		// Only this session's share went: said so, since «Released» alone
 		// once had a session report 0.9 GB given back by a tree that stood.
-		const sessions = gone.kept === 1 ? "session" : "sessions";
+		const holders = gone.kept === 1 ? "holder" : "holders";
 		return say(
-			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${sessions} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
+			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
 			{ ok: true, released: found.identity.key, kept: gone.kept },
 		);
 	}

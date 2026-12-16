@@ -65,7 +65,7 @@ import {
 import { hosted, sessionOwner } from "../session/index.ts";
 import type { HeldTree, TreeProvider } from "./broker.ts";
 import type { GoingMark } from "./going.ts";
-import { holdersBeside, named, sameOwner } from "./holders.ts";
+import { holdersBeside, named, rowOf, sameOwner } from "./holders.ts";
 import { lockRuns, type RemovalLock, removalLock } from "./sweep-lock.ts";
 import { saysTreeStands } from "./tree-ended.ts";
 
@@ -1401,6 +1401,8 @@ export function createTreeMemory(
 		sessions?: () => readonly string[];
 		/** The conversation's own session, never the one that ran it. */
 		own?: () => string | undefined;
+		/** Told a row at `path` read as that session's own earlier pi. */
+		aside?: (path: string, row: Owner) => void;
 		/** The time now, in milliseconds since the epoch; the clock's, by default. */
 		now?: () => number;
 	} = {},
@@ -1947,7 +1949,7 @@ export function createTreeMemory(
 				const filed = asked ? undefined : keptTimes(held, found, usedAt);
 				this.remember({
 					...rest,
-					owners: [...before, us],
+					owners: [...before, rowOf(us, known.own?.())],
 					...sessionsWith(found ?? held),
 					...(usedAt === undefined ? {} : { usedAt }),
 					...arrivedNow(held, own, how.arrived),
@@ -2003,7 +2005,8 @@ export function createTreeMemory(
 			const once = askedOnceWithTicks(
 				facts === systemFacts ? tickFacts : facts,
 			);
-			const asking = { us: await holderNow(once), own: known.own?.() };
+			const aside = (row: Owner): void => known.aside?.(path, row);
+			const asking = { us: await holderNow(once), own: known.own?.(), aside };
 			return holdersBeside(trees, asking, (owner) =>
 				tickedStanding(owner, once),
 			);

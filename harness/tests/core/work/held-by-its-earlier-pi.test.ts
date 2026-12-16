@@ -20,7 +20,10 @@ import {
 	type HeldTree,
 	type TreeProvider,
 } from "../../../lib/core/work/broker.ts";
-import { heldByOthers } from "../../../lib/core/work/holders.ts";
+import {
+	type HolderRow,
+	heldByOthers,
+} from "../../../lib/core/work/holders.ts";
 import {
 	createTreeMemory,
 	type TreeMemory,
@@ -39,14 +42,18 @@ const STARTED_BEFORE = 1_797_425_824_310;
 /** The session, which outlives each pi it runs in. */
 const SESSION = "session-a";
 
-/** The pi the session ran in before, as its record names it. */
+/** The pi the session ran in before, as it wrote itself on its record. */
 const BEFORE = {
 	pid: 2,
 	startedAt: STARTED_BEFORE,
 	bootId: BOOT,
 	startTicks: 74_978_831,
 	pidSpace: FENCE_BEFORE,
+	ran: SESSION,
 };
+
+/** That row as a harness from before rows said their session wrote it. */
+const { ran: _, ...UNSAID } = BEFORE;
 
 /**
  * What the session's pi reads of the machine now: its own fence, where
@@ -86,7 +93,10 @@ const request: TreeRequest = {
 
 let root: string;
 let path: string;
+/** The rows a memory said it set aside as its session's earlier pi. */
+let aside: unknown[];
 beforeEach(() => {
+	aside = [];
 	root = mkdtempSync(join(tmpdir(), "earlier-pi-"));
 	path = join(root, "tree");
 	mkdirSync(path);
@@ -106,33 +116,33 @@ const RESUMED: Known = { own: SESSION, sessions: [SESSION] };
 
 /**
  * The memory of the conversation `by`, holding the worktree's record as
- * the earlier pi left it, naming `sessions`, or with none where null.
+ * an earlier pi left it: its `row`, and the record naming SESSION.
  */
-function leftBefore(
-	sessions: readonly string[] | null = [SESSION],
-	by: Known = RESUMED,
-): TreeMemory {
+function leftBefore(row: HolderRow = BEFORE, by: Known = RESUMED): TreeMemory {
 	const memory = createTreeMemory(join(root, "records"), {
 		sessions: () => by.sessions,
 		own: () => by.own,
+		aside: (at, set) => aside.push({ at, set }),
 	});
 	const record: HeldTree = {
 		identity: treeIdentity(request),
 		path,
 		providerId: "git-worktree",
-		owners: [BEFORE],
-		...(sessions === null ? {} : { sessions: [...sessions] }),
+		owners: [row],
+		sessions: [SESSION],
 	};
 	memory.remember(record);
 	return memory;
 }
 
 describe("a session started anew in another fence", () => {
-	it("counts the pi it ran in before as no other holder of its tree", async () => {
+	it("counts the pi it ran in before as no other holder of its tree, and says so", async () => {
+		const others = await leftBefore().otherHolders(path, NOW);
+
 		expect(
-			await leftBefore().otherHolders(path, NOW),
-			"the record names this session alone, and that pi is not seen running",
-		).toEqual([]);
+			{ others, aside },
+			"who else holds it, and the row it was told is set aside",
+		).toEqual({ others: [], aside: [{ at: path, set: BEFORE }] });
 	});
 
 	it("gives its tree back whole, leaving no record of it", async () => {
@@ -155,40 +165,55 @@ describe("a session started anew in another fence", () => {
 	});
 
 	// Each is a row nothing says is the asker's own earlier pi, ended.
-	it.each<[string, readonly string[] | null, Known, TickFacts]>([
+	it.each<[string, HolderRow, Known, TickFacts]>([
 		[
-			"the record names another session too",
-			[SESSION, "session-b"],
+			// A record's sessions say nothing of a row: a lane that leaves
+			// takes its runner's session off and leaves the runner's row,
+			// so the record may name the asker alone beside another's row.
+			"its row says it ran another session",
+			{ ...BEFORE, ran: "session-b" },
 			RESUMED,
 			NOW,
 		],
-		["the record names no session", null, RESUMED, NOW],
+		[
+			"its row says no session, as an older harness wrote it",
+			UNSAID,
+			RESUMED,
+			NOW,
+		],
 		[
 			// A lane's trees name its runner's session beside its own, and
 			// the runner's own worktree is not the lane's to take.
-			"the session named ran the subagent asking",
-			[SESSION],
+			"its row says it ran the session that ran the subagent asking",
+			BEFORE,
 			{ own: "lane", sessions: ["lane", SESSION] },
 			NOW,
 		],
 		[
 			"nothing says which session is the asker's own",
-			[SESSION],
+			BEFORE,
 			{ own: undefined, sessions: [SESSION] },
 			NOW,
 		],
+		[
+			// Of two pis on one session, only the later reads the other so.
+			"it started after the asker",
+			{ ...BEFORE, startedAt: STARTED_BEFORE + 9_000_000 },
+			RESUMED,
+			NOW,
+		],
 		// A session running twice is two holders.
-		["that pi is seen running", [SESSION], RESUMED, SEES_IT_RUN],
+		["it is seen running", BEFORE, RESUMED, SEES_IT_RUN],
 		[
 			"the asker sees every process and couldn't read them",
-			[SESSION],
+			BEFORE,
 			RESUMED,
 			ABOVE_UNREAD,
 		],
-	])("still counts that pi where %s", async (_, sessions, by, facts) => {
-		expect(await leftBefore(sessions, by).otherHolders(path, facts)).toEqual([
-			BEFORE,
-		]);
+	])("still counts that pi where %s", async (_, row, by, facts) => {
+		const others = await leftBefore(row, by).otherHolders(path, facts);
+
+		expect({ others, aside }).toEqual({ others: [row], aside: [] });
 	});
 });
 
@@ -229,8 +254,9 @@ describe("the broker of a session started anew in another fence", () => {
 		const held = await broker.ensure(request);
 
 		expect(held.path, "the tree it is handed").toBe(path);
-		expect(memory.recall()[0]?.sessions, "the sessions it names").toEqual([
-			SESSION,
+		expect(memory.recall()[0]?.owners, "the rows its record names").toEqual([
+			BEFORE,
+			expect.objectContaining({ pidSpace: FENCE_NOW, ran: SESSION }),
 		]);
 	});
 
@@ -257,10 +283,10 @@ describe("the broker of a session started anew in another fence", () => {
 		});
 	});
 
-	it("refuses a worktree whose record names no session, as held", async () => {
+	it("refuses a worktree whose row says no session, as held", async () => {
 		const broker = createTreeBroker({
 			providers: [removing()],
-			memory: inItsFence(leftBefore(null)),
+			memory: inItsFence(leftBefore(UNSAID)),
 		});
 
 		await expect(broker.ensure(request)).rejects.toThrow(
@@ -272,7 +298,7 @@ describe("the broker of a session started anew in another fence", () => {
 describe("what a session is told of who else holds a worktree", () => {
 	const HERE = { pid: 4242, startedAt: 1, pidSpace: FENCE_NOW };
 	const RUNS = "another running session (pid 4242) is working in it";
-	const UNSEEN = `its record names a session this one can't see (pid 2, counted in ${FENCE_BEFORE}), so whether it still works in it can't be told from here`;
+	const UNSEEN = `its record names a session counted in another pid namespace (pid 2 in ${FENCE_BEFORE}), not seen to have ended from here`;
 	const told = (holders: string): string =>
 		`/trees/theirs is the worktree for this branch, and ${holders}. A worktree is one session's at a time, so name a different branch for this work.`;
 
@@ -281,6 +307,11 @@ describe("what a session is told of who else holds a worktree", () => {
 		[
 			"a holder whose record names no namespace runs",
 			[{ pid: 4242, startedAt: 1 }],
+			RUNS,
+		],
+		[
+			"a holder whose namespace isn't a name runs",
+			[{ pid: 4242, startedAt: 1, pidSpace: "" }],
 			RUNS,
 		],
 		["a holder in another, never that it runs", [BEFORE], UNSEEN],
