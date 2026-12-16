@@ -1,6 +1,7 @@
 /**
  * What merge-gate.sh judges a change against, as its tests land it on a
- * main: a Biome config, the package.json pinning Biome, and the
+ * main: a Biome config, the package.json pinning Biome, vitest's two
+ * configs and the plugin they load, and the
  * package's count rules with one script waiting on its suppression, so
  * only a change's own files are judged; this checkout's Biome and
  * vitest, linked where the gate looks for a package's installed tools;
@@ -28,7 +29,10 @@ const VITEST = realpathSync(join(ROOT, "node_modules", "vitest", "vitest.mjs"));
 /** Where the package rules on code live, here and in the fixture. */
 export const CODE_RULES = "tests/package/code";
 /** The rules of them that hold settings, and so have no list. */
-export const LISTLESS_RULES = ["the-type-check-stays-strict.test.ts"];
+export const LISTLESS_RULES = [
+	"the-type-check-stays-strict.test.ts",
+	"the-checks-stay-whole.test.ts",
+];
 /** The package rules the gate runs, and what they import. */
 export const COUNT_RULES = [
 	"every-long-file-says-why.test.ts",
@@ -36,6 +40,7 @@ export const COUNT_RULES = [
 	"tests-stay-on.test.ts",
 	"lint-rules-stay-on.test.ts",
 	"the-type-check-stays-strict.test.ts",
+	"the-checks-stay-whole.test.ts",
 	"package-files.ts",
 ];
 /** The long-file rule's list on main: nothing waits. */
@@ -132,8 +137,59 @@ export const LOOSER_LINE = `${LOOSE_FILES} ${RULE_OFF_LINE.slice("all ".length)}
 export const TSCONFIG = readFileSync(join(ROOT, "tsconfig.json"), "utf8");
 /** The flag of them a case turns, as the settings write it. */
 export const STRICT = '"strict": true';
-/** What this harness's type check runs. */
-const TYPECHECK = typecheckOf(readFileSync(join(ROOT, "package.json"), "utf8"));
+/** The names of a package.json's scripts that the rules hold. */
+const HELD_CHECKS = ["typecheck", "lint", "knip", "load-check", "test:host"];
+/** The checks the rules hold by name, as this harness's scripts run them. */
+const CHECKS = checksOf(readFileSync(join(ROOT, "package.json"), "utf8"));
+/** The name this harness's package goes by, which the checks' rule holds. */
+const NAME = nameOf(readFileSync(join(ROOT, "package.json"), "utf8"));
+/** vitest's config as this harness holds it, whole. */
+const VITEST_CONFIG = readFileSync(join(ROOT, "vitest.config.ts"), "utf8");
+/** The other files the checks' rule holds whole, as this harness has them. */
+const HELD_WHOLE = [
+	"vitest.browser.config.ts",
+	"tests/setup/scripts-as-text.ts",
+];
+/** The tests the config names, each of which the checks' rule asks to be a file. */
+const NAMED_TESTS = [
+	...VITEST_CONFIG.matchAll(/^\t"(tests\/[\w./-]+\.test\.ts)",$/gm),
+].map((found) => found[1] ?? "");
+/** Why a folder of them holds as many as it does, as the long-file rule asks. */
+const CROWDED = "Many entries because the process lane names each one.\n";
+/** The line of the config that says how often a failed case is asked again. */
+export const RETRY = "retry: HOST_CASE_RETRIES,";
+/** A line of it that names a test the process lane's digest takes in. */
+export const PROCESS_TEST = '\t"tests/host/fenced/fence-stage.test.ts",\n';
+/** The line that opens the process lane's list, and the one that closes it. */
+const PROCESS_LIST = ["const PROCESS_TESTS = [\n", "\n];\n"] as const;
+
+/**
+ * vitest's config with its `old` written as `now`. Throws where the
+ * config holds no `old`, so a case never passes on a config it left
+ * as it was.
+ */
+export function vitestConfig(old: string, now: string): string {
+	if (!VITEST_CONFIG.includes(old))
+		throw new Error(`vitest.config.ts no longer holds ${old}`);
+	return VITEST_CONFIG.replace(old, now);
+}
+
+/**
+ * vitest's config with the test `path` named at the end of the
+ * process lane's list, whatever the list ends on. Throws where the
+ * config holds no such list.
+ */
+export function processTestNamed(path: string): string {
+	const opens = VITEST_CONFIG.indexOf(PROCESS_LIST[0]);
+	const closes = VITEST_CONFIG.indexOf(PROCESS_LIST[1], opens);
+	if (opens < 0 || closes < 0)
+		throw new Error("vitest.config.ts no longer holds PROCESS_TESTS as a list");
+	return [
+		VITEST_CONFIG.slice(0, closes),
+		`\n\t"${path}",`,
+		VITEST_CONFIG.slice(closes),
+	].join("");
+}
 
 /** The Biome version a package.json pins. */
 function biomePin(text: string): string {
@@ -143,23 +199,37 @@ function biomePin(text: string): string {
 	return typeof pin === "string" ? pin : "";
 }
 
-/** What a package.json has its type check run. */
-function typecheckOf(text: string): string {
+/** The name a package.json gives its package. */
+function nameOf(text: string): string {
 	const parsed: unknown = JSON.parse(text);
-	if (!isRecord(parsed) || !isRecord(parsed.scripts)) return "";
-	const script = parsed.scripts.typecheck;
-	return typeof script === "string" ? script : "";
+	return isRecord(parsed) && typeof parsed.name === "string" ? parsed.name : "";
+}
+
+/** What a package.json has each held check run, by its name. */
+function checksOf(text: string): Record<string, string> {
+	const parsed: unknown = JSON.parse(text);
+	if (!isRecord(parsed) || !isRecord(parsed.scripts)) return {};
+	const { scripts } = parsed;
+	return Object.fromEntries(
+		HELD_CHECKS.flatMap((name) => {
+			const script = scripts[name];
+			return typeof script === "string" ? [[name, script]] : [];
+		}),
+	);
 }
 
 /**
- * A package.json pinning Biome at `version`, whose type check runs
- * `typecheck`: this harness's own, where a case names none.
+ * A package.json pinning Biome at `version`, whose held checks run
+ * this harness's own but for those `runs` names.
  */
-export function packageJson(version: string, typecheck = TYPECHECK): string {
+export function packageJson(
+	version: string,
+	runs: Record<string, string> = {},
+): string {
 	return `${JSON.stringify(
 		{
-			name: "h",
-			scripts: { typecheck },
+			name: NAME,
+			scripts: { ...CHECKS, ...runs },
 			devDependencies: { "@biomejs/biome": version },
 		},
 		null,
@@ -169,8 +239,10 @@ export function packageJson(version: string, typecheck = TYPECHECK): string {
 
 /**
  * The files of a package's top on main, each with its text: a Biome
- * config and pin, the type check's settings and script, and the count
- * rules with nothing waiting but OLD's suppression.
+ * config and pin, the type check's settings, the scripts the gates
+ * run by name, vitest's two configs, an empty file for each test they
+ * name, and the count rules with nothing waiting but OLD's
+ * suppression.
  */
 export function judgedOnMain(): Record<string, string> {
 	const files: Record<string, string> = {
@@ -178,6 +250,16 @@ export function judgedOnMain(): Record<string, string> {
 		[PLUGIN]: readFileSync(join(ROOT, PLUGIN), "utf8"),
 		"package.json": packageJson(PINNED),
 		"tsconfig.json": TSCONFIG,
+		"vitest.config.ts": VITEST_CONFIG,
+		...Object.fromEntries(
+			HELD_WHOLE.map((file) => [file, readFileSync(join(ROOT, file), "utf8")]),
+		),
+		...Object.fromEntries(
+			NAMED_TESTS.flatMap((file) => [
+				[file, ""],
+				[`${dirname(file)}/README.md`, CROWDED],
+			]),
+		),
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",
 		[SKIP_LIST]: "# Nothing waits.\n",

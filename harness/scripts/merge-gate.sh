@@ -100,8 +100,13 @@ rules=(
   "$code/lint-rules-stay-on.test.ts $code/lint-rules-off.txt whole"
 )
 # The rules that hold what is set rather than a count, so have no list:
-# main's copy of each judges the merged tree all the same.
-settled=("$code/the-type-check-stays-strict.test.ts")
+# main's copy of each judges the merged tree all the same. The first
+# holds what the type check runs with; the second what the other checks
+# the gates run by name run, and the tests vitest's lanes take in.
+settled=(
+  "$code/the-type-check-stays-strict.test.ts"
+  "$code/the-checks-stay-whole.test.ts"
+)
 counts=("${settled[@]}")
 for each in "${rules[@]}"; do
   read -r rule _ <<< "$each"
@@ -586,6 +591,8 @@ fi
 # the checkout's packages, and import nothing but vitest and node's own.
 # Each walks the whole tree, which takes past vitest's 5 seconds on a busy
 # machine, so a test may take five minutes before it counts as failed.
+# What a rule makes to try a helper of its own in goes in this run's
+# scratch too, not under a TMPDIR other sessions can write.
 ln -s "$PWD/node_modules" "$whole/node_modules"
 config="$scratch/counts.config.mjs"
 {
@@ -594,7 +601,7 @@ config="$scratch/counts.config.mjs"
   echo "], testTimeout: 300000 } };"
 } > "$config"
 set +e
-said=$(clean "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
+said=$(clean TMPDIR="$scratch" "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
 counted=$?
 set -e
 if [[ $counted != 0 ]]; then
