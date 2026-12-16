@@ -18,10 +18,8 @@ use crate::hold::Held;
 use crate::store::Store;
 
 mod arriving;
-mod joined;
 mod started;
 mod steers;
-pub(super) use joined::{JoinsTold, joined};
 pub(super) use started::{Started, started, tell_started};
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
@@ -337,8 +335,10 @@ fn session_of(word: &str) -> &str {
 /// ([`sessions_held::SessionsHeld::first_of`]). That still rests on a presence, so
 /// ends of it stay open, each said in PROTOCOL.md. One costs the
 /// session a hold was started for its asker: named again while it
-/// is not that hold's first seat, before a look seated it or where
-/// another was seated with it or before it, it marks its hold. The
+/// is not the first that hold has, where the node first saw it long
+/// after it began or took another with it or before it, it marks
+/// its hold: one whose presence the node kept as it began is taken
+/// then, before it can name anything. The
 /// others leave a hold unmarked for a session it was not started
 /// for: a clock set back makes a later seat the first; where a
 /// hold's first seat was moved to another hold, the one seated next

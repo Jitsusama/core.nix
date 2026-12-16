@@ -4119,7 +4119,9 @@ a walked count is let go thirty days on, as any disk's not counted since is.
   held open.
 - **One count of a disk at a time.** A walk holds its disk by the lock a count of a disk's
   trees holds its own by, a file beneath the state folder's `account`, so a second count of
-  the disk is answered that one is under way and walks nothing.
+  the disk is answered that one is under way and walks nothing. The lock lies in a folder of
+  the disk's own there, which a walk keeps nothing else in and which stays once asked of,
+  whether or not a class had a root to walk: a lock taken away could be held twice.
 - **What it keeps at once.** So that no tree an account makes beneath a root grows the guard
   without end, a walk keeps eight million files of several names, clones and folders in mind
   and holds two million entries of folders listed: those of the root it walks and of each

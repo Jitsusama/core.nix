@@ -99,16 +99,17 @@ impl Standing {
         }
     }
 
-    /// Its column's header, which is its column's width too.
+    /// Its column's header, in capitals as a table's head is, which is
+    /// its column's width too.
     pub(super) const fn header(self) -> &'static str {
         match self {
-            Self::NeedsYou => "need you",
-            Self::Stuck => "stuck",
-            Self::Paused => "paused",
-            Self::Moving => "moving",
-            Self::Quiet => "quiet",
-            Self::Dormant => "dormant",
-            Self::Unreachable => "out of reach",
+            Self::NeedsYou => "NEED YOU",
+            Self::Stuck => "STUCK",
+            Self::Paused => "PAUSED",
+            Self::Moving => "MOVING",
+            Self::Quiet => "QUIET",
+            Self::Dormant => "DORMANT",
+            Self::Unreachable => "OUT OF REACH",
         }
     }
 

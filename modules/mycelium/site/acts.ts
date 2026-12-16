@@ -2,14 +2,27 @@
 // sites' server takes for one (modules/local-sites/src/act.rs), talk
 // aside, each with its word and its key, and which of them a cell is
 // offered by how it stands, among those the server lets this page ask.
+// A cell that asks him is offered its answers too, each choice a press.
 // Reckoned from the cell and that list alone, so it can be tried alone;
 // acting.ts asks the server which and the node for one, and rows.ts
 // draws them.
 
+import type { Picked } from "../../local-sites/kit/act.ts";
+import { brief } from "./names.ts";
 import type { Cell } from "./words.ts";
 
 /** What the sites' server takes for a session (modules/local-sites/src/act.rs), talk aside. */
 type ActName = keyof typeof ACT_WORDS;
+
+/**
+ * The choice an answer picks: what the kit asks of it, what the cell calls
+ * it, whole, which a first press says, and whether the cell's question
+ * says more than the one line the map shows.
+ */
+type Pick = Picked & { readonly label: string; readonly more: boolean };
+
+/** The acts that are a steer of their own name: every one but an answer, which picks a choice. */
+type Steer = Exclude<ActName, "answer">;
 
 /**
  * A thing he can do to a session from the cell it opens: the act asked of
@@ -23,6 +36,8 @@ interface Act {
   readonly words: string;
   readonly key: string;
   readonly twice: boolean;
+  /** Of an answer: the choice it picks, by what the cell calls it, whole. */
+  readonly picks?: Pick;
 }
 
 /**
@@ -38,10 +53,14 @@ const ACT_WORDS = {
   wake: "Wake",
   stop: "Stop",
   close: "Close",
+  answer: "Answer",
 } as const;
 
-/** The key that asks each act: a paused cell's p resumes it, a parked one's z wakes it. */
-const ACT_KEYS: Readonly<Record<ActName, string>> = {
+/**
+ * The key that asks each act: a paused cell's p resumes it, a parked one's
+ * z wakes it. An answer's key is its choice's place, from 1.
+ */
+const ACT_KEYS: Readonly<Record<Steer, string>> = {
   pause: "p",
   resume: "p",
   park: "z",
@@ -51,7 +70,10 @@ const ACT_KEYS: Readonly<Record<ActName, string>> = {
 };
 
 /** The acts asked only at a second press, as the launcher asks them: what ends something. */
-const TWICE: ReadonlySet<ActName> = new Set(["stop", "close"]);
+const TWICE: ReadonlySet<Steer> = new Set(["stop", "close"]);
+
+/** The most letters of a choice's label a press wears: a longer one is cut, and says so. */
+const LABEL = 28;
 
 /**
  * The acts the sites' server lets this page ask: none until it has said
@@ -70,16 +92,16 @@ function allow(acts: Iterable<string>): void {
  * One out of reach is offered nothing, since no steer reaches it; one
  * parked can be woken or closed, and has no turn to pause or stop; any
  * other can be paused, or resumed where it is paused, parked, stopped
- * and closed.
+ * and closed. One that asks him is offered its answers first.
  */
 function actsOf(cell: Cell): Act[] {
   if (cell.out !== undefined) {
     return [];
   }
-  const hold: ActName = cell.paused === true ? "resume" : "pause";
-  const names: readonly ActName[] =
+  const hold: Steer = cell.paused === true ? "resume" : "pause";
+  const names: readonly Steer[] =
     cell.standing === "dormant" ? ["wake", "close"] : [hold, "park", "stop", "close"];
-  return names
+  const steers = names
     .filter((act) => may.has(act))
     .map((act) => ({
       act,
@@ -88,7 +110,29 @@ function actsOf(cell: Cell): Act[] {
       key: ACT_KEYS[act],
       twice: TWICE.has(act),
     }));
+  return [...picksOf(cell), ...steers];
 }
 
-export type { Act, ActName };
+/**
+ * The answers a cell that asks offers, each choice a press of its place's
+ * digit, asked twice: a pick is his say and is not taken back. His own
+ * words are no pick, and are answered in the launcher.
+ */
+function picksOf(cell: Cell): Act[] {
+  const answers = cell.answers;
+  if (answers === undefined || !may.has("answer")) {
+    return [];
+  }
+  const { want, raised, more } = answers;
+  return answers.choices.map(({ value, label }, place) => ({
+    act: "answer",
+    address: cell.address,
+    words: brief(label, LABEL),
+    key: String(place + 1),
+    twice: true,
+    picks: { want, raised, value, label, more },
+  }));
+}
+
+export type { Act, ActName, Pick };
 export { actsOf, allow };

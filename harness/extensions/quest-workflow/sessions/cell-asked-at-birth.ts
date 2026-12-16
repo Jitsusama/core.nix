@@ -26,12 +26,24 @@
  * proves nothing. It takes a hypha out of what waits on the person's
  * word, so an ask the node says in a shape this can't read is taken
  * as theirs.
+ *
+ * A machine the person sits at names no worker socket, so a session
+ * there has no node to ask, and three of that day's five cells were
+ * started on one. There the hypha names the cell its sprout's seed
+ * says the session came from ({@link cellSeededAtBirth}), as the
+ * record of the cell it split from already takes it
+ * (./sprout-start.ts). The seed is the word of whoever started pi,
+ * which no node vouches for there.
  */
 
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../../lib/core/session/host.ts";
+import { NoSessionInHost } from "../../../lib/core/session/index.ts";
+import { sproutSeedFrom } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import { pendingWords } from "../lifecycle.ts";
 
 /**
  * The address of the cell that asked this pi's start, where its node
@@ -51,4 +63,36 @@ export async function cellAskedAtBirth(
 	if (socket === undefined) return undefined;
 	const cell = await cellAskedStart(socket);
 	return cell !== undefined && isAddress(cell) ? cell.toUpperCase() : undefined;
+}
+
+/**
+ * The sprout's seed `session`'s start was handed, unread, or nothing
+ * where it was handed none: a session a host can't name was started
+ * by no sprout.
+ */
+function seedOf(session: ExtensionContext): string | undefined {
+	try {
+		return pendingWords(session).hints?.sprout;
+	} catch (error) {
+		if (error instanceof NoSessionInHost) return undefined;
+		throw error;
+	}
+}
+
+/**
+ * The address of the cell the sprout's seed says `session` came
+ * from, on a machine that names no worker socket: in capital
+ * letters, as {@link cellAskedAtBirth} writes one. Nothing on a worker
+ * machine, where its node alone says who asked, so no seed there
+ * makes a start the person asked a cell's. Nothing where the session
+ * was handed no seed, the seed can't be read, or it names no cell a
+ * session answers to: a sprout the person started names none.
+ */
+export function cellSeededAtBirth(
+	session: ExtensionContext,
+	env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+	if (workerSocket(env) !== undefined) return undefined;
+	const from = sproutSeedFrom(seedOf(session))?.from;
+	return from !== undefined && isAddress(from) ? from.toUpperCase() : undefined;
 }
