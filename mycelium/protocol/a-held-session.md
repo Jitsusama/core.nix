@@ -1270,6 +1270,23 @@ time; told no worker socket it writes the file beside the one
 `MYCELIUM_PARKED` names, over nothing, and prints `{"Ok": "Stood"}`;
 in no hold at all it marks nothing and says so.
 
+A start the node began, which runs through the node's login shell,
+is told `PI_STARTS_UNATTENDED=1`: no terminal of the person's began
+it, so nobody is sure to be joined as its program starts. A start a
+terminal began is told no `PI_STARTS_UNATTENDED` at all, whatever the
+person's environment or the holder's own holds under the name. The
+word is pi's to read and mycelium only says it. A pi built to read it
+asks nothing as it starts that a person would have to answer: where
+it would have asked whether to fork a session found among another
+folder's records, it opens the session where it was made, and where
+that folder can't be entered it ends with code 65 and a line saying
+why, which its holder keeps as it keeps any program's end. A program
+that reads no such word starts as it did. The holder knows who began
+a hold and nothing, as a program starts, of who is joined to it: a
+hold a terminal began that parks and is woken is not told, and a
+start a person's launcher asked of the node is told though the
+person joins it at once.
+
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
 rows then columns, two bytes each, sent on joining and on each change.

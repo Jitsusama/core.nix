@@ -5,6 +5,8 @@
 //! the latest to join or resize gave. Leaving is closing the connection;
 //! the program runs on.
 
+mod began;
+mod proxy;
 mod record;
 mod twice;
 
@@ -41,6 +43,8 @@ use super::{
 };
 use crate::node;
 use crate::timings::{self, Act, Log, Took, millis};
+use proxy::agents_proxy;
+pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
 use twice::{keeps, keeps_twice};
 
@@ -220,14 +224,6 @@ const AGENT: &str = "SSH_AUTH_SOCK";
 /// program is never given: it signs only through the agents' proxy.
 const OTHER_AGENTS: [&str; 1] = ["SSH_TPM_AUTH_SOCK"];
 
-/// The agents' proxy's socket in the person's runtime folder: the one
-/// agent a held program may sign with, which offers only the keys and
-/// machines the person allowed agents, as hosted sessions are given. It
-/// sits in its own folder, else at its old place, a link into that
-/// folder kept for a machine whose proxy hasn't moved, as pi's fence
-/// finds it.
-const PROXY: [&str; 2] = ["pi-agent/agent.sock", "pi-agent.sock"];
-
 /// The variable saying the agent again, for the login shell a node's
 /// start runs through to name once the person's profile has run, since
 /// a profile names the person's own agent ([`super::start`]): the
@@ -259,33 +255,6 @@ pub fn agents(
     }
     said.extend(OTHER_AGENTS.map(|other| (other, None)));
     said
-}
-
-/// The agents' proxy's socket in the runtime folder this process has,
-/// for a start that has no person's environment of its own to read.
-#[must_use]
-pub fn agents_proxy_here() -> Option<PathBuf> {
-    agents_proxy(&[], std::env::var("XDG_RUNTIME_DIR").ok().as_deref())
-}
-
-/// The agents' proxy's socket, in the runtime folder `person` (the
-/// person's environment as it is now) names, else the holder's `own`;
-/// none where neither names one, so a held program is given no agent at
-/// all rather than whichever the person's session has. Of its places,
-/// the first there, else its own folder's, since a proxy not yet started
-/// is started there and naming it grants nothing till it is.
-fn agents_proxy(person: &[(String, String)], own: Option<&str>) -> Option<PathBuf> {
-    let named = person
-        .iter()
-        .find(|(name, _)| name == "XDG_RUNTIME_DIR")
-        .map(|(_, runtime)| runtime.as_str());
-    let runtime = [named, own]
-        .into_iter()
-        .flatten()
-        .find(|runtime| !runtime.is_empty())?;
-    let places = PROXY.map(|place| Path::new(runtime).join(place));
-    let there = places.iter().find(|place| place.symlink_metadata().is_ok());
-    Some(there.unwrap_or(&places[0]).clone())
 }
 
 /// What to hold.
@@ -602,7 +571,10 @@ fn starting(
     for variable in WINDOW_VARIABLES {
         command.env_remove(variable);
     }
-    for (variable, value) in agents(proxy.as_deref(), !holding.through.is_empty()) {
+    // A start through the node's login shell is one the node began.
+    let by_the_node = !holding.through.is_empty();
+    let said = agents(proxy.as_deref(), by_the_node);
+    for (variable, value) in said.into_iter().chain([began::said(by_the_node)]) {
         match value {
             Some(value) => command.env(variable, value),
             None => command.env_remove(variable),
