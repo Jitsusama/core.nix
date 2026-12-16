@@ -37,7 +37,12 @@ describe("asking the mesh to wake what is parked on a sealed hypha", () => {
 		expect(on.heard).toEqual([
 			[
 				SEALED_PARKS_ASK,
-				{ ids: [SEALED], how: "concluded", asked: ["TERN"], refused: ["SKIFF"] },
+				{
+					ids: [SEALED],
+					how: "concluded",
+					asked: ["TERN"],
+					refused: ["SKIFF"],
+				},
 			],
 		]);
 		expect(said).toEqual({ asked: ["TERN"], refused: ["SKIFF"] });
@@ -55,10 +60,15 @@ describe("asking the mesh to wake what is parked on a sealed hypha", () => {
 	});
 
 	it("takes only an ask that names what was sealed and how", () => {
-		expect(isSealedParksAsk({ ids: [SEALED], how: "concluded" })).toBe(true);
-		expect(isSealedParksAsk({ ids: [SEALED], how: "paused" })).toBe(false);
-		expect(isSealedParksAsk({ ids: [7], how: "retired" })).toBe(false);
-		expect(isSealedParksAsk(undefined)).toBe(false);
+		expect(
+			[
+				{ ids: [SEALED], how: "concluded" },
+				{ ids: [SEALED], how: "paused" },
+				{ ids: [7], how: "retired" },
+				undefined,
+			].map(isSealedParksAsk),
+			"only the first names ids that are words and an ending",
+		).toEqual([true, false, false, false]);
 	});
 });
 

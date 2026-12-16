@@ -40,6 +40,12 @@ another in a circle.
   shuts down.
 - `bus.ts`: what other extensions say over pi's bus that the peer
   keeps, and what will wake it.
+- `wake-sealed.ts`: the answer to a sealer asking that what is
+  parked on a hypha it sealed be woken to end. Each session whose
+  presence says it is parked on one, on any machine of the realm,
+  is sent the ask an ending session is sent, as a pivot at the
+  address only it has, which its node wakes it for; one the sealer
+  woke by its wake file is left to that.
 - `sensing.ts`: the session's sense watcher, announced on pi's bus
   for the watches other extensions run, and ended with its load.
 - `commands.ts`: how the peer draws on screen, and its `/host` and

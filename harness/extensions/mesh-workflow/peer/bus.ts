@@ -40,9 +40,15 @@ import {
 	PARK_UNDONE,
 	PARKING,
 	RESTART_ASK,
+	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import {
+	isSealedParksAsk,
+	SEALED_PARKS_ASK,
+	wakesByFile,
+} from "../../../lib/internal/session/sealed-parks.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -80,6 +86,7 @@ import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
 import {
 	aliasesIn,
 	UNANSWERED_WITHIN_MS,
@@ -96,6 +103,7 @@ import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
 import { ledBy, type MeshState } from "./mesh.ts";
 import { askAboutThisQuests, keepFaultRoad } from "./own-landed.ts";
+import { wakeSealed } from "./wake-sealed.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -367,6 +375,23 @@ export function onBus(m: MeshState, f: Handing) {
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
 		});
 	}
+
+	// A sealer asks that what is parked on what it sealed, out of a wake
+	// file's reach, be woken to end: each is sent its ending's ask, which
+	// its node wakes it for. A marker here that names a wake file is one
+	// the sealer woke by it already.
+	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
+		if (!isSealedParksAsk(data)) return;
+		const send: Transport["send"] = (draft) => {
+			const message = m.transport.send(draft);
+			m.seen.add(message.id);
+			return message;
+		};
+		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
+			const parked = readParked(session);
+			return parked !== undefined && wakesByFile(parked);
+		});
+	});
 
 	// A restart in place is asked on the bus before its quit, and its
 	// ask says by the shutdown whether it restarts (park-workflow).

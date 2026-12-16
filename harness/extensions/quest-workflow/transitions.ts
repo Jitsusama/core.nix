@@ -40,6 +40,10 @@ import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
+import {
+	askSealedParks,
+	sealedParksSaid,
+} from "../../lib/internal/session/sealed-parks.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
@@ -183,7 +187,7 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
-					return result;
+					return withFarParksAsked(state, pi, params, actedOn, result);
 				},
 				{ signal },
 			);
@@ -392,6 +396,43 @@ function tellConcluded(
 		said: kept
 			? `${how === "concluded" ? "Concluded" : "Retired"} ${ids.join(", ")}.`
 			: result.message,
+	});
+}
+
+/**
+ * Ask the mesh to wake the sessions parked on the hyphae this call
+ * sealed that no wake file here reaches, one parked on a worker
+ * machine or on another machine (lib/internal/session/sealed-parks.ts),
+ * and say after the call's answer whom it asked. A refusal or a dry
+ * run sealed nothing, and asks nothing.
+ */
+function withFarParksAsked(
+	state: QuestState,
+	pi: ExtensionAPI,
+	params: QuestToolParams,
+	ids: readonly string[],
+	result: QuestResult,
+): QuestResult {
+	if (!ends(params)) return result;
+	if (!result.ok || params.dryRun === true || !pi.events) return result;
+	const how = params.action === "conclude" ? "concluded" : "retired";
+	const said = sealedParksSaid(
+		askSealedParks(pi.events, sealedNow(state, ids), how),
+	);
+	return said ? { ...result, message: `${result.message} ${said}` } : result;
+}
+
+/**
+ * The hyphae among `ids` that read concluded or retired now. A call
+ * ends a document too, which parks no session, and a batch may leave
+ * one of its hyphae open: asked of one still open, a session parked
+ * on it would be woken to an ending that isn't.
+ */
+function sealedNow(state: QuestState, ids: readonly string[]): string[] {
+	const { index } = discoverQuests(state.questsRoot);
+	return ids.filter((id) => {
+		const status = index.quests.get(id)?.doc.frontMatter.status;
+		return status === "concluded" || status === "retired";
 	});
 }
 
