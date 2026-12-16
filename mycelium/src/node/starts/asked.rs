@@ -42,6 +42,7 @@ impl Kept {
             asked: None,
             unattended: asked.unattended,
             session: Vec::new(),
+            first_session: None,
             ended: None,
         }
     }
