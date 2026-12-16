@@ -522,7 +522,7 @@ fn filed_by_kind(
                 let (things, closes) = match (m.class, m.key.as_str()) {
                     (Class::Cells, REPORTS) => ("reports", "none of them is left"),
                     (Class::Cells, key) if key.starts_with(QUESTS) => {
-                        ("quests", "none of them is left")
+                        ("hyphae", "none of them is left")
                     }
                     (Class::Cells, heavy::KEY) if steers => ("lines", RUNS_CLOSE),
                     (Class::Cells, heavy::KEY) => ("runs", RUNS_CLOSE),
