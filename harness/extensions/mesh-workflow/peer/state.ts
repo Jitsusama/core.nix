@@ -709,6 +709,8 @@ export function createState(
 		startCaughtUp: false,
 		turnAsked: false,
 		handedNow: 0,
+		runAsked: false,
+		runBy: "own",
 		turnHeld: false,
 		call: undefined,
 		hideWants: undefined,
