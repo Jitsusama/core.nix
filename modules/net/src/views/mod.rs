@@ -594,11 +594,9 @@ mod tests {
             (failure.exit, failure.why.as_deref()),
             (
                 Exit::Usage,
-                Some(&*format!(
-                    "10.0.0.40 on Study, id {id}{ITEMS}10.0.0.23 on Hall, id {id}"
-                ))
+                Some(&*format!("10.0.0.40, id {id}{ITEMS}10.0.0.23, id {id}"))
             ),
-            "a shared id reached one of its bearers: {failure:?}"
+            "a shared id reached one of its bearers, or took the other's link: {failure:?}"
         );
         assert_eq!(
             naming(&network, &network.devices[second]),

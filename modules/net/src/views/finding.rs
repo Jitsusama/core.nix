@@ -12,9 +12,18 @@ use crate::model::{Device, Network, Offline};
 /// its first address and what it reaches the network through, where the
 /// record says them, then its id, so the try line under them, which
 /// names the first by its id, reads against the listing, and the others
-/// have a word no lease moves too.
+/// have a word no lease moves too. A link names its ends by id, so a
+/// device whose id another bears says nothing of what it's through: its
+/// links can't be told from its namesake's.
 fn told_apart(network: &Network, device: &Device) -> String {
-    let through = touching(network, device).find_map(|link| {
+    let shared = network
+        .devices
+        .iter()
+        .filter(|each| each.id == device.id)
+        .nth(1)
+        .is_some();
+    let mut links = touching(network, device).filter(|_| !shared);
+    let through = links.find_map(|link| {
         let other = if link.a.device == device.id {
             &link.b
         } else {
