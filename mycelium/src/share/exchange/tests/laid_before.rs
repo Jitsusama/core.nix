@@ -3,30 +3,28 @@
 //! says its quest, in a folder its group works in, and in no other.
 //!
 //! A build's sandbox refuses the bit that passes a folder's group
-//! on, so a case that needs such a folder says there that it judged
-//! nothing.
+//! on, and a build's folder may keep none, so a case that needs such
+//! a folder says there that it judged nothing.
 
 use std::io::Write as _;
 use std::os::unix::fs::PermissionsExt;
 
 use super::passed_by::FIRST;
 use super::*;
+use crate::stand_in::folder_set_to;
 
 /// Sets the folder at `path` to `mode`, and answers whether it
-/// stands so: not where this system refuses the bit that passes a
-/// folder's group on, which the case given, named as its build
-/// names it, then says aloud, past what a test's run holds back,
-/// that it judged nothing by.
+/// stands so, read back ([`folder_set_to`]): not where this system
+/// refuses the bit that passes a folder's group on, or keeps none,
+/// which the case given, named as its build names it, then says
+/// aloud, past what a test's run holds back, that it judged
+/// nothing by.
 fn stands_at<C: Fn() + Copy>(path: &Path, mode: u32, case: C) -> bool {
-    let wanted = fs::Permissions::from_mode(mode);
-    match fs::set_permissions(path, wanted) {
-        Err(error) if mode & 0o2000 != 0 && error.kind() == io::ErrorKind::PermissionDenied => {
-            judged_nothing(case, "this system refuses the setgid bit on a folder");
+    match folder_set_to(path, mode) {
+        Ok(()) => true,
+        Err(why) => {
+            judged_nothing(case, why);
             false
-        }
-        set => {
-            set.expect("the folder's mode set");
-            true
         }
     }
 }
