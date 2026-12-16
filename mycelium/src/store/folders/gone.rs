@@ -1,55 +1,86 @@
 //! The sessions another machine ran whose presence was let go here,
 //! kept a week beside the claims so a session that ended there is
 //! still known by who ran it.
+//!
+//! A link asks for them at each word a machine tells of a session on
+//! another machine once presence has moved, and the node at each
+//! listing of its sessions. Each ask listed the claims folder and
+//! parsed every machine's file afresh: where 35 machines linked and
+//! 153 files held 7.2 MB, a node at rest read 821 MB a minute so,
+//! over a third of a core. So they are kept between asks as the
+//! machine rows are ([`super::rows`]): the names by the folder's
+//! stamp and each file by its own, read again only where that moved
+//! or where it was read too soon after its last change to be sure
+//! of. A file that says no sessions is kept as none, by its stamp;
+//! one that can't be opened or read is not kept, and is tried at
+//! each ask. The week is cut off at each ask, of what is kept, and
+//! each presence is handed out as it is kept, never copied. A node
+//! so holds in memory every session each such file says, one past
+//! its week among them until its machine next lets one go and the
+//! file is written anew.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::sync::Arc;
-use std::{fs, io};
 
+use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, Gone, gone_told, now, read, safe, write_whole};
+use super::rows::Rows;
+use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, gone_told, now, read, safe, write_whole};
 use crate::store::{LetGo, Presence};
 
-#[cfg(test)]
-thread_local! {
-    /// How many files of sessions gone this thread opened to read.
-    static OPENED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+/// A session another machine ran, as kept once let go here.
+#[derive(Debug, Deserialize, serde::Serialize)]
+pub(super) struct Gone {
+    /// When it was let go, in milliseconds since the epoch.
+    at: i64,
+    /// Its presence, as its machine last wrote it: read as any word
+    /// another program said is, and shared by every ask it answers.
+    #[serde(deserialize_with = "heard")]
+    presence: Arc<Value>,
 }
+
+/// A presence as a file of sessions gone holds it, read by the
+/// crate's one reader of a heard word ([`crate::heard::word`]).
+fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Arc<Value>, D::Error> {
+    crate::heard::word(said).map(Arc::new)
+}
+
+/// The sessions one machine's file says, by their ids.
+pub(super) type Said = BTreeMap<String, Gone>;
+
+/// The sessions gone of a claims folder, kept between asks.
+pub(super) type Kept = Rows<Said>;
 
 impl Folders {
     /// Each session kept among those gone and let go in the last
     /// [`GONE_KEPT`], with the time its file keeps of that, by the file
-    /// of each machine that ran one. A file that can't be read, or whose
-    /// entries aren't as [`Self::keep_gone`] writes them, says none.
+    /// of each machine that ran one, in the order of the files' names.
+    /// A file that can't be read, or whose entries aren't as
+    /// [`Self::keep_gone`] writes them, says none; a presence in one
+    /// that can't be read is answered as null, and costs its file no
+    /// other session. Each file is opened only where it moved since
+    /// it was last read ([`Kept`]).
     pub(super) fn let_go(&self) -> Vec<LetGo> {
-        let Ok(entries) = fs::read_dir(&*self.claims) else {
-            return Vec::new();
-        };
         let since = now() - GONE_KEPT;
-        entries
-            .filter_map(Result::ok)
-            .filter_map(|entry| {
-                let machine = entry.file_name().to_str()?.strip_suffix(GONE)?.to_owned();
-                #[cfg(test)]
-                OPENED.set(OPENED.get() + 1);
-                Some((machine, read::<BTreeMap<String, Gone>>(&entry.path())?))
-            })
-            .flat_map(|(machine, gone)| {
-                gone.into_iter().filter(move |(_, one)| one.at > since).map(
-                    move |(session, one)| LetGo {
-                        presence: Presence {
-                            session,
-                            body: Arc::new(one.presence),
-                            elsewhere: Some(machine.clone()),
-                            lives: false,
-                            unreachable_since: None,
-                        },
-                        at: one.at,
-                    },
-                )
-            })
-            .collect()
+        let mut gone = Vec::new();
+        let parse = |bytes: &[u8]| serde_json::from_slice::<Said>(bytes).ok();
+        self.gone.each((&self.claims, GONE), parse, |name, said| {
+            let machine = name.strip_suffix(GONE).unwrap_or(name);
+            let lately = said.iter().filter(|(_, one)| one.at > since);
+            gone.extend(lately.map(|(session, one)| LetGo {
+                presence: Presence {
+                    session: session.clone(),
+                    body: Arc::clone(&one.presence),
+                    elsewhere: Some(machine.to_owned()),
+                    lives: false,
+                    unreachable_since: None,
+                },
+                at: one.at,
+            }));
+        });
+        gone
     }
 
     /// Keeps `body`, the presence of `session` that `machine` ran, among
@@ -57,13 +88,18 @@ impl Folders {
     /// whole: a machine ending a few hundred sessions a week keeps the
     /// file to a few hundred presences. Written so to the folder the
     /// claims name too ([`gone_told`]); one that can't be is said, and
-    /// in the way of nothing.
+    /// in the way of nothing. It reads the file itself and holds
+    /// nothing kept between asks, so no ask waits on its write.
+    /// Nothing orders two writers of one machine's file, in this
+    /// process or another: where two let go at once the file may
+    /// keep one of the two, as it could before.
     pub(super) fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
         let file = format!("{}{GONE}", safe(machine)?);
         let at = now();
-        let mut gone: BTreeMap<String, Gone> = read(&self.claims.join(&file)).unwrap_or_default();
+        let mut gone: Said = read(&self.claims.join(&file)).unwrap_or_default();
         gone.retain(|_, one| one.at > at - GONE_KEPT);
-        gone.insert(session.to_owned(), Gone { at, presence: body });
+        let presence = Arc::new(body);
+        gone.insert(session.to_owned(), Gone { at, presence });
         let body = serde_json::to_value(gone).map_err(io::Error::other)?;
         write_whole(&self.claims, &file, &body)?;
         if let Err(error) = gone_told(&self.claims, &file) {
@@ -78,10 +114,10 @@ impl Folders {
 
 #[cfg(test)]
 impl Folders {
-    /// How often this store opened a file of sessions gone to read it.
+    /// How often this store, or any clone of it, opened a file of
+    /// sessions gone to read it.
     fn gone_opened(&self) -> u64 {
-        let _ = self;
-        OPENED.get()
+        self.gone.opened()
     }
 }
 
