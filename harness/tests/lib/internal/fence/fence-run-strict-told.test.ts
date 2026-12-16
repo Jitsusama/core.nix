@@ -47,7 +47,10 @@ beforeEach(() => {
 
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-/** The shell text of pi-fence's strict run, started with `env`. */
+/**
+ * The shell text of pi-fence's strict run, started with `env`, as the
+ * shell inside its root reads it: that root's own quoting taken off.
+ */
 function strictRun(env: NodeJS.ProcessEnv): string {
 	const made = fenceRunText(
 		{ kind: "strict", folder: join(base, "work"), words: ["pi"] },
@@ -66,7 +69,7 @@ function strictRun(env: NodeJS.ProcessEnv): string {
 		},
 	);
 	if (!("text" in made)) throw new Error(JSON.stringify(made));
-	return made.text;
+	return made.text.replaceAll("'\\''", "'");
 }
 
 describe("what pi-fence's strict run tells its command", () => {

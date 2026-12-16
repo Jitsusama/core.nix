@@ -177,6 +177,7 @@ import {
 	STRICT_TMPDIR,
 	sandboxFolders,
 	sessionFolderName,
+	strictCommand,
 	strictRules,
 } from "./strict-rules.ts";
 import {
@@ -391,6 +392,9 @@ export function sandboxedCommand(
 		].join(" "),
 	].join("\n");
 }
+
+/** A machine that hides nothing of its own, read from no config. */
+const NO_ROWS: MachineHidden = { places: [], from: "" };
 
 /**
  * How a strict command's network is closed where its machine's grants
@@ -1251,7 +1255,12 @@ export function wrapFor(
 		case "strict": {
 			// Strict lays no hide of its own: it refuses a folder that holds
 			// or lies in a hidden place, so it too needs the machine's rows.
-			const machine = hidden();
+			// A pi that is itself a strict command, as one a node starts
+			// inside pi-fence's strict run is, can't read them: the home
+			// folder is closed to it, the config that holds them too. The
+			// fence it is in was judged by them before it began, and Landlock
+			// laid again only narrows, so its commands are judged by none.
+			const machine = strictCommand(home, place.env) ? NO_ROWS : hidden();
 			if ("refused" in machine) return () => refused(machine.refused);
 			const unfenced = unfencedFolder(place.cwd, home, undefined, {
 				hides: hiddenHome(machine),
