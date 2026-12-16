@@ -12940,6 +12940,9 @@ mod tests {
     // The cases of the flag a send is said for a program by.
     mod send_flags;
 
+    // The case of a session's own hold asked of a silent node.
+    mod held_own;
+
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {
         use super::run_once;
