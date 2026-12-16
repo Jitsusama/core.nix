@@ -67,8 +67,8 @@ fn routes_that_cant_be_read_take_no_apart_mark_away() {
 /// it; it keeps its counts, the pains said again among them, as an hour
 /// that blanked those read to cadence as a clean day; and it says the
 /// routes as a trouble, in words that hold nothing the file said. Routes
-/// gone are such routes once a pain shows the listener has sent: read
-/// as a listener nobody set up, the hour named the cell and quoted him
+/// gone are such routes on a listener that was set up: read as a
+/// listener nobody set up, the hour named the cell and quoted him
 /// (rounds 000587 and 20261216T035852; F1, F3, F4, F16).
 #[test]
 fn an_hour_under_routes_that_send_nothing_on_a_listener_set_up_quotes_and_names_nothing() {
@@ -146,6 +146,67 @@ fn a_listener_nobody_set_up_quotes_its_hour_and_has_no_routes_trouble() {
         sent.is_empty() && hour.troubles.iter().all(|t| !t.contains("routes.json")),
         "a listener nobody set up sent, or said its routes as a trouble: {sent:?} {hour:?}"
     );
+    // A run after finds it so still, as the first laid no mark of a
+    // set-up (round 20261216T065003337, F8).
+    let (hour, _) = run_at(&place, CELLS, true, AT + 300_000);
+    assert!(
+        hour.worst.as_deref() == Some(words) && !place.root.join("state/was-set-up").exists(),
+        "a listener nobody set up laid a mark of one, or its next hour quoted nothing: {hour:?}"
+    );
+}
+
+/// Routes gone are a listener set up wrong for good, not only while a
+/// pain it sent or marked is kept. With none kept that showed as much,
+/// routes then taken away read as a listener nobody set up, and its
+/// hour quoted a pain said in a cell they had kept apart. The first run
+/// to find a routes file, whole or not, lays a mark that stays (HBZALA
+/// 95beafe0; round 20261216T065003337, F18, F22).
+#[test]
+fn routes_gone_after_a_run_that_found_them_quote_nothing_though_no_pain_shows_them() {
+    let words = "no, i keep saying the budget sheet is broken";
+    for (first, why) in [
+        (Some("{\"apart\":["), "couldn't be read"),
+        (None, "kept its cell apart"),
+    ] {
+        let place = Place::new("routes-gone-unshown");
+        routed(&place, r#""apart":["abc123"]"#);
+        if first.is_some() {
+            unsending(&place, first);
+        }
+        // Nothing was said yet, so this run keeps no pain.
+        run(&place, CELLS, true);
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+        place.log("src", "s-live", Path::new("/home/j/src"), &said);
+        unsending(&place, None);
+        let (hour, sent) = run_at(&place, CELLS, true, AT + 600_000);
+        let heard = place.heard();
+        assert!(
+            heard.len() == 1 && heard[0].apart_at.is_none() && heard[0].to.is_none(),
+            "the pain wasn't heard once, unmarked and unsent, so this case proves nothing: \
+             {heard:?}"
+        );
+        assert_eq!(
+            (
+                hour.worst.as_deref(),
+                hour.again_latest.as_deref(),
+                hour.sent_to.len()
+            ),
+            (None, None, 0),
+            "routes gone after a run whose routes {why} read as a listener nobody set up, and \
+             its hour quoted him: {hour:?}"
+        );
+        assert!(
+            hour.troubles
+                .iter()
+                .any(|t| t.contains("routes.json is gone from a listener that was set up")),
+            "routes gone after a run whose routes {why} were no trouble: {hour:?}"
+        );
+        assert!(
+            sent.is_empty() && !card(&place).contains("budget sheet"),
+            "routes gone after a run whose routes {why} sent, or wrote his words to the \
+             hour's file: {sent:?}"
+        );
+    }
 }
 
 /// A routes file that is a link to nothing is there and unread, never a
@@ -392,5 +453,65 @@ fn a_pain_marked_apart_carried_on_while_routes_cant_be_read_stays_from_the_keepe
             .contains("s-live/e1"),
         "the misses ledger gained a pain marked apart, carried on while the routes couldn't \
          be read"
+    );
+}
+
+/// One first heard while the routes couldn't be read bears no mark to
+/// keep it, so it is judged by its session's cell once they can be.
+/// Carried on meanwhile into a cell not kept apart, it was judged by
+/// that one: a pain said in a cell kept apart went into the misses
+/// ledger and onto the keeper's card. It stays with the session he said
+/// it in until a run that sends has judged it (round
+/// 20261216T065003337, F2, F19, F23).
+#[test]
+fn a_pain_first_heard_while_routes_cant_be_read_carried_on_is_judged_by_the_cell_he_said_it_in() {
+    let words = "no, that's broken again";
+    let said = [user("e1", "2026-11-16T19:30:00.000Z", words)];
+    let place = apart_place("carried-on-unjudged", &said);
+    unsending(&place, UNSENDING[0].0);
+    run(&place, CELLS, true);
+    place.log_from("11", "src", "s-next", Path::new("/home/j/src"), &said);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended"},
+        {"id":"s-next","address":"DEF456","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    run_at(&place, cells, true, AT + 600_000);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && heard[0].unjudged() && heard[0].to.is_none(),
+        "the pain wasn't heard once, unjudged and unsent, through a log that carried it on, \
+         so this case proves nothing: {heard:?}"
+    );
+    routed(&place, r#""apart":["abc123"]"#);
+    let mut sent = Vec::new();
+    for later in [AT + 1_200_000, AT + 3 * HOUR_MS] {
+        let (hour, went) = run_at(&place, cells, true, later);
+        assert_eq!(
+            hour.worst, None,
+            "the hour quoted a pain said in a cell kept apart, carried on before any run \
+             that sends had judged it: {hour:?}"
+        );
+        sent.extend(went);
+    }
+    let heard = place.heard();
+    assert_eq!(
+        heard[0].apart_in.as_deref(),
+        Some("ABC123"),
+        "a pain first heard under routes that couldn't be read wasn't judged by the cell he \
+         said it in: {heard:?}"
+    );
+    assert!(
+        !sent
+            .iter()
+            .any(|(to, text)| to == "ORCH01" && text.contains("broken again")),
+        "the keeper heard of a pain said in a cell kept apart, carried on before it was \
+         judged: {sent:?}"
+    );
+    assert!(
+        !fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("s-live/e1"),
+        "the misses ledger gained a pain said in a cell kept apart, carried on before it \
+         was judged"
     );
 }

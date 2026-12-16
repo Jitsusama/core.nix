@@ -74,7 +74,9 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { tendLeftFolders } from "./tree-taken.ts";
 import {
+	agedParks,
 	bootedSaid,
 	type ParkedPassed,
 	parkedSaid,
@@ -395,6 +397,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
 	const parkedPassed: ParkedPassed = new Map();
+	const signs = useSigns(machineBooted, parkedPassed);
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -476,7 +479,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			...(asks.betweenIdleTakes === undefined
 				? {}
 				: { treesDir: cutTreeDir() }),
-			...useSigns(machineBooted, parkedPassed),
+			...signs,
 		});
 		// Only a sweep that asked saves: one that rested or found another
 		// running asked nothing. One that stood down part way saves too:
@@ -493,10 +496,21 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			asks.rested?.(outcome.rested);
 			return "rested";
 		}
+		// A run that had its turn makes again the folder of each aged park
+		// whose tree has gone, and tends those made before (tree-taken.ts).
+		const left =
+			outcome.skipped === undefined
+				? await tendLeftFolders(
+						outcome.taken,
+						agedParks(parkedPassed),
+						signs.busyAmong,
+					)
+				: {};
 		line = {
 			...said(outcome),
 			...parkedSaid(parkedPassed),
 			...bootedSaid(),
+			...left,
 		};
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);

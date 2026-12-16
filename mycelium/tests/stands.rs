@@ -6,13 +6,16 @@
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+mod socket_home;
 mod worker;
+
+use socket_home::home;
 
 /// A socket at `path` that answers each line asked of it as a node
 /// answers how sessions stand, keeping every line it was asked.
@@ -83,13 +86,6 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
         .expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
-}
-
-/// A home with a socket's path in it.
-fn home() -> (tempfile::TempDir, PathBuf) {
-    let home = tempfile::tempdir().expect("a home");
-    let socket = home.path().join("stand-in.sock");
-    (home, socket)
 }
 
 // KP0L6A's order of 8 December 2026 (f8e9a695): whether a session
