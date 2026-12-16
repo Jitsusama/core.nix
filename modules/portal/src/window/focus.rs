@@ -263,6 +263,16 @@ impl<Out: Write> Window<Out> {
         }
     }
 
+    /// Has the journal say what the desktop's shell is told of
+    /// where he looks, where that `changed`, so a bell rung for a
+    /// cell can be judged by what the shell had been told by then.
+    pub(super) fn journals_his_look(&mut self, changed: bool) {
+        if changed {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
+        }
+    }
+
     /// Whether the newer portal installed takes this one's place
     /// now, at a wake-up come at `now`: he has been away from it
     /// long enough, or still long enough before it, and it holds
