@@ -33,6 +33,8 @@
 //! for nothing.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::io;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
@@ -146,6 +148,24 @@ struct Held {
 pub(in crate::node) struct Tied(Mutex<Held>);
 
 impl Tied {
+    /// Nothing fed yet but what the node before this one kept of the
+    /// UTC day `now` is in, beside `receptors`, the receptors' folder,
+    /// where it keeps the day's feedings from now on; and why what was
+    /// kept there wasn't taken up, where it wasn't.
+    pub(in crate::node) fn at(_receptors: Option<&Path>, _now: i64) -> (Self, Option<String>) {
+        todo!("a node takes up the day's feedings as it starts")
+    }
+
+    /// Keeps the day's feedings as of `now` where one counted since
+    /// they last were, a minute or more ago.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written or moved into its place.
+    pub(in crate::node) fn keep(&self, _now: i64) -> io::Result<()> {
+        todo!("a node keeps the day's feedings as one counts")
+    }
+
     /// Counts that `source`'s receptor fed each of `cells` at `now`,
     /// milliseconds since the epoch, each once, and whether any
     /// counted: one fed less than a [`MINUTE`] before doesn't, nor one
