@@ -6,13 +6,7 @@
  * the look where the session now runs.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
@@ -21,7 +15,6 @@ import {
 	LOOKS_ALONG,
 	looksAlong,
 } from "../../../../lib/internal/carry/looks-along.ts";
-import { carryRest } from "../../../../lib/internal/carry/rest.ts";
 import { questAddress, sessionAddress } from "../../../../lib/mesh/address.ts";
 import {
 	keepLookCopy,
@@ -39,7 +32,7 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
-import { questHere, restingHome } from "./support/resting.ts";
+import { restingDone, written } from "./support/resting.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -69,9 +62,6 @@ const STAYS =
 	"A look not kept here is not on his list here, and his pick of it on the machine it left reaches no session that holds it, until the session points at it again.";
 
 /** The file at `file`, as its bytes say it. */
-const written = (file: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(file, "utf8"));
-
 /** Writes `look` over its own file in `dir`, as the launcher does. */
 function rewritten(dir: string, look: Look, over: Partial<Look>): Look {
 	const now = { ...look, ...over };
@@ -183,24 +173,10 @@ describe("a carried session's standing looks, in its done file", () => {
 	it("are what its machine's folder holds for a resting session", async () => {
 		const dir = folder(made, "looks");
 		const look = pointed(dir, 1, "s-parked");
-		const { home, trees, into } = await restingHome(made, "app");
-		const file = join(folder(made, "sessions"), "2026-12-11_s-parked.jsonl");
-		writeFileSync(file, '{"type":"session","id":"s-parked"}\n');
 
-		await carryRest({
-			exec,
-			into,
-			home,
-			here: questHere({
-				resting: [{ id: "s-parked", cwd: trees.app ?? "", file }],
-			}),
-			say: () => undefined,
-			clock: { now: () => 0 },
-			timed: () => undefined,
-			looksFrom: dir,
-		});
+		const done = await restingDone(made, "s-parked", { looksFrom: dir });
 
-		expect(written(doneFileOf(into, "s-parked")).looks).toEqual([look]);
+		expect(done.looks).toEqual([look]);
 	});
 });
 

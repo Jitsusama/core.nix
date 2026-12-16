@@ -33,6 +33,7 @@ import {
 	type Heed,
 	mentions,
 	type Receiver,
+	showsOwn,
 } from "../../../lib/mesh/attention.ts";
 import {
 	bearingsIn,
@@ -273,7 +274,10 @@ export function createHearing(m: MeshState, f: Handing) {
 		if (isHomeTo(message, receiver.addresses)) return undefined;
 		// What the words already show needs no classifier: naming this peer
 		// or what it owns is about its work.
-		if (mentions(message, receiver)) return "receiver";
+		if (showsOwn(message, receiver)) return "receiver";
+		// News naming only a repository it shares was never asked about, and
+		// a landing's note reaches every cell there: it is noted unjudged.
+		if (mentions(message, receiver)) return undefined;
 		try {
 			const found = await classifierWithin();
 			if (!found?.ok) return undefined;

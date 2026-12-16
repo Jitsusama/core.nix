@@ -12,12 +12,20 @@
  * leaves it undone. A row nobody of his answered does nothing.
  */
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
+import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
 import { session, told, WINDOW } from "../../support/asked-review.ts";
-import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
+import {
+	aHomeEachCase,
+	processEnds,
+	rowsHeard,
+} from "../../support/held-rows.ts";
 import { HEADLESS } from "../../support/review-extension.ts";
 
 const UNASKED =
@@ -198,6 +206,55 @@ describe("an act on another's change, held for the person's word", () => {
 
 		picks("Leave It");
 		expect(parks(), "once the row was answered").toEqual([]);
+	});
+
+	// A session started again on a new harness is another process, and
+	// until 16 December its rows went with the one that ended.
+	it("stands through a start of its session as the row it was, and is done on its yes", async () => {
+		const first = await over([63], HEADLESS);
+		await first.offer(63, "close");
+		const was = first.row();
+		processEnds();
+
+		const { offer, row, picks, stub, writes } = await over([63], HEADLESS);
+
+		expect(was?.said).toBe("Held for your word: closing Harbour/world#63");
+		expect(row(), "its start, its words or its count moved").toEqual(was);
+		expect(picks("Close Harbour/world#63"), "the pick was taken").toBe(true);
+		expect(stub.sent.at(-1)).toMatchObject({
+			content: expect.stringMatching(/closing Harbour\/world#63.*do it now/su),
+		});
+		expect(await offer(63, "close")).not.toContain("wrote this change");
+		expect(writes()).not.toEqual([]);
+	});
+
+	// A log that rolls onto a fresh one carries its session on under
+	// another id, which no start of the one it was would ever read.
+	it("stands on in the session its log rolled onto, as the row it was", async () => {
+		const first = await over([64], HEADLESS);
+		await first.offer(64, "close");
+		const was = first.row();
+		processEnds();
+		const rolled = join(process.env.HOME ?? "", "rolled.jsonl");
+		const id = HEADLESS.sessionManager.getSessionId();
+		writeFileSync(rolled, `${JSON.stringify({ type: "session", id })}\n`);
+		const fresh = SessionManager.inMemory(process.cwd());
+		fresh.appendCustomEntry(ROLLOVER_RECORD, {
+			parentSession: rolled,
+			parentLeaf: "e-1",
+		});
+		const header = fresh.getHeader();
+		fresh.getHeader = () =>
+			header === null ? null : { ...header, parentSession: rolled };
+
+		const { row, picks } = await over([64], {
+			...HEADLESS,
+			sessionManager: fresh,
+		});
+
+		expect(fresh.getSessionId()).not.toBe(id);
+		expect(row(), "it came back as another ask, or not at all").toEqual(was);
+		expect(picks("Close Harbour/world#64"), "the pick was taken").toBe(true);
 	});
 
 	it("promises no row where the session was started with no person", async () => {
