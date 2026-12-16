@@ -371,34 +371,37 @@ describe("the look a look's want carries", () => {
 		});
 	});
 
-	it.each([
-		"needs",
-		"urgent",
-		"",
-		7,
-	])("reads a look from outside without a kind no session may say: %j", (word) => {
-		const look = { kind: "page", target: "https://example.test/m", title: "T" };
+	it.each(["needs", "urgent", "", 7])(
+		"reads a look from outside without a kind no session may say: %j",
+		(word) => {
+			const look = {
+				kind: "page",
+				target: "https://example.test/m",
+				title: "T",
+			};
 
-		expect(
-			lookFrom({ ...look, noticeKind: word }),
-			"a kind no session may say was read, or the look was lost with it",
-		).toEqual(look);
-	});
+			expect(
+				lookFrom({ ...look, noticeKind: word }),
+				"a kind no session may say was read, or the look was lost with it",
+			).toEqual(look);
+		},
+	);
 
-	it.each([
-		"important",
-		"interest",
-		"none",
-	] as const)("reads a look from outside with the kind %s", (word) => {
-		const look = {
-			kind: "page",
-			target: "https://example.test/n",
-			title: "T",
-			noticeKind: word,
-		};
+	it.each(["important", "interest", "none"] as const)(
+		"reads a look from outside with the kind %s",
+		(word) => {
+			const look = {
+				kind: "page",
+				target: "https://example.test/n",
+				title: "T",
+				noticeKind: word,
+			};
 
-		expect(lookFrom(look), "a kind a session may say was dropped").toEqual(look);
-	});
+			expect(lookFrom(look), "a kind a session may say was dropped").toEqual(
+				look,
+			);
+		},
+	);
 
 	it("is left to the want's scrubbed words when a part holds a secret", () => {
 		const { heard, wants, tell } = bound();
