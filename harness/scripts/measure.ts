@@ -45,6 +45,12 @@
  * cells sense each source and how often one was told of a change
  * (`receptors-fed.ts`).
  *
+ * After the sensor a day's measure says what the mesh took of each
+ * cell's hours the UTC day before: the most one cell heard in an hour,
+ * the cell-hours over a bar, what was handed over that bears on
+ * nothing the cell holds, and the busiest five's share of talk, by
+ * this machine's logs and by the presences it holds (`cell-load.ts`).
+ *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
  * unless `--out` names a file. The path is printed.
@@ -76,6 +82,7 @@ import {
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
+import { loadSection } from "./cell-load.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
@@ -239,6 +246,8 @@ export async function measure(opts: {
 		"",
 		...(opts.span === "day"
 			? [
+					(await loadSection(opts.now)).trimEnd(),
+					"",
 					runsSection(opts.now).trimEnd(),
 					"",
 					splitsSection(lastWholeDay(opts.now)).trimEnd(),
