@@ -51,6 +51,7 @@ import {
 	type CarriedShell,
 	isCarriedShell,
 	stopCarried,
+	timerOfCarried,
 	watchCarried,
 } from "../../lib/internal/shell/carried.ts";
 import { isMarkedCarried } from "../../lib/internal/shell/kept.ts";
@@ -243,16 +244,21 @@ export function sayCarried(
 	bus.emit(JOBS_CARRIED, said);
 }
 
-/** Say on `bus` a carried job this session takes up. */
+/**
+ * Say on `bus` a carried job this session takes up, and that it only
+ * `waits` where it is taken up as work any machine takes up.
+ */
 export function sayTakenUp(
 	bus: { emit(channel: string, data: unknown): void },
 	job: CarriedJob,
+	waits = false,
 ): void {
 	const said: JobTakenUp = {
 		jobId: job.id,
 		kind: job.kind,
 		label: job.label,
 		...(job.toolCallId !== undefined ? { toolCallId: job.toolCallId } : {}),
+		...(waits ? { waits } : {}),
 	};
 	bus.emit(JOBS_TAKEN_UP, said);
 }
@@ -369,8 +375,11 @@ export interface TakingUp {
 	 * extension that started it, asked on the bus (lib/jobs/take-up.ts).
 	 */
 	readonly offer?: (work: CarriedWork) => Taking | undefined;
-	/** Hears each job taken up, before its work is looked at. */
-	readonly taken?: (job: CarriedJob) => void;
+	/**
+	 * Hears each job taken up, before its work is looked at, and whether
+	 * it is taken up as work any machine takes up, which only waits.
+	 */
+	readonly taken?: (job: CarriedJob, waits: boolean) => void;
 }
 
 /** Take up what a move carried here, under the ids it had. */
@@ -391,7 +400,7 @@ export function takeUp(carried: Carried, into: TakingUp): void {
 		}
 		const taking = into.offer?.(job.work);
 		if (taking) {
-			into.taken?.(job);
+			into.taken?.(job, taking.carry?.anywhere?.() !== undefined);
 			const adopted = into.jobs.adopt(job.id, {
 				kind: job.kind,
 				label: job.label,
@@ -418,6 +427,8 @@ function takeUpShell(
 ): void {
 	let watching: ReturnType<typeof watchCarried> | undefined;
 	let ended = false;
+	// A timer is still one here: any machine runs it again (timer-work.ts).
+	const timer = timerOfCarried(work);
 	const adopted = into.jobs.adopt(job.id, {
 		kind: job.kind,
 		label: job.label,
@@ -430,12 +441,13 @@ function takeUpShell(
 				disownKeptJob(work.keep);
 				watching?.handed();
 			},
+			...(timer ? { anywhere: () => (ended ? undefined : timer) } : {}),
 		},
 	});
 	// Its files go once its end is said, or once it is stopped and so said.
 	adopted.onDelivered(() => void removeKept(work.keep));
 	// Before the first look, which may find it already ended.
-	into.taken?.(job);
+	into.taken?.(job, timer !== undefined);
 	watching = (into.watch ?? watchCarried)(work, adopted.signal);
 	watching.ended.then((end) => {
 		ended = true;

@@ -221,6 +221,11 @@ export function createJobs(
 					id,
 					kind: job.spec.kind,
 					label: job.spec.label,
+					// Asked as it is listed, since what any machine takes up
+					// changes as the work goes on.
+					...(job.spec.carry?.anywhere?.() !== undefined
+						? { again: true as const }
+						: {}),
 				})),
 		list: () =>
 			[...held].map(([id, job]) => ({

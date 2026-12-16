@@ -32,7 +32,9 @@ export const carryNoteBy =
  * job still running: the carry names only those that read as waits,
  * since a fleet or a round is carried rather than stopped, so only a
  * shell job's label is read when its command wasn't kept among
- * `waiting`, the calls judged waits as they were handed off. `leave`
+ * `waiting`, the calls judged waits as they were handed off. A job its
+ * keeper runs again where the session lands, as a timer is, is no
+ * wait the carry stops for good, so it is named as none. `leave`
  * asks the jobs' keeper to write the ends of those it stops; a session
  * that can't be named is asked of nobody.
  */
@@ -47,7 +49,10 @@ export function carryJobs(
 			return (findJobHost(bus)?.running?.() ?? []).map((job) => ({
 				id: job.id,
 				label: job.label,
-				waits: job.kind === "shell" ? waits.has(job.id) || undefined : false,
+				waits:
+					job.kind === "shell" && job.again !== true
+						? waits.has(job.id) || undefined
+						: false,
 			}));
 		},
 		leave: (ends) => {
@@ -67,7 +72,10 @@ export function carryJobs(
  * said again once its call is judged. It stays too on a job its job
  * host runs under a wait for word's kind, which claims no lease: a
  * watch's word runs under that kind too, and the job workflow never
- * says `laidAgain` of one.
+ * says `laidAgain` of one. And on a job its host says is run again
+ * where the session lands, which is a timer or such a wait for word:
+ * neither claims a lease, however a timer's call came to this
+ * runtime.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,
@@ -79,8 +87,8 @@ export function waitsInPresence(
 	if (!said) return;
 	const claimsNone = new Set(m.waitingCalls.values());
 	const running = m.pi.events ? findJobHost(m.pi.events)?.running?.() : [];
-	for (const { id, kind } of running ?? [])
-		if (kind === "sense") claimsNone.add(id);
+	for (const { id, kind, again } of running ?? [])
+		if (kind === "sense" || again === true) claimsNone.add(id);
 	peer.setWaits(
 		said.map(({ laidAgain, ...wait }) =>
 			laidAgain === true && claimsNone.has(wait.job)

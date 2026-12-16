@@ -19,16 +19,20 @@
  * the read-only shared git folder failed is told the route and counted
  * (fence/fence-git-route.ts). Each command keeps its output and
  * end on disk while it runs, so a session moving to a host can hand a
- * running one on rather than wait for it (keeping.ts).
+ * running one on rather than wait for it (keeping.ts). A command that
+ * is only a timer is run again where a carry to another machine lands
+ * its session, with the sleep it had left (timer-again.ts).
  *
  * Everything else, the output truncation, the saved full output, the
  * rendering and the structured result codemode reads, is pi's.
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	createBashToolDefinition,
 	type ExtensionAPI,
 	type ExtensionContext,
+	type ExtensionToolContext,
 	getAgentDir,
 	SettingsManager,
 	type ToolResultEvent,
@@ -75,11 +79,14 @@ import {
 } from "../../lib/internal/sandbox/strict-said.ts";
 import { sweepKeptNowAndThen } from "../../lib/internal/shell/kept.ts";
 import { watchSshGuard } from "../../lib/internal/shell/ssh-guard.ts";
+import { TIMER_WORK } from "../../lib/internal/shell/timer-work.ts";
 import { HAND_OFF_MS, runsNested, spoken } from "../../lib/jobs/hand-off.ts";
+import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
 import { askNothingOnScreen } from "./environment.ts";
-import { runOrHandOff } from "./hand-off.ts";
+import { labelOf, runOrHandOff } from "./hand-off.ts";
 import { outlivingIt } from "./outliving.ts";
+import { takeUpTimer } from "./timer-again.ts";
 
 /** The settings pi builds its own bash with, as this project sees them. */
 function shellSettings(ctx: ExtensionContext): ShellSettings {
@@ -171,6 +178,34 @@ function routeRefused(
 		: undefined;
 }
 
+/** Whether a context is one a tool's call is given. */
+function isToolContext(ctx: object): ctx is ExtensionToolContext {
+	return "sessionManager" in ctx && "tools" in ctx && "executeTool" in ctx;
+}
+
+/**
+ * `ctx` as a tool's call is given one, for a command no call of the
+ * model's started: it reads the session as `ctx` does, each property
+ * still read as it is asked for, and runs no other tool.
+ */
+function forNoCall(ctx: ExtensionContext): ExtensionToolContext {
+	const context = Object.defineProperties(
+		{},
+		{
+			...Object.getOwnPropertyDescriptors(ctx),
+			tools: { value: [], enumerable: true },
+			executeTool: {
+				value: () =>
+					Promise.reject(new Error("a timer run again runs no other tool")),
+				enumerable: true,
+			},
+		},
+	);
+	if (!isToolContext(context))
+		throw new Error("the session's context names no session");
+	return context;
+}
+
 export default function shellWorkflow(pi: ExtensionAPI) {
 	// The shape pi's bash is drawn and described with. Its folder is never
 	// used: execution is per session, at the folder its conversation stands
@@ -225,6 +260,41 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// The session this runner heard last as it started, for its shutdown,
 	// whose context may not be read once the runner is gone.
 	let session: string | undefined;
+	// The session's context once its bash stands, and the timers a carry
+	// left that wait for it: the jobs' keeper may take them up, as its
+	// own start runs, before this extension's has.
+	let standing: ExtensionContext | undefined;
+	const onceStanding: ((ctx: ExtensionContext) => void)[] = [];
+	takesUpCarried(pi.events, TIMER_WORK, (work) =>
+		takeUpTimer(work, {
+			label: labelOf,
+			// Asked as its run ends, which is after this session started.
+			session: () => session ?? "carried",
+			carryOf: (signal) => bash?.carryOf(signal),
+			run: (command, timeout, signal) =>
+				new Promise((resolve, reject) => {
+					// Never throws: it may run inside this session's start.
+					const run = (ctx: ExtensionContext) => {
+						try {
+							if (!toldHost(ctx)) throw new Error(FENCE_UNSAID);
+							bashFor(ctx)
+								.execute(
+									`timer-${randomUUID()}`,
+									{ command, ...(timeout !== undefined ? { timeout } : {}) },
+									signal,
+									undefined,
+									forNoCall(ctx),
+								)
+								.then(resolve, reject);
+						} catch (error) {
+							reject(error);
+						}
+					};
+					if (standing) run(standing);
+					else onceStanding.push(run);
+				}),
+		}),
+	);
 	pi.on("session_start", async (_event, ctx) => {
 		session = sessionKeyOf(ctx);
 		// Before any command: every pi it starts compiles where the fence
@@ -237,6 +307,8 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 		retireBash();
 		bashFor(ctx);
 		toldHost(ctx);
+		standing = ctx;
+		for (const run of onceStanding.splice(0)) run(ctx);
 		tell = ctx.hasUI ? (why) => ctx.ui.notify(why, "warning") : onStderr;
 		sshGuard.start();
 		if (
@@ -257,6 +329,10 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 		void sweepKeptNowAndThen();
 	});
 	pi.on("session_shutdown", () => {
+		// A timer still waiting for its bash goes with its session, whose
+		// close has stopped its job.
+		standing = undefined;
+		onceStanding.length = 0;
 		retireBash();
 		sshGuard.stop();
 		// A read still out lands after this session's ctx is gone.
@@ -343,6 +419,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				onUpdate,
 				bus: pi.events,
 				carryOf: (owned) => definition.carryOf(owned),
+				...(params.timeout !== undefined ? { timeout: params.timeout } : {}),
 				run: (owned, update) =>
 					definition.execute(
 						toolCallId,

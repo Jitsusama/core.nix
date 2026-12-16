@@ -199,7 +199,11 @@ said is not among them. Away mode reads it at the end of each run: a
 reply that only says it waits on one of them, such as "waiting on
 j27", is sent back once to say where things stand
 ([away-workflow](../away-workflow/)). It is optional on `JobHost`, so
-a host from before it reads as running none.
+a host from before it reads as running none. A job whose work any
+machine takes up now (its spec's `carry.anywhere`) is named with
+`again: true`: a carry to another machine runs it again where the
+session lands, so the mesh names it as no wait such a carry stops
+and as one it loses nothing of.
 
 ## Through a Reload
 
@@ -316,6 +320,18 @@ when a reopen replaced that pi a minute later.
   this ran; a fleet from a session with no id; a review watch
   that names no target; a model
   retry; a reload.
+- **Run again on another machine:** a job whose spec's `carry` has
+  `anywhere`, which says its work as any machine takes it up: a wait
+  for word of a sense (see [mesh-workflow](../mesh-workflow/)) and a
+  bash call that is only a timer (see
+  [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)).
+  An ordered carry to another machine leaves each in the
+  `job-carried` entry it writes before the log is copied, unhanded,
+  since its close stops the job here; the session's start where it
+  lands offers the work on `jobs:take-up:v1` and runs it under the
+  id it had, saying no end and spending no turn. A job taken up so
+  is said on `jobs:taken-up:v1` with `waits: true`, so the mesh
+  claims no lease for it whatever its label reads as.
 - A signal ends the pi without its children, so a pi signalled during
   its move carries nothing.
 - **Released:** a hosted conversation moving back to plain pi (a

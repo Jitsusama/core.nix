@@ -26,7 +26,14 @@ import { OFF } from "../../../lib/internal/fence/fence-stage.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { FENCE_UNSAID } from "../../../lib/internal/sandbox/fence-told.ts";
 import { SANDBOX_VARIABLE } from "../../../lib/internal/sandbox/sandbox.ts";
-import { announceJobHost, type JobSpec } from "../../../lib/jobs/host.ts";
+import { TIMER_WORK } from "../../../lib/internal/shell/timer-work.ts";
+import {
+	announceJobHost,
+	type Job,
+	type JobOutcome,
+	type JobSpec,
+} from "../../../lib/jobs/host.ts";
+import { offerCarried } from "../../../lib/jobs/take-up.ts";
 import { until } from "../../support/until.ts";
 
 interface Tool {
@@ -259,6 +266,63 @@ describe("a run that ends with its prompts", () => {
 			"the call says the command moved",
 		).toContain("background command j1");
 		expect(started, "one job holds the command").toHaveLength(1);
+	});
+});
+
+// 16 December 2026: ninety-one sessions had waits out, most of them a
+// timer, and a carry to another machine stopped each for good.
+describe("a timer a carry to another machine left", () => {
+	/** Its work as the log it came in says it, its sleep long spent. */
+	const left = (command: string) => ({
+		kind: TIMER_WORK,
+		command,
+		startedAt: Date.now() - 700_000,
+	});
+
+	/** A job as the jobs' keeper adopts one, keeping its end. */
+	function adopted() {
+		const outcomes: JobOutcome[] = [];
+		const job: Job = {
+			id: "j5",
+			signal: new AbortController().signal,
+			finish: (outcome) => void outcomes.push(outcome),
+			onDelivered: () => {},
+			withdraw: () => false,
+		};
+		return { job, outcomes };
+	}
+
+	it("is run again by the session's own bash, once it stands, and its end said as the call's", async () => {
+		// Taken up as the jobs' keeper starts, before this extension has.
+		const taking = offerCarried(
+			bus,
+			left('sleep 600; echo "the count is due"'),
+		);
+		const { job, outcomes } = adopted();
+		taking?.start(job);
+		expect(taking?.carry?.anywhere?.(), "still one any machine runs").toEqual(
+			expect.objectContaining({ kind: TIMER_WORK }),
+		);
+
+		await sessionStart?.({ type: "session_start" }, ctx());
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes).toEqual([
+			{
+				summary: expect.stringMatching(
+					/^`sleep 600; echo "the count is due"` exited 0 after 11 minutes 4\ds\.\nthe count is due$/,
+				),
+			},
+		]);
+	});
+
+	it("is not taken up where what the log says reads as more than a timer", () => {
+		for (const command of [
+			"sleep 600; touch marker",
+			'sleep 600; echo "$(cat /etc/hostname)"',
+		]) {
+			expect(offerCarried(bus, left(command)), command).toBeUndefined();
+		}
 	});
 });
 

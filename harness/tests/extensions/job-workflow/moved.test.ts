@@ -26,6 +26,7 @@ import {
 	type Carried,
 	carriedIn,
 	carryAway,
+	leaveBehind,
 	movingOn,
 	TAKEN_ENTRY,
 	takeUp,
@@ -436,6 +437,75 @@ describe("taking up", () => {
 		const { jobs, watch, work } = await tookUp();
 		expect(jobs.carryOut().map((job) => job.work)).toEqual([work]);
 		expect(watch.handed, "the watch let go").toEqual([work.keep]);
+	});
+
+	// A timer moved within its machine keeps sleeping in the shell it
+	// had, and is still one any machine runs again: its next carry may
+	// be to another machine.
+	it("keeps a timer's call one any machine runs again, and says it only waits", async () => {
+		const { jobs } = registry();
+		const timer = {
+			kind: "shell-timer",
+			command: "sleep 3420; date -u",
+			startedAt: 1000,
+		} as const;
+		const work = { ...(await shellWork()), timer };
+		const watch = handWatch();
+		const taken: [string, boolean][] = [];
+		takeUp(
+			{
+				at: 5000,
+				jobs: [
+					{ id: "j3", kind: "shell", label: "sleep 3420; date -u", work },
+					{
+						id: "j4",
+						kind: "shell",
+						label: "sleep 45",
+						work: await shellWork(),
+					},
+				],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: () => {} },
+				session: "s1",
+				append: () => {},
+				watch: watch.watch,
+				taken: (job, waits) => void taken.push([job.id, waits]),
+			},
+		);
+
+		expect(taken).toEqual([
+			["j3", true],
+			["j4", false],
+		]);
+		expect(jobs.running()).toEqual([
+			{ id: "j3", kind: "shell", label: "sleep 3420; date -u", again: true },
+			{ id: "j4", kind: "shell", label: "sleep 45" },
+		]);
+		const left: unknown[] = [];
+		leaveBehind(
+			jobs,
+			{ waiting: () => [] },
+			[],
+			(_, data) => left.push(data),
+			9,
+		);
+		expect(left, "what a carry to another machine leaves").toEqual([
+			{
+				at: 9,
+				jobs: [
+					{
+						id: "j3",
+						kind: "shell",
+						label: "sleep 3420; date -u",
+						work: timer,
+					},
+				],
+				results: [],
+			},
+		]);
 	});
 
 	// A move carries its calls out and closes the session in the same turn;
