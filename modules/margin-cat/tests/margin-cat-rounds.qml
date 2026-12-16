@@ -147,16 +147,16 @@ QtObject {
         // 140 out, or her other side's, his square whole past 300.
         expect("where she sits next he comes by the end she came from and lays out what he's seen",
             [arriving(1), arriving(-1)],
-            [[["comes", "hails", "unloads", "unpacks", "sits", "wags", "looks"], -1, 139,
-                [14, 19, 24], 0, -1],
-                [["comes", "turns", "hails", "unloads", "unpacks", "sits", "wags", "looks"], 1,
-                    -330, [14, 19, 24], 0, -1]]);
+            [[["comes", "hails", "unloads", "unpacks", "crouches", "nudges", "sits", "wags",
+                "looks"], -1, 139, [14, 19, 24], 0, -1],
+                [["comes", "turns", "hails", "unloads", "unpacks", "crouches", "nudges", "sits",
+                    "wags", "looks"], 1, -330, [14, 19, 24], 0, -1]]);
         const out = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
             .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
-        expect("out of the bag as they went in, the one nearest her first",
-            [out[2], out[out.length - 1]], [[44], [14, 19, 24]]);
+        expect("out of the bag one behind another, the one nearest her first",
+            [out[0], out[2], out[out.length - 1]], [[47], [43, 48], [21, 26, 31]]);
         const more = Posts.shows(packed, Ledge.want(4, false), Ledge.pace);
-        expect("one more for him since, and only that one is brought with the whole ceremony",
+        expect("one more for him since comes out behind them and goes home with them",
             [Ledge.beats(more).includes("nudges"), more.done.lie], [true, [14, 19, 24, 29]]);
         expect("with new mail and nothing packed, he comes by the pile's end whatever her way",
             Ledge.drawn(Posts.shows(Mail.bare(), Ledge.want(1, false, { enters: -1 }),
@@ -296,8 +296,8 @@ QtObject {
                 on.stands.puppy.pose) && on.stands.puppy.faces < 0 && on.stands.bag === null
                 && on.stands.puppy.x >= 46 && on.stands.puppy.x < 354),
                 walked(354, -1).done.lie, walked(354, -1).done.puppy.set],
-            [["follows", "hails", "unloads", "unpacks", "sits", "wags", "looks"], true,
-                [14, 19, 24], "sat"]);
+            [["follows", "hails", "unloads", "unpacks", "crouches", "nudges", "sits", "wags",
+                "looks"], true, [14, 19, 24], "sat"]);
         expect("his trot there starts and stops over shorter steps, and no step is over two pixels",
             [strides(354, -1).slice(0, 3), strides(354, -1).slice(-2),
                 Math.max(...strides(354, -1)), Math.max(...strides(-246, -1))],

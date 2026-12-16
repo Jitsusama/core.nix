@@ -180,9 +180,9 @@ QtObject {
         const one = Ledge.plan(Mail.bare(), 1, false);
         const all = Ledge.drawn(one);
         const during = name => all.filter(on => on.beat === name);
-        expect("in with his bag, the bag set down, the letter out, carried, set, nudged; he sits",
-            Ledge.beats(one), ["comes", "hails", "unloads", "takes", "carries", "lowers", "sets",
-                "backs", "crouches", "nudges", "sits", "wags", "looks"]);
+        expect("in with his bag, the bag set down, the letter out under his head, nudged; he sits",
+            Ledge.beats(one), ["comes", "hails", "unloads", "unpacks", "crouches", "nudges",
+                "sits", "wags", "looks"]);
         const first = all[0].stands;
         expect("nothing appears: he comes along her top from behind its end, facing her",
             [Ledge.pace.ends - first.puppy.x <= 2, first.puppy.faces,
@@ -194,32 +194,38 @@ QtObject {
                 during("unloads").map(on => on.stands.bag), one.done.bag],
             [[48, 47, 46], [null, null, 51], 51]);
         // Out from under the bag's lip to the ground under his lowered
-        // head, two pixels a drawing, and up in his jaws from there.
-        const taking = during("takes");
+        // head, two pixels a drawing, and up in his jaws from there, for
+        // the one somebody waits on.
+        const taking = Ledge.drawn(Ledge.plan(one.done, 2, true)).filter(on => on.beat === "takes");
         expect("the letter comes out of the bag in his jaws, seen nowhere before",
-            [taking.filter(on => on.stands.held === null).map(on => on.stands.lie[0]),
+            [taking.filter(on => on.stands.lie.length > 1).map(on => on.stands.lie[1]),
                 taking.filter(on => on.stands.held !== null).map(on => on.stands.held),
                 Array.from(new Set(Ledge.posed(taking)))],
             [[47, 45, 43, 41, 39, 37, 35, 33], [0, -2].map(y => ({ x: 31, y, over: false })),
-                ["puppyLoweringB", "puppyLoweringA"]]);
-        const set = during("sets")[0].stands;
+                ["puppyLoweringA", "puppyLoweringB"]]);
         // Fewer, bigger gestures (Joel, 2026-12-16: "the puppy needs more
         // attention on the quality of its animations and natural flow of
-        // what it does"): a long shove his nose glides through, a breath,
-        // and a short one.
+        // what it does"): no further by itself than out from under the
+        // lip, then shoves his nose glides through, a breath between.
         const nudged = during("nudges");
-        expect("an empty ledge's letter is carried to her side and seated with two shoves",
-            [during("lowers").map(on => [on.stands.held.x, on.stands.held.y]), set.lie,
+        expect("an empty ledge's letter stops under his head and is shoved to her side in three",
+            [during("unpacks").map(on => on.stands.lie[0]),
+                Array.from(new Set(Ledge.posed(during("unpacks")))),
                 nudged.map(on => on.stands.lie[0]), Ledge.posed(nudged),
                 nudged.map(on => Math.round(on.ms / Trots.TICK)),
-                [2, 4, 6, 8, 10, 12].map(Mail.shoved)],
-            [[[20, -2], [20, 0]], [20], [20, 18, 16, 16, 14],
-                ["puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingA", "puppyNosingB"],
-                [10, 3, 4, 12, 10], [[2], [2, 2], [4, 2], [6, 2], [6, 4], [6, 4, 2]]]);
-        expect("he backs eight pixels off it, and crouches through each drawing between",
-            [during("backs").slice(-1)[0].stands.puppy.x - set.puppy.x,
-                Ledge.posed(during("crouches"))],
-            [8, ["puppyStanding", "puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"]]);
+                [2, 4, 6, 8, 10, 12, 17].map(Mail.shoved)],
+            [[47, 45, 43, 41, 39, 37, 35, 33, 31], ["puppyLoweringB"],
+                [31, 29, 27, 25, 23, 23, 21, 19, 17, 17, 15, 14],
+                ["puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingB", "puppyNosingB",
+                    "puppyNosingA", "puppyNosingB", "puppyNosingB", "puppyNosingB",
+                    "puppyNosingA", "puppyNosingB", "puppyNosingB"],
+                [10, 3, 3, 3, 4, 12, 3, 3, 4, 12, 3, 10],
+                [[2], [2, 2], [4, 2], [6, 2], [6, 4], [6, 4, 2], [8, 6, 3]]]);
+        // No trot run backwards: he goes down and back in one movement.
+        expect("he sinks eight pixels back off it into his crouch, and never trots backwards",
+            [during("crouches").concat(nudged.slice(0, 1)).map(on => on.stands.puppy.x),
+                Ledge.posed(during("crouches")), Ledge.beats(one).includes("backs")],
+            [[46, 48, 50, 52], ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"], false]);
         const sits = Ledge.posed(during("sits"));
         // Side on and turned to her, never square on to him for longer
         // than the one drawing of a turn (Joel, 2026-12-15: "he just
@@ -241,21 +247,22 @@ QtObject {
                 puppy: { pose: "puppyOffering", x: 76, faces: -1, set: "sat" },
                 held: null, bag: 51, offers: false, seen: 0 });
         const several = [2, 3, 4].map(count => Ledge.plan(Mail.bare(), count, false));
-        expect("of several he lays all but the last out of the bag in one go",
+        const out = several.map(showing => Ledge.drawn(showing)
+            .filter(on => on.beat === "unpacks").slice(-1)[0].stands.lie);
+        expect("several come out one behind another, as they'll lie, and go home together",
             [Ledge.beats(several[0]), several.map(showing =>
-                Ledge.drawn(showing).some(on => on.stands.held !== null)),
+                Ledge.drawn(showing).some(on => on.stands.held !== null)), out,
                 several.map(showing => showing.done.lie)],
-            [["comes", "hails", "unloads", "unpacks", "takes", "backs", "crouches", "nudges",
-                "sits", "wags", "looks"], [false, false, false],
+            [Ledge.beats(one), [false, false, false],
+                [[26, 31], [21, 26, 31], [16, 21, 26, 31]],
                 [[14, 19], [14, 19, 24], [14, 19, 24, 29]]]);
         const under = several.map(showing => Array.from(new Set(Ledge.drawn(showing)
             .filter(on => on.beat === "nudges")
             .map(on => on.stands.lie[on.stands.lie.length - 1]))));
         // Out from under the lip onto the ground, never lifted only to
         // be set down where it lies.
-        expect("the last is set down clear of the bag's mouth and nudged under the pile's edge",
-            [under, several.map(showing => Ledge.drawn(showing).filter(on => on.beat === "takes")
-                .slice(-1)[0].stands.lie.slice(-1)[0] + Letters.INK.right < Letters.LIP)],
+        expect("the last stops clear of the bag's mouth, and his nose is on it all the way home",
+            [under, out.map(lie => lie.slice(-1)[0] + Letters.INK.right < Letters.LIP)],
             [[[31, 29, 27, 25, 23, 21, 19], [31, 29, 27, 25, 24], [31, 29]],
                 [true, true, true]]);
         expect("once he's in, no laying takes over seven seconds to the puppy sat",

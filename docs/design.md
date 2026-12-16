@@ -4459,9 +4459,12 @@ What each studio round settled, newest first, with the reason.
   it moves. It sits side on, turned to her, where it sat square on to
   him, and is square on for the one drawing of a turn. A letter goes
   home in two or three shoves of unequal length its nose glides through,
-  a breath between, where it had up to seven equal taps. A letter that
-  goes under a pile is no longer lifted only to be set down where it
-  lies. Letters that move with no nose on them, as it holds another in
+  a breath between, where it had up to seven equal taps. The letters it
+  brings come out from under the bag's lip under its lowered head, one
+  behind another, no further than clear of the lip, and none is lifted
+  only to be set down where it lies; it sinks back off them into its
+  crouch, with no trot run backwards, and its nose takes them home
+  together. Letters that move with no nose on them, as it holds another in
   its jaws, do it all together inside a third of a second of a movement
   of its own, where they slid one after another for over a second
   while it stood. Each stop on its feet has a drawing of follow-through,

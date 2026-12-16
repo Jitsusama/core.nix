@@ -25,9 +25,8 @@ function strides(named) {
 }
 
 // Every drawing the ledge's puppy is shown in, by what it does, as the
-// theme names it (modules/theme/animals.nix), in this one table. Its
-// nose goes down to the bag's mouth in the drawings it crouches in,
-// stood before the bag (MOUTH): no drawing of its own.
+// theme names it (modules/theme/animals.nix), in this one table. At the
+// bag's mouth (MOUTH) its head is down in the drawings it lowers a letter in.
 const DRAWN = {
     trots: Puppy.TROTS,
     posts: strides("puppyPosting"),
@@ -71,11 +70,10 @@ const DRAWN = {
 // Where the puppy's drawing begins for each thing it does at a fixed
 // place. The bag it wears is drawn WORN columns into its square and
 // comes down its far side to lie where it was worn, so it stands OVER
-// the bag's place to put it on and take it off, all of it before the
-// bag (Joel, 2026-12-16: "the mailbag is smaller than the letters"; the
-// bigger one is worn on its back, where it hides none of the puppy).
-// On its feet at its seat and half down onto it (STANDS, SETTLES), so
-// its head keeps its place as it sits.
+// the bag's place to put it on and take it off (Joel, 2026-12-16: "the
+// mailbag is smaller than the letters"; the bigger one is worn on its
+// back, where it hides none of the puppy). On its feet at its seat and
+// half down onto it (STANDS, SETTLES), so its head keeps its place.
 const WORN = 10;
 const OVER = Letters.BAG + Letters.BAG_INK.left - WORN;
 const STANDS = Letters.SEAT + 2;
@@ -107,8 +105,8 @@ const LOWERED = [-2, 0];
 // is drawn where that stand's is.
 const FRONTED = { x: 0, y: -2 };
 const OFFERED = -2;
-// How far it backs off a letter it has set down, to get its nose behind it,
-// which is as far as it ever goes backwards, four drawings: a puppy
+// How far it sinks back off a letter as it crouches, to get its nose behind
+// it, which is as far as it ever trots backwards too, four drawings: a puppy
 // trotting backwards for longer reads as a tape run the wrong way. Any way
 // longer than that from her it turns for, about its seat, which brings its
 // drawing TURNS nearer the way it faced. And how far past a letter's
@@ -149,12 +147,11 @@ const HELD = {
 // lying letters aren't drawn, as they go under the bag's lip (`shut`), or
 // null; the `puppy`, its `pose`, where its drawing begins (`x`), the way it
 // `faces` (-1 toward her, 1 away) and how it's `set` ("afoot", "sat",
-// "offering", "nosing", "bowed", "lying" or, its bag on, "laden"), or null; the
-// letter in its jaws (`held`: where
-// it begins, its rows off the ground and whether it's laid `over` the
-// puppy), or null; where the `bag` lies, or null as it's worn or away;
-// whether it `offers` him a letter; and how many letters it has packed
-// that he has `seen` laid out already.
+// "offering", "nosing", "bowed", "lying" or, its bag on, "laden"), or null;
+// the letter in its jaws (`held`: where it begins, its rows off the ground
+// and whether it's laid `over` the puppy), or null; where the `bag` lies,
+// or null as it's worn or away; whether it `offers` him a letter; and how
+// many letters it has packed that he has `seen` laid out already.
 function bare() {
     return { side: 0, lie: [], shut: null, puppy: null, held: null, bag: null,
         offers: false, seen: 0 };
@@ -326,13 +323,19 @@ function rises(to, beat) {
     }
 }
 
-// It crouches where it stands, down to its nose-push.
-function crouches(to, beat) {
-    const { x } = to.now.puppy;
-    show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, x) });
-    for (const pose of DRAWN.crouches) {
-        show(to, HELD.crouches, beat, { puppy: posed(pose, x) });
+// It crouches down to its nose-push, sinking `back` that far off a letter
+// as it goes down, the last of it as its nose comes to the ground
+// (pushes()): it never trots backwards to get its nose behind one.
+function crouches(to, beat, back) {
+    const { x, set } = to.now.puppy;
+    const by = (back ?? 0) / (DRAWN.crouches.length + 1);
+    if (set !== "bowed") {
+        show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, x) });
     }
+    DRAWN.crouches.forEach((pose, down) => {
+        show(to, HELD.crouches, beat, { puppy: posed(pose, x + Math.round(by * (down + 1))) });
+    });
+    to.now.puppy.x = x + (back ?? 0);
 }
 
 // How it shoves a letter `total` pixels home: in two or three shoves of
@@ -428,7 +431,7 @@ function tucks(to) {
 }
 
 // It lays the letter in its jaws on the pile: carries it to where it sets
-// it down, lowers it and lets go, backs off it, crouches behind it and
+// it down, lowers it and lets go, sinks back off it into its crouch and
 // nudges it home, to her side where none lies and else under the pile's
 // outer edge until a sliver of it shows.
 function lays(to) {
@@ -437,8 +440,7 @@ function lays(to) {
     const home = under === 0 ? Letters.FIRST : to.now.lie[under - 1] + Letters.FAN;
     const room = Math.max(1, Math.floor((CLEARS - home) / PUSH));
     const nudges = under === 0 ? PUSHES.first : Math.min(PUSHES.under, room);
-    const nose = home + PUSH * (nudges - 1) + REACHES;
-    const stop = nose - BACKS;
+    const stop = home + PUSH * (nudges - 1) + REACHES - BACKS;
     walks(to, stop, "carries");
     LOWERED.forEach((y, lower) => {
         show(to, HELD.lowers[lower], "lowers",
@@ -446,8 +448,7 @@ function lays(to) {
     });
     show(to, HELD.lets, "sets", { puppy: posed(DRAWN.stands, stop), held: null,
         lie: to.now.lie.concat([stop - JAWS]) });
-    walks(to, nose, "backs");
-    crouches(to, "crouches");
+    crouches(to, "crouches", BACKS);
     pushes(to, shoved(PUSH * nudges), under);
 }
 

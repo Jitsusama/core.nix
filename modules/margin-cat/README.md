@@ -75,18 +75,18 @@ in and comes out, its head down at the bag's mouth: a letter slides out
 from under the lip to the ground under its nose, two pixels a drawing.
 The cost is that it hides most of the bag while it packs and unpacks.
 
-The first letter on an empty ledge it takes up in its jaws, carries to
-her side, lowers, lets go, backs off, crouches and shoves home with its
-nose: two or three shoves of unequal length, the longest first, its nose
-gliding with the letter, a breath between (Joel, 2026-12-16: "the puppy
-needs more attention on the quality of its animations and natural flow
-of what it does"). A letter that goes under a pile is never lifted only
-to be set down where it lies: it comes out clear of the bag's mouth, the
-puppy backs off it, four drawings at the most, crouches and shoves it
-under the pile's outer edge until a sliver shows, so the pile never looks
-like toppling. Of several letters to lay at once all but the last slide
-out to their places under its lowered head, and only the last is shoved
-home, so once it's in no laying takes over seven seconds.
+The letters it has brought come out from under the bag's lip under its
+lowered head, one behind another as they'll lie, and stop once the last
+is clear of the lip: none goes further by itself, and none is lifted
+only to be set down where it lies. Then the puppy sinks back off them
+into its crouch, eight pixels as it goes down, with no trot run
+backwards, and shoves them home together with its nose on the last: to
+her side where none lay, and else under the pile's outer edge until a
+sliver of each shows, so the pile never looks like toppling. It's two or
+three shoves of unequal length, the longest first, its nose gliding with
+the letter, a breath between (Joel, 2026-12-16: "the puppy needs more
+attention on the quality of its animations and natural flow of what it
+does"). Once it's in, no laying takes over seven seconds.
 
 Then it goes to its seat in one arc: turned about, out past its seat,
 and turned to her as it sits, square on to him for one drawing of each
@@ -121,14 +121,13 @@ never letting go, and it goes, comes and walks along her top with both,
 so that letter is out of his sight only for as long as the puppy is. A
 change to another window still takes the pile off the ledge for some ten
 seconds while it packs, goes out, comes in and lays out again. It stands
-with the bag on until
-she's off its top, so it never passes her, and goes out by the end on the
+with the bag on until she's off its top, so it never passes her, and goes out by the end on the
 side she left by. At her new top it comes in by the end on the side she
 came from, once she has sat, passing behind her where the pile lies on her
-other side, sets the bag down and lays out in one go what he's seen laid
-already. Where the end on her side is over five seconds off, it takes the
-pile's. Called away mid-round, it stops at its next rest and packs from
-there, never mid-gesture.
+other side, sets the bag down and lays out again what he's seen laid
+already, as it laid them the first time. Where the end on her side is
+over five seconds off, it takes the pile's. Called away mid-round, it
+stops at its next rest and packs from there, never mid-gesture.
 
 Where her seat only moves along the top it stands on, a window resized or
 moved under her, it goes nowhere: it packs, waits with its bag on until

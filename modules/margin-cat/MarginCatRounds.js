@@ -54,24 +54,29 @@ function slides(to, drawings, beat) {
     });
 }
 
-// It brings a letter out of the bag to lie under the pile's outer edge:
-// out from under the lip onto the ground before its nose, where its jaws
-// would only set it down again, then it backs off the letter, crouches
-// behind it and shoves it under the pile until a sliver shows (Joel,
-// 2026-12-14: "with new ones getting pushed by the puppy below other
-// ones").
-function brings(to) {
-    Mail.bows(to, "fetches", "takes");
+// It brings `more` letters out of the bag to lie under the pile's outer
+// edge, or at her side where none lies: out from under the lip under its
+// lowered head, one behind another as they'll lie, no further than the
+// last is clear of the lip, where its jaws would only set them down
+// again; then it sinks back off them into its crouch and shoves them
+// home together, its nose on the last, until a sliver of each shows
+// (Joel, 2026-12-14: "with new ones getting pushed by the puppy below
+// other ones"). None goes further by itself than out from under the lip
+// (Joel, 2026-12-16: "natural flow of what it does").
+function brings(to, more) {
+    Mail.bows(to, "fetches", "unpacks");
     const lain = to.now.lie;
-    const home = lain[lain.length - 1] + Letters.FAN;
-    for (let out = Letters.UNDER - Mail.PUSH; out >= Letters.MEETS; out -= Mail.PUSH) {
-        Mail.show(to, Mail.HELD.slides, "takes",
-            { lie: lain.concat([out]), shut: out > Letters.MEETS ? Letters.LIP : null });
+    const home = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
+    const stops = Letters.MEETS - (more - 1) * Letters.FAN;
+    const fanned = first => Array.from({ length: more }, (_, under) => first + under * Letters.FAN)
+        .filter(out => out < Letters.UNDER);
+    for (let out = Letters.UNDER; out > stops;) {
+        out = Math.max(stops, out - Mail.PUSH);
+        Mail.show(to, Mail.HELD.slides, "unpacks",
+            { lie: lain.concat(fanned(out)), shut: out > stops ? Letters.LIP : null });
     }
-    Mail.rises(to, "backs");
-    Mail.walks(to, Letters.MEETS + Mail.REACHES - Mail.PUSH, "backs");
-    Mail.crouches(to, "crouches");
-    Mail.pushes(to, Mail.shoved(Letters.MEETS - home), lain.length);
+    Mail.crouches(to, "crouches", Mail.REACHES - Mail.PUSH - Mail.JAWS);
+    Mail.pushes(to, Mail.shoved(stops - home), lain.length);
 }
 
 // Its way between the bag's place and an end of her top, `inward` from

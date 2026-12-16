@@ -1373,22 +1373,24 @@ it, and her yarn lying where it comes to lie fades.
 
 - Held by `margin-cat-letters.qml`: "nothing appears: he comes along her top from behind its
   end, facing her"
-- Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out,
-  carried, set, nudged; he sits"
+- Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out
+  under his head, nudged; he sits"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws, seen
   nowhere before"
-- Held by `margin-cat-letters.qml`: "an empty ledge's letter is carried to her side and
-  seated with two shoves"
+- Held by `margin-cat-letters.qml`: "an empty ledge's letter stops under his head and is
+  shoved to her side in three"
+- Held by `margin-cat-letters.qml`: "he sinks eight pixels back off it into his crouch, and
+  never trots backwards"
 - Held by `margin-cat-letters.qml`: "to his seat he turns about, trots out past it, and
   turns to her as he sits"
 - Held by `margin-cat-letters.qml`: "stopped at the bag's place his tail follows through, a
   fifth of a second in all"
 - Held by `margin-cat-letters.qml`: "the rest spill out of his bag as it lands, in under a
   third of a second"
-- Held by `margin-cat-letters.qml`: "the last is set down clear of the bag's mouth and nudged
-  under the pile's edge"
-- Held by `margin-cat-letters.qml`: "of several he lays all but the last out of the bag in
-  one go"
+- Held by `margin-cat-letters.qml`: "the last stops clear of the bag's mouth, and his nose is
+  on it all the way home"
+- Held by `margin-cat-letters.qml`: "several come out one behind another, as they'll lie, and
+  go home together"
 - Held by `margin-cat-letters.qml`: "once he's in, no laying takes over seven seconds to the
   puppy sat"
 - Held by `margin-cat-letters.qml`: "he never backs more than eight pixels: any further he
@@ -1478,10 +1480,10 @@ it, and her yarn lying where it comes to lie fades.
   many more are in his bag"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
   the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
-- Owed since 2026-12-16: "natural flow of what it does" is not whole. Laying letters out
-  of the bag it holds one drawing, head down, while they slide past its nose; the spill
-  and the whisk-in have no paw or tug on them; it backs four drawings before a shove;
-  nine drawings between are stood in for (`Mail.DRAWN`); it hides its bag as it packs.
+- Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
+  out of the bag under a head that holds one drawing, no tug on them; the spill and the
+  whisk-in have no paw or tug on them; nine drawings between are stood in for
+  (`Mail.DRAWN`); it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.

@@ -89,19 +89,6 @@ function leaves(to, wanted) {
     }
 }
 
-// It lays `more` letters out of the bag in one go, under the outer edge
-// of what lies: the packing backwards, the one nearest her out first.
-function unpacks(to, more) {
-    if (more <= 0) {
-        return;
-    }
-    const lain = to.now.lie;
-    const places = Letters.places(lain.length + more).slice(lain.length);
-    const out = Rounds.stows(places).slice(0, -1).reverse().concat([places]);
-    Rounds.slides(to, out.map(lie => lain.concat(lie)), "unpacks");
-    to.steps[to.steps.length - 1].rest = true;
-}
-
 // Letters slide while the puppy does what the script already has it doing
 // from step `from` on: the pile as it lies in each of `piles`, a frame
 // each, laid over those drawings, so nothing on the ledge moves while it
@@ -169,11 +156,9 @@ function spills(places) {
 // `waited` on: what he's dealt with gone at once, the one in the puppy's
 // jaws first where nobody waits any more and then the pile's top; the
 // pile closed up; the new ones laid; the pile's outermost taken up to
-// hold out; and the puppy sat. Of the new ones only the last is taken
-// from the bag by itself, to hold out or to lay and nudge under the pile,
-// and the rest are laid out of the bag in one go, so no coming is a
-// ceremony for every letter; and where he has seen them all laid
-// already, at her last seat, none is. Holding one out already, it keeps
+// hold out; and the puppy sat. The new ones come out of the bag under
+// its head together and one gesture of its nose takes them home, so no
+// coming is a ceremony for every letter. Holding one out already, it keeps
 // holding it, and the new ones come out of the bag by themselves
 // (slips()); and with somebody waiting the letter it takes from the bag
 // to hold out is the first thing out of it, held out before the rest
@@ -185,7 +170,6 @@ function tends(to, letters, waited) {
     clears(to, letters, waited);
     const more = letters - Mail.count(now);
     const holds = waited && now.held !== null;
-    const singly = more > 0 && !holds && (waited || now.seen < more) ? 1 : 0;
     // Said before the drawing it may stop at, as Rounds.loads says its own.
     now.seen = 0;
     // Come with it in its jaws, the bag just shrugged off: they spill as
@@ -195,19 +179,13 @@ function tends(to, letters, waited) {
     if (holds) {
         sits(to);
         slips(to, more, from);
-    } else if (waited && singly > 0) {
+    } else if (waited && more > 0) {
         Mail.takes(to);
         const taken = to.steps.length;
         sits(to);
-        slips(to, more - singly, taken);
-    } else {
-        unpacks(to, more - singly);
-        if (singly > 0 && now.lie.length > 0) {
-            Rounds.brings(to);
-        } else if (singly > 0) {
-            Mail.takes(to);
-            Mail.lays(to);
-        }
+        slips(to, more - 1, taken);
+    } else if (more > 0) {
+        Rounds.brings(to, more);
     }
     if (waited && now.held === null) {
         Mail.lifts(to);
