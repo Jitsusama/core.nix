@@ -78,6 +78,7 @@ import {
 } from "../../lib/internal/spend/spend-watch.ts";
 import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import { barPlacesHere, registerBar } from "./bar.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
 import { elsewhereCut, whyUnheard } from "./elsewhere.ts";
@@ -402,6 +403,10 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 	// answered from the read-only connection alone, so a landing opens
 	// no store and indexes nothing.
 	answerQuestSpent(pi.events, readOnly);
+
+	// What a quest spent against what of it is live, read as each run
+	// ends and told once a bar to its sessions and its web (bar.ts).
+	registerBar(pi, barPlacesHere(pi, readOnly));
 
 	pi.on("message_end", async (event) => {
 		observeTurn(assistantCost(event.message));

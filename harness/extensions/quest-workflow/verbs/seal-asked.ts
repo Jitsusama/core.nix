@@ -70,11 +70,10 @@ import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
-import { builtFromAt } from "../../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
 import {
 	notOnSaid,
+	reachAsksHere,
 	type Undelivered,
 	undeliveredAsked,
 	unreadSaid,
@@ -209,18 +208,20 @@ export async function undeliveredAtSeal(
 	if (!state.questId || !concludesLoaded(state, action, params)) {
 		return undefined;
 	}
-	return undeliveredAsked(ownChangesBeside(stateDir("looks")), state.questId, {
-		trunkHeld: trunkHeldDir(),
-		built: () => builtFromAt(),
-		gh: async (args) =>
-			(
-				await pi.exec("gh", [...args], {
-					timeout: HOST_PATIENCE_MS,
-					...(signal ? { signal } : {}),
-				})
-			).stdout,
-		now: Date.now(),
-	});
+	return undeliveredAsked(
+		ownChangesBeside(stateDir("looks")),
+		state.questId,
+		reachAsksHere(
+			async (args) =>
+				(
+					await pi.exec("gh", [...args], {
+						timeout: HOST_PATIENCE_MS,
+						...(signal ? { signal } : {}),
+					})
+				).stdout,
+			Date.now(),
+		),
+	);
 }
 
 /**

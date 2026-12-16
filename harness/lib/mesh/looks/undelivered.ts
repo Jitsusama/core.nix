@@ -25,7 +25,7 @@
  */
 
 import { count } from "../../ui/count.ts";
-import type { BuiltFrom } from "../built-from.ts";
+import { type BuiltFrom, builtFromAt } from "../built-from.ts";
 import {
 	landingsOf,
 	type OwnChange,
@@ -33,7 +33,12 @@ import {
 	repositoryOf,
 } from "./own-landed.ts";
 import type { TrunkHeld } from "./reach.ts";
-import { type RunGh, type Trunk, trunkHeldBy } from "./trunk-held.ts";
+import {
+	type RunGh,
+	type Trunk,
+	trunkHeldBy,
+	trunkHeldDir,
+} from "./trunk-held.ts";
 import { refOf } from "./untold.ts";
 
 /** The most changes named in the one phrase; the rest are counted. */
@@ -49,6 +54,8 @@ export interface MachineHeld {
 export interface NotOn {
 	readonly url: string;
 	readonly machines: readonly string[];
+	/** That it is on none of the machines whose build holds its repository. */
+	readonly nowhere: boolean;
 }
 
 /** What of a quest's landings is undelivered, and what could not be read. */
@@ -57,6 +64,8 @@ export interface Undelivered {
 	readonly notOn: readonly NotOn[];
 	/** Changes on trunk in a repository no machine says it is built from. */
 	readonly unread: number;
+	/** Every change on trunk that was looked at, those two among them. */
+	readonly landed: number;
 }
 
 /** What is asked, and of whom, to learn what each machine holds. */
@@ -68,6 +77,14 @@ export interface ReachAsks {
 	/** Runs `gh`; one that answers nothing asks no host. */
 	readonly gh: RunGh;
 	readonly now: number;
+}
+
+/**
+ * What is asked on this machine: its own node, the folder it keeps
+ * what each commit holds in, and the host through `gh`.
+ */
+export function reachAsksHere(gh: RunGh, now: number): ReachAsks {
+	return { trunkHeld: trunkHeldDir(), built: () => builtFromAt(), gh, now };
 }
 
 /** The trunks the landings among `changes` are on, each repository once. */
@@ -117,15 +134,19 @@ export async function machinesHeld(
  * a repository none of them holds. A landing is on a machine when it
  * reached trunk no later than the point of trunk the machine's build
  * holds; one whose time is only when it was read as merged, after
- * that point, is not known to be, and is named with the rest.
+ * that point, is not known to be, and is named with the rest. Only
+ * those that reached trunk at or after `since` are looked at, where
+ * one is given.
  */
 export function undeliveredOf(
 	changes: readonly OwnChange[],
 	machines: readonly MachineHeld[] | undefined,
+	since = Number.NEGATIVE_INFINITY,
 ): Undelivered {
 	const notOn: NotOn[] = [];
 	let unread = 0;
-	for (const landing of landingsOf(changes)) {
+	const landings = landingsOf(changes).filter(({ at }) => at >= since);
+	for (const landing of landings) {
 		const repository = repositoryOf(landing.change.url);
 		const holders = (machines ?? []).flatMap(({ machine, held }) => {
 			const made = held
@@ -142,22 +163,28 @@ export function undeliveredOf(
 			.filter(({ made }) => landing.at > made)
 			.map(({ machine }) => machine);
 		if (without.length > 0) {
-			notOn.push({ url: landing.change.url, machines: without });
+			notOn.push({
+				url: landing.change.url,
+				machines: without,
+				nowhere: without.length === holders.length,
+			});
 		}
 	}
-	return { notOn, unread };
+	return { notOn, unread, landed: landings.length };
 }
 
 /**
  * What of the changes kept as proposed under `quest` in `dir` is
  * undelivered, asking the node and the changes' host as `asks` say.
  * Nothing where their record is there and can't be read, which the
- * count of open changes already says (own-open.ts).
+ * count of open changes already says (own-open.ts). Only what
+ * reached trunk at or after `since` is looked at, where one is given.
  */
 export async function undeliveredAsked(
 	dir: string,
 	quest: string,
 	asks: ReachAsks,
+	since?: number,
 ): Promise<Undelivered | undefined> {
 	let changes: OwnChange[];
 	try {
@@ -165,7 +192,7 @@ export async function undeliveredAsked(
 	} catch {
 		return undefined;
 	}
-	return undeliveredOf(changes, await machinesHeld(changes, asks));
+	return undeliveredOf(changes, await machinesHeld(changes, asks), since);
 }
 
 /** Names said as one phrase: one, one and another, or a list. */
@@ -183,7 +210,9 @@ function inOrder(urls: readonly string[]): string[] {
  * most: none where every landing is on every machine. A change is
  * named short since the phrase is read on a row, which is cut.
  */
-export function notOnSaid(notOn: readonly NotOn[]): string[] {
+export function notOnSaid(
+	notOn: readonly Pick<NotOn, "url" | "machines">[],
+): string[] {
 	const byMachines = new Map<string, string[]>();
 	for (const { url, machines } of notOn) {
 		const named = SAID_TOGETHER.format(inOrder(machines));

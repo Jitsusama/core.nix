@@ -87,8 +87,26 @@ describe("what of a quest's landings is undelivered", () => {
 		expect(
 			undeliveredOf(kept(), [holding("kestrel", NOON - 5 * MINUTE)]),
 		).toEqual({
-			notOn: [{ url: pull(2), machines: ["kestrel"] }],
+			notOn: [{ url: pull(2), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
+			landed: 2,
+		});
+	});
+
+	it("looks only at what reached trunk since a time, where one is given", () => {
+		standing(pull(1), merged(NOON - 10 * MINUTE));
+		standing(pull(2), merged(NOON - MINUTE));
+
+		expect(
+			undeliveredOf(
+				kept(),
+				[holding("kestrel", NOON - 20 * MINUTE)],
+				NOON - 5 * MINUTE,
+			),
+		).toEqual({
+			notOn: [{ url: pull(2), machines: ["kestrel"], nowhere: true }],
+			unread: 0,
+			landed: 1,
 		});
 	});
 
@@ -100,7 +118,7 @@ describe("what of a quest's landings is undelivered", () => {
 				holding("kestrel", NOON - MINUTE),
 				holding("osprey", NOON - 5 * MINUTE),
 			]).notOn,
-		).toEqual([{ url: pull(1), machines: ["osprey"] }]);
+		).toEqual([{ url: pull(1), machines: ["osprey"], nowhere: false }]);
 	});
 
 	it("names a change whose merge time is only when it was read, after the point held", () => {
@@ -108,7 +126,7 @@ describe("what of a quest's landings is undelivered", () => {
 
 		expect(
 			undeliveredOf(kept(), [holding("kestrel", NOON - MINUTE)]).notOn,
-		).toEqual([{ url: pull(1), machines: ["kestrel"] }]);
+		).toEqual([{ url: pull(1), machines: ["kestrel"], nowhere: true }]);
 	});
 
 	it("counts as unread, and names nowhere, a change in a repository no machine holds", () => {
@@ -120,9 +138,9 @@ describe("what of a quest's landings is undelivered", () => {
 			undeliveredOf(kept(), []),
 			undeliveredOf(kept(), undefined),
 		]).toEqual([
-			{ notOn: [], unread: 1 },
-			{ notOn: [], unread: 2 },
-			{ notOn: [], unread: 2 },
+			{ notOn: [], unread: 1, landed: 2 },
+			{ notOn: [], unread: 2, landed: 2 },
+			{ notOn: [], unread: 2, landed: 2 },
 		]);
 	});
 });
@@ -147,6 +165,7 @@ describe("asking what each machine holds", () => {
 		expect(await undeliveredAsked(join(dir, "looks"), QUEST, said)).toEqual({
 			notOn: [],
 			unread: 1,
+			landed: 1,
 		});
 	});
 
@@ -164,8 +183,9 @@ describe("asking what each machine holds", () => {
 		]);
 
 		expect(await undeliveredAsked(join(dir, "looks"), QUEST, said)).toEqual({
-			notOn: [{ url: pull(1), machines: ["kestrel"] }],
+			notOn: [{ url: pull(1), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
+			landed: 1,
 		});
 		expect(ran).toEqual([]);
 	});
