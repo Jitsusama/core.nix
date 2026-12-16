@@ -690,7 +690,8 @@ shipped and tested.
   writes of its record comes home and no more than a read
   share's files go out; a mycelium that doesn't know the word
   is asked by its older one, `--seat`, and one that knows
-  neither shares it to read alone, and the answer says so. It is never asked
+  neither shares it to read alone, and the answer says so. A
+  plan names both words. It is never asked
   for `--write`, which sends the quest's whole scratch. Where
   the share lifted a taking back of the quest from that
   machine, as the node's line says, the answer says so and
@@ -915,7 +916,8 @@ while it waits its turn leaves without running.
   keeps its own refusal and says where such a quest is read,
   asking nothing, and names word for word the share that lets
   a session work on it there (`mycelium share ID --to MACHINE
-  --seat`), since a share without `--seat` gives it to read
+  --for-a-session`, and `--seat` for a mycelium that knows
+  only that), since a share without it gives it to read
   only. The ask is made after the tool's shared
   turn, since a node may wait a minute and three quarters on
   the machine it hangs from, and a stopped call ends it. A

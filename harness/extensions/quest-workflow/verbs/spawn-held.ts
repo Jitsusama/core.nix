@@ -371,7 +371,7 @@ export type ShareQuest = (
 	| {
 			readonly ok: true;
 			readonly readOnly?: true;
-			readonly word?: string;
+			readonly word?: SeatWord;
 			readonly said?: string;
 			readonly lifted?: string;
 			readonly cut?: CutThere;
@@ -380,7 +380,7 @@ export type ShareQuest = (
 			readonly ok: false;
 			reason: string;
 			readonly readOnly?: true;
-			readonly word?: string;
+			readonly word?: SeatWord;
 			readonly lifted?: string;
 			readonly cut?: CutThere;
 	  }
@@ -394,23 +394,39 @@ export type ShareQuest = (
  */
 const SEAT_WORDS = ["--for-a-session", "--seat"] as const;
 
+/** One of mycelium's words for a share that is a session's own. */
+type SeatWord = (typeof SEAT_WORDS)[number];
+
+/** What a refusal's line opens with before its words: a mark, or clap's own. */
+const BEFORE_REFUSAL = /^(?:error:)?[^\p{L}\p{N}]*/u;
+
 /**
  * Whether `answer` is a mycelium saying it doesn't know `word`, as
  * one from before a word says it, exiting 64. Read with its exit,
- * never from a version: the word is what is asked for.
+ * never from a version: the word is what is asked for. Only what its
+ * stderr opens with is read: a word is refused before mycelium does
+ * anything, so a line after the first is no refusal, and may be a
+ * peer's words that a share which failed for another reason relays.
  */
-const unknownWord = (
+function unknownWord(
 	answer: { readonly code: number | null; readonly stderr: string },
-	word: string,
-): boolean =>
-	answer.code !== 0 &&
-	stripVTControlCharacters(answer.stderr).includes(
-		`unexpected argument '${word}'`,
-	);
+	word: SeatWord,
+): boolean {
+	if (answer.code === 0) return false;
+	const [opens = ""] = stripVTControlCharacters(answer.stderr)
+		.trimStart()
+		.split("\n");
+	return opens
+		.replace(BEFORE_REFUSAL, "")
+		.startsWith(`unexpected argument '${word}' found`);
+}
+
+/** What a plan says beside the newer word, which it would ask first. */
+const OLDER_BESIDE = ` (${SEAT_WORDS[1]} where its mycelium knows only that)`;
 
 /** What a session is told whose quest reached its room to read only. */
 const READ_ONLY_TOLD =
-	"Your quest is shared with this room to read only, since the machine that started you has a mycelium from before share --for-a-session. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
+	"Your quest is shared with this room to read only, since the machine that started you has a mycelium that knows neither share --for-a-session nor its older --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.";
 
 /** The most characters quoted of why a quest couldn't be shared. */
 const MOST_SHARE_SAID = 200;
@@ -478,25 +494,28 @@ export function shareThrough(exec: Exec): ShareQuest {
 		// A mycelium that knows neither word gives the quest to read, as
 		// every share did before it, rather than not at all. It is not
 		// asked for `--write` in its place, which sends the whole scratch.
-		const by: readonly (string | undefined)[] = seated
+		const by: readonly (SeatWord | undefined)[] = seated
 			? [...SEAT_WORDS, undefined]
 			: [undefined];
-		const asks = (word?: string) =>
+		const asks = (word?: SeatWord) =>
 			exec("mycelium", word === undefined ? words : [...words, word]);
 		let tried = 0;
 		let answer = await asks(by[tried]);
 		// A refused share's line is read before it is asked again: one that
 		// lifted a taking back and then failed leaves none for the next
-		// to lift, so its line would say nothing of it.
+		// to lift, so its line would say nothing of it. A time one refused
+		// try gave stands over a later one's lift at no time that reads.
 		let first: string | undefined;
 		for (let word = by[tried]; word && unknownWord(answer, word); ) {
-			first = shareLine(answer.stdout).lifted ?? first;
+			const said = shareLine(answer.stdout).lifted;
+			first = said || (first ?? said);
 			tried += 1;
 			word = by[tried];
 			answer = await asks(word);
 		}
 		const readOnly = seated && by[tried] === undefined;
-		const older = tried > 0 && !readOnly ? { word: by[tried] } : {};
+		const word = by[tried];
+		const older = tried > 0 && word !== undefined ? { word } : {};
 		const { code, stdout, stderr } = answer;
 		// Read before the exit is, since a share that lifted a taking back
 		// says so whatever came of it after.
@@ -1304,7 +1323,7 @@ export async function spawnHeld(
 	if (asked.options.dryRun) {
 		const sharing = here
 			? ""
-			: `run mycelium share ${asked.questId} --to ${asked.machine}${writing}, then `;
+			: `run mycelium share ${asked.questId} --to ${asked.machine}${writing}${onRoom ? OLDER_BESIDE : ""}, then `;
 		if (!window) {
 			return {
 				ok: true,
@@ -1371,7 +1390,7 @@ export async function spawnHeld(
 	const unshared = shared.ok
 		? `${
 				shared.readOnly
-					? ` Its quest was shared there to read only, since this machine's mycelium has no share --for-a-session, so what the session writes of its record stays on ${asked.machine}.`
+					? ` Its quest was shared there to read only, since this machine's mycelium has neither share --for-a-session nor its older --seat, so what the session writes of its record stays on ${asked.machine}.`
 					: ""
 			}${sharedSaid}`
 		: ` Its quest wasn't shared there, mycelium saying why ${BETWEEN_MARKS} (${betweenMarks(shared.reason, draw)}), so it starts without the quest's record; run mycelium share ${asked.questId} --to ${asked.machine} --wait${shared.readOnly ? "" : shared.word ? ` ${shared.word}` : writing} to give it one.${sharedSaid}`;
