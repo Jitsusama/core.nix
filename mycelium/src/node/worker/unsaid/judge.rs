@@ -1,5 +1,6 @@
 //! The one judge of a hold's program in which nothing presents: how
-//! long it counts, from when, and when it looks.
+//! long it counts, from when, when it looks, and what it answers
+//! whoever asks it.
 //!
 //! A program begun again by a bare command may stand at a question
 //! on a terminal nobody has: its hold runs a program and nothing
@@ -36,6 +37,12 @@
 //! known of such a hold is the presence the node before this one
 //! left for it, counted from this node's start and taken up where
 //! nothing presents ([`super::before`]).
+//!
+//! What the judge says of a session in a hold is asked by any part
+//! of the node ([`Shared::not_presenting`]), as its regrow asks it
+//! before it ends a hold, so nothing beside it counts a bound of its
+//! own. The node's own regrow of one it judged so is beside it
+//! ([`super::regrows`]), looked at by the judge's one look too.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -44,7 +51,7 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::super::stands::ending;
-use super::super::{Held, Holdings, Present};
+use super::super::{Connection, Held, Holdings, Present};
 use super::Became;
 use super::works::{Found, Works};
 use crate::declared::Kind;
@@ -109,6 +116,21 @@ impl Counted {
     /// How many whole seconds it has run.
     pub(super) fn seconds(&self) -> u64 {
         self.since.elapsed().as_secs()
+    }
+
+    /// What the judge answers of it now, `found` what it finds of
+    /// it as it would judge it and `next` when it reads next what
+    /// its program uses.
+    fn answer(&self, found: Option<Found>, next: Instant) -> NotPresenting {
+        if found.is_some() {
+            return NotPresenting::For { since: self.at };
+        }
+        let next = next.max(self.judged_at());
+        let left = next.saturating_duration_since(Instant::now());
+        let at = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::try_from(left).unwrap_or_default())
+            .unwrap_or(self.at);
+        NotPresenting::Until { at }
     }
 }
 
@@ -195,6 +217,35 @@ impl Closed {
     }
 }
 
+/// What the judge answers of a session in a hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::node) enum NotPresenting {
+    /// The judge says it is not presenting: its program has run
+    /// with nothing presenting in it, counted since then, for
+    /// [`NOT_PRESENTING_AFTER`] and stands still, or for as long as
+    /// one that works is waited on ([`super::works`]).
+    For { since: jiff::Timestamp },
+    /// Its program runs with nothing presenting in it, and is judged
+    /// at this time where it stands still by then; one that works
+    /// still is read again then.
+    Until { at: jiff::Timestamp },
+    /// A connection from it holds a session now, whichever session:
+    /// one that presents there in another's place lets that one go
+    /// at once.
+    Presents,
+    /// It is parked, as a holder that waits for its turn reads too:
+    /// it runs no program, so nothing is counted.
+    Parked,
+    /// No hold of that id lies here with a holder that runs, or its
+    /// end was asked.
+    Unheld,
+    /// It runs a program, and this node counts nothing of that
+    /// session in it: it kept no close of it there, as after the
+    /// node itself was started again or where sessions speak at no
+    /// worker socket.
+    Unseen,
+}
+
 /// A hold this node started in a fence in which nothing has presented
 /// since its program was first seen running.
 struct Unnamed {
@@ -225,6 +276,9 @@ pub(in crate::node::worker) struct Judge {
     /// The wake of each hold that lies here in which a connection
     /// held a session since this node began.
     named: HashSet<String>,
+    /// Each session judged not presenting whose regrow the node may
+    /// ask of itself.
+    pub(super) regrows: super::regrows::Regrows,
 }
 
 impl Held {
@@ -276,7 +330,8 @@ impl Holdings {
             // One already over waits on the looks the node makes:
             // a look armed for it would be made again at once.
             let now = Instant::now();
-            (said, waits.chain(unnamed).filter(|at| *at > now).min())
+            let next = waits.chain(unnamed).chain(held.judge.regrows.next());
+            (said, next.filter(|at| *at > now).min())
         };
         for session in shared.said_not_presenting() {
             if !said.contains(&session) {
@@ -387,6 +442,48 @@ impl Holdings {
             tells_asker(shared, &held, counted);
         }
     }
+
+    /// What the judge answers of `session` in the hold `held` now,
+    /// by the close this node kept of that session standing for
+    /// that hold. A close whose hold was found woken by no look yet
+    /// is counted from this ask.
+    fn judged<S: Store>(&self, shared: &Shared<S>, held: &str, session: &str) -> NotPresenting {
+        let dir = &shared.held;
+        let holds = crate::hold::held(dir);
+        let Some(one) = holds.iter().find(|one| one.id == held) else {
+            return NotPresenting::Unheld;
+        };
+        let Some(wake) = crate::hold::wake(dir, held).to_str().map(str::to_owned) else {
+            return NotPresenting::Unheld;
+        };
+        if ending(dir, one) {
+            return NotPresenting::Unheld;
+        }
+        if one.parked || one.pid == 0 {
+            return NotPresenting::Parked;
+        }
+        let mut locked = self.lock();
+        let locked = &mut *locked;
+        let of = |one: &&mut Connection| one.wake.as_ref() == Some(&wake) && one.holding.is_some();
+        let (stand, present): (Vec<_>, Vec<_>) = (locked.connections.values_mut())
+            .filter(of)
+            .partition(|one| one.stands);
+        if !present.is_empty() {
+            return NotPresenting::Presents;
+        }
+        let asked = |one: &&mut Connection| {
+            (one.holding.as_ref()).is_some_and(|holding| holding.session == session)
+        };
+        let closed = (stand.into_iter())
+            .filter(asked)
+            .find_map(|one| one.closed.as_mut());
+        let Some(closed) = closed else {
+            return NotPresenting::Unseen;
+        };
+        let (counted, works) = (closed.counts(), &locked.judge.works);
+        let found = closed.found().or_else(|| works.found(&wake, counted));
+        counted.answer(found, works.next(&wake, counted))
+    }
 }
 
 /// Whether a hold whose record says it started at `since` began in
@@ -488,5 +585,15 @@ impl<S: Store> Present<'_, S> {
             shared.says_not_presenting(&answered.session, Some(stuck));
         }
         self.tell(&Became::Unsaid, read);
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// What the one judge answers of `session` in the hold `held`
+    /// now ([`NotPresenting`]): whether it judges that hold's
+    /// program not presenting, counted since this node saw that
+    /// session's connection close there.
+    pub(in crate::node) fn not_presenting(&self, held: &str, session: &str) -> NotPresenting {
+        self.lanes.judged(self, held, session)
     }
 }

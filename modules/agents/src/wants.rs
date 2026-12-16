@@ -178,7 +178,11 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
-        let first = |ask: &Value| ask["steer"]["want"] == record["answers"]["want"];
+        // One moved up since he answered the record's first (kept.rs's
+        // `moved_up`) stood beside that first, whose answer is kept.
+        let first = |ask: &Value| {
+            ask["steer"]["want"] == record["answers"]["want"] && record["movedUp"] != true
+        };
         if steer.as_ref().is_ok_and(|ask| !first(ask)) {
             return Some(Err(format!(
                 "{address} isn't heard now, and only the first thing it asks is answered \
@@ -4686,6 +4690,30 @@ mod tests {
             held.kept_answer(&json!({"ask": "not-now", "address": "SKIFF"}), 0),
             None,
             "another ask of an unheard session was read as an answer"
+        );
+    }
+
+    /// What an unheard record serves first since he answered its first
+    /// (kept.rs's `moved_up`) takes no answer here until its session
+    /// is heard: what is kept holds his answer to the first alone, and
+    /// a second told kept went nowhere.
+    #[test]
+    fn an_answer_to_one_moved_up_while_unheard_is_refused_and_says_so() {
+        let want = "question@2026-11-13T05:00:00.000Z";
+        let mut unheard = skiff_asks();
+        unheard[0]["unheard"] = json!(true);
+        unheard[0]["movedUp"] = json!(true);
+        let held = Wants::default();
+        let _ = held.hold(unheard.iter(), 0);
+        let said = json!({"ask": "answer", "address": "SKIFF", "value": "high", "want": want});
+        assert_eq!(
+            held.kept_answer(&said, 0),
+            Some(Err(
+                "SKIFF isn't heard now, and only the first thing it asks is answered from \
+                 here until it is"
+                    .to_owned()
+            )),
+            "an answer to what an unheard record serves moved up was told kept"
         );
     }
 

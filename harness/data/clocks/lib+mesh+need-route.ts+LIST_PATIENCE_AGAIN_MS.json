@@ -1,0 +1,7 @@
+{
+	"name": "LIST_PATIENCE_AGAIN_MS",
+	"where": "lib/mesh/need-route.ts",
+	"number": 4,
+	"unit": "s",
+	"why": "How long a node is waited on the second time a need asks it for its cells and ties, after it answered one list and left the other past the first two seconds: twice the first wait, so a node slow under load is heard and a need with a holder is not counted lost."
+}

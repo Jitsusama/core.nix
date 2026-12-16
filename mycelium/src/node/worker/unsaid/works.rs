@@ -48,13 +48,13 @@ use crate::store::Store;
 /// How long a program in which nothing presents uses no processor
 /// before it is taken as standing still: twice the fifteen seconds a
 /// start on a loaded worker machine takes to present.
-const STILL_FOR: Duration = Duration::from_secs(30);
+pub(super) const STILL_FOR: Duration = Duration::from_secs(30);
 
 /// The most clock ticks a program that stands still uses over
 /// [`STILL_FOR`], a twentieth of a second where a second has a
 /// hundred: a pi at a question used none, and one that starts uses
 /// twenty times that in each second.
-const STILL_MOST: u64 = 5;
+pub(super) const STILL_MOST: u64 = 5;
 
 /// How long a program that works may run with nothing presenting in
 /// it before it is judged all the same: six times the 29 seconds a
@@ -207,6 +207,24 @@ impl Read {
     }
 }
 
+/// What says, of a hold by its wake, the number of its program and
+/// what that program and each process below it have used, by one
+/// listing of the kernel's made as this is called. It says nothing
+/// of a hold not kept, and of none where the kernel says no such
+/// time.
+pub(super) fn used_now<S: Store>(shared: &Shared<S>) -> impl Fn(&str) -> Option<(u32, u64)> {
+    let holds = crate::hold::held(&shared.held);
+    let read = match shared.processes.kernel() {
+        Processes::Folder(procs) => Some(Read::of(procs)),
+        _ => None,
+    };
+    move |wake: &str| {
+        let id = Path::new(wake).file_stem()?.to_str()?;
+        let program = holds.iter().find(|one| one.id == id)?.pid;
+        Some((program, read.as_ref()?.below(program)?))
+    }
+}
+
 impl Holdings {
     /// Reads what the program of each hold that is counted has used,
     /// where its next read has come ([`Works::next`]), as a look is
@@ -226,16 +244,7 @@ impl Holdings {
         if due.is_empty() || !crate::hold::can_be_read(&shared.held) {
             return;
         }
-        let holds = crate::hold::held(&shared.held);
-        let read = match shared.processes.kernel() {
-            Processes::Folder(procs) => Some(Read::of(procs)),
-            _ => None,
-        };
-        let used = |wake: &str| {
-            let id = Path::new(wake).file_stem()?.to_str()?;
-            let program = holds.iter().find(|one| one.id == id)?.pid;
-            Some((program, read.as_ref()?.below(program)?))
-        };
+        let used = used_now(shared);
         let seen: Vec<_> = (due.into_iter())
             .map(|(wake, counted)| {
                 let used = used(&wake);

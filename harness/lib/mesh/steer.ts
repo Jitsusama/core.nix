@@ -99,8 +99,10 @@ import { isTalkId } from "./talk.ts";
  * process ends until a message, a key or a window wakes it (24 November,
  * for the launcher's Park), close the session for good, as /exit does, carry its work to another machine and then
  * close it, move it into a host or back out of one once nothing of its
- * own is out (lib/internal/session/move.ts), or fill its prompt with
- * words left for the person to send.
+ * own is out (lib/internal/session/move.ts), fill its prompt with
+ * words left for the person to send, or ask it to begin again on its
+ * own conversation by its follower's checks, which a cell may ask too
+ * (lib/internal/reload/begin-again.ts).
  * Joel, 8 November, of a to-do that sends him to a session: "it should
  * give me a prompt that gets filled into it stating i'm reayd to deal
  * with it if it is still valid".
@@ -115,6 +117,7 @@ export const STEER_ACTS = [
 	"carry",
 	"move",
 	"answer",
+	"again",
 ] as const;
 
 /** One of STEER_ACTS. */
@@ -126,8 +129,9 @@ function isSteerAct(value: unknown): value is SteerAct {
 
 /**
  * Whether `act` is one a cell may ask of another in a steer `from`
- * signs: to hold it or wake it, as `/cell` does through the node,
- * which passes a steer naming a cell as it was said (Joel, 24 November: "any interface i'm in should be directly
+ * signs: to hold it or wake it, as `/cell` does through the node, or
+ * to ask it to begin again, which its own follower's checks decide
+ * and which is answered to the cell that signed it; the node passes a steer naming a cell as it was said (Joel, 24 November: "any interface i'm in should be directly
  * engagable to a meaningful level"). So `from` is whom the steer
  * claims: what a cell's hold may do is bounded where it lands
  * (extensions/mesh-workflow/pausing.ts), and it never lifts the
@@ -135,7 +139,7 @@ function isSteerAct(value: unknown): value is SteerAct {
  */
 function cellMay(act: SteerAct, from: string | undefined): boolean {
 	return (
-		(act === "pause" || act === "resume") &&
+		(act === "pause" || act === "resume" || act === "again") &&
 		from !== undefined &&
 		isAddress(from)
 	);
@@ -370,7 +374,7 @@ export function steerFrom(
 		};
 	}
 	// Only the person may stop, park, close, carry or move a session; a
-	// cell may hold or wake one, and only the machine may say how a secret
+	// cell may hold or wake one or ask it to begin again, and only the machine may say how a secret
 	// ask sent home ended or what it found of a to-do.
 	const asked =
 		"act" in parsed &&

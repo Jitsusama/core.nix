@@ -155,6 +155,32 @@ export function ownNewestStructuralOp(
 }
 
 /**
+ * The session this machine's journal says put the quest `id` in the
+ * `status` it has: that of the newest entry that changed its status,
+ * where the change is to that one. None where no entry changed it, as
+ * a seal made on another machine leaves none here; where its newest
+ * change is to another status, so the one it has was written past the
+ * journal; or where the entry names no session.
+ */
+export function sessionThatSet(
+	questsRoot: string,
+	id: string,
+	status: string,
+): string | undefined {
+	const entries = readEntries(questsRoot);
+	for (let at = entries.length - 1; at >= 0; at--) {
+		const entry = entries[at];
+		// A line that parses but is no entry holds no changes to read.
+		if (!Array.isArray(entry?.changes)) continue;
+		const change = entry.changes.find(
+			(one) => one.id === id && one.field === "status",
+		);
+		if (change) return change.new === status ? entry.session : undefined;
+	}
+	return undefined;
+}
+
+/**
  * The operations recorded after `entry` that touched one of its
  * quests: another session's, since `entry` is its own session's
  * newest. Reverting `entry` would undo what they built on.
