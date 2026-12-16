@@ -33,7 +33,7 @@ import type { IndexOutcome } from "./report.ts";
 const STAMP_NAME = "ledger-indexed.json";
 
 /** The ledger, and the write-ahead log SQLite keeps beside it. */
-const LEDGER_NAME = "ledger.db";
+export const LEDGER_NAME = "ledger.db";
 const WAL_NAME = `${LEDGER_NAME}-wal`;
 
 /**
@@ -199,7 +199,7 @@ function bytesOf(file: string): number {
 }
 
 /** The ledger's bytes and its write-ahead log's, in `dir`, as they stand. */
-function ledgerBytes(dir: string): { ledger: number; wal: number } {
+export function ledgerBytes(dir: string): { ledger: number; wal: number } {
 	return {
 		ledger: bytesOf(join(dir, LEDGER_NAME)),
 		wal: bytesOf(join(dir, WAL_NAME)),

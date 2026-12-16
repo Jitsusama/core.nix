@@ -20,6 +20,7 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
+import { saysNothing } from "./landing-line.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
@@ -283,13 +284,17 @@ export interface LandingSaid {
 /**
  * The landing `landed` says, at `now`, said on no bus: what the
  * machine keeps of a landing no session is left to say
- * (lib/mesh/looks/left-quests.ts).
+ * (lib/mesh/looks/left-quests.ts). A line that is the one word saying
+ * its change alters nothing the person meets (landing-line.ts) is
+ * kept as no line, by whichever road it came: a merge, a queue's
+ * note or a keeper's loop.
  */
 export function landingFrom(
 	landed: LandingSaid,
 	now: number = Date.now(),
 ): Landing {
-	const person = landed.person ? oneLine(landed.person) : "";
+	const person =
+		landed.person && !saysNothing(landed.person) ? oneLine(landed.person) : "";
 	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";

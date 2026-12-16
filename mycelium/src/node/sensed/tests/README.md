@@ -86,7 +86,10 @@ a module of `tests.rs` that shares its helpers:
 - `fences.rs`: a room's ask that says the fence each unit's cell
   runs in there, on the helpers of `machines.rs`. Each unit is judged
   at the fence said for it, and one with none said at the
-  strictest. Not held here: which links hand a fence, which is the
+  strictest. A unit its source says stays on this machine is shut
+  to a room at every fence, by its word and beneath it, and kept
+  for none, while the word beside it that the source leaves out is
+  told. Not held here: which links hand a fence, which is the
   link's to say.
 - `held.rs`: a room's ask as the node's socket serves it, on the
   helpers of `machines.rs`. One of what hasn't moved is held, and what

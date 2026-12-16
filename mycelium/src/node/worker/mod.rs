@@ -268,6 +268,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
+        Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
@@ -424,6 +425,7 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(
                         Asked::Sprout(_)
+                        | Asked::Regrow(_)
                         | Asked::EndStarted(_)
                         | Asked::Run(_)
                         | Asked::Lend(_)
@@ -700,6 +702,7 @@ mod went;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::end_with_its_sprouts;
+pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting};
 
 pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};

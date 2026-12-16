@@ -7,9 +7,11 @@
 //! of 156. So at a terminal a person reads a table, set
 //! to its width: the quests that haven't ended, the one changed last
 //! at its end, where a long answer leaves the eye, and the rest
-//! counted in a closing line that says how to list them. Into a pipe,
-//! and with `-o json`, it prints what it always has, byte for byte,
-//! since a program reads it. The cases are `tests/hyphae_listed.rs`'s.
+//! counted in a closing line that says how to list them, each status
+//! and priority in the word the hypha tool says for the record's
+//! ([`hyphae::said`]). Into a pipe, and with `-o json`, it prints what
+//! it always has, byte for byte and in the record's words, since a
+//! program reads it. The cases are `tests/hyphae_listed.rs`'s.
 
 use std::io::{self, IsTerminal as _, Write as _};
 use std::path::Path;
@@ -35,15 +37,17 @@ pub(super) struct HyphaeAsked {
 pub(super) enum HyphaeAct {
     /// Lists the quests the node holds, a page at a time.
     ///
-    /// At a terminal, a table of those neither concluded nor retired,
-    /// the one changed last at its end, and the rest counted under
-    /// it; a pipe gets every row, in the order of their ids.
+    /// At a terminal, a table of those neither autolysed nor regressed,
+    /// the one changed last at its end, and the rest counted under it,
+    /// each status and priority in the hypha tool's words; a pipe gets
+    /// every row, in the order of their ids, in the record's own words
+    /// (concluded, retired).
     #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
     List {
         /// The quest's id the page begins after
         #[arg(long)]
         after: Option<String>,
-        /// At a terminal, list the concluded and the retired too; a
+        /// At a terminal, list the autolysed and the regressed too; a
         /// pipe gets every row
         #[arg(long)]
         all: bool,
@@ -160,8 +164,10 @@ fn changed(record: &Value, now: &jiff::Zoned) -> String {
 }
 
 /// The rows of a table of quests and how many were left out of it:
-/// of each of `records` its `words`, which close on its title, with
-/// when it changed set before that; those that have ended left out
+/// of each of `records` its `words`, which close on its status, its
+/// priority and its title, the first two in the words the hypha tool
+/// says for them, with when it changed set before its title; those
+/// that have ended, by the record's own word, left out
 /// and counted unless `all` are asked; and the one changed last at
 /// the end, those changed at one moment in the order of their ids.
 fn set<'a>(
@@ -178,7 +184,13 @@ fn set<'a>(
             left_out += 1;
             continue;
         }
-        words.insert(words.len().saturating_sub(1), changed(record, now));
+        let title = words.len().saturating_sub(1);
+        for (back, field) in [(2, "status"), (1, "priority")] {
+            if let Some(word) = title.checked_sub(back).and_then(|at| words.get_mut(at)) {
+                *word = hyphae::said(field, word).to_owned();
+            }
+        }
+        words.insert(title, changed(record, now));
         let heard = record["heard"].as_i64().unwrap_or(0);
         kept.push((heard, record["id"].as_str().unwrap_or_default(), words));
     }
@@ -194,7 +206,8 @@ fn set<'a>(
 /// worker's node read from other machines in a table of their own,
 /// each row opening with its machine; and in a closing line how many
 /// were left out and how they are listed. Each word is what a pipe's
-/// row says ([`hyphae::rows`]). None where no person reads stdout, or
+/// row says ([`hyphae::rows`]), but a status and a priority, said as
+/// the hypha tool says them. None where no person reads stdout, or
 /// the page lists no quest, which one sentence says to either reader.
 fn for_a_person(page: &Value, all: bool) -> Option<String> {
     let person = Person::reading()?;
@@ -227,8 +240,10 @@ fn for_a_person(page: &Value, all: bool) -> Option<String> {
     }
     if left_out > 0 {
         let said = format!(
-            "{} more concluded or retired: mycelium hyphae list --all",
-            figure(left_out)
+            "{} more {} or {}: mycelium hyphae list --all",
+            figure(left_out),
+            hyphae::said("status", "concluded"),
+            hyphae::said("status", "retired")
         );
         blocks.push(person.voice(&said));
     }
