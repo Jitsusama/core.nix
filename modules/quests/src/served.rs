@@ -211,9 +211,15 @@ mod tests {
         let b = &rows[1];
         assert_eq!(b["key"], "row:quests:B");
         assert_eq!(b["thing"], "quest:B");
-        assert_eq!(b["side"], json!([{"said": "ramus"}, {"said": "primordial"}]));
+        assert_eq!(
+            b["side"],
+            json!([{"said": "ramus"}, {"said": "primordial"}])
+        );
         assert_eq!(b["held"]["kind"], "subquest", "held as the record keeps it");
-        assert_eq!(b["held"]["also"], "B subquest ramus", "found by either word");
+        assert_eq!(
+            b["held"]["also"], "B subquest ramus",
+            "found by either word"
+        );
         assert_eq!(b["held"]["parent"], json!({"id": "A", "name": "Title A"}));
         assert_eq!(b["held"]["folder"], "/w");
         assert_eq!(
@@ -241,7 +247,10 @@ mod tests {
             "presence": {"addresses": ["S"], "owns": ["QEST-A"], "quest": "QEST-A"}})];
         let (rows, said) = making(&open, &ended, &sessions);
         assert_eq!(said, "1 open");
-        assert_eq!(rows[0]["side"], json!([{"said": "sclerotial"}, {"said": "S"}]));
+        assert_eq!(
+            rows[0]["side"],
+            json!([{"said": "sclerotial"}, {"said": "S"}])
+        );
         assert_eq!(
             rows[0]["held"]["session"],
             json!({"address": "S", "parked": false})
