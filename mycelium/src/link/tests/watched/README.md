@@ -8,4 +8,5 @@ What `../watched.rs` keeps apart from itself, each a module of it:
   terminal that joins takes what was held back at once. One a
   terminal is joined to, one whose holder says no count, and what a
   session nobody is joined to says that is no word for a viewer to
-  draw each keep the pace.
+  draw each keep the pace, the lines its load says it was handed
+  among them.

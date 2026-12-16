@@ -180,6 +180,28 @@ async fn a_terminal_joining_takes_the_step_held_back_at_once() {
     );
 }
 
+/// What a session says of its load this hour: the lines it was
+/// `heard` to be handed whole and the model `calls` it made.
+fn load(heard: u32, calls: u32) -> Value {
+    json!({"now": {"hour": "2026-12-16T21", "heard": heard, "calls": calls, "forOthers": 1}})
+}
+
+// A sender on another machine weighs whether a line would overload
+// a session by what its load says it was handed, whoever shows it,
+// so that keeps the pace though nobody is joined.
+#[tokio::test(start_paused = true)]
+async fn what_a_session_nobody_is_joined_to_was_handed_keeps_the_pace() {
+    let linked = kestrel_holding(saying("reads", Some(("load", load(2, 7)))), Some(0)).await;
+    let handed = saying("reads", Some(("load", load(3, 7))));
+    linked.kestrel.start_here("0e50", handed, true);
+    let kept = linked.kept_by("zulu-1").await;
+    assert_eq!(
+        kept["load"]["now"]["heard"], 3,
+        "the lines skiff keeps 0e50 as handed, one more a pace after it last went, \
+         no terminal joined to its hold: {kept}"
+    );
+}
+
 // Who shows a session is read from its holder's count, and only a
 // count of none says nobody does. A session a terminal is joined to
 // is shown, and its step goes on the pace as it did.
