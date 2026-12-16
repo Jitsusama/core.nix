@@ -903,29 +903,41 @@ a machine named there as its cell, since no socket answers more.
 
 `{"Entries": {"session": "<id>", ...}}`, a connection's first and
 only ask, reads a session's entries for the session a hold here
-runs, where that session started the one asked for: the ask the
+runs: those of any session this node keeps where the node itself
+says it started that hold looser than strict, and else those of a
+session that session started. It is the ask the
 node's own socket takes of a session, with `after`, `follow`, `last`
 and `before` as there, answered as there, `{"Ok": {"Entering":
 {"machine"}}}`, each `{"Out": ...}` piece and the line that ends
 them, or one `{"Err": "why"}`. The node takes no word of the asker's
-for which session asks. The kernel names the process, the node's
-record of holds names the hold that process runs in, the node lists
-one session in that hold, and its own record of which session each
-hold is for must keep that session alone there, since a presence
-says its own id. A hold that lists no session is refused `no
+for which session asks, or for its fence. The kernel names the
+process, the node's record of holds names the hold that process
+runs in, and the node lists one session in that hold. A hold that
+lists no session is refused `no
 session is listed in <hold>, so none is there to read a session's
 entries; ask that session's quest for them`, one that lists more
 than one `more than one session is listed in <hold>, so which of
-them reads can't be told; ask that session's quest for them`, and
-one whose session the record doesn't keep alone `this node's record
-doesn't say session <id> stands alone in <hold>, so it reads no
-session's entries here; ask that session's quest for them`; a
+them reads can't be told; ask that session's quest for them`; a
 process in no hold here is refused as every ask of an asker's own
-hold is. The session so proved is judged, and takes its turns, as
-one that asks at the node's own socket: it is read what a start of
-its own began anew and nothing else, each refusal in that socket's
-words. The fence its hold was started in is not weighed, so a
-strict hold is read them too. The node's log says `the session in
+hold is. Where the node itself says it started the hold in the
+agent fence or in none, by the word it keeps of each hold it
+starts and no word of the session's, the session listed is read
+the entries of any session this node keeps, as a session judged
+looser than strictly fenced is at the node's own socket (The
+Daemon Interface): a session another started, one the person
+started, its own, and one not a minute old, whose hold the node's
+record of which session each hold is for doesn't keep yet. An id
+the node keeps no session of is refused in that socket's words.
+A hold the node says is strict, one it said no fence of, and one
+on a node whose word of a hold's fence isn't its own alone, is
+read what a start of its own session began anew and nothing else,
+each refusal in that socket's words: there the node's own record
+of which session each hold is for must keep the session listed
+alone in its hold, since a presence says its own id, and one it
+doesn't is refused `this node's record doesn't say session <id>
+stands alone in <hold>, so it reads no session's entries here; ask
+that session's quest for them`. Either takes its turns as one that
+asks at the node's own socket. The node's log says `the session in
 <hold> asks for session <id>'s entries` of an ask that is begun,
 each line about once a minute. Of an ask refused it names the hold
 alone, so no name a session makes up is written there, and counts:

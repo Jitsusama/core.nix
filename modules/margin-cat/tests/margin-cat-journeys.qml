@@ -7,6 +7,7 @@
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatPaths.js" as Paths
+import "MarginCatStacked.js" as Stacked
 import "Seated.js" as Seated
 
 QtObject {
@@ -27,9 +28,51 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         journeys(expect);
+        fullWidth(expect);
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);
+    }
+
+    // Joel's own layout, 16 December: columns the screen's width less a gap
+    // each side, the gaps as wide as she is, so the strip at the screen's
+    // edge is the side of the window in view and of the one past the edge
+    // alike ("i still see the cat climbing up the side of the screen instead
+    // of the window often"). A session's window, narrower, has a workspace
+    // of its own.
+    function fullWidth(expect) {
+        const spring = { damping: 1, stiffness: 1600, epsilon: 0.001 };
+        const tile = (left, width, column) => ({ id: column + 1, left, top: 32, width,
+            height: 836, column, row: 1 });
+        const three = [tile(-1376, 1376, 0), tile(32, 1376, 1), tile(1440, 1376, 2)];
+        const at = more => Object.assign({ cell: 2, grain: 1, ratio: 2, wide: 32, tall: 32,
+            air: 0, across: 1440, height: 900, facing: 1, pause: 0, slowdown: 1, spring,
+            ahead: 42, frame: 1000 / 60, floats: [], cols: Paths.columns(three, 0) }, more);
+        const frames = way => {
+            const all = [];
+            for (let t = 0; t < way.ends; t += 1000 / 60)
+                all.push(Paths.frame(way, t));
+            return all;
+        };
+        // Hung by the middle window's left side her paws are to her right,
+        // a quarter turn back; by its right side, a quarter turn on.
+        const hung = (way, x) => frames(way).filter(one => one.beat === "climbs"
+            && Math.abs(one.x - x) < 0.5).map(one => one.turn)
+            .filter((turn, i, all) => all.indexOf(turn) === i);
+        const seat = { x: 704, y: 0 };
+        const up = Stacked.moves(seat, seat, at({ way: -1, now: three,
+            was: [tile(384, 672, 0)] }));
+        expect("up a workspace by the screen's edge, she climbs the window in view, paws on it",
+            hung(up, 0), [-1]);
+        expect("from the floor she climbs the window in view by either edge of the screen",
+            [hung(Stacked.walkAlong({ x: 300, y: 868 }, seat, at()), 0),
+                hung(Stacked.walkAlong({ x: 1100, y: 868 }, seat, at()), 1408)], [[-1], [1]]);
+        expect("caught hanging in that strip, she climbs on by the window in view",
+            hung(Stacked.walkAlong({ x: 0, y: 600 }, seat, at()), 0), [-1]);
+        const down = frames(Stacked.walkAlong(seat, { x: 300, y: 868 }, at()));
+        expect("down its side to the floor she lands on her feet and walks it upright",
+            [down.some(one => one.beat === "climbs"), down.filter(one => one.y > 867
+                && one.turn !== 0).length, down[down.length - 1].x], [true, 0, 300]);
     }
 
     // Journeys thrown at it, the same each run: layouts of one to four

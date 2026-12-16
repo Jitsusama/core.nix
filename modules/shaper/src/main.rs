@@ -69,7 +69,7 @@ use std::io::{self, Read, Write};
 use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -893,15 +893,32 @@ fn install(
 /// with nobody told.
 const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
 
-/// Whether a call may be on, as the last step heard it (`Call::asks_the_cap`),
-/// for `cap_off` to read in the places a step's call isn't handed. It
-/// starts on, so the links a start shapes hold the cap until the first
-/// step that moves them: `step_links` waits for the recorder to read its
-/// backlog first (src/live.rs's `READ_AT_MOST`), so a restart in a call never lets agents' downloads go, and one
-/// outside a call holds them those seconds (agents' cap round 2's F3 and
-/// F27). A VPN's way is moved in the look, which doesn't wait, so it may
-/// go uncapped before the link it rides.
-static CALL_MAY_BE_ON: AtomicBool = AtomicBool::new(true);
+/// Why agents' download cap is asked for a call, as the step heard it
+/// before its look (`Call::holds_for`): a `HeldFor` as its number, or
+/// `NO_CALL`, for `cap_off` and status to read in the places a step's
+/// call isn't handed. It starts as calls-heard not answered yet, so the
+/// cap holds until the first step has heard; every step hears before it
+/// looks, so a start shapes its links, and a look moves each VPN's way,
+/// by what this step heard, and a change brings the look forward, so the
+/// VPNs take the cap in the step the links do rather than up to a second
+/// after, the while status said it had failed (agents' cap round 2's F4
+/// and F20).
+static CAP_HELD_FOR: AtomicU8 = AtomicU8::new(HeldFor::Unanswered as u8);
+
+/// `CAP_HELD_FOR` while no call may be on.
+const NO_CALL: u8 = 0;
+
+/// Keeps why `call` asks agents' download cap at `now`, saying whether
+/// that changed since the last step, which brings the look forward.
+fn held_anew(call: &Call, now: Instant) -> bool {
+    let asked = call.holds_for(now).map_or(NO_CALL, |why| why as u8);
+    CAP_HELD_FOR.swap(asked, Ordering::Relaxed) != asked
+}
+
+/// Why agents' download cap is asked for a call now, or none.
+fn held_for() -> Option<HeldFor> {
+    HeldFor::of(CAP_HELD_FOR.load(Ordering::Relaxed))
+}
 
 /// Why agents' download cap is asked off, or none while it's asked: off
 /// while `UNCAPPED` is there (`switched_off`), and otherwise while no call
@@ -929,10 +946,7 @@ fn cap_off_for(call_may_be_on: bool, switched_off: bool) -> Option<Uncapped> {
 /// asks and what the journal says of it can't disagree (agents' cap
 /// round 2's F13).
 fn cap_off() -> Option<Uncapped> {
-    cap_off_for(
-        CALL_MAY_BE_ON.load(Ordering::Relaxed),
-        Path::new(UNCAPPED).exists(),
-    )
+    cap_off_for(held_for().is_some(), Path::new(UNCAPPED).exists())
 }
 
 /// Gives each link the round trips its probes heard since the last step.
@@ -1292,13 +1306,23 @@ const FIRST_PERSON: u32 = 1000;
 /// until calls-heard answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
+/// How long agents' download cap is held past a call said to end: a
+/// calls-heard started afresh mid-call, as it is whenever PipeWire goes,
+/// says no call is on until a recording has lasted `calls::STARTS_AFTER`,
+/// after PipeWire's first graph and its own two seconds to restart, so a
+/// said end shorter than this may be that flap, and the line stays the
+/// call's through it. Only the cap waits: apps' UDP and typed turns go as
+/// the answer says (agents' cap round 1's F22 and F29).
+const CALL_ENDING: Duration = Duration::from_secs(10);
+
 /// Whether a call is on in any account, as calls-heard last said, since
-/// when it hasn't answered, whether a call was taken to have ended for its
-/// silence, and the reading.
+/// when it hasn't answered, when it last said a call ended, whether a call
+/// was taken to have ended for its silence, and the reading.
 #[derive(Default)]
 struct Call {
     on: bool,
     unsure: Option<Instant>,
+    ended: Option<Instant>,
     unheard: bool,
     hearing: Hearing,
 }
@@ -1364,6 +1388,7 @@ impl Call {
             };
         }
         self.on = on;
+        self.ended = (!on).then_some(now);
         Some(if on {
             "a call is on, so what apps send by UDP goes as video"
         } else {
@@ -1389,11 +1414,22 @@ impl Call {
         self.may_be_on() || self.unsure.is_some()
     }
 
-    /// Whether agents' download cap is asked for the call: as for a typed
-    /// turn, so a call heard, one gone silent and calls-heard not answering
-    /// at all each hold agents' downloads as before calls were heard.
-    fn asks_the_cap(&self) -> bool {
-        self.may_be_on_for_typed()
+    /// Why agents' download cap is asked for the call, or none: as for a
+    /// typed turn, so a call heard, one gone silent and calls-heard not
+    /// answering at all each hold agents' downloads as before calls were
+    /// heard, each told apart so status can say which (agents' cap round
+    /// 2's F25), and a call said to end at `now` holds it `CALL_ENDING` more.
+    fn holds_for(&self, now: Instant) -> Option<HeldFor> {
+        let ending = self
+            .ended
+            .is_some_and(|at| now.saturating_duration_since(at) < CALL_ENDING);
+        if self.on || ending {
+            Some(HeldFor::Call)
+        } else if self.unheard {
+            Some(HeldFor::Silent)
+        } else {
+            self.unsure.map(|_| HeldFor::Unanswered)
+        }
     }
 }
 
@@ -1645,6 +1681,26 @@ fn started_live(options: &Options) -> live::Live {
     live
 }
 
+/// The pi sessions as last found. Listing every process costs more than
+/// a step can spend, so they are found every few seconds, and whether
+/// each runs a typed turn is read at every step.
+#[derive(Default)]
+struct Found {
+    at: Option<Instant>,
+    sessions: Vec<classes::Session>,
+}
+
+impl Found {
+    /// The sessions at `now`, found afresh once five seconds have gone.
+    fn now(&mut self, options: &Options, now: Instant) -> &[classes::Session] {
+        if self.at.is_none_or(|at| now - at >= Duration::from_secs(5)) {
+            self.at = Some(now);
+            self.sessions = classes::sessions(&options.proc, &options.users);
+        }
+        &self.sessions
+    }
+}
+
 /// Makes the state and runtime folders, and takes away what earlier
 /// shapers kept there that nothing reads now.
 fn start_afresh(options: &Options) {
@@ -1669,11 +1725,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut first = first::Heed::default();
     let mut reach = classes::Local::default();
     let mut vpns = Vpns::default();
-    // Listing every process costs more than a step can spend, so the pi
-    // sessions are found every few seconds, and whether each runs a typed
-    // turn is read at every step.
-    let mut sessions = Vec::new();
-    let mut last_sessions: Option<Instant> = None;
+    let mut found = Found::default();
     let mut last_resent: Option<(u64, Instant)> = None;
     let mut heard: BTreeMap<String, Heard> = BTreeMap::new();
     let mut up_tins = qdisc::TinRates::default();
@@ -1702,9 +1754,12 @@ fn run(options: &Options) -> Result<(), Failure> {
         }
         let now = Instant::now();
         let t = (now - began).as_secs_f64();
-        if last_sessions.is_none_or(|at| now - at >= Duration::from_secs(5)) {
-            last_sessions = Some(now);
-            sessions = classes::sessions(&options.proc, &options.users);
+        // A slice or unit made a moment ago reaches its set at the next
+        // step. nixos-rebuild loads the table afresh on a switch, empty, so
+        // the sets are also written every few seconds, changed or not.
+        let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
+        if held_anew(&call, now) {
+            last_look = None;
         }
         if last_look.is_none_or(|at| now - at >= Duration::from_secs(1)) {
             last_look = Some(now);
@@ -1737,17 +1792,12 @@ fn run(options: &Options) -> Result<(), Failure> {
                 (&mut last_resent, now),
             );
         }
-        // A slice or unit made a moment ago reaches its set at the next
-        // step. nixos-rebuild loads the table afresh on a switch, empty, so
-        // the sets are also written every few seconds, changed or not.
-        let sets = sorted(options, &sessions, &mut call, &mut first, now);
         seen.heed(&sets, t, counters);
         typed_lifted = !sets.typed_video5.is_empty();
         let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
         let relayed = (&mut relay, &mut direct);
         read_vpns(&vpns.0, (&mut heard, &mut up_tins, relayed), rides, t);
         let on_a_call = call.may_be_on();
-        CALL_MAY_BE_ON.store(call.asks_the_cap(), Ordering::Relaxed);
         let text = [
             classes::transaction(TABLE, &sets, &reach),
             pinner.step(primary.as_ref().and_then(|p| shaped.get(p)), on_a_call, now),
@@ -3132,6 +3182,30 @@ enum Uncapped {
     Failed,
 }
 
+/// Why agents' downloads are held to their cap, so a cap held only
+/// because calls-heard can't answer is told from a call, rather than
+/// slowing an agent's download with status saying no more than held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum HeldFor {
+    /// calls-heard says a call is on.
+    Call = 1,
+    /// A call was on when calls-heard went silent, so one may still be.
+    Silent = 2,
+    /// calls-heard can't answer, or hasn't yet, so a call may be on.
+    Unanswered = 3,
+}
+
+impl HeldFor {
+    /// The reason kept as `number` in `CAP_HELD_FOR`, or none for
+    /// `NO_CALL`.
+    fn of(number: u8) -> Option<Self> {
+        [Self::Call, Self::Silent, Self::Unanswered]
+            .into_iter()
+            .find(|why| *why as u8 == number)
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct LinkStatus {
     name: String,
@@ -3163,6 +3237,10 @@ struct LinkStatus {
     /// from a shaper before the cap.
     #[serde(default)]
     uncapped: Option<Uncapped>,
+    /// Why agents' downloads are held to their cap, or none while they
+    /// aren't or from a shaper before it said.
+    #[serde(default)]
+    held_for: Option<HeldFor>,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
     #[serde(default)]
@@ -3236,6 +3314,7 @@ fn write_status(
             straight: s.way.straight(),
             capped: Some(capped),
             uncapped,
+            held_for: held_for().filter(|_| capped),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
@@ -5292,35 +5371,82 @@ mod tests {
             (false, Some(Uncapped::NoCall)),
             "a cap off with no call on"
         );
+        assert_eq!(
+            cap_of(held, (false, true), Some(Uncapped::NoCall)),
+            (true, None),
+            "a cap still held as a call ends was said to be off already"
+        );
     }
 
     // calls-heard that can't answer leaves the cap on, as before calls were
     // heard, so a call nothing hears still keeps agents' downloads off it:
     // never answering, gone silent, and silent past the minute that ends a
-    // call for the pin (agents' cap round 2's F1 and F17).
+    // call for the pin (agents' cap round 2's F1 and F17), each said as
+    // its own reason (F25), and kept as a number that reads back as it.
     #[test]
     fn the_cap_is_asked_while_a_call_may_be_on_and_off_without_one() {
         let start = Instant::now();
-        let mut call = Call::default();
-        placed(&mut call, None, start);
-        assert!(
-            call.asks_the_cap(),
-            "calls-heard never answering let the cap go"
-        );
-        placed(&mut call, Some(false), start + CALL_EVERY);
-        assert!(
-            !call.asks_the_cap(),
-            "with no call heard, the cap was still asked"
-        );
-        placed(&mut call, Some(true), start + CALL_EVERY * 2);
-        assert!(call.asks_the_cap(), "a call heard didn't ask the cap");
         let silent = start + CALL_EVERY * 3;
-        placed(&mut call, None, silent);
-        assert!(call.asks_the_cap(), "a call gone silent let the cap go");
-        placed(&mut call, None, silent + CALL_UNSURE);
+        let mut call = Call::default();
+        for (heard, at, why) in [
+            (None, start, Some(HeldFor::Unanswered)),
+            (Some(false), start + CALL_EVERY, None),
+            (Some(true), start + CALL_EVERY * 2, Some(HeldFor::Call)),
+            (None, silent, Some(HeldFor::Call)),
+            (None, silent + CALL_UNSURE, Some(HeldFor::Silent)),
+        ] {
+            placed(&mut call, heard, at);
+            assert_eq!(
+                call.holds_for(at),
+                why,
+                "calls-heard said {heard:?} {:?} after the first read",
+                at - start
+            );
+            assert_eq!(
+                why.is_some(),
+                call.may_be_on_for_typed(),
+                "the cap and a typed turn took {heard:?} apart"
+            );
+            let kept = why.map_or(NO_CALL, |why| why as u8);
+            assert_eq!(HeldFor::of(kept), why, "{why:?} didn't read back");
+        }
+    }
+
+    // A said end holds the cap `CALL_ENDING` more, as a calls-heard started
+    // afresh mid-call says no call until a recording has lasted, while a
+    // typed turn goes as it says at once; a call back within the while
+    // keeps the cap with no gap (agents' cap round 1's F22 and F29).
+    #[test]
+    fn a_said_end_holds_the_cap_a_while_and_nothing_else() {
+        let start = Instant::now();
+        let ended = start + CALL_EVERY;
+        let mut call = Call::default();
+        placed(&mut call, Some(true), start);
+        let sets = placed(&mut call, Some(false), ended);
+        let late = ended + CALL_ENDING;
+        let just = late
+            .checked_sub(Duration::from_millis(1))
+            .expect("a while past a second");
+        let held = [ended, just, late].map(|at| call.holds_for(at));
+        assert_eq!(
+            held,
+            [Some(HeldFor::Call), Some(HeldFor::Call), None],
+            "a said end let the cap go at once, or held it past its while"
+        );
         assert!(
-            !call.on && call.asks_the_cap(),
-            "a call silent past a minute let the cap go"
+            !call.may_be_on_for_typed(),
+            "a said end held typed turns as for a call"
+        );
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "a said end held a typed turn out of the video tin"
+        );
+        placed(&mut call, Some(true), ended + CALL_EVERY);
+        assert_eq!(
+            call.holds_for(late + CALL_ENDING),
+            Some(HeldFor::Call),
+            "a call back within the while lost the cap"
         );
     }
 

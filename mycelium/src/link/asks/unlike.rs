@@ -47,7 +47,7 @@ impl<S: Store> End<S> {
             && let Some(kind) = asked(frame)
             && let Some(state) = self.own_folder()
         {
-            crate::unlike::count_in(&state, kind, None);
+            crate::unlike::count_in(&crate::unlike::kept_in(&state, &self.realm), kind, None);
         }
         refused
     }

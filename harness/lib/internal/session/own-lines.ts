@@ -76,6 +76,18 @@ export interface OwnLine {
 export type OwnLineHow = "typed" | "outside" | "look" | "skill" | "start";
 
 /**
+ * How a node opens the words it starts a sprouted session with, bare of
+ * any header. A host hands them to its conversation and not to pi's
+ * command line, so they read as typed there: on 15 December three
+ * cells' briefs on one cloud machine were kept as lines the person
+ * typed. Whoever's ask a sprout carries, nobody typed it to the
+ * session it starts. A sprout that names the cell its work comes from
+ * says so between the two halves, as most cells' sprouts do.
+ */
+const SPROUT_OPENS =
+	/^The (?:person|cell \S+) sprouted this session(?:, naming \S+ as the cell the work comes from,)? from /;
+
+/**
  * How `words`, a line a session read as the person's, came, and the
  * words to keep of it, for a pi started with the command line `args`.
  * The words are kept as read, a frame and all, so nothing of the
@@ -98,6 +110,7 @@ export function ownLineOf(
 		if (opensWith(ANSWERED_A_LOOK)) return { how: "look", words };
 		if (opensWith(ASKING_FROM_OUTSIDE)) return { how: "outside", words };
 	}
+	if (SPROUT_OPENS.test(words)) return { how: "start", words };
 	return { how: isStartPrompt(words, args) ? "start" : "typed", words };
 }
 

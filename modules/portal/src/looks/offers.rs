@@ -118,6 +118,23 @@ pub struct Offers {
     /// What an answer of his names it by to its session, and at
     /// which raising; none where nothing here names it.
     pub names: Option<Named>,
+    /// How many lines of what it tells aren't here, its session
+    /// having left them out or said more than is read; none where
+    /// it is told whole.
+    pub left: usize,
+}
+
+impl Offers {
+    /// What says how many lines of what it tells aren't here: last
+    /// under what it tells, and before a pick of his on the row
+    /// that says what Return does. Nothing where it is told whole.
+    pub fn cut(&self) -> Option<String> {
+        match self.left {
+            0 => None,
+            1 => Some("1 more line was cut from this".to_owned()),
+            more => Some(format!("{more} more lines were cut from this")),
+        }
+    }
 }
 
 fn line(said: &Value) -> String {
@@ -173,6 +190,7 @@ pub(super) fn wanted(wants: &Value) -> Offers {
             .take(TOLD_MOST)
             .collect(),
         names: answer::wanted(wants),
+        left: 0,
     }
 }
 
@@ -186,6 +204,7 @@ pub(super) fn stood(given: &Value) -> Offers {
         act: worded(&given["act"]),
         told: told.into_iter().filter(|said| !said.is_empty()).collect(),
         names: answer::standing(given),
+        left: 0,
     }
 }
 
