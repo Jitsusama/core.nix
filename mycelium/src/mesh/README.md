@@ -2,6 +2,10 @@
 
 The parts of `../mesh.rs` kept apart from it:
 
+- `bears.rs`: what a message says it bears, words none of its
+  sender's own that the judge of what leaves a machine is asked of
+  before a link carries them: the one word known, and any other read
+  as unknown, never as nothing.
 - `crossed.rs`: what a message that crossed a realm by a flow is
   written as, in the mesh's own file of it.
 - `mission.rs`: what a presence may say as its `mission`, why its

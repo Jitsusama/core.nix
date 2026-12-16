@@ -21,6 +21,7 @@ import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { spawnExec } from "../../../../lib/core/exec/spawn.ts";
 import {
 	IDLE_KEPT,
+	idleVerdictsAt,
 	unanswered,
 	VERDICT_LASTS_MS,
 } from "../../../../lib/core/work/sweep-idle-kept.ts";
@@ -81,6 +82,42 @@ async function stoodOnce(setup: Setup): Promise<void> {
 	expect(outcome.idleStood, "the kept tree passed over before").toBe(1);
 	expect(outcome.taken, "nothing taken before it moved").toEqual([]);
 }
+
+describe("a verdict kept for a bound of its own", () => {
+	it("stands for that bound and no longer, through a write and a read, where the others stand a week", async () => {
+		const setup = await setUp();
+		const folder = dirname(setup.lockPath);
+		const file = join(folder, "bounded-kept.json");
+		const hour = 60 * 60 * 1000;
+		const clock = { at: 1_000_000 };
+		const first = idleVerdictsAt(file, exec, () => clock.at);
+		first.kept(folder, "a stamp", "it rests", hour);
+		first.kept(setup.main, "a stamp");
+		first.save();
+		const read = idleVerdictsAt(file, exec, () => clock.at);
+		const stands = () => [
+			read.stands(folder, "a stamp"),
+			read.stands(setup.main, "a stamp"),
+		];
+
+		clock.at += hour - 1;
+		const within = stands();
+		clock.at += 1;
+		const past = stands();
+		clock.at += VERDICT_LASTS_MS - hour;
+		const aWeekOn = stands();
+
+		expect(
+			[within, past, aWeekOn],
+			"the bounded one, then the other: within its hour, at it, a week on",
+		).toEqual([
+			[true, true],
+			[false, true],
+			[false, false],
+		]);
+		expect(read.whyKept(folder), "why it was kept, read back").toBe("it rests");
+	});
+});
 
 describe("remembering the idle worktrees a sweep kept", () => {
 	it("judges a kept one once, passing it over unjudged while nothing it rests on moves", async () => {

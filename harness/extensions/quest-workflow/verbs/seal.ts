@@ -293,12 +293,17 @@ export function openChangesLeft(quest: string): string | undefined {
 	return openLeftSaid(ownChangesBeside(stateDir("looks")), quest);
 }
 
-/** Conclude or retire the loaded quest, once it has been named. */
+/**
+ * Conclude or retire the loaded quest, once it has been named. Its
+ * Journey line and its answer say how many items of its plan were
+ * `reworded`, not ticked, since a conclude of it was refused.
+ */
 export async function sealLoadedQuest(
 	state: QuestState,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	reworded = 0,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
 		return refuse("Load a quest before concluding or retiring anything.");
@@ -395,7 +400,7 @@ export async function sealLoadedQuest(
 	appendJourneyEntry(
 		state,
 		action === "conclude"
-			? "Concluded the quest."
+			? `Concluded the quest${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
 			: `Retired the quest: ${params.reason?.trim()}.`,
 	);
 	for (const path of pruned) {
@@ -423,6 +428,9 @@ export async function sealLoadedQuest(
 			`Sealed ${count(sealedDocs, "document")} with the quest.`,
 		);
 		message += ` Sealed ${count(sealedDocs, "document")}.`;
+	}
+	if (reworded > 0) {
+		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its conclude was refused.`;
 	}
 	if (pruned.length > 0) message += ` Pruned ${count(pruned.length, "tree")}.`;
 	// Where a provider kept a tree's uncommitted work is for the person

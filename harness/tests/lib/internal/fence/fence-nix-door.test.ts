@@ -34,6 +34,7 @@ import {
 	fenceRunText,
 } from "../../../../lib/internal/fence/fence-run.ts";
 import { wrapFor } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 const place = { home: "/home/someone", runtimeDir: "/run/user/1000" };
 
@@ -442,7 +443,9 @@ describe("the machine's own Nix door", () => {
 			folder = mkdtempSync(join(tmpdir(), "nix-door-"));
 			socket = join(folder, "door.sock");
 			server = createServer();
-			await new Promise<void>((done) => server.listen(socket, done));
+			await new Promise<void>((done) =>
+				server.listen(socketName(socket), done),
+			);
 		});
 
 		afterAll(async () => {

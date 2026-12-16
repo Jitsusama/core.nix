@@ -573,10 +573,19 @@ Nor is one GitHub's receptor says was asked through a team, its
 name, so a team's ask reaches no desk, the rest's included, while a
 cell whose quest claims the change is fed it whichever way it was
 asked. A change no desk holds is fed to nobody. The desk's cells are
-fed as a claimant is: each session of this machine, running and not
-ended or out of reach, that says it works on the desk's quest and
-that the quest's README lists as `active`, the README's `realm` the
-node's.
+each session, of this machine or of another the node holds as in
+reach, running and not ended or out of reach, that says it works on
+the desk's quest and that the quest's README, as this machine holds
+it, lists as `active`, the README's `realm` the node's. So a desk
+whose quest has no README on this machine has no cell, wherever one
+runs. A cell on this machine is fed as a claimant is. One on another
+machine is said the question that starts its turn and nothing else,
+as below: a link carries a line under a node's name and never a
+receptor's, and the node at the other end takes it, as it holds only
+its own machine's name. A far node from before this takes the
+question as it always did, and a node from before this feeds no cell
+elsewhere. Nothing is said to a cell elsewhere that isn't running,
+parked or not.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
@@ -647,8 +656,7 @@ another address that takes a desk's stand-in's place is fed what
 stands that its own address hasn't been said, and started for it
 unless the same source started a turn at that address in the ten
 minutes before. A desk with a
-cell running on this machine wakes none; a cell of its quest running
-elsewhere is fed nothing and holds no parked cell here back. A
+cell running, on this machine or on another in reach, wakes none. A
 parked cell on a quest no desk names is fed nothing, and so is every
 parked cell where the node's sessions run as an account of their own,
 whose markers aren't the node's to read. Nothing else is started or
@@ -680,7 +688,12 @@ cell's turn. The question names, after its own change, each said
 beside it as an `fyi` in that start, so the turn it starts takes every
 one, since a cell reads an `fyi` as context only. None is dropped. One
 that couldn't be said stays held, an `fyi` for the next start and the
-question for the next pass. A start
+question for the next pass. A cell on another machine is said no
+`fyi`, which would stay on this machine unread: the question alone is
+said, and where the others' words say `Said beside it as fyis` its
+words say `Held beside it and said in this line alone`, before the
+same list. Each change it names counts as fed once the question is
+said, and all stay held where it couldn't be. A start
 the node holds as ahead of its clock, as after the clock is set back,
 holds no turn off.
 
@@ -1337,6 +1350,38 @@ table of what speaks is where it is none or is longer.
 
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.
+
+A source may say `stays` beside its `units` and `fields`, a list of 1
+to 16 words, none twice (from 16 December 2026):
+
+```json
+{"unfenced": ["typed/kestrel"],
+ "sources": {"typed": {
+   "units": [[["kestrel", "skiff"], "id"]],
+   "fields": {"at": "time", "chars": "count"},
+   "stays": ["kestrel"]}}}
+```
+
+A unit whose first part is one of those words stays on this machine:
+it is told to this machine's cells as the lists open it, and to no
+worker machine this one made, whatever fence that machine says its
+cell runs in ([A Link](../a-link.md#a-link)). The node answers such a
+unit as shut, as it answers any unit that isn't open, keeps nothing of
+it for the machine that asked and so never has its reader read it for
+one.
+The answer still carries the node's one count of what moved, as every
+answer does, so a machine told nothing of a unit that stays can still
+tell that something on this node moved, and about when. The word
+is for what a machine reads of the person where they sit, as that
+they typed a line there: a worker machine is otherwise told any unit
+one of the lists names, its own table being the only judge of what it
+asks, and that table is its sessions' to change. Each word is one a
+first part of some shape of the source may be, so a word misspelt, or
+one that is a later part's, refuses the table. A word beside it in the
+same level that the list leaves out doesn't stay. A node built before
+`stays` takes no table that says it, as with anything else of a
+source it doesn't know, so a table says it only on a machine whose
+node reads it.
 
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each

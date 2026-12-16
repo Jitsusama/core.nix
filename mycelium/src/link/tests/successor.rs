@@ -280,8 +280,12 @@ impl Busy {
 /// in `dir`, its dials taking their turns from `refusals`, with
 /// something crossing that link. The way's first dial is one it
 /// leaves silent, and kestrel's end of it is played from here: it
-/// says kestrel's hello and that it holds nothing, then hears all
-/// skiff's end says and answers none of it. Skiff's node asks
+/// says kestrel's hello, as an end that says no machine each
+/// minute, and that it holds nothing, then hears all skiff's end
+/// says and answers none of it. An end whose hello said it would
+/// is taken as gone three minutes of the machine's own clock on,
+/// and a case that passes hours on a stopped clock runs longer
+/// than that on a busy machine. Skiff's node asks
 /// kestrel a start over that link ([`Busy::asks_a_start`]), asked
 /// by the time this answers: the second and third are that ask's.
 async fn kept_busy(
@@ -311,7 +315,11 @@ async fn kept_busy(
         messages: Vec::new(),
         living: Some(Vec::new()),
     };
-    says(&mut far, &[Frame::Hello(realm("kestrel").hello()), have]).await;
+    let hello = Hello {
+        facts: false,
+        ..realm("kestrel").hello()
+    };
+    says(&mut far, &[Frame::Hello(hello), have]).await;
     let (frames, hears) = mpsc::unbounded_channel::<Value>();
     let left = tokio::spawn(async move {
         let mut lines = BufReader::new(reading).lines();

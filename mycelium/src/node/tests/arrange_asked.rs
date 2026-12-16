@@ -3,13 +3,16 @@
 //! of an ask whose surface it proves, and nothing of any other, each
 //! refused saying why. The kernel's folder of processes, the program
 //! and what the machine declares are the stand-ins a sprout's surface
-//! is proved against (`sprout_said::surface`).
+//! is proved against (`sprout_said::surface`). What it keeps of an
+//! arrangement a link's end hands it is in `arrange_asked/heard.rs`.
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 use crate::node::arrangements::Arrangements;
 use crate::record::arrangement::{Arrangement, Mode, State};
 use crate::wire::{Arrange, Reply};
+
+mod heard;
 
 /// What the person arranges with wren for `harbour/tide`, in `state`,
 /// by a press, as an ask that says `surface` asks it.
