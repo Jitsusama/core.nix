@@ -610,7 +610,7 @@ export function localPeer(at: Surroundings): Peer {
 	const refused = roomsRefusedOf(
 		at.session,
 		at.records.trees,
-		before?.refusesRooms,
+		before?.refusesCarry,
 		at.leaving,
 		now,
 		() => questRead,

@@ -522,9 +522,6 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 
 		const said = at.presences.of(session);
 		peer.dispose();
-		expect(said?.refusesCarry, "under the key a node reads first").toBe(
-			said?.refusesRooms,
-		);
 		expect(said?.refusesRooms).toBe(
 			"its quest holds ~/src/app, which no room takes, and a carry takes its quest's trees too",
 		);

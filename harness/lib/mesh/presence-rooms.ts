@@ -43,8 +43,10 @@
  * the first key reads the second alone and weighs a session saying
  * only the first as one that said nothing (mycelium's
  * protocol/carrying-a-quest.md). So both are said, the same line
- * under each, and a presence is read here as a node reads it. The
- * older key goes once no node a session can stand on reads it alone.
+ * under each, and a presence read here is read newer key first. The
+ * older key goes once nothing a session can stand on reads it alone:
+ * no node, and no harness from before the newer key, which holds
+ * the older alone and writes a presence back so at a park.
  */
 
 import { isAbsolute } from "node:path";
@@ -85,15 +87,26 @@ export function refusesRoomsSaid(value: unknown): RefusesSaid {
 }
 
 /**
- * What a presence read from disk says of rooms, as a node reads it:
- * the newer key where it says anything, the older where the newer is
- * absent or null, and nothing where the one read is no line.
+ * What a presence read from disk says of rooms: the newer key where
+ * it is a line, the older otherwise.
+ *
+ * A node parts from this in one place. Where the newer key is said
+ * in a shape that is no line (`false`, a number, a blank), a node
+ * reads no older key and keeps the session all the same, its words
+ * unread. What is read here is written back at a park, so holding
+ * nothing there would turn a session a node keeps into one that said
+ * nothing; the older key's line is held instead, which a node reads
+ * as a refusal. With no line under either, nothing is held, as from a
+ * harness before the newer key.
  */
 export function refusesReadIn(one: {
 	readonly refusesCarry?: unknown;
 	readonly refusesRooms?: unknown;
 }): RefusesSaid {
-	return refusesRoomsSaid(one.refusesCarry ?? one.refusesRooms);
+	const newer = refusesRoomsSaid(one.refusesCarry);
+	return newer.refusesCarry === undefined
+		? refusesRoomsSaid(one.refusesRooms)
+		: newer;
 }
 
 /** A session's quest as its README was last read. */

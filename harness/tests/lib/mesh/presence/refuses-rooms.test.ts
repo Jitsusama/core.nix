@@ -192,6 +192,14 @@ describe("what a peer's presence says of rooms", () => {
 			Object.keys(presences.of(session) ?? {}),
 			"under neither key",
 		).not.toContain("refusesCarry");
+		// The reader drops a null, so the file itself is read too.
+		const written = Object.keys(
+			JSON.parse(
+				readFileSync(join(root, "presence", `${session}.json`), "utf8"),
+			),
+		);
+		expect(written, "the file says no older key").not.toContain("refusesRooms");
+		expect(written, "nor the newer").not.toContain("refusesCarry");
 		peer.dispose();
 	});
 
@@ -678,9 +686,10 @@ describe("what a presence read from disk says of rooms", () => {
 		peer.dispose();
 	});
 
-	// As a node reads the two: the newer where it says anything, the
-	// older where the newer is absent or null, and neither where the
-	// one read is in a shape that is no line.
+	// The newer where it is a line and the older otherwise. A node
+	// keeps a session whose newer key is in a shape that is no line,
+	// reading no older; the older's line is held here, so a park's
+	// rewrite of the file leaves a node a refusal to read.
 	it.each([
 		["the newer key alone", { refusesCarry: "it holds a" }, "it holds a"],
 		["the older key alone", { refusesRooms: "it holds b" }, "it holds b"],
@@ -695,8 +704,23 @@ describe("what a presence read from disk says of rooms", () => {
 			"it holds b",
 		],
 		[
-			"nothing where the newer is no line, whatever the older says",
+			"the older where the newer is no line",
 			{ refusesCarry: false, refusesRooms: "it holds b" },
+			"it holds b",
+		],
+		[
+			"the older where the newer is blank",
+			{ refusesCarry: " \n", refusesRooms: "it holds b" },
+			"it holds b",
+		],
+		[
+			"nothing where the newer is empty and no older is said",
+			{ refusesCarry: "" },
+			undefined,
+		],
+		[
+			"nothing where neither is a line",
+			{ refusesCarry: 7, refusesRooms: ["it holds b"] },
 			undefined,
 		],
 	])("reads from a peer's file %s", (_, said, read) => {
