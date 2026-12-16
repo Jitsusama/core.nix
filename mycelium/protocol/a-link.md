@@ -1534,11 +1534,34 @@ The lines are:
    on, whole as that node says it in the session's record (`why`,
    `since`, `by`, `of`; The Daemon Interface), and left out where
    it says none. It is the node's word and never the session's, so
-   it goes beside the body and is no field of it. No end says it
-   yet, and an end that hears one keeps nothing of it and weighs
-   nothing by it, a worker's word of a session elsewhere standing
-   with it as without; an end older than the key passes over it, as
-   over any it doesn't know. A `Patch` bears no such key.
+   it goes beside the body and is no field of it. An end says it
+   beside each presence of a session of its own machine, and beside
+   the stub it tells of a session it relays, as the machine that
+   runs that session said it. A word that comes, moves or is taken
+   back makes its session due though its presence stood still, and
+   whole: a `Patch` bears no such key, so a session whose word moved
+   goes as a `Presence`, to an end saying `patches` too. It goes on
+   the session's pace, once 10 s have passed since the link last
+   said that session: at once of one quiet that long, as one stuck
+   is, and a word that moves again inside those 10 s as they end,
+   as it then reads, so one that flaps sends no presence whole more
+   often than once in 10 s. The end that hears
+   one keeps it beside the presence it came with, at every put of
+   that presence and through each `Patch` after it, and lets it go
+   at a `Presence` that says none and as the session ends; one of
+   more than 1024 bytes is not kept (The Daemon Interface). It
+   weighs nothing by it, a worker's word of a session elsewhere
+   standing with it as without, and it grants nothing: it is the far
+   node's claim of a session, read and never acted on, a worker's
+   of its own sessions kept as any end's is. An end the
+   other machine dialled runs apart from its node, whose word is in
+   the node's memory alone, so it keeps a watch of the node's
+   records of the sessions (`watch`, The Daemon Interface) and tells
+   what they say of each that runs on its machine: the watch's first
+   answer in place of all it held, and each change after. While no
+   such watch stands, as while the node restarts, it tells no
+   session stuck, and says so once in its log. An end older than the
+   key passes over it, as over any it doesn't know, and says none.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each

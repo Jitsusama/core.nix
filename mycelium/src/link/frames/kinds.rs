@@ -71,9 +71,15 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
-        /// node said it, where it says so; never a word of the
-        /// session's own, which is why it is no part of `body`. An
-        /// end older than this names none and passes over one said.
+        /// node said it, where it says so, and beside a stub what the
+        /// machine its session lives on said; never a word of the
+        /// session's own, which is why it is no part of `body`. The
+        /// end that hears it keeps it beside the presence, whole and
+        /// unread, and lets it go at a presence that says none
+        /// ([`stuck`]). An end older than this names none and passes
+        /// over one said.
+        ///
+        /// [`stuck`]: crate::link::presence::told::stuck
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stuck: Option<Value>,
         /// The cell this end's node's book says started it, if the book
@@ -636,10 +642,12 @@ fn unleased(leases: Option<&[Value]>) -> bool {
 /// Whether `frame`, a presence, says its body alone: no lease, no
 /// hold, no starter, no hold stood in before and no return beside
 /// it. A word that is no presence says none of them, and is none.
-/// What its node says it is stuck on is not weighed: an end keeps
-/// nothing of one, so a word that bears it says no more that is
-/// taken than one that doesn't, and a worker's word of a session
-/// elsewhere stands with it as it does at an end older than the key.
+/// What its node says it is stuck on is not weighed: this weighs a
+/// worker's word of a session elsewhere, which is kept for the
+/// node's list alone and in no store, so nothing is kept of such a
+/// word there, one that bears it says no more that is taken than
+/// one that doesn't, and it stands with it as it does at an end
+/// older than the key.
 /// Every word of a presence is named, so one added later is weighed
 /// here or let by here by a line that says so.
 pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {

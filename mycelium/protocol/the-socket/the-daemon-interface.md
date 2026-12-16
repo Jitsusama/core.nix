@@ -100,9 +100,13 @@ session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
 session's presence; what this node itself finds of the session
-stands over it. No field of `Sessions`'s answer carries the key and
-no frame of a link carries it, so another machine's record of the
-session says none; a node from before this word says none of any. A
+stands over it. A link's `Presence` carries the key beside the
+session it is of (A Link), so another machine's record of the
+session says it once a link to that machine, or to a home node that
+relays the session, has said that presence, and says none once one
+says the presence without. No field of `Sessions`'s answer carries
+it, and a node from before this word says none of any, as a link
+says none where the end that would say it is from before it. A
 word of more than 1024 bytes from another machine is not kept: the
 session's presence stands without it, and the log says so once while
 it stays so.
