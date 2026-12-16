@@ -47,13 +47,16 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// that fails whole, since when each look has been passed over, and
 /// when each stop whose record can't be written last had its starts
 /// asked, and what each resumed stop's undo left where its record
-/// couldn't be written.
+/// couldn't be written. And it holds whether a look kept a pause
+/// afresh for a stop that stands yet, under which no press refused
+/// agents' starts.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
     unheld: BTreeMap<String, Lasting>,
     refused: BTreeMap<String, u64>,
+    afresh: bool,
     undone: BTreeMap<String, Hourly>,
     found_running: BTreeMap<String, u64>,
     calm: Option<Calm>,
@@ -292,10 +295,15 @@ impl Tending {
             self.unheld.retain(|what, _| outlasts_its_stop(what));
             self.undone.clear();
             self.refused.clear();
+            self.afresh = false;
             self.found_running.clear();
             self.starting = Lasting::default();
         }
         self.stood = stops().cloned().collect();
+        // No press refused agents' starts under a pause a look kept
+        // afresh, at that look or after it, so it is minded while a
+        // stop of the last look's stands.
+        self.afresh |= !tended.afresh.is_empty();
         // A stop found standing isn't being resumed: what was told of an
         // undo at a look that took it for resumed has ended, as what
         // was minded of that undo has, so its resume is told when it
@@ -332,8 +340,7 @@ impl Tending {
             .cloned()
             .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
-            let kept_afresh = !tended.afresh.is_empty();
-            lines.push(if kept_afresh {
+            lines.push(if self.afresh {
                 refused_afresh(&first)
             } else {
                 refused_again(&first)

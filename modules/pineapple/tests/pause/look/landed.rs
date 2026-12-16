@@ -15,7 +15,7 @@ use super::super::{DROPPED, Machine, machine, resumed, scratch};
 use super::look;
 
 #[test]
-fn a_give_that_fails_once_it_ran_says_its_machine_may_hold_it_from_that_ask() {
+fn a_give_that_fails_once_it_ran_says_what_that_ask_may_have_left() {
     let state = scratch("look-landed-ran");
     let mut here = Machine {
         dropped: Some("machine=mac"),

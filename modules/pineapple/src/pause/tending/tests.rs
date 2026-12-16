@@ -240,7 +240,7 @@ fn starts_refused_again_are_told_and_those_that_couldnt_be_are_rationed() {
 }
 
 #[test]
-fn starts_refused_at_the_look_that_keeps_a_pause_afresh_arent_said_refused_again() {
+fn starts_first_refused_while_a_pause_kept_afresh_stands_arent_said_refused_again() {
     let mut tending = Tending::default();
     let afresh = Tended {
         afresh: vec!["nothing was kept".to_owned()],
@@ -254,6 +254,18 @@ fn starts_refused_at_the_look_that_keeps_a_pause_afresh_arent_said_refused_again
         ],
         "no press is known to have refused them under a pause a look keeps afresh, so \
          that look doesn't say one did"
+    );
+    assert_eq!(
+        tending.lines(&asked("stop-all-1", &[""]), MINUTE),
+        vec!["refused agents' starts, open while a stop stands".to_owned()],
+        "nor does a look after it, of a realm first refused then, mycelium's own \
+         going unnamed: the pause is the one no press refused under still"
+    );
+    assert_eq!(
+        tending.lines(&asked("stop-all-2", &["work"]), 2 * MINUTE),
+        vec!["refused agents' starts again in work, open while a stop stands".to_owned()],
+        "once none of the last look's stops stands that is minded no longer, so \
+         under another stop the line says again as ever"
     );
 }
 

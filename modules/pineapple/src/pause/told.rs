@@ -302,10 +302,13 @@ fn said_as(
             ", so its agents may run on"
         };
         let steps = one.failed.join(", ");
-        // A step that opens with the words that stand for this
-        // machine says them itself: said bare ahead of it as well,
-        // they would be said twice.
-        line = if at == THIS_MACHINE && steps.starts_with(THIS_MACHINE) {
+        // The step of starts left for want of a mycelium opens with
+        // the words that stand for this machine, and is this
+        // machine's own: said bare ahead of it as well, they would
+        // be said twice. The step of a machine beyond it opens with
+        // them too, of this machine still, so one going by them is
+        // said ahead of it all the same.
+        line = if at == THIS_MACHINE && steps.starts_with(undoing::NO_MYCELIUM) {
             format!("{line}; {steps}{so}")
         } else {
             format!("{line}; {at} {steps}{so}")
@@ -445,10 +448,15 @@ pub fn refused_again(realms: &[String]) -> String {
     refused_open(realms, " again")
 }
 
-/// As [`refused_again`], at the look that kept a stop's pause afresh
-/// (src/pause/afresh.rs): no press is known to have refused them
-/// under that pause, a press whose pause took no write having
-/// refused none, so the line doesn't say one did.
+/// As [`refused_again`], while a stop stands whose pause a look
+/// kept afresh (src/pause/afresh.rs): no press is known to have
+/// refused them under that pause, a press whose pause took no write
+/// having refused none, so the line doesn't say one did, at that
+/// look or at one after it. Whoever tends minds it from look to
+/// look (`Tending`), for every realm while such a stop stands, so
+/// beside it a realm another stop's press did refuse is said
+/// without the word as well; a daemon started anew since that look
+/// minds none of it, and says again.
 #[must_use]
 pub fn refused_afresh(realms: &[String]) -> String {
     refused_open(realms, "")

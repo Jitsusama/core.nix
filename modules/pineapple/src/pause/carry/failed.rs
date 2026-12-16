@@ -68,7 +68,7 @@ impl Failed {
 /// What is known of a machine holding what a give that failed was
 /// of. A give by the press's road, of Joel's stop on everything,
 /// says which ask it may hold it from (`every.rs`); the carrier's
-/// own, of a stop, its resume or its end, says only where that
+/// own, of a stop, its resume or its end, says only whether that
 /// give may have landed (`Landed::of_give`). Only the journal's
 /// line goes by it (`look.rs`): the press's record names the
 /// machine as asked and not as holding all the while, so Joel's
@@ -89,8 +89,9 @@ pub enum Landed {
     /// It may, from this ask: it failed where it may have landed all
     /// the same (`Took::reached`), and the press's record named the
     /// machine as asked by none before it. Of the carrier's own
-    /// give, of a stop, its resume or its end, only the first is
-    /// meant: the give may have landed, whatever was asked before.
+    /// give, whichever of a stop, its resume or its end it is of,
+    /// it means no more than that the give may have landed,
+    /// whatever was asked before.
     MayThis,
     /// It may, from an ask before this one: the press's record named
     /// the machine as asked already (`later.rs`), and this look sent
@@ -157,7 +158,11 @@ impl Landed {
     /// may hold" there would read as the stop named just before
     /// it, which a resume or an end that landed let go. Nothing
     /// where none says it may or it holds it for certain, which
-    /// its line says another way.
+    /// its line says another way. A resume or an end reaches none
+    /// of the words of an ask before: the carrier's give is read
+    /// by `of_give` alone, which answers of this ask or of none,
+    /// and the press's road, which reads of the ask before, gives
+    /// stops alone (`every.rs`).
     pub(super) fn said(self, gift: Gift) -> &'static str {
         match self {
             Self::MayThis if gift != Gift::Stop => ", though this ask may have landed",

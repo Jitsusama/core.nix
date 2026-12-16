@@ -541,7 +541,8 @@ impl Told {
 /// asked again while its note fails, and never as one that
 /// couldn't be given it; one that couldn't be, where that ask or
 /// one before it may have landed, is said as one that may hold it,
-/// and from which ([`Landed::said`]). Either is rationed as the
+/// and from which, or, of a resume or an end, as one whose ask may
+/// have landed ([`Landed::said`]). Either is rationed as the
 /// failure it tells of ([`Told::tells`]).
 fn carried_line(one: &Carried, wait: u64) -> String {
     let what = one.gift.said();

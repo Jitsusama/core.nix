@@ -151,6 +151,21 @@ fn a_step_that_opens_with_this_machines_own_words_says_them_once() {
         "a machine with a name is said ahead of the step, as is one beyond it that \
          chose those words for its name, in quotes"
     );
+    let beyond = Took {
+        machine: pause::THIS_MACHINE.to_owned(),
+        ..left("s1", &[THERE])
+    };
+    assert_eq!(
+        pause::said("resuming", &[named(pause::THIS_MACHINE), beyond], None),
+        format!(
+            "resuming nothing fully; {STARTS}{alone}; this machine {THERE}, and no try \
+             finds one{SUCH}"
+        ),
+        "where this machine's name can't be read, one beyond it that goes by the same \
+         words is said ahead of its step still: that step's words are of this \
+         machine, and without the name before them nothing on the line would say \
+         a second machine is owed its resume"
+    );
 }
 
 #[test]

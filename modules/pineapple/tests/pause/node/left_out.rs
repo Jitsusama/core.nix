@@ -558,33 +558,44 @@ fn each_machine_left_out_is_journalled_in_one_line_when_it_is_left_out() {
 
 #[test]
 fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_asks_it() {
-    let state = scratch("node-left-out-no-road");
-    keep(&state, ALL, &pause::record(ALL, "here", 1));
-    let mut here = machine();
-    let named = naming(&["odd"]);
-    let mut looking = Looking::default();
-
-    let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
-
     let left = |machine: &str| {
         format!(
             "left {machine} out of the stop {ALL}: its node takes no word of this \
              machine's, so no copy is given it from here, and nothing here asks it \
              the stop, no press's record that stands being kept here to ask it by: \
-             once one is kept, as a look keeps one afresh only for a stop said on \
-             this machine, the press's own road asks it, and until then its node \
-             is asked again in an hour while the stop stands"
+             a look keeps one afresh only for a stop said on this machine, and only \
+             once one is kept does the press's own road ask it; until one is, its \
+             node is asked again in an hour while the stop stands"
         )
     };
-    assert_eq!(
-        (lines, (runs_on(&here, "odd"), runs_on(&here, "mac"))),
-        (vec![left("odd"), left("mac")], (0, 0)),
-        "a stop whose press kept no record of what it paused here, as one pressed \
-         elsewhere or one whose press couldn't write it that no look has kept \
-         afresh yet, is asked of no machine by the press's road, and the line of \
-         a machine left out says so"
-    );
-    let _ = fs::remove_dir_all(&state);
+    // One whose press couldn't write it, and one pressed elsewhere.
+    for (name, said_on, afresh) in [
+        ("node-left-out-no-road", "here", 1),
+        ("node-left-out-elsewhere", "far", 0),
+    ] {
+        let state = scratch(name);
+        keep(&state, ALL, &pause::record(ALL, said_on, 1));
+        let mut here = machine();
+        let named = naming(&["odd"]);
+        let mut looking = Looking::default();
+
+        let lines = journalled(&mut looking, &named, &state, 1_000, &mut here);
+
+        assert_eq!(
+            (lines, (runs_on(&here, "odd"), runs_on(&here, "mac"))),
+            (vec![left("odd"), left("mac")], (0, 0)),
+            "a stop said on {said_on} whose press kept no record of what it paused \
+             here is asked of no machine by the press's road, and the line of a \
+             machine left out says so"
+        );
+        assert_eq!(
+            tended(&named, &state, 2_000, &mut here).afresh.len(),
+            afresh,
+            "and a look keeps what it paused afresh, for the press's road to ask by, \
+             only where the stop was said on this machine: {said_on}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
 }
 
 #[test]
@@ -716,9 +727,9 @@ fn a_taker_no_road_asks(state: &Path, paused: Option<&Value>) {
                 "left mac out of the stop {ALL}: its node takes no word of this \
                  machine's, so no copy is given it from here, and nothing here asks it \
                  the stop, no press's record that stands being kept here to ask it by: \
-                 once one is kept, as a look keeps one afresh only for a stop said \
-                 on this machine, the press's own road asks it, and until then its \
-                 node is asked again in an hour while the stop stands"
+                 a look keeps one afresh only for a stop said on this machine, and \
+                 only once one is kept does the press's own road ask it; until one \
+                 is, its node is asked again in an hour while the stop stands"
             )],
             0
         ),
