@@ -167,9 +167,10 @@ machines need to be treated the same").
   (GitHub's pull request says its author's), the `*` one is read
   only where its `author` is that number, written `id:` and the
   number, which no login can spell: a login there grants nothing,
-  since another account can take one given up. A host that says no
-  number, as one that names an author by address, is read by the
-  author's name.
+  since another account can take one given up, and a change of
+  GitHub's that says no number reads no `*` one at all. A host that
+  numbers no accounts, as one that names an author by address, is
+  read by the author's name.
 - What holds a post gives way to a newer say of theirs on that
   post: a line of their own in the session's log dated later that
   asks for the post, or the words of a start they asked themselves,

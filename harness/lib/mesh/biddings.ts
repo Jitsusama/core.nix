@@ -112,6 +112,12 @@ export interface Arranged {
 	 * alone, since a login can pass to another account.
 	 */
 	readonly account?: string;
+	/**
+	 * Whether the change's host numbers its accounts, whether or not
+	 * this change says its author's: one that says none there reads no
+	 * arrangement for every repository at all.
+	 */
+	readonly numbered?: boolean;
 }
 
 /** The records a node's list answers with, or nothing where it lists none. */
@@ -281,7 +287,8 @@ const ACCOUNT = "id:";
  * author's (`of.account`), the one for every repository is read only
  * where its author is that number, said as `id:` and the number,
  * which no login can spell: a login grants nothing there, since
- * another account can take one given up.
+ * another account can take one given up. A change of such a host
+ * that says no number (`of.numbered` alone) reads none.
  */
 export function arrangementFrom(
 	line: string,
@@ -291,6 +298,7 @@ export function arrangementFrom(
 		typeof value === "string" && sameName(value, name);
 	const numbered = (value: unknown) =>
 		of.account !== undefined && value === `${ACCOUNT}${of.account}`;
+	const byNumber = of.account !== undefined || of.numbered === true;
 	const hosted = (recordsOf(line) ?? []).filter((record) =>
 		named(record.host, of.host),
 	);
@@ -304,9 +312,7 @@ export function arrangementFrom(
 		hosted.filter(
 			(record) =>
 				record.repository === EVERY_REPOSITORY &&
-				(of.account === undefined
-					? named(record.author, of.author)
-					: numbered(record.author)),
+				(byNumber ? numbered(record.author) : named(record.author, of.author)),
 		),
 	);
 	return every?.by === DECLARED && every.paths.length === 0 ? every : undefined;

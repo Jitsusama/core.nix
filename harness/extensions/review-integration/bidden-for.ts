@@ -146,12 +146,20 @@ export async function biddenFor(
 }
 
 /**
+ * The forges that give each account a number of its own beside its
+ * login. A login there can be given up and taken by another account,
+ * so a change of one that says no number, as one read from a listing
+ * does, reads no arrangement for every repository.
+ */
+const NUMBERED_FORGES = new Set(["github"]);
+
+/**
  * Whose requests in which repository an arrangement for `proposal` is
  * kept by: its host as its page names it, its author as that host
  * names them, and its repository as its key says after its provider's
  * prefix, with the number that host gives the author's account where
- * the change says one. Nothing for a change with no page, since no
- * host is named.
+ * the change says one, and whether its forge numbers accounts at all.
+ * Nothing for a change with no page, since no host is named.
  */
 function arrangedOf(
 	bound: BoundTarget,
@@ -168,6 +176,7 @@ function arrangedOf(
 			author,
 			repository,
 			...(account === undefined ? {} : { account }),
+			...(NUMBERED_FORGES.has(proposal.ref.provider) ? { numbered: true } : {}),
 		};
 	} catch {
 		// A page that is no address names no host.
