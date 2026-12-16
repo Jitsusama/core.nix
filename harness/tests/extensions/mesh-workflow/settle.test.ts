@@ -175,7 +175,7 @@ describe("a session told of the others on its quest", () => {
 		saidElsewhere("TERN0001", "part", "the tests of the gate");
 
 		expect((await prompted(fire)).changed).toBe(
-			"[Overlap] Now: nothing this session shares with another session on its quest is unsettled as it stands. This supersedes what was said of overlaps earlier.",
+			"[Overlap] Now: nothing this session shares with another session on its hypha is unsettled as it stands. This supersedes what was said of overlaps earlier.",
 		);
 	});
 

@@ -15,7 +15,7 @@
  */
 
 import { join } from "node:path";
-import { othersOnQuest } from "../../../lib/mesh/on-quest.ts";
+import { othersOnQuest } from "../../../../lib/mesh/on-quest.ts";
 import {
 	ABOUT_QUEST,
 	keepOverlap,
@@ -24,16 +24,16 @@ import {
 	overlapsOf,
 	questStanding,
 	untoldOf,
-} from "../../../lib/mesh/overlap.ts";
-import type { StandingContextWording } from "../../../lib/prompt/standing.ts";
-import type { MeshState } from "./mesh.ts";
+} from "../../../../lib/mesh/overlap.ts";
+import type { StandingContextWording } from "../../../../lib/prompt/standing.ts";
+import type { MeshState } from "../mesh.ts";
 
 /** How the note reads in the prompt and as a change. */
 export const OVERLAP_STANDS: StandingContextWording = {
 	customType: "mesh-overlap",
 	inPrompt: (text) => `\n\n[Overlap] ${text}`,
 	changed: (text) =>
-		`[Overlap] Now: ${text ?? "nothing this session shares with another session on its quest is unsettled as it stands."} This supersedes what was said of overlaps earlier.`,
+		`[Overlap] Now: ${text ?? "nothing this session shares with another session on its hypha is unsettled as it stands."} This supersedes what was said of overlaps earlier.`,
 };
 
 /** What a session's reading of its quest's overlap gives the wiring. */

@@ -47,11 +47,14 @@ another in a circle.
 - `local.ts`: what the mesh tools see of the peer.
 - `need-cell.ts`: the spend bound of a session a need started,
   held at its own tool calls and the start of its runs.
-- `overlaps.ts`: what a session is told, at each prompt, of the
-  other live sessions on its quest, and the line its quest's
-  record keeps of the telling.
-- `heads.ts`: what a session is told of the cells whose pushed
-  heads git can't join with its own, asked beside its runs.
+- `overlap/`: what a session is told of work it shares or clashes
+  on with another cell, apart since each changes with what counts
+  as an overlap and never with how a peer hears or sends.
+  `overlap/overlaps.ts` is what a session is told, at each prompt,
+  of the other live sessions on its quest, and the line its
+  quest's record keeps of the telling. `overlap/heads.ts` is what
+  a session is told of the cells whose pushed heads git can't join
+  with its own, asked beside its runs.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left

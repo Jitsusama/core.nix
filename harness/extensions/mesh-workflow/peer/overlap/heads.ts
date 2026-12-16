@@ -15,8 +15,8 @@
  */
 
 import { join } from "node:path";
-import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
-import { keptTreesHeldBy } from "../../../lib/internal/work-records.ts";
+import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
+import { keptTreesHeldBy } from "../../../../lib/internal/work-records.ts";
 import {
 	ABOUT_HEADS,
 	clashingCells,
@@ -25,15 +25,15 @@ import {
 	headsSaid,
 	type KeptClashes,
 	otherHeads,
-} from "../../../lib/mesh/heads.ts";
+} from "../../../../lib/mesh/heads.ts";
 import {
 	keepOverlap,
 	MOST_WITH,
 	overlapsOf,
-} from "../../../lib/mesh/overlap.ts";
-import type { Presence } from "../../../lib/mesh/presence.ts";
-import { heldTreeAt } from "../../../lib/mesh/scope.ts";
-import type { StandingContextWording } from "../../../lib/prompt/standing.ts";
+} from "../../../../lib/mesh/overlap.ts";
+import type { Presence } from "../../../../lib/mesh/presence.ts";
+import { heldTreeAt } from "../../../../lib/mesh/scope.ts";
+import type { StandingContextWording } from "../../../../lib/prompt/standing.ts";
 
 /** How the note reads in the prompt and as a change. */
 export const HEADS_STAND: StandingContextWording = {

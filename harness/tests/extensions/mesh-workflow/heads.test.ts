@@ -12,7 +12,7 @@ import {
 	createHeads,
 	HEADS_ASKED_EVERY_MS,
 	type Heads,
-} from "../../../extensions/mesh-workflow/peer/heads.ts";
+} from "../../../extensions/mesh-workflow/peer/overlap/heads.ts";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { overlapsOf } from "../../../lib/mesh/overlap.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
