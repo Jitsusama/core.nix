@@ -28,6 +28,7 @@ import {
 	whatOf,
 } from "../../../lib/internal/priority/queue.ts";
 import { isTimedWait } from "../../../lib/internal/priority/timed-wait.ts";
+import { waitProgramsHere } from "../../../lib/internal/priority/wait-programs.ts";
 import { scrubSecrets } from "../../../lib/internal/secrets/secrets.ts";
 import {
 	type LeaseEvent,
@@ -222,9 +223,10 @@ export function createHeavyCalls(
 			const jobId = handedOffAs(content);
 			if (jobId === undefined) ended(toolCallId);
 			else if (!calls.has(toolCallId) && command !== undefined) {
-				// A sleep until a clock time works a sum on names, which the
-				// wider reader refuses, and waits as surely as any other.
-				if (onlyWaits(command) || isTimedWait(command))
+				// A sleep until a clock time works a sum on names, and a
+				// program the machine's setting names is a script: the wider
+				// reader refuses both, and each waits as surely as any other.
+				if (onlyWaits(command) || isTimedWait(command, waitProgramsHere))
 					waiting.set(toolCallId, bareJob(jobId));
 				else background(toolCallId, jobId, command);
 			}

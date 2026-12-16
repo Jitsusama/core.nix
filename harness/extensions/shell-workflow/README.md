@@ -597,6 +597,30 @@ when its timer was due and spends no turn on its move.
   midnight passes, and a clock time read without `-u` is another
   second on a machine in another zone, so such a command stays held
   and is named. Its writer says the date, or the time alone, as UTC.
+- **A wait on a program the machine names follows too.** A script is
+  no wait to any reader here, since what it runs can't be read from
+  the command naming it. A machine may name the ones that only wait,
+  each by its whole path and the SHA-256 of its text, in the package
+  config's `waits` section
+  (`lib/internal/priority/wait-programs.ts`):
+
+  ```json
+  { "sections": { "waits": { "programs": [
+    { "path": "/srv/runs/wait.sh", "sha256": "..." }
+  ] } } }
+  ```
+
+  Then `bash /srv/runs/wait.sh skiff-build-1 3000`, with `date` and
+  `echo` steps at most around it, claims no heavy work and is run
+  again where its session lands, its seconds what is left of them.
+  Its words are closed: the path as named, one word of lowercase
+  letters, digits and hyphens, and at most a whole number. It is
+  taken up only where the landing machine names the same path and
+  the file there has the same sum. None is named by default, and
+  whoever names one answers for what it waits on reaching the
+  machine a session lands on. A read chained after it (`; tail out`)
+  makes the command more than a wait, so it stays held and named:
+  read what the work left in the turn its end starts.
 - **Judged again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so what its record
   names is run only where it reads as a timer there too; anything

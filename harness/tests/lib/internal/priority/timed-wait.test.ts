@@ -125,3 +125,75 @@ describe("a wait whose whole meaning is a time", () => {
 		expect(timedWaitAgain(command, SPENT * 2)).toBe(once);
 	});
 });
+
+describe("a wait on a program the machine names", () => {
+	const WAITS = "/srv/runs/wait.sh";
+	const named = () => [WAITS];
+
+	it.each([
+		// Its limit is what it has left.
+		[`bash ${WAITS} skiff-build-1 3000`, `bash ${WAITS} skiff-build-1 2900`],
+		// Given none, it keeps the program's own.
+		[`bash ${WAITS} skiff-build-1`, `bash ${WAITS} skiff-build-1`],
+		// Words said around it.
+		[
+			`date -u; bash ${WAITS} tern-7 300 && echo ended`,
+			`date -u; bash ${WAITS} tern-7 200 && echo ended`,
+		],
+		// A limit that passed on the way ends it at once.
+		[`bash ${WAITS} tern-7 60; date -u`, `bash ${WAITS} tern-7 1; date -u`],
+	])("runs %j again as %j", (command, again) => {
+		expect(isTimedWait(command, named), command).toBe(true);
+		expect(timedWaitAgain(command, SPENT, named)).toBe(again);
+	});
+
+	it.each([
+		// Another program, or this one by another road.
+		"bash /srv/runs/other.sh skiff-build-1",
+		"bash /srv/runs/../runs/wait.sh skiff-build-1",
+		`${WAITS} skiff-build-1`,
+		`sh ${WAITS} skiff-build-1`,
+		`bash -x ${WAITS} skiff-build-1`,
+		// Words it was never to be given.
+		`bash ${WAITS}`,
+		`bash ${WAITS} skiff-build-1 300 more`,
+		`bash ${WAITS} $tag 300`,
+		`bash ${WAITS} "skiff build"`,
+		`bash ${WAITS} ../ended 300`,
+		`bash ${WAITS} skiff-build-1 5m`,
+		`bash ${WAITS} skiff-build-1 > out`,
+		`bash ${WAITS} skiff-build-1 | tail -1`,
+		// More than a wait: a read after it, a second wait, a name set.
+		`bash ${WAITS} skiff-build-1; cut -c1-200 out`,
+		`bash ${WAITS} skiff-build-1; sleep 5`,
+		`bash ${WAITS} skiff-build-1; bash ${WAITS} tern-7`,
+		`tag=skiff-build-1; bash ${WAITS} skiff-build-1`,
+	])("reads %j as none", (command) => {
+		expect(isTimedWait(command, named), command).toBe(false);
+		expect(timedWaitAgain(command, SPENT, named)).toBeUndefined();
+	});
+
+	it("is none where the machine names no program", () => {
+		const command = `bash ${WAITS} skiff-build-1 3000`;
+
+		expect(isTimedWait(command), "with none named").toBe(false);
+		expect(
+			isTimedWait(command, () => []),
+			"with none here",
+		).toBe(false);
+	});
+
+	it("asks which programs wait only where a step runs one", () => {
+		let asked = 0;
+		const counted = () => {
+			asked += 1;
+			return [WAITS];
+		};
+
+		isTimedWait("sleep 300; date -u", counted);
+		isTimedWait("pnpm test", counted);
+		isTimedWait("now=$(date +%s); sleep 5", counted);
+
+		expect(asked).toBe(0);
+	});
+});

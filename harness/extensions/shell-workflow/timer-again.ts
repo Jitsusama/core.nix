@@ -17,6 +17,12 @@
  * clock time and a loop until one beside a plain sleep): a log arrives
  * through a quest's handover, which a fenced command may write, and
  * nothing a record there says is run on its word.
+ *
+ * A wait on a program the machine's setting names
+ * (lib/internal/priority/wait-programs.ts) goes the same road, and is
+ * taken up only where the landing machine names the same program with
+ * the same text: its limit's seconds are what it has left, and what
+ * it waits on reaches that machine by whoever named it there.
  */
 
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
@@ -24,6 +30,7 @@ import {
 	isTimedWait,
 	timedWaitAgain,
 } from "../../lib/internal/priority/timed-wait.ts";
+import { waitProgramsHere } from "../../lib/internal/priority/wait-programs.ts";
 import { isCarriedShell } from "../../lib/internal/shell/carried.ts";
 import {
 	isTimerWork,
@@ -57,14 +64,16 @@ function deadlineOf(
 /**
  * What any machine runs the call of `command` again from, started at
  * `startedAt` under a limit of `timeout` seconds; nothing for a
- * command that is no timer.
+ * command that is no timer, nor a wait on one of `programs`, the
+ * paths that only wait on this machine.
  */
 export function timerWorkOf(
 	command: string,
 	startedAt: number,
 	timeout: number | undefined,
+	programs: () => readonly string[] = waitProgramsHere,
 ): TimerWork | undefined {
-	if (!isTimedWait(command)) return undefined;
+	if (!isTimedWait(command, programs)) return undefined;
 	const deadline = deadlineOf(startedAt, timeout);
 	return {
 		kind: TIMER_WORK,
@@ -119,6 +128,8 @@ export interface TimerRunner {
 	readonly now?: () => number;
 	/** Keep a finished timer's output somewhere the model can read it. */
 	readonly keep?: (name: string, text: string) => string;
+	/** The paths that only wait on this machine, unless its setting's. */
+	readonly programs?: () => readonly string[];
 }
 
 /**
@@ -129,7 +140,9 @@ export function takeUpTimer(
 	work: CarriedWork,
 	runner: TimerRunner,
 ): Taking | undefined {
-	if (!isTimerWork(work) || !isTimedWait(work.command)) return undefined;
+	const programs = runner.programs ?? waitProgramsHere;
+	if (!isTimerWork(work) || !isTimedWait(work.command, programs))
+		return undefined;
 	const now = runner.now ?? Date.now;
 	const label = runner.label(work.command);
 	let ended = false;
@@ -156,7 +169,8 @@ export function takeUpTimer(
 				});
 				return;
 			}
-			const command = timedWaitAgain(work.command, spent) ?? work.command;
+			const command =
+				timedWaitAgain(work.command, spent, programs) ?? work.command;
 			under = job.signal;
 			const running = runner.run(
 				command,

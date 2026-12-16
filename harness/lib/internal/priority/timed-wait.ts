@@ -26,9 +26,17 @@
  * the same second while it is still to come. A word counted from the
  * day it is read, as `tomorrow 08:00` is, would name another day after
  * midnight, so it is no such time and its command stays held.
+ *
+ * One wait more is no time at all: a program the machine's setting
+ * names as only waiting (wait-programs.ts), run by `bash` with the
+ * work it waits on as one plain word and, at most, its limit in
+ * seconds. It stands where the sleep would, and is run again with
+ * what is left of the limit it was given.
  */
 
 import { timerOf, timerWithLeft } from "./only-timer.ts";
+
+const MS_PER_SECOND = 1000;
 
 /** A name this reads: lowercase, so none is one bash treats as special. */
 const NAME = "[a-z_][a-z0-9_]*";
@@ -70,6 +78,16 @@ const UNTIL_THEN = new RegExp(
 
 /** A loop's body: one plain sleep. */
 const LOOP_SLEEP = /^do[ \t]+sleep[ \t]+\d+(?:\.\d+)?[smhd]?$/;
+
+/**
+ * A step that runs a program by its whole path, with one plain word
+ * for the work it waits on and at most a limit in whole seconds.
+ */
+const PROGRAM =
+	/^bash[ \t]+(\/[\w./-]+)[ \t]+([a-z0-9][a-z0-9-]*)(?:[ \t]+(\d+))?$/;
+
+/** No program: what is named where a caller names none. */
+const NO_PROGRAMS = (): readonly string[] => [];
 
 /** What a value works out to: a clock time, now, or one less the other. */
 type Worth = "then" | "now" | "left";
@@ -214,8 +232,13 @@ function sleepAgain(
 /**
  * `command` read as a timed wait that is no plain timer, or nothing:
  * steps that say, steps that name a time, and one wait among them.
+ * `programs` says the paths that only wait on this machine, asked
+ * only where a step runs one.
  */
-function shaped(command: string): TimedWait | undefined {
+function shaped(
+	command: string,
+	programs: () => readonly string[],
+): TimedWait | undefined {
 	const steps = stepsOf(command);
 	if (steps === undefined) return undefined;
 	const named = new Map<string, Worth>();
@@ -227,6 +250,7 @@ function shaped(command: string): TimedWait | undefined {
 		const names = NAMES.exec(step.text);
 		const sleeps = SLEEPS.exec(step.text);
 		const looped = steps[at + 2];
+		const runs = PROGRAM.exec(step.text);
 		if (names?.[1] !== undefined && names[2] !== undefined) {
 			const worth = givenBy(names[2], named);
 			if (worth === undefined || named.has(names[1])) return undefined;
@@ -249,6 +273,19 @@ function shaped(command: string): TimedWait | undefined {
 			// It reads the clock each time round, so it is run again as it is.
 			wait = { again: () => command };
 			at += 2;
+		} else if (runs?.[1] !== undefined && programs().includes(runs[1])) {
+			if (wait !== undefined) return undefined;
+			const [, path, work, limit] = runs;
+			wait = {
+				// One given no limit keeps the program's own, counted anew.
+				again: (spentMs) =>
+					limit === undefined
+						? command
+						: `${command.slice(0, step.start)}bash ${path} ${work} ${Math.max(
+								1,
+								Math.ceil(Number(limit) - spentMs / MS_PER_SECOND),
+							)}${command.slice(step.end)}`,
+			};
 		} else {
 			says.push(step.text);
 		}
@@ -261,9 +298,17 @@ function shaped(command: string): TimedWait | undefined {
 	return wait;
 }
 
-/** Whether `command` is a wait whose whole meaning is a time. */
-export function isTimedWait(command: string): boolean {
-	return timerOf(command) !== undefined || shaped(command) !== undefined;
+/**
+ * Whether `command` is a wait whose whole meaning is a time, or one
+ * on a program among `programs`, the paths that only wait here.
+ */
+export function isTimedWait(
+	command: string,
+	programs: () => readonly string[] = NO_PROGRAMS,
+): boolean {
+	return (
+		timerOf(command) !== undefined || shaped(command, programs) !== undefined
+	);
 }
 
 /**
@@ -274,6 +319,9 @@ export function isTimedWait(command: string): boolean {
 export function timedWaitAgain(
 	command: string,
 	spentMs: number,
+	programs: () => readonly string[] = NO_PROGRAMS,
 ): string | undefined {
-	return timerWithLeft(command, spentMs) ?? shaped(command)?.again(spentMs);
+	return (
+		timerWithLeft(command, spentMs) ?? shaped(command, programs)?.again(spentMs)
+	);
 }

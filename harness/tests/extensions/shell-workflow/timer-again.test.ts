@@ -308,6 +308,40 @@ describe("a timer taken up where its session lands", () => {
 		expect(landed.ran).toEqual([]);
 	});
 
+	it("waits again on a program the landing machine names, its limit what is left", () => {
+		const command = "bash /srv/runs/wait.sh skiff-build-1 3000; date -u";
+		const named = () => ["/srv/runs/wait.sh"];
+		const work = timerWorkOf(command, STARTED, undefined, named);
+		const landed = runner(STARTED + 1000 * SECOND);
+		const taking = work
+			? takeUpTimer(work, { ...landed.runner, programs: named })
+			: undefined;
+		taking?.start(jobOf().job);
+
+		expect(landed.ran).toEqual([
+			{
+				command: "bash /srv/runs/wait.sh skiff-build-1 2000; date -u",
+				timeout: undefined,
+			},
+		]);
+	});
+
+	it("takes up no wait on a program the landing machine does not name", () => {
+		const command = "bash /srv/runs/wait.sh skiff-build-1 3000";
+		const landed = runner(STARTED + 1000 * SECOND);
+		const taking = takeUpTimer(timer(command), {
+			...landed.runner,
+			programs: () => [],
+		});
+
+		expect(
+			timerWorkOf(command, STARTED, undefined, () => []),
+			"left as no work where it starts",
+		).toBeUndefined();
+		expect(taking).toBeUndefined();
+		expect(landed.ran).toEqual([]);
+	});
+
 	it("says its end as the call's own, counted from its first start", async () => {
 		const landed = runner(STARTED + 1000 * SECOND);
 		const { job, outcomes } = jobOf();
