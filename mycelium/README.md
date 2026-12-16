@@ -249,7 +249,9 @@ The harness mesh's messages and presence, carried between machines:
   free cores carry nothing of another's; one that takes runs still
   is weighed and is not named there: the `cores` work
   may use on them and the
-  `cores_taken`, counted as a run that names its cores is placed and
+  `cores_taken`, counted as a run that names its cores is placed (on
+  one that says its cores busy, by those and not by what its runs
+  asked, from 17 December 2026) and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
   them, which is the cores of the two largest of them (`overhead_by`
@@ -550,6 +552,37 @@ The harness mesh's messages and presence, carried between machines:
   given. An answer today's rules wouldn't give under the weights that
   gave it, as work on a worker that didn't name it, is counted as stale
   and left as it was, so a rule's change isn't read as the weights'.
+- `mycelium vita` says whether the swarm is well, as one count read
+  from the node's own records in one ask: its cells alive and how each
+  stands, a cell the node judges stuck counted as stuck; the sessions
+  that ended in the last day by how the node saw each end; the
+  questions unanswered and the oldest; what the cells sent this hour
+  and how much of it the busiest five did; the receptors feeding,
+  silent, off and failing; what is for you; what landed in the last
+  day; and the same rows for each web of cells the node says is woven.
+  It is not well while a cell is stuck or out of reach or a receptor
+  is failing, and well only once all three were read. A number no
+  record says is `not read` with why, and null in the one line `-o
+  json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
+  or taken and a cell overloaded are so today, and a node keeps the
+  ends and landings of its own machine's sessions alone, so those
+  rows name the machine and how many others hold cells. Counting
+  afresh costs the node a list of every cell, so a surface never does
+  it: `mycelium vita --follow`, which each machine runs as a service,
+  counts each minute and keeps the latest whole where the home
+  realm's node serves it as the kind `vita`, one small record at any
+  number of cells, and each count a line of its day (UTC) beside it,
+  with how long it took to count and what the node served before it.
+  A minute the node gave it no count, as one too busy to answer in
+  four seconds, is kept as a count of no numbers that says why, so
+  the latest never says an older minute as now.
+  `mycelium vita --kept` says the count the node serves, as a surface
+  reads it, and `mycelium vita --day 2026-12-16` says how that day's
+  counts went from the lines alone (`"schema":
+  "mycelium.vita.day/1"`): the minutes read, how often the swarm was
+  well and how often the node gave no answer, the slowest count and the slowest answer against two
+  seconds, how often the node served a count that wasn't the last
+  kept, and which numbers no record said all day.
 - `mycelium unanswered` shows what holds the mesh up, oldest first:
   each question of the last two hours still waiting on a peer it was
   put to, with who asks whom and how long it has waited, and each hold

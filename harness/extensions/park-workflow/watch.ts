@@ -27,6 +27,7 @@ import {
 	BEGINS_CARRIED_ENV,
 	type BeginsCarried,
 	KEEPS_SESSIONS_ENV,
+	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
 import { type Holding, whatHolds } from "../../lib/internal/session/free.ts";
@@ -67,7 +68,6 @@ import {
 	SESSION_WOKEN,
 	STEERS_ENV,
 	sayParked,
-	switchNames,
 	switchOff,
 	switchStays,
 	tellHolderSteers,
@@ -110,11 +110,13 @@ import {
 import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { findJobHost, type JobHost } from "../../lib/jobs/host.ts";
+import { nodeWakesNot } from "../../lib/mesh/node-wakes.ts";
 import {
 	endOwnHold,
 	HELD_FOR_WAKE,
 	keepOwnHold,
 } from "../../lib/mesh/own-hold.ts";
+import { ownJoined } from "../../lib/mesh/own-joined.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
 import { answerParkNow } from "./park-now.ts";
@@ -126,6 +128,7 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
+import { keptWhileHeld, wakeAstray } from "./worker-clock.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -265,14 +268,19 @@ export type Parkable = Pick<
 > & { readonly ui: Pick<ExtensionContext["ui"], "getEditorText"> };
 
 /**
- * Why the idle clock parks no seat its room's node keeps: nothing but
- * a steer wakes one there yet, so a mesh message to it would wait
- * (KP0L6A's bound, 6 December, lifted on KP0L6A's word alone). A
- * seat the switch names by its session id is the one exception, as
- * off a room: that is how a wake is proved on one seat.
+ * How long a look keeps what a worker machine's node said of whether
+ * it wakes a parked session for a message: each ask starts a program,
+ * and a node is updated in place, so one that wouldn't is asked again.
  */
-export const ROOM_PARKS_ASKED =
-	"on a room only its person's Park parks it, since no message would wake it there yet";
+const NODE_WAKES_KEPT_MS = 30 * 60_000;
+
+/**
+ * How long a look keeps that a window is joined to a worker machine's
+ * session, or that its node didn't say: a person at a window stays
+ * minutes, and each ask starts a program that stops the session's own
+ * work until it answers.
+ */
+const JOINED_KEPT_MS = 5 * 60_000;
 
 /**
  * What holds a park its room's node already marked the hold for: said
@@ -465,6 +473,17 @@ export interface WatchOptions {
 	 * begins a carried session, to the program the launcher asks.
 	 */
 	readonly asksBegins?: (session: string) => string | undefined;
+	/**
+	 * Why a worker machine's node wouldn't wake this session for a
+	 * message once parked, or nothing where it would
+	 * (lib/mesh/node-wakes.ts).
+	 */
+	readonly nodeWakes?: () => string | undefined;
+	/**
+	 * Why a worker machine's session stays awake for a window joined to
+	 * its hold, or nothing where none is (lib/mesh/own-joined.ts).
+	 */
+	readonly joined?: () => string | undefined;
 	readonly now?: () => number;
 	/** pi's own arguments, which a holder naming no restart runs again. */
 	readonly args?: readonly string[];
@@ -608,6 +627,16 @@ export function watch(
 	const begins = (asks: BeginsCarried["asks"]): BeginsCarried | undefined =>
 		env[BEGINS_CARRIED_ENV] === "1" ? { session, asks } : undefined;
 	const lookBegins = begins(askedWithin(asksBegins, BEGINS_KEPT_MS, now));
+	const nodeWakes = askedWithin(
+		options.nodeWakes ?? (() => nodeWakesNot(env)),
+		NODE_WAKES_KEPT_MS,
+		now,
+	);
+	const joined = keptWhileHeld(
+		options.joined ?? ownJoined,
+		JOINED_KEPT_MS,
+		now,
+	);
 	const folder = options.folder;
 	// Markers a reboot outlived name sessions no holder will wake. Swept
 	// first, so a marker of its own the sweep puts back from aside is read
@@ -671,13 +700,16 @@ export function watch(
 	let failed: FailedPark | undefined;
 	// A park its room's node marked the hold for, not yet made.
 	let owed:
-		| { afterMs: number | undefined; sessionFile: string; stands: string }
+		| {
+				afterMs: number | undefined;
+				sessionFile: string;
+				stands: string;
+				/** The idle clock began it, so what holds the clock holds it. */
+				clock: boolean;
+		  }
 		| undefined;
 	// Its node is being asked to name and mark the hold, not yet answered.
 	let asking = false;
-	// Why its node refused its person's last Park, until its node
-	// answers their next.
-	let refusal: string | undefined;
 	// Its node was asked to start it again at once (reload-workflow's
 	// room.ts), which says so here and unsays it where the quit didn't hold.
 	let startingAgain: RestartAsk | undefined;
@@ -838,8 +870,9 @@ export function watch(
 	};
 	// The person's Park counts no idle time, only what holds it, so long
 	// as parking is on at all.
-	// On a room the idle rule is off whatever the switch says, so only
-	// the switch's `off` and `PI_PARK=off` refuse the person there.
+	// On a worker machine the idle rule is on only where the switch says
+	// so, and its person's Park goes with no switch written: only the
+	// switch's `off` and `PI_PARK=off` refuse the person there.
 	const askedAfterMs = (): number | undefined => {
 		const off = room
 			? env[PARK_ENV] === "off" || switchOff(options.switchPath)
@@ -857,6 +890,7 @@ export function watch(
 	const throughNode = async (
 		afterMs: number | undefined,
 		sessionFile: string,
+		clock: boolean,
 	): Promise<void> => {
 		let stands: string | undefined;
 		asking = true;
@@ -873,12 +907,11 @@ export function watch(
 			parked = false;
 			// A watch stopped meanwhile says nothing more of this session.
 			if (stopped) return;
-			refusal = messageOf(error);
-			// Held as any failed park is, so the clock that parks a seat the
-			// switch names asks its node again half an hour on, not each look.
+			// Held as any failed park is, so the clock asks its node again
+			// half an hour on, not each look.
 			failed = { at: now(), error };
-			tell(`It wasn't parked, and goes on here: ${refusal}.`);
-			note(roomWaits());
+			tell(`It wasn't parked, and goes on here: ${messageOf(error)}.`);
+			note(heldByFailure(failed, now()));
 			return;
 		} finally {
 			asking = false;
@@ -889,18 +922,12 @@ export function watch(
 		// loses the park owed (README).
 		if (stopped) return;
 		failed = undefined;
-		owed = { afterMs, sessionFile, stands: stands ?? HELD_FOR_WAKE };
+		owed = { afterMs, sessionFile, stands: stands ?? HELD_FOR_WAKE, clock };
 		const why = settle(true);
 		if (why === undefined) return;
 		tell(`Not parked yet: ${why}.`);
 		note(why);
 	};
-	// What the idle clock says of a room's seat: only its person parks
-	// it, and why its node refused when they last asked.
-	const roomWaits = (): string =>
-		refusal === undefined
-			? ROOM_PARKS_ASKED
-			: `${ROOM_PARKS_ASKED}; its last wasn't made: ${refusal}`;
 	// Its node marked its hold, and nothing takes that mark back: its
 	// next exit parks it, whatever the code and however far off (VTE40Q,
 	// 6 December). So it parks at the first moment nothing holds it, a
@@ -908,15 +935,25 @@ export function watch(
 	// another extension refuses a park for, such as a carry begun since,
 	// and says nothing as parked until then. A marker that couldn't be
 	// written holds the clock's tries, not its person's Park. Answers
-	// what holds it.
-	const settle = (asked = false): string | undefined => {
+	// what holds it. One the clock began is still the clock's until
+	// `byPerson`, its person asks: a sense said or a window joined while
+	// its node was asked holds it as either would have before.
+	const settle = (asked = false, byPerson = false): string | undefined => {
 		const owing = owed;
 		if (owing === undefined) return undefined;
 		const stuck = asked ? undefined : heldByFailure(failed, now());
 		if (stuck !== undefined) return stuck;
-		const ask: ParkAsk = { session, refusals: [] };
+		const clocks = owing.clock && !byPerson;
+		const ask: ParkAsk = {
+			session,
+			refusals: [],
+			...(clocks ? { clockOnWorker: true } : {}),
+		};
 		bus.emit(PARK_ASK, ask);
-		const held = whatHolds(holding()) ?? ask.refusals[0];
+		const held =
+			whatHolds(holding()) ??
+			ask.refusals[0] ??
+			(clocks ? joined() : undefined);
 		if (held !== undefined) return `${held}; ${OWES_PARK}`;
 		owed = undefined;
 		try {
@@ -944,12 +981,7 @@ export function watch(
 	): string | undefined => {
 		if (parked) return "parking already";
 		// Its hold is marked already: nothing is asked again, of anyone.
-		if (owed !== undefined) return check ? undefined : settle(asked);
-		// The switch naming this very seat parks it on the clock, as off
-		// a room; `on` alone parks none there.
-		if (room && !asked && !switchNames(session, options.switchPath)) {
-			return roomWaits();
-		}
+		if (owed !== undefined) return check ? undefined : settle(asked, asked);
 		if (room && env[KEEPS_SESSIONS_ENV] !== "1") return ROOM_KEEPS_NONE;
 		// One a carry brought: its node would wake it as a bare id, which
 		// finds no conversation where its record lies (laid.ts).
@@ -967,11 +999,29 @@ export function watch(
 		if (stuck !== undefined) return stuck;
 		// A watch begun before a host was installed still never ends it.
 		if (hosted() && !parkingHost()) return HOST_PARKS;
+		// The clock's own park of a worker machine's session, which nobody
+		// chose: only one whose wake would come back as itself
+		// (worker-clock.ts). Its person's Park is theirs, as it was.
+		const onClock = room && !asked;
+		const astray = onClock
+			? wakeAstray(
+					{
+						args,
+						folder: ctx.cwd,
+						record: ctx.sessionManager.getSessionFile(),
+						reads: options.startReads ?? roomStartReads(),
+						begins: lookBegins,
+					},
+					env,
+				)
+			: undefined;
+		if (astray !== undefined) return astray;
 		const ask: ParkAsk = {
 			session,
 			refusals: [],
 			...(goesOn ? { goesOn: true } : {}),
 			...(check ? { check: true } : {}),
+			...(onClock ? { clockOnWorker: true } : {}),
 		};
 		const afterMs = asked ? askedAfterMs() : dueAfterMs();
 		// Others are asked only once it is due, since asking reads the board.
@@ -1029,10 +1079,17 @@ export function watch(
 				begins(asksBegins),
 			);
 			if (missesNow !== undefined) return missesNow;
+			// The clock parks one only where its node would wake it for a
+			// message (KP0L6A, 16 December), and never one a window is joined
+			// to, the only sight there is of it. Asked last of all that holds
+			// it, since each ask starts a program. Its person's Park is theirs
+			// on any node, since their steer wakes it there.
+			const unwatched = onClock ? (nodeWakes(session) ?? joined()) : undefined;
+			if (unwatched !== undefined) return unwatched;
 			parked = true;
 			// What its node answered is said by then; a context gone stale
 			// under a stopped watch throws, and is no longer this one's.
-			void throughNode(afterMs, sessionFile).catch(() => undefined);
+			void throughNode(afterMs, sessionFile, onClock).catch(() => undefined);
 			return undefined;
 		}
 		// Asked last, since it reads the screen: a window Joel is at or can

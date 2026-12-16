@@ -1,6 +1,6 @@
 //! The share of its cores a machine lends to runs while it holds
 //! sessions, as it declares it, read by itself, so a share this build
-//! can't read spoils nothing else.
+//! can't read spoils nothing else and is told to the log.
 
 use serde::{Deserialize, Serialize};
 
@@ -39,12 +39,17 @@ impl Lends {
 
 /// Said in no shape but a number from none to one, as a later build
 /// may write it, it says none, which spoils only the share, never the
-/// rest of what's declared.
+/// rest of what's declared, and the log is told by the shape it came
+/// in ([`super::rules_told::no_share`]). A share that says nothing
+/// tells nothing; one written and past reading, as a number past any
+/// counted is, reads as null and is told as one that says something.
 impl<'de> Deserialize<'de> for Lends {
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let said = crate::heard::word(said)?;
-        Ok(Self(
-            said.as_f64().filter(|share| (0.0..=1.0).contains(share)),
-        ))
+        let (said, past) = crate::heard::word_or_past(said)?;
+        let share = said.as_f64().filter(|share| (0.0..=1.0).contains(share));
+        if share.is_none() && (past || !said.is_null()) {
+            super::rules_told::no_share(&said);
+        }
+        Ok(Self(share))
     }
 }

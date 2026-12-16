@@ -19,8 +19,7 @@
 .import "MarginCatLedges.js" as Ledges
 .import "MarginCatPosed.js" as Posed
 
-// How far above the higher end a leap rises, in its cells, but one across
-// a gap between columns (Ways.across).
+// How far above the higher end a leap rises, in its cells, but one across a gap (Ways.across).
 const RISES = 1;
 // How far down a side she dives as she tips over a top's edge onto it, in her cells: the
 // length of her but her tail, so her hind paws are on the side as she starts to walk down
@@ -82,6 +81,7 @@ function along(way, x, cols) {
     if (dir === 0) {
         return;
     }
+    Posed.stridesFrom(way, Math.abs(x - way.x));
     way.facing = dir;
     const ground = to => {
         const column = Routes.columnAt(cols, to, at.wide);
@@ -149,6 +149,7 @@ function follows(way, stops, now) {
             const inward = next?.how === "mantles" || next?.how === "hops";
             const under = dir > 0 ? (inward ? -way.at.tall : 0)
                 : next?.how === "mantles" ? Posed.reaches(way.at.tall) : 0;
+            Posed.stridesFrom(way, (stop.y + under - way.y) * dir);
             Ways.clings(way, stop.side, dir);
             if ((stop.y + under - way.y) * dir > 0) {
                 Ways.climb(way, now[was.c], stop.y + under, RISES / 2);
@@ -456,9 +457,8 @@ function resumed(route, t) {
     return Object.assign({}, route, { ahead: Math.min(route.ahead ?? 0, ends - t) });
 }
 
-// Whether a move with no seat yet still holds `t` ms in: a little past
-// the slide, for a seat niri says late, rather than gone and back
-// with no walk.
+// Whether a move with no seat yet still holds `t` ms in: a little past the slide, for a seat
+// niri says late, rather than gone and back with no walk.
 function holdsOn(route, t) {
     return t + (route.ahead ?? 0) < route.beats[0].ends + MarginCat.LEAVES;
 }
