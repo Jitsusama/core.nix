@@ -393,6 +393,30 @@ describe("refusing to run where the fence can't hold", () => {
 		}
 	});
 
+	// The quest backup's hourly run asks git of a repository in the
+	// home's data, outside every fence, on a Mac as on Linux.
+	it("keeps the folder of the quest backup's repository from writes on a Mac too, and the folder above from being moved", () => {
+		const share = join(home, ".local/share");
+		const kept = join(share, "quest-backup");
+		mkdirSync(kept, { recursive: true });
+		const made = fenceRunText(asking(join(base, "plain")), {
+			env: {},
+			home,
+			platform: "darwin",
+			sandboxExec: "/usr/bin/sandbox-exec",
+			treesRoot: join(base, "trees"),
+		});
+		if (!("text" in made)) throw new Error(JSON.stringify(made));
+		const lines = made.text.split("\n");
+
+		expect(lines, `${kept} is kept from writes`).toContain(
+			`(deny file-write* (subpath "${kept}"))`,
+		);
+		expect(lines, `${share} can't be moved away`).toContain(
+			`(deny file-write-unlink (literal "${share}"))`,
+		);
+	});
+
 	const onEither = (folder: string, platform: "linux" | "darwin") =>
 		fenceRunText(
 			{ kind: "fence", folder, words: ["true"] },
@@ -475,6 +499,11 @@ describe("refusing to run where the fence can't hold", () => {
 			["linux", "darwin"],
 		],
 		["the to-do daemon's folder", ".local/state/to-do", ["linux", "darwin"]],
+		[
+			"the folder of the quest backup's repository",
+			".local/share/quest-backup",
+			["linux", "darwin"],
+		],
 	] as const) {
 		for (const platform of platforms) {
 			it(`refuses a folder inside ${what}, on ${platform}`, () => {

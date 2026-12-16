@@ -90,6 +90,22 @@ describe("the folders made before a fence is laid", () => {
 		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
 	});
 
+	// Made where no backup has run yet: a repository a command laid
+	// there, or a link at the folder's name, would be the one the
+	// hourly run's git reads, since it makes one only where none stands.
+	it("makes the folder of the quest backup's repository too, the person's alone", () => {
+		const at = home();
+		mkdirSync(join(at, ".local"));
+
+		makeFoldersFirst(at);
+
+		const made = statSync(join(at, ".local/share/quest-backup"), {
+			throwIfNoEntry: false,
+		});
+		expect(made?.isDirectory(), "a folder").toBe(true);
+		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
+	});
+
 	// Made where no portal has run yet: a link a command laid at the
 	// folder's name would be followed by every write the portal makes.
 	it("makes the person's portal's state folder too, the person's alone", () => {
