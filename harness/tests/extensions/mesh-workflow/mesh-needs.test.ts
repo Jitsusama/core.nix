@@ -6,11 +6,13 @@
  */
 
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
 import {
 	FIND_WHILE_QUIET,
 	FIND_WHO_OWNS_IT,
 	NEED_GRANTS_NOTHING,
+	needRead,
 } from "../../../extensions/mesh-workflow/tools/need.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -598,6 +600,38 @@ describe("sending to a need", () => {
 		});
 		expect(await details(quiet.tools, "carry")).toEqual({ sent: false });
 		expect(await details(answered, "")).toEqual({ sent: false });
+	});
+
+	// A cell that ends itself owes its remains to a need before it goes;
+	// one a cell was started to hold was put, so it is not kept for ever.
+	it("says a need a cell was started to hold was asked, as one lost was", async () => {
+		const at = {
+			peer: { session: "session-s", addresses: ["8XK2PQ"] },
+			presences: { all: () => [] },
+			need: vi.fn().mockResolvedValue({
+				need: "8XK2PQ/1",
+				asker: "8XK2PQ",
+				words: [],
+				path: [],
+				fit: null,
+				at: 0,
+				cells: 3,
+			}),
+			startForNeed: vi
+				.fn()
+				.mockResolvedValue({ went: "started", machine: "skiff", held: "22" }),
+		} as unknown as Local;
+
+		const read = await needRead(at, {
+			to: "need",
+			intent: "finding",
+			text: "What the fonts cell left undone.",
+			about: "fonts",
+		});
+
+		const refused = "refused" in read ? read.refused : undefined;
+		expect(refused?.content[0]?.text).toContain("a cell was started for it");
+		expect(refused?.details).toEqual({ sent: false, lost: true });
 	});
 
 	// Every session reads mesh_send's description in its tool list, long
