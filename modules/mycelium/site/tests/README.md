@@ -10,6 +10,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `fed.test.ts`              | what is kept of a receptor feeding a cell, and how long    | `mycelium-site-holds`      |
 | `lineage.test.ts`          | which cell made which, and a cell two machines list once   | `mycelium-site-holds`      |
 | `forage.test.ts`           | a forage read: a purpose, cut or none, and plans' steps    | `mycelium-site-holds`      |
+| `looks.test.ts`            | a look read whole or not at all, its row, the foot's count | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |
 | `names.test.ts`            | what each cell is called                                   | `mycelium-site-holds`      |
 | `web.test.ts`              | the web: radii, widths, freshness, husks, receptors        | `mycelium-site-holds`      |
@@ -62,7 +63,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
-| `acts-live-test.py`        | a key pausing the open cell, no act the feed doesn't name, none in a browser not proven | `mycelium-site-reads-live` |
+| `acts-live-test.py`        | a key pausing the open cell, a stop and a close at a second press, none unproven | `mycelium-site-reads-live` |
+| `looks-live-test.py`       | a look that waits: counted, under its cell, gone once seen | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

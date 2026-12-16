@@ -2353,6 +2353,100 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBounding;
   };
+  # His jump over the gap between two tops with his bag on, as hers is drawn: stretched
+  # rising, tucked over the top, reaching as he comes down (Joel, 2026-12-16 16:33Z: "the
+  # puppy, when moving across windows, needs to jump like the kitty instead of
+  # disappearing and reappearing"), with his body in it and not his legs alone (Joel,
+  # 2026-12-14, of her: "i don't want any part of her to look stiff when she is moving").
+  # Rising, his head and chest are a row up, his hind legs drive and his tail streams
+  # level behind. Tucked, he's level, all four legs folded, his tail still streaming, his
+  # ear flown up under his bag and the bag floated a row off his back; it stands on the
+  # ground row as every drawing must, so what plays it lifts it three rows to keep his
+  # body level with the other two. Reaching, his head
+  # and chest are a row down and his fore legs out for the far top, his rump and tail a
+  # row up, his hind legs trailing, and the bag left a row over his head, its far end up.
+  puppyPostingLeaping = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingLeaping;
+  };
+  puppyPostingTucked = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingTucked;
+  };
+  puppyPostingReaching = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingReaching;
+  };
+  # The same three with a letter in his jaws too, its top edge at row 17, 18 and 19 in
+  # turn as played, riding his head; his head is up under the bag here, so tucked the bag's top
+  # lifts a row instead.
+  puppyBearingLeaping = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingLeaping;
+  };
+  puppyBearingTucked = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingTucked;
+  };
+  puppyBearingReaching = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingReaching;
+  };
+  # Him sat side on with his bag on, waiting in sight while she climbs where he can't
+  # follow yet (a dog that waits sits): his head, chest and fore legs as he stands, his
+  # hind end down on its haunch with a paw out under it, his back sloping and his bag
+  # tipped back with it, a row in three, its own ink and no smaller. Sitting down is
+  # half way there; the wag lifts his tail off the ground.
+  puppyPostingSittingDown = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSittingDown;
+  };
+  puppyPostingSat = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSat;
+  };
+  puppyPostingSatWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSatWag;
+  };
+  # The same three with a letter in his jaws, his head up as he bears one, so the letter
+  # rides where it does as he stands.
+  puppyBearingSittingDown = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSittingDown;
+  };
+  puppyBearingSat = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSat;
+  };
+  puppyBearingSatWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSatWag;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than

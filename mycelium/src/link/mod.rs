@@ -7958,8 +7958,7 @@ enum Refused {
 }
 
 /// Why a worker's message isn't taken as it is judged: the ways one
-/// is refused, so what judges one again answers each and can meet no
-/// other.
+/// is refused, so what judges one again answers each and meets no other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
@@ -8014,6 +8013,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     mod keeps_copies;
+    mod leaves;
     mod left_behind;
     mod lent_machine_starter;
     pub(super) mod makers;

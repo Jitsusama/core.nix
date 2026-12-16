@@ -12,10 +12,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	askAboutOwnChanges,
 	askAboutThisQuests,
-	type HostedOf,
 	type OwnAsk,
 } from "../../../extensions/mesh-workflow/peer/own-landed.ts";
 import { ASK_EVERY_MS } from "../../../lib/mesh/looks/github.ts";
+import type { HostedOf } from "../../../lib/mesh/looks/own-asked.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
@@ -27,10 +27,16 @@ import {
 	ownChanges,
 	tallyOf,
 } from "../../../lib/mesh/looks/own-landed.ts";
+import {
+	pullsAnswer as answerTo,
+	pullsAskedIn as askedIn,
+	PULLS_MERGED_AT as MERGED_AT,
+	pullsHost,
+	type PullState as State,
+} from "../../lib/mesh/support/pulls-host.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
-const MERGED_AT = "2026-12-08T11:30:00Z";
 
 let dir: string;
 beforeEach(() => {
@@ -54,71 +60,13 @@ function change(url: string): OwnChange {
 	return found;
 }
 
-type State = "OPEN" | "MERGED" | "CLOSED";
-
-/**
- * What one query asked: the name each pull request was asked under,
- * whatever it asks of the repository before the pull request.
- */
-function askedIn(query: string): { name: string; number: number }[] {
-	const asked =
-		/(p\d+): repository\(owner: "acme", name: "widgets"\) \{[^()]*pullRequest\(number: (\d+)\)/g;
-	return [...query.matchAll(asked)].map(([, name = "", number = ""]) => ({
-		name,
-		number: Number(number),
-	}));
-}
-
-/**
- * GitHub's answer to a query: each pull request asked of answered under
- * the name it was asked under, as `pulls` say, and one GitHub doesn't
- * know answered with nothing and an error, as gh does, exiting 1.
- */
-function answerTo(query: string, pulls: Readonly<Record<number, State>>) {
-	const data: Record<string, unknown> = {};
-	const errors: unknown[] = [];
-	for (const { name, number } of askedIn(query)) {
-		const state = pulls[number];
-		if (state === undefined) {
-			data[name] = { defaultBranchRef: { name: "main" }, pullRequest: null };
-			errors.push({
-				path: [name, "pullRequest"],
-				message: `Could not resolve to a PullRequest with the number of ${number}.`,
-			});
-			continue;
-		}
-		data[name] = {
-			defaultBranchRef: { name: "main" },
-			pullRequest: {
-				state,
-				baseRefName: "main",
-				headRefName: `someone/change-${number}`,
-				...(state === "MERGED" ? { mergedAt: MERGED_AT } : {}),
-			},
-		};
-	}
-	return {
-		code: errors.length > 0 ? 1 : 0,
-		stdout: JSON.stringify({
-			data,
-			...(errors.length > 0 ? { errors } : {}),
-		}),
-		stderr: errors.length > 0 ? "gh: Could not resolve to a PullRequest" : "",
-		killed: false,
-	};
-}
-
 /** GitHub, knowing the pull requests `pulls` name and no other. */
 function github(pulls: Readonly<Record<number, State>>) {
-	const asked: string[] = [];
+	const host = pullsHost(pulls);
 	return {
-		asked,
+		asked: host.asked,
 		pi: {
-			exec: async (_command: string, args: readonly string[]) => {
-				asked.push(args.join(" "));
-				const query = args.find((one) => one.startsWith("query=")) ?? "";
-				return answerTo(query, pulls);
-			},
+			exec: (_command: string, args: readonly string[]) => host.run(args),
 		},
 	};
 }
