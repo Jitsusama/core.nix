@@ -27,9 +27,10 @@ struct Model {
 
 impl Model {
     fn ask(&mut self, prompt: &str) -> String {
-        // No line of these calls says what comes of one, and the
-        // question that asks is counted by the cases of its own.
-        if prompt.contains("these are numbered lines") {
+        // No line of these calls says what comes of one, so the
+        // question that asks isn't among those counted; `Deciding`
+        // answers it for the cases of its own.
+        if prompt.contains(COMES_ASKED) {
             return "NONE".to_owned();
         }
         self.asked.push(prompt.to_owned());
@@ -50,6 +51,12 @@ impl Model {
 fn summed(model: &mut Model) -> String {
     summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, CALL).unwrap()
 }
+
+/// Words only the question of which lines say what comes of a call holds.
+const COMES_ASKED: &str = "is something decided";
+
+/// Words only the question that copies such a line holds.
+const COMES_COPIED: &str = "says what is decided";
 
 fn told(text: &str, answer: &str) -> Option<Quote> {
     quoted(text, answer, MOST_QUOTE_WORDS_TAKEN)
@@ -610,7 +617,7 @@ struct Deciding {
 
 impl Deciding {
     fn ask(&mut self, prompt: &str) -> String {
-        if prompt.contains("these are numbered lines") {
+        if prompt.contains(COMES_ASKED) {
             self.comes.to_owned()
         } else if prompt.contains("Quoted from it") && !prompt.contains("learn something") {
             let quote = prompt.split("Quoted from it: ").nth(1).unwrap_or_default();
@@ -637,9 +644,11 @@ fn what_comes_of_a_call_stands_first_under_its_own_words_and_is_quoted_once() {
         borne: "tell the team",
         model: Model {
             picks: "L1, L2",
+            // The last is what a second copy of Joel's line would be given.
             quotes: vec![
                 "I will tell the team that the review moves to Thursday morning",
                 "we should move the review to Thursday",
+                "tell the team",
             ],
             verdict: "YES",
             asked: Vec::new(),
@@ -717,25 +726,100 @@ fn what_comes_of_a_part_takes_none_of_its_room_and_is_at_most_a_few_lines() {
         },
     };
     let summary = model.summed(&call);
-    let (comes, rest) = summary
-        .split_once(THE_REST)
-        .expect("no quote but what comes");
+    let quotes: Vec<usize> = summary
+        .split(THE_REST)
+        .map(|under| under.matches("\n- ").count())
+        .collect();
     assert_eq!(
-        (comes.matches("\n- ").count(), rest.matches("\n- ").count()),
-        (MOST_COMES, 1),
+        quotes,
+        [MOST_COMES, 1],
         "what comes of a part took its one quote's room, or every line named was taken: \
          {summary}"
     );
 }
 
 #[test]
-fn a_quote_of_what_comes_may_keep_its_sentence_whole_ten_words_past_another() {
-    let text: Vec<String> = (0..50).map(|n| format!("w{n}")).collect();
-    let text = text.join(" ");
-    let quote = quoted(&text, &text, Kind::Comes.most_words()).unwrap();
+fn a_model_that_names_every_line_as_what_comes_is_asked_about_a_few_of_them() {
+    use std::fmt::Write as _;
+    let mut call = "# Transcript\n\n".to_owned();
+    for n in 0..MOST_COMES_TRIED + 3 {
+        let _ = write!(
+            call,
+            "**Others**, 0:1{n}: I might send you the figures for week {n} one day.\n\n"
+        );
+    }
+    let named: Vec<String> = (0..MOST_COMES_TRIED + 3).map(|n| format!("L{n}")).collect();
+    let mut model = Deciding {
+        comes: Box::leak(named.join(", ").into_boxed_str()),
+        borne: "nothing a quote holds",
+        model: Model {
+            picks: "NONE",
+            quotes: vec!["I might send you the figures"; MOST_COMES_TRIED + 3],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let summary = model.summed(&call);
+    let copies = model.model.asked.iter();
+    assert_eq!(
+        copies.filter(|asked| asked.contains(COMES_COPIED)).count(),
+        MOST_COMES_TRIED,
+        "every line the model named cost a copy and a verdict"
+    );
     assert!(
-        quote.words.ends_with("w39 ..."),
-        "not cut at 40 words and marked: {}",
-        quote.words
+        summary.ends_with(NONE_KEPT),
+        "a quote the verdict didn't bear out was kept: {summary}"
+    );
+}
+
+#[test]
+fn a_summary_of_nothing_but_what_comes_has_no_words_over_the_rest() {
+    let mut model = Deciding {
+        comes: "L2",
+        borne: "tell the team",
+        model: Model {
+            picks: "L2",
+            quotes: vec!["I will tell the team that the review moves to Thursday morning"],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    assert_eq!(
+        model.summed(CALL),
+        format!(
+            "# Review\n\n{HOW_MADE}\n\n{WHAT_COMES}\n\n\
+             - Joel, to the others: \"I will tell the team that the review moves to Thursday \
+             morning\" [1:02]"
+        ),
+        "words stand over other quotes where there are none"
+    );
+}
+
+#[test]
+fn a_quote_of_what_comes_is_asked_for_and_kept_ten_words_longer_than_another() {
+    let line: Vec<String> = (0..50).map(|n| format!("w{n}")).collect();
+    let line: &'static str = Box::leak(line.join(" ").into_boxed_str());
+    let call = format!("# Transcript\n\n**Others**, 0:05: {line}\n");
+    let mut model = Deciding {
+        comes: "L0",
+        borne: "w0 w1",
+        model: Model {
+            picks: "NONE",
+            quotes: vec![line],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let summary = model.summed(&call);
+    assert!(
+        summary.ends_with("w39 ...\" [0:05]"),
+        "not cut at 40 words and marked: {summary}"
+    );
+    let asked = &model.model.asked;
+    assert!(
+        asked
+            .iter()
+            .any(|copy| copy.contains(COMES_COPIED) && copy.contains("at most 30 words")),
+        "the copy wasn't asked for as a sentence of 30 words: {asked:?}"
     );
 }

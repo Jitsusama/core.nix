@@ -28,7 +28,7 @@
 //! Before those, each part is asked by itself for the lines where
 //! something is decided or someone is to do something, and a quote
 //! from one that says so stands first in the summary, under words of
-//! its own. Read against their transcripts (2026-12-16), five summaries
+//! its own that say it was said. Read against their transcripts (2026-12-16), five summaries
 //! of Joel's calls held no line that wasn't said and told nobody who
 //! missed the call what was decided or what came next, the larger
 //! model's as the smaller's: of 84 turns in them with words that settle
@@ -85,6 +85,11 @@ const MORE_WORDS_OF_WHAT_COMES: usize = 10;
 /// call, beside the part's other quotes.
 const MOST_COMES: usize = 3;
 
+/// How many of the lines a part's answer names are asked about for
+/// those, so a model that names every line costs a part no more than
+/// this many copies and verdicts.
+const MOST_COMES_TRIED: usize = 5;
+
 /// How many of a line's words a quote may skip between two it keeps, as
 /// filler left out, each skip shown by an ellipsis. Where the model's
 /// copy says it left words out with an ellipsis of its own, any number
@@ -132,8 +137,9 @@ pub const HOW_MADE_BY_THE_SMALLER: &str = "These are the lines a smaller languag
 const NONE_KEPT: &str = "- No line was picked as worth reading.";
 
 /// What stands over the quotes that say what comes of the call, where
-/// there are some.
-const WHAT_COMES: &str = "What was decided, or who is to do what:";
+/// there are some. It says they were said, not that it is so: one
+/// speaker's words and a model's yes are all that put a line here.
+const WHAT_COMES: &str = "Said about what was decided, or who is to do what:";
 
 /// What stands over the other quotes then.
 const THE_REST: &str = "What else was said:";
@@ -160,6 +166,15 @@ impl Kind {
         match self {
             Self::Comes => MOST_QUOTE_WORDS_TAKEN + MORE_WORDS_OF_WHAT_COMES,
             Self::Known => MOST_QUOTE_WORDS_TAKEN,
+        }
+    }
+
+    /// The room its copy is given, in tokens: two more for each word
+    /// more, so a longer copy isn't cut off inside a word and lost.
+    const fn tokens(self) -> usize {
+        match self {
+            Self::Comes => QUOTE_TOKENS + 2 * MORE_WORDS_OF_WHAT_COMES,
+            Self::Known => QUOTE_TOKENS,
         }
     }
 }
@@ -266,7 +281,7 @@ pub fn summarize_as(
         // a few minutes of it, most often its last.
         let answer = ask(&call.comes_prompt(part), PICK_TOKENS)?;
         let mut comes = 0;
-        for index in chosen_of(&answer, part) {
+        for index in chosen_of(&answer, part).into_iter().take(MOST_COMES_TRIED) {
             if comes == MOST_COMES {
                 break;
             }
@@ -395,7 +410,7 @@ impl Call<'_> {
             return Ok(None);
         }
         let most = kind.most_words();
-        let answer = ask(&self.quote_prompt(index, kind), QUOTE_TOKENS)?;
+        let answer = ask(&self.quote_prompt(index, kind), kind.tokens())?;
         if none(&answer) {
             return Ok(None);
         }
@@ -403,7 +418,7 @@ impl Call<'_> {
         if quote.is_none() {
             // Asked once more, since the Chad call's review on Thursday
             // was lost to a copy that left words out unmarked.
-            let again = ask(&self.again_prompt(index, kind, &answer), QUOTE_TOKENS)?;
+            let again = ask(&self.again_prompt(index, kind, &answer), kind.tokens())?;
             if none(&again) {
                 return Ok(None);
             }
@@ -510,19 +525,24 @@ impl Call<'_> {
 
     fn quote_prompt(&self, index: usize, kind: Kind) -> String {
         let speaker = &self.said[index].who;
-        let wanted = match kind {
-            Kind::Comes => format!(
-                "the whole sentence in which {speaker} says what is decided or who will do \
-                 what"
+        let (wanted, unless) = match kind {
+            Kind::Comes => (
+                format!(
+                    "the whole sentence in which {speaker} says what is decided or who will \
+                     do what"
+                ),
+                "says neither",
             ),
-            Kind::Known => format!("the words that carry the point {speaker} makes"),
+            Kind::Known => (
+                format!("the words that carry the point {speaker} makes"),
+                "makes no clear point",
+            ),
         };
         format!(
             "From {}, the lines before, the marked line, and the line after:\n\n{}\n\nCopy, \
              word for word from the marked line, {wanted}, at most {} words. You may leave \
              out filler such as you know, I mean, like or um, but change no word and add \
-             none. Answer with the copied words only, or NONE if the line makes no clear \
-             point.",
+             none. Answer with the copied words only, or NONE if the line {unless}.",
             self.between(),
             self.around(index),
             kind.asked_words(),
@@ -543,7 +563,13 @@ impl Call<'_> {
     /// Whether a quote says what comes of the call, asked of the quote
     /// alone with its line in view, so a line the pick named for a
     /// word in it (a part that decides, a will that's a wish) is
-    /// dropped: what stands under those words has to be that.
+    /// dropped: what stands under those words has to be that. It is
+    /// told to answer yes only where the words state it, since asked
+    /// whether they say something is decided, Gemma 4 E4B passed
+    /// nine lines of nineteen that didn't on one meeting. Told as
+    /// well to refuse small talk and a quote that leaves out words
+    /// that turn its line, it refused that meeting's main decision,
+    /// so it isn't told that.
     fn comes_of_it_prompt(&self, index: usize, quote: &str) -> String {
         let line = &self.said[index];
         format!(
