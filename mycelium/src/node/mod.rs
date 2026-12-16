@@ -15011,9 +15011,12 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) | Request::StartsOf(_) => {
-                Err("answered by `of_an_end`".to_owned())
-            }
+            Request::Unbegun(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)
+            | Request::RelayedEnded(_)
+            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
