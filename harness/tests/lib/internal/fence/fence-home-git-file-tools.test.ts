@@ -49,7 +49,7 @@ function diskOf(paths: readonly string[]): Disk {
 
 describe("what pi's file tools are kept from in a repository the home folder holds", () => {
 	const project = `${HOME}/project/.git`;
-	const hidden = `${HOME}/.dotfiles/.git`;
+	const hidden = `${HOME}/.settings/.git`;
 	const bare = `${HOME}/.notes.git`;
 	const disk = diskOf([
 		...gitAt(project),
@@ -58,7 +58,7 @@ describe("what pi's file tools are kept from in a repository the home folder hol
 		...gitAt(hidden),
 		`${hidden}/worktrees/mine/HEAD`,
 		`${hidden}/worktrees/other/HEAD`,
-		`${HOME}/.dotfiles/vimrc`,
+		`${HOME}/.settings/vimrc`,
 		...gitAt(bare),
 	]);
 	const place = {
@@ -101,8 +101,8 @@ describe("what pi's file tools are kept from in a repository the home folder hol
 			`${project}/index`,
 			`${project}/refs/heads/main`,
 			`${project}/objects/ab/cd`,
-			`${HOME}/.dotfiles/vimrc`,
-			`${HOME}/.dotfiles/config`,
+			`${HOME}/.settings/vimrc`,
+			`${HOME}/.settings/config`,
 			`${hidden}/index`,
 			`${bare}/refs/heads/main`,
 		]) {
