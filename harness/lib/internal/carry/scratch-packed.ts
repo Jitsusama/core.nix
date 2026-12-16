@@ -43,7 +43,7 @@ import {
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { basename, join, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
@@ -90,6 +90,12 @@ export interface Packing {
 	/** The trees the carry takes, which go by their own road. */
 	readonly taken: readonly string[];
 	/**
+	 * The trees the carry was given and left where they stood: each
+	 * that stands in the scratch stays, named and needed, whatever it
+	 * holds and wherever there it lies ({@link leftIn}).
+	 */
+	readonly left?: readonly string[];
+	/**
 	 * The quest's folder under the cache's own workspaces, whose
 	 * entries go as the scratch's own; found by the scratch's name
 	 * unless a test names its own.
@@ -106,28 +112,32 @@ export function scratchArchiveOf(session: string): string {
 
 /**
  * Packs the scratch at `scratch` for `session`'s carry into the
- * staging folder `into`, less the trees at `taken`: what its done
- * file says of it, and the archive's name where one was written, for
- * the carry to place. A scratch that isn't there, or is a folder
+ * staging folder `into`, less the trees at `taken`, naming each of
+ * `left` that stands in it as staying: what its done file says of
+ * it, and the archive's name where one was written, for the carry
+ * to place. A scratch that isn't there, or is a folder
  * holding nothing that goes or stays, is said to have held nothing:
  * an arrival that is told nothing of a scratch can't tell that from
  * a done file an older harness wrote, and so says no count where the
  * count is none. Nothing where no scratch was named, and nothing of
  * one that holds no more than a tree at `taken`: the walk passes such
- * a tree over, and whether its work went is the carry's to say.
+ * a tree over, and whether its work went is the carry's to say. A
+ * tree of `left` that is gone from the scratch counts for nothing
+ * either way: a scratch holding no more than its name held nothing.
  */
 export async function packedBeside(
 	scratch: string | undefined,
 	into: string,
 	session: string,
 	taken: readonly string[],
+	left: readonly string[] = [],
 ): Promise<
 	| { readonly said: ScratchPacked; readonly placed: readonly string[] }
 	| undefined
 > {
 	if (scratch === undefined) return undefined;
 	const name = scratchArchiveOf(session);
-	const said = await packScratch({ scratch, into, name, taken });
+	const said = await packScratch({ scratch, into, name, taken, left });
 	if (said === undefined) {
 		const within = join(scratch, sep);
 		if (taken.some((tree) => tree.startsWith(within))) return undefined;
@@ -135,6 +145,20 @@ export async function packedBeside(
 	}
 	const wrote = await lstat(join(into, name)).catch(() => undefined);
 	return { said, placed: wrote === undefined ? [] : [name] };
+}
+
+/**
+ * The paths of the trees a carry tried, as {@link packedBeside}
+ * takes them: those that went, then those it left where they stood.
+ */
+export function wentThenLeft(
+	trees: readonly { readonly kind: string; readonly path: string }[],
+): [went: string[], left: string[]] {
+	const pathsOf = (went: boolean) =>
+		trees
+			.filter((one) => (one.kind === "carried") === went)
+			.map((one) => one.path);
+	return [pathsOf(true), pathsOf(false)];
 }
 
 /** One entry that goes, and where it lies on the disk. */
@@ -246,10 +270,43 @@ async function planned(
 		const held = new Set(own.map((entry) => entry.name.toLowerCase()));
 		await gathered(packing, apart.entries, plan, { ...apart, held });
 	}
+	stayed.push(...(await leftIn(packing)));
 	if (top === undefined && going.length === 0 && stayed.length === 0) {
 		return undefined;
 	}
 	return { within: withinBytes(going, stayed, bounds), stayed };
+}
+
+/**
+ * Each tree of `packing.left` that stands in the scratch, as one that
+ * stays and is needed: nothing of it went by a bundle, and the carry
+ * didn't look whether anything in it was changed. The walk names none
+ * of them, since it would name one only where it reached it and found
+ * a `.git` there: it stops at a folder that stays by its name, as the
+ * quest's temporary folder and build output do, counting that folder
+ * as made again, and it packs a folder git reads no tree in. One
+ * that is gone stays nowhere; one that can't be looked at is named.
+ */
+async function leftIn(packing: Packing): Promise<Stayed[]> {
+	const within = join(packing.scratch, sep);
+	const stayed: Stayed[] = [];
+	for (const tree of packing.left ?? []) {
+		if (!tree.startsWith(within)) continue;
+		let folder = true;
+		try {
+			folder = (await lstat(tree)).isDirectory();
+		} catch (error) {
+			const code = errnoOf(error);
+			if (code === "ENOENT" || code === "ENOTDIR") continue;
+		}
+		const path = relative(packing.scratch, tree).split(sep).join("/");
+		stayed.push({
+			path: folder ? `${path}/` : path,
+			why: WHY.left,
+			needed: true,
+		});
+	}
+	return stayed;
 }
 
 /** What a walk of top entries adds to: what goes, what stays. */
@@ -275,7 +332,9 @@ async function gathered(
 	apart?: Apart & { readonly held: ReadonlySet<string> },
 ): Promise<void> {
 	const { going, stayed, bounds } = plan;
-	const from = apart ? { ...packing, scratch: apart.root } : packing;
+	// A tree left is named only where it lies in the scratch itself, so
+	// one under the folder apart is walked as any folder there is.
+	const from = apart ? { ...packing, scratch: apart.root, left: [] } : packing;
 	const said = (path: string) => (apart ? `${apart.named}/${path}` : path);
 	for (const entry of entries) {
 		const whole = said(named(entry.name, entry));
@@ -401,7 +460,7 @@ async function walked(
 ): Promise<boolean> {
 	const path = under === "" ? entry.name : `${under}/${entry.name}`;
 	const at = join(packing.scratch, ...path.split("/"));
-	if (packing.taken.includes(at)) return true;
+	if (packing.taken.includes(at) || packing.left?.includes(at)) return true;
 	const why =
 		staysByName(entry.name, under === "") ??
 		(await staysAs(entry, at, path, bounds));
