@@ -775,6 +775,10 @@
         "past": "that was the last of them",
         "none": "nothing more needs you"
       },
+      "tells": {
+        "options": "Options: {part}.",
+        "chooses": "I'd choose: {part}."
+      },
       "empty": "Nothing needs you."
     },
     {

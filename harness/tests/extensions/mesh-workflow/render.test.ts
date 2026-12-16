@@ -42,6 +42,14 @@ const message = (over: Partial<Message> = {}): Message => ({
 const TOLD_HERE =
 	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with mesh_wait, which lists it while you work";
 
+/**
+ * Whose it is to tell the person what a peer's message holds for them:
+ * the sender's, which every note says after what the session tells of
+ * its own work.
+ */
+const THE_SENDERS =
+	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.";
+
 /** How a room's session with somebody above it tells the person. */
 const TOLD_FROM_A_ROOM =
 	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
@@ -135,9 +143,9 @@ describe("the mesh on screen", () => {
 			],
 		] as const) {
 			const content = advisory(above);
-			// It follows what the person is told, with no sentence between.
+			// It follows who tells the person, with no sentence between.
 			expect(content).toContain(
-				`the one thing to do. A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, ask ${asked} who owns it.`,
+				`${THE_SENDERS} A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, ask ${asked} who owns it.`,
 			);
 			// The person is told in the reply, so no path is kept for them.
 			expect(content).not.toContain("That path carries only");
@@ -166,9 +174,7 @@ describe("the mesh on screen", () => {
 			[{ address: "5GV2AH", by: "use" } as const, undefined],
 		] as const) {
 			const content = advisory(above, person);
-			expect(content).toContain(
-				`${TOLD_HERE}, saying who it came from, what happened`,
-			);
+			expect(content).toContain(`${TOLD_HERE}, saying what happened`);
 			expect(content).not.toContain("as a question (mesh_send to:");
 		}
 	});
@@ -189,9 +195,7 @@ describe("the mesh on screen", () => {
 			[{ address: "5GV2AH", by: "use" } as const, undefined],
 		] as const) {
 			const content = advisory(above, person, true);
-			expect(content).toContain(
-				`${TOLD_FROM_A_ROOM}, saying who it came from, what happened`,
-			);
+			expect(content).toContain(`${TOLD_FROM_A_ROOM}, saying what happened`);
 			expect(content).not.toContain("as a question (mesh_send to:");
 			expect(content).not.toContain("mesh_wait");
 		}
@@ -213,7 +217,7 @@ describe("the mesh on screen", () => {
 	it("has the steward pass on the person's yes, and never be asked who owns a question", () => {
 		const alone = advisory(undefined, { steward: "WCJQSG" });
 		expect(alone).toContain(
-			"the one thing to do. A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, find the owner in mesh_groups and ask it by address.",
+			`${THE_SENDERS} A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, find the owner in mesh_groups and ask it by address.`,
 		);
 		expect(alone).not.toContain("ask WCJQSG who owns it");
 		expect(alone).not.toContain("Ask the person in your reply");
@@ -280,7 +284,7 @@ describe("the mesh on screen", () => {
 		expect(content).not.toContain("That path carries only");
 	});
 
-	it("asks that what goes to the person says who it came from, what happened, why it matters and the one thing to do", () => {
+	it("asks that what a session tells the person of its own work says what happened, why it matters and the one thing to do", () => {
 		for (const [above, path] of [
 			[{ address: "WCJQSG", by: "mark" } as const, TOLD_HERE],
 			[{ address: "5GV2AH", by: "use" } as const, TOLD_HERE],
@@ -290,7 +294,50 @@ describe("the mesh on screen", () => {
 			],
 		] as const) {
 			expect(advisory(above)).toContain(
-				`${path}, saying who it came from, what happened, why it matters to them and the one thing to do.`,
+				`If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${path}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS}`,
+			);
+		}
+	});
+
+	// Joel, to his steward's session: "why are you echoing other lanes
+	// work to me and interrupting me on them?" (5 December), "what you
+	// are proxying for sessions you have no business talking to me
+	// about?" (10 December) and "why are you the one asking me about
+	// that? shouldn't it?" (12 December). Until 16 December every note
+	// had a session tell the person whatever a message held for them,
+	// "saying who it came from", so whichever session heard a cell said
+	// that cell's ask for it.
+	it("has no session say to the person what is the sender's to tell them, whoever is above it and the steward's own too", () => {
+		const mark = { address: "5GV2AH", by: "mark" } as const;
+		const use = { address: "5GV2AH", by: "use" } as const;
+		for (const [above, person, onARoom] of [
+			[undefined, undefined, false],
+			[mark, undefined, false],
+			[use, undefined, false],
+			[undefined, { steward: "WCJQSG" }, false],
+			[mark, { steward: "WCJQSG" }, true],
+			[undefined, { stewards: "WCJQSG" }, false],
+			[mark, { stewards: "WCJQSG" }, false],
+		] as const) {
+			const content = advisory(above, person, onARoom);
+			expect(content).toContain(` the one thing to do. ${THE_SENDERS} `);
+			// It tells the person of another's work only for a sender that
+			// can't, so who it came from is said there and nowhere else.
+			expect(content.split("saying who it came from")).toHaveLength(2);
+			expect(content).not.toContain(
+				"If a message holds something the person must act on (a decision, a login, a look, a yes), tell them at once",
+			);
+		}
+	});
+
+	// A session is refused an ask to end a machine's sessions while others
+	// are live there, and sends what needs it to `person`, the steward
+	// (session-ending-interceptor). Sent back to its sender, that ask
+	// would reach nobody.
+	it("still has the hearer tell the person an ask its sender was refused, as one to end a machine's sessions", () => {
+		for (const person of [{ stewards: "WCJQSG" }, undefined] as const) {
+			expect(advisory(undefined, person)).toContain(
+				"Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.",
 			);
 		}
 	});

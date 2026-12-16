@@ -351,6 +351,10 @@ module:
   is a worker, counted in this machine's own folder by what was
   asked, its answer as it was. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
+  `refused_roads/` holds a run one of the person's machines asks
+  another: handed to the node over a link a key proved or this
+  node's own dial of a line of its SSH file did, and refused over
+  any other in words that say what proves a link and end on a way.
 - `worker_sprouts.rs`: a lane a worker sprouts on the machine that
   dialled it. Its start is handed to this machine's node said
   proven, with gates answered or none; a worker's start that is no

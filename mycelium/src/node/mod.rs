@@ -49940,7 +49940,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_run_on_another_machine_streams_back_over_a_link_its_key_proved_and_only_then() {
+    async fn a_run_on_another_machine_streams_back_over_a_link_that_proved_who_asks_and_no_other() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
         let came = run_through(
@@ -49967,12 +49967,12 @@ exec sleep 30 >/dev/null 2>&1
             .await
             .expect("skiff asks it of kestrel");
         assert_eq!(refused.out, b"", "nothing ran");
+        let only = "kestrel runs only what is asked over a link that proved who asks, by a key \
+                    pinned to its name or by kestrel's own dial of a line of its SSH file, which \
+                    this one didn't: ask from a machine linked so";
         assert_eq!(
             refused.ended,
-            Some(Ran::Failed(
-                "kestrel runs only what is asked over a link its key proved, which this one isn't"
-                    .to_owned()
-            )),
+            Some(Ran::Failed(only.to_owned())),
             "a link nothing proved can't ask"
         );
         stop(nodes).await;
@@ -49981,8 +49981,8 @@ exec sleep 30 >/dev/null 2>&1
     // Of two machines one dials the other, and until 6 December 2026
     // only the one that dialled could ask the other to run. A run now
     // crosses from the dialled end too, and the other end answers it
-    // as it answers any: here by refusing, since a link a node dialled
-    // is one no key proved to it.
+    // as it answers any: here by refusing, since a pipe pins no name
+    // and so proves nothing of the machine it reaches.
     #[tokio::test]
     async fn a_run_asked_of_the_machine_that_dialled_crosses_and_is_answered_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -50019,12 +50019,12 @@ exec sleep 30 >/dev/null 2>&1
         .await
         .expect("kestrel's ask of skiff crosses the link skiff dialled");
         assert_eq!(came.out, b"", "nothing ran");
+        let only = "skiff runs only what is asked over a link that proved who asks, by a key \
+                    pinned to its name or by skiff's own dial of a line of its SSH file, which \
+                    this one didn't: ask from a machine linked so";
         assert_eq!(
             came.ended,
-            Some(Ran::Failed(
-                "skiff runs only what is asked over a link its key proved, which this one isn't"
-                    .to_owned()
-            )),
+            Some(Ran::Failed(only.to_owned())),
             "skiff's end answered it, and kestrel's asker hears what it said"
         );
         stop([near, far]).await;
