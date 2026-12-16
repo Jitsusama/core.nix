@@ -3889,18 +3889,33 @@ What each studio round settled, newest first, with the reason.
   said again in place and raised at the meeting's start, so there
   the mark is judged again from the new words, for the calendar's
   notice alone: every other sender's said again in place knocks as
-  it was first judged, as before. A later saying in place, its
-  words counting on, isn't raised, so the start knocks once. Known
-  wrong: every wrong the entry below says of which meeting is told
-  is a wrong of the knock too, so one he said yes to that starts
-  with an unanswered invitation, or up to five minutes after
-  another, may not knock, and one Calendar's own page in the
-  browser told him of first never does; a yes he gives once it has
-  begun turns the notice to what needs him and doesn't knock, since
-  nothing raises it; any call on holds it, not only the meeting's
-  own, and where the calls program can't tell whether one is on it
-  knocks; and that the shell knocks for a raise is read, not run by
-  a check, as it was for Slack's.
+  it was first judged, as before. A start knocks once, which the
+  daemon holds: the shell says a begun meeting again, anew or in
+  place and raised, whenever its piece stops being told and comes
+  back inside the five minutes from its start, as when he closes
+  its call or the calendar's daemon restarts, and nobody began
+  waiting on him then. So the daemon keeps the meeting each such
+  sender last knocked for, by its notice's summary, and marks none
+  for the same one within ten minutes. Known wrong: every wrong the
+  entry below says of which meeting is told is a wrong of the knock
+  too, so one he said yes to that starts with an unanswered
+  invitation, or up to five minutes after another, may not knock,
+  which anybody who can invite him can cause, and one Calendar's
+  own page in the browser told him of first never does; his answer
+  is read as Google gives it, and whether an organiser can send an
+  invitation already answered for him, and so choose a knock, isn't
+  checked; a yes he gives once it has begun turns the notice to
+  what needs him and doesn't knock, since nothing raises it; a
+  start held by Do Not Disturb knocks late if it's said again once
+  that lifts, and one whose call he was in before its start knocks
+  when he leaves it inside those five minutes; two of one name
+  starting within ten minutes knock once; the daemon forgets what
+  it knocked for when it restarts; any call on holds it, not only
+  the meeting's own, and where the calls program can't tell whether
+  one is on it knocks; the journal's line for the knock still says
+  it was for a message to him; and that the shell knocks for a
+  raise is read, not run by a check, as it was for Slack's, though
+  here a reminder still open makes that the usual way.
 - **A meeting's notice says which of his four kinds it is**
   (2026-12-16, under the same word of Joel's as the entries below:
   "let's build it and iterate as we go along"). The entry below on
