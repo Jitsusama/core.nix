@@ -1,0 +1,148 @@
+//! calls-senses read WORD SOCKET: what cells sense of Joel's calls, as
+//! the program the calls' reader runs each round (../../../senses.nix;
+//! ../../../../mycelium/sense-reader). It is handed the units the
+//! realm's cells want on its input, a JSON line each as
+//! `{"unit", "fields"}`, asks call-transcripts' daemon at SOCKET for the
+//! calls it already holds, and says what each unit of the calls the
+//! machine calls WORD holds now on its output, a JSON line each as
+//! `{"unit", "fields"}` (sense.rs says which units, and that only times,
+//! a count, fixed words and stamps leave). So no cell reads the calls'
+//! folder to learn that one ended, and a transcript's words stay where
+//! they were written: a cell told reads them itself, on this machine.
+//!
+//! It keeps nothing between rounds and needs no account: every call the
+//! daemon holds is Joel's, heard on this machine. Where the daemon
+//! doesn't answer it ends 69, which the reader takes as none read and
+//! says of the source; a round later reads again.
+//!
+//! It takes the shape every command of ours does (docs/commands.md),
+//! through the terminal kit. Its lines are the reader's to parse, so
+//! they stay as they are in every form, and `--format` says only how a
+//! failure is told. No failure names anything a call holds.
+
+mod sense;
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use terminal_kit::{Exit, Failure, Help};
+
+use sense::{Call, lines};
+
+/// How long the daemon has to take the ask, and to answer it: a word
+/// over its socket, answered in milliseconds, well inside the minute
+/// the reader gives a program.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// The most of the daemon's answer that is read: far past years of
+/// calls, each with its summary, and short of what a daemon gone wrong
+/// could say.
+const MOST: u64 = 256 * 1024 * 1024;
+
+fn help() -> Help {
+    Help::new(
+        "calls-senses",
+        "what cells sense of the calls, for its reader",
+    )
+    .command(
+        "read WORD SOCKET",
+        "says what each unit on stdin of the calls WORD holds, from call-transcripts' daemon",
+    )
+    .example(
+        "calls-senses read desk daemons/calls.sock",
+        "a line a unit, the socket in the runtime folder",
+    )
+    .exit(Exit::Done, "every unit read here was said")
+    .exit(Exit::Unavailable, "call-transcripts' daemon didn't answer")
+}
+
+fn main() -> ExitCode {
+    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+        let [read, word, socket] = context.args.as_slice() else {
+            return Err(usage());
+        };
+        if read != "read" {
+            return Err(usage());
+        }
+        said(word, &rooted(Path::new(socket)))
+    })
+}
+
+fn usage() -> Failure {
+    Failure::new(Exit::Usage, "calls-senses takes read, WORD and SOCKET")
+        .try_this("calls-senses --help")
+}
+
+/// `socket` from the runtime folder where it is named from there, as a
+/// unit's words can't say where that is.
+fn rooted(socket: &Path) -> PathBuf {
+    match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(runtime) if socket.is_relative() => Path::new(&runtime).join(socket),
+        _ => socket.to_owned(),
+    }
+}
+
+/// Says each wanted unit of the calls `word`, read from the daemon at
+/// `socket`.
+fn said(word: &str, socket: &Path) -> Result<(), Failure> {
+    let units = units()?;
+    let unavailable = |why: String| {
+        Failure::new(Exit::Unavailable, "call-transcripts' daemon didn't answer").because(why)
+    };
+    let answer = asked(socket).map_err(|error| unavailable(error.to_string()))?;
+    let records = answer
+        .get("records")
+        .and_then(Value::as_array)
+        .ok_or_else(|| unavailable("it answered with no list of calls".to_owned()))?;
+    let calls: Vec<Call> = records.iter().filter_map(Call::read).collect();
+    let mut out = std::io::stdout().lock();
+    for line in lines(&calls, &units, word) {
+        writeln!(out, "{line}").map_err(|error| {
+            Failure::new(Exit::Failed, "the lines couldn't be written").because(error.to_string())
+        })?;
+    }
+    Ok(())
+}
+
+/// The units wanted, a line each on the input.
+fn units() -> Result<Vec<String>, Failure> {
+    let unread = |why: String| {
+        Failure::new(Exit::BadInput, "what was wanted isn't a unit a line").because(why)
+    };
+    let mut units = Vec::new();
+    for line in std::io::stdin().lock().lines() {
+        let line = line.map_err(|error| unread(error.to_string()))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let wanted: Value =
+            serde_json::from_str(&line).map_err(|error| unread(error.to_string()))?;
+        let unit = wanted
+            .get("unit")
+            .and_then(Value::as_str)
+            .ok_or_else(|| unread("a line names no unit".to_owned()))?;
+        units.push(unit.to_owned());
+    }
+    Ok(units)
+}
+
+/// What the daemon at `socket` answers, asked for its calls.
+fn asked(socket: &Path) -> std::io::Result<Value> {
+    let mut stream = UnixStream::connect(socket)?;
+    stream.set_read_timeout(Some(PATIENCE))?;
+    stream.set_write_timeout(Some(PATIENCE))?;
+    let ask = json!({"id": "senses", "ask": "list", "kind": "call"});
+    writeln!(stream, "{ask}")?;
+    // Whatever else the daemon says first is passed over.
+    for line in BufReader::new(stream.take(MOST)).lines() {
+        let said: Value = serde_json::from_str(&line?)?;
+        if said.get("id").and_then(Value::as_str) == Some("senses") {
+            return Ok(said);
+        }
+    }
+    Err(std::io::Error::other("it hung up before it answered"))
+}
