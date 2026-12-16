@@ -7669,14 +7669,15 @@ ShellRoot {
         agreeing[1].run();
         same("an ask that lists no answer, takes his words and says the one it would choose "
             + "has that to agree to, first under what it is, the choice said after its "
-            + "name; Return on it sends his yes with that choice as his own words, and the "
-            + "foot says so; its other acts may go below the fold, and For You's row says "
-            + "it takes his words, never a count of none",
-            [agreeing.map(row => [row.name, row.below === true]),
+            + "name and so not over the options too; Return on it sends his yes with that "
+            + "choice as his own words, and the foot says so; its other acts may go below "
+            + "the fold, and For You's row says it takes his words, never a count of none",
+            [place.letter().led, agreeing.map(row => [row.name, row.below === true]),
                 [agreeing[1].note, agreeing[1].noteStands, agreeing[1].side ?? ""],
                 agents.answered.slice(sent).map(one => [one.address, one.fields, one.label]),
                 theLauncher.said, pile.own(pile.current()).side],
-            [[["Which trip does one count in?", false], ["Go With Its Choice", false],
+            ["Eleven name two trips.\nOptions:\nThe first trip\nBoth trips",
+                [["Which trip does one count in?", false], ["Go With Its Choice", false],
                 ["Deal With It", true], ["In Your Own Words", true], ["Put It Off", true]],
                 ["the first trip", true, ""],
                 [["WANTG", { want: "question@1",

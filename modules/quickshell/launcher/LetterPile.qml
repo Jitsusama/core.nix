@@ -144,7 +144,7 @@ QtObject {
             return { title: session.title, line: String(beside.one.said || session.title),
                 want: beside.one };
         const agents = now.source("agents");
-        return { title: session.title,
+        return { title: session.title, first: true,
             line: String(agents?.askedOf?.(session.address) || session.title),
             want: agents?.wantOf(session.address) ?? null };
     }
@@ -157,7 +157,12 @@ QtObject {
     // whole question does past its own line (Letters.ledBy), holding up
     // its session. The options its parts list, and the one it would
     // choose, are said under what led to it only where it serves no
-    // answers, which are its rows (Letters.labelled). A piece says
+    // answers, which are its rows (Letters.labelled); and the one it would
+    // choose not there either where a row of its agrees to it, so it's
+    // said once (E6N55C, 2026-12-16: "the choice is said once, on the
+    // row"). That row is its session's first ask's alone, heard (Now.qml's
+    // wantRow), so one kept unheard or asked beside says it above still.
+    // A piece says
     // what its letter holds past its notice (Piece.qml's letter): what
     // he's to do and what happens otherwise, or when it began and who is
     // in it, and nothing where it has neither.
@@ -167,9 +172,12 @@ QtObject {
             const parts = asked.want?.parts ?? {};
             const served = (asked.want?.answers?.choices ?? []).length > 0;
             const led = parts.ledTo || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want));
+            const agreed = asked.first === true && Letters.goesWith(asked.want,
+                Words.of("verb:on:waiting:goWith").tells?.yes) !== null;
+            const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led, labelled: Letters.labelled(served ? null : parts, tells),
+                led, labelled: Letters.labelled(served ? null : listed, tells),
                 since: thing.since };
         }
         if (thing.from === "todo") {

@@ -1511,11 +1511,11 @@ def test_super_n_goes_with_an_asks_choice_by_one_return(desktop: Desktop) -> Non
     """An ask that lists no answer and says the one it would choose is agreed to in its card.
 
     Its session says it takes his own words, as its harness writes that in its presence. The
-    first row under its question is Go With Its Choice, saying that choice after its name,
-    over Deal With It, In Your Own Words and Put It Off. One Return on it, once he's moved
-    there, sends the session his yes with the choice as it wrote it, as his own words and
-    nothing else of his; and as its session stops asking, its letter is gone. Asked anew with
-    600 letters of options, that row is on the glass still, under its question.
+    first row under its question is Go With Its Choice, saying that choice after its name
+    and so not over its options too, over Deal With It, In Your Own Words and Put It Off. One
+    Return on it, once he's moved there, sends the session his yes with the choice as it
+    wrote it, as his own words and nothing else of his; and as its session stops asking, its
+    letter is gone. Asked anew with 600 letters of options, that row is on the glass still.
     """
     machine, session = desktop.machine, "A quest of its own & whole"
     desktop.pi_session()
@@ -1525,7 +1525,9 @@ def test_super_n_goes_with_an_asks_choice_by_one_return(desktop: Desktop) -> Non
         shown = asked_anew(desktop, {"parts": FEWER, "ask": worded}, "letter-goes-with")
         acts = ["Deal With It", "In Your Own Words", "Put It Off"]
         assert shown["rows"] == [ASKED, "Go With Its Choice", *acts], shown
-        assert not shown["letter"]["cut"], shown["letter"]
+        head = shown["letter"]
+        assert head["cut"] is False, head
+        assert "wait.\nOptions:\nFile it" in head["led"], head
         choice = str(LISTED["recommended"])
         assert choice.startswith(
             shown["notesStanding"]["Go With Its Choice"].removesuffix("\u2026")
