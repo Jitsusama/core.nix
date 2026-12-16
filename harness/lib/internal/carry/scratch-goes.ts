@@ -103,7 +103,9 @@ const NAMES_BYTES = 24 * 1024;
  * Its packing says whether it is needed ({@link isMadeAgain}); one
  * of which nothing is said is needed. A folder left as made again
  * says the bytes it holds where its packing weighed it, so a session
- * told of it knows what a tag or a name cost it.
+ * told of it knows what a tag or a name cost it. A folder a landing
+ * passed over for a tag an archive brought says the bytes that came
+ * of it and were not laid: its tag and each file after it.
  */
 export interface Stayed {
 	readonly path: string;

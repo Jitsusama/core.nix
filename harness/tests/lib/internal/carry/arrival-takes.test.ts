@@ -47,7 +47,8 @@ describe("what a pi-carry says its arrival takes", () => {
 	});
 
 	it("says it makes none where the disk is no room's", () => {
-		const none = '{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true}';
+		const none =
+			'{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true}';
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});

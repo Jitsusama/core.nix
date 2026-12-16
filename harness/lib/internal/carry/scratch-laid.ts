@@ -255,6 +255,13 @@ interface Body {
 	readonly size: number;
 }
 
+/** A folder a tag marked, and what came of it that was not laid. */
+interface Cache {
+	readonly path: string;
+	/** The bytes of its tag and of each file passed over since. */
+	bytes: number;
+}
+
 /** What a laying holds from one archive of a scratch to the next. */
 interface Reading {
 	/** Which archive is read, counted from one. */
@@ -262,7 +269,7 @@ interface Reading {
 	/** The session's list, once the first archive brought one. */
 	keep: Keep;
 	/** Each folder a tag marked, of which nothing more is laid. */
-	readonly caches: string[];
+	readonly caches: Cache[];
 }
 
 /** A folder of the scratch held open. */
@@ -327,7 +334,7 @@ export function layingInto(into: Into): LaidInto {
 	};
 	const said = (ended: readonly Stayed[]) => {
 		letGo(laid, true);
-		laid.stayed.push(...ended);
+		laid.stayed.push(...reading.caches.map(cacheSaid), ...ended);
 		return {
 			laid: ended.length === 0,
 			files: laid.files,
@@ -336,6 +343,11 @@ export function layingInto(into: Into): LaidInto {
 		};
 	};
 	return { lay, said };
+}
+
+/** A folder passed over for its tag, as one that stayed. */
+function cacheSaid({ path, bytes }: Cache): Stayed {
+	return { path: `${path}/`, why: WHY.cache, needed: false, bytes };
 }
 
 /** A laying that has laid nothing yet. */
@@ -395,14 +407,16 @@ function readEntries(
 		if (read.kind === "refused") return endedAt(entries, read.why);
 		const { entry } = read;
 		const kept = reading.keep.holds(entry.path);
-		const passed = caches.some((one) => entry.path.startsWith(`${one}/`));
+		const passed = caches.find((one) => entry.path.startsWith(`${one.path}/`));
 		const why = whyNot(entry, entries, into.bounds, passed ? undefined : kept);
 		if (why !== undefined) {
 			return endedAt(entries, why, passed ? undefined : entry.path);
 		}
 		at += BLOCK;
 		if (passed) {
-			at += entry.folder ? 0 : entry.size + paddingAfter(entry.size);
+			if (entry.folder) continue;
+			passed.bytes += entry.size;
+			at += entry.size + paddingAfter(entry.size);
 			continue;
 		}
 		if (entry.folder) {
@@ -420,8 +434,7 @@ function readEntries(
 		}
 		const cache = kept ? undefined : cacheTaggedBy(entry, body);
 		if (cache !== undefined) {
-			caches.push(cache);
-			laid.stayed.push({ path: `${cache}/`, why: WHY.cache, needed: false });
+			caches.push({ path: cache, bytes: entry.size });
 			continue;
 		}
 		layFile(entry, body, into.now, laid);
