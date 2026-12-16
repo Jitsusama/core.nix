@@ -73,6 +73,7 @@ fn would(act: Act, machine: Option<&str>, since: i64) -> Would {
         act,
         machine: machine.map(str::to_owned),
         since: at(since),
+        abreast: Vec::new(),
     }
 }
 
@@ -361,6 +362,7 @@ fn a_line_says_what_it_would_do_and_that_nothing_is_done() {
         act: Act::Start,
         machine: None,
         since: "then\n".to_owned(),
+        abreast: Vec::new(),
     };
     assert_eq!(
         odd.said(named),

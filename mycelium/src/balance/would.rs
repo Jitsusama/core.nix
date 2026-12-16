@@ -58,6 +58,10 @@ pub struct Would {
     /// When the watch began to hold what it acts on, unbroken, as the
     /// line read then said its time.
     pub since: String,
+    /// The machines that may go at once with `machine`, the
+    /// emptiest first ([`Unbroken::take`]): left out where none may.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub abreast: Vec<String>,
 }
 
 impl Would {
@@ -207,6 +211,7 @@ impl Unbroken {
             act,
             machine,
             since: held.since.clone(),
+            abreast: Vec::new(),
         };
         if verdict == Verdict::OneMore {
             return Some(would(Act::Start, None));
