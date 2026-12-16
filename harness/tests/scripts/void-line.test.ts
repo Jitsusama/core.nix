@@ -5,18 +5,10 @@
  */
 
 import { spawnSync } from "node:child_process";
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { folderTransport } from "../../lib/mesh/transport.ts";
 import {
 	cellsIn,
@@ -24,6 +16,7 @@ import {
 	type Places,
 	placesOf,
 } from "../../scripts/void-line.ts";
+import { scratchFolder } from "../support/firings-scratch.ts";
 
 const SCRIPT = join(
 	dirname(fileURLToPath(import.meta.url)),
@@ -33,14 +26,12 @@ const SCRIPT = join(
 	"void-line.ts",
 );
 
+/** A folder for the node's, the mesh's and the void's files, fresh each test. */
+const fresh = scratchFolder("void-line-");
 let scratch = "";
 
 beforeEach(() => {
-	scratch = mkdtempSync(join(tmpdir(), "void-line-"));
-});
-
-afterEach(() => {
-	rmSync(scratch, { recursive: true, force: true });
+	scratch = fresh();
 });
 
 describe("the cells the node lists", () => {

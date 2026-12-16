@@ -4,16 +4,9 @@
  * and what happens to it after is appended, never rewritten.
  */
 
-import {
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	eventsOf,
 	keep,
@@ -22,7 +15,10 @@ import {
 	writeDown,
 	writeReply,
 } from "../../../../lib/internal/void-line/record.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 
+/** The void's folder, made afresh for each test and removed after it. */
+const folder = scratchFolder("void-record-");
 let dir = "";
 
 /** 14:05 on 16 December 2026, on this machine's own clock. */
@@ -30,11 +26,7 @@ const AT = new Date(2026, 11, 16, 14, 5, 30).getTime();
 const DAY = "2026-12-16";
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "void-record-"));
-});
-
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = folder();
 });
 
 const dayFile = (): string => readFileSync(join(dir, `${DAY}.md`), "utf8");
