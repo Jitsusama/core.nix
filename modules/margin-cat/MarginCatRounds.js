@@ -98,18 +98,19 @@ const AIRS = { lands: 5, settles: 6, gathers: 5 };
 
 // The drawings of its drop and its spring, with its bag on or with a
 // letter in its jaws too: falling with its legs out and then with them
-// down for the ground, landed in a squash, gathered and sprung; and with
-// a letter, how many rows off its ground the letter's top edge is in
-// each (`jaws`). Owed: until the theme draws them each is its stand with
-// the bag on, so its legs don't move in the air yet.
-const STAND = { bag: Mail.DRAWN.posts[Trots.STOOD], both: Mail.DRAWN.bears[Trots.STOOD] };
+// down for the ground, landed in a squash, gathered and sprung, and the
+// wag it settles with; and with a letter, how many rows off its ground
+// the letter's top edge is in each (`jaws`), as glyphs.nix says of them:
+// on the ground as it falls legs out and as it lands, four rows up as
+// its legs come down, six as it springs.
 const ALOFT = {
-    bag: { drops: [STAND.bag, STAND.bag], lands: STAND.bag, gathers: STAND.bag,
-        springs: STAND.bag, settles: Mail.DRAWN.halts.bag, jaws: {} },
-    both: { drops: [STAND.both, STAND.both], lands: STAND.both, gathers: STAND.both,
-        springs: STAND.both, settles: Mail.DRAWN.halts.both,
-        jaws: { drops: [Mail.CARRIED, Mail.CARRIED], lands: Mail.CARRIED,
-            gathers: Mail.CARRIED, springs: Mail.CARRIED } }
+    bag: { drops: ["puppyPostingDroppingA", "puppyPostingDroppingB"],
+        lands: "puppyPostingLanding", gathers: "puppyPostingSquatting",
+        springs: "puppyPostingSpringing", settles: Mail.DRAWN.halts.bag, jaws: {} },
+    both: { drops: ["puppyBearingDroppingA", "puppyBearingDroppingB"],
+        lands: "puppyBearingLanding", gathers: "puppyBearingSquatting",
+        springs: "puppyBearingSpringing", settles: Mail.DRAWN.halts.both,
+        jaws: { drops: [0, -4], lands: 0, gathers: Mail.CARRIED, springs: -6 } }
 };
 
 // One step of its way as Trots.way gives them, held `frames`, as it's

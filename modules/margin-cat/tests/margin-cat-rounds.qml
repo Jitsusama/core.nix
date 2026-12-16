@@ -8,9 +8,11 @@
 import QtQuick
 import "Cases.js" as Cases
 import "Ledge.js" as Ledge
+import "MarginCatDrawings.js" as Drawings
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRounds.js" as Rounds
 import "MarginCatTrots.js" as Trots
 
 QtObject {
@@ -402,18 +404,31 @@ QtObject {
             [fell.past, fell.way.slice(0, 10).map(on => on.y),
                 fell.way.slice(0, 10).every(on => on.x === 108 && on.facing === -1)],
             [0, [32, 31, 30, 27, 24, 20, 15, 10, 3, 0], true]);
+        const each = on => on.drops.concat([on.lands, on.gathers, on.springs]);
+        const theirs = each(Rounds.ALOFT.bag).concat(each(Rounds.ALOFT.both));
+        expect("his legs are out as he falls, then down for the ground, in the theme's drawings",
+            [named(fell.way).slice(0, 4), fell.way.filter(on => /DroppingA$/.test(on.pose)).length,
+                theirs.length, new Set(theirs).size,
+                theirs.every(pose => Boolean(Drawings.poses[pose]))],
+            [["puppyPostingDroppingA", "puppyPostingDroppingB", "puppyPostingLanding",
+                Mail.DRAWN.halts.bag], 5, 10, 10, true]);
         expect("he lands, settles with one wag and trots on: he never stops dead",
             fell.way.slice(9, 12).map(on => [on.pose, frames(on), on.x]),
-            [[Mail.DRAWN.posts[Trots.STOOD], 5, 108], [Mail.DRAWN.halts.bag, 6, 108],
+            [["puppyPostingLanding", 5, 108], [Mail.DRAWN.halts.bag, 6, 108],
                 [Mail.DRAWN.posts[Trots.STOOD], 4, 107]]);
+        const bears = Ledge.drawn(came(screened(384, 32), true)).filter(on => on.beat === "comes");
+        expect("the letter falls in his jaws, as high in them as each drawing has it",
+            bears.slice(0, 10).map(on => on.stands.held.y + on.stands.puppy.lifted)
+                .filter((row, at, all) => row !== all[at - 1]), [0, -4, 0]);
         const falls = top => way(came(screened(384, top))).way.filter(on => on.y > 0).length;
         expect("a long fall is a fast one, none over 0.6 s; he lands two widths from his bag",
             [falls(32), falls(128), falls(2000),
                 way(came(screened(384, 32, { ends: 600 }))).way[0].x], [9, 18, 36, 110]);
         const rose = way(went(screened(384, 32))).way.slice(-10);
         expect("he springs out there: a gather, then up till he's whole over the screen's top",
-            [rose.map(on => on.y), frames(rose[0]), rose.every(on => on.x === 108)],
-            [[0, 3, 10, 15, 20, 24, 27, 30, 31, 32], 5, true]);
+            [rose.map(on => on.y), frames(rose[0]), rose.every(on => on.x === 108), named(rose)],
+            [[0, 3, 10, 15, 20, 24, 27, 30, 31, 32], 5, true,
+                ["puppyPostingSquatting", "puppyPostingSpringing"]]);
         expect("her top reaching the screen's edge, he trots in from behind that as ever",
             [JSON.stringify(way(came(screened(0, 32))).way) === JSON.stringify(
                 way(came(Ledge.pace)).way), way(came(screened(0, 32))).past], [true, 0]);

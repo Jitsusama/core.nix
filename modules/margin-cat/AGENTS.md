@@ -1585,8 +1585,8 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me": with the mail he now comes over the screen's edge or drops in from
   over its top, never out of bare desktop at her window's corner, and waits turned from
-  him. Left: the drop's own drawings (his stand stands in), a case that the view draws him
-  past her top only then, and his word on his laptop.
+  him. Left: a case that the view draws him past her top only on those ways, which needs
+  Quickshell, and his word on his laptop.
 - Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 ### What He Saw on 16 December: Nine Things

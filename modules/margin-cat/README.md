@@ -101,10 +101,11 @@ gather and a spring up until it's whole over the screen's top. Only the
 puppy and the letter in its jaws are drawn past her top, and only on
 those ways (`lifted` and `past`, which `MarginCatPosts.js`'s `strode`
 says and `MarginCatLedge.qml` draws by); the letters and the bag stay
-within it. Until the theme draws the drop and the spring, its stand
-with the bag on stands in for them. A drop makes a coming for one letter
-7.3 seconds wherever she sits on her top; over the edge it's the old
-trot's time and up to a third of a second more.
+within it. The drop and the spring are the theme's own drawings, with
+the bag on or with a letter in its jaws too: legs out, legs down for the
+ground, squashed onto it, gathered, sprung. A drop makes a coming for
+one letter 7.3 seconds wherever she sits on her top; over the edge it's
+the old trot's time and up to a third of a second more.
 
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
