@@ -120,7 +120,13 @@ feed speaks.
   session spent most on in the last hour it spent in, at or before
   theirs: spend is kept by the clock hour, so a session that changed
   quests inside the hour it started a run in can have the run on the
-  one it had left. Spend on no quest is no quest's, so the quests'
+  one it had left. Only named quests are weighed there, each by the
+  whole it spent that hour, so the hour answers none only where the
+  session named none in it, and then none stands though an earlier
+  hour named one. A run with no recorded starter is on none. A run's
+  agent billed in an hour it has no turn in is on the quest its own
+  log served by then, and on its run's where it served none. Spend on
+  no quest is no quest's, so the quests'
   sum can be under the sessions'; it can be over too, by a run no
   session is recorded as starting whose agent's log names a quest.
   `questsOverNames` says `month`: each quest that spent a cent this
