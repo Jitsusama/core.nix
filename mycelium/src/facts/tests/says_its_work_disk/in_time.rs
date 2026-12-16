@@ -1,8 +1,9 @@
 //! The tests of how long a machine's measure waits for its work
 //! disk: a second, for a read on a thread of its own, and for no
 //! second read while one is out. Only a read that is held is waited
-//! for the measure's own second; one that is to answer is waited
-//! for half a minute, so a busy machine reds no case.
+//! for the measure's own second, and it is held until its case
+//! frees it, by no clock; one that is to answer is waited for half
+//! a minute. So a busy machine reds no case.
 
 use std::fs::File;
 use std::path::Path;
@@ -19,17 +20,16 @@ use crate::facts::WorkDisk;
 /// What the log knows the disk a measure reads as.
 const DISK: &str = "this machine's work disk";
 
-/// How long a disk that doesn't answer holds a read of it here: far
-/// past the second a measure waits, and no longer than a case may.
-const HELD: Duration = Duration::from_secs(5);
-
 /// How long a read that is to answer is waited for here: far past
 /// what a busy machine takes to give one.
 const ANSWERS: Duration = Duration::from_secs(30);
 
 /// A way to open a data home that answers only once what it gives
-/// beside is dropped, [`HELD`] at most, and then opens it as a
-/// folder. Each read that reaches it is counted in `begun`.
+/// beside is dropped, as a case does when it ends and as it fails,
+/// and then opens it as a folder. Each read that reaches it is
+/// counted in `begun`. A read that reaches it on the thread that
+/// asked for this way is refused aloud, since it would hold that
+/// thread, the case's own, for good.
 fn held(
     begun: &Arc<AtomicUsize>,
 ) -> (
@@ -37,11 +37,16 @@ fn held(
     impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
 ) {
     let (free, freed) = mpsc::channel::<()>();
-    let begun = Arc::clone(begun);
+    let (begun, asker) = (Arc::clone(begun), std::thread::current().id());
     let open = move |name: &Path| {
         begun.fetch_add(1, Ordering::SeqCst);
-        // Freed or held its whole time, it opens the folder either way.
-        let _ = freed.recv_timeout(HELD);
+        assert_ne!(
+            std::thread::current().id(),
+            asker,
+            "a read is made on a thread of its own, never on its measure's"
+        );
+        // Nothing is sent: it is freed as what frees it is dropped.
+        let _ = freed.recv();
         rustix::fs::open(name, OFlags::RDONLY | OFlags::DIRECTORY, Mode::empty()).map(File::from)
     };
     (free, open)
@@ -113,7 +118,7 @@ fn a_work_disk_not_read_within_a_second_is_none_said_for_that_measure() {
     assert_eq!(
         WorkDisk::read_by(apart, Some(&record), open),
         None,
-        "a disk that answers nothing for five seconds holds a measure one"
+        "a disk that answers nothing until it is freed holds a measure a second"
     );
     assert_eq!(
         crate::lines::said_holding(DISK),
