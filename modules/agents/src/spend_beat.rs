@@ -8,7 +8,7 @@
 //! between passes (spend-watch's guide, Rent). The status says too when
 //! the watch last read every log (`logsReadAt`), which a collection of
 //! 15 December said instead and so was written again at every pass:
-//! where the status says it, that is the one read (`logs_read_at`).
+//! the status's is the one read (`logs_read_at`), and the only one.
 //!
 //! The watch runs while a status with another heartbeat has landed
 //! within the two minutes, counted on the machine's running time from
@@ -212,8 +212,8 @@ impl Watch {
         matches!(self.found, Found::Lain | Found::Landed) && !self.stopped
     }
 
-    /// When the watch last read every log, where its status says so:
-    /// what a reader of the collection's own `logsReadAt` takes first.
+    /// When the watch last read every log, where its status says so in
+    /// text: nothing else says it, the collection's own key gone.
     #[must_use]
     pub fn logs_read_at(&self) -> Option<&Value> {
         self.logs_read_at.as_ref()

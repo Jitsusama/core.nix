@@ -39,9 +39,15 @@ pub fn now_ms() -> i64 {
 }
 
 /// Lays beside the collection `inputs` hold a status whose heartbeat
-/// is of the contract's moment, so that spend-watch vouches for it.
+/// is of the contract's moment, so that spend-watch vouches for it. The
+/// status says the watch last read every log when the realm's `spend`
+/// says so (`logsReadAt`), which is taken out of the collection: the
+/// realm's record says there what the watch's status does, and the
+/// watch's own collection holds no such key.
 pub fn vouching(inputs: &mut Inputs) {
-    vouching_read(inputs, Value::Null);
+    let spend = inputs.spend.as_mut().and_then(Value::as_object_mut);
+    let read = spend.and_then(|spend| spend.remove("logsReadAt"));
+    vouching_read(inputs, read.unwrap_or(Value::Null));
 }
 
 /// The same, the status saying `read` as when its watch last read
