@@ -1790,7 +1790,8 @@ def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
     """In Code, step into a branch pi's own folder has out, and press Its Cell.
 
     The branch's tree is git's to name and the session's folder the node's, which only a real
-    checkout and a real session's record bring together under the shell.
+    checkout and a real session's record bring together under the shell. Return on a repository
+    opens its page and on a branch switches to it, so Tab goes into each.
     """
     git = "GIT_CONFIG_GLOBAL=/dev/null git -C ~/src/alpha"
     desktop.pi_session()
@@ -1802,12 +1803,17 @@ def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
         f" && {git} worktree add -q -b held ~/my-tree"
     )
     try:
+        # Code lists a repository made since only from the opening after the one that had the
+        # disk read again, so it's opened and shut once first.
         desktop.as_account("qs ipc call launcher collection code")
         desktop.launcher_ready()
-        for row in ("alpha", "Switch Branch", "held"):
+        desktop.close_launcher()
+        desktop.as_account("qs ipc call launcher collection code")
+        desktop.launcher_ready()
+        for row, key in (("alpha", "tab"), ("Switch Branch", "ret"), ("held", "tab")):
             desktop.launcher_until(partial(lists, row))
             desktop.down_to(row)
-            desktop.step_in()
+            desktop.step_in(key)
         desktop.launcher_until(partial(lists, "Its Cell"))
         desktop.down_to("Its Cell")
         desktop.machine.send_key("ret")
