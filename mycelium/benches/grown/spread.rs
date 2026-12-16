@@ -47,6 +47,7 @@ impl Spread {
         let home = Home::laid(within)?;
         let ways = home.root().join("ways");
         fs::create_dir(&ways)?;
+        let installed = installed_as(&ways, mycelium)?;
         let account = rustix::process::geteuid().as_raw().to_string();
         let mut workers = Vec::with_capacity(machines);
         let mut vias = Vec::with_capacity(machines * 2);
@@ -63,7 +64,7 @@ impl Spread {
             ];
             let node = Node::started(&far, mycelium, &name, &words, 0)?;
             let way = ways.join(&name);
-            fs::write(&way, way_to(&far, mycelium, &name))?;
+            fs::write(&way, way_to(&far, mycelium, &installed, &name))?;
             fs::set_permissions(&way, fs::Permissions::from_mode(0o700))?;
             vias.push("--via".to_owned());
             vias.push(format!("{}:{name}", way.display()));
@@ -107,7 +108,9 @@ impl Spread {
 
     /// Waits for the person's node to hold each of `cells` cells as
     /// living, every one told to it over a link, and says how long
-    /// that took from when the nodes had started.
+    /// that took from when the nodes had started. It has no bound: a
+    /// node starts its dials half a second apart (the link's
+    /// `STARTS_APART`), so it grows by that for each machine.
     pub fn held(&self, cells: usize) -> io::Result<Measure> {
         let socket = self.home.socket();
         loop {
@@ -116,8 +119,10 @@ impl Spread {
                 break;
             }
             if self.begun.elapsed() > HELD_WITHIN {
+                let (ended, why) = self.links_ended();
                 return Err(io::Error::other(format!(
-                    "the person's node held {living:?} of {cells} cells as living after {} s",
+                    "the person's node held {living:?} of {cells} cells as living after {} s; \
+                     {ended} links had ended{why}",
                     HELD_WITHIN.as_secs()
                 )));
             }
@@ -129,11 +134,45 @@ impl Spread {
             self.begun.elapsed().as_secs_f64(),
             "s",
         )
-        .within(
-            60.0,
-            "a session a started node's first word leaves out is held 60 s before its end \
-             is carried out",
-        ))
+        .noted(format!(
+            "{} ways, each dialled half a second after the last",
+            self.workers.len()
+        )))
+    }
+
+    /// How many links the person's node says ended, and what its log
+    /// said just before the first: a link that ends takes its
+    /// machine's cells out of reach until another is dialled.
+    pub fn ended(&self) -> Measure {
+        let (ended, why) = self.links_ended();
+        let count = u32::try_from(ended).unwrap_or(u32::MAX);
+        Measure::said("links", "links that ended", f64::from(count), "")
+            .within(
+                0.0,
+                "a link that ends takes its machine's cells out of reach until another \
+                 is dialled in its place",
+            )
+            .noted(why.trim_start_matches(", ").to_owned())
+    }
+
+    /// The count of links the person's node's log says ended, and the
+    /// line before the first, as a note.
+    fn links_ended(&self) -> (usize, String) {
+        // A node that wrote no log said no link ended.
+        let log = fs::read_to_string(self.home.log()).unwrap_or_default();
+        let ended = |line: &str| line.starts_with("the link over ") && line.ends_with(" ended");
+        let lines: Vec<&str> = log.lines().collect();
+        let count = lines.iter().filter(|line| ended(line)).count();
+        let before = lines
+            .iter()
+            .position(|line| ended(line))
+            .and_then(|first| first.checked_sub(1))
+            .and_then(|index| lines.get(index));
+        let why = before.map_or_else(String::new, |line| {
+            let said: String = line.chars().take(240).collect();
+            format!(", the first after its log said: {said}")
+        });
+        (count, why)
     }
 
     /// Reads every worker's node, and every link's process beside the
@@ -176,10 +215,23 @@ fn declared_a_worker(home: &Home) -> io::Result<()> {
     fs::write(config.join("declared.json"), declared.to_string())
 }
 
+/// A folder beneath `ways` whose `mycelium` is the one under test, to
+/// go first on a far end's search path. A far end ends its link once
+/// its search path names another build than the one it runs, for the
+/// installed one to be started; on a machine with a mycelium of its
+/// own installed, every link of a run would end a minute in.
+fn installed_as(ways: &Path, mycelium: &Path) -> io::Result<PathBuf> {
+    let folder = ways.join("installed");
+    fs::create_dir(&folder)?;
+    std::os::unix::fs::symlink(fs::canonicalize(mycelium)?, folder.join("mycelium"))?;
+    Ok(folder)
+}
+
 /// A way to the worker `name` whose node runs in `far`: a program the
 /// person's node runs for its link, which runs the worker's own
-/// `mycelium link` in the worker's folders, as a login there would.
-fn way_to(far: &Home, mycelium: &Path, name: &str) -> String {
+/// `mycelium link` in the worker's folders, as a login there would,
+/// with the build under test the one `installed` there.
+fn way_to(far: &Home, mycelium: &Path, installed: &Path, name: &str) -> String {
     let folders: Vec<String> = far
         .variables()
         .iter()
@@ -187,9 +239,11 @@ fn way_to(far: &Home, mycelium: &Path, name: &str) -> String {
         .collect();
     format!(
         "#!/bin/sh\n[ \"$1\" = link ] || exit 0\nunset {}\nexport {}\n\
+         PATH='{}':\"$PATH\"\nexport PATH\n\
          exec '{}' --realm \"$3\" link --machine {name}\n",
         NOT_INHERITED.join(" "),
         folders.join(" "),
+        installed.display(),
         mycelium.display(),
     )
 }

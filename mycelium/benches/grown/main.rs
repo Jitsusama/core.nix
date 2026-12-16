@@ -219,6 +219,7 @@ fn measured(
     };
     measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
     measures.extend(realm.measures());
+    measures.push(spread.ended());
     drop(realm);
     measures.push(spread.stopped()?);
     Ok(Step { cells, measures })

@@ -18,7 +18,10 @@ linked to the person's node by a way, as a cloud machine is. The cells
 then speak on their worker's socket, every word between two workers
 crosses the person's node, and that node holds every session. A
 change of presence is then given the ten seconds a link paces one
-session's by, on top of what it has on one machine.
+session's by, on top of what it has on one machine. Each way puts the
+build under test first on its far end's search path, since a far end
+ends its link a minute in where that path names another build; the
+table counts the links that ended, which should be none.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \
