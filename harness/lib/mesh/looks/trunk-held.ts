@@ -20,12 +20,18 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { stateDir } from "../../internal/paths.ts";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import type { TrunkHeld } from "./reach.ts";
 
 /** The version of a kept answer's shape. */
 const HELD_VERSION = 1;
+
+/** Where this machine keeps what each commit holds of each trunk. */
+export function trunkHeldDir(): string {
+	return stateDir("trunk-held");
+}
 
 /** How long a repository that didn't hold a commit waits to be asked again. */
 export const ASK_AGAIN_MS = 60 * 60_000;
@@ -213,6 +219,32 @@ export function keepOfCommit(
 		// Unwritable now: asked again by whoever reads next.
 		return false;
 	}
+}
+
+/**
+ * The repositories among `trunks` that `dir` keeps no answer of for
+ * `commit`: neither a point it holds nor that the repository doesn't
+ * hold it. Whether a machine built from the commit holds their trunk
+ * is not known yet, which is not its being built from something else:
+ * a host that couldn't be asked leaves a repository here, and so does
+ * one on a host that is never asked.
+ */
+export function unansweredOf(
+	dir: string,
+	commit: string,
+	trunks: readonly Trunk[],
+): string[] {
+	const kept = keptOfCommit(dir, commit);
+	const answered = new Set(
+		[...kept.held, ...kept.not].map((one) => one.repository),
+	);
+	return [
+		...new Set(
+			trunks
+				.map((one) => one.repository)
+				.filter((repository) => !answered.has(repository)),
+		),
+	];
 }
 
 /** Runs `gh` with `args`, answering what it wrote, or nothing where it couldn't run. */

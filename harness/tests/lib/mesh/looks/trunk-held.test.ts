@@ -16,6 +16,7 @@ import {
 	keepOfCommit,
 	keptOfCommit,
 	trunkHeldBy,
+	unansweredOf,
 } from "../../../../lib/mesh/looks/trunk-held.ts";
 
 const COMMIT = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
@@ -144,5 +145,15 @@ describe("where a commit holds each trunk", () => {
 			await trunkHeldBy(dir, COMMIT, [WIDGETS], silent, NOON),
 			asks,
 		]).toEqual([[], [], 2]);
+	});
+
+	it("names as unanswered a repository its host said nothing of, and none it holds or doesn't", async () => {
+		const gadgets = { repository: "github.com/acme/gadgets", trunk: "main" };
+		keepOfCommit(dir, COMMIT, WIDGETS.repository, NOON - 1, NOON);
+		keepOfCommit(dir, COMMIT, GEARS.repository, "not-held", NOON);
+
+		expect(
+			unansweredOf(dir, COMMIT, [WIDGETS, GEARS, gadgets, gadgets]),
+		).toEqual([gadgets.repository]);
 	});
 });
