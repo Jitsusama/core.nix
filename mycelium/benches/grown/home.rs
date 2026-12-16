@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{self, Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -348,6 +348,9 @@ pub struct Sampled {
     /// The share of the machine's processors in use between each two
     /// readings, by every process on it.
     machine: Vec<f64>,
+    /// When this bench's own process was first read and last, and the
+    /// processor time it had taken at each, in clock ticks.
+    own: Option<((Instant, f64), (Instant, f64))>,
 }
 
 impl Sampled {
@@ -366,6 +369,10 @@ impl Sampled {
             self.machine.iter().sum::<f64>() / to_f64(self.machine.len())
         };
         let fullest = self.machine.iter().copied().fold(0.0, f64::max);
+        let own = self.own.map_or(0.0, |((began, first), (ended, last))| {
+            let seconds = ended.duration_since(began).as_secs_f64().max(1.0);
+            (last - first) / TICKS_A_SECOND / seconds
+        });
         let moved = self
             .moved
             .map_or(0, |(first, last)| last.saturating_sub(first));
@@ -399,6 +406,16 @@ impl Sampled {
                 "every node of a run is on this one machine, so with none of its processors \
                  to spare each waits on the others and the row's times are the machine's \
                  (this bench's bar)",
+            ),
+            Measure::said(
+                "rig",
+                "this bench's own process, processor, mean",
+                own * 100.0,
+                "% of one",
+            )
+            .noted(
+                "every cell's connection and watch: work a fleet's sessions do in \
+                 processes of their own, here in this one on the nodes' machine",
             ),
         ]
     }
@@ -458,6 +475,10 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
                 .push((busy - busy_before) / (all - all_before));
         }
         machine = read;
+        if let Some(taken) = ticks(process::id()) {
+            let first = sampled.own.map_or((now, taken), |(first, _)| first);
+            sampled.own = Some((first, (now, taken)));
+        }
         sampled.held = sampled.held.max(status(pid, "VmRSS:").unwrap_or(0));
         sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
         let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);

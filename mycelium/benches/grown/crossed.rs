@@ -6,7 +6,10 @@
 //! a network between the machines would carry, counted by the nodes
 //! themselves, and of what the person's node sent, how much it only
 //! passed from one worker to another: what a link between the two
-//! workers would take off the person's own line.
+//! workers would take off the person's own line. A node says what it
+//! sent whole, never by link, so where the workers link each other
+//! too, what they sent the person's node is not told apart from what
+//! they sent each other.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -199,8 +202,10 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
 /// What crossed the links between the read `before` and the read
 /// `after`, by the second: what the person's node sent and how much
 /// of it was one worker's for another, what the workers sent, and
-/// the two together as the line between them would carry it.
-pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measure> {
+/// the two together: the person's own line's load where each worker
+/// links the person's node alone, and mostly the workers' own lines'
+/// where each links `beside` others too.
+pub fn measures(before: &Crossed, after: &Crossed, machines: usize, beside: usize) -> Vec<Measure> {
     let seconds = after.at.duration_since(before.at).as_secs_f64().max(1.0);
     let up = after.workers.since(&before.workers);
     let failed = before.unread.0.max(after.unread.0);
@@ -251,7 +256,12 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
                 megabits(down.whole + up.whole) / seconds,
                 "Mbit/s",
             )
-            .noted("what the person's own line carries where every worker is elsewhere"),
+            .noted(if beside == 0 {
+                "what the person's own line carries where every worker is elsewhere"
+            } else {
+                "mostly between workers: the person's own line carries what its node \
+                 sent and what the workers sent it, which no node says apart"
+            }),
         );
     }
     let unread = usize::from(down.is_none()) + failed;

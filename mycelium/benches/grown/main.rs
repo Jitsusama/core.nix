@@ -349,7 +349,12 @@ fn held(
     done.store(true, Ordering::Relaxed);
     if let (Some(spread), Some(before)) = (person.others, &crossing) {
         let after = spread.crossed(mycelium);
-        measures.extend(crossed::measures(before, &after, spread.machines()));
+        measures.extend(crossed::measures(
+            before,
+            &after,
+            spread.machines(),
+            asked.beside,
+        ));
     }
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));

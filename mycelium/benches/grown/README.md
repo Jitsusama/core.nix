@@ -97,8 +97,10 @@ may write, since a node refuses a mesh that one may.
 - `crossed.rs`: what crossed the links of a spread realm while it
   was held, as each node counts what it sent (`mycelium health`):
   the bytes a second the person's own line would carry were the
-  workers elsewhere, and how much of what the person's node sent was
-  one worker's words passed on to another.
+  workers elsewhere and linked to it alone, and how much of what the
+  person's node sent was one worker's words passed on to another.
+  Where the workers link each other too, the sum over every link is
+  mostly theirs, and it says so.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `passing.rs`: cells that come and go beside a spread realm's
