@@ -9,13 +9,12 @@
 # It is nixos.nix's word for word where the two systems agree: the same
 # file, the same command and the same refusals, handed the commit and
 # its floor by the flake as that one is, and laying nothing where
-# either is none. What differs is when the command runs. nix-darwin
-# runs a system's activation at a switch alone, with /etc laid before
-# its last step, which is where the command goes; what it runs as a Mac
-# starts lays /etc and no step of a module's. So no unit runs the
-# command once more in a boot: a Mac first meets a commit by a switch,
-# with its clock long set, and a boot of the same system finds the
-# line kept.
+# either is none. What differs is what runs the command. nix-darwin has
+# no step a module names and orders: its activation, which runs at a
+# switch alone, lays /etc and then runs the one step modules add to,
+# where the command goes. And a Mac's unit is a launchd daemon, which
+# runs the command as it is loaded: as the Mac starts, and at each
+# switch that brings another commit, since its words name the commit.
 {
   commit,
   floor,
@@ -27,17 +26,40 @@ let
   whole = builtins.isString commit && builtins.match "[0-9a-f]{40}" commit != null;
   counted = builtins.isInt floor && floor > 0;
   since = import ./since.nix pkgs;
+  # The one command the activation and the daemon both run, by its
+  # words.
+  keep = [
+    (lib.getExe since)
+    commit
+    "/var/lib/mycelium-system/since"
+    (toString floor)
+  ];
 in
 {
   config = lib.mkIf (whole && counted) {
     environment.etc."mycelium/system.json".text = builtins.toJSON { inherit commit; };
 
-    # After everything else the activation does, /etc among it, so the
-    # moment is written once the commit's file is the new one. A line
-    # that can't be kept is said and fails no activation.
-    system.activationScripts.postActivation.text = lib.mkAfter ''
-      ${lib.getExe since} ${commit} /var/lib/mycelium-system/since ${toString floor} ||
+    # In the step nix-darwin runs once /etc is laid, so the moment is
+    # written once the commit's file is the new one. A line that can't
+    # be kept is said and fails no activation.
+    system.activationScripts.postActivation.text = ''
+      ${lib.concatStringsSep " " keep} ||
         echo "mycelium: when this system first met ${commit} couldn't be kept" >&2
     '';
+
+    # The same command once more as it is loaded. An activation ends at
+    # the first step that fails, which may be one before the command's,
+    # and would leave the commit said with no moment until the next
+    # switch, which most often brings another commit: this keeps the
+    # moment at the Mac's next start instead. Where the activation kept
+    # the line this leaves it as it is. It is run once and not kept
+    # running, and what it says is kept where the Mac's other daemons'
+    # words are.
+    launchd.daemons.mycelium-system-since.serviceConfig = {
+      Label = "org.jitsusama.mycelium-system-since";
+      ProgramArguments = keep;
+      RunAtLoad = true;
+      StandardErrorPath = "/var/log/mycelium-system-since.log";
+    };
   };
 }

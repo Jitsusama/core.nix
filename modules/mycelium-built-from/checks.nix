@@ -61,17 +61,28 @@ let
   given = bareNixos [ self.nixosModules.mycelium-built-from ];
   # The node's reader, whose two paths are these two.
   reader = builtins.readFile ../../mycelium/src/facts/built_from.rs;
-  # A Mac handed the same, and what its activation runs last.
+  # A Mac handed the same, and what its activation runs once /etc is
+  # laid.
   mac =
     commit: floor:
     bareDarwin [
       (import ./darwin.nix { inherit commit floor; })
     ];
-  last = machine: plain machine.config.system.activationScripts.postActivation.text;
-  # The command by its name alone: a Mac's build of it is another.
-  command = "/bin/mycelium-system-since";
-  macRuns = machine: words: lib.hasInfix "${command} ${words} ||" (last machine);
-  macSilent = machine: !says machine && !lib.hasInfix command (last machine);
+  macWhole = mac one made;
+  after = machine: plain machine.config.system.activationScripts.postActivation.text;
+  # The command as a Mac's own packages build it, which is another
+  # build than this system's, with the words it is handed.
+  macKeep =
+    machine: words:
+    lib.splitString " " (plain "${lib.getExe (import ./since.nix machine.pkgs)} ${words}");
+  macRuns =
+    machine: words:
+    lib.hasInfix "${lib.concatStringsSep " " (macKeep machine words)} ||" (after machine);
+  macBeats = machine: machine.config.launchd.daemons ? mycelium-system-since;
+  daemon = machine: machine.config.launchd.daemons.mycelium-system-since.serviceConfig;
+  macSilent =
+    machine:
+    !says machine && !macBeats machine && !lib.hasInfix "mycelium-system-since" (after machine);
   macGiven = bareDarwin [ self.darwinModules.mycelium-built-from ];
 in
 onLinux {
@@ -146,26 +157,33 @@ onLinux {
       );
 
   # A Mac whose configuration imports the module says the same commit
-  # in the same file and runs the same command, with the same words,
-  # as the last step of its activation, which nix-darwin runs after it
-  # lays /etc; it lays no unit for a boot, since a Mac's activation
-  # runs at a switch alone. Handed no whole commit or no floor it lays
-  # neither, and the module core gives a Mac is handed the flake's own
-  # commit and moment.
+  # in the same file and runs the same command, its own build of it
+  # with the same words, in the step nix-darwin runs once it has laid
+  # /etc, and once more by a daemon as it is loaded, which isn't kept
+  # running. Handed no whole commit or no floor it lays none of the
+  # three, and the module core gives a Mac is handed the flake's own
+  # commit and moment, where it is one.
   mycelium-a-mac-says-the-commit-its-system-was-built-from =
     holds "mycelium-a-mac-says-the-commit-its-system-was-built-from"
       (
         "A Mac handed a whole commit doesn't say it alone in /etc/mycelium/system.json and "
-        + "keep when it first met it as its activation's last step, handed that commit, the "
-        + "node's file and the commit's moment; or one handed none, a short one, one with more "
-        + "after it, no floor, nought or one in text lays something; or the module core gives "
-        + "a Mac isn't handed the flake's own commit and moment."
+        + "keep when it first met it in the step after /etc is laid, by its own build of the "
+        + "command handed that commit, the node's file and the commit's moment; or no daemon "
+        + "runs those same words once as it is loaded, without being kept running; or one "
+        + "handed none, a short one, one with more after it, no floor, nought or one in text "
+        + "lays something; or the module core gives a Mac isn't handed the flake's own commit "
+        + "and moment."
       )
       (
-        says (mac one made)
-        && said (mac one made) == { commit = one; }
-        && macRuns (mac one made) "${one} ${moment} ${toString made}"
-        && lib.hasInfix "couldn't be kept" (last (mac one made))
+        says macWhole
+        && said macWhole == { commit = one; }
+        && macRuns macWhole "${one} ${moment} ${toString made}"
+        && lib.hasInfix "couldn't be kept" (after macWhole)
+        && macBeats macWhole
+        &&
+          map plain (daemon macWhole).ProgramArguments == macKeep macWhole "${one} ${moment} ${toString made}"
+        && (daemon macWhole).RunAtLoad
+        && (daemon macWhole).KeepAlive == null
         && lib.all (commit: macSilent (mac commit made)) [
           null
           (lib.substring 0 39 one)
@@ -186,6 +204,9 @@ onLinux {
               commit = self.rev;
             }
             && macRuns macGiven "${self.rev} ${moment} ${toString self.lastModified}"
+            &&
+              map plain (daemon macGiven).ProgramArguments
+              == macKeep macGiven "${self.rev} ${moment} ${toString self.lastModified}"
           else
             macSilent macGiven
         )

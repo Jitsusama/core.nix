@@ -8,7 +8,7 @@ the same two files.
 | File            | What it holds                                               |
 | --------------- | ----------------------------------------------------------- |
 | `nixos.nix`     | the module: the commit's file; a step and a unit keep when  |
-| `darwin.nix`    | a Mac's: the same file; its activation's last step keeps it |
+| `darwin.nix`    | a Mac's: the same file; a step and a daemon keep the moment |
 | `since.nix`     | the step's command, one build for the module and its check  |
 | `since.sh`      | that command: one line, written once for each commit        |
 | `since-test.sh` | the cases the command and the step are held to              |
@@ -82,19 +82,24 @@ written again.
 ## What a Mac Lays
 
 The same two files, by the same command with the same refusals. What
-differs is when the command runs: nix-darwin runs a system's activation
-at a switch alone, and the command is its last step, after `/etc` is
-laid. What a Mac runs as it starts lays `/etc` and no step of a
-module's, so no unit runs the command once more in a boot: a Mac first
-meets a commit by a switch, with its clock long set, and a boot of the
-same system finds the line kept. A Mac whose first activation of a
-commit read a clock before the commit was made keeps no moment until its
-next switch.
+differs is what runs the command. nix-darwin runs a system's activation
+at a switch alone, and the command runs in the step that follows `/etc`
+being laid, among whatever else a Mac's modules put there. An activation
+ends at its first step that fails, so one that fails before the command
+leaves the commit said with no moment. A launchd daemon,
+`org.jitsusama.mycelium-system-since`, runs the command once more as it
+is loaded, which is as the Mac starts and at each switch that brings
+another commit, and keeps the moment then; what it says is kept in
+`/var/log/mycelium-system-since.log`. A node that reads a commit with no
+moment says the commit and no moment, never a wrong one.
 
-Unread on a Mac until the first one takes it: that `/var/lib` is made
-there as the command expects, and that syncing the line's folder, the
-command's last act, ends well on macOS's file system; if it doesn't, the
-line is kept and the activation says it couldn't be.
+Unread on a Mac until the first one takes it: that the command's cases
+(`since-test.sh`) pass by a Mac's build of it, on a Mac's file system;
+that `/var/lib`, which a Mac may lack, is made as the command expects;
+and that syncing the line and its folder ends well there. macOS's sync
+hands the line to the drive and doesn't wait for the drive to write it,
+so a power cut may lose a line just written; the daemon writes it at the
+next start, with that start's moment.
 
 ## What It Doesn't Do
 
