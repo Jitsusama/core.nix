@@ -344,6 +344,14 @@ impl<S: Store> Shared<S> {
         by: Asks,
     ) -> Result<Regrew, String> {
         let asked = Instant::now();
+        if !(1..=Regrow::SESSION_MOST).contains(&named.len()) {
+            return Err(format!(
+                "a regrow names one session, by its id or its address, in 1 to {} bytes, and \
+                 this one names {}: nothing was looked for",
+                Regrow::SESSION_MOST,
+                named.len()
+            ));
+        }
         let boot = crate::store::folders::boot_id()
             .ok_or("this boot's id can't be read, so no line kept here is believed")?;
         let kept = self.kept_holds();
@@ -351,7 +359,7 @@ impl<S: Store> Shared<S> {
         let session = line.session.escape_debug().to_string();
         let ends = self.to_end(&line, held)?;
         self.still_wanted(&line, &ends)?;
-        self.begins_within(&kept, &line)?;
+        self.begins_within(&kept, &line, &by)?;
         self.regrows_counted(&line.session)?;
         let own = kept.own(&line.id);
         let ended = self.ended_for(&session, ends).await?;
@@ -624,20 +632,27 @@ impl<S: Store> Shared<S> {
 
     /// Whether the begin of `line` would be refused for what is read
     /// before any hold is ended: the person's stop of agents' starts,
-    /// which holds the return of a session that ran in a fence, and
-    /// a line whose tree or fence isn't believed.
+    /// which holds the return of a session that ran in a fence and
+    /// any regrow a cell asks, `by` saying who does, since a cell
+    /// would begin a session at a time of its choosing; and a line
+    /// whose tree or fence isn't believed.
     ///
     /// # Errors
     ///
     /// Which refuses it, so no hold is ended for a begin that can't
     /// follow.
-    fn begins_within(&self, kept: &Kept, line: &Line) -> Result<(), String> {
+    fn begins_within(&self, kept: &Kept, line: &Line, by: &Asks) -> Result<(), String> {
         let session = line.session.escape_debug();
-        if line.ran != Some(Kind::None) && self.starts.stopped() {
+        let agents = match (line.ran, by) {
+            (Some(Kind::None), Asks::Cell(_)) => Some("a cell asks this regrow"),
+            (Some(Kind::None), _) => None,
+            _ => Some("it ran in a fence"),
+        };
+        if let Some(why) = agents.filter(|_| self.starts.stopped()) {
             return Err(format!(
-                "{session} isn't regrown: it ran in a fence, so its return is an agent's \
-                 start, and the person has stopped agents' starts or whether they did can't \
-                 be read. It waits for `mycelium starts resume`, which is the person's"
+                "{session} isn't regrown: {why}, so it is an agent's start, and the person \
+                 has stopped agents' starts or whether they did can't be read. It waits \
+                 for `mycelium starts resume`, which is the person's"
             ));
         }
         if line.ran.unwrap_or(Kind::Strict) != Kind::Strict && !kept.own(&line.id) {
