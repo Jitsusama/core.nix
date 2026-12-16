@@ -49,20 +49,26 @@ systemctl="$3"
 unit="$name.service"
 # systemd hands an OnFailure= unit what the failure was. By the time this
 # runs, a unit that started again already says success, so the unit's own
-# properties are read only when systemd handed nothing.
-result="${MONITOR_SERVICE_RESULT:-$("$systemctl" --user show -p Result --value "$unit")}"
+# properties are read only when systemd handed nothing. A manager that
+# can't be asked leaves the word unknown and the unit counted.
+result="${MONITOR_SERVICE_RESULT:-}"
+if [ -z "$result" ]; then
+  result=$("$systemctl" --user show -p Result --value "$unit") || result=unknown
+fi
 # Only systemd's own words are said, each of small letters and hyphens.
 case "$result" in
 "" | *[!a-z-]*) result=unknown ;;
 *) ;;
 esac
-if [ "$("$systemctl" --user show -p Transient --value "$unit")" = yes ]; then
+transient=$("$systemctl" --user show -p Transient --value "$unit") || transient=no
+if [ "$transient" = yes ]; then
   echo "$unit failed ($result). It is a run of the moment, so its caller reads it and it isn't counted."
   exit 0
 fi
 # The count names a program by letters, digits, dots, underscores and
 # hyphens, sixty at most; an instance's @ and a path's escape become hyphens.
-program=$(printf '%s' "$name" | tr -c 'A-Za-z0-9_.-' '-' | cut -c1-60)
+program=${name//[!A-Za-z0-9_.-]/-}
+program=${program:0:60}
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$script" \
   met failed "$program" "The unit failed: $result" ||
   echo "The count couldn't be told that $unit failed ($result)."

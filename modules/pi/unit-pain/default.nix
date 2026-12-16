@@ -25,10 +25,7 @@ let
   count = "${config.jitsusama.pi-packages.harness.install}/current/scripts/own-pain.ts";
   said = pkgs.writeShellApplication {
     name = "pi-unit-pain";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.nodejs
-    ];
+    runtimeInputs = [ pkgs.nodejs ];
     text = builtins.readFile ./said.sh;
   };
 in
