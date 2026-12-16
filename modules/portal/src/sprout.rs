@@ -445,7 +445,7 @@ mod tests {
 
     /// What an answer says of work asked into a zone.
     fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
-        super::answer(answered, erred, Some("//system/scm/modreef"))
+        super::answer(answered, erred, Some("//strait/scm/modreef"))
     }
 
     fn gate() -> Started {
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn a_place_that_names_none_is_said_with_the_nearest_and_no_command_to_type() {
         let refusal = |nearest: &[&str]| {
-            let why = "no checkout or zone here is named //system/scm/modreef: `mycelium places` \
+            let why = "no checkout or zone here is named //strait/scm/modreef: `mycelium places` \
                        lists them";
             json!({"Refused": {"code": "no_such_place", "why": why, "nearest": nearest}})
                 .to_string()
@@ -641,14 +641,14 @@ mod tests {
         let older = answer(older, "").expect_err("no place is named so");
         assert_eq!(older, [unnamed, kept], "with no word of what is near");
         let near = [
-            "//system/reef",
-            " //areas/reef\nflat ",
+            "//strait/reef",
+            " //atoll/reef\nflat ",
             "",
             "//deep/reef",
             "//x/reef",
         ];
         let near = answer(&refusal(&near), "").expect_err("no place is named so");
-        let nearest = "the nearest: //system/reef, //areas/reef flat, //deep/reef";
+        let nearest = "the nearest: //strait/reef, //atoll/reef flat, //deep/reef";
         assert_eq!(
             near,
             [unnamed, nearest, kept],
@@ -677,7 +677,7 @@ mod tests {
         let hosted = into(Some("gh:joel/reef"));
         assert_eq!(hosted, unsprouted(why), "how a repository is named");
         assert_eq!(into(None), unsprouted(why), "of work that named no place");
-        let zone = into(Some("//system/scm/modreef"));
+        let zone = into(Some("//strait/scm/modreef"));
         assert_eq!(zone[0], UNNAMED[0], "of a zone that names none");
     }
 

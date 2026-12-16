@@ -142,13 +142,20 @@ describe("a session's leases, said to its node", () => {
 	});
 
 	it("are said no closer together than the node's pace allows", async () => {
+		// When the link read each list it then said: it says one the moment
+		// it reads it. Timed as the node heard them, a first list heard late
+		// by a busy machine read as two said too close together.
+		const read: number[] = [];
 		const at: number[] = [];
 		const held = await node((asked, on) => {
-			if ("Leases" in asked) at.push(Date.now());
+			if ("Leases" in asked) at.push(read.at(-1) ?? 0);
 			return answering()(asked, on);
 		});
 		let holds = [lease("a.ts")];
-		linked(undefined, undefined, undefined, undefined, () => holds);
+		linked(undefined, undefined, undefined, undefined, () => {
+			read.push(Date.now());
+			return holds;
+		});
 		link?.present(presence());
 		await until("the leases are said", () => lists(held).length === 1);
 

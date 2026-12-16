@@ -210,6 +210,7 @@ mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;
+mod walked;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]
