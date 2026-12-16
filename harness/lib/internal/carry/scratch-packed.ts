@@ -60,6 +60,14 @@ import {
 	WHY,
 } from "./scratch-goes.ts";
 import {
+	type Entry,
+	KEEP_NAME,
+	KEEPS_NONE,
+	type Keep,
+	keepIn,
+	keptAt,
+} from "./scratch-keep.ts";
+import {
 	bytesUnder,
 	isTagged,
 	WEIGHED_MOST,
@@ -268,8 +276,9 @@ async function planned(
 	const stayed: Stayed[] =
 		typeof top === "string" ? [{ path: "./", why: top }] : [];
 	const going: Going[] = [];
-	const own = typeof top === "object" ? top : [];
-	const plan = { going, stayed, bounds, weigh };
+	const own = typeof top === "object" ? listFirst(top) : [];
+	const keep = await keepIn(packing.scratch);
+	const plan = { going, stayed, bounds, weigh, keep };
 	await gathered(packing, own, plan);
 	const apart = await apartOf(packing);
 	if (Array.isArray(apart)) {
@@ -283,6 +292,15 @@ async function planned(
 		return undefined;
 	}
 	return { within: withinBytes(going, stayed, bounds), stayed };
+}
+
+/**
+ * `entries` with the session's list first, so the archive opens with
+ * it and the machine it lands on reads it before any path it names.
+ */
+function listFirst(entries: readonly Dirent[]): Dirent[] {
+	const list = (entry: Dirent) => entry.name === KEEP_NAME;
+	return [...entries.filter(list), ...entries.filter((one) => !list(one))];
 }
 
 /**
@@ -323,6 +341,8 @@ interface Plan {
 	readonly stayed: Stayed[];
 	readonly bounds: Bounds;
 	readonly weigh: Weighing | undefined;
+	/** What the session's list keeps of the scratch itself. */
+	readonly keep: Keep;
 }
 
 /**
@@ -332,7 +352,8 @@ interface Plan {
  * scratch holds too, in whatever case, stays whole: laid where it
  * lands it would lie over the scratch's own. So does one under a
  * name of the harness's own, which the harness keeps only in the
- * scratch.
+ * scratch. The session's list speaks of the scratch alone, so of
+ * that folder it keeps nothing.
  */
 async function gathered(
 	packing: Packing,
@@ -341,6 +362,7 @@ async function gathered(
 	apart?: Apart & { readonly held: ReadonlySet<string> },
 ): Promise<void> {
 	const { going, stayed, bounds, weigh } = plan;
+	const keep = apart ? KEEPS_NONE : plan.keep;
 	// A tree left is named only where it lies in the scratch itself, so
 	// one under the folder apart is walked as any folder there is.
 	const from = apart ? { ...packing, scratch: apart.root, left: [] } : packing;
@@ -364,7 +386,7 @@ async function gathered(
 		const own: Going[] = [];
 		const inside: Stayed[] = [];
 		const room = bounds.entries - going.length;
-		const walk = { own, stayed: inside, room, weigh };
+		const walk = { own, stayed: inside, room, weigh, keep };
 		if (await walked(from, entry, "", walk, bounds)) {
 			going.push(...own.map((one) => (apart ? { ...one, apart } : one)));
 			stayed.push(...inside.map((one) => ({ ...one, path: said(one.path) })));
@@ -444,7 +466,7 @@ async function whyNoFolder(scratch: string): Promise<string | undefined> {
 }
 
 /** `path` as a record names it: a folder's ends `/`. */
-function named(path: string, entry: Dirent): string {
+function named(path: string, entry: Entry): string {
 	return entry.isDirectory() ? `${path}/` : path;
 }
 
@@ -455,17 +477,20 @@ interface Walk {
 	readonly room: number;
 	/** The entries it may still weigh of what it leaves, where it weighs. */
 	readonly weigh: Weighing | undefined;
+	/** The paths its session keeps of what is left as made again. */
+	readonly keep: Keep;
 }
 
 /**
  * Walks `entry` of the folder `under` (none: the scratch itself),
  * gathering what goes of it and naming what stays; answers false,
  * the walk ended, once it would take more entries than there is room
- * for.
+ * for. A folder left as made again is named whole, and of it only
+ * the paths its session keeps are walked.
  */
 async function walked(
 	packing: Packing,
-	entry: Dirent,
+	entry: Entry,
 	under: string,
 	walk: Walk,
 	bounds: Bounds,
@@ -473,9 +498,10 @@ async function walked(
 	const path = under === "" ? entry.name : `${under}/${entry.name}`;
 	const at = join(packing.scratch, ...path.split("/"));
 	if (packing.taken.includes(at) || packing.left?.includes(at)) return true;
+	const kept = walk.keep.holds(path);
 	const why =
-		staysByName(entry.name, under === "") ??
-		(await staysAs(entry, at, path, bounds));
+		staysByName(entry.name, under === "", kept) ??
+		(await staysAs(entry, { at, path, kept }, bounds));
 	if (typeof why === "string") {
 		const made = isMadeAgain(
 			why,
@@ -491,7 +517,9 @@ async function walked(
 			needed: !made,
 			...(bytes === undefined ? {} : { bytes }),
 		});
-		return true;
+		return made && entry.isDirectory()
+			? await keptUnder(packing, path, walk, bounds)
+			: true;
 	}
 	if (walk.own.length >= walk.room) return false;
 	const inside = entry.isDirectory()
@@ -509,13 +537,43 @@ async function walked(
 }
 
 /**
- * Why `entry` at `at` stays by what it is, or its size and time where
- * it goes.
+ * Walks each path its session keeps under the folder `path`, which
+ * stays as made again, naming each that stays whatever a list says;
+ * answers false once the walk ended for want of room.
+ */
+async function keptUnder(
+	packing: Packing,
+	path: string,
+	walk: Walk,
+	bounds: Bounds,
+): Promise<boolean> {
+	for (const line of walk.keep.under(path)) {
+		const kept = await keptAt(packing.scratch, path, line);
+		if (kept === undefined) continue;
+		if ("why" in kept) {
+			walk.stayed.push(kept);
+			continue;
+		}
+		const above = line.slice(0, line.lastIndexOf("/"));
+		if (!(await walked(packing, kept, above, walk, bounds))) return false;
+	}
+	return true;
+}
+
+/** Where an entry lies, and whether its session's list names it. */
+interface Lying {
+	readonly at: string;
+	readonly path: string;
+	readonly kept: boolean;
+}
+
+/**
+ * Why `entry` stays by what it is, or its size and time where it
+ * goes. A folder its session's list names goes whatever tag it holds.
  */
 async function staysAs(
-	entry: Dirent,
-	at: string,
-	path: string,
+	entry: Entry,
+	{ at, path, kept }: Lying,
 	bounds: Bounds,
 ): Promise<string | { readonly size: number; readonly modified: number }> {
 	if (entry.isSymbolicLink()) return WHY.link;
@@ -525,7 +583,7 @@ async function staysAs(
 		if (entry.isDirectory()) {
 			const inside = await lstat(join(at, ".git")).catch(() => undefined);
 			if (inside !== undefined) return WHY.checkout;
-			if (await isTagged(at)) return WHY.cache;
+			if (!kept && (await isTagged(at))) return WHY.cache;
 		}
 		const stood = await lstat(at);
 		if (entry.isFile() && stood.size > bounds.fileBytes)

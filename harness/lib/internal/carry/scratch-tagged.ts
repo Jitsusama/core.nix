@@ -31,7 +31,7 @@ const SIGNATURE = Buffer.from(
 	"latin1",
 );
 
-/** How a tag is opened: no link followed, no pipe waited on. */
+/** How a file is opened: no link followed, no pipe waited on. */
 const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
@@ -55,26 +55,38 @@ export function opensAsTag(held: Buffer): boolean {
 }
 
 /**
+ * The first `most` bytes of the plain file at `file`, looked at
+ * through no link, or nothing where none is there or it can't be
+ * read.
+ */
+export async function openingOf(
+	file: string,
+	most: number,
+): Promise<Buffer | undefined> {
+	try {
+		if (!(await lstat(file)).isFile()) return undefined;
+		const handle = await open(file, READ_AS_FILE);
+		try {
+			if (!(await handle.stat()).isFile()) return undefined;
+			const held = Buffer.alloc(most);
+			const { bytesRead } = await handle.read(held, 0, most, 0);
+			return held.subarray(0, bytesRead);
+		} finally {
+			await handle.close();
+		}
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Whether the folder at `folder` holds a cache's tag: a plain file
  * of the tag's name, looked at through no link, that opens with the
  * signature. One that can't be read marks nothing.
  */
 export async function isTagged(folder: string): Promise<boolean> {
-	const tag = join(folder, TAG_NAME);
-	try {
-		if (!(await lstat(tag)).isFile()) return false;
-		const handle = await open(tag, READ_AS_FILE);
-		try {
-			if (!(await handle.stat()).isFile()) return false;
-			const held = Buffer.alloc(SIGNATURE.length);
-			const { bytesRead } = await handle.read(held, 0, held.length, 0);
-			return opensAsTag(held.subarray(0, bytesRead));
-		} finally {
-			await handle.close();
-		}
-	} catch {
-		return false;
-	}
+	const held = await openingOf(join(folder, TAG_NAME), SIGNATURE.length);
+	return held !== undefined && opensAsTag(held);
 }
 
 /**

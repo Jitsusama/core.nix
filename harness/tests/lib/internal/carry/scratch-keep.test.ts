@@ -161,9 +161,10 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 		);
 
 		expect(keep.under("")).toEqual(["target/release"]);
-		expect(keep.holds("target/release/app")).toBe(true);
-		expect(keep.holds("target/released")).toBe(false);
-		expect(keep.holds("target")).toBe(false);
+		const held = ["target/release/app", "target/released", "target"];
+		expect(held.filter((path) => keep.holds(path))).toEqual([
+			"target/release/app",
+		]);
 		expect(keep.under("target")).toEqual(["target/release"]);
 	});
 
@@ -180,14 +181,15 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 		const bytes = keepOf(Buffer.from(`target/${"a".repeat(64 * 1024)}\n`));
 		const at = places();
 		mkdirSync(join(at.scratch, "KEEP"));
-		wrote(at.scratch, "KEEP/target", "a folder's\n");
+		wrote(at.scratch, "KEEP/target-release", "a folder's\n");
 		wrote(at.scratch, "target/release/app", "the binary\n");
 
-		expect(lines.holds("target/a")).toBe(false);
-		expect(bytes.under("target")).toEqual([]);
+		expect(lines.under("target"), "of 257 lines").toEqual([]);
+		expect(bytes.under("target"), "of a line past 64 KiB").toEqual([]);
 		expect(
-			keepOf(Buffer.from("target/a\n".repeat(256))).holds("target/a"),
-		).toBe(true);
+			keepOf(Buffer.from("target/a\n".repeat(256))).under("target"),
+			"of 256 lines",
+		).toEqual(["target/a"]);
 		expect((await packed(at))?.stayed).toEqual([
 			{ path: "target/", ...BUILT, bytes: 11 },
 		]);

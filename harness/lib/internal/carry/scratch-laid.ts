@@ -64,6 +64,7 @@ import {
 	WHY,
 	whyNotLaid,
 } from "./scratch-goes.ts";
+import { KEEP_NAME, KEEPS_NONE, keepOf } from "./scratch-keep.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
 import { opensAsTag, TAG_NAME } from "./scratch-tagged.ts";
 import {
@@ -274,6 +275,7 @@ function readEntries(
 	bounds: Bounds,
 ): string | undefined {
 	let at = 0;
+	let keep = KEEPS_NONE;
 	for (let entries = 1; ; entries += 1) {
 		const block = Buffer.alloc(BLOCK);
 		const got = readSync(archive, block, 0, BLOCK, at);
@@ -281,7 +283,8 @@ function readEntries(
 		if (read.kind === "end") return undefined;
 		if (read.kind === "refused") return endedAt(entries, read.why);
 		const { entry } = read;
-		const why = whyNot(entry, entries, bounds);
+		const kept = keep.holds(entry.path);
+		const why = whyNot(entry, entries, bounds, kept);
 		if (why !== undefined) return endedAt(entries, why, entry.path);
 		at += BLOCK;
 		if (entry.folder) {
@@ -293,23 +296,30 @@ function readEntries(
 			return endedAt(entries, "it ends inside a file", entry.path);
 		}
 		at += entry.size + paddingAfter(entry.size);
-		// No carry packs a folder a cache's tag marks, so none brings one.
-		if (basename(entry.path) === TAG_NAME && opensAsTag(held)) {
+		// A carry packs its session's list first, so it is read only there.
+		if (entries === 1 && entry.path === KEEP_NAME) keep = keepOf(held);
+		// No carry packs a folder a cache's tag marks unless that list
+		// names it, so none brings one.
+		if (!kept && basename(entry.path) === TAG_NAME && opensAsTag(held)) {
 			return endedAt(entries, WHY.cache, entry.path);
 		}
 		layFile(entry, held, laying.now, laid);
 	}
 }
 
-/** Why the entry numbered `entries` ends the laying, by a bound or its name. */
+/**
+ * Why the entry numbered `entries` ends the laying, by a bound or its
+ * name, `kept` saying the archive's own list names it.
+ */
 function whyNot(
 	entry: TarEntry,
 	entries: number,
 	bounds: Bounds,
+	kept: boolean,
 ): string | undefined {
 	if (entries > bounds.entries) return WHY.pastEntries(bounds);
 	if (entry.size > bounds.fileBytes) return WHY.large(bounds);
-	return whyNotLaid(entry.path);
+	return whyNotLaid(entry.path, kept);
 }
 
 /** Why the laying ended at the entry numbered `entry`, naming its path. */

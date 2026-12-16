@@ -22,6 +22,8 @@ scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
+`scratch-keep.ts` for the list a session writes of what it keeps
+of the folders left so,
 `above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,

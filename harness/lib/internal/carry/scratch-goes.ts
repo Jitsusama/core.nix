@@ -14,6 +14,8 @@
  * machine is turned down on a count of what it alone still holds:
  *
  * - the quest's temporary folder, `tmp`, which is never shared;
+ *   of it, of build output and of a tagged folder a session takes
+ *   what it names in its list, `KEEP` (scratch-keep.ts);
  * - build output, which is made again: a `target` or `node_modules`,
  *   and a `result` or `result-NAME`, as nix names its links;
  * - a folder a cache's tag marks, whatever it is named, which is
@@ -226,13 +228,21 @@ function namesASecret(name: string): boolean {
 /**
  * Why an entry named `name` stays whatever it is, `top` saying it
  * lies right in the scratch; nothing where its name keeps it from
- * nothing.
+ * nothing. Its session's list takes a path it names out of the
+ * names made again and no others (scratch-keep.ts), which `kept`
+ * says of this one.
  */
-export function staysByName(name: string, top: boolean): string | undefined {
+export function staysByName(
+	name: string,
+	top: boolean,
+	kept = false,
+): string | undefined {
 	const lower = name.toLowerCase();
 	if (name.startsWith(".")) return WHY.hidden;
-	if (top && lower === TMP) return WHY.tmp;
-	if (BUILT.includes(lower) || NIX_LINK.test(lower)) return WHY.built;
+	if (!kept && top && lower === TMP) return WHY.tmp;
+	if (!kept && (BUILT.includes(lower) || NIX_LINK.test(lower))) {
+		return WHY.built;
+	}
 	if (namesASecret(name)) return WHY.secret;
 	return undefined;
 }
@@ -241,15 +251,17 @@ export function staysByName(name: string, top: boolean): string | undefined {
  * Why the path `path` of an archive may not be laid in a scratch, or
  * nothing where it may: every part is held to the names that stay and
  * to the harness's own, and a path from the root, one that climbs
- * and one with an empty name in it are refused.
+ * and one with an empty name in it are refused. A path its session's
+ * list names, as `kept` says, is held to all but the names made
+ * again.
  */
-export function whyNotLaid(path: string): string | undefined {
+export function whyNotLaid(path: string, kept = false): string | undefined {
 	const parts = path.split("/");
 	for (const [at, part] of parts.entries()) {
 		if (part === "") return "a path from the root, or with an empty name";
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
-		const stays = staysByName(part, at === 0);
+		const stays = staysByName(part, at === 0, kept);
 		if (stays !== undefined) return stays;
 	}
 	return undefined;
