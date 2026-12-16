@@ -251,7 +251,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   declares none, one being emptied, and a hold or a sprout whose
   lane would be strict, are
   refused in a line; and a lane the node places beside, from a hold
-  whose own tree is cut of a repository, is asked carrying it.
+  whose own tree is cut of a repository, is asked carrying it. A
+  folder its asker's tree holds by a repository's very spelling is
+  meant before the word, and no tree is cut.
 - `regrows.rs`: a regrow asked through the worker socket, which is
   no sprout and is asked as one is, from a hold the node started,
   so its cases share a sprout's machine. It is heard from a hold

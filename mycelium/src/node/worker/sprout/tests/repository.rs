@@ -372,3 +372,24 @@ async fn a_lane_placed_beside_begins_in_a_tree_cut_of_the_repository_its_askers_
     );
     assert!(!given.exists(), "and nothing is started on skiff");
 }
+
+// A repository's word is a path of two parts too, so a folder its
+// asker's tree holds by that very name is meant before the word, as
+// one named `none` is: the lane begins in that folder, and no tree
+// is cut.
+#[tokio::test]
+async fn a_folder_named_as_a_repository_in_its_holds_tree_is_meant_before_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _) = a_machine(dir.path(), "skiff");
+    let program = dir.path().join("cut-of");
+    declares_one_here(&skiff, &program);
+    let named = dir.path().join(SAID);
+    fs::create_dir_all(&named).expect("a folder of that name");
+    let named = fs::canonicalize(&named).expect("it is there");
+
+    let asked = json!({"words": ["hello"], "folder": SAID});
+    let sprouted = sprouts(&skiff, asked).await.expect("it sprouts here");
+
+    assert_eq!(sprouted.folder, named, "in the folder so named");
+    assert_eq!(cut_as(&given, &program), None, "and no tree is cut");
+}
