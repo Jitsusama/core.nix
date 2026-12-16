@@ -202,6 +202,30 @@ async fn what_a_session_nobody_is_joined_to_was_handed_keeps_the_pace() {
     );
 }
 
+// A session at work counts each model call in its load, so that
+// moves as often as its step does, and no sender weighs a line by
+// it: counted alone of a session nobody is joined to, a call waits
+// for the minute as the step does, or the step's wait saves nothing.
+#[tokio::test(start_paused = true)]
+async fn a_call_counted_alone_by_a_session_nobody_is_joined_to_waits_out_the_minute() {
+    let linked = kestrel_holding(saying("reads", Some(("load", load(2, 7)))), Some(0)).await;
+    let called = saying("reads", Some(("load", load(2, 8))));
+    linked.kestrel.start_here("0e50", called, true);
+    let kept = linked.kept_by("zulu-1").await;
+    assert_eq!(
+        kept["load"]["now"]["calls"], 7,
+        "the calls skiff keeps 0e50 as having made a pace after it last went and \
+         under a minute, no terminal joined to its hold: {kept}"
+    );
+
+    tokio::time::advance(paced::REFRESH).await;
+    let kept = linked.kept_by("zulu-2").await;
+    assert_eq!(
+        kept["load"]["now"]["calls"], 8,
+        "the calls skiff keeps 0e50 as having made a minute after it last went: {kept}"
+    );
+}
+
 // Who shows a session is read from its holder's count, and only a
 // count of none says nobody does. A session a terminal is joined to
 // is shown, and its step goes on the pace as it did.
