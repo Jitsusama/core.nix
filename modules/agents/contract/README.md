@@ -195,7 +195,9 @@ makings.
 
 The home row reads `summary:mycelium`: its side, its strip and the six
 facts of its drawer. It is the one record watched while the launcher is
-shut, paced at ten seconds.
+shut, paced at ten seconds: the daemon makes it no oftener than its
+watch is told, and at every making again once a watch of it is told at
+once, as the open launcher's is.
 
 AI Spend is spend-watch's place of that name and Landed is the daemon's `landed`
 records, both as they are; the top's rows for them are served here and
