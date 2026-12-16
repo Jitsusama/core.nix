@@ -57,14 +57,23 @@ function env(): NodeJS.ProcessEnv {
 }
 
 /**
+ * How long a stand-in's saying of its spawner takes where no read
+ * begins meanwhile: long enough that one not waiting on it would.
+ */
+const SAYING_MS = 50;
+
+/**
  * Spawner operations that run each command through pi's own shell,
- * counting each time they were asked to say their spawner again.
+ * counting each time they were asked to say their spawner again. A
+ * saying takes SAYING_MS and is noted as it ends, or as a command
+ * begins meanwhile, so a read that didn't wait on it shows before it.
  */
 function spawner(commands: string[] = []): SpawnerOperations & {
 	retired: number;
 	resaid: number;
 } {
 	const local = createLocalBashOperations();
+	let begins: (() => void) | undefined;
 	const ops = {
 		retired: 0,
 		resaid: 0,
@@ -74,6 +83,7 @@ function spawner(commands: string[] = []): SpawnerOperations & {
 			settings: Parameters<SpawnerOperations["exec"]>[2],
 		) => {
 			commands.push(command);
+			begins?.();
 			return local.exec(command, cwd, settings);
 		},
 		retire: () => {
@@ -82,6 +92,11 @@ function spawner(commands: string[] = []): SpawnerOperations & {
 		spares: async () => true,
 		resay: async () => {
 			ops.resaid += 1;
+			await new Promise<void>((said) => {
+				begins = said;
+				setTimeout(said, SAYING_MS);
+			});
+			begins = undefined;
 			commands.push("said again");
 			return "taken" as const;
 		},
@@ -308,7 +323,7 @@ describe("a session's spawner", () => {
 describe("a read the node refuses for holding no word for its spawner", () => {
 	/** What the node says of a spawner its host hasn't said, in its own words. */
 	const NO_WORD =
-		"this asks below pi host process 7 through a pi-spawner this node can't tie to a session the host proves: it holds no word for the spawner, as where the host hasn't said it since this node started";
+		"this asks below pi host process 7 through a pi-spawner this node can't tie to a session the host proves: it holds no word for the spawner, as where the host hasn't said it since this node started or its word was refused (the node's log says why), or a process on the line has changed since";
 
 	/** A read of session-a's through a spawner stand-in, and what that was asked. */
 	async function readBelow(name: string) {

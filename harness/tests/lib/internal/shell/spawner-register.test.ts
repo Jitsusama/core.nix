@@ -406,15 +406,20 @@ describe("a host telling the node a spawner's session", () => {
 });
 
 describe("what a host is answered became of the word", () => {
-	/** What a telling of `answer`'s node comes to, the spawner going by `name`. */
+	/**
+	 * What a telling of `answer`'s node comes to, the spawner going by
+	 * `name`. Only a node that never answers, and a name that never comes,
+	 * are waited on briefly: a node that answers has the usual patience, so
+	 * a slow machine can't make a word it took a refused one.
+	 */
 	async function told(answer: Parameters<typeof node>[0], name = "pi-spawner") {
 		const stand = node(answer);
 		await stand.listening;
 		return registerSpawner(SPAWNED, "s-one", {
 			socket: stand.socket,
 			proc: procWith(SPAWNER, name),
-			patience: SHORT_PATIENCE_MS,
-			namePatience: SHORT_PATIENCE_MS,
+			...(answer === false ? { patience: BRIEFLY_MS } : {}),
+			namePatience: BRIEFLY_MS,
 			say: () => undefined,
 		});
 	}
@@ -458,7 +463,7 @@ describe("what a host is answered became of the word", () => {
 			registerSpawner(SPAWNED, "s-one", {
 				socket: join(folder(), "none.sock"),
 				proc: procWith(SPAWNER, "sh"),
-				namePatience: SHORT_PATIENCE_MS,
+				namePatience: BRIEFLY_MS,
 			}),
 		).resolves.toBe("unsaid");
 	});
