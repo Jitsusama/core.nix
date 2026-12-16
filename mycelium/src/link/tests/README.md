@@ -188,8 +188,10 @@ module:
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, the record
-  that tern made the machine a case keeps, and how an end starts on
-  a link another machine dialled, apart from its node.
+  that tern made the machine a case keeps, how an end starts on a
+  link another machine dialled, apart from its node, and the start
+  of a lane a session on tern sprouts on skiff with no repository,
+  with what skiff answers each other start of a worker it dialled.
 - `marks_ahead.rs`: a link let in while the millisecond past its
   machine's last drop is less than a keep ahead of the clock, as a
   clock set back leaves it. The link is let in at that millisecond,
@@ -347,4 +349,10 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was.
+  asked, its answer as it was. A sprout of a machine only declared
+  a worker is refused as each start of one no key proved.
+- `worker_sprouts.rs`: a lane a worker sprouts on the machine that
+  dialled it. Its start is handed to this machine's node said
+  proven, with gates answered or none; a worker's start that is no
+  sprout with no repository is refused in words that name one; and
+  the worker's end of a start for its starter goes to the node.

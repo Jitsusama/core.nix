@@ -45,18 +45,31 @@ folder. All but `advisor`, `convention-context` and
   `codemode-workflow`,
   `mesh-workflow`, `priority-workflow`, `stray-output-workflow`,
   `model-retry-workflow`, `crash-record-workflow`,
-  `secret-run-workflow`, `pineapple-workflow`, `firings-workflow`.
+  `secret-run-workflow`, `pineapple-workflow`, `firings-workflow`,
+  `line-needs-workflow`.
 
   `firings-workflow` counts how often a mechanism fired beside the
   times its condition held, in one file for the machine, and says
-  once when a day's holdings met no firing; the cache warmer and the
-  compaction classifier are counted so far. In ten days of one cloud machine's
+  once when a day's holdings met no firing; the cache warmer, the
+  compaction classifier and the lines the person types are counted
+  so far. In ten days of one cloud machine's
   sessions neither cache warmer kept an idle session's cache, and
   nothing showed an act that never happened: 2,039 wakes each wrote
   their whole conversation to the cache again. It adds no tool, no
   prompt text, no session entry, no message and no model call: it
   listens to pi's events, sets one timer a rest and asks idle
   warming's status on the bus.
+
+  `line-needs-workflow` sends a line the person types as a need on
+  the mesh, in their words whole, where it asks for something beyond
+  the mission of the session it was typed to. A line lived only in
+  that session, which reworded it smaller before anything reached
+  the cell that did the work. It is its own workflow because it
+  changes for its own reasons: how a line is judged, with two side
+  model calls a line off the session's loop, and where the person's
+  words may travel, which a machine's config says. It adds no tool
+  and no prompt text; it adds one log entry a line judged and one
+  message to the session for a line that asks beyond.
 
   `crash-record-workflow` has a pi that an uncaught error ends write
   the error and its stack to its session's log and the system's log

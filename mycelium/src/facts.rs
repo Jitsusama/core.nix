@@ -29,7 +29,9 @@ mod kit;
 mod known_here;
 mod made_by;
 pub(crate) mod misread;
+mod own_node;
 mod reached;
+mod runs_beside;
 mod stopped;
 mod stops_and_starts;
 mod talked;
@@ -37,12 +39,14 @@ mod work_disk;
 pub use attended::Attended;
 pub use booted::Booted;
 pub use built_from::{BuiltFrom, SystemFiles};
-pub use hardware::{Accelerator, Power};
+pub use hardware::{Accelerator, Cpu, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
+pub use own_node::{Bar, Count, Counted, OwnNode};
+pub use runs_beside::RunsBeside;
 pub use stopped::Stopped;
-pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
+pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
 pub use work_disk::WorkDisk;
 
@@ -615,6 +619,16 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What its node of the realm refused sessions because they run
+    /// on a worker machine, the UTC day and the day before
+    /// ([`crate::unlike`]). None from a machine measured to stand in
+    /// or too old to say, and where the word is in no shape known.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::unlike::heard"
+    )]
+    pub unlike: Option<Box<crate::unlike::Unlike>>,
     /// The commit its system was built from and since when, as the
     /// system's own files say them ([`BuiltFrom`]). None where they
     /// name no commit, from a node too old to say, and where the
@@ -636,64 +650,19 @@ pub struct Machine {
         deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
+    /// What its node of the realm itself takes of it ([`OwnNode`]).
+    /// None from a node that keeps no counts of itself or is too old
+    /// to say, and where the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "own_node::heard"
+    )]
+    pub node: Option<Box<OwnNode>>,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
     pub misread: Vec<&'static str>,
-}
-
-/// The runs a machine takes for the machines beside it: what a worker
-/// machine's door turned away and the machine beside it ran. A machine's
-/// own word of itself, the names in it the machines that asked as its
-/// links' ends said them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RunsBeside {
-    /// How many go on it now for each machine that asked, one with none
-    /// left out.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub going: BTreeMap<String, u32>,
-    /// How many it has taken since its node started, each counted as
-    /// it began, so those refused are left out.
-    #[serde(default)]
-    pub ran: u64,
-}
-
-impl RunsBeside {
-    /// The most machines that asked which another machine's word is
-    /// kept for, more than a node of this build runs for at once.
-    const MOST_MACHINES: usize = 16;
-
-    /// The longest name another machine's word keeps such a machine by.
-    const LONGEST_MACHINE: usize = 64;
-
-    /// The word as another machine's node said it, bounded where it
-    /// is read: a machine with none going, one not named as a machine
-    /// is (letters, digits, `-`, `_` and `@`) and any past
-    /// [`Self::MOST_MACHINES`] are left out, and a word that doesn't
-    /// read as this build's is none, so that a newer node's word costs its
-    /// record only this, never the whole machine.
-    ///
-    /// # Errors
-    ///
-    /// Fails only where the reader that hands the word does, as on
-    /// text that is no JSON.
-    pub fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        let said = crate::heard::misread::word("beside", said)?;
-        let Some(mut heard) = crate::heard::misread::mapped::<Self>("beside", said) else {
-            return Ok(None);
-        };
-        let named = |machine: &str| {
-            !machine.is_empty()
-                && machine.len() <= Self::LONGEST_MACHINE
-                && (machine.bytes())
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'@'))
-        };
-        (heard.going).retain(|machine, going| *going > 0 && named(machine));
-        while heard.going.len() > Self::MOST_MACHINES {
-            heard.going.pop_last();
-        }
-        Ok(Some(heard))
-    }
 }
 
 /// The system a machine measured here says it is, as Rust names it.
@@ -1024,21 +993,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     }
 }
 
-/// A machine's processor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Cpu {
-    /// Its name, such as "Intel(R) Core(TM) Ultra X7 358H".
-    pub model: Option<String>,
-    /// How many it runs at once: the machine's, not what this process may
-    /// use.
-    pub cores: Option<u32>,
-    /// The share of the last few seconds its cores spent busy, 0 to 1, as
-    /// [`busy`](crate::busy) counts it; unknown from a node too old to say,
-    /// a system that doesn't count it, or before a stretch has passed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub busy: Option<f64>,
-}
-
 /// This boot's id, where the system mints one at each boot: the id the
 /// harness writes in a session's owner, so the two agree on which parks
 /// this boot made. None where the system names no boot, or hasn't said.
@@ -1094,6 +1048,11 @@ pub enum AcceleratorKind {
 pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
     let mut machine = measure(name, sources);
     machine.declared = machine.declared.map(|said| said.in_realm(realm));
+    let now = jiff::Timestamp::now().as_second();
+    // As with how busy it is: one measured to stand in says none.
+    let counts = sources.busy.then_some(&sources.reached);
+    machine.node = counts.and_then(|beside| own_node::read(beside, realm, now));
+    machine.unlike = crate::unlike::kept_beside(&sources.taken, realm, sources.busy);
     machine
 }
 
@@ -1343,8 +1302,11 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system.harness),
+        starts_under: BuiltFrom::starts_under(&sources.system),
+        // Only a measure for a realm says it, of that realm's node.
+        node: None,
         misread: Vec::new(),
     }
 }
@@ -2175,12 +2137,18 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_boot;
 
+    // What a machine's node of the realm itself takes of it.
+    mod says_its_node;
+
     // The commit a machine's system was built from, and since when.
     mod says_what_it_was_built_from;
 
     // The commit the harness a machine's sessions start under was
     // built from, and since when.
     mod says_what_it_starts_under;
+
+    // What a machine refused sessions for running on a worker.
+    mod says_what_it_refused;
 
     // A word another node said, read whatever its shape.
     mod hears_a_word_of_any_shape;

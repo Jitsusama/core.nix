@@ -369,7 +369,7 @@
         && !((given [ ]).account ? chunks_short)
       );
 
-  # The two ways the guide gives a machine out of core's classes: all of
+  # The two ways the README gives a machine out of core's classes: all of
   # them forced to none, which turns its nightly count off, and one set
   # to null, which the guard then never reads. Each is read from the
   # config as the guard is given it.

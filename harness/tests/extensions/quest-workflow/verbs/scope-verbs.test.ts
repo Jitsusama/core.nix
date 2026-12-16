@@ -230,8 +230,8 @@ describe("conclude / retire scope", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("expected a refusal");
-		expect(result.guidance).toContain(`id: ${a.id}`);
-		expect(result.guidance).toContain("unload");
+		expect(result.guidance).toContain(`id: ${a.id.slice(-6)}`);
+		expect(result.guidance).toContain("use `retract`");
 		expect(readFileSync(a.path, "utf8")).toMatch(/status: active/);
 	});
 

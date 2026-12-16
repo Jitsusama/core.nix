@@ -9,6 +9,11 @@
 //! words and ids leave). So Google is asked nothing for a cell, and the
 //! sign-in stays the daemon's.
 //!
+//! google-senses read-mail WORD SOCKET is the same for the mail, as the
+//! mail's reader runs it: the daemon is asked for the mail it holds
+//! (src/sense/mail.rs says which units). It keeps nothing between
+//! rounds, so it needs no folder for marks.
+//!
 //! Only the account the machine declares for its realm is read, in
 //! `MYCELIUM_ACCOUNT`, as the receptors say only that one
 //! (src/receptor.rs): the daemon's own word for who is signed in must
@@ -16,9 +21,12 @@
 //! work realm's cells. With another signed in, or none, or before the
 //! daemon has heard Google since it started, nothing is said and it
 //! ends 75, which the reader takes as none read and says of the source;
-//! a round later reads again. Its marks, what moved since the round
-//! before, are kept in `$STATE_DIRECTORY`, the folder the reader hands
-//! it, written whole or not at all.
+//! a round later reads again. The calendar's marks, what moved since
+//! the round before, are kept in `$STATE_DIRECTORY`, the folder the
+//! reader hands it, written whole or not at all. A socket named from
+//! the runtime folder with no runtime folder said ends 69: it is never
+//! looked for under whatever folder the program was started in, where
+//! anything could have made one.
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit. Its lines are the reader's to parse, so
@@ -32,10 +40,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use google::sense::{Event, Marks, lines};
+use google::sense::mail::Letter;
+use google::sense::{Event, Marks, lines, mail};
 use serde_json::{Value, json};
-use terminal_kit::flags;
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Exit, Failure, Help, flags};
 
 /// How long the daemon has to take the ask, and to answer it: a word
 /// over its socket, answered in milliseconds, well inside the minute
@@ -52,7 +60,7 @@ const MARKS: &str = "calendar.json";
 fn help() -> Help {
     Help::new(
         "google-senses",
-        "what cells sense of the calendar, for its reader",
+        "what cells sense of the calendar and the mail, for their readers",
     )
     .group()
     .subcommand(
@@ -77,24 +85,47 @@ fn help() -> Help {
             "no account is declared, or no folder for marks",
         ),
     )
+    .subcommand(
+        Help::new(
+            "read-mail",
+            "says what each unit on its input of the mail holds",
+        )
+        .argument("<word>", "what the machine calls the mail")
+        .argument("<socket>", "where google's daemon answers")
+        .example(
+            "google-senses read-mail work daemons/google.sock",
+            "a line a unit, the socket in the runtime folder",
+        )
+        .exit(Exit::Done, "every unit read here was said")
+        .exit(Exit::Unavailable, "google's daemon didn't answer")
+        .exit(
+            Exit::TryAgain,
+            "nothing is said yet: Google unheard, or not the account declared",
+        )
+        .exit(Exit::Config, "no account is declared"),
+    )
     .example(
         "google-senses read work daemons/google.sock",
         "a line a unit, the socket in the runtime folder",
     )
 }
 
+/// The commands it answers to, to put a wrong one right by.
+const COMMANDS: [&str; 2] = ["read", "read-mail"];
+
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         match context.args.split_first() {
-            Some((command, [word, socket])) if command == "read" => {
-                said(word, &rooted(Path::new(socket)))
+            Some((command, [word, socket])) if command == "read" => said(word, Path::new(socket)),
+            Some((command, [word, socket])) if command == "read-mail" => {
+                said_mail(word, Path::new(socket))
             }
-            Some((command, _)) if command == "read" => Err(Failure::new(
+            Some((command, _)) if COMMANDS.contains(&command.as_str()) => Err(Failure::new(
                 Exit::Usage,
-                "google-senses read takes WORD and SOCKET",
+                format!("google-senses {command} takes WORD and SOCKET"),
             )
-            .try_this("google-senses read --help")),
-            Some((command, _)) => Err(flags::unknown("command", command, &["read"])),
+            .try_this(format!("google-senses {command} --help"))),
+            Some((command, _)) => Err(flags::unknown("command", command, &COMMANDS)),
             // Typed bare it is a group, which the kit answers with its
             // help before this runs.
             None => Ok(()),
@@ -103,24 +134,66 @@ fn main() -> ExitCode {
 }
 
 /// `socket` from the runtime folder where it is named from there, as a
-/// unit's words can't say where that is.
-fn rooted(socket: &Path) -> PathBuf {
-    match std::env::var_os("XDG_RUNTIME_DIR") {
-        Some(runtime) if socket.is_relative() => Path::new(&runtime).join(socket),
-        _ => socket.to_owned(),
+/// unit's words can't say where that is. One named from there with no
+/// runtime folder said is no socket to ask: the folder the program
+/// runs in is never searched for it.
+fn rooted(socket: &Path) -> Result<PathBuf, Failure> {
+    if socket.is_absolute() {
+        return Ok(socket.to_owned());
     }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|runtime| Path::new(runtime).is_absolute())
+        .map(|runtime| Path::new(&runtime).join(socket))
+        .ok_or_else(|| {
+            Failure::new(Exit::Unavailable, "google's daemon didn't answer")
+                .because("its socket is named from a runtime folder, and none is said")
+        })
 }
 
-/// Says each wanted unit of the calendar `word`, read from the daemon
-/// at `socket`, and keeps the marks.
-fn said(word: &str, socket: &Path) -> Result<(), Failure> {
-    let declared = std::env::var("MYCELIUM_ACCOUNT")
+/// The account the machine declares for its realm, the only one read.
+fn declared() -> Result<String, Failure> {
+    std::env::var("MYCELIUM_ACCOUNT")
         .ok()
         .filter(|account| !account.is_empty())
         .ok_or_else(|| {
             Failure::new(Exit::Config, "no account is declared to read for cells")
                 .because("MYCELIUM_ACCOUNT is unset")
+        })
+}
+
+/// What the daemon at `socket` answers of `kinds` and the account.
+fn answered(socket: &Path, kinds: &[&str]) -> Result<Value, Failure> {
+    asked(&rooted(socket)?, kinds).map_err(|error| {
+        Failure::new(Exit::Unavailable, "google's daemon didn't answer").because(error.to_string())
+    })
+}
+
+/// Writes each of `lines` on the output.
+fn wrote(lines: &[Value]) -> Result<(), Failure> {
+    let mut out = std::io::stdout().lock();
+    for line in lines {
+        writeln!(out, "{line}").map_err(|error| {
+            Failure::new(Exit::Failed, "the lines couldn't be written").because(error.to_string())
         })?;
+    }
+    Ok(())
+}
+
+/// Says each wanted unit of the mail `word`, read from the daemon at
+/// `socket`.
+fn said_mail(word: &str, socket: &Path) -> Result<(), Failure> {
+    let declared = declared()?;
+    let units = units()?;
+    let answer = answered(socket, &["mail", "lately"])?;
+    let (records, _) = held(&answer, &declared)?;
+    let letters: Vec<Letter> = records.iter().filter_map(Letter::read).collect();
+    wrote(&mail::lines(&letters, &units, word))
+}
+
+/// Says each wanted unit of the calendar `word`, read from the daemon
+/// at `socket`, and keeps the marks.
+fn said(word: &str, socket: &Path) -> Result<(), Failure> {
+    let declared = declared()?;
     let folder = std::env::var_os("STATE_DIRECTORY")
         .map(PathBuf::from)
         .ok_or_else(|| {
@@ -128,10 +201,13 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
                 .because("STATE_DIRECTORY is unset")
         })?;
     let units = units()?;
-    let answer = asked(socket).map_err(|error| {
-        Failure::new(Exit::Unavailable, "google's daemon didn't answer").because(error.to_string())
-    })?;
-    let (events, heard) = held(&answer, &declared)?;
+    let answer = answered(socket, &["meeting", "held"])?;
+    let (records, heard) = held(&answer, &declared)?;
+    let events: Vec<Event> = records
+        .iter()
+        .filter_map(|record| record.get("meeting").or_else(|| record.get("held")))
+        .filter_map(|meeting| serde_json::from_value(meeting.clone()).ok())
+        .collect();
     let file = folder.join(MARKS);
     // Marks not there are a first round's, which has said nothing yet,
     // and marks torn are begun anew rather than end every round after:
@@ -142,13 +218,7 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
         .and_then(|kept| serde_json::from_slice::<Marks>(&kept).ok())
         .unwrap_or_default();
     let now = jiff::Timestamp::now().as_millisecond();
-    let lines = lines(&events, &units, word, now, heard, &mut marks);
-    let mut out = std::io::stdout().lock();
-    for line in &lines {
-        writeln!(out, "{line}").map_err(|error| {
-            Failure::new(Exit::Failed, "the lines couldn't be written").because(error.to_string())
-        })?;
-    }
+    wrote(&lines(&events, &units, word, now, heard, &mut marks))?;
     keep(&file, &marks).map_err(|error| {
         Failure::new(Exit::Failed, "the marks couldn't be kept").because(error.to_string())
     })
@@ -176,13 +246,14 @@ fn units() -> Result<Vec<String>, Failure> {
     Ok(units)
 }
 
-/// What the daemon at `socket` answers, asked for its meetings, those
-/// held lately and how the account stands.
-fn asked(socket: &Path) -> std::io::Result<Value> {
+/// What the daemon at `socket` answers, asked for what it holds of
+/// `kinds` and how the account stands.
+fn asked(socket: &Path, kinds: &[&str]) -> std::io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
-    let ask = json!({"id": "senses", "ask": "list", "kind": ["meeting", "held", "account"]});
+    let kinds: Vec<&str> = kinds.iter().copied().chain(["account"]).collect();
+    let ask = json!({"id": "senses", "ask": "list", "kind": kinds});
     writeln!(stream, "{ask}")?;
     // Whatever else the daemon says first is passed over.
     for line in BufReader::new(stream.take(MOST)).lines() {
@@ -194,9 +265,9 @@ fn asked(socket: &Path) -> std::io::Result<Value> {
     Err(std::io::Error::other("it hung up before it answered"))
 }
 
-/// The meetings `answer` holds and when Google was heard, where the
+/// The records `answer` holds and when Google was heard, where the
 /// account signed in is the one `declared`.
-fn held(answer: &Value, declared: &str) -> Result<(Vec<Event>, i64), Failure> {
+fn held<'a>(answer: &'a Value, declared: &str) -> Result<(&'a [Value], i64), Failure> {
     let wait = |what: &str| Failure::new(Exit::TryAgain, what.to_owned());
     if answer.get("error").is_some() {
         return Err(Failure::new(
@@ -226,12 +297,7 @@ fn held(answer: &Value, declared: &str) -> Result<(Vec<Event>, i64), Failure> {
             "the account signed in isn't the one declared for cells",
         ));
     }
-    let events = records
-        .iter()
-        .filter_map(|record| record.get("meeting").or_else(|| record.get("held")))
-        .filter_map(|meeting| serde_json::from_value(meeting.clone()).ok())
-        .collect();
-    Ok((events, heard))
+    Ok((records, heard))
 }
 
 /// Keeps `marks` at `file`, whole or not at all. The file written

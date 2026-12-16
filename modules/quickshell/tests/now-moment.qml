@@ -5620,6 +5620,37 @@ ShellRoot {
             JSON.stringify(actsOf(reachedAgain).slice(0, 2))
                 === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go"])
                 && reachedAgain !== ridingOn, JSON.stringify(actsOf(reachedAgain)));
+        // A session heard again and still asking, whose answer went with the daemon that
+        // held it, says so on its row as one unheard does: when he gave it and to answer
+        // again, at its side and in its drawer, with every act it had (VV0WMB's ruling,
+        // 2026-12-16). The daemon says when on the want it serves (wants/kept.rs).
+        const heardLostAt = Date.parse("2025-11-13T19:12:00.000Z");
+        const heardLostSaid = now.forYouSaid(Date.now()).clock(heardLostAt);
+        const twoWays = { want: "question@2026-11-12T07:00:00.000Z", own: true,
+            choices: [{ value: "push", label: "Yes", description: "", recommended: true },
+                { value: "wait", label: "Not yet", description: "", recommended: false }] };
+        agents.wants = { WANTB: { answers: twoWays } };
+        const heardAsking = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt } };
+        const heardLost = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const heardLostFacts = (heardLost?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        expect("a session heard again whose answer was lost says when he gave it, to answer again",
+            heardLostSaid.includes("2025") && heardLost !== heardAsking
+                && heardLost.side === `answered ${heardLostSaid} \u00b7 lost before its session`
+                    + " got it \u00b7 answer again"
+                && JSON.stringify(heardLostFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${heardLostSaid} \u00b7 lost when the agents daemon stopped, before its`
+                        + " session got it \u00b7 answer again"], ["Session", "Session B"]])
+                && JSON.stringify(actsOf(heardLost)) === JSON.stringify(actsOf(heardAsking)),
+            JSON.stringify([heardLostSaid, heardLost?.side, heardLostFacts, actsOf(heardLost)]));
+        // A mark that is no time is no mark: the row reads as one never answered.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: "soon" } };
+        const heardUnmarked = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("a heard session's mark that is no time says nothing of an answer",
+            heardUnmarked.side === "needs your answer \u00b7 2 choices"
+                && !heardUnmarked.drawer().facts.some(one => one.label === "Your Answer"),
+            JSON.stringify([heardUnmarked.side, heardUnmarked.drawer().facts]));
+        agents.wants = {};
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
         Sessions.knowns = { WANTB: "WANTB question@1" };
@@ -5793,12 +5824,78 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // As Super+N's letter it is said from that record too, the only place it
+        // stands: named for its session, saying its line and what led to it, each
+        // answer below saying what follows it, and held still, with no session
+        // heard to go to. Before, a letter read the session behind every ask, so
+        // one kept of a session unheard threw as the launcher showed it (a gate
+        // on main, 2026-12-16: the kept ask and the letter's head met at none).
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { whole: "The road forks past the mill.\n\nWhich way?",
+                answers: { want: `question@${goneAt}`, own: true, choices: [
+                    { value: "north", label: "North", description: "it takes the ridge" },
+                    { value: "south", label: "South" }] } })];
+        const pile = now.letters;
+        const keptLetter = pile.things().find(thing => thing.from === "session"
+            && thing.item.cell() === null);
+        expect("an ask kept of a session unheard is a thing of the pile's, with no session",
+            keptLetter !== undefined, JSON.stringify(pile.things().map(thing => thing.is)));
+        const goneSays = pile.saysOf(keptLetter);
+        same("its letter says its session's title, its line, what led to it and since when",
+            [goneSays.triggered, goneSays.is, goneSays.led, goneSays.holds, goneSays.since],
+            ["Session Gone", "Which way?", "The road forks past the mill.", "Session Gone",
+                goneAt]);
+        const pileWasOn = pile.on;
+        pile.on = keptLetter.is;
+        const keptRows = pile.rows();
+        same("its place is named for that session, and what it is stands still, saying "
+            + "what he can do is below",
+            [pile.named(), keptRows[0].name, keptRows[0].still, keptRows[0].stillWhy],
+            ["Session Gone", "Which way?", true,
+                "nowhere to go for this \u00b7 what you can do is below"]);
+        same("under it stand the answers its record offers, the first saying what follows "
+            + "it, then his own words and Put It Off",
+            keptRows.slice(1).map(row => [row.name, row.note ?? ""]),
+            [["North", "it takes the ridge"], ["South", ""], ["In Your Own Words", ""],
+                ["Put It Off", ""]]);
+        pile.on = pileWasOn;
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
             goneRow() === undefined && ForYouHolds.count === countBefore
                 && now.forYouBands.all.length === needsBefore,
             JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
         [theLauncher.said, theLauncher.saidLoose] = footGone;
+        // A question its session asks again says when it was first asked (the
+        // harness's firstSince): For You weighs it from then, whether the daemon
+        // keeps it unheard, its session is heard, or it stands beside that
+        // session's first, and names it by its new start still.
+        const firstAskedAt = "2026-12-12T03:00:00.000Z";
+        const askedAgainAt = "2026-12-12T03:50:00.000Z";
+        const againAsk = { address: "AGAIN", title: "Again", wants: "question",
+            known: "AGAIN question@3", said: "Which tide?", answers: null,
+            since: askedAgainAt, firstSince: firstAskedAt };
+        const againWeighed = () => JSON.stringify(now.forYouItems
+            .filter(item => String(item.is).startsWith("want:AGAIN:"))
+            .map(item => [item.is, item.thing.since]));
+        const againMeant = JSON.stringify(
+            [[`want:AGAIN:question:${askedAgainAt}`, firstAskedAt]]);
+        const wantingWas = Sessions.wanting;
+        Sessions.unheardAsks = [againAsk];
+        expect("an ask kept unheard that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.unheardAsks = [];
+        Sessions.wanting = [{ address: "AGAIN", title: "Again", presence: { wants: {
+            kind: "question", said: "Which tide?", since: askedAgainAt,
+            firstSince: firstAskedAt } } }];
+        expect("a heard session's ask that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.wanting = wantingWas;
+        const besideWas = [Sessions.running, Sessions.beside];
+        Sessions.running = [{ address: "AGAIN", title: "Again", presence: {} }];
+        Sessions.beside = { AGAIN: [Object.assign({ beside: true }, againAsk)] };
+        expect("an ask beside its session's first that was asked again is weighed from then",
+            againWeighed() === againMeant, againWeighed());
+        [Sessions.running, Sessions.beside] = besideWas;
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and

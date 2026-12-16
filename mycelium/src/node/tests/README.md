@@ -573,7 +573,7 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one session of a quest at a time and
+  agents; a reason that holds; a quest's sessions in one turn and
   four quests' between a pair of machines, a fifth refused by the
   oldest turn's quest and asked once one goes, a refusal letting the
   turn go; a machine not given the quest to write, refused with whose
@@ -1915,3 +1915,12 @@ areas sharing one would hide one from a reader:
   word named in its first 64 characters with its control characters
   escaped, and the reason as the asker read it, apostrophes as they
   are.
+- `words_passed.rs`: what a telling of a presence costs the node.
+  One that moves only the words a session says for a viewer (its
+  step and what that is, its footer, what it has used, the lines it
+  pins and when it was written) lists no hold and is passed on to
+  each watch as a whole judgement would make it, a session on
+  another machine too, the hold found of it kept. Any other word
+  moved, and a session come or ended, judges whole. Words passed on
+  take no number, so an ask that waits is answered by a judgement.
+  A judgement lists what is held once.
