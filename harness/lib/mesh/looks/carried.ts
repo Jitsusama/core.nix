@@ -86,3 +86,12 @@ export function carriedOf(file: string): Carried | undefined {
 	const { at, merged } = parsed;
 	return isTime(merged) && merged <= at ? { at, merged } : { at };
 }
+
+/**
+ * What the net's judge is told of the change `file` keeps (untold.ts's
+ * `Known`): when it came by a carry, where it did.
+ */
+export function cameBy(file: string): { readonly carriedAt?: number } {
+	const carried = carriedOf(file);
+	return carried === undefined ? {} : { carriedAt: carried.at };
+}
