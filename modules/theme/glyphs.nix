@@ -2178,6 +2178,55 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyOfferingRising;
   };
+  # At his bag's mouth, the bag stood in front of him with its lip at his column
+  # 11: his head down at the lip, then drawn back over planted legs with the
+  # letter. And a letter held as a stride holds it, a foreleg reaching forward
+  # and then drawn back, for sweeping one off the edge.
+  puppyTuggingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyTuggingA;
+  };
+  puppyTuggingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyTuggingB;
+  };
+  puppySweepingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySweepingA;
+  };
+  puppySweepingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySweepingB;
+  };
+  # The breath in his nosing, his tail eased a row; stood with his head lifted
+  # to her; and his forelegs down with his rump still half up, between
+  # puppyCrouchingC and puppyLying.
+  puppyNosingEasing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyNosingEasing;
+  };
+  puppyLookingOver = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyLookingOver;
+  };
+  puppyDowning = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyDowning;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than
