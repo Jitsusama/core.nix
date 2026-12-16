@@ -278,7 +278,33 @@ export function loaded(start: unknown[] = [], id = SESSION) {
 				details,
 				isError,
 			}),
+		/** A `quest` call asking `input` is answered with `details`. */
+		spawns: (input: object, details: unknown) =>
+			session.fire("tool_result", {
+				toolName: "quest",
+				input,
+				content: [{ type: "text", text: "Opened." }],
+				details,
+				isError: false,
+			}),
 	};
+}
+
+/** Compactions since a telling that have a session told again. */
+const TOLD_AGAIN_AFTER = 3;
+
+/**
+ * As many compactions more of a session's log as have it told again,
+ * a minute apart from `from`.
+ */
+export async function compactedAgain(
+	session: { compacts: () => Promise<unknown> },
+	from: number,
+): Promise<void> {
+	for (let done = 0; done < TOLD_AGAIN_AFTER; done++) {
+		vi.setSystemTime(from + done * 60_000);
+		await session.compacts();
+	}
 }
 
 /** `count` compactions of a session's log, an hour apart, the last at noon. */

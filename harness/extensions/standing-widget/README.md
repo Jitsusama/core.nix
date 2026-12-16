@@ -101,9 +101,8 @@ left Landed naming the change before.
   the compactions the session's log holds in the last day beside the
   landings its quest's record holds in that day, the cells with a
   question put to it and unanswered, its plan's unchecked items and
-  the live quests under its own, the cells it started with
-  `mesh_sprout` in that day, and then the start rule whole and the
-  tool that starts a cell.
+  the live quests under its own, the cells it started in that day,
+  and then the start rule whole and the tool that starts a cell.
   - Three signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
     more cells with a question put to it unanswered in two hours;
@@ -116,9 +115,13 @@ left Landed naming the change before.
     question is signed with, so a peer that signs with two counts
     as two.
   - It is told the first time a sign holds, again once the session
-    has compacted since, and again where a sign holds that did not at
-    the last telling; never because a count only grew, nor for a sign
-    that went and came back before the next compaction. Like the
+    has compacted three times since (the sign anew, counted from the
+    telling), and again where a sign holds that did not at the last
+    telling; never because a count only grew, nor for a sign that
+    went and came back. One compaction more was enough at first: on
+    16 December a session on his laptop that compacted twice in 132
+    seconds was told twice, and one on a cloud machine three times
+    in its first two hours. Like the
     reading it is not told where the mesh names no address for the
     session, where its record can't be counted, where its line
     couldn't be written or where a wait on its count runs past two
@@ -132,11 +135,18 @@ left Landed naming the change before.
   - Each telling is one line of this machine's record, a file a UTC
     day under the state folder's `outgrown/`, and one `outgrown-told`
     entry of the session's log. Each cell the session then starts
-    with `mesh_sprout` is a `split` line beside it naming the telling
-    it came after, and an `own-split` entry where the record kept the
-    line: a measure counts the pairs, which are cells started on this
-    sign with nobody's word. The start's answer is read as it passes,
-    so the tool that starts a cell knows nothing of this.
+    is a `split` line beside it naming the telling it came after, and
+    an `own-split` entry where the record kept the line: a measure
+    counts the pairs, which are cells started on this sign with
+    nobody's word. A start is a `mesh_sprout` answered, or a spawn
+    of the session's own hypha that began a session and neither
+    reached, adopted nor reopened one
+    (`lib/internal/quest/sessions/spawn-started.ts`), whose line says
+    `by: spawn`: on his laptop a piece of a hypha's own goes by a
+    spawn, and on 16 December a session there spawned twice after
+    its telling while the record said it had started nothing. The
+    start's answer is read as it passes, so the tool that starts a
+    cell knows nothing of this.
   - What the record is worth to a measure: a telling's line was kept
     to be said, a moment before it was; a `split` line is a start
     asked and answered, and a start asked again under its name is

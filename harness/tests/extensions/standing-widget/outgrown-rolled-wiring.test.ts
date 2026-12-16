@@ -10,6 +10,7 @@ import { ROLLOVER_CARRY } from "../../../lib/internal/session/rollover.ts";
 import {
 	AGAIN,
 	compacted,
+	compactedAgain,
 	FORK,
 	fakeSession,
 	HOUR,
@@ -58,14 +59,13 @@ describe("a session whose log has rolled over", () => {
 
 	it("counts the cells it started and the compactions it had before the roll", async () => {
 		const fresh = loaded((await toldAndSplit()).rolls(), ROLLED);
-		vi.setSystemTime(NOON + HOUR);
-		await fresh.compacts();
+		await compactedAgain(fresh, NOON + HOUR);
 
 		const told = await fresh.stands();
 
 		expect([told?.split("\n")[1], told?.split("\n")[4]]).toEqual([
-			"Compactions this session's log holds in the last day: 4. Landings this hypha's record holds in that day: 0.",
-			"Cells this session started with mesh_sprout in the last day: 1.",
+			"Compactions this session's log holds in the last day: 6. Landings this hypha's record holds in that day: 0.",
+			"Cells this session started in the last day: 1.",
 		]);
 	});
 
@@ -152,7 +152,7 @@ describe("a session whose log was forked from another's", () => {
 	/** What a fork with nothing of its own is told of a log that was told. */
 	const ITS_OWN = [
 		"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: 0.",
-		"Cells this session started with mesh_sprout in the last day: 0.",
+		"Cells this session started in the last day: 0.",
 	];
 
 	it("is told for itself, the other's telling and start being no one of its own", async () => {

@@ -61,7 +61,9 @@ export const MOST_LINE_BYTES = 1024;
 /**
  * Compactions in a day from which a session is read as summarizing
  * itself. One or two is a long piece of work; from three on, each
- * summary is made of summaries, and what the first held is gone.
+ * summary is made of summaries, and what the first held is gone. It
+ * is also how many more a told session has before it is told again:
+ * the sign anew, counted from its last telling.
  */
 const SUMMARISING_FROM = 3;
 
@@ -166,7 +168,7 @@ export function outgrownSaid(counted: Outgrowth): string {
 		`${compactions} ${landings}`,
 		`Cells with a question put here in two hours and unanswered: ${whole(counted.unanswered)}.`,
 		...(counted.quest ? [under] : []),
-		`Cells this session started with mesh_sprout in the last day: ${whole(counted.started)}.`,
+		`Cells this session started in the last day: ${whole(counted.started)}.`,
 		START_RULE,
 	].join("\n");
 }
@@ -211,7 +213,16 @@ export interface SplitLine {
 	readonly machine?: string;
 	/** The id the start's answer said it is held by there. */
 	readonly held?: string;
+	/**
+	 * The tool that started it where that was a spawn; a line that
+	 * says none is a `mesh_sprout` start, as every line kept before
+	 * this was said is.
+	 */
+	readonly by?: "spawn";
 }
+
+/** What a start's answer named of the cell that began. */
+export type StartedWhere = Pick<SplitLine, "machine" | "held" | "by">;
 
 /** Who a line is about, and when. */
 interface Said {
@@ -266,7 +277,7 @@ export function outgrownLine(
 export function splitLine(
 	said: Said,
 	told: OutgrownLine | undefined,
-	where: { readonly machine?: string; readonly held?: string } = {},
+	where: StartedWhere = {},
 ): SplitLine | undefined {
 	const at = keptTime(said.at);
 	if (at === undefined) return undefined;
@@ -278,6 +289,7 @@ export function splitLine(
 		told_at: told?.at ?? null,
 		...(where.machine ? { machine: where.machine } : {}),
 		...(where.held ? { held: where.held } : {}),
+		...(where.by ? { by: where.by } : {}),
 	};
 }
 
@@ -357,20 +369,24 @@ export function outgrownLineFrom(kept: unknown): OutgrownLine | undefined {
 
 /**
  * Whether a session is owed the telling `after`, given the one
- * `before` it: never while no sign holds; else the first time, again
- * once it has compacted since (a summary may not hold what it was
- * told, and the count that says so has just moved), and again where a
- * sign holds that did not at the telling before. A count that only
- * grew is not said again, or every call would carry the block; nor is
- * a sign that went and came back, since only the last telling is kept.
+ * `before` it and how often it has `compactedSince`: never while no
+ * sign holds; else the first time, again once it has compacted as
+ * often since as raises the sign (its summaries no longer hold what
+ * it was told), and again where a sign holds that did not at the
+ * telling before. One compaction more is not enough: on 16 December
+ * 2026 a session that compacted twice in 132 seconds was told twice,
+ * and a block read that often is one a session learns to pass over.
+ * A count that only grew is not said again, or every call would
+ * carry the block; nor is a sign that went and came back, since only
+ * the last telling is kept.
  */
 export function owedTelling(
 	before: OutgrownLine | undefined,
 	after: OutgrownLine,
-	compactedSince: boolean,
+	compactedSince: number,
 ): boolean {
 	if (after.signs.length === 0) return false;
-	if (before === undefined || compactedSince) return true;
+	if (before === undefined || compactedSince >= SUMMARISING_FROM) return true;
 	return after.signs.some((sign) => !before.signs.includes(sign));
 }
 

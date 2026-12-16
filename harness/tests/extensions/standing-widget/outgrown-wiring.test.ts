@@ -1,8 +1,8 @@
 /**
  * The signs that a session's work has outgrown it, driven through pi's
  * events: told after the answer to a `standing` call where a sign
- * holds, again only once the session has compacted since or gained a
- * sign, kept as a line of the machine's record and an entry of the
+ * holds, again only once the session has compacted three times since
+ * or gained a sign, kept as a line of the machine's record and an entry of the
  * session's log, and each cell the session starts kept beside it.
  */
 
@@ -25,6 +25,7 @@ import { seedQuest } from "../../core/quest/support/quests.ts";
 import {
 	bus,
 	compacted,
+	compactedAgain,
 	fakeSession,
 	HEADER,
 	HOUR,
@@ -64,7 +65,7 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 			"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: 0.",
 			"Cells with a question put here in two hours and unanswered: 0.",
 			"This hypha's unchecked plan items: 0. Live hyphae under it: 0.",
-			"Cells this session started with mesh_sprout in the last day: 0.",
+			"Cells this session started in the last day: 0.",
 			"A cell starts a cell itself for a piece of work with an outcome of its own, asking nobody, its maker recorded; the only bound is the node's own start limit. mesh_sprout starts one from its words.",
 		]);
 	});
@@ -125,24 +126,31 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 		expect(heard).toEqual([]);
 	});
 
-	it("is not told again at the next call, and is once it has compacted again", async () => {
+	// A session that compacts every twenty minutes was told each time:
+	// one on 16 December 2026 twice in 132 seconds.
+	it("is not told again at the next call, nor for a compaction or two more, and is once it has compacted three times since", async () => {
 		const session = loaded();
 		await compacted(session, 3);
 		const first = await session.stands();
 		vi.setSystemTime(NOON + 60_000);
 		const same = await session.stands();
-		vi.setSystemTime(NOON + HOUR);
-		await session.compacts();
-		const again = await session.stands();
+		const after: (string | undefined)[] = [];
+		for (const hours of [1, 2, 3]) {
+			vi.setSystemTime(NOON + hours * HOUR);
+			await session.compacts();
+			after.push((await session.stands())?.split("\n")[1]);
+		}
 
-		expect([first !== undefined, same, again?.split("\n")[1]]).toEqual([
+		expect([first !== undefined, same, ...after]).toEqual([
 			true,
 			undefined,
-			"Compactions this session's log holds in the last day: 4. Landings this hypha's record holds in that day: 0.",
+			undefined,
+			undefined,
+			"Compactions this session's log holds in the last day: 6. Landings this hypha's record holds in that day: 0.",
 		]);
 		expect(recorded().map((line) => line.at)).toEqual([
 			"2026-12-16T12:00:00.000Z",
-			"2026-12-16T13:00:00.000Z",
+			"2026-12-16T15:00:00.000Z",
 		]);
 	});
 
@@ -431,7 +439,7 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 		expect((await session.stands())?.split("\n").slice(1, 4)).toEqual([
 			"Compactions this session's log holds in the last day: 3. This session extends no hypha, so no landing is counted.",
 			"Cells with a question put here in two hours and unanswered: 0.",
-			"Cells this session started with mesh_sprout in the last day: 0.",
+			"Cells this session started in the last day: 0.",
 		]);
 	});
 });
@@ -504,12 +512,58 @@ describe("a cell a session starts", () => {
 		await session.sprouts({
 			sprouted: { machine: "kestrel", held: "ab12cd34" },
 		});
-		vi.setSystemTime(NOON + HOUR);
-		await session.compacts();
+		await compactedAgain(session, NOON + HOUR);
 
 		expect((await session.stands())?.split("\n")[4]).toBe(
-			"Cells this session started with mesh_sprout in the last day: 1.",
+			"Cells this session started in the last day: 1.",
 		);
+	});
+
+	// On his laptop a piece of a hypha's own goes by a spawn: on 16
+	// December 2026 a session there spawned twice after it was told,
+	// and the record said it had started nothing.
+	it("is kept where a spawn started it, saying so, and counted with the ones it sprouted", async () => {
+		const session = loaded();
+		await compacted(session, 3);
+		await session.stands();
+		await session.sprouts({
+			sprouted: { machine: "kestrel", held: "ab12cd34" },
+		});
+		vi.setSystemTime(NOON + 90_000);
+
+		await session.spawns(
+			{ action: "spawn" },
+			{ ok: true, how: "host", host: "background", sessionId: "a-session" },
+		);
+
+		const line = {
+			kind: "split",
+			session: SESSION,
+			cell: "YDS9X3",
+			at: "2026-12-16T12:01:30.000Z",
+			told_at: "2026-12-16T12:00:00.000Z",
+			held: "a-session",
+			by: "spawn",
+		};
+		expect([recorded()[2], session.kept(OWN_SPLIT_ENTRY)[1]]).toEqual([
+			line,
+			line,
+		]);
+		await compactedAgain(session, NOON + HOUR);
+		expect((await session.stands())?.split("\n")[4]).toBe(
+			"Cells this session started in the last day: 2.",
+		);
+	});
+
+	it.each([
+		["only reached a session that runs", { how: "hosted", sessionId: "a" }],
+		["named an id shaped as no name", { how: "host", sessionId: "a\nb" }],
+	])("is not kept where a spawn %s", async (_what, details) => {
+		const session = loaded();
+
+		await session.spawns({ action: "spawn" }, { ok: true, ...details });
+
+		expect([recorded(), session.kept(OWN_SPLIT_ENTRY)]).toEqual([[], []]);
 	});
 
 	// What the session is told it started is what the record holds.
@@ -544,7 +598,7 @@ describe("a cell a session starts", () => {
 		const told = await session.stands();
 
 		expect([told?.split("\n")[4], recorded().length]).toEqual([
-			"Cells this session started with mesh_sprout in the last day: 1.",
+			"Cells this session started in the last day: 1.",
 			3,
 		]);
 	});

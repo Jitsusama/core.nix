@@ -29,9 +29,10 @@
  * session has had, and its day's compactions, since the entry beside
  * a compaction is appended in a handler the roll may not wait for.
  *
- * Each cell the session then starts with `mesh_sprout` is kept as a
- * line naming the telling it came after. Its answer is read here as it
- * passes, so the tool that starts a cell knows nothing of this.
+ * Each cell the session then starts, with `mesh_sprout` or with a
+ * spawn of its hypha's own, is kept as a line naming the telling it
+ * came after. Its answer is read here as it passes, so the tool that
+ * starts a cell knows nothing of this.
  *
  * Each telling is also said on pi's bus, for the mesh to keep its
  * time and signs in the session's presence: the one record of it that
@@ -44,6 +45,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { spawnStarted } from "../../lib/internal/quest/sessions/spawn-started.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { sayOutgrownTold } from "../../lib/internal/session/outgrown-told.ts";
 import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
@@ -62,6 +64,7 @@ import {
 	outgrownLineFrom,
 	outgrownSaid,
 	owedTelling,
+	type StartedWhere,
 	splitLine,
 } from "../../lib/mesh/outgrown.ts";
 import { shapedAsName } from "../../lib/mesh/sprout.ts";
@@ -81,6 +84,9 @@ const STANDING_TOOL = "standing";
 
 /** The tool that starts a cell. */
 const SPROUT_TOOL = "mesh_sprout";
+
+/** The tool whose spawn starts a session on a hypha that is there. */
+const SPAWN_TOOL = "quest";
 
 /** What a roll's record keeps of this under. */
 const CARRY_NAME = "outgrown";
@@ -340,9 +346,9 @@ async function tellingCounted(
 	const line = outgrownLine(counted, { session, cell: mesh.cell, at: now });
 	if (line === undefined) return undefined;
 	const toldAt = logged.told ? Date.parse(logged.told.at) : now;
-	const compactedSince = [...logged.compactions.values()].some(
+	const compactedSince = [...logged.compactions.values()].filter(
 		(at) => at > toldAt,
-	);
+	).length;
 	if (!owedTelling(logged.told, line, compactedSince)) return undefined;
 	if (!call.open || !keepOutgrown(outgrownRecord(places), line)) {
 		return undefined;
@@ -386,9 +392,7 @@ export async function outgrownAtStanding(
  * it is shaped as a name, since a node-placed start's are held to no
  * shape before they get here.
  */
-function startedIn(
-	details: unknown,
-): { readonly machine?: string; readonly held?: string } | undefined {
+function startedIn(details: unknown): StartedWhere | undefined {
 	if (!isRecord(details)) return undefined;
 	const began = details.started ?? details.sprouted;
 	if (!isRecord(began)) return undefined;
@@ -398,6 +402,16 @@ function startedIn(
 		...(named(began.machine) ? { machine: began.machine } : {}),
 		...(named(began.held) ? { held: began.held } : {}),
 	};
+}
+
+/**
+ * The session a spawn's answer says it started, as a start is kept:
+ * by the id the answer names it with, where that is shaped as a name.
+ */
+function spawnedIn(input: unknown, details: unknown): StartedWhere | undefined {
+	const began = spawnStarted(input, details);
+	if (began === undefined || !shapedAsName(began.id)) return undefined;
+	return { held: began.id, by: "spawn" };
 }
 
 /**
@@ -515,13 +529,12 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 		return told.said;
 	};
 
-	/** Keep the cell a `mesh_sprout` answer says began, at `now`. */
+	/** Keep the cell a start's answer says began `where`, at `now`. */
 	const keepStart = (
 		ctx: ExtensionContext,
-		details: unknown,
+		where: StartedWhere | undefined,
 		now: number,
 	): void => {
-		const where = startedIn(details);
 		if (where === undefined) return;
 		const session = ctx.sessionManager.getSessionId();
 		const mesh = askOwnOnMesh(pi.events, session);
@@ -541,7 +554,11 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 	pi.on("tool_result", async (event, ctx) => {
 		if (event.isError || !pi.events) return undefined;
 		if (event.toolName === SPROUT_TOOL) {
-			keepStart(ctx, event.details, Date.now());
+			keepStart(ctx, startedIn(event.details), Date.now());
+			return undefined;
+		}
+		if (event.toolName === SPAWN_TOOL) {
+			keepStart(ctx, spawnedIn(event.input, event.details), Date.now());
 			return undefined;
 		}
 		// A call a script made answers the script, which is no place to

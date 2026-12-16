@@ -116,7 +116,7 @@ describe("what a session is told of work that has outgrown it", () => {
 			"Compactions this session's log holds in the last day: 5. Landings this hypha's record holds in that day: 1.",
 			"Cells with a question put here in two hours and unanswered: 4.",
 			"This hypha's unchecked plan items: 12. Live hyphae under it: 2.",
-			"Cells this session started with mesh_sprout in the last day: 0.",
+			"Cells this session started in the last day: 0.",
 			RULE,
 		]);
 	});
@@ -151,7 +151,7 @@ describe("what a session is told of work that has outgrown it", () => {
 		expect(said.split("\n").slice(1)).toEqual([
 			"Compactions this session's log holds in the last day: 4. This session extends no hypha, so no landing is counted.",
 			"Cells with a question put here in two hours and unanswered: 0.",
-			"Cells this session started with mesh_sprout in the last day: 0.",
+			"Cells this session started in the last day: 0.",
 			RULE,
 		]);
 	});
@@ -274,41 +274,50 @@ describe("when a session is told again", () => {
 		owedTelling(...given) ? "told" : "not told";
 
 	it("is told the first time a sign holds", () => {
-		expect(owed(undefined, summarizing, false)).toBe("told");
+		expect(owed(undefined, summarizing, 0)).toBe("told");
 	});
 
 	it("is told nothing while no sign holds, whatever went before", () => {
 		expect([
-			owed(undefined, line({}), false),
-			owed(summarizing, line({}), true),
+			owed(undefined, line({}), 0),
+			owed(summarizing, line({}), 3),
 		]).toEqual(["not told", "not told"]);
 	});
 
 	it("is not told again while the same signs hold and it has not compacted since", () => {
 		const later = line({ compactions: 6, unanswered: 2 }, NOON + 60_000);
 
-		expect(owed(summarizing, later, false)).toBe("not told");
+		expect(owed(summarizing, later, 0)).toBe("not told");
 	});
 
-	// A compaction is when a session may no longer hold what it was
-	// told, and the count that says so has just moved.
-	it("is told again once it has compacted since the last telling", () => {
-		const later = line({ compactions: 6 }, NOON + 60_000);
+	// On 16 December 2026 a session that compacted twice in 132
+	// seconds was told twice, and one three times in its first two
+	// hours: a block read that often is one a session passes over.
+	it.each([
+		["once", "not told", 1],
+		["twice", "not told", 2],
+		["three times, which is the sign anew", "told", 3],
+		["five times", "told", 5],
+	])(
+		"having compacted %s since the last telling, is %s",
+		(_what, said, since) => {
+			const later = line({ compactions: 5 + since }, NOON + 60_000);
 
-		expect(owed(summarizing, later, true)).toBe("told");
-	});
+			expect(owed(summarizing, later, since)).toBe(said);
+		},
+	);
 
 	it("is told again where a sign holds that did not at the last telling", () => {
 		const later = line({ compactions: 5, unanswered: 3 }, NOON + 60_000);
 
-		expect(owed(summarizing, later, false)).toBe("told");
+		expect(owed(summarizing, later, 0)).toBe("told");
 	});
 
 	it("is not told again where a sign that held has gone and none is new", () => {
 		const both = line({ compactions: 5, unanswered: 3 });
 		const later = line({ compactions: 5 }, NOON + 60_000);
 
-		expect(owed(both, later, false)).toBe("not told");
+		expect(owed(both, later, 0)).toBe("not told");
 	});
 });
 
@@ -351,6 +360,18 @@ describe("the record of what sessions were told, and what they started", () => {
 
 	it("keeps a start no telling went before as told at no time", () => {
 		expect(splitLine(SAID, undefined)?.told_at).toBeNull();
+	});
+
+	// A line that says no tool is a `mesh_sprout` start, as every line
+	// kept before a spawn was counted is.
+	it("says the tool of a start a spawn made, and none of a sprout's", () => {
+		expect([
+			splitLine(SAID, undefined, { held: "a-session", by: "spawn" }),
+			splitLine(SAID, undefined, { held: "ab12cd34" }),
+		]).toEqual([
+			expect.objectContaining({ held: "a-session", by: "spawn" }),
+			expect.not.objectContaining({ by: expect.anything() }),
+		]);
 	});
 
 	it("says a line was not kept where its folder can't be written", () => {
