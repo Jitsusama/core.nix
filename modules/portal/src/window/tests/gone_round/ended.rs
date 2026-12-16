@@ -614,7 +614,12 @@ fn a_session_that_begins_again_before_its_end_has_stood_is_said_on_no_row() {
     assert_eq!(opened.window.modes.note, None, "an end said as it came");
     let ended = [entry(3, rooms, "its session ended")];
     assert_eq!(told(&heard), ended, "the rooms' end");
-    // The window is to be woken to say it, within the minute.
+    // Woken sooner, for the moment its cell's name stands, it says
+    // nothing of the end yet, and is next to be woken to say it,
+    // within the minute: nothing else of its own wakes it so soon.
+    let soon = Instant::now() + Duration::from_secs(5);
+    assert_eq!(woken_at(&mut opened, soon), None, "a wake ended it");
+    assert_eq!(opened.window.modes.note, None, "an end said too soon");
     let wakes = opened.window.wakes();
     let stands = Instant::now() + Duration::from_secs(60);
     assert!(
