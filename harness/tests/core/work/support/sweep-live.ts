@@ -178,6 +178,7 @@ export async function setUp() {
 				| "lockWaitMs"
 				| "lockWaitEveryMs"
 				| "betweenIdleTakes"
+				| "pacedTakes"
 				| "awake"
 				| "stopsJudgingAt"
 				| "standsDownFor"

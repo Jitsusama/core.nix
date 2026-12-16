@@ -67,6 +67,8 @@ const idleAsks: {
 	within?: number;
 	paused: boolean;
 	finishes: boolean;
+	/** The most trees it takes by the rules only a paced run has. */
+	most?: number;
 }[] = [];
 
 /**
@@ -104,6 +106,7 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 		idleTakes?: number;
 		idleWithinMs?: number;
 		betweenIdleTakes?: () => Promise<void>;
+		pacedTakes?: number;
 		treesDir?: string;
 		exec: Exec;
 	}) => {
@@ -113,6 +116,7 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 			within: deps.idleWithinMs,
 			paused: deps.betweenIdleTakes !== undefined,
 			finishes: deps.treesDir !== undefined,
+			...(deps.pacedTakes === undefined ? {} : { most: deps.pacedTakes }),
 		});
 		execs.push(deps.exec);
 		if (idle.failed !== undefined) throw new Error(idle.failed);
@@ -408,7 +412,27 @@ it("asks every sweep to rest 90 minutes after any sweep ends", async () => {
 		idleAsks,
 		"a host's sweep, on its thread, keeps the library's few idle takes and finishes no stopped removals",
 	).toEqual([
-		{ takes: undefined, within: undefined, paused: false, finishes: false },
+		{
+			takes: undefined,
+			within: undefined,
+			// It reaches here only where no sweeper outside the hosts has said
+			// it starts on this machine, so it paces its own takes, five a run.
+			paused: true,
+			finishes: false,
+			most: 5,
+		},
+	]);
+});
+
+it("leaves a runner outside the hosts unbounded, finishing stopped removals", async () => {
+	await sweepAndLog({
+		claimed: () => ({ held: [], untilSpent: [] }),
+		swept() {},
+		betweenIdleTakes: async () => {},
+	});
+
+	expect(idleAsks).toEqual([
+		{ takes: undefined, within: undefined, paused: true, finishes: true },
 	]);
 });
 
