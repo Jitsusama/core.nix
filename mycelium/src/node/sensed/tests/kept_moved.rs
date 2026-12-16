@@ -1,11 +1,285 @@
-//! What the node says to its tray of a machine as the store tells
-//! of its move, from the loop that runs for as long as the node does.
+//! What the node reads as it says its lists again, by what moved: a
+//! session's move reads no machine, a machine's move that names it
+//! reads that machine and says its line alone, and every machine is
+//! read only where a move named none or none was read yet; with the
+//! store's word of a machine's move kept by its name, and the
+//! machine said to the tray as the store tells of it.
 
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use super::*;
-use crate::facts;
+use crate::facts::{self, Readiness};
+use crate::record::Session;
+use crate::sense::kept::{CELLS, MACHINES};
 use crate::store::Change;
+
+/// How each other machine stood when last read, by its name.
+type Reach = BTreeMap<String, Readiness>;
+
+/// What moved, that the node says its lists again.
+#[derive(Debug, PartialEq, Eq)]
+enum Moved {
+    /// The sessions, and no machine.
+    Sessions,
+    /// These machines alone, each named by its move.
+    Machines(BTreeSet<String>),
+    /// Anything: some move named no machine.
+    Anything,
+}
+
+/// Each line the node `here` says as `moved` did, by source, of
+/// `sessions` and the other machines, keeping in `reach` how each
+/// stood when last read, and reading by `read` how the machines it
+/// names stand, or every one where it names none.
+fn said_at(
+    here: &str,
+    moved: Moved,
+    reach: &mut Option<Reach>,
+    sessions: &[Session],
+    read: impl FnOnce(Option<&BTreeSet<String>>) -> Reach,
+) -> [(&'static str, Vec<Value>); 2] {
+    let (what, cells) = (format!("{moved:?}"), sessions.len());
+    drop((moved, read));
+    panic!(
+        "{here} says each of {cells} cells and every machine whole at every move, in no \
+         place a case can say what moved ({what}) or what was last read ({reach:?})"
+    );
+}
+
+/// What moved over `moves` moves of the machines, those of `named`
+/// each having named one.
+fn owed_of(named: &[&str], moves: u64) -> Moved {
+    panic!("no move of a machine is kept by its name: {named:?} over {moves} moves");
+}
+
+/// What moved at the node of `shared` over `moves` moves of the
+/// machines, by the names it keeps.
+fn owed_at(shared: &Shared<Memory>, moves: u64) -> Moved {
+    let here = &shared.machine;
+    panic!("{here} keeps no name of a machine that moved, over {moves} moves");
+}
+
+/// A session at `address` that runs on `machine`.
+fn runs_on(machine: &str, address: &str) -> Session {
+    let session = json!({
+        "id": address.to_lowercase(), "address": address, "machine": machine,
+        "groups": [], "state": "busy", "at": "2026-12-04T19:00:00Z",
+    });
+    serde_json::from_value(session).expect("a session")
+}
+
+/// How each machine of `stood` stands, by its name.
+fn stand(stood: &[(&str, Readiness)]) -> Reach {
+    let kept = |(name, reach): &(&str, Readiness)| ((*name).to_owned(), *reach);
+    stood.iter().map(kept).collect()
+}
+
+/// The names `of`.
+fn names(of: &[&str]) -> BTreeSet<String> {
+    of.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// The line of the machine `name` as skiff says it, standing as
+/// `reach` and running `sessions` sessions.
+fn machine_said(name: &str, reach: &str, sessions: u32) -> Value {
+    json!({
+        "unit": format!("machines/skiff/{name}"),
+        "fields": {"reach": reach, "sessions": sessions},
+    })
+}
+
+// A cell that goes busy or idle moves no machine, and cells do so far
+// more often than machines: the node says each machine as it last
+// read it, with the sessions it runs now, and reads none of them.
+#[test]
+fn a_sessions_move_reads_no_machine_and_says_each_as_it_last_stood() {
+    let mut reach = Some(stand(&[("tern", Readiness::Stopped)]));
+    let sessions = [
+        runs_on("tern", "AAAAAA"),
+        runs_on("tern", "BBBBBB"),
+        runs_on("skiff", "CCCCCC"),
+    ];
+    let asked = RefCell::new(Vec::new());
+    let read = |named: Option<&BTreeSet<String>>| {
+        asked.borrow_mut().push(named.cloned());
+        Reach::new()
+    };
+    let [(_, cells), (_, machines)] =
+        said_at("skiff", Moved::Sessions, &mut reach, &sessions, read);
+    assert_eq!(
+        asked.take(),
+        [],
+        "wanted no machine read at a session's move"
+    );
+    assert_eq!(cells.len(), 3, "wanted each cell said at a session's move");
+    assert_eq!(
+        machines,
+        [
+            machine_said("skiff", "ready", 1),
+            machine_said("tern", "stopped", 2),
+        ],
+        "wanted each machine said as it last stood, running what it runs now"
+    );
+}
+
+// Each machine's measure is a move of that machine alone, so many
+// machines make many moves a minute: the node reads the one that
+// moved, says its line and no cell's, and keeps how the rest stood.
+#[test]
+fn a_machines_move_that_names_it_reads_that_machine_and_says_its_line_alone() {
+    let mut reach = Some(stand(&[
+        ("tern", Readiness::Ready),
+        ("wren", Readiness::Ready),
+    ]));
+    let sessions = [runs_on("tern", "AAAAAA")];
+    let asked = RefCell::new(Vec::new());
+    let read = |named: Option<&BTreeSet<String>>| {
+        asked.borrow_mut().push(named.cloned());
+        stand(&[("tern", Readiness::Stopped), ("wren", Readiness::Stopped)])
+    };
+    let moved = Moved::Machines(names(&["tern"]));
+    assert_eq!(
+        said_at("skiff", moved, &mut reach, &sessions, read),
+        [
+            (CELLS, Vec::new()),
+            (MACHINES, vec![machine_said("tern", "stopped", 1)]),
+        ],
+        "wanted the line of the machine that moved and no other, of cell or machine"
+    );
+    assert_eq!(
+        asked.take(),
+        [Some(names(&["tern"]))],
+        "wanted the one machine that moved read"
+    );
+    assert_eq!(
+        reach,
+        Some(stand(&[
+            ("tern", Readiness::Stopped),
+            ("wren", Readiness::Ready)
+        ])),
+        "wanted the machine that moved kept as read now and the other as it stood"
+    );
+}
+
+// A machine that left the realm moves once more as its record goes:
+// the node says nothing of it and keeps nothing of how it stood, so
+// a session's move after says no line of it.
+#[test]
+fn a_machine_named_by_its_move_that_the_node_lists_no_more_is_said_of_no_longer() {
+    let mut reach = Some(stand(&[
+        ("tern", Readiness::Ready),
+        ("wren", Readiness::Ready),
+    ]));
+    let unlisted = |_: Option<&BTreeSet<String>>| Reach::new();
+    let moved = Moved::Machines(names(&["wren"]));
+    assert_eq!(
+        said_at("skiff", moved, &mut reach, &[], unlisted),
+        [(CELLS, Vec::new()), (MACHINES, Vec::new())],
+        "wanted nothing said of a machine the node lists no more"
+    );
+    let [_, (_, machines)] = said_at("skiff", Moved::Sessions, &mut reach, &[], unlisted);
+    assert_eq!(
+        machines,
+        [
+            machine_said("skiff", "ready", 0),
+            machine_said("tern", "ready", 0),
+        ],
+        "wanted no line of the machine that left at the next session's move"
+    );
+}
+
+// What no move tells of is found by reading every machine: before
+// any was read, and where a move named no machine, as the minute
+// does. A machine no longer among them is then kept no more.
+#[test]
+fn every_machine_is_read_where_none_was_read_yet_and_where_a_move_named_none() {
+    let asked = RefCell::new(Vec::new());
+    let sessions = [runs_on("skiff", "CCCCCC")];
+    let mut reach = None;
+    let first = |named: Option<&BTreeSet<String>>| {
+        asked.borrow_mut().push(named.cloned());
+        stand(&[("tern", Readiness::Ready), ("wren", Readiness::Ready)])
+    };
+    let [(_, cells), (_, machines)] =
+        said_at("skiff", Moved::Sessions, &mut reach, &sessions, first);
+    assert_eq!(
+        (cells.len(), machines.len()),
+        (1, 3),
+        "wanted the cell, this machine and both others said where none was read yet"
+    );
+    let again = |named: Option<&BTreeSet<String>>| {
+        asked.borrow_mut().push(named.cloned());
+        stand(&[("tern", Readiness::Unreachable)])
+    };
+    let [_, (_, machines)] = said_at("skiff", Moved::Anything, &mut reach, &sessions, again);
+    assert_eq!(
+        machines,
+        [
+            machine_said("skiff", "ready", 1),
+            machine_said("tern", "unreachable", 0),
+        ],
+        "wanted every machine said as read now where a move named none"
+    );
+    assert_eq!(
+        asked.take(),
+        [None, None],
+        "wanted every machine read both times, by no name"
+    );
+    assert_eq!(
+        reach,
+        Some(stand(&[("tern", Readiness::Unreachable)])),
+        "wanted only the machines read now kept"
+    );
+}
+
+// The one saying the lists is woken by a count of the machines'
+// moves and no name: the names kept stand for what moved only where
+// every move counted named one.
+#[test]
+fn moves_of_the_machines_are_owed_by_name_only_where_each_named_one() {
+    assert_eq!(
+        owed_of(&["tern", "wren", "tern"], 3),
+        Moved::Machines(names(&["tern", "wren"])),
+        "wanted the machines three moves named, each once"
+    );
+    assert_eq!(
+        owed_of(&["tern"], 2),
+        Moved::Anything,
+        "wanted anything owed where one move of two named no machine"
+    );
+    assert_eq!(
+        owed_of(&[], 1),
+        Moved::Anything,
+        "wanted anything owed where the one move named no machine"
+    );
+}
+
+// The store tells the node which machine's record moved; the node
+// keeps that name for its next saying, and a move told with no name
+// has every machine read.
+#[tokio::test]
+async fn a_machines_move_the_store_tells_of_is_kept_by_its_name() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    let before = *shared.said.machines.borrow();
+    shared.changed(Change::Machine("tern".to_owned()));
+    shared.changed(Change::Machine("wren".to_owned()));
+    let moves = *shared.said.machines.borrow() - before;
+    assert_eq!(
+        owed_at(&shared, moves),
+        Moved::Machines(names(&["tern", "wren"])),
+        "wanted the two machines the store named owed, and no other"
+    );
+    shared.changed(Change::Machine("tern".to_owned()));
+    shared.said.machines_moved();
+    assert_eq!(
+        owed_at(&shared, 2),
+        Moved::Anything,
+        "wanted anything owed once a move of the machines named none"
+    );
+}
 
 /// Each unit AAAAAA was told of at the node of `shared`.
 fn told_of(shared: &Shared<Memory>) -> Vec<Value> {
