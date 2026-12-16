@@ -229,9 +229,10 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(existsSync(done), "its done file is written").toBe(true);
 	});
 
-	// A tree on no branch stays here whole and is said so by the carry
-	// itself, on the screen and in the journal: its files aren't named.
-	it("names nothing in a tree the carry leaves here whole", async () => {
+	// A tree on no branch stays here whole and is said so in the note
+	// the session reads where it lands, as on the screen and in the
+	// journal of the machine it left: its files aren't named.
+	it("names a tree the carry leaves here whole, and nothing in it", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "s-detached", home);
 		const left = await cloneAt(
@@ -261,7 +262,11 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 			},
 		});
 
-		expect(noted).toEqual([]);
+		expect(noted).toHaveLength(1);
+		expect(noted[0]).toContain(
+			`- ${left}: it is on no branch, so it stays whole.`,
+		);
+		expect(noted[0]).not.toContain(".env");
 		expect(
 			journal.mock.calls.map(([line]) => String(line)).join(""),
 			"what the carry said of the tree it left",

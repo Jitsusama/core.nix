@@ -90,11 +90,15 @@ feed speaks.
   none, which no watch follows, waits for the walk of every folder,
   up to six hours (`SWEEP`, `src/ingest.rs`), and the instant vouches
   for no session begun there since. A folder the walk can't list, a
-  folder's entry it can't read and a log it can't look at are each
-  passed over, said in the journal and counted, so such a read is not
-  whole; only where nothing is there, or what is there is no folder,
-  is there nothing to count. A read that can't list this machine's own
-  sessions is no read at all. The instant is at the status's top, and
+  folder's entry it can't read and a log it can't look at, among this
+  machine's own sessions and under an agents' pattern alike, are each
+  passed over and counted, so such a read is not whole; only where
+  nothing is there, or what is there is no folder, is there nothing
+  to count. A folder passed over is said in the journal once while it
+  stands so, and never settles, so every read counts it until it
+  lists. A read that can't list this machine's own sessions is no
+  read at all, though it still reads every other log it found. The
+  instant is at the status's top, and
   beside it `logsUnread`, how many logs and folders the last read
   passed over, left out where no read has ended or the last couldn't
   list this machine's own sessions: the status is written every pass
