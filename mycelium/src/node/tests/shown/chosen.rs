@@ -82,3 +82,88 @@ async fn a_session_whose_realm_the_person_chose_is_shown_work_where_no_quest_say
         );
     }
 }
+
+// What the word doesn't do. A quest that says another realm, alone
+// or beside the node's own, and one kept home hold a session back
+// whoever chose its realm, as they hold any other. And only the
+// person's own surface counts (KP0L6A 5120df3a): a cell's start, a
+// session's own and a node's each take the realm of whatever asked
+// them, which that asker may have come to by default. So their
+// words, one out of shape and one that is no word are read as
+// none, and the session is judged by its quest alone, as one that
+// says nothing is.
+#[tokio::test]
+async fn a_realm_chosen_shows_no_session_its_quest_holds_back_and_only_the_persons_own_counts() {
+    let launcher = chosen_by("launcher");
+    let beside = "---\nrealm: work\nrealm: personal\n---\n";
+    let mut rows = vec![
+        (launcher.clone(), UNSHOWN[1].0, "not-shown"),
+        (launcher.clone(), beside, "not-shown"),
+        (launcher, UNSHOWN[2].0, "kept-home"),
+        (
+            json!({"realmChosenBy": ["launcher"]}),
+            SAYS_NONE,
+            "not-shown",
+        ),
+        (json!({"quest": null}), SAYS_NONE, "no-quest"),
+    ];
+    let others = [
+        "sprout",
+        "inoculate",
+        "reopen",
+        "carry",
+        "regrow",
+        "Launcher",
+        "launcher ",
+    ];
+    for other in others {
+        rows.push((chosen_by(other), SAYS_NONE, "not-shown"));
+    }
+    for (also, readme, answer) in rows {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = skiff_saying(&socket, &also, readme).await;
+        let _stops = Stops(shared.stopped.clone());
+        assert_eq!(
+            sent_by_each_road(&shared),
+            (Some(false), false, false),
+            "a session that says {also} on a quest that says {readme:?} stays by each road"
+        );
+        assert_eq!(
+            judged_in(&socket.with_file_name("leaves")),
+            each_road_kept(answer),
+            "and the day's record says why, as of a session that says nothing"
+        );
+    }
+}
+
+// What can't be read is read as staying, of such a session too: a
+// quest whose README is gone, and a node that keeps no store of
+// quests to read one in.
+#[tokio::test]
+async fn a_realm_chosen_shows_no_session_whose_quest_cant_be_read() {
+    for (keeps_no_store, answer) in [(false, "not-shown"), (true, "no-store")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut socket = dir.path().join("skiff").join("work.sock");
+        if keeps_no_store {
+            socket = storeless(socket);
+        }
+        let shared = skiff_saying(&socket, &chosen_by("launcher"), SAYS_NONE).await;
+        let _stops = Stops(shared.stopped.clone());
+        if !keeps_no_store {
+            let beside = socket.parent().expect("the socket's folder");
+            let quests = beside.with_extension("shown").join("quests");
+            fs::remove_file(quests.join(QUESTS[2]).join("README.md")).expect("its README goes");
+        }
+        assert_eq!(
+            sent_by_each_road(&shared),
+            (Some(false), false, false),
+            "where its record says {answer}, it stays by each road"
+        );
+        assert_eq!(
+            judged_in(&socket.with_file_name("leaves")),
+            each_road_kept(answer),
+            "and the day's record says so"
+        );
+    }
+}
