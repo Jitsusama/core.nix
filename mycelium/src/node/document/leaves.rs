@@ -101,6 +101,13 @@ impl Stays {
 }
 
 impl<S: Store> Shared<S> {
+    /// Whether `to` is one of the person's own lasting machines:
+    /// none is held so yet.
+    #[cfg(test)]
+    pub(in crate::node) fn is_the_persons_own(&self, to: &str) -> bool {
+        to.is_empty() && self.machine.is_empty()
+    }
+
     /// Whether what `session` wrote may be sent to another machine
     /// by `road`: this node's record lists it on a quest whose
     /// README names this node's realm and whose documents this

@@ -26899,6 +26899,7 @@ mod tests {
     mod ran_out_sooner;
     // And which machine a node says made its own.
     mod says_its_maker;
+    mod shown;
     // And a claim kept while its session is woken.
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
@@ -32147,7 +32148,7 @@ esac
         for (at, presence) in also.iter().enumerate() {
             store.start_here(&format!("also-{at}"), presence.clone(), true);
         }
-        let (stop, running) = node_given(store, "skiff", dials, socket, given);
+        let (stop, running) = node_given(store, "skiff", dials, socket, shown::work(given, socket));
         let mut client = Speaking::greeted(socket).await;
         // Once the node has started, as a link carries it, since a machine
         // no link claims as the node starts is marked out of reach.
@@ -35172,7 +35173,7 @@ esac
         let (shared, _) = Shared::of(
             store,
             (membership.hello(), socket.with_file_name("node")),
-            given_beside(socket, None, sharing),
+            shown::work(given_beside(socket, None, sharing), socket),
             to_dial,
         );
         shared.read_sessions();
@@ -36939,7 +36940,7 @@ esac
     #[tokio::test]
     async fn a_node_sharing_no_quest_carries_none_to_ease_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
+        let socket = shown::storeless(dir.path().join("skiff").join("work.sock"));
         let shared = easing_skiff(&socket, &["remote"]).await;
         let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
         assert_eq!(
@@ -41095,7 +41096,7 @@ esac
     #[tokio::test]
     async fn a_node_sharing_no_quest_carries_no_session_of_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
+        let socket = shown::storeless(dir.path().join("skiff").join("work.sock"));
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         let inbox = inboxes(&socket).join("HARBOR");
         asks_below(&socket, P7003);
@@ -41165,7 +41166,7 @@ esac
             Ok(Response::Steered {
                 machine: "skiff".to_owned(),
                 by: Some("WCJQSG".to_owned()),
-                carries_on: false,
+                carries_on: true,
                 carries_with: false,
                 surface: None,
             }),
@@ -43275,7 +43276,7 @@ esac
             Vec::<Piped>::new(),
             None,
             &far_socket,
-            Some(sharing),
+            Some(shown::laid(sharing, "work")),
         );
         let dial = Piped {
             machine: "kestrel",

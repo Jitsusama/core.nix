@@ -4132,7 +4132,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
             let asked = match (why.as_deref(), itself) {
-                (None, _) => carry::Asked::Person,
+                (None, _) => carry::Asked::Person(false),
                 (Some(why), false) => carry::Asked::Ordered(why),
                 (Some(why), true) => carry::Asked::Itself {
                     session: session.as_deref().ok_or_else(|| {
