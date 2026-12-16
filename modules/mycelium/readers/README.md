@@ -17,9 +17,9 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
 |               | round, waiting longer after each failure                   |
 
-The calendar's reader is made of the same rounds beside what it reads,
-in `../../google/senses.nix`, and Slack's is its own daemon
-(`../../slack`).
+The calendar's reader and the mail's are made of the same rounds beside
+what they read, in `../../google/senses.nix`, and Slack's is its own
+daemon (`../../slack`).
 
 The readers a node is told, which read this machine's own sessions for
 an ask from another machine, are another thing, in `../node-readers`.
