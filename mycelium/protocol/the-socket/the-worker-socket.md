@@ -757,7 +757,12 @@ names no session at all, as a sprout's does, whose pi makes its own
 id, the hold's own session is the seat the node took first in that
 hold (the `end` kind, The Daemon Interface): the one seated there
 before every other still seated there, at a look that seated no
-other there, and no conversation a host runs. A command reads as
+other there, and no conversation a host runs. The node takes a
+session so at each look, a minute apart, and as it keeps a
+`Presence` said here by a process in that hold, where no hold has
+the session yet and its id says it began within fifteen minutes:
+so the pi a hold was started for is that hold's own before it can
+name anything. A command reads as
 naming a session by its words alone: a word that opens `--session=`
 or `--session-id=`, or that follows either flag said bare, names one
 wherever it stands, a word that is data to its program too, and a
@@ -772,10 +777,12 @@ mints the session's id into the command it keeps, for a sprout
 too, would close. One costs the session a hold was started for
 its asker and gives nothing: named again while it is not that
 hold's first seat, it marks its hold. That is so before a look
-seated it, as in its first minute, and for the hold's whole life
-where it is never seated there, or is seated at one look with
-another or after another, a host's conversation too, that stays
-seated there. The others leave a hold unmarked for a session it
+or a presence the node keeps takes it, and for the hold's whole
+life where neither does, since the node first saw it more than
+fifteen minutes after its id says it began, or took it at one
+look with another or after another, a host's conversation too,
+that stays held there.
+The others leave a hold unmarked for a session it
 was not started for, and each gives a program already inside that
 hold its own hold's name for that session, no other hold's. A
 clock set back between two looks makes the later seat the first,
