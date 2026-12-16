@@ -13,7 +13,7 @@ import {
 	registerReviewProvider,
 } from "../../../lib/core/review/index.ts";
 import { fakeExec, type Reply } from "../../support/fake-exec.ts";
-import { stubProvider } from "../../support/stub-provider.ts";
+import { ownChanges, stubProvider } from "../../support/stub-provider.ts";
 
 const pullJson = JSON.stringify({
 	number: 123,
@@ -322,6 +322,70 @@ describe("binding a change already known", () => {
 		});
 
 		expect((await bound.proposal())?.title).toBe("A change");
+	});
+});
+
+describe("binding a change by the name a node's receptors know it by", () => {
+	const UNIT = "changes/github.com/Harbour/world/123";
+
+	it("binds the provider's own change for the name, asking no host", async () => {
+		const { exec, calls } = fakeExec([]);
+		registerReviewProvider(createGitHubProvider({ exec }));
+		const engine = createReviewEngine({ exec, store: createDraftStore(root) });
+
+		const bound = await engine.ofUnit(UNIT);
+
+		expect(bound?.provider.id).toBe("github");
+		expect(bound?.target).toEqual({
+			kind: "change",
+			change: {
+				provider: "github",
+				repo: { key: "github:Harbour/world" },
+				id: "123",
+				label: "Harbour/world#123",
+			},
+		});
+		expect(calls, "read from the name alone").toEqual([]);
+	});
+
+	it("binds nothing for a name no provider reads", async () => {
+		const { exec } = fakeExec([]);
+		registerReviewProvider(createGitHubProvider({ exec }));
+		const engine = createReviewEngine({ exec, store: createDraftStore(root) });
+
+		expect(await engine.ofUnit("changes/quay.test/Harbour/world/123")).toBe(
+			undefined,
+		);
+		expect(await engine.ofUnit(`${UNIT} and more`)).toBe(undefined);
+	});
+
+	// A watch asks for word of the name and reads the change bound:
+	// they must be one change.
+	it("passes over a provider that names its change back otherwise", async () => {
+		const { exec } = fakeExec([]);
+		const loose = {
+			provider: "loose",
+			repo: { key: "loose:Harbour/world" },
+			id: "9",
+			label: "Harbour/world#9",
+		};
+		registerReviewProvider(
+			stubProvider({
+				id: "loose",
+				priority: 1,
+				facets: {
+					changes: {
+						...ownChanges,
+						ofUnit: () => loose,
+						unit: () => "changes/loose.test/Harbour/world/9",
+					},
+				},
+			}),
+		);
+		registerReviewProvider(createGitHubProvider({ exec }));
+		const engine = createReviewEngine({ exec, store: createDraftStore(root) });
+
+		expect((await engine.ofUnit(UNIT))?.provider.id).toBe("github");
 	});
 });
 

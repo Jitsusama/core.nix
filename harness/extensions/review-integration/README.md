@@ -586,6 +586,46 @@ id it had, on the `jobs:take-up:v1` bus (`lib/jobs/take-up.ts`).
 - A watch from a caller that names no target, or a round with no
   reviewers named, still holds a move, as "a review watch".
 
+A checks watch goes to another machine too, with less. A log
+arrives there through a quest's handover, which a fenced command
+may write, and the watch is run again with no call of the model's,
+so what is taken up is closed:
+
+- **Written down as a name and a start.** Where the provider's
+  `ofUnit` reads the change's `unit` back to the same change, the
+  watch's carry says `{kind: "review-checks-unit", unit, startedAt}`
+  as what any machine takes up (`JobCarry.anywhere`): nothing of the
+  target, whose repository may name this machine's checkout. An
+  ordered carry leaves it in the session's log, and a presence says
+  the wait is laid again ([job-workflow](../job-workflow/)).
+- **Found again from the name.** The session's start where it lands
+  asks the engine's `ofUnit`, which binds the first provider that
+  reads the whole name and names its change back the same, asking
+  no host and reading no checkout. GitHub reads
+  `changes/github.com/OWNER/NAME/NUMBER` and nothing looser. The
+  label said to the model is made from those parts; a name no
+  provider reads is never said.
+- **Two hours from a start no later than now**, whatever the record
+  says of either, six watches at most for a session, and one of a
+  change.
+- **Looked at as it lands**, since nothing there has read the forge
+  yet. A look that fails puts the watch on the half minute, so a
+  machine that can't read the forge (no sign-in there, say) says so
+  within minutes.
+- **Watched in both places for a moment.** The carry leaves the
+  watch in the log before the session closes where it was, so checks
+  that settle in between are said by both.
+- **Not carried so:** a watch whose provider names no `unit` or
+  reads none back, which still moves within its machine and holds a
+  carry that leaves it; and the person's own Carry of a session,
+  which writes no such record yet and ends the watch without a word.
+
+A record of a move within one machine is read more closely than it
+was: only a hosted change is taken up (no watch is started on a
+range or a stack, and binding one would read a folder the record
+chose), and its times are held to a start no later than now and two
+hours at most.
+
 ## Configuration
 
 The `review` section of
