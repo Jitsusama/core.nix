@@ -52,6 +52,7 @@ import {
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
+import { heldAwayIn } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
@@ -677,6 +678,18 @@ export function keptIn(dir: string): (message: Message) => void {
 export const REACHED_AGAIN =
 	"The node's worker socket answers again and holds this session's presence, so what was said of it being unreachable no longer stands.";
 
+/**
+ * What the session is told of an address it gave up, since another
+ * session answers to it: it is still found, by the addresses it keeps,
+ * and the address is offered again, so nothing here is for it to mend.
+ */
+function givenUpText(refusal: Refused): string | undefined {
+	const name = heldAwayIn(refusal);
+	return name === undefined
+		? undefined
+		: `${name} is another session's, here or elsewhere, so this session no longer answers to it; it is found by its other addresses and offers ${name} again in a minute.`;
+}
+
 /** What the session is told of something the node refused. */
 export function refusalText(refusal: Refused): string {
 	switch (refusal.what) {
@@ -689,7 +702,10 @@ export function refusalText(refusal: Refused): string {
 		case "unsettled":
 			return `Message ${refusal.id ?? "(no id)"} was answered for by the node, but this session couldn't note it, so its own reading of that send may be stale: ${refusal.why}`;
 		case "presence":
-			return `The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`;
+			return (
+				givenUpText(refusal) ??
+				`The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`
+			);
 		case "watch":
 			return `The node refused this session's watch, so messages from elsewhere don't reach it: ${refusal.why}`;
 		case "leases":

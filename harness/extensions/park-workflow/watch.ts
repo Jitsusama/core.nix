@@ -27,6 +27,7 @@ import {
 	BEGINS_CARRIED_ENV,
 	type BeginsCarried,
 	KEEPS_SESSIONS_ENV,
+	LAUNCHER_UNSAID,
 	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
@@ -294,8 +295,7 @@ export const OWES_PARK =
  * conversation across a start (`PI_ROOM_KEEPS_SESSIONS`): the reload
  * path refuses the same naming there for the same reason.
  */
-export const ROOM_KEEPS_NONE =
-	"its room keeps no conversation across a start, so a wake would open an empty one";
+export const ROOM_KEEPS_NONE = `${LAUNCHER_UNSAID}, so a wake would open an empty one`;
 
 /** How long a quit waits on its room's node to end a hold it marked. */
 const QUIT_ENDS_WITHIN_MS = 2_000;

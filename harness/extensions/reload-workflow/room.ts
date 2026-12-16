@@ -74,6 +74,7 @@ import {
 	fromBeforeAgain,
 	KEEPS_SESSIONS_ENV,
 	LAID_HARNESS,
+	LAUNCHER_UNSAID,
 	laidElsewhere,
 	roomStartReads,
 	startMisses,
@@ -618,7 +619,7 @@ export function followLaid(
 		};
 		if (olderFor === laid) return { laid, why: OLDER };
 		if (env[KEEPS_SESSIONS_ENV] !== "1") {
-			return keeps("its room keeps no conversation across a start");
+			return keeps(LAUNCHER_UNSAID);
 		}
 		try {
 			// One a carry brought, whose start made again would find no
