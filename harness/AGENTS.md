@@ -193,23 +193,7 @@ On a machine a person works at, the Linux desktop and the Macs, nothing
 here is checked, built or tested (Joel, 4 December): commit, push the
 branch and run `bash scripts/lent-check.sh`, which has a cloud room
 run the merge gate on that commit and says what it found. The
-commands above are for a session on a cloud room. On the desktop an
-`elsewhere run` that would run there, told `--here`, on no quest or
-placed there, is refused before it starts, where the desktop's package
-config names it as the person's own machine (`ownMachine` in its
-`workplace` section).
-
-On the Linux desktop, from the checkout's top, a typecheck or tests on
-paths as you go may still go far through `elsewhere run harness-check --
-pnpm typecheck` (or `pnpm exec vitest run <paths>`), with no push. It
-goes far only from a quest session, to a machine with an agent fence
-as tight as the desktop's. One placed far that can't be sent is refused,
-not run here: try again on exit 69 or 75. Only tracked, unhidden
-files travel, so check `git status` first. Whatever reads git or
-`.pi`, and the tests that skip on the Mac for being Linux-only or
-wanting a tool it lacks, run on a cloud room.
-[`docs/testing.md`](./docs/testing.md#sending-a-check-elsewhere) says
-what travels.
+commands above are for a session on a cloud room.
 
 Always run `lint:fix` first: Biome's fixes are safe here. Fix the
 code to satisfy the linter rather than suppressing a rule, and fix
