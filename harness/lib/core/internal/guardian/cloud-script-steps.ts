@@ -13,6 +13,7 @@ import {
 	spend,
 	withinBudget,
 } from "./cloud-shell.ts";
+import { NONE, startsAt } from "./cloud-shell-hands.ts";
 import {
 	callReadings,
 	mainReadings,
@@ -48,59 +49,6 @@ export const SHELLS = new Set([
 
 /** Programs that run the file they are given, which this can't read. */
 const PROGRAMS = /^(python[0-9.]*|node|nodejs|deno|bun|tsx|ruby|perl)$/;
-
-const NONE: ReadonlySet<string> = new Set();
-
-/** Words of the shell's own that stand before the command they run. */
-const KEYWORDS = new Set([
-	"if",
-	"then",
-	"elif",
-	"else",
-	"do",
-	"while",
-	"until",
-	"!",
-	"{",
-]);
-
-/**
- * Words a compound command opens with. Past `coproc`, the word before
- * an unquoted one of these is the coproc's name and runs nothing, as
- * `gen` in `coproc gen { bash deploy.sh; }`; before any other word it
- * is the program `coproc` runs (measured on bash 5.3). A bracket is
- * not among them, since a command's words end at one.
- */
-const OPENERS = new Set([
-	"{",
-	"if",
-	"while",
-	"until",
-	"for",
-	"case",
-	"select",
-	"[[",
-]);
-
-/**
- * Words a command starts with that run the rest of it, each with its
- * flags that hold the next word, as `sudo -u NAME`. A flag or a
- * number is passed without being named here.
- */
-const WRAPPERS = new Map<string, ReadonlySet<string>>([
-	["sudo", new Set(["-u", "-g", "-h", "-p", "-D", "-R", "-U", "--user"])],
-	["doas", new Set(["-u"])],
-	["env", new Set(["-u", "-C", "--unset", "--chdir"])],
-	["timeout", new Set(["-s", "--signal"])],
-	["stdbuf", new Set(["-i", "-o", "-e"])],
-	["time", NONE],
-	["nice", NONE],
-	["ionice", NONE],
-	["nohup", NONE],
-	["exec", NONE],
-	["command", NONE],
-	["setsid", NONE],
-]);
 
 /** Flags that hold the next word, by the program they are given to. */
 const HOLDS_NEXT: Record<string, ReadonlySet<string>> = {
@@ -702,53 +650,6 @@ function familyOf(name: string): string | undefined {
 	if (/^python/.test(name)) return "python";
 	if (/^(node|nodejs|deno|bun|tsx)$/.test(name)) return "node";
 	return PROGRAMS.test(name) ? "other" : undefined;
-}
-
-/**
- * Where a command's own program stands: past the shell's keywords,
- * each `NAME=value`, and a wrapper with its flags, its numbers and its
- * own `NAME=value`, as in `sudo -E env TZ=UTC timeout 30 ./deploy.sh`
- * and `then bash deploy.sh`, and past the name a function is given
- * where its body stands on the same line. A `coproc` is passed as a
- * keyword is, and its name with it where it has one ({@link OPENERS}).
- * The shell runs the word there as a program however it is quoted.
- */
-export function startsAt(words: readonly ShellWord[]): number {
-	let at = 0;
-	for (;;) {
-		const text = words[at]?.text ?? "";
-		if (text === "function") at += 2;
-		else if (text === "coproc") at += named(words, at + 1) ? 2 : 1;
-		else if (KEYWORDS.has(text)) at += 1;
-		else break;
-	}
-	let holds: ReadonlySet<string> | undefined;
-	while (at < words.length) {
-		const text = words[at]?.text ?? "";
-		const wrapper = WRAPPERS.get(programName(text));
-		if (/^[A-Za-z_]\w*=/.test(text)) at += 1;
-		else if (wrapper !== undefined) {
-			holds = wrapper;
-			at += 1;
-		} else if (holds === undefined) break;
-		else if (holds.has(text)) at += 2;
-		else if (/^(-.*|\d+(\.\d+)?[smhd]?)$/.test(text)) at += 1;
-		else break;
-	}
-	return at;
-}
-
-/**
- * Whether the word at `at`, the one past a `coproc`, is the name it is
- * given: it opens no compound command itself and the word after it does.
- */
-function named(words: readonly ShellWord[], at: number): boolean {
-	return !opens(words[at]) && opens(words[at + 1]);
-}
-
-/** Whether `word` opens a compound command, as only an unquoted one does. */
-function opens(word: ShellWord | undefined): boolean {
-	return word !== undefined && !word.quoted && OPENERS.has(word.text);
 }
 
 /**
