@@ -152,3 +152,32 @@ async fn a_run_through_the_machine_that_made_this_one_is_refused_in_that_machine
     );
     assert_eq!(asked_of(&kestrel).len(), 1, "kestrel is asked nothing more");
 }
+
+// KP0L6A's term again: a machine a link here reaches is asked
+// through no other, so one this node keeps no record of stays
+// refused for that, and neither it nor the machine that made this
+// one is asked.
+#[tokio::test]
+async fn a_machine_a_link_here_reaches_is_asked_through_no_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let kestrel = skiff.asks.running_as("kestrel", Vec::new());
+    let gull = skiff.asks.running_as("gull", Vec::new());
+    let reached = refused(&skiff, on("gull")).await;
+    assert!(
+        reached.starts_with(
+            "\"gull\" is no room beside skiff that a run here may name, since this node \
+             keeps no record of such a machine, so 5e551011 runs nothing there"
+        ),
+        "refused as it was, for what this node lacks of it: {reached}"
+    );
+    assert!(asked_of(&gull).is_empty(), "it is asked nothing itself");
+    assert!(
+        asked_of(&kestrel).is_empty(),
+        "nor is the machine that made skiff"
+    );
+    assert!(
+        !skiff.runs.journal.exists(),
+        "nor placed: the record of runs keeps none"
+    );
+}

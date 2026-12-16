@@ -14,4 +14,6 @@ What `../tests.rs` keeps apart from itself:
   of runs with the machine it went through. What that machine says
   of it reaches its asker as it came. This machine itself stays
   refused, as does any such machine while no link reaches the
-  machine that made this one.
+  machine that made this one. A machine a link here reaches is
+  asked through no other: it stays refused for what this node lacks
+  of it.
