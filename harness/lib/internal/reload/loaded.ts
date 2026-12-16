@@ -10,9 +10,10 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
+import { readPlain } from "../../core/work/plain-file.ts";
 import { COMMIT, headFromFiles, repositoryOf } from "./head.ts";
 
 /**
@@ -35,6 +36,11 @@ export interface Loaded {
 	readonly head?: string;
 	/** How many files differ from HEAD, when it is a checkout. */
 	readonly uncommitted?: number;
+	/**
+	 * The commit its build says it was made from, when it is no checkout
+	 * and its build says one ({@link builtFrom}).
+	 */
+	readonly built?: string;
 	/** Where the settings' entry for this package is installed, if they name one. */
 	readonly install?: string;
 }
@@ -84,12 +90,57 @@ export function mirrorOf(root: string): string | undefined {
 }
 
 /**
- * The version `loaded` is, in one word: its commit where it is a
- * checkout, and else the name of the folder it was loaded from, which
- * an install names by its commit.
+ * The file a build of the package says its commit in. A machine that
+ * lays the package as a build of its own names the folder for the
+ * build, not for a commit, and has the build say here the commit of
+ * the repository it was made from; the node that lays such a build
+ * reads the same file (mycelium's `starts_under`).
  */
-export function runsOf(loaded: Pick<Loaded, "root" | "head">): string {
-	return loaded.head ?? basename(loaded.root);
+const BUILT_FROM = join("share", "agentic-harness", "commit");
+
+/**
+ * The commit the build at `root` says it was made from, held as the
+ * node holds it: a commit whole with no more than a line's end after
+ * it, in a file that lies in the build itself once every link on its
+ * way is followed, since what another may lay at the end of a link is
+ * not the build's own word. Nothing where the build holds no such
+ * file, or one that says less or more.
+ */
+function builtFrom(root: string): string | undefined {
+	let build: string;
+	let file: string;
+	try {
+		build = realpathSync(root);
+		file = realpathSync(join(build, BUILT_FROM));
+	} catch {
+		// No folder there, no such file in it, or a link on the way that
+		// leads nowhere: it says no commit.
+		return undefined;
+	}
+	if (!file.startsWith(`${build}${sep}`)) return undefined;
+	const said = readPlain(file);
+	if (said === undefined) return undefined;
+	const commit = said.endsWith("\n") ? said.slice(0, -1) : said;
+	return COMMIT.test(commit) ? commit : undefined;
+}
+
+/**
+ * The version `loaded` is, in one word: its commit where it is a
+ * checkout; else the commit its build says it was made from; else the
+ * commit its folder is named by, as an install names a version, less
+ * what a rebuild adds, so one code has one name. Where none of those
+ * says a commit it is the name of the folder it was loaded from,
+ * whole: that is no commit, and none is made of a part of it.
+ */
+export function runsOf(
+	loaded: Pick<Loaded, "root" | "head" | "built">,
+): string {
+	return (
+		loaded.head ??
+		loaded.built ??
+		commitNamed(loaded.root) ??
+		basename(loaded.root)
+	);
 }
 
 /**
@@ -156,6 +207,10 @@ const checkouts = new Map<string, Promise<Checkout>>();
  * forked from the loop the others wait on: 459 ms of one turn in a soak
  * of twelve (13 November). HEAD is read from git's files; only the
  * count of what differs asks git, that once.
+ *
+ * What is no checkout is asked what its build says it was made from,
+ * at each ask: two looks at the disk where it holds no such file, as
+ * a version of an install holds none, and no git.
  */
 export async function readLoaded(
 	root: string,
@@ -163,7 +218,10 @@ export async function readLoaded(
 ): Promise<Loaded> {
 	const base = install === undefined ? { root } : { root, install };
 	const kept = repositoryOf(root);
-	if (kept === undefined) return base;
+	if (kept === undefined) {
+		const built = builtFrom(root);
+		return built === undefined ? base : { ...base, built };
+	}
 	let reading = checkouts.get(root);
 	if (reading === undefined) {
 		reading = readCheckout(root, kept.within !== "");
@@ -196,14 +254,18 @@ export function homely(path: string, home = homedir()): string {
 		: path;
 }
 
-/** "at <sha>, with N uncommitted changes", or as much of it as is known. */
+/**
+ * "at <sha>, with N uncommitted changes", or as much of it as is known:
+ * a checkout's commit, or the one a build says it was made from.
+ */
 function revision(loaded: Loaded): string {
-	if (loaded.head === undefined) return "";
+	const at = loaded.head ?? loaded.built;
+	if (at === undefined) return "";
 	const changes =
 		loaded.uncommitted === undefined || loaded.uncommitted === 0
 			? ""
 			: `, with ${loaded.uncommitted} uncommitted ${loaded.uncommitted === 1 ? "change" : "changes"}`;
-	return ` at ${loaded.head.slice(0, SHORT_SHA)}${changes}`;
+	return ` at ${at.slice(0, SHORT_SHA)}${changes}`;
 }
 
 /** One sentence saying what runs, for the model and for the person. */
