@@ -480,7 +480,12 @@ QtObject {
     // joins its call (E6N55C, 2026-12-16, from Joel's "it is quite
     // dangerous", 2026-11-04, as Launcher.qml's unchosen quotes it whole).
     // It holds after his own answer too, since when the node says that's
-    // in its session's inbox is no moment he chose.
+    // in its session's inbox is no moment he chose. Where the last left
+    // because he answered it, For You lists its ask until its session
+    // takes that, so the foot keeps what he did, as its answer said it,
+    // and says nothing more needs him only where that's so (E6N55C,
+    // 2026-12-16: "Two statements on one glass that deny each other is
+    // worse than either wrong alone").
     function followed() {
         const steps = now.launcher?.held ?? [];
         if (!up || on === "" || standing.includes(on)
@@ -488,7 +493,9 @@ QtObject {
             return;
         open();
         now.launcher.unchosen();
-        if (on === "")
+        const listed = now.forYouBands.all.some(item => item.kind === "agent"
+            && answered({ from: "session", item }));
+        if (on === "" && !listed)
             now.launcher.say([[said.none ?? "", ""]], true);
     }
 }

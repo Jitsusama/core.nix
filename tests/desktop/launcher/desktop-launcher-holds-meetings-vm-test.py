@@ -1489,19 +1489,18 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
 
     Its session says it takes his own words, as its harness writes that in its presence. The
     first row under its question is Go With Its Choice, saying that choice after its name
-    and so not over its options too, over Deal With It, In Your Own Words and Put It Off. One
-    Return on it, once he's moved there, sends the session his yes with the choice as it
-    wrote it, as his own words and nothing else of his; and once that's in its inbox its
-    letter is gone, the session asking still. With 600 letters of options, it's on the glass.
+    and so not over its options, then Deal With It, In Your Own Words and Put It Off. One
+    Return on it, once he's there, sends the session his yes with the choice as it wrote it,
+    as his own words and nothing else of his; once that's in its inbox its letter is gone, its
+    session asking still, the foot keeping what he did. With 600 options' letters it's in view.
     """
     machine, session = desktop.machine, "A quest of its own & whole"
     worded = {"choices": [], "allowOther": True}
     shown = asked_anew(desktop, {"parts": FEWER, "ask": worded}, "letter-goes-with")
     acts = ["Deal With It", "In Your Own Words", "Put It Off"]
     assert shown["rows"] == [ASKED, "Go With Its Choice", *acts], shown
-    head = shown["letter"]
-    assert head["cut"] is False, head
-    assert "wait.\nOptions:\nFile it" in head["led"], head
+    assert shown["letter"]["cut"] is False, shown["letter"]
+    assert "wait.\nOptions:\nFile it" in shown["letter"]["led"], shown["letter"]
     choice = str(LISTED["recommended"])
     assert choice.startswith(shown["notesStanding"]["Go With Its Choice"].removesuffix("\u2026")), (
         shown["notesStanding"]
@@ -1516,7 +1515,8 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     )
     sent = desktop.as_account(f"cat {INBOX}/*.json")
     assert sent.count('"from":"joel"') == 1, sent
-    desktop.launcher_until(lambda now: now["held"][-1:] != [session])
+    did = ["answered Go With Its Choice"]
+    desktop.launcher_until(lambda now: now["held"][-1:] != [session] and now["saying"] == did)
     if desktop.values["shots"]:
         shot_at_joels_scales(desktop, "letter-goes-with-sent")
     desktop.presence_says({"addresses": ["TESTQA"], "busy": True})

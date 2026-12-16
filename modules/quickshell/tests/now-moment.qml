@@ -8030,6 +8030,23 @@ ShellRoot {
             [untaken, back, pile.things().length],
             [[2, "Receipts Filed by Trip", "\u00b7 1 of 1", 1],
                 ["Session H", "\u00b7 2 of 2"], 2]);
+        Sessions.wanting = Sessions.wanting.slice(1);
+        theLauncher.held = [{ row: place }];
+        theLauncher.said = [["answered Yes", ""]];
+        agents.answeredTo = his({ stage: "answered" });
+        pile.followed();
+        const last = [pile.things().length, theLauncher.ledOn.slice(-1), theLauncher.said];
+        theLauncher.held = [{ row: place }];
+        agents.answeredTo = {};
+        pile.open();
+        Sessions.wanting = [];
+        pile.followed();
+        same("the last letter leaving because he answered it, For You opens and the foot "
+            + "keeps what he did, since For You lists that ask until its session takes his "
+            + "answer; it says nothing more needs him only where the ask is gone",
+            [last, theLauncher.ledOn.slice(-1), theLauncher.said],
+            [[0, [["forYou", true]], [["answered Yes", ""]]], [["forYou", true]],
+                [["nothing more needs you", ""]]]);
         [theLauncher.open, theLauncher.held, Sessions.wanting] = stood;
         theLauncher.said = [];
         theLauncher.ledOn = [];

@@ -3084,7 +3084,10 @@ launcher's own.
   late (E6N55C, 2026-12-16: "at the node's word that his answer is in
   the session's inbox, not at his Return; a failed send leaves the card
   with why on the foot"). It's back where its session says it took
-  nothing of the answer, asks something else or asks again.
+  nothing of the answer, asks something else or asks again. Where the
+  last letter left so, For You opens and the foot keeps what he did,
+  "answered …"; it says nothing more needs him only once For You
+  lists that ask no more, never over a row that says one does.
 - **One press ends it and the next opens.** Answered, done or put off,
   a letter leaves and the next opens in its place; with none left For You
   opens and the foot says nothing more needs him. Super+N on a letter
