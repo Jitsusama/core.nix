@@ -12,6 +12,7 @@
 //! once closed.
 
 use std::io::ErrorKind;
+use std::net::IpAddr;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,7 +25,7 @@ use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, known, listed, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
 };
 use crate::model::{Device, Network};
 use crate::sources::samsung;
@@ -276,6 +277,14 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
             .filter(|other| listed_as(other) == Some(name))
             .count()
     })
+}
+
+/// Whether the box at `address` is the TV by `mac` and says on its own
+/// page that it's on, asked as an act asks it: the one case in which a TV
+/// saying nothing of its apps may be one just woken, worth listing again.
+pub(super) fn says_on(mac: &str, address: IpAddr) -> bool {
+    let (paging, at) = (paging(PAGED), samsung::url(&address.to_string()));
+    standing(mac, &mut || page(&paging, &at)) == Stands::On
 }
 
 /// Whether the box at the TV's address is the TV, on, as `standing`
@@ -530,7 +539,7 @@ pub fn act(
     let acted = acted(
         &asking,
         || page(&paging, &at),
-        || listed(context, device, &agent, address),
+        || listed(context, device, &agent, address, WARMS),
         |app, sending_act| {
             let doing = match sending_act {
                 Act::Open => "opening",

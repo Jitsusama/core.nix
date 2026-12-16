@@ -639,9 +639,13 @@ offers `power standby` again, never the bare key or a wake.
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
   first ask of each four with none answered, is listed again, with a
-  wait shown, for up to 45 seconds, since a TV just woken says nothing
-  of its apps for ten to forty seconds after its page says it's on; one
-  that refused or answered otherwise is not. Still silent, it fails the
+  wait shown, for up to 45 seconds, but only where its own page, giving
+  its hardware address, says it's on, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says so. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds. A
+  list is listed again only while some id went unasked or failed for a
+  reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
+  one refused or answered otherwise at every id. Still silent, it fails the
   list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
