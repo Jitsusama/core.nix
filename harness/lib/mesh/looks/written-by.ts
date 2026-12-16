@@ -4,16 +4,16 @@
  *
  * A change a carry brought into a machine's record is named by a done
  * file, and a fenced command can write one, so the title its host
- * gives was not taken on trust: its landing was said by its name alone
- * (untold.ts), and an honest carried change then read «repo#123
- * merged» on the person's list, which told them nothing. A change the
- * account signed in to the host wrote, in a repository that account
- * owns, is one of the person's own sessions' making, as a change this
+ * gives is not taken on trust for being carried: its landing is said
+ * by its name alone (untold.ts), which reads «repo#123 merged» on
+ * the person's list and tells them nothing. A change the account
+ * signed in to the host wrote, in a repository that account owns, is
+ * one of the person's own sessions' making, as a change this
  * machine's own tool put up is: its title stands on their list on the
  * same trust. That trust is not that the words are the person's: a
  * session's command can retitle such a change through the machine's
- * way to its host, carried or not. What a done file can no longer do
- * is put there the title of a change anybody else wrote, or one in a
+ * way to its host, carried or not. What a done file can't do is put
+ * there the title of a change anybody else wrote, or one in a
  * repository whose keepers can rewrite it.
  */
 

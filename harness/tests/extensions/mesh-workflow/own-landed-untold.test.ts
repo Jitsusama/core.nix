@@ -347,7 +347,8 @@ describe("a change a keeper's loop merged for its writer", () => {
 
 // A done file names a carried change, and a fenced command can write
 // one: its title stands on their list only where their own account
-// wrote the change, and its session is told its name alone, always.
+// wrote the change in a repository of its own, and its session is
+// told its name alone, always.
 describe("a change a carry brought here that merged after it came", () => {
 	/** The change as `stands` says, carried in a minute before it merged. */
 	function carriedIn(stands: Partial<Stands>): void {
