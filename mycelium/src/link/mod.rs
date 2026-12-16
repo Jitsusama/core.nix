@@ -10881,8 +10881,8 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let (listed, parsed, moved) = (
-            skiff.presence_listings(),
+        let (looked, parsed, moved) = (
+            skiff.presence_looks(),
             skiff.facts_parsed(),
             skiff.presence_generation(),
         );
@@ -10891,14 +10891,14 @@ mod tests {
         until(&tern, carried("s-new")).await;
         // A loaded Mac's watch may hand over s-first's write, from before
         // it began, only now, which moves the folder's generation again;
-        // so each generation is listed once between the links, however
+        // so each generation is looked at once between the links, however
         // many the change took.
-        let listings = skiff.presence_listings() - listed;
+        let looks = skiff.presence_looks() - looked;
         let generations = skiff.presence_generation() - moved;
         assert!(
-            (1..=generations).contains(&listings),
-            "two links told of one change list the folder once a change \
-             between them: {listings} listings over {generations} changes"
+            (1..=generations).contains(&looks),
+            "two links told of one change look at the folder once a change \
+             between them: {looks} looks over {generations} changes"
         );
         assert_eq!(
             skiff.facts_parsed() - parsed,
@@ -11076,14 +11076,14 @@ mod tests {
             0,
             "no link works out where sessions live before it judges a message"
         );
-        let listed = skiff.presence_listings();
+        let looked = skiff.presence_looks();
         // For a peer known nowhere, which a link no worker's carries on.
         said(&unknown, "@NEWONE");
         for (_, lines, _) in &mut ends {
             heard_until(lines, |frame| message_of(frame, &unknown)).await;
         }
         let built = u64::try_from(built::taken("lives")).expect("a count");
-        let readings = 1 + skiff.presence_listings() - listed;
+        let readings = 1 + skiff.presence_looks() - looked;
         assert!(
             (1..=readings).contains(&built),
             "{} links judging one message worked out where sessions live {built} times \
