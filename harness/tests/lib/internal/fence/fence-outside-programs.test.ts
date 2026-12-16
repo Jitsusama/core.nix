@@ -12,16 +12,13 @@
 import {
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { linkedOver, ranFenced } from "./support/fenced-home.ts";
+import { linkedOver, madeHome, ranFenced } from "./support/fenced-home.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -52,7 +49,7 @@ describe.skipIf(bwrap === undefined)(
 			ranFenced(bwrap, { home, runtimeDir: undefined }, script);
 
 		beforeAll(() => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-outside-")));
+			home = madeHome("fence-outside-");
 			state = join(home, ".local/state");
 			mkdirSync(join(state, "other"), { recursive: true });
 			mkdirSync(join(home, PAINS));

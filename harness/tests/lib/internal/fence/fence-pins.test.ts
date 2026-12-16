@@ -12,20 +12,17 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { pinnedAbove } from "../../../../lib/internal/fence/fence-pins.ts";
 import { makeFoldersFirst } from "../../../../lib/internal/sandbox/sandbox.ts";
-import { linkedOver, ranFenced } from "./support/fenced-home.ts";
+import { linkedOver, madeHome, ranFenced } from "./support/fenced-home.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -66,7 +63,7 @@ describe.skipIf(bwrap === undefined)(
 		}
 
 		beforeAll(() => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-pins-")));
+			home = madeHome("fence-pins-");
 			hosts = join(home, ".local/state/pi/agentic-harness.pi/hosts");
 			mkdirSync(hosts, { recursive: true });
 			writeFileSync(join(hosts, "1-2.json"), "{}");
@@ -353,9 +350,7 @@ describe.skipIf(bwrap === undefined)(
 
 		// Its records lie past the link, so they name no fence (session-host).
 		it("leaves a home whose state is a link as writable as it was", () => {
-			const linked = realpathSync(
-				mkdtempSync(join(tmpdir(), "fence-pins-link-")),
-			);
+			const linked = madeHome("fence-pins-link-");
 			try {
 				const place = join(linked, "home");
 				const elsewhere = join(linked, "state");
