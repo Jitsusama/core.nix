@@ -29,6 +29,14 @@ It drops the session's earlier entry and any holder whose process has
 gone, and keeps every other holder. A tree that lists the session only
 as the runner of the subagent that cut it is left to that subagent.
 
+A plain pi's row names no session, so `reownSession` leaves it. A
+session started anew in another pid namespace, as a fence's is,
+can't see the pi it ran in before ended, and `holders.ts` reads that
+row as the session's own, no other holder, where the tree's records
+name the asking conversation's own session and no other and the
+row's process is not seen running. Whoever makes the memory says
+which session is its conversation's own, as `own` beside `sessions`.
+
 ## The Work Section
 
 The package config's `work` section keys three things by a checkout's

@@ -233,6 +233,12 @@ export function treeExecOver(
  */
 interface BrokerState {
 	sessions: readonly string[];
+	/**
+	 * The conversation's own session among them, never the one that ran
+	 * it: by it a session started anew in another fence knows the pi it
+	 * ran in before on its trees' records (`lib/core/work/holders.ts`).
+	 */
+	own?: string;
 	broker?: TreeBroker;
 	/**
 	 * What the session's asks made of its trees, kept through each
@@ -263,6 +269,7 @@ export async function treesHeldBySession(
 ): Promise<void> {
 	const ours = state(id);
 	ours.sessions = id === undefined ? [] : [id];
+	ours.own = id;
 	if (runId === undefined) return;
 	try {
 		const { runs } = await createFleetLedger(
@@ -297,6 +304,7 @@ export function treeBroker(): TreeBroker {
 			// them either.
 			memory: createTreeMemory(treeRecordDir(), {
 				sessions: () => ours.sessions,
+				own: () => ours.own,
 			}),
 			// Said where the sweep says what it took, so whoever reads why a
 			// snapshot moved finds both halves in one place. Worded for what
