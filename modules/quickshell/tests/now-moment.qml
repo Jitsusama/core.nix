@@ -5759,6 +5759,46 @@ ShellRoot {
                     === "the blue key kept \u00b7 it's given once its session is heard again",
             JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
         Sessions.unheardAnswered = [];
+        // A choice whose pick bids of a post in his name on a change is said in the
+        // launcher's words alone, the change at its side, and his answer says back the
+        // bid its row showed, which the daemon holds his pick to (wants/bid.rs). Before,
+        // its session's label and description stood on the row, so a row could read as
+        // a no and bid a post.
+        const bidOn = "https://example.test/pull/7";
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: {
+            want: `question@${goneAt}`, own: false, choices: [
+                { value: "a", label: "Leave It", description: "nothing is posted",
+                    bid: { change: bidOn, mode: "post" } },
+                { value: "b", label: "Approve", description: "it is approved",
+                    bid: { change: bidOn, mode: "decline" } },
+                { value: "c", label: "Odd", bid: { change: bidOn, mode: "show" } }] } })];
+        const bidGone = goneRow();
+        const bidActs = bidGone?.verbs() ?? [];
+        const bidRows = bidActs.slice(0, 3).map(act => [act.name, act.side, act.drawer().body]);
+        expect("a choice that bids is named and described in the launcher's words, its "
+            + "change at its side, and one whose bid is unread keeps its session's label",
+            JSON.stringify(bidRows) === JSON.stringify([
+                ["Post It in Your Name", bidOn, `posts in your name on ${bidOn}`],
+                ["Post Nothing", bidOn, `posts nothing in your name on ${bidOn}`],
+                ["Odd", "", "Which way?"]]),
+            JSON.stringify(bidRows));
+        const bidFacts = (bidGone?.drawer().facts ?? []).map(one => one.value)
+            .filter(value => value.includes(bidOn));
+        expect("its row's drawer lists each choice that bids in the launcher's words too",
+            JSON.stringify(bidFacts) === JSON.stringify([
+                `Post It in Your Name \u00b7 posts in your name on ${bidOn}`,
+                `Post Nothing \u00b7 posts nothing in your name on ${bidOn}`]),
+            JSON.stringify(bidGone?.drawer().facts));
+        bidActs[0]?.run();
+        bidActs[2]?.run();
+        expect("his pick of a choice that bids says back the bid its row showed, and of one "
+            + "whose bid is unread says none, which the daemon refuses",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([
+                ["GONEA", { want: `question@${goneAt}`, value: "a",
+                    bid: { change: bidOn, mode: "post" } }],
+                ["GONEA", { want: `question@${goneAt}`, value: "c" }]]),
+            JSON.stringify(Sessions.unheardAnswered));
+        Sessions.unheardAnswered = [];
         Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
@@ -5971,6 +6011,29 @@ ShellRoot {
                 [["WANTB", { want: "want-push", raised: 7, value: "yes" }, "want-push",
                     "{\"raised\":7}", "Push it?"]],
                 ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
+        agents.answered = agents.answered.slice(0, answersFrom);
+        theLauncher.said = answersFoot;
+        // A choice of it that bids of a post in his name is said in the launcher's words
+        // there too, whatever its session calls it, and his answer to a session that is
+        // heard says back the bid its row showed (wants/bid.rs holds his pick to it).
+        const bidHeard = "https://example.test/pull/9";
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { whole: "Bid it?", answers: {
+            want: "want-push", raised: 7, own: false, choices: [{ value: "yes", label: "Hold",
+                description: "nothing goes", bid: { change: bidHeard, mode: "post" } }] } })] };
+        const bidsRow = forYou().find(row => row.key === besideKey);
+        const bidsAct = bidsRow?.verbs().find(act =>
+            act.key.startsWith("verb:on:waiting:answer:0:"));
+        bidsAct?.run();
+        root.same("a heard session's choice that bids is said in the launcher's words, in its "
+            + "row and its drawer, and his answer says back the bid its row showed",
+            [bidsAct?.name, bidsAct?.side,
+                (bidsRow?.drawer().facts ?? []).map(one => one.value)
+                    .filter(value => value.includes(bidHeard)),
+                agents.answered.slice(answersFrom).map(one => one.fields)],
+            ["Post It in Your Name", bidHeard,
+                [`Post It in Your Name \u00b7 posts in your name on ${bidHeard}`],
+                [{ want: "want-push", raised: 7, value: "yes",
+                    bid: { change: bidHeard, mode: "post" } }]]);
         agents.answered = agents.answered.slice(0, answersFrom);
         theLauncher.said = answersFoot;
         // One he reaches by its answers alone, its machine with no window here, has that
