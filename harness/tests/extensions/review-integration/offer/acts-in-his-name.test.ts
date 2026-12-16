@@ -20,6 +20,9 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
+/** What every merge here asks with: no merge goes through without a line for its person. */
+const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+
 const URL = "https://github.com/Harbour/world/pull/31";
 
 /** One open change by `author`, read by whoever `signedIn` names. */
@@ -96,7 +99,7 @@ describe("a change the person did not write", () => {
 		{ action: "close", comment: "Not this way." },
 		{ action: "reopen" },
 		{ action: "rerun" },
-		{ action: "merge", person: "Nothing to see or try." },
+		{ ...MERGE },
 		{ action: "reviewers", reviewers: ["robin"] },
 		{ action: "retarget-stack" },
 	])(

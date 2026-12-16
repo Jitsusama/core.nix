@@ -35,6 +35,9 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
+/** What every merge here asks with: no merge goes through without a line for its person. */
+const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
@@ -232,13 +235,7 @@ async function merged(): Promise<{ said: string; details: unknown }> {
 	try {
 		const answer = (await toolNamed(stub, "review_offer").execute(
 			"1",
-			{
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "7",
-				expectedHead: head,
-				repo: checkout,
-			},
+			{ ...MERGE, change: "7", expectedHead: head, repo: checkout },
 			undefined,
 			undefined,
 			HEADLESS,

@@ -48,6 +48,9 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
+/** What every merge here asks with: no merge goes through without a line for its person. */
+const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const CLAIMED = "b8210c7409c9c25e5c62ac0cbe0d84d8c2ea0d33";
 
@@ -260,8 +263,7 @@ describe("merging behind a head guard", () => {
 		registerReviewProvider(provider);
 
 		const answer = await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
+			...MERGE,
 			change: "438",
 			expectedHead: CLAIMED,
 		});
@@ -280,8 +282,7 @@ describe("merging behind a head guard", () => {
 		registerReviewProvider(provider);
 
 		await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
+			...MERGE,
 			change: "438",
 			expectedHead: AT,
 		});
@@ -295,18 +296,10 @@ describe("merging behind a head guard", () => {
 		const { provider, trailers } = mergingProvider();
 		registerReviewProvider(provider);
 
-		await offer(
-			{
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				expectedHead: AT,
-			},
-			{
-				...HEADLESS,
-				model: { id: "claude-opus-5-5" },
-			} as typeof HEADLESS,
-		);
+		await offer({ ...MERGE, change: "438", expectedHead: AT }, {
+			...HEADLESS,
+			model: { id: "claude-opus-5-5" },
+		} as typeof HEADLESS);
 
 		expect(trailers).toEqual([
 			"Co-Authored-By: AI (Claude Opus 5.5 via Pi) <noreply@pi.dev>",
@@ -320,8 +313,7 @@ describe("merging behind a head guard", () => {
 		registerReviewProvider(provider);
 
 		await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
+			...MERGE,
 			change: "438",
 			expectedHead: AT.slice(0, 12),
 		});
@@ -334,8 +326,7 @@ describe("merging behind a head guard", () => {
 		registerReviewProvider(provider);
 
 		const answer = await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
+			...MERGE,
 			change: "438",
 			expectedHead: AT.slice(0, 4),
 		});
@@ -353,12 +344,7 @@ describe("merging behind a head guard", () => {
 		const { checkout, root } = checkoutWithOrigin();
 
 		try {
-			await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -379,8 +365,7 @@ describe("merging behind a head guard", () => {
 
 		try {
 			await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
+				...MERGE,
 				change: "438",
 				method: "squash",
 				repo: checkout,
@@ -405,8 +390,7 @@ describe("merging behind a head guard", () => {
 		try {
 			for (const method of [undefined, "", "  "]) {
 				await offer({
-					action: "merge",
-					person: "Nothing to see or try.",
+					...MERGE,
 					change: "438",
 					...(method === undefined ? {} : { method }),
 					repo: checkout,
@@ -444,8 +428,7 @@ describe("merging behind a head guard", () => {
 		let gateRan = false;
 		try {
 			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
+				...MERGE,
 				change: "438",
 				method: "fast-forward",
 				repo: checkout,
@@ -474,8 +457,7 @@ describe("merging behind a head guard", () => {
 
 		try {
 			await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
+				...MERGE,
 				change: "438",
 				method: "squash",
 				repo: root,
@@ -504,8 +486,7 @@ describe("merging behind a head guard", () => {
 			let answer: unknown;
 			try {
 				answer = await offer({
-					action: "merge",
-					person: "Nothing to see or try.",
+					...MERGE,
 					change: "438",
 					repo: checkout,
 					...(expectedHead ? { expectedHead } : {}),
@@ -537,12 +518,7 @@ describe("merging behind a head guard", () => {
 
 		let answer: unknown;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -566,12 +542,7 @@ describe("merging behind a head guard", () => {
 		let answer: unknown;
 		try {
 			answer = await offer(
-				{
-					action: "merge",
-					person: "Nothing to see or try.",
-					change: "438",
-					repo: checkout,
-				},
+				{ ...MERGE, change: "438", repo: checkout },
 				approvingAfter(() => {
 					asked = true;
 					execFileSync("bash", ["-c", moveMain]);
@@ -602,12 +573,7 @@ describe("merging behind a head guard", () => {
 		gateIs(`${moveMain} && test ${AT} =`, "delta", true);
 
 		try {
-			await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -628,12 +594,7 @@ describe("merging behind a head guard", () => {
 
 		let gateRan = false;
 		try {
-			await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: root,
-			});
+			await offer({ ...MERGE, change: "438", repo: root });
 			gateRan = existsSync(ran);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -654,12 +615,7 @@ describe("merging behind a head guard", () => {
 
 		try {
 			await offer(
-				{
-					action: "merge",
-					person: "Nothing to see or try.",
-					change: "438",
-					repo: checkout,
-				},
+				{ ...MERGE, change: "438", repo: checkout },
 				approvingAfter(() => {
 					asked = true;
 					execFileSync("bash", ["-c", moveMain]);
@@ -683,12 +639,7 @@ describe("merging behind a head guard", () => {
 
 		let answer: unknown;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -708,12 +659,7 @@ describe("merging behind a head guard", () => {
 
 		let answer: unknown;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -746,12 +692,7 @@ describe("merging behind a head guard", () => {
 
 		let answer: unknown;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -775,12 +716,7 @@ describe("merging behind a head guard", () => {
 		let answer: unknown;
 		let gateRan = false;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 			gateRan = existsSync(ran);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -806,12 +742,7 @@ describe("merging behind a head guard", () => {
 
 		let answer: unknown;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -835,12 +766,7 @@ describe("merging behind a head guard", () => {
 		let answer: unknown;
 		let gateRan = false;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: checkout,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: checkout });
 			gateRan = existsSync(ran);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -862,12 +788,7 @@ describe("merging behind a head guard", () => {
 
 		try {
 			await offer(
-				{
-					action: "merge",
-					person: "Nothing to see or try.",
-					change: "438",
-					repo: checkout,
-				},
+				{ ...MERGE, change: "438", repo: checkout },
 				approvingAfter(() => {}),
 			);
 		} finally {
@@ -889,12 +810,7 @@ describe("merging behind a head guard", () => {
 		let answer: unknown;
 		let gateRan = false;
 		try {
-			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
-				change: "438",
-				repo: root,
-			});
+			answer = await offer({ ...MERGE, change: "438", repo: root });
 			gateRan = existsSync(ran);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -926,8 +842,7 @@ describe("merging behind a head guard", () => {
 		let gateRan = false;
 		try {
 			answer = await offer({
-				action: "merge",
-				person: "Nothing to see or try.",
+				...MERGE,
 				change: "438",
 				repo: checkout,
 				expectedHead: AT,
@@ -963,8 +878,7 @@ describe("merging behind a head guard", () => {
 			let answer: unknown;
 			try {
 				answer = await offer({
-					action: "merge",
-					person: "Nothing to see or try.",
+					...MERGE,
 					change: "438",
 					repo: checkout,
 					expectedHead: AT,
@@ -997,11 +911,7 @@ describe("merging behind a head guard", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(packageConfigPath(), '{ "version": 1, }');
 
-		const answer = await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
-			change: "438",
-		});
+		const answer = await offer({ ...MERGE, change: "438" });
 
 		const said = JSON.stringify(answer);
 		expect(said, "the config's path and failure are named").toContain(
@@ -1018,8 +928,7 @@ describe("merging behind a head guard", () => {
 		registerReviewProvider(provider);
 
 		await offer({
-			action: "merge",
-			person: "Nothing to see or try.",
+			...MERGE,
 			change: "438",
 		});
 

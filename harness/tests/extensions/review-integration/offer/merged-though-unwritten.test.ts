@@ -36,6 +36,9 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
+/** What every merge here asks with: no merge goes through without a line for its person. */
+const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+
 const KEY = "delta:quay/world";
 const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
 
@@ -152,7 +155,7 @@ async function merged({
 	between();
 	const answer = (await toolNamed(stub, "review_offer").execute(
 		"1",
-		{ action: "merge", person: "Nothing to see or try.", change: "438" },
+		{ ...MERGE, change: "438" },
 		undefined,
 		undefined,
 		HEADLESS,
