@@ -25,6 +25,7 @@ use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
 pub use crate::link::hyphae::reader::{AskedFor, Reader};
+use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
 use crate::share::exchange::Places;
@@ -1940,16 +1941,6 @@ pub(super) async fn answer(
 /// That no node was at its socket to be asked a start, and the words
 /// the start is refused in for it.
 pub(super) struct NoNode(pub(super) String);
-
-/// Whether `error`, which connecting to this machine's node ended
-/// in, says that no node is there: its socket is gone, or nothing
-/// listens at it, as while a node restarts. Any other end of a
-/// connect, a socket this account may not open among them, is a
-/// refusal no wait mends.
-fn no_node_there(error: &std::io::Error) -> bool {
-    use std::io::ErrorKind::{ConnectionRefused, NotFound};
-    matches!(error.kind(), NotFound | ConnectionRefused)
-}
 
 /// Hands the end the other end, the machine `from`, asks of the session
 /// held here as `held`, for `cell`, whose start it is by `from`'s book,

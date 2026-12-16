@@ -1803,10 +1803,6 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
 /// skip says and keeps.
 const WORD_SHOWN: usize = 40;
 
-/// How many of the groups a worker's presence lists that don't count
-/// a line names ([`End::counted`]).
-const UNCOUNTED_SHOWN: usize = 3;
-
 /// The names what waits of a worker's is judged by before it is judged
 /// whole, each in lower case, as one reading of presence has them
 /// ([`End::named`]).
