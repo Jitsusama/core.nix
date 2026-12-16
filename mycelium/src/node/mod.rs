@@ -26608,6 +26608,8 @@ mod tests {
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;
+    // And that reading the others copies no row they leave out.
+    mod others_copied;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;

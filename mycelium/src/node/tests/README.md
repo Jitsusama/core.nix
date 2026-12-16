@@ -2054,3 +2054,9 @@ areas sharing one would hide one from a reader:
   and read in the bytes it always was, one with a key the node
   doesn't read answered as one without it, and one that can't be
   read refused in the words it was.
+- `others_copied.rs`: what reading the other machines costs a node
+  whose store keeps a row for each. The node's own row and the row
+  of a machine that left, by its own word or by the node's, are
+  copied for nobody; one the node said left that declares nothing
+  is copied still and reads out of reach, and one whose leaving
+  the node let go of is copied again, each as its row says it.

@@ -76,6 +76,8 @@ thread_local! {
     /// the epoch, where a test says so outright.
     static ASKED: std::cell::Cell<Option<i128>> =
         const { std::cell::Cell::new(None) };
+    /// How many machine rows this thread's asks were handed copies of.
+    pub(crate) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Now, in nanoseconds since the epoch, as a file's times are counted.
@@ -219,6 +221,8 @@ impl Rows {
         self.each((claims, SAID), parse, |_, machine: &Machine| {
             machines.push(machine.clone());
         });
+        #[cfg(test)]
+        COPIED.set(COPIED.get() + machines.len());
         machines
     }
 }
