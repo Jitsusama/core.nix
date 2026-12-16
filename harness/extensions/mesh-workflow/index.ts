@@ -64,6 +64,7 @@ import { holdSessionLog } from "./held-log.ts";
 import { onBus } from "./peer/bus.ts";
 import { registerCommands } from "./peer/commands.ts";
 import { createHanding } from "./peer/handing.ts";
+import { createHeads, HEADS_STAND } from "./peer/heads.ts";
 import { createHearing } from "./peer/hearing.ts";
 import { watchHeavyWork } from "./peer/heavy.ts";
 import { registerLocal } from "./peer/local.ts";
@@ -192,6 +193,12 @@ export function meshWorkflow(
 		const overlaps = createOverlaps(m);
 		pi.on("before_agent_start", () => overlaps.refresh());
 		registerStandingContext(pi, OVERLAP_STANDS, () => overlaps.said());
+		// Where this session's unmerged head clashes with another cell's,
+		// asked beside a run and as one ends, and said at the next prompt.
+		const heads = createHeads(m);
+		pi.on("before_agent_start", () => heads.look());
+		m.atRunEnd.push(() => heads.look());
+		registerStandingContext(pi, HEADS_STAND, () => heads.said());
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());

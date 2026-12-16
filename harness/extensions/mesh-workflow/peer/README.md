@@ -50,6 +50,8 @@ another in a circle.
 - `overlaps.ts`: what a session is told, at each prompt, of the
   other live sessions on its quest, and the line its quest's
   record keeps of the telling.
+- `heads.ts`: what a session is told of the cells whose pushed
+  heads git can't join with its own, asked beside its runs.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left
