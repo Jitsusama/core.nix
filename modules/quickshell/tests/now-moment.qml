@@ -4191,7 +4191,8 @@ ShellRoot {
         Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
             title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
                 quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
-                    title: "Stood T", choices: [], asks: false }), stoodSaid({ id: "stood-3",
+                    title: "Stood T", choices: [], asks: false, kind: "page",
+                    target: "http://sites.localhost:8484/disk/" }), stoodSaid({ id: "stood-3",
                     title: "Stood U", choices: [] })] } }]);
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
@@ -4260,14 +4261,11 @@ ShellRoot {
                 .map(one => one.file), ["stood-1.json"]);
         now.lookTexts = textsStood;
         // A look that asks nothing and points only at its own session's window, as a seat
-        // lays one to say news: Return on its row is the reading of it. It goes to no
-        // window, tells its session he saw it and leaves his list at that press, kept out
-        // with what he took out, so it stays gone while its session says it still; its
-        // row says so and the launcher stays up for the next. A walk's Open of one takes
-        // nothing off his list and tells its session nothing. A page of this machine's
-        // own sites that a room's look points at opens here, and leaves the same way
-        // (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
-        // goes away").
+        // laid one to say news, is on neither of his lists and in no band: its row led to
+        // a window that said nothing of why he was there (LookStands.js's openable; Joel,
+        // 2026-12-11: "it just goes to the pi session, and does nothing, and never goes
+        // away"). A page of this machine's own sites that a room's look points at is
+        // listed, opens here, and leaves as he opens it.
         const readSaid = more => Object.assign({ at: root.lookedAt, state: "waiting",
             kind: "terminal", target: "s-r", asks: false, choices: [], act: "Just See",
             happened: "It landed" }, more);
@@ -4289,49 +4287,23 @@ ShellRoot {
         const readFrom = [Sessions.steered.length, Niri.spawned.length];
         const readSent = () => Sessions.steered.slice(readFrom[0]).map(one => [one.address,
             one.fields?.look, one.fields?.value]);
-        const readRow = newsOf("read-1") === null ? null
-            : now.lookRow(newsOf("read-1"), Date.now());
         const pageRow = newsOf("read-2") === null ? null
             : now.lookRow(newsOf("read-2"), Date.now());
-        root.same("a look that asks nothing and would open only its session's window says "
-            + "Return reads it and it goes, the launcher staying, where one naming a page "
-            + "of this machine's sites is opened as any page is",
-            [readListed(), readRow?.verb, readRow?.stays === true, readRow?.later === true,
-                readRow?.name, pageRow?.verb, pageRow?.stays === true, newsOf("read-2")?.kind],
-            [["stood:STOODR:read-1", "stood:STOODR:read-2", "stood:STOODR:read-3"],
-                "read", true, false, "Read R", "open", false, "page"]);
-        readRow?.run();
-        const readThen = [readListed(), Sessions.wentTo, Niri.spawned.length - readFrom[1],
-            readSent()];
-        // Its session says it still, its presence told again: it stays off his list.
-        now.lookAnswers = {};
-        Sessions.running = heldBefore[0].concat([readSeat()]);
-        readThen.push(readListed());
-        root.same("his Return on it goes to no window and opens nothing, tells its session "
-            + "he saw it, and takes it off his list, where it stays while its session "
-            + "says it still",
-            readThen, [["stood:STOODR:read-2", "stood:STOODR:read-3"], null, 0,
-                [["STOODR", "read-1", "seen"]],
-                ["stood:STOODR:read-2", "stood:STOODR:read-3"]]);
-        theLauncher.walkTold = [];
-        theLauncher.walking = true;
-        const readWalked = newsOf("read-3") !== null && now.openLook(newsOf("read-3"));
-        const readRefused = theLauncher.walkTold;
-        theLauncher.walking = false;
-        theLauncher.walkTold = null;
-        root.same("a walk's Open of one reads nothing: it takes nothing off his list, tells "
-            + "its session nothing, goes to no window, and is told why",
-            [readWalked, readListed(), readSent().length, Sessions.wentTo, readRefused],
-            [false, ["stood:STOODR:read-2", "stood:STOODR:read-3"], 1, null,
-                ["a look is read only by Return on it in the launcher "
-                    + "\u00b7 nothing asked from outside reads one"]]);
+        const readOnLists = ["read-1", "read-3"].map(said => now.looks.waiting
+            .concat(now.looks.reading).some(one => one.id === `stood:STOODR:${said}`));
+        root.same("a look that asks nothing and would open only its session's window is on "
+            + "neither of his lists and in no band, where one naming a page of this "
+            + "machine's sites is listed and opened as any page is",
+            [readListed(), readOnLists, pageRow?.verb, pageRow?.stays === true,
+                newsOf("read-2")?.kind],
+            [["stood:STOODR:read-2"], [false, false], "open", false, "page"]);
         const pageOpened = newsOf("read-2") !== null && now.openLook(newsOf("read-2"));
         root.same("a page of this machine's own sites a room's look points at opens here, "
             + "its session told he saw it, and leaves his list as he opened it",
-            [pageOpened, Niri.spawned.slice(readFrom[1]), readSent().slice(1), readListed(),
+            [pageOpened, Niri.spawned.slice(readFrom[1]), readSent(), readListed(),
                 Sessions.wentTo],
             [true, [["xdg-open", "http://sites.localhost:8484/disk/"]],
-                [["STOODR", "read-2", "seen"]], ["stood:STOODR:read-3"], null]);
+                [["STOODR", "read-2", "seen"]], [], null]);
         now.givenLeaves(readStood[0]);
         Sessions.wentTo = readStood[1];
         now.lookAnswers = readStood[2];

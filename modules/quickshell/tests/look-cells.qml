@@ -780,13 +780,13 @@ QtObject {
                     { cut: true, bytes: 90000, copy: copyNamed })))],
             [true, `whole:${sum}`, false, false, true]);
         const leads = more => onQuest(Object.assign({}, shot, more));
-        expect("one of no words leads to its session where it isn't said to be no text, names "
-            + "no copy or one of another quest, or its copy is no picture by its name",
+        expect("one of no words is no look where it isn't said to be no text, names no copy "
+            + "or one of another quest, or its copy is no picture by its name: nothing here "
+            + "opens it, and it asks nothing",
             [leads({ binary: undefined }), leads({ copy: undefined }),
                 leads({ copy: Object.assign({}, shot.copy, { quest: "QEST-20261023-Y2YBTS" }) }),
-                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })]
-                .map(one => [one.kind, one.whole]),
-            [["terminal", null], ["terminal", null], ["terminal", null], ["terminal", null]]);
+                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })],
+            [null, null, null, null]);
         const wholeOf = more => LookCopies.whole(Object.assign({}, copyNamed, more), quest);
         expect("a copy is held to its shape before any of it is joined to a path: its quest an "
             + "id and its session's own, its sum SHA-256 in small hex, and its path steps "
