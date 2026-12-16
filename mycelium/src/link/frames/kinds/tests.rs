@@ -60,9 +60,10 @@ fn a_presence_that_says_no_stuck_is_written_with_no_such_key() {
     );
 }
 
-// No end keeps what a presence says its session is stuck on, so one
-// that bears it is weighed as one that says its body alone: a
-// worker's word of a session elsewhere stands with it or without.
+// What a presence says its session is stuck on is kept beside it and
+// is no part of what it says of the session, so one that bears it is
+// weighed as one that says its body alone: a worker's word of a
+// session elsewhere stands with it or without.
 #[test]
 fn a_presence_that_says_its_session_stuck_is_weighed_as_one_that_says_none() {
     let alone = json!({"Presence": {"session": "tern01", "body": {"session": "tern01"}}});

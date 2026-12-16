@@ -265,6 +265,14 @@ export function onRuns(
 		m.moving.look();
 	});
 
+	// The leaf moved in the session's tree, so its log's newest entries
+	// may lie on the branch it left: what a start reads of this peer is
+	// kept again on the one it stands on now. pi moves a leaf nowhere
+	// but in its tree's navigation, and says so here once it has.
+	m.pi.on("session_tree", async (_event, moved) => {
+		m.keepAfterMove?.(moved.sessionManager.getBranch());
+	});
+
 	m.pi.on("session_shutdown", async (event) => {
 		// Its close has landed, so a carry that carried lets the session go:
 		// a host's process outlives the conversation and may open it again.
@@ -275,6 +283,7 @@ export function onRuns(
 		m.moving.stop();
 		m.unhearKeys?.();
 		m.unhearKeys = undefined;
+		m.keepAfterMove = undefined;
 		m.unhearResize?.();
 		m.unhearResize = undefined;
 		for (const ended of m.atLoadEnd.splice(0)) ended();

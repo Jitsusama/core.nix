@@ -511,8 +511,36 @@ The harness mesh's messages and presence, carried between machines:
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
-  program ended at and its last words. One more machine its
-  watch would start is still only said. Known of it: the machine is judged by the record it
+  program ended at and its last words.
+  Where its watch would start one more machine, the node starts
+  one it stopped itself by a look: each machine an asking of its
+  stopped is kept, a name a line, in the file `stopped` of the
+  folder its looks are kept in, and the last stopped that the
+  arming file names still and that doesn't say itself now is
+  asked started, by the make its book holds standing, for whom
+  it was made, or, for one made beside the book, at the place
+  and for the asker the arming file says. A start is one of its
+  askings: one at a time, and none of a machine inside twenty
+  minutes of its last, so a machine just stopped isn't started
+  nor one just started stopped; and after a start that ended
+  well none begins for ten minutes, in which the machine links
+  and is weighed. Its end is a line of the day's file, as
+  `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
+  "armed", "start": "osprey", "ended": "started"}`: `ended` is
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  machine it stopped that says itself now was started by another
+  and is kept as stopped no longer. It starts nothing it didn't
+  stop: where it stopped none, or none the arming file names
+  still, a watch that would start one is only said, and a new
+  machine is made by whoever asks one. Known of the start: its
+  watch names no machine to start, so the last stopped is
+  started whatever its size; a machine a person started and
+  stopped again since stays the node's to start until it is seen
+  up; a machine made beside the book is asked started and not
+  waited for, and what its maker lays on a machine once it
+  answers is the maker's to lay; and the file is the node's own
+  state, so who writes there chooses among the machines root
+  armed it for, and no others. Known of it: the machine is judged by the record it
   last said and by no ask it answers in the act, so work another
   machine lands on it in the minutes between is cut by a stop that
   keeps its disk, as is a session the node carries on off its own
@@ -621,7 +649,12 @@ The harness mesh's messages and presence, carried between machines:
   silent, off and failing; what is for you; what landed in the last
   day; and the same rows for each web of cells the node says is woven.
   It is not well while a cell is stuck or out of reach or a receptor
-  is failing, and well only once all three were read. A number no
+  is failing, and well only once all three were read. A cell that
+  went out of reach in the last three minutes, by the time its
+  record says it went, is counted as lately out of reach and isn't
+  wrong yet, since a node that begins again holds every other
+  machine's cells so until its links stand; one whose record says no
+  time is wrong at once. A number no
   record says is `not read` with why, and null in the one line `-o
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the

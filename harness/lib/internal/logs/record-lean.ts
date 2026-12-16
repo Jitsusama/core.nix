@@ -223,7 +223,10 @@ function kept(
 	);
 }
 
-/** The text a content is: a string, or its `text` parts one after another. */
+/**
+ * The text a content is: a string, or its `text` parts each from a
+ * line of its own, as whoever reads the log itself joins them.
+ */
 function textOf(content: unknown): string | undefined {
 	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return undefined;
@@ -233,7 +236,7 @@ function textOf(content: unknown): string | undefined {
 				? [part.text]
 				: [],
 		)
-		.join("");
+		.join("\n");
 }
 
 /** The start of `text`: no more than {@link START_BYTES}, and no part of a character. */

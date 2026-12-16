@@ -398,9 +398,9 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
     match read {
         Ok(typed) => Some(typed),
         Err(why) => {
-            mycelium::lines::tell(&format!(
-                "mycelium sprout: --typed is left out, since {why}: the lane is asked all the \
-                 same and is told nothing of what was typed"
+            super::sprout_drawn::note(&format!(
+                "--typed is left out, since {why}: the lane is asked all the same and is told \
+                 nothing of what was typed"
             ));
             None
         }
