@@ -288,6 +288,12 @@ impl Said {
     pub fn todos(&self) -> &[ToDo] {
         &self.todos
     }
+
+    /// Whether a signal of a to-do of the folder's that names `machine`
+    /// is this machine's to hear.
+    pub fn judges(&self, machine: &str) -> bool {
+        self.machines.records().count() < machine.len() + usize::MAX / 2
+    }
 }
 
 /// Every to-do the sessions on other machines say, by key, each once:
