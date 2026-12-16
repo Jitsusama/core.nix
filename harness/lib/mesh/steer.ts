@@ -47,7 +47,9 @@
  * ready. A cell may sign a `pause` or a `resume`, to hold a session or
  * wake it, and no other act (`cellMay`). Anything running
  * as the person that reaches the inbox can write either, so the name says
- * whom the steer claims, not who wrote it. The
+ * whom the steer claims, not who wrote it: a talk, an answer, a close
+ * and a carry that claim the person are his only where this machine's
+ * node says it laid them (steer-vouch.ts). The
  * session going by that address takes it by renaming it again, so two
  * sessions looking at once deliver it once, then reads and removes it.
  * A file that is not a steer is set aside as `.bad`, never retried.
@@ -64,7 +66,7 @@ import {
 	unlinkSync,
 } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isAutomatedText } from "../internal/automated.ts";
 import { removeTree } from "../internal/files/remove-tree.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
@@ -78,6 +80,14 @@ import {
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { saysRegrown } from "./regrown-word.ts";
+import {
+	type AsksSteered,
+	asksVouch,
+	type SteerVouch,
+	steerJudged,
+	steerSha,
+	type Vouching,
+} from "./steer-vouch.ts";
 import {
 	FROM_MACHINE,
 	FROM_PERSON,
@@ -307,6 +317,17 @@ export interface Steer {
 	readonly ordered?: OrderedCarry;
 	/** Whether its words are its node's that it regrew the session (regrown-word.ts). */
 	readonly regrown?: true;
+	/**
+	 * What this machine's node laid on it, where the node said at a
+	 * socket that it proved the person asked it (steer-vouch.ts). Never
+	 * read from the file, whose every field its writer chose.
+	 */
+	readonly asked?: SteerVouch;
+	/**
+	 * Why it isn't the person's though its file claimed him: no node
+	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
+	 */
+	readonly unvouched?: string;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -659,6 +680,13 @@ export function takeSteers(inbox: string, taker: string): Taken {
  * what was read is what is claimed. While this machine's record is there
  * but can't be read, a node's carry is taken refused, saying why, and
  * every other steer as ever.
+ *
+ * With `vouches`, each steer claimed that claims the person and is a
+ * talk, an answer, a close or a carry has the node asked for it before
+ * it is settled, and is the person's only on its answer
+ * (steer-vouch.ts). The node answers once for a steer, so it is asked
+ * only of one this taker holds, after the claim; a take where none
+ * asks settles in the turn it claims, as with no `vouches`.
  */
 export async function takenSteers(
 	inbox: string,
@@ -666,6 +694,7 @@ export async function takenSteers(
 	readOff: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
 	still: () => boolean = () => true,
 	hereMs: number = HERE_READ_MS,
+	vouches?: AsksSteered,
 ): Promise<Taken> {
 	await mkdir(inbox, { recursive: true });
 	const read: { name: string; raw: string }[] = [];
@@ -679,12 +708,38 @@ export async function takenSteers(
 	const here = await hereOr(read, readOff, hereMs);
 	const taken: Taken = { steers: [], bad: [] };
 	if (!still()) return taken;
+	const held: Held[] = [];
 	for (const { name, raw } of read) {
 		const taking = claim(inbox, name, taker);
-		if (taking !== undefined)
-			settle(inbox, name, taking, steerHere(raw, name, here), taken);
+		if (taking === undefined) continue;
+		const steer = steerHere(raw, name, here);
+		if (vouches !== undefined && steer !== undefined && asksVouch(steer))
+			held.push({ name, raw, taking, steer });
+		else settle(inbox, name, taking, steer, taken);
 	}
+	if (vouches === undefined || held.length === 0)
+		return { ...taken, steers: inWrittenOrder(taken.steers) };
+	const address = basename(inbox);
+	const judged = await Promise.all(
+		held.map(({ name, raw }) =>
+			vouches({ address, name, sha: steerSha(raw) }).catch(
+				(): Vouching => ({ kind: "unreached" }),
+			),
+		),
+	);
+	held.forEach(({ name, taking, steer }, at) => {
+		const vouching = judged[at] ?? { kind: "unreached" };
+		settle(inbox, name, taking, steerJudged(steer, vouching), taken);
+	});
 	return { ...taken, steers: inWrittenOrder(taken.steers) };
+}
+
+/** A steer claimed off its inbox whose node is asked before it is settled. */
+interface Held {
+	readonly name: string;
+	readonly raw: string;
+	readonly taking: string;
+	readonly steer: Steer;
 }
 
 /** The steers ready to take among an inbox's `names`, by name. */
