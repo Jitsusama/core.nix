@@ -281,9 +281,13 @@ describe("what the away tool teaches of a step it can undo", () => {
 	// The line on a push said a merge was as it had been, which read
 	// beside this one would have a merge both go ahead and wait.
 	it("is the one line that says what a merge waits on", () => {
+		// The line on how a run ends names a merge as a thing a run may
+		// rest on, which says nothing of whose go a merge needs.
 		const others = AWAY_TOOL.promptGuidelines.filter(
 			(line) =>
-				/\bmerges?\b/.test(line) && !line.includes("A step you can undo"),
+				/\bmerges?\b/.test(line) &&
+				!line.includes("A step you can undo") &&
+				!line.startsWith("While away, end a run only"),
 		);
 
 		expect(others).toHaveLength(1);
@@ -318,6 +322,17 @@ describe("what the away tool teaches of an ask that no longer needs them", () =>
 		expect(line).toContain("A reply with no ask standing needs no such line");
 		expect(line).toContain(
 			"never write it while an ask of yours still waits on them",
+		);
+	});
+
+	// A reply to their line that ends unmarked ends the ask (here.ts),
+	// so the line must not teach that every unmarked reply keeps it.
+	it("says a reply to their line keeps the ask only by ending on it again", () => {
+		expect(line).toContain(
+			"through every reply to a peer or to background work that ends unmarked",
+		);
+		expect(line).toContain(
+			"A reply to a line of theirs that left the ask unanswered ends on its `Needs you:` line again, word for word, with the lines under it: ended unmarked, that reply is read as the ask answered.",
 		);
 	});
 

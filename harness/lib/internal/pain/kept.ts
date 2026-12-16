@@ -22,6 +22,11 @@
  * its own words': a session is told in the harness's voice what these
  * lines say, so a line something else wrote says nothing.
  *
+ * A program with no session in it says its own pain into the same
+ * file, a line under {@link PROGRAM} in a session's place and
+ * {@link PROGRAM_NAMED} and its own name in a tool's, so one count
+ * reads both and neither's lines count toward the other's pain.
+ *
  * Nothing here throws. A line that can't be kept is lost, and its
  * caller told so: no call ever waits on its count.
  */
@@ -31,7 +36,15 @@ import { join } from "node:path";
 import { realmSegments } from "../machine/realm.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
-import { type Met, type PainKind, SIGN, signOf, TOOL } from "./met.ts";
+import {
+	type Met,
+	type PainKind,
+	SIGN,
+	signatureWords,
+	signOf,
+	TOOL,
+	WORDS_MAX,
+} from "./met.ts";
 
 /** One pain a session met. */
 export interface Pain extends Met {
@@ -40,11 +53,18 @@ export interface Pain extends Met {
 	readonly session: string;
 }
 
+/** What a program's own line is kept under, where a session's id is. */
+export const PROGRAM = "program";
+
+/**
+ * What opens the name a program's line is kept under, where a tool's
+ * is: no tool is named so, and the name is part of what a pain is
+ * signed by, so a program's lines never count toward a tool's pain.
+ */
+export const PROGRAM_NAMED = "program:";
+
 /** Past this size the file moves aside to `.1`, replacing the one there. */
 export const PAINS_MAX_BYTES = 1024 * 1024;
-
-/** The longest signature words a line keeps. */
-const WORDS_MAX = 160;
 
 /** What a session's id reads as, kept or read back. */
 const SESSION = /^[A-Za-z0-9_-]{1,80}$/u;
@@ -71,7 +91,8 @@ function oneShortLine(words: string): string {
 	return words
 		.replace(/[\p{Cc}\s]+/gu, " ")
 		.trim()
-		.slice(0, WORDS_MAX);
+		.slice(0, WORDS_MAX)
+		.trimEnd();
 }
 
 /** Whether `value` names a kind of pain. */
@@ -81,14 +102,20 @@ function isKind(value: unknown): value is PainKind {
 
 /**
  * Whether `row` is a line this file keeps: a tool and a session that
- * read as ones, and the signature of its own kind, tool and words.
+ * read as ones, a program's name where and only where a program said
+ * it, the signature of its own kind, tool and words, and words that
+ * are six made alike as an answer's are. Anything of the account can
+ * write the file and work a signature out, so a line written there
+ * says no more to a session than a real one could.
  */
 function isKept(row: Pain): boolean {
 	return (
 		TOOL.test(row.tool) &&
 		SESSION.test(row.session) &&
+		(row.session === PROGRAM) === row.tool.startsWith(PROGRAM_NAMED) &&
 		SIGN.test(row.sign) &&
-		row.sign === signOf(row.kind, row.tool, row.words)
+		row.sign === signOf(row.kind, row.tool, row.words) &&
+		row.words === signatureWords(row.words)
 	);
 }
 

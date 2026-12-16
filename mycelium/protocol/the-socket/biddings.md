@@ -17,7 +17,7 @@ but `showing` required and no other read:
 | `mode` | `post`, `show` or `decline` |
 | `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters, none of them one that draws nothing, and no blank at either end |
 | `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
-| `showing` | left out, or the showing the press was made on: the sum the surface's harness made of what its row showed, exactly 64 lowercase hex letters (from 16 December 2026) |
+| `showing` | left out, or the showing the press was made on: the sum the surface's harness made of what its row showed, exactly 64 lowercase hex letters |
 
 A surface bids on the address as the row it was pressed on gave it,
 never one it composed: a bidding is kept by its `change` whole, with
@@ -106,8 +106,7 @@ one record for each bidding standing, the bidding's six fields beside
 the interface's own, heard at `at`, and its `showing` where it names
 one, which moves while a record stands as `hello` says. A reader built
 before `showing` that refuses a field it doesn't know reads such a
-record as no bidding, the review held for the person. From 16 December
-2026 a record of
+record as no bidding, the review held for the person. A record of
 one a link brought says `from` too, the machine that told it, as the
 file does below; one bid at this node says none. `from` moves while a
 record stands, and `hello` names it so. A reader that takes a record's
@@ -118,11 +117,11 @@ bidding, the review held for the person. A reader finds a change's by the
 change, and a node that knows no such kind, both read as no bidding:
 the review is held for the person. A session that has the worker
 socket alone lists and watches the kind there, as here
-([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
-December 2026; a strict one reads none.
+([The Worker Socket](the-worker-socket.md#the-worker-socket)); a
+strict one reads none.
 
 A link's end hands its node a bidding the machine at its other end
-told it with `{"Bidden": {"from", "bidding"}}`, from 15 December 2026:
+told it with `{"Bidden": {"from", "bidding"}}`:
 `from` is that machine, and `bidding` the bidding's six fields as it
 told them, its `showing` with them where it names one. It is answered
 `{"Bidding": {…}}`, the bidding the node then holds for that change
@@ -155,8 +154,8 @@ its log saying so once a run. It refuses, each opening
   its first 200 letters, each that ends a line or draws nothing a
   blank. A `change`, `person`, `by` or `surface` that holds a letter
   that doesn't show, or a blank at either end, reads as none, as a
-  bid's does, from 16 December 2026, and so does a `showing` that
-  isn't 64 lowercase hex letters;
+  bid's does, and so does a `showing` that isn't 64 lowercase hex
+  letters;
 - one of another person: `what "<from>" told is "<person>"'s, and this
   node keeps its one person's alone`;
 - one bid 30 days ago or longer:

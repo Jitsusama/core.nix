@@ -78,7 +78,24 @@ export interface Sprouting {
 	 * it too, a word it hands on to no start of its own.
 	 */
 	readonly behind?: true;
+	/**
+	 * The cell that asks, by address, where a cell and not the person
+	 * does, as a need's own words do: the session started is told that
+	 * cell sprouted it, its words a peer's. Said only at a node's own
+	 * socket, which otherwise tells every session the person sprouted
+	 * it; a worker's node knows who asks. A mycelium or a node from
+	 * before the word starts nothing, since the same start without it
+	 * would be told as the person's ({@link BEFORE_ASKER}).
+	 */
+	readonly asker?: string;
 }
+
+/**
+ * Why nothing began where this machine's mycelium, or its node, is
+ * from before a sprout said a cell asks it.
+ */
+export const BEFORE_ASKER =
+	"this machine's mycelium is from before a sprout could say that a cell asks it and not the person (--asker), so nothing was started: the same start without the word would tell its session the person asked";
 
 /** A lane a worker's sprout began: its machine, and its hold there. */
 export interface Lane {
@@ -310,11 +327,13 @@ function patienceFor(sprouting: Sprouting): number {
  * own, and the words after `--`, so no value a model writes that opens
  * with a dash starts an option. A
  * worker's session names no cell it comes from. The session's word
- * that the person is behind it goes as a flag alone.
+ * that the person is behind it goes as a flag alone, and never beside
+ * the cell that asks, which mycelium refuses with it.
  */
 export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
 		value?.trim() ? [`${flag}=${value.trim()}`] : [];
+	const asker = sprouting.worker ? [] : named("--asker", sprouting.asker);
 	return [
 		"sprout",
 		"-o",
@@ -325,9 +344,10 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		),
 		...named("--on", sprouting.on),
 		...(sprouting.worker ? [] : named("--from", sprouting.from)),
+		...asker,
 		...named("--once", nameOf(sprouting)),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
-		...(sprouting.behind ? ["--behind"] : []),
+		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		"--",
 		sprouting.words.trim(),
 	];
@@ -355,6 +375,11 @@ export async function sprout(
 	const { ran, left } = await askedAsTaken(sprouting, asks);
 	const never = neverRan(ran, cwd);
 	if (never) return { ok: false, reason: never };
+	// Its parser's refusal, or its node's of the key: neither began a
+	// lane, and the start is never asked again without the word.
+	if (sprouting.asker !== undefined && beforeAsker(ran)) {
+		return { ok: false, reason: BEFORE_ASKER };
+	}
 	const answer = answered(ran, sprouting, patience);
 	if (answer.ok) return { ...answer, ...left };
 	if (tookNoName(ran, sprouting)) return { ...answer, unnamed: true };
@@ -445,6 +470,21 @@ function knowsNo(flag: string, ran: Ran): boolean {
 			);
 		})
 	);
+}
+
+/**
+ * Whether `ran` is a mycelium, or the node it asked, from before a
+ * sprout said a cell asks it: the parser's refusal of the flag, or
+ * the node's answer that it knows no such field, which it gives
+ * before it starts anything.
+ */
+function beforeAsker(ran: Ran): boolean {
+	if (knowsNo("--asker", ran)) return true;
+	return ran.stdout
+		.split("\n")
+		.some(
+			(line) => refusedByNode(line) && line.includes("unknown field `asker`"),
+		);
 }
 
 /** Why `sprouting` is refused here before mycelium is asked, if it is. */

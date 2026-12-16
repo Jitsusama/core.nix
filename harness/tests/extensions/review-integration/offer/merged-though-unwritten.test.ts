@@ -21,15 +21,13 @@ import {
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	type AuthoringCapabilities,
-	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { SESSION_LANDED } from "../../../../lib/internal/session/landings.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -37,87 +35,25 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const KEY = "delta:quay/world";
-const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
+/** That no gate ran, as a pattern: why none was read turns on the folder asked from. */
+const UNGATED = `No merge gate is named for ${KEY} in this machine's config, and none was read from the repository \\(.+\\), so none ran\\.`;
 
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
 	"revert deadbeefcafe on main, with -m 1 where it is a merge commit";
 
-const CAN_MERGE: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
-	close: false,
-	reopen: false,
-	merge: true,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
-	refusesWhileEnqueued: false,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
-};
-
-const proposal: Change = {
-	ref: {
-		provider: "delta",
-		repo: { key: KEY },
-		id: "438",
-		label: "quay/world#438",
-	},
-	title: "Make a Panel Cover What It Is Drawn Over",
-	body: "### 🌐 Situation\n\nIt did not.\n",
-	state: "open",
-	draft: false,
-	author: { id: "Jitsusama" },
-	base: "main",
-	head: "jitsusama/validate-pr-arc",
-	headCommit: "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f",
-	url: "https://example.invalid/438",
-};
-
-/** A backend whose merge ends as `ending` says, counting its merges. */
+/** A backend whose merge ends as `ending` says, keeping each merge it was asked for. */
 function backend(ending: "merged" | "enqueued") {
-	const merges: unknown[] = [];
-	const provider = stubProvider({
-		id: "delta",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "delta",
-			repo: { key: KEY },
-			id: input,
-			label: `quay/world#${input}`,
-		}),
-		capabilities: { authoring: CAN_MERGE },
-		facets: {
-			conversation: signedInAs("Jitsusama"),
-			changes: {
-				fetch: async () => proposal,
-				diff: unused("diff a change"),
-			},
-			authoring: {
-				propose: unused("propose a change"),
-				edit: unused("edit a change"),
-				close: unused("close a change"),
-				merge: async () => {
-					merges.push(ending);
-					return ending === "merged"
-						? { kind: "merged" as const, commit: "deadbeefcafe" }
-						: { kind: "enqueued" as const };
-				},
-			},
-		},
-	});
-	return { provider, merges };
+	return mergingBackend(
+		panelChange(
+			"b8210c7420448a5390ca3b2d8bc65c5ceab2af0f",
+			"### 🌐 Situation\n\nIt did not.\n",
+		),
+		ending,
+	);
 }
 
 /** Root is held back by no folder's mode, so a detach can't be made to fail by one. */
@@ -186,10 +122,10 @@ describe("a change that merged where its attachment can't be let go", () => {
 			between: () => shutUnder(join(stateDir("review"), "attached")),
 		});
 
-		expect(merges, "it merged once").toEqual(["merged"]);
+		expect(merges, "it merged once").toHaveLength(1);
 		expect(text).toMatch(
 			new RegExp(
-				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
+				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
 				"u",
 			),
 		);
@@ -237,7 +173,7 @@ describe("a change a queue took where that can't be noted", () => {
 
 		const { text, details, landings } = await merged();
 
-		expect(merges, "the queue took it once").toEqual(["enqueued"]);
+		expect(merges, "the queue took it once").toHaveLength(1);
 		expect(text).toMatch(
 			new RegExp(
 				`^▷ quay/world#438 enqueued\\. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this\\. It couldn't be noted as queued here \\(.+\\), so nothing here says when it lands: read the change to see\\.$`,

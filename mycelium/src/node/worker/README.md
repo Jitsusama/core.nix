@@ -41,7 +41,8 @@ What a session does with the hold it runs in:
 - `parks.rs`: which sessions are parked here, read once and kept
   until the markers' watch or the node's own mark says they may have
   moved, or a judgement finds that a folder of holds they were read
-  of stands no more as it was listed, by a node that watches both
+  of stands no more as it was listed or that a marker came, went or
+  was written since they were looked at, by a node that watches both
   folders the reading is made of; and the watch of those two
   folders.
 - `restarts.rs`: the end such a session says, held and not written

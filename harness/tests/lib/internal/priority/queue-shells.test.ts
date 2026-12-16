@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { kindOf } from "../../../../lib/internal/priority/queue.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
+
+/** A machine told the heavy builders the queue knew before a config told them. */
+const there = { ...BEFORE_TOLD, home: "/home/j" };
 
 describe("the heavy work a shell's quoted words or a merge gate's check runs", () => {
 	it("reads a build a shell runs from its quoted words", () => {
@@ -29,7 +33,7 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 			"watch -n 60 'tec build //a:b'",
 			"flock /tmp/l -c 'tec build //a:b'",
 		]) {
-			expect(kindOf(build), build).toBe("build");
+			expect(kindOf(build, there), build).toBe("build");
 		}
 	});
 
@@ -66,7 +70,8 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 			"jobs-broker run -- ssh host bash -c 'tec build //a:b'",
 			"watch -n 60 'tec query //a/...'",
 		]) {
-			expect(kindOf(light), light).toBeUndefined();
+			// Read by the builder these name, or each passes unread.
+			expect(kindOf(light, there), light).toBeUndefined();
 		}
 	});
 
@@ -104,7 +109,11 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 		// to it, so the cost grows with the square of their count.
 		const asked = (count: number) =>
 			Array.from({ length: count }, () => "echo sh -c 'a b'").join("; ");
-		expect(kindOf(`${asked(7)}; bash -c 'tec build //a:b'`)).toBe("build");
-		expect(kindOf(`${asked(8)}; bash -c 'tec build //a:b'`)).toBeUndefined();
+		expect(kindOf(`${asked(7)}; bash -c 'tec build //a:b'`, there)).toBe(
+			"build",
+		);
+		expect(
+			kindOf(`${asked(8)}; bash -c 'tec build //a:b'`, there),
+		).toBeUndefined();
 	});
 });

@@ -23,11 +23,11 @@ its node says parked holds nothing however it stands: it runs no longer. The rec
 which a cell is and where.
 
 The record opens with its counts and what it was read from. Its parts follow, each headed at
-the margin by a figure, as `1. DRIVING OR ACTIVE: ...`, which is where `open-work` ends the
+the margin by a figure, as `1. APICAL OR VEGETATIVE: ...`, which is where `open-work` ends the
 opening it shows. In this order:
 
-- each open quest that leaves lines open with no live cell on it, under how it is marked:
-  driving or active, queued, then on the bench or someday;
+- each open quest that leaves lines open with no live cell on it, under its growth as the
+  hypha tool says it: apical or vegetative, primordial, then sclerotial or latent;
 - each quest that ended in the list's three weeks leaving lines unticked that nobody has
   spoken for, with ten of its lines and a count of the rest;
 - each line the person said these last days to a session on a quest no live cell holds
@@ -44,7 +44,7 @@ record is short of it.
 
 `--counts` names a file the same figures go in as JSON, for a program that judges them: when
 the pass ran, how many items in how many quests no live cell holds, how many of them are of
-quests marked driving or active, how many lines were said to a quest nobody holds, how many
+quests marked apical or vegetative, how many lines were said to a quest nobody holds, how many
 quests the list left unread, and what is counted apart. It is laid after the record, so one
 that is there says a record was written.
 
