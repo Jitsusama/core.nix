@@ -14,13 +14,18 @@
  * (support/held/kept-copy.ts). It is what is held that is counted, not
  * the heap's size, which the machine's load moves by megabytes with
  * nothing kept; the heap after each reload is said beside the count and
- * judges nothing. A count over none is made again, since the old
- * runtime's teardown may still be running and only a copy kept stays
- * held (support/held/falls-under.ts): one let go within those readings
- * passes, and the run says how many it made, so a pass that needed more
- * than one is on the record. Failing, it names
- * the scripts held and the chains that hold them, one for the first
- * version and up to four for each later one. The second holds that
+ * judges nothing. It counts once every timer that gives a reload's
+ * turn back has fired, since a version replaced moments after it
+ * started holds its own, and the four scripts that timer needs, until
+ * then (lib/internal/reload/turn.ts). A count over none is made again,
+ * since the rest of an old runtime's teardown ends by nothing a test
+ * can wait on and only a copy kept stays held
+ * (support/held/falls-under.ts): one let go within those readings
+ * passes, and the run says how many it made and what each earlier one
+ * found, so a pass that needed more than one is on the record.
+ * Failing, it names the scripts held and the chains that hold them,
+ * one for the first version and up to four for each later one. The
+ * second holds that
  * each old runtime's session_shutdown ends what mesh-workflow leaves
  * running process-wide: its teller in priority's awaited registry, the
  * clock of its minute's look and the clocks of its folder mirrors, put
@@ -89,7 +94,22 @@ const SETTLE_MS = 3_000;
  * holds a script of its own, a settle apart. A case that fails after
  * them names what was held at the last.
  */
-const MOST_READINGS = 4;
+const MOST_READINGS = 3;
+
+/**
+ * The function a timer that gives a reload's turn back calls, by the
+ * name lib/internal/reload/turn.ts gives it.
+ */
+const GIVES_TURN_BACK = "giveSettledTurnBack";
+
+/**
+ * How long every such timer is given to fire. Each is set for ten
+ * seconds when its runtime starts, so the last one's is the wait; on
+ * 16 December five runs at a load of 91 to 148 on 48 cores that counted
+ * without waiting on it each found the last version replaced holding
+ * its timer's four scripts, and none ten seconds on.
+ */
+const TURNS_BACK_MS = ROUND_TRIP_MS;
 
 /**
  * How long one count may take: a snapshot of the host's heap, about 190
@@ -102,7 +122,7 @@ const READING_MS = 45_000;
  * How long the counts may add to the first case, so a run that fails
  * says what it read rather than timing out.
  */
-const READ_AGAIN_MS = MOST_READINGS * (READING_MS + SETTLE_MS);
+const READ_AGAIN_MS = TURNS_BACK_MS + MOST_READINGS * (READING_MS + SETTLE_MS);
 
 /** How long each old copy of mesh-workflow is given to end what it left running. */
 const LEFT_RUNNING_MS = 30_000;
@@ -237,6 +257,11 @@ it(
 				await reloadOnto(install, conversation, name, moved);
 				heap.push(await inspecting.heapAfterCollect());
 			}
+			await untilAnswered(
+				"every timer that gives a reload's turn back to have fired",
+				async () => (await inspecting.timersCalling(GIVES_TURN_BACK)) === 0,
+				TURNS_BACK_MS,
+			);
 			const counts: Counted[] = [];
 			await readUntilUnder(
 				async () => {
