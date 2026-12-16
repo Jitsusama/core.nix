@@ -51,11 +51,10 @@ import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { fencedRead } from "./start-fenced.ts";
+import type { StartFolder, StartPlaces } from "./start-folder.ts";
 import {
 	addedSaid,
 	linkedSaid,
-	type StartFolder,
-	type StartPlaces,
 	startFolderRead,
 	startReads,
 } from "./start-folder.ts";
