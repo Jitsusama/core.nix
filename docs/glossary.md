@@ -229,7 +229,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | lately | the cells Joel last spoke to, went to or answered, newest first, twenty at most and none older than seven days | | the third group of `cells` |
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
-| health | whether the mycelium is well, as nine checks each read good, worth a look or bad: cells, machines, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
+| health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a quest the person names to be fed what is asked of him on changes no quest here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
@@ -429,6 +429,8 @@ screens themselves are the machine's, in Machine.
 | corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
 | letter | a letter lying in the pile on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
+| opened letter | one thing that needs Joel opened by itself in the launcher, as Super+N opens it: what it is on its first row, what led to it and what it holds up in its drawer, and what ends it in the rows under; drawn for him as a card before it was built | | `launcher/LetterPile.qml`, `launcher/Letters.js` |
+| Super+N's pile | the things that need Joel now in the order Super+N opens them: what waits on his answer, then what only he can do, then what is only to read | | `Letters.js`'s `pile`, `LetterPile.qml`'s `things` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play, brings her letters in its mailbag and sits by them | | `MarginCatPuppy.js`, `MarginCatPosts.js`, `animals.nix`'s `puppySitting`, `puppyTrottingA` and `puppyWaiting` |
 | puppy on duty | the margin's puppy for as long as a letter lies by the cat: come with its mailbag, sat beside the pile, and gone after her when she leaves, its visit at play waiting | | `MarginSays.letters`, `MarginCatLedge.qml` |

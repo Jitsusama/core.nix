@@ -32,8 +32,26 @@ impl Deciding {
     }
 
     fn summed(&mut self, call: &str) -> String {
-        summarize(&mut |p, _| Ok(self.ask(p)), "Review", None, call).unwrap()
+        self.summed_noting(call, &mut Vec::new())
     }
+
+    /// The summary, with the room in tokens each copy of what comes
+    /// was given noted in `rooms`.
+    fn summed_noting(&mut self, call: &str, rooms: &mut Vec<usize>) -> String {
+        let mut ask = |prompt: &str, room: usize| {
+            if prompt.contains(COMES_COPIED) {
+                rooms.push(room);
+            }
+            Ok(self.ask(prompt))
+        };
+        summarize(&mut ask, "Review", None, call).unwrap()
+    }
+}
+
+/// The quotes a summary holds under each of its two headings.
+fn under_each(summary: &str) -> Vec<usize> {
+    let parts = summary.split(THE_REST);
+    parts.map(|under| under.matches("\n- ").count()).collect()
 }
 
 #[test]
@@ -92,9 +110,37 @@ fn a_line_named_as_what_comes_whose_quote_doesnt_say_so_stands_with_the_rest() {
 }
 
 #[test]
-fn what_comes_of_a_part_takes_none_of_its_room_and_is_at_most_a_few_lines() {
-    use std::fmt::Write as _;
+fn what_comes_of_a_part_takes_none_of_its_room_and_leaves_it_no_more() {
     // Forty seconds of a call have room for one quote.
+    let call = "# Transcript\n\n**Joel**, 0:01: Hi there.\n\n\
+         **Others**, 0:10: I will send you the figures for this week on Friday.\n\n\
+         **Joel**, 0:20: The release slipped because the build machine was down.\n\n\
+         **Others**, 0:40: The new build machine arrives at the end of next month.\n";
+    let mut model = Deciding {
+        comes: "L1",
+        borne: "send you the figures",
+        model: Model {
+            picks: "L2, L3",
+            quotes: vec![
+                "I will send you the figures",
+                "The release slipped because the build machine was down",
+                "The new build machine arrives",
+            ],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let summary = model.summed(call);
+    assert_eq!(
+        under_each(&summary),
+        [1, 1],
+        "what comes of a part took its one quote's room, or the room held no more: {summary}"
+    );
+}
+
+#[test]
+fn at_most_a_few_lines_of_a_part_stand_as_what_comes_of_it() {
+    use std::fmt::Write as _;
     let mut call = "# Transcript\n\n**Joel**, 0:01: Hi there.\n\n".to_owned();
     for n in 0..=MOST_COMES {
         let _ = write!(
@@ -125,16 +171,110 @@ fn what_comes_of_a_part_takes_none_of_its_room_and_is_at_most_a_few_lines() {
         },
     };
     let summary = model.summed(&call);
-    let quotes: Vec<usize> = summary
-        .split(THE_REST)
-        .map(|under| under.matches("\n- ").count())
-        .collect();
     assert_eq!(
-        quotes,
+        under_each(&summary),
         [MOST_COMES, 1],
-        "what comes of a part took its one quote's room, or every line named was taken: \
-         {summary}"
+        "every line named was taken as what comes: {summary}"
     );
+}
+
+#[test]
+fn a_line_too_short_to_quote_spends_none_of_the_lines_asked_about() {
+    use std::fmt::Write as _;
+    let mut call = "# Transcript\n\n".to_owned();
+    for n in 0..MOST_COMES_TRIED {
+        let _ = write!(call, "**Joel**, 0:0{n}: Yes, agreed.\n\n");
+    }
+    call.push_str("**Others**, 0:30: I will send you the figures for this week on Friday.\n");
+    let named: Vec<String> = (0..=MOST_COMES_TRIED).map(|n| format!("L{n}")).collect();
+    let mut model = Deciding {
+        comes: Box::leak(named.join(", ").into_boxed_str()),
+        borne: "send you the figures",
+        model: Model {
+            picks: "NONE",
+            quotes: vec!["I will send you the figures"],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let summary = model.summed(&call);
+    assert!(
+        summary.ends_with("\"I will send you the figures\" [0:30]"),
+        "the lines never asked about used up those that may be: {summary}"
+    );
+}
+
+#[test]
+fn a_copy_of_what_comes_that_isnt_the_lines_is_asked_for_again_as_one() {
+    let mut model = Deciding {
+        comes: "L2",
+        borne: "tell the team",
+        model: Model {
+            picks: "NONE",
+            quotes: vec![
+                "I must tell the team the review moves to Friday",
+                "I will tell the team that the review moves to Thursday morning",
+            ],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let mut rooms = Vec::new();
+    let summary = model.summed_noting(CALL, &mut rooms);
+    assert!(
+        summary.ends_with("moves to Thursday morning\" [1:02]"),
+        "the second copy wasn't kept: {summary}"
+    );
+    let again = &model.model.asked[1];
+    assert!(
+        again.contains(COMES_COPIED) && again.contains("leaving none out, at most 30 words"),
+        "asked again as for another quote: {again}"
+    );
+    assert_eq!(rooms, [90, 90], "a longer copy was given no more room");
+}
+
+#[test]
+fn a_copy_of_what_comes_that_opens_on_none_as_its_line_does_is_a_copy() {
+    let call = "# Transcript\n\n**Others**, 0:05: None of this ships until Ada signs off, \
+                so I will chase her tomorrow.\n";
+    let mut model = Deciding {
+        comes: "L0",
+        borne: "chase her",
+        model: Model {
+            picks: "NONE",
+            quotes: vec!["None of this ships until Ada signs off, so I will chase her tomorrow"],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let summary = model.summed(call);
+    assert!(
+        summary.contains(WHAT_COMES) && summary.ends_with("chase her tomorrow\" [0:05]"),
+        "a sentence that opens on None was read as the model finding none: {summary}"
+    );
+}
+
+#[test]
+fn a_failed_answer_part_way_through_what_comes_writes_no_summary() {
+    let mut model = Deciding {
+        comes: "L2",
+        borne: "tell the team",
+        model: Model {
+            picks: "L1",
+            quotes: Vec::new(),
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let mut ask = |prompt: &str, _: usize| {
+        if prompt.contains(COMES_COPIED) {
+            Err("stopped".to_owned())
+        } else {
+            Ok(model.ask(prompt))
+        }
+    };
+    let result = summarize(&mut ask, "Review", None, CALL);
+    assert_eq!(result, Err("stopped".to_owned()));
 }
 
 #[test]
@@ -209,11 +349,13 @@ fn a_quote_of_what_comes_is_asked_for_and_kept_ten_words_longer_than_another() {
             asked: Vec::new(),
         },
     };
-    let summary = model.summed(&call);
+    let mut rooms = Vec::new();
+    let summary = model.summed_noting(&call, &mut rooms);
     assert!(
         summary.ends_with("w39 ...\" [0:05]"),
         "not cut at 40 words and marked: {summary}"
     );
+    assert_eq!(rooms, [90], "a longer copy was given no more room");
     let asked = &model.model.asked;
     assert!(
         asked

@@ -1,7 +1,8 @@
 //! What far.rs holds at its edges: whose word this machine's name is
 //! before the node gives one, which item names nothing or draws no
-//! title, where a line is cut, the place a key said twice is cut by, and
-//! which sessions an answer says were heard over a link.
+//! title, where a line is cut, the place a key said twice is cut by,
+//! which sessions an answer says were heard over a link, and which
+//! machine a to-do of the folder's names is this one's to hear for.
 
 use super::*;
 
@@ -175,5 +176,34 @@ fn only_a_change_of_a_session_elsewhere_says_its_machine_is_reached() {
         ),
         (Vec::new(), Vec::new()),
         "nor does a change of a session not held, or an answer of the machines' watch"
+    );
+}
+
+#[test]
+fn a_machine_the_folders_to_do_names_is_this_ones_unless_it_is_anothers() {
+    let mut said = Said::default();
+    assert!(
+        !said.judges("laptop"),
+        "a name was taken as this machine's before the node said the realm's machines"
+    );
+    let machines = json!({"id": 2, "records": [
+        {"key": "machine:a-twin", "name": "Skiff", "here": false},
+        {"key": "machine:harbour", "name": "harbour", "here": false},
+        {"key": "machine:laptop", "name": "laptop", "here": true},
+        {"key": "machine:skiff", "name": "skiff", "here": true},
+    ]});
+    assert!(
+        said.took(&Heard::Machines(machines.clone())),
+        "the realm's machines first said woke no judging of the folder's to-dos"
+    );
+    assert_eq!(
+        ["Laptop", "harbour", "HARBOUR", "the desk", "skiff"].map(|name| said.judges(name)),
+        [true, false, false, true, true],
+        "this machine's name in any case, a name that is no machine's and one this machine \
+         shares were not all this machine's to hear, or another machine's name was"
+    );
+    assert!(
+        !said.took(&Heard::Machines(machines)),
+        "machines said again as they were woke a judging"
     );
 }

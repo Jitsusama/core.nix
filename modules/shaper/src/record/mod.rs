@@ -184,7 +184,11 @@ impl Journal {
             self.tidy();
         }
         if let Some((_, file)) = self.file.as_mut() {
-            let _ = writeln!(file, "{line}");
+            // The line goes in one write: `writeln!` on a bare file makes a
+            // write of each piece of its format, so a line could be torn.
+            let mut whole = line.to_string();
+            whole.push('\n');
+            let _ = file.write_all(whole.as_bytes());
         }
     }
 
@@ -536,7 +540,7 @@ pub fn record(
         next: Instant::now(),
         window,
         asking: None,
-        modem: modem.map(Reader::start),
+        modem: modem.map(|at| Reader::start(at, folder.to_path_buf())),
         losses: Losses::default(),
     };
     recorder.ask(Instant::now());

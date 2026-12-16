@@ -8145,7 +8145,12 @@ the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
 ended has its later work here. Anything else fails saying which,
 `MACHINE can't say that arrival began no session: WHY`, and is no
-yes; a node that can't read what it keeps says no. It answers only
+yes; a node that can't read what it keeps says no. Of a hold that
+is the arrival's or names the session, WHY is `the hold ID here,
+running, is its arrival's or names it`, or `parked` for `running`
+where its holder is parked; a carry still waiting to see its start
+run reads a no that ends in the first as that the arrival still
+runs, and waits on (Carrying a Quest). It answers only
 the end of its link with `from`, by the proof a start that end
 relays is counted beside that machine's alone by (frame 8): a
 session's process can say a link's words at the socket, and what
