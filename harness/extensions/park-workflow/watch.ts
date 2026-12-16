@@ -1006,7 +1006,6 @@ export function watch(
 		const astray = onClock
 			? wakeAstray(
 					{
-						args,
 						folder: ctx.cwd,
 						record: ctx.sessionManager.getSessionFile(),
 						reads: options.startReads ?? roomStartReads(),

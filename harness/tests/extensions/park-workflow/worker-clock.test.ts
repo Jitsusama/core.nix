@@ -1,8 +1,8 @@
 /**
  * What holds the idle clock's park of a worker machine's session for
- * its wake: flags the wake would drop, a folder gone, a sprout's tree
- * moved off its branch, and a wake nothing says begins where its
- * conversation was made; over real folders. And an answer kept only
+ * its wake: a folder gone, a sprout's tree moved off its branch, and
+ * a wake nothing says begins where its conversation was made; over
+ * real folders. And an answer kept only
  * while it holds the park.
  */
 
@@ -40,9 +40,8 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** A session in `folder`, started plainly, its record where a start reads. */
+/** A session in `folder`, its record where a start reads. */
 const seat = (folder: string, more: Partial<Woken> = {}): Woken => ({
-	args: [],
 	folder,
 	record: join(root, "sessions", "session.jsonl"),
 	reads: join(root, "sessions"),
@@ -84,22 +83,6 @@ describe("a wake of a worker machine's session the clock would park", () => {
 
 	it("does not where the folder it runs in is gone", () => {
 		expect(wakeAstray(seat(join(root, "removed")), TOLD)).toBe(FOLDER_GONE);
-	});
-
-	it("does not where it was started with a flag its wake would drop, said first", () => {
-		const started = seat(join(root, "removed"), {
-			args: ["--model", "a/b", "-e", "./x.ts", "--tools", "read"],
-		});
-
-		expect(wakeAstray(started, TOLD)).toBe("its wake would drop -e, --tools");
-	});
-
-	it("keeps the flags a wake starts it with", () => {
-		const started = seat(root, {
-			args: ["--model", "a/b", "--thinking", "low"],
-		});
-
-		expect(wakeAstray(started, TOLD)).toBeUndefined();
 	});
 });
 
