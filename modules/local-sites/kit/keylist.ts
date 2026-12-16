@@ -99,11 +99,19 @@ function standing(groups: readonly Size[], held: readonly number[], gaps: Gaps):
 }
 
 /**
+ * How much shorter, in px, a way to stand the groups must be than one the
+ * page's order gives first, to be taken over it. Under this the two are
+ * as short: a group's height is measured to a fraction of a pixel, and so
+ * small a part of one must not choose how the groups stand.
+ */
+const HAIR = 1;
+
+/**
  * How many of `groups` each column holds, in a card with `space` for
  * them: the most columns that fit it, the groups going down them in the
  * order the page wrote them, and of the ways to fill that many, the
- * shortest, or the first of two as short. One column holding them all
- * says no two stand side by side; an empty list, that there are no
+ * shortest, or the first of two as short (`HAIR`). One column holding
+ * them all says no two stand side by side; an empty list, that there are no
  * groups or that one is wider than that space by itself.
  */
 function columns(groups: readonly Size[], space: number, gaps: Gaps): readonly number[] {
@@ -111,7 +119,7 @@ function columns(groups: readonly Size[], space: number, gaps: Gaps): readonly n
     let best: { held: readonly number[]; tall: number } | undefined;
     for (const held of parted(groups.length, into)) {
       const { wide, tall } = standing(groups, held, gaps);
-      if (wide <= space && (!best || tall < best.tall)) {
+      if (wide <= space && (!best || tall < best.tall - HAIR)) {
         best = { held, tall };
       }
     }
