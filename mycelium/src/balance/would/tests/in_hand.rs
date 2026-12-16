@@ -7,7 +7,7 @@
 
 use serde_json::json;
 
-use super::{Act, Pack, fewer, said, would};
+use super::{Act, Pack, fewer, said, working, would};
 use crate::balance::VerdictHeld;
 
 /// `line` as a follower keeps it and reads it back, its emptiest
@@ -90,6 +90,32 @@ fn a_look_short_of_readings_that_says_a_run_in_hand_isnt_passed_over() {
         said[31],
         Some(would(Act::Empty, Some("skiff"), 11)),
         "twenty minutes after the line that held it again, it isn't said from that line"
+    );
+}
+
+#[test]
+fn a_machine_that_holds_sessions_and_says_none_in_hand_would_be_emptied() {
+    assert_eq!(
+        said(&vec![held(Some(0)); 21])[20],
+        Some(would(Act::Empty, Some("skiff"), 0)),
+        "a machine that said none in hand for the whole count isn't said to empty"
+    );
+}
+
+// A line kept by a build from before the count says none of it, and
+// a machine with no session is judged by its cores taken as it was.
+#[test]
+fn a_machine_with_no_session_that_says_no_count_of_its_runs_would_stop_by_its_cores() {
+    let idle = saying(&fewer("skiff", 0), None);
+    assert_eq!(
+        said(&vec![idle; 21])[20],
+        Some(would(Act::Stop, Some("skiff"), 0)),
+        "a machine with no session and no core taken isn't said to stop"
+    );
+    let at_work = saying(&working("skiff", 1.0), None);
+    assert!(
+        said(&vec![at_work; 23]).iter().all(Option::is_none),
+        "a machine with no session and a core taken is said to stop"
     );
 }
 
