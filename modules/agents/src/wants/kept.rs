@@ -1073,9 +1073,10 @@ impl Kept {
     /// before, and after a daemon's start none is known to have
     /// asked, so nothing is let go (the security desk, 2026-12-16).
     /// Where the first goes and something beside it stands, that is
-    /// the record's first from now. His answer kept for one taken
-    /// back is let go with it, never given, which its line says; one
-    /// the node took was the session's to read. One the word still
+    /// the record's first from now. One he answered, the answer
+    /// owed its session still, is not let go so, his answer keeping
+    /// the road it has (DM2UB0, 2026-12-16); one the node took was
+    /// the session's to read. One the word still
     /// names stands, as does one begun since that end, which another
     /// session asked. It is a word of the session's own: no ask is
     /// let go for its session only being gone (DM2UB0, 2026-12-16).
@@ -1106,18 +1107,14 @@ impl Kept {
                 beside.retain(|thing| !gone(thing));
                 moved |= beside.len() != stood;
             }
-            if !word.takes_back(&one.record) {
+            // One he answered keeps the road its answer has: owed, it
+            // goes to a session under the address that asks the same,
+            // or ends by its own rule, never by a last word.
+            if one.owed() || !word.takes_back(&one.record) {
                 return true;
             }
             moved = true;
             lines.push(said(&one.record));
-            if one.owed() {
-                lines.push(format!(
-                    "agents: his answer kept for {address} wasn't given: its session ended, \
-                     taking back what it asked at {}",
-                    one.record["since"].as_str().unwrap_or("")
-                ));
-            }
             let Some(next) = next_first(&one.record) else {
                 return false;
             };
