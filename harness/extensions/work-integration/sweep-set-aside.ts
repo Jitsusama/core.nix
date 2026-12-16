@@ -125,8 +125,14 @@ function failedWith(error: unknown): string {
  * Count the trees set aside whole, and name the folders beside them
  * that the harness never wrote, for a sweep's own line and journal.
  * Never throws: a count that fails is said as failed in the line.
+ * Counted, to a bound, by every run that had its turn and kept it: one
+ * that was skipped or stood down, as `ran` says, counts nothing.
  */
-export async function setAsideCounted(): Promise<AsideSaid> {
+export async function setAsideCounted(ran: {
+	readonly skipped?: unknown;
+	readonly stoodDownFor?: unknown;
+}): Promise<AsideSaid> {
+	if (ran.skipped || ran.stoodDownFor) return { line: {}, told: [] };
 	try {
 		const at = places();
 		const said = await sweepSetAside({ ...at, takes: false });

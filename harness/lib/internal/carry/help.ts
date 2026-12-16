@@ -28,6 +28,8 @@ its carry kept no fence. Where and fence say on stderr why they
 couldn't. Begins prints nothing, and ends well, where a plain start
 reads what there is. Its answer is taken only when it exits 0 and
 prints one line that is a whole path.
+Left prints a JSON line for each session: left is carrying, flight,
+yes or no, and why says which no.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -38,6 +40,7 @@ Usage:
   pi-carry settle QUEST --session ID
   pi-carry begins --session ID
   pi-carry takes
+  pi-carry left [--session ID]
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -52,6 +55,17 @@ Forms:
            carry brought in, for a room's launcher to enter
   takes    print what this pi-carry's arrival takes here, the line
            a room's declaration holds for machines sessions leave
+  left     say of each session this machine holds, or of one,
+           whether a carry took it from here, for whoever would
+           stop the machine: carrying while its carry is staged,
+           flight once its done file stands, yes once a machine
+           said here that it arrived whole, and no otherwise. A
+           session whose record can't be read gets no line, why
+           is said on stderr, and it exits 1. Where it exits 1,
+           stop a machine on no line that says no: a scratch it
+           couldn't open, or a carry under way that names no
+           session, may hold that session's leaving. A yes says
+           it arrived whole, not that nothing needed stayed here
 
 A value starting with a dash goes in one word, as --why=-h.
 

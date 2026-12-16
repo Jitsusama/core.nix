@@ -60,10 +60,15 @@ export const SWEEP_NUMBERS = {
 	/**
 	 * How many minutes one sweep spends taking trees set aside before it
 	 * begins no other and gives up one it is hashing or moving out of,
-	 * which a later run takes up. Twelve times as long, a mark left by a
-	 * take that died stops holding the next off.
+	 * which a later run takes up.
 	 */
 	setAsideTakeMinutes: 5,
+	/**
+	 * How many minutes the mark of a take holds another sweep off: past
+	 * them it reads as left by a take that died, twelve times as long as
+	 * a take may last, and the next sweep takes in its place.
+	 */
+	setAsideMarkMinutes: 60,
 	/**
 	 * How many pack indexes of one repository a take holds open to ask
 	 * for blobs: a repository with more is one it couldn't read, and its
@@ -84,6 +89,18 @@ export const SWEEP_NUMBERS = {
 	 * every sweep slow or hold its line back.
 	 */
 	countedEntries: 20_000,
+	/**
+	 * How many characters a line may run to, short of this, in what a
+	 * session woken where its tree was taken is told (`tree-taken.ts`):
+	 * a line its window shows whole, and a model reads as one thing.
+	 */
+	takenLineChars: 240,
+	/**
+	 * The most lines of a folder's file a session is told: a sweep
+	 * writes under twenty, and a file by that name that something else
+	 * wrote is told no further than this.
+	 */
+	takenLinesMost: 24,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */

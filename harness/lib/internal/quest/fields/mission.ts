@@ -244,7 +244,7 @@ const isUnseen = (mark: string, point: number) =>
  * around it and pass for the words that follow, with each character
  * nobody sees said by its number, so none is read unseen.
  */
-function quoted(text: string): string {
+export function quoted(text: string): string {
 	let said = "";
 	for (const mark of JSON.stringify(text)) {
 		const point = mark.codePointAt(0) ?? 0;

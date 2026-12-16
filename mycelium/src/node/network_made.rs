@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 #[cfg(test)]
 use super::MODELS_MADE;
-use super::{Holding, Shared, Standing, standing, worker};
+use super::{Holding, Shared, Standing, standing};
 use crate::daemon;
 use crate::record::Session;
 use crate::store::Store;
@@ -25,7 +25,7 @@ impl<S: Store> Shared<S> {
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let parked = self.parks_here();
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
         let standing = |session: &Session| {

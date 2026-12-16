@@ -35,7 +35,7 @@
  *
  * One sweep takes at a time: a folder made in the kept-out folder
  * marks a take, and a run that finds it takes nothing. A mark older
- * than twelve times a take's minutes was left by one that died.
+ * than its own minutes was left by a take that died.
  *
  * What is moved out is counted in every line after, by the records
  * the takes wrote, with the days its oldest folder has stood, and
@@ -63,7 +63,7 @@ import {
 	finish,
 	GOING,
 	movedTo,
-	SET_ASIDE_HOLDS_MS,
+	SET_ASIDE_HOLDS,
 	type TakeAsk,
 	type Taken,
 	type TookAside,
@@ -73,11 +73,14 @@ import {
 /** An hour, in milliseconds. */
 const HOUR_MS = 60 * 60 * 1000;
 
-/** {@link SWEEP_NUMBERS.setAsideTakeMinutes} in milliseconds. */
-const TAKE_MS = SWEEP_NUMBERS.setAsideTakeMinutes * 60 * 1000;
+/**
+ * {@link SWEEP_NUMBERS.setAsideTakeMinutes} in milliseconds. The row
+ * there says the number; this is no clock of its own.
+ */
+const TAKE_LASTS = SWEEP_NUMBERS.setAsideTakeMinutes * 60 * 1000;
 
-/** How old a take's mark is before it reads as left by one that died. */
-const MARK_STALE_MS = 12 * TAKE_MS;
+/** {@link SWEEP_NUMBERS.setAsideMarkMinutes} in milliseconds, likewise. */
+const MARK_HOLDS = SWEEP_NUMBERS.setAsideMarkMinutes * 60 * 1000;
 
 /** The folder, in the kept-out folder, whose standing says a sweep is taking. */
 const TAKING = ".taking";
@@ -165,7 +168,7 @@ function youngByItsTop(path: string, now: number): boolean {
 	try {
 		const top = lstatSync(path);
 		const age = now - Math.max(top.mtimeMs, top.ctimeMs);
-		return age >= -DAY_MS && age <= SET_ASIDE_HOLDS_MS;
+		return age >= -DAY_MS && age <= SET_ASIDE_HOLDS;
 	} catch {
 		// Unread: the take's own read says why.
 		return false;
@@ -190,7 +193,7 @@ function marked(keptOut: string): { again(): void; lift(): void } | string {
 		} catch (error) {
 			if (codeOf(error) !== "EEXIST") throw error;
 			const age = Date.now() - lstatSync(mark).mtimeMs;
-			if (age <= MARK_STALE_MS) return theirs;
+			if (age <= MARK_HOLDS) return theirs;
 			// Left by a take that died. Of two runs that find it so, one
 			// alone renames it away, and the other's rename finds nothing.
 			const spent = `${mark}.${randomBytes(4).toString("hex")}`;
@@ -294,7 +297,7 @@ async function takeDue(
 	const mark = marked(ask.keptOut);
 	if (typeof mark === "string") return { ...said, stoodDownFor: oneLine(mark) };
 	const began = performance.now();
-	const within = ask.withinMs ?? TAKE_MS;
+	const within = ask.withinMs ?? TAKE_LASTS;
 	const late = () => performance.now() - began > within;
 	const stops = () =>
 		ask.standsDownFor?.() ?? (late() ? "its minutes" : undefined);

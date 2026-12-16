@@ -32,6 +32,36 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
 ```
 
+With `--beside N` each worker's node also keeps a way of its own to
+the `N` workers named next after it, the last going round to the
+first, as machines made beside each other link. With one fewer than
+there are machines every worker dials every other, and each pair is
+dialled from both ends, as cloud machines given each other's lines
+are. With none the realm is a star: a worker links the person's node
+alone. Two workers that dial each other take each other's link over
+again and again, and a link that began again counts what it sent
+anew, so the workers' bytes read low there. The table counts those
+takeovers from the workers' logs, all summed; a star has none.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500 --a-machine 36 --beside 13 --hold 600 --out grown.json
+```
+
+A realm's own cells only start and end turns. With `--passing N`,
+`N` more cells come each minute for each thousand held, each on a
+worker, and go a minute later, as sessions start and end: who lives
+where then moves, which every link's choice of what it tells is made
+by. One read of a fleet of 217 living sessions over fifteen minutes
+on 16 December 2026 saw four come and none go, 1.2 a minute for
+each thousand. With none, no cell comes or goes while a realm is
+held.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500 --a-machine 36 --passing 1.2 --hold 600 --out grown.json
+```
+
 It prints a raw table, one line a measure, with `PAST` on each measure
 past its bound, and then the count: the most cells it held with every
 measure inside its bound, and the measure that failed first above it.
@@ -58,6 +88,8 @@ may write, since a node refuses a mesh that one may.
   one worker's words passed on to another.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
+- `passing.rs`: cells that come and go beside a spread realm's
+  while it is held, as sessions start and end.
 - `workers.rs`: a cell on a worker: its connection on the worker's
   socket, and what its node answered its words with.
 - `day.rs`: a recorded day of the mesh as counts, and the traffic and

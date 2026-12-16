@@ -60,11 +60,14 @@ import { isOwnFolder, messageOf, moveOut, ownFolderAt } from "./move-out.ts";
 /** A day, in milliseconds. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** {@link SWEEP_NUMBERS.setAsideDays} in milliseconds. */
-export const SET_ASIDE_HOLDS_MS = SWEEP_NUMBERS.setAsideDays * DAY_MS;
+/**
+ * {@link SWEEP_NUMBERS.setAsideDays} in milliseconds. The row there
+ * says the number; this is no clock of its own.
+ */
+export const SET_ASIDE_HOLDS = SWEEP_NUMBERS.setAsideDays * DAY_MS;
 
-/** {@link SWEEP_NUMBERS.checkoutMinutes} in milliseconds. */
-const CHECKOUT_SLACK_MS = SWEEP_NUMBERS.checkoutMinutes * 60 * 1000;
+/** {@link SWEEP_NUMBERS.checkoutMinutes} in milliseconds, likewise. */
+const CHECKOUT_SLACK = SWEEP_NUMBERS.checkoutMinutes * 60 * 1000;
 
 /** The folder, in the kept-out folder, a tree is moved into as it goes. */
 export const GOING = ".going";
@@ -209,7 +212,7 @@ async function changedWhy(
 ): Promise<string | undefined> {
 	const busy = await busyWhy(path, ask);
 	if (busy !== undefined) return busy;
-	const again = await readSetAside(path, CHECKOUT_SLACK_MS);
+	const again = await readSetAside(path, CHECKOUT_SLACK);
 	const same =
 		again.whole === undefined &&
 		again.outside.length === 0 &&
@@ -269,7 +272,7 @@ export async function takeOne(
 ): Promise<Taken> {
 	let read: SetAsideRead;
 	try {
-		read = await readSetAside(path, CHECKOUT_SLACK_MS);
+		read = await readSetAside(path, CHECKOUT_SLACK);
 	} catch (error) {
 		return { kept: `it couldn't be read (${messageOf(error)}), so it stays` };
 	}
@@ -282,7 +285,7 @@ export async function takeOne(
 			kept: "something in it is dated ahead of now, so its days can't be counted and it stays",
 		};
 	}
-	if (age <= SET_ASIDE_HOLDS_MS) return "waiting";
+	if (age <= SET_ASIDE_HOLDS) return "waiting";
 	if (read.whole !== undefined) {
 		return { kept: `${read.whole}, so it stays whole` };
 	}

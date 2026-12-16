@@ -43,3 +43,10 @@ Each lands behind a seam above, or as a seam of its own:
   and says of one, when its session asks, whether the person gave
   it ([The Person's
   Answer](coming-next/the-persons-answer.md#the-persons-answer)).
+- **An ask that outlasts its session:** an ask put to the person
+  lives in its session's presence, and leaves the person's list as
+  the session moves or ends or its machine is stopped; next, a node
+  keeps a record of each ask, tells it to each machine that shows
+  the person, and hands the answer to the session, or to the next
+  that says its quest ([An Ask That Outlasts Its
+  Session](coming-next/an-ask-that-outlasts-its-session.md#an-ask-that-outlasts-its-session)).

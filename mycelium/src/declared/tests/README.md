@@ -22,7 +22,8 @@ its length, each a module of it:
 - `lends.rs`: a machine declares the share of its cores it lends to
   runs while it holds sessions, a number from none of them to all,
   said again as it was declared; one said in any other shape is left
-  out alone, and the rest stands.
+  out alone, and the rest stands; `lends/` holds how the log is
+  told of one.
 - `on_no_pipe.rs`: a machine's declaring is read from a plain file
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads
