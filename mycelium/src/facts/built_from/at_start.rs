@@ -35,6 +35,10 @@ pub(super) enum Stood {
     Unseen(String),
     /// A place that gave the look no answer in this long.
     Unanswered(Duration),
+    /// A look that ended with no answer, or that no thread could be
+    /// begun for: nothing was waited for. Which of the two is not
+    /// kept, so the line says either.
+    Unmade,
 }
 
 impl Stood {
@@ -69,19 +73,24 @@ impl Stood {
     /// on a thread of its own, which a place that never answers
     /// holds for as long, and whoever asks is held `within` and no
     /// more. A look that ends with no answer, as where no thread
-    /// can be begun, is no answer too.
+    /// can be begun, is said as that, never as a wait.
     pub(super) fn within(
         link: &Path,
         within: Duration,
         look: impl FnOnce(&Path) -> Self + Send + 'static,
     ) -> Self {
+        use std::sync::mpsc::RecvTimeoutError;
         let (answers, answer) = std::sync::mpsc::channel();
         let asked = link.to_owned();
         let looking = move || drop(answers.send(look(&asked)));
         drop(std::thread::Builder::new().spawn(looking));
-        answer
-            .recv_timeout(within)
-            .unwrap_or(Self::Unanswered(within))
+        match answer.recv_timeout(within) {
+            Ok(stood) => stood,
+            Err(RecvTimeoutError::Timeout) => Self::Unanswered(within),
+            Err(RecvTimeoutError::Disconnected) => {
+                todo!("a look that ended with no answer, said as that")
+            }
+        }
     }
 
     /// The line that says it of `link`, which the node of `machine`
@@ -89,9 +98,10 @@ impl Stood {
     /// node was told, and where no link to something stands there
     /// what does, why, what follows and what its keeper can do. A
     /// link's first hop is the word of whoever may write the link,
-    /// as long as a path may be: it is said inside quotes with each
-    /// quote of either kind, backslash and control in it escaped, so
-    /// no name can pass for the node's own words after it.
+    /// as long as a path may be and, escaped, up to six times
+    /// that: it is said inside quotes with each quote of either
+    /// kind, backslash and control in it escaped, so no name can
+    /// pass for the node's own words after it.
     pub(super) fn said(&self, machine: &str, link: &Path, variable: &str) -> String {
         let told = format!(
             "mycelium: {machine}'s node is told {} as the link its sessions' harness stands at",
@@ -130,6 +140,7 @@ impl Stood {
                  lies on answers, or tell the node another {another}",
                 within.as_secs()
             ),
+            Self::Unmade => todo!("the line of a look that ended with no answer"),
         }
     }
 }
@@ -159,7 +170,9 @@ mod tests {
     // whole: what the node was told, what stands there, what follows
     // and what its keeper can do. No account and no system changes a
     // word of any of them, so each is held here and not by a node
-    // run as an account that may be let look anywhere.
+    // run as an account that may be let look anywhere. The wait a
+    // node's own look is held to is said as the one second the
+    // page and the row of it say.
     #[test]
     fn each_way_a_told_link_stood_is_said_whole_in_a_line_of_its_own() {
         let said = |stood: &Stood| {
@@ -218,11 +231,20 @@ mod tests {
                 ),
             ),
             (
-                Stood::Unanswered(Duration::from_secs(1)),
+                Stood::Unanswered(WITHIN),
                 format!(
                     "{TOLD}, and the place gave its look no answer within 1 s, so the node \
                      starts without saying how the link stands; see that the disk the link \
                      lies on answers, or tell the node another {ANOTHER}"
+                ),
+            ),
+            (
+                Stood::Unmade,
+                format!(
+                    "{TOLD}, and its look at the place was not begun or ended with no answer, \
+                     so the node starts without saying how the link stands, which its \
+                     measures read all the same; start the node again to have it said, or \
+                     tell the node another {ANOTHER}"
                 ),
             ),
         ];
@@ -277,16 +299,21 @@ mod tests {
 
     // A place that never answers holds whoever asks the bound it
     // was handed and no more: the answer is that none came, with the
-    // bound, while the look is out still, and the look ends once the
-    // place answers, its answer kept by nobody.
+    // bound, while the look is out still on a thread of its own, and
+    // the look ends once the place answers, its answer kept by
+    // nobody. A held look that half a minute frees of nothing gives
+    // up, so a wait with no bound, or a look made on the asker's own
+    // thread, fails this case and hangs no run.
     #[test]
     fn a_place_that_never_answers_holds_a_start_its_bound_and_no_more() {
         let (answer, answers) = mpsc::channel::<()>();
         let (ended, ends) = mpsc::channel();
         let bound = Duration::from_millis(20);
+        let asker = std::thread::current().id();
         let held = move |_: &Path| {
-            let released = answers.recv().is_ok();
-            let _ = ended.send(released);
+            let apart = std::thread::current().id() != asker;
+            let released = answers.recv_timeout(PATIENCE).is_ok();
+            let _ = ended.send(apart && released);
             Stood::Link
         };
         let stood = Stood::within(Path::new("/h/current"), bound, held);
@@ -304,31 +331,24 @@ mod tests {
         assert_eq!(
             ends.recv_timeout(PATIENCE),
             Ok(true),
-            "the look ends once its place answers"
+            "the look, on a thread of its own, ends once its place answers"
         );
     }
 
-    // A look done in time is what the look found, and one that ends
-    // with no answer is no answer, said with the bound.
+    // A look done in time is what the look found, and one that was
+    // made and ends with no answer is said as that, never as a place
+    // that was waited for.
     #[test]
     fn a_look_done_in_time_is_what_it_found_and_one_that_ends_with_none_is_no_answer() {
         let found = Stood::within(Path::new("/h/current"), PATIENCE, |_| Stood::NoLink);
         assert_eq!(found, Stood::NoLink, "what the look found");
         let (ended, ends) = mpsc::channel::<()>();
         let gone = move |_: &Path| -> Stood {
-            drop(ended);
+            let _ = ended.send(());
             std::panic::resume_unwind(Box::new("a look that ends with no answer"))
         };
         let stood = Stood::within(Path::new("/h/current"), PATIENCE, gone);
-        assert_eq!(
-            stood,
-            Stood::Unanswered(PATIENCE),
-            "a look that ended with none"
-        );
-        assert_eq!(
-            ends.recv_timeout(PATIENCE),
-            Err(mpsc::RecvTimeoutError::Disconnected),
-            "and the look was made"
-        );
+        assert_eq!(stood, Stood::Unmade, "a look that ended with none");
+        assert_eq!(ends.recv_timeout(PATIENCE), Ok(()), "and the look was made");
     }
 }
