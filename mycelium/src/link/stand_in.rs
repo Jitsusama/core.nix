@@ -332,7 +332,8 @@ impl Asks {
 }
 
 /// An ask for a session's entries a stand-in was asked: the session
-/// that asks, where one does, the entries asked, where what the far
+/// that asks, where one does, and whether its node judged it looser
+/// than strictly fenced, the entries asked, where what the far
 /// reader says goes, and where the link's answer goes.
 pub(crate) type EntriesAsked = (
     Option<super::entries::Asker>,
@@ -358,7 +359,7 @@ impl Asks {
                     let _ = ask.answer.send(Err(refused));
                     continue;
                 };
-                let looser = false;
+                let looser = wanted.looser;
                 let by = (wanted.asker).map(|session| super::entries::Asker { session, looser });
                 if (hand.send((by, wanted.entries, said, ask.answer))).is_err() {
                     break;
