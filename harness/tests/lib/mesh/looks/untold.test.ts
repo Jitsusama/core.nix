@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Queued } from "../../../../lib/internal/session/queued-notes.ts";
+import { cameBy, keepCarried } from "../../../../lib/mesh/looks/carried.ts";
 import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -291,6 +292,95 @@ describe("which changes the net judges", () => {
 		keepJudged(change.file, "untold", NOON);
 
 		expect(ownChanges(dir, QUEST).map((one) => one.url)).toEqual([PULL]);
+	});
+});
+
+describe("what the net does of a change a carry brought into the record", () => {
+	/** When the carry arrived: ten minutes before noon. */
+	const CAME = NOON - 10 * MINUTE;
+
+	/** The quest's change standing as `stands`, marked as carried at {@link CAME}. */
+	function carried(stands: Stands, merged?: number): Landed {
+		const change = landed(stands);
+		keepCarried(change.file, CAME, merged);
+		const [read] = ownChanges(dir, QUEST);
+		if (read?.stands === undefined) throw new Error("it stands nowhere");
+		return { ...read, stands: read.stands };
+	}
+
+	/** What is known of `change` with no landing kept and no note. */
+	const known = (change: Landed) => ({ said: false, ...cameBy(change.file) });
+
+	it("says nothing of one that merged before it came, and keeps it as carried", () => {
+		const change = carried(MERGED);
+
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("judges one the done file says merged as carried, never untold, on a host that gives no merge time", () => {
+		const { mergedAt: _, ...untimed } = MERGED;
+		const change = carried(untimed, CAME - 30 * MINUTE);
+
+		expect(change.stands.mergedAt, "merged when its mark says").toBe(
+			CAME - 30 * MINUTE,
+		);
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("says nothing of one whose host gives no merge time and whose mark gives none", () => {
+		const { mergedAt: _, ...untimed } = MERGED;
+		const change = carried({ ...untimed, readAt: NOON - 15 * MINUTE });
+
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("says one its host says merged after it came, by its name and never its title", () => {
+		const change = carried({ ...MERGED, mergedAt: CAME + MINUTE });
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "untold",
+			landing: {
+				ref: "widgets#7",
+				what: "widgets#7 merged",
+				url: PULL,
+				untold: true,
+			},
+		});
+	});
+
+	it("says one an ended session here noted as queued with the note's line, by its name", () => {
+		const change = carried(MERGED);
+
+		const verdict = judge(
+			change,
+			{ ...known(change), note: { note: NOTE, kept: false } },
+			NOON,
+		);
+
+		expect(verdict).toMatchObject({
+			judged: "kept",
+			landing: { what: "widgets#7 merged", person: NOTE.person },
+		});
+	});
+
+	it("says nothing more of one a session said landed here, as of any change", () => {
+		const change = carried({ ...MERGED, mergedAt: CAME + MINUTE });
+
+		expect(
+			judge(change, { ...known(change), said: true }, NOON + 10 * MINUTE),
+		).toEqual({ judged: "said" });
+	});
+
+	it("judges a change this machine's own tool put up as it ever did", () => {
+		const change = landed(MERGED);
+
+		expect(cameBy(change.file)).toEqual({});
+		expect(judge(change, known(change), NOON)).toMatchObject({
+			judged: "untold",
+			landing: { what: "Count the Widgets Twice" },
+		});
 	});
 });
 
