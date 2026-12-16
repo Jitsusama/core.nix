@@ -96,6 +96,22 @@ pub(super) fn place(one: &Load) -> Option<Result<(), Unfit>> {
     })
 }
 
+/// A row for another module's cases: the machine `name`, which
+/// takes work, its facts said now, spending `spent` of its
+/// processors, with room where `space`.
+#[cfg(test)]
+pub(crate) fn row(name: &str, spent: f64, space: bool) -> Load {
+    Load {
+        machine: name.to_owned(),
+        ready: true,
+        processor: Some(spent),
+        load: Some(spent),
+        room: space,
+        age: Some(0),
+        ..Load::default()
+    }
+}
+
 /// The machines of `loads` a session could go to, best first: those
 /// new work is kept off only where there is no other.
 fn roomy(loads: &[Load]) -> Vec<String> {

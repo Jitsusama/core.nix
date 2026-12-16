@@ -171,6 +171,13 @@ impl Demand {
         self.taints.read()
     }
 
+    /// Keeps new work off `machine` from now, for `why`, as a taint by
+    /// the cordon's key that refuses outright, in memory alone: a node
+    /// that starts again has forgotten it.
+    pub fn cordon(&self, machine: &str, why: &str) {
+        todo!()
+    }
+
     /// Why no machine may be made now, where the taints file has never
     /// been read ([`Demand::tainted`]): one made would be kept from work
     /// as every other machine is, and let go unused.
