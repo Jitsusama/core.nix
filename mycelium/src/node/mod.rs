@@ -6682,6 +6682,14 @@ thread_local! {
     /// made of, for the test that holds the cells and the networks
     /// to one reading at one telling.
     static MODEL_READ: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many times this thread made what the networks read of a
+    /// session, for the test that holds a model to one of each
+    /// session that moved.
+    static LEANS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many times this thread copied the quests the node serves
+    /// to name the teams by, for the test that holds the teams to
+    /// one copy of them until they are served anew.
+    static QUESTS_READ: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -12774,6 +12782,8 @@ impl<S: Store> Shared<S> {
     fn teams_of(&self, parked: &HashSet<String>) -> (BTreeMap<String, serde_json::Value>, bool) {
         #[cfg(test)]
         TEAMS_MADE.set(TEAMS_MADE.get() + 1);
+        #[cfg(test)]
+        QUESTS_READ.set(QUESTS_READ.get() + 1);
         let quests: BTreeMap<String, serde_json::Value> = self
             .served
             .records("quest")
@@ -26741,6 +26751,8 @@ mod tests {
     mod words_passed;
     // And that a reader of the sessions is handed those held.
     mod held_shared;
+    // And that a making reads again only what moved.
+    mod kept_read;
     // And what its log is told of a mission that is not kept.
     mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
