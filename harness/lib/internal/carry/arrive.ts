@@ -664,7 +664,7 @@ function liesWithin(path: string, folder: string): boolean {
 /**
  * The done file, once it and every file it names are here, or nothing
  * once the wait for them has passed; where the archive of its quest's
- * scratch is all it lacks by then, the done file still. The done file
+ * scratch is all it lacks, the done file still, a minute on. The done file
  * is given {@link ARRIVAL_WAIT_MS}. The files it names are given that
  * at the least, and otherwise as long as {@link waitsUntil} gives the
  * bytes the done file says are still to come, counted from when the
@@ -729,14 +729,13 @@ async function waitForHandover(
 		];
 		most = Math.max(most, owed ?? 0);
 		const least = ARRIVAL_WAIT_MS;
+		const alone = read !== undefined && lacksScratchAlone(read, names ?? []);
 		const wait =
 			names === undefined
 				? { until: start + least, longest: false }
-				: waitsUntil({ start, came, least, owed: owed ?? 0, most });
+				: waitsUntil({ start, came, least, owed: owed ?? 0, most, alone });
 		if (now >= wait.until) {
-			if (read !== undefined && lacksScratchAlone(read, names ?? [])) {
-				return read;
-			}
+			if (read !== undefined && alone) return read;
 			const gaveUp =
 				owed === undefined
 					? `Nothing whole came to ${file} in ${minutes(now - start)} minutes`

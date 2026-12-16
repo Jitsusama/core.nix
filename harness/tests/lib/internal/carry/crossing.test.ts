@@ -10,10 +10,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	absentSaid,
 	followedFor,
 	sentFrom,
 	waitsUntil,
 } from "../../../../lib/internal/carry/crossing.ts";
+import {
+	doneFileOf,
+	handoverOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
@@ -108,6 +114,50 @@ describe("when an arrival gives up on the files its done file names", () => {
 			until: (5 + 4096) * MINUTE,
 			longest: false,
 		});
+	});
+
+	// By its bytes a 448 MiB archive had seven and a half hours, its
+	// session whole beside the done file from the first look.
+	it("gives the archive of a scratch a minute from the last other file, whatever its size, where it is all that is lacked", () => {
+		const lacked = {
+			start: 0,
+			came: 7 * MINUTE,
+			least: 10 * MINUTE,
+			owed: 448 * MIB,
+			most: 500 * MIB,
+		};
+
+		expect(waitsUntil({ ...lacked, alone: true })).toEqual({
+			until: 8 * MINUTE,
+			longest: false,
+		});
+		expect(waitsUntil({ ...lacked, alone: false })).toEqual({
+			until: 460 * MINUTE,
+			longest: false,
+		});
+	});
+
+	it("says of an archive that never came the size its done file gives it, in MiB from one up, or that it gives none", () => {
+		const workspaces = folder(made, "workspaces");
+		const said = (sizes?: Record<string, unknown>) => {
+			done(workspaces, QUEST, sizes);
+			const file = doneFileOf(handoverOf(workspaces, QUEST, HERE), SESSION);
+			const handover = readHandover(file);
+			return handover === undefined ? undefined : absentSaid(handover, LOG);
+		};
+
+		expect(said({ [LOG]: 448 * MIB + MIB / 2 })).toBe(
+			"the archive isn't here a minute after all else came, 448.5 MiB by its done file",
+		);
+		expect(said({ [LOG]: MIB - 1 })).toBe(
+			"the archive isn't here a minute after all else came, 1048575 bytes by its done file",
+		);
+		expect(said({ [LOG]: "large" })).toBe(
+			"the archive isn't here a minute after all else came, of a size its done file doesn't say",
+		);
+		expect(said()).toBe(
+			"the archive isn't here a minute after all else came, of a size its done file doesn't say",
+		);
 	});
 });
 
