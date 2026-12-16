@@ -41,8 +41,9 @@ What a session does with the hold it runs in:
   while its hold starts it again, unless it left for a carry.
 - `unlike.rs`: what the socket counts as a difference between a
   worker's session and one on a machine made for the person, in the
-  file of the node's realm, and which kind a machine named and
-  refused is.
+  file of the node's realm, which kind a machine named and refused
+  is, and the ask a session's harness says a refusal of its own by,
+  each hold held to two of a kind a day.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
   nothing said again, judged not presenting inside a minute, said
   in its record and told once to its own web.
