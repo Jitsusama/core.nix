@@ -61,10 +61,14 @@ fn a_named_folder_of_the_scratch_gives_its_files_to_its_group() {
         return;
     }
     let file = file_at(&named, "note.md", 0o644);
-    let said = quest.give_group().said(QUEST);
-    assert!(
-        said.as_ref().is_some_and(|line| line.contains(" on 1 of ")),
-        "the walk gives the one file of the named folder: {said:?}"
+    let whole = format!(
+        "{QUEST}: the folder's group is now given what the owner has on 1 of the files \
+         laid here earlier"
+    );
+    assert_eq!(
+        quest.give_group().said(QUEST),
+        Some(whole),
+        "the walk gives the one file of the named folder, and says so whole"
     );
     assert_eq!(mode_at(&file), 0o664, "its group has what its owner has");
 }

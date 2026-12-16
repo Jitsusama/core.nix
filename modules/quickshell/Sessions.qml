@@ -8005,6 +8005,29 @@ Singleton {
         }
         return by;
     }
+    // What sessions asked him that the agents daemon keeps while each of
+    // them is unheard (modules/agents's wants/kept.rs), as its want
+    // records say them, the oldest first as it serves them: those he
+    // hasn't put off, here or by the daemon's word. No session stands
+    // behind one, moved, ended or on a machine that stopped, so For You
+    // makes its row of the record alone (Now.qml's unheardRow); before,
+    // what a session asked left his list for as long as its move took
+    // (his desktop, 2026-12-15, seven minutes).
+    readonly property var unheardAsks: {
+        void reopenKind.revision;
+        return Object.values(reopenKind.held).filter(one => one.kind === "want"
+            && one.unheard === true && one.putOff !== true
+            && !WantsLeft.isLeft(wantsLeft, one.address, one, one));
+    }
+    // His answer to one of them, `fields` naming its want with the value
+    // he chose or his own words: the daemon keeps it and hands it on once
+    // that session says the ask again, so it is asked, never steered at
+    // a session nothing hears. `heard` is given what the daemon answered,
+    // `{ kept }` or its refusal, null where it wasn't there to hear.
+    function answerUnheard(address, fields, heard) {
+        reopenKind.ask(Object.assign({ ask: "answer", address: String(address) }, fields),
+            heard);
+    }
     // Those of a session's that he can act on from here, each judged by
     // the answers the daemon serves of it, as `things` judges what rings.
     function standingHere(session) {
