@@ -57,6 +57,7 @@ mod ended_owed;
 mod gifts_moved;
 mod given_kept;
 mod kept_word;
+mod known_there;
 mod made_here;
 mod passed_by;
 mod quest_looked;
@@ -3383,6 +3384,12 @@ pub enum Say {
         /// names none.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         reaches: BTreeMap<String, BTreeSet<String>>,
+        /// The quests the other end, a worker this end made, named
+        /// as shared that this end knows and never gave it, which
+        /// that worker then shares from there no longer
+        /// ([`known_there`]); an end older than this names none.
+        #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+        known: BTreeSet<String>,
     },
     /// What this end holds of some of a quest's files.
     Holds {
@@ -3997,10 +4004,10 @@ pub struct Exchange {
     /// only for those under them are spent, so an idle look reads no
     /// README.
     above_again: bool,
-    /// The quests the other end, a worker, named as shared on this link
-    /// ([`Self::begin_theirs`]), so one it names for the first time,
-    /// which it says whole, is told from one it named before.
-    named: BTreeSet<String>,
+    /// The quests the other end, a worker, named as shared on this
+    /// link, and those of them one end knows and never gave the other
+    /// ([`known_there`]).
+    known: known_there::Known,
     /// The quests the other end, a worker, spoke of on this link that
     /// aren't taken from it, each with how it spoke of it and why it
     /// isn't taken, which the log said ([`Self::takes`]): those this
@@ -4911,7 +4918,7 @@ impl Exchange {
             refused_holds: BTreeMap::new(),
             living_there: BTreeSet::new(),
             above_again: true,
-            named: BTreeSet::new(),
+            known: known_there::Known::default(),
             untaken: Untaken::default(),
             worker: false,
             undeclared: false,
@@ -6314,64 +6321,6 @@ impl Exchange {
                 Vec::new()
             }
         }
-    }
-
-    /// Takes up each quest the other end, a worker, names in `say` as
-    /// shared that it began: one shaped as a quest's id that this
-    /// machine doesn't know ([`Places::begin_for`]), saying once which
-    /// worker began which. A lane on a worker makes quests, and one refused
-    /// here was a quest no other machine could see. Only one named for
-    /// the first time on this link is begun, and only as it is named
-    /// shared: a worker says a quest whole only then, so one taken up
-    /// later on the link, as its places free or this machine's record
-    /// of it goes, would come in part. It is judged again at the next
-    /// link.
-    fn begin_theirs(&mut self, say: &Say) {
-        let Say::Shares { quests, .. } = say else {
-            return;
-        };
-        for id in quests {
-            if !is_quest(id) || self.named.contains(id) {
-                continue;
-            }
-            if self.named.len() >= MOST_NAMED {
-                said!(
-                    "{}, a worker, named more than {MOST_NAMED} quests on this link, so \
-                     none it began is taken up before the next",
-                    self.other
-                );
-                return;
-            }
-            self.named.insert(id.clone());
-            if !self.began_there(id) {
-                continue;
-            }
-            match self.places.begin_for(&self.other, id) {
-                Ok(Begun::Taken) => said!(
-                    "{}, a worker, began {id}, so it is taken up here as a quest given to it \
-                     to write, and shared",
-                    self.other
-                ),
-                Ok(Begun::Known) => {}
-                Ok(Begun::Full) => said!(
-                    "{}, a worker, began {id} past the {MOST_BEGUN} of its own that stand \
-                     here at once, so it waits for the next link",
-                    self.other
-                ),
-                Err(error) => said!(
-                    "{}, a worker, began {id}, which couldn't be taken up here, so it waits \
-                     for the next link: {error}",
-                    self.other
-                ),
-            }
-        }
-    }
-
-    /// Whether quest `id`, which the other end, a worker, speaks of, is
-    /// one it began: an id shaped as a quest's that this machine doesn't
-    /// know ([`Places::knows`]).
-    fn began_there(&self, id: &str) -> bool {
-        is_quest(id) && !self.places.knows(&self.other, id)
     }
 
     /// Whether what the other end says of quest `id` is taken: anything
@@ -8524,8 +8473,8 @@ impl Exchange {
         let mut says = Vec::new();
         let named_alone = std::mem::take(&mut self.named_alone);
         let unnamed = named_alone.iter().any(|id| !shares.contains_key(id));
-        if unnamed || shares != self.told || reached != self.reached {
-            says.push(shares_said(&shares, &reached));
+        if unnamed || shares != self.told || reached != self.reached || self.known.owed() {
+            says.push(shares_said(&shares, &reached, self.known.says()));
         }
         self.reached = reached;
         says.extend(holds);
@@ -10284,6 +10233,7 @@ impl Exchange {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         }
     }
 
@@ -10633,6 +10583,7 @@ impl Exchange {
                     above: BTreeSet::new(),
                     given: BTreeMap::new(),
                     reaches: BTreeMap::new(),
+                    known: BTreeSet::new(),
                 })
             }
             Say::Holds { quest, files } => {
@@ -10691,6 +10642,7 @@ impl Exchange {
                 above,
                 given,
                 reaches,
+                known,
             } => {
                 self.keep_given(&quests, given, reaches);
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
@@ -10698,6 +10650,7 @@ impl Exchange {
                 self.theirs = Some(theirs);
                 self.drop_unnamed();
                 self.take_up_theirs();
+                self.hears_known(known);
                 Ok(std::mem::take(&mut self.owed))
             }
             Say::Holds { quest, files } if self.keeps_ungiven(&quest) => {
@@ -18320,6 +18273,7 @@ mod tests {
             above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         // Skiff shares the parent only for those under it, or on its own
         // while withheld: neither moves kestrel's scratch or starts a clone.
@@ -20036,6 +19990,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let holds = |quest: String| Say::Holds {
             quest,
@@ -24643,6 +24598,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let looks = |near: &mut Exchange| {
             near.hear(shares()).expect("heard");
@@ -27380,6 +27336,7 @@ mod tests {
             above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         }
     }
 
@@ -30143,6 +30100,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let holds = |hash: Option<&str>| Say::Holds {
             quest: QUEST.to_owned(),
@@ -30520,6 +30478,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         })
         .expect("heard");
         far.hear(Say::Holds {
@@ -44761,6 +44720,7 @@ mod tests {
             above: BTreeSet::new(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         }
     }
 
@@ -46436,6 +46396,7 @@ mod tests {
             above: both.iter().cloned().collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         let keys = [
             README,
