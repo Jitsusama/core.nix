@@ -25,7 +25,7 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 mod acts;
 pub use acts::{Act, Acting};
 mod arrange;
-pub use arrange::Arrange;
+pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
@@ -670,14 +670,14 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
-    /// Keep what the person bids on a change, as a surface the node
-    /// proves asks it ([`Bid`]); answered [`Response::Bidding`].
+    /// Keep what the person bids on a change ([`Bid`]); answered [`Response::Bidding`].
     Bid(Bid),
     /// Keep a bidding a link of this node's heard, as [`Bidden`] says.
     Bidden(Bidden),
-    /// Keep what the person arranges with an author, as a surface the
-    /// node proves asks it ([`Arrange`]); answered [`Response::Arrangement`].
+    /// Keep what the person arranges with an author ([`Arrange`]).
     Arrange(Arrange),
+    /// Keep an arrangement a link of this node's heard ([`Arranged`]).
+    Arranged(Arranged),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -2241,7 +2241,7 @@ pub enum Response {
     },
     /// The bidding the node keeps of a [`Request::Bid`], its person and
     /// its instant with it.
-    Bidding(crate::record::bidding::Bidding),
+    Bidding(Box<crate::record::bidding::Bidding>),
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
