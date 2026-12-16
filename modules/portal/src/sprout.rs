@@ -35,9 +35,9 @@
 //! work is asked once more with no such need, so it begins on a
 //! machine that does take it and the line says which. A machine
 //! with no cloud machine and no provider started nothing from the
-//! window before (Joel, 11 December 2026: the portal has to work
-//! well in Shopify and non-Shopify environments), and the journal
-//! is told why the cloud took none.
+//! window before, against Joel's word of 11 December 2026 that the
+//! portal work well with his work's machines and without them, and
+//! the journal is told why the cloud took none.
 //!
 //! The command answers one line of JSON (`-o json`): that it
 //! started, with the machine and the hold it runs under, or why not,

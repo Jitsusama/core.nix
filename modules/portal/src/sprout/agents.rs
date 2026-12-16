@@ -662,9 +662,9 @@ mod tests {
 
     // On a machine with no cloud machine and no provider the window
     // started nothing: it asks all work to need a cloud machine, and
-    // the node's refusal was said as any (Joel, 11 December 2026: the
-    // portal has to work well in Shopify and non-Shopify
-    // environments).
+    // the node's refusal was said as any, against Joel's word of 11
+    // December 2026 that the portal work well with his work's machines
+    // and without them.
     #[test]
     fn work_no_cloud_machine_takes_is_asked_of_the_command_once_more_with_no_such_need() {
         let (heard, journal, folder) = listening("sprout-cloudless");
