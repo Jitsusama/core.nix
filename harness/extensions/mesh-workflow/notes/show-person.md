@@ -200,7 +200,9 @@ Where a launcher does read the list, no want is raised, and a look
 that asks is kept beside the session's wants all the same
 ([`raised.ts`](../../../lib/mesh/looks/raised.ts)), so a line its run
 ends on asking the same thing is not a second row; it leaves as a
-raised look does, and a start keeps again those that still stand.
+raised look does, and what is kept is held to the list at a start
+and at each tick after, so one whose record is gone, ended or
+pointed at again by another road is let go.
 A look with choices that asks a decision says in `matters` which
 the session would choose and why: the question's own row, which
 would have said it, is not listed beside the look.

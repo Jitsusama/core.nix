@@ -32,22 +32,33 @@ export interface Folded {
 	 */
 	readonly choiceNamedOnlyInQuestion?: true;
 	/**
-	 * Where it was said by itself beside looks that ask: how many the
-	 * session's own, laid in an earlier run, and how many another
+	 * Where it was said by itself beside looks that ask: how many of
+	 * the session's own, whichever run laid them, and how many another
 	 * session of its hypha laid. Two rows for what may be one ask.
 	 */
 	readonly beside?: { readonly own: number; readonly others: number };
 }
 
+/** Whether `words` hold `label` as words of their own, in any case. */
+function names(words: string, label: string): boolean {
+	const letters = label.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	if (letters === "") return false;
+	return new RegExp(
+		`(?<![\\p{L}\\p{N}])${letters}(?![\\p{L}\\p{N}])`,
+		"iu",
+	).test(words);
+}
+
 /**
  * Whether `text` names the choice its session would take while the
- * words of `look` name none of the look's own choices.
+ * words of `look` name none of the look's own choices, each read as
+ * words of its own: a label inside another word names nothing. A
+ * guess, counted to be read by eye: words that only list the choices
+ * read as naming one, and a look answered in words offers none to
+ * name.
  */
 export function choiceOnlyInQuestion(text: string, look: Look): boolean {
 	if (askPartsIn(text)?.recommended === undefined) return false;
-	const words = `${look.why} ${look.matters ?? ""}`.toLowerCase();
-	const named = (look.choices ?? []).some((one) =>
-		words.includes(one.label.toLowerCase()),
-	);
-	return !named;
+	const words = `${look.why} ${look.matters ?? ""}`;
+	return !(look.choices ?? []).some((one) => names(words, one.label));
 }

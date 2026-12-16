@@ -276,6 +276,18 @@ export function listedSaid(look: Look, wants: Wants = sessionWants()): string {
 }
 
 /**
+ * Hold what the session's wants keep of a list its launcher reads to
+ * `looks`, its own as that list holds them now (raised.ts): nothing
+ * where looks cross, whose wants are each lowered by their own road.
+ */
+export function heldToList(
+	looks: readonly Look[],
+	wants: Wants = sessionWants(),
+): void {
+	if (!looksCross()) listStanding(wants, looks);
+}
+
+/**
  * Have a start hold its session's own `looks` that stand again:
  * raised as wants where looks cross ({@link raiseStanding}), and kept
  * as asking where a launcher reads the list.
@@ -286,7 +298,7 @@ export function standAgain(
 	wants: Wants = sessionWants(),
 ): void {
 	if (looksCross()) raiseStanding(looks, tell, wants);
-	else listStanding(wants, looks);
+	heldToList(looks, wants);
 }
 
 /**

@@ -530,6 +530,16 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		const since = new Date(kept.since);
 		wants.say(kept.kind, kept.said, since, kept.asked, false, answer, said);
 	};
+	/** The question last logged as said beside looks, and how many. */
+	let beside: string | undefined;
+	/** Log `fold`: a count, never worth the judging of a run's end. */
+	const logFold = (fold: Folded) => {
+		try {
+			store.folded?.(fold);
+		} catch {
+			// Unwritten: one fewer is counted.
+		}
+	};
 	/** Log what became of `wrote` at `now`, where their line was written to it. */
 	const logOutcome = (
 		wrote: KeptWant,
@@ -623,8 +633,12 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			keep("question", said, now, asked, true);
 		},
 		unfolded(said, own, others) {
-			if (own + others === 0) return;
-			store.folded?.({ asked: keptLine(said), beside: { own, others } });
+			const asked = keptLine(said);
+			// Once for a line and its looks, however often it is said again.
+			const pair = `${own} ${others} ${asked}`;
+			if (own + others === 0 || pair === beside) return;
+			beside = pair;
+			logFold({ asked, beside: { own, others } });
 		},
 		sayByLook(said, asked, look, now = new Date(), only = false) {
 			session();
@@ -643,7 +657,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			// its say keeps the question as one said.
 			const folded = held.get("question")?.look !== undefined && save();
 			const named = only ? { choiceNamedOnlyInQuestion: true as const } : {};
-			if (folded) store.folded?.({ asked: keptLine(said), look, ...named });
+			if (folded) logFold({ asked: keptLine(said), look, ...named });
 			return folded;
 		},
 		settle(kind) {

@@ -25,6 +25,7 @@ import { sumsAgain } from "../look-copy.ts";
 import {
 	countBeside,
 	endLooksThrough,
+	heldToList,
 	lookCopiedAgain,
 	lowerLook,
 	pickTeller,
@@ -121,7 +122,11 @@ export function keepLooksClock(
 				withSession(asking, () => lookCopiedAgain(look, copy)),
 			);
 			const now = moved ? looksIn(looksDir) : held;
-			sayListedLooks(peer, looksDir, owner, now, before, lower);
+			const said = sayListedLooks(peer, looksDir, owner, now, before, lower);
+			// What is kept of a list a launcher reads follows that list, so a
+			// look gone by a road that lowers nothing hides no question.
+			const own = said.filter((look) => look.session === asking);
+			withSession(asking, () => heldToList(own));
 		};
 		// What the start's handing on leaves behind, tried again.
 		const left = handing ? looksTriedAgain(m.pi, handing.again) : undefined;

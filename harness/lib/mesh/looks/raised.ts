@@ -10,7 +10,10 @@
  * a look with two choices and ended on a line asking the same choice
  * put two rows on its person's list, counted as two. So a look that
  * asks is kept here on such a machine too ({@link listAsking}), with
- * no want of its own, and leaves as one raised does.
+ * no want of its own. It leaves as one raised does, and is held to
+ * the list at each reading of it besides ({@link listStanding}),
+ * since nothing else would end one whose look left by a road that
+ * lowers no want.
  */
 
 import { sessionCell } from "../../core/session/index.ts";
@@ -81,20 +84,28 @@ function asksBack(look: Look): boolean {
 	return (look.choices?.length ?? 0) > 0 || look.wants?.words === true;
 }
 
+/** Whether `look` is on the person's list still: unanswered and not gone. */
+function standsOn(look: Look): boolean {
+	return look.state === "waiting" || look.state === "opened";
+}
+
 /**
  * Keep `look` as one that asks on `wants`, laid at `at` by a run, or
- * by a start where none is given, on a machine whose launcher reads
+ * by no run where none is given, on a machine whose launcher reads
  * the look list: no want is raised, since the list is its row. One
- * kept before at the same thing, or on the same thread, is let go as
- * the list folds them, after this one is kept, so what hears it leave
- * finds this one asking. A look that asks nothing back is not kept,
- * and lets go of the one it was laid over.
+ * kept before for the same record, at the same thing or on the same
+ * thread is let go as the list folds them (a look laid again under
+ * another spelling of its thing keeps its record), after this one is
+ * kept, so what hears it leave finds this one asking. A look that
+ * asks nothing back is not kept, and lets go of the one it was laid
+ * over.
  */
 export function listAsking(wants: Wants, look: Look, at?: number): void {
 	const all = raisedOn(wants);
 	const thread = look.thread?.trim() || undefined;
 	const before = all.filter(
 		(one) =>
+			one.asking?.look.id === look.id ||
 			(one.kind === look.kind && one.target === look.target) ||
 			(thread !== undefined && one.thread === thread),
 	);
@@ -118,22 +129,43 @@ export function listAsking(wants: Wants, look: Look, at?: number): void {
 }
 
 /**
- * Keep each of `looks`, a session's own as its list holds them, that
- * stands and is not kept on `wants` already, as a start finds it:
- * what {@link listAsking} keeps, laid by no run. Then say the start
- * has its looks again ({@link looksStoodAgain}), so a question kept
- * under a look not among them is said by itself.
+ * Whether `looks` holds the record `one` was kept for as it was
+ * kept: standing, asking, and at the same showing. A record pointed
+ * at again by a road that keeps nothing here is another ask, whoever
+ * laid it, and the first is gone.
+ */
+function listedStill(one: Raised, looks: readonly Look[]): boolean {
+	const now = looks.find((look) => look.id === one.asking?.look.id);
+	if (now === undefined || now.raised !== one.showing) return false;
+	return standsOn(now) && asksBack(now);
+}
+
+/**
+ * Hold what `wants` keeps of a list its launcher reads to `looks`,
+ * the session's own as that list holds them now: at a start, and at
+ * each reading of the list after, so that nothing kept here outlives
+ * its look by whichever road the look left. One kept whose record is
+ * gone from them, stands no more, asks nothing now or was laid again
+ * since is let go, unanswered; one of them that stands and is not
+ * kept is kept as {@link listAsking} keeps it, laid by no run. The
+ * first such holding says the start has its looks again
+ * ({@link looksStoodAgain}), so a question kept under a look not
+ * among them is said by itself.
  */
 export function listStanding(wants: Wants, looks: readonly Look[]): void {
 	const held = raisedOn(wants);
-	for (const look of looks) {
-		const stands = look.state === "waiting" || look.state === "opened";
-		const kept = held.some(
-			(one) => one.kind === look.kind && one.target === look.target,
-		);
-		if (stands && !kept) listAsking(wants, look);
+	const gone = held.filter(
+		(one) => one.listed === true && !listedStill(one, looks),
+	);
+	for (const one of gone) {
+		held.splice(held.indexOf(one), 1);
+		lookLeft(wants, one, false);
 	}
-	looksStoodAgain(wants);
+	for (const look of looks) {
+		const kept = held.some((one) => one.asking?.look.id === look.id);
+		if (standsOn(look) && !kept) listAsking(wants, look);
+	}
+	if (!looksStood(wants)) looksStoodAgain(wants);
 }
 
 /** The session cell keeping what counts the looks beside each session's own. */
@@ -177,7 +209,7 @@ export function askingBeside(
 			quest !== undefined &&
 			look.quest === quest &&
 			look.session !== session &&
-			(look.state === "waiting" || look.state === "opened") &&
+			standsOn(look) &&
 			asksBack(look),
 	);
 }

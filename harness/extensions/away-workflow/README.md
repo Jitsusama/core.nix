@@ -498,11 +498,19 @@ The look's row has the choices, and the question's row would have
 said which the session would take, so each fold is written to the
 session's log (`away-ask-folded`, `folded.ts`): the line, the look,
 and `choiceNamedOnlyInQuestion` where the reply said `I'd choose:`
-and the look's own words name none of its choices. A question
-listed beside looks that ask and folded with none is written there
-too, with how many of them the session laid in an earlier run
-(`own`) and how many another session of its hypha laid (`others`),
-so the pairs left as two rows can be counted.
+and the look's own words name none of its choices, which is a guess
+to be read by eye. A question listed beside looks that ask and
+folded with none is written there too, once for a line and its
+looks, with how many of them are the session's own (`own`) and how
+many another session of its hypha laid (`others`), so the pairs left
+as two rows can be counted.
+
+On a machine whose launcher reads the look list, what the session
+keeps of its looks follows that list at each reading of it: a look
+gone from it, ended, laid again by another road or asking nothing
+now is let go, and a question kept under it is listed. A change
+taken back while a question is kept under a look leaves that
+question unlisted until its session next asks or starts.
 
 Your words from the launcher end a `Blocked:` and mark a question as
 a typed line does, unless they were written before the want first

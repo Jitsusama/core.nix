@@ -8,18 +8,33 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	countBeside,
+	forgetLookEnder,
 	listedSaid,
 	standAgain,
 } from "../../../extensions/mesh-workflow/look-want.ts";
+import { LOOKS_CHECK_MS } from "../../../extensions/mesh-workflow/peer/looks.ts";
+import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
+import { keepLooksClock } from "../../../extensions/mesh-workflow/peer/start-looks.ts";
+import { withSession } from "../../../lib/core/session/index.ts";
 import {
 	forgetWants,
 	sessionWants,
 } from "../../../lib/internal/session/wants.ts";
-import { pointAt } from "../../../lib/mesh/looks/looks.ts";
-import { looksAsking, looksBeside } from "../../../lib/mesh/looks/raised.ts";
+import {
+	clearLook,
+	type Look,
+	pointAt,
+} from "../../../lib/mesh/looks/looks.ts";
+import {
+	looksAsking,
+	looksBeside,
+	onLookLeft,
+} from "../../../lib/mesh/looks/raised.ts";
+import type { Peer } from "../../../lib/mesh/peer.ts";
 import { bound, lookAt } from "./support/looks.ts";
 import { fixture, onQuest, startSession } from "./support/mesh.ts";
 
@@ -34,6 +49,7 @@ beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "look-listed-"));
 });
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllEnvs();
 	rmSync(dir, { recursive: true, force: true });
 });
@@ -138,19 +154,114 @@ describe("a start holding its session's looks again", () => {
 	});
 });
 
-describe("the looks counted beside a session's own", () => {
-	const asked = {
-		kind: "page" as const,
-		title: "The switch",
-		why: "",
-		ask: "",
-		happened: "The dry run passed.",
-		matters: "The switch is ready to enforce.",
-		act: "Pick One",
-		choices: ["Enforce It", "Not Yet"],
-		follows: ["It is enforced tonight.", "It waits."],
-	};
+/** A look with two choices, as a session points at it. */
+const asked = {
+	kind: "page" as const,
+	title: "The switch",
+	why: "",
+	ask: "",
+	happened: "The dry run passed.",
+	matters: "The switch is ready to enforce.",
+	act: "Pick One",
+	choices: ["Enforce It", "Not Yet"],
+	follows: ["It is enforced tonight.", "It waits."],
+};
 
+describe("the looks clock of a session whose launcher reads the list", () => {
+	const S1 = "listed-s1";
+	const mine = { session: S1 };
+
+	/** The clock of session S1 over `dir`, and what its wants keep and hear. */
+	function clocked() {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		const pi = { events: createEventBus(), on: () => 0, sendMessage: () => 0 };
+		const peer = { session: S1, setLooks: () => undefined } as unknown as Peer;
+		const paths = { looks: dir, sessions: `${dir}/s`, quests: `${dir}/q` };
+		const held = { pi, paths, peer, presences: { listed: () => [] } };
+		const m = held as unknown as MeshState;
+		const left: (string | undefined)[] = [];
+		withSession(S1, () => {
+			forgetWants();
+			onLookLeft(sessionWants(), (look) => left.push(look?.target));
+		});
+		const clock = keepLooksClock(m, peer);
+		const tick = async () => {
+			await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+			vi.useRealTimers();
+			await clock.kept();
+		};
+		const asking = () =>
+			withSession(S1, () =>
+				looksAsking(sessionWants()).map((one) => one.look.target),
+			);
+		const ends = () => {
+			clearInterval(m.looksClock);
+			withSession(S1, () => {
+				forgetWants();
+				forgetLookEnder();
+			});
+		};
+		return { clock, tick, asking, left, ends };
+	}
+
+	it("keeps as asking, at its start, the session's looks that stand", async () => {
+		pointAt(dir, { ...asked, target: PAGE }, mine);
+		const { clock, asking, left, ends } = clocked();
+
+		await clock.first;
+
+		expect(asking()).toEqual([PAGE]);
+		expect(left, "told once its looks stand again").toEqual([undefined]);
+		ends();
+	});
+
+	it("lets go, at its tick, of a look that left their list unanswered", async () => {
+		vi.useFakeTimers();
+		const { clock, tick, asking, left, ends } = clocked();
+		await clock.first;
+		const look = pointAt(dir, { ...asked, target: PAGE }, mine);
+		withSession(S1, () => listedSaid(look));
+		clearLook(dir, look.id);
+
+		await tick();
+
+		expect(asking()).toEqual([]);
+		expect(left.at(-1)).toBe(PAGE);
+		ends();
+	});
+
+	// Another session of the hypha, or a parked question, points at the
+	// same record: another ask, of which nothing told this session.
+	it("lets go, at its tick, of a look whose record was pointed at again by another road", async () => {
+		vi.useFakeTimers();
+		const { clock, tick, asking, left, ends } = clocked();
+		await clock.first;
+		const look = pointAt(dir, { ...asked, target: PAGE }, mine);
+		withSession(S1, () => listedSaid(look));
+		const again: Look = pointAt(dir, { ...asked, target: PAGE }, mine);
+
+		await tick();
+
+		expect(again.id, "the same record").toBe(look.id);
+		expect(left.at(-1), "the first showing is gone").toBe(PAGE);
+		expect(asking(), "the second is kept, laid by no run").toEqual([PAGE]);
+		ends();
+	});
+
+	it("keeps at a tick the looks a start could not read", async () => {
+		vi.useFakeTimers();
+		const { clock, tick, asking, ends } = clocked();
+		await clock.first;
+		pointAt(dir, { ...asked, target: PAGE }, mine);
+
+		await tick();
+
+		expect(asking()).toEqual([PAGE]);
+		ends();
+	});
+});
+
+describe("the looks counted beside a session's own", () => {
 	it("are those in the folder that ask, laid by another session of its hypha", () => {
 		const { wants } = bound();
 		const other = { session: "s2", address: "S2S2S2", quest: "Q1" };

@@ -29,6 +29,7 @@ import {
 	countsLooksBeside,
 	listAsking,
 	listStanding,
+	looksAsking,
 } from "../../../lib/mesh/looks/raised.ts";
 import { lookAt } from "../mesh-workflow/support/looks.ts";
 
@@ -42,9 +43,9 @@ const choices = ["Enforce It", "Not Yet"].map((label) => ({
 	label,
 }));
 
-/** A look with two choices at `target`, laid by `session`. */
+/** A record of a look with two choices at `target`, as first laid. */
 const asks = (over: Partial<Look> = {}, target = PAGE): Look =>
-	lookAt(target, { choices, ...over });
+	lookAt(target, { id: "the-switch", raised: 1, choices, ...over });
 
 /** What the rig below hands a case. */
 interface Rig {
@@ -58,8 +59,16 @@ interface Rig {
 	lays(look: Look, seconds: number): void;
 	/** A run ends on `text`, `seconds` in. */
 	ends(text: string, seconds: number): void;
-	/** The look at the page leaves their list, answered by them or not. */
+	/**
+	 * The look at the page leaves their list: by their pick, which the
+	 * session hears and lowers it for, or unanswered, which the next
+	 * reading of the list finds.
+	 */
 	leaves(answered: boolean): void;
+	/** The list is read again, holding `looks` of the session's. */
+	reads(looks: readonly Look[]): void;
+	/** The things its looks that ask are at, as its wants keep them. */
+	asking(): string[];
 	/** The session starts again in a new process, its list holding `looks`. */
 	starts(looks: readonly Look[]): void;
 	/** Another session of the hypha has `count` looks that ask on the list. */
@@ -106,7 +115,11 @@ function onListMachine(name: string, body: (rig: Rig) => void): void {
 				ends: (text, seconds) =>
 					at.here.settled(ctx as never, text, clock(seconds)),
 				leaves: (answered) =>
-					lowerLook("page", PAGE, at.wants, undefined, answered),
+					answered
+						? lowerLook("page", PAGE, at.wants, 1, true)
+						: listStanding(at.wants, [asks({ state: "expired" })]),
+				reads: (looks) => listStanding(at.wants, looks),
+				asking: () => looksAsking(at.wants).map((one) => one.look.target),
 				starts: (looks) => {
 					at.wants.unbind(bus);
 					forgetWants();
@@ -184,15 +197,66 @@ describe("a run that lays a look on a list their launcher reads and ends asking"
 		});
 	});
 
-	it("lets go of the look it laid over at the same thing, and folds under the new one", () => {
-		onListMachine("relaid", ({ rows, kept, lays, ends }) => {
-			lays(asks({ id: "first" }), 38);
-			lays(asks({ id: "second", title: "The switch, again" }), 50);
+	// The list keeps a look laid again under another spelling of its
+	// thing in the first one's record, so the first asks no more.
+	it("lets go of the look laid again under another spelling of its thing", () => {
+		onListMachine("respelled", ({ asking, lays }) => {
+			lays(asks(), 38);
 
+			lays(asks({ raised: 2 }, `${PAGE}/`), 50);
+
+			expect(asking()).toEqual([`${PAGE}/`]);
+		});
+	});
+
+	it("keeps the question folded where the look is laid again while the session rests", () => {
+		onListMachine("relaid", ({ rows, asking, lays, ends }) => {
+			lays(asks(), 38);
 			ends(WHOLE, 67);
 
+			lays(asks({ raised: 2, title: "The switch, again" }), 90);
+
+			expect(rows, "the new look is its row").toEqual([]);
+			expect(asking()).toEqual([PAGE]);
+		});
+	});
+
+	// A parked question folds into a look's place, and another session
+	// of the hypha may point at the same thing: either is another ask
+	// in the same record, which nothing here was told of.
+	it("says the question once its look's record is pointed at again by another road", () => {
+		onListMachine("repointed", ({ rows, lays, ends, reads }) => {
+			lays(asks(), 38);
+			ends(WHOLE, 67);
+
+			reads([asks({ raised: 2, session: "s2" })]);
+
+			expect(rows).toEqual([LINE]);
+		});
+	});
+
+	it("says the question once its look's record is gone from the list altogether", () => {
+		onListMachine("gone", ({ rows, asking, lays, ends, reads }) => {
+			lays(asks(), 38);
+			ends(WHOLE, 67);
+
+			reads([]);
+
+			expect(rows).toEqual([LINE]);
+			expect(asking()).toEqual([]);
+		});
+	});
+
+	it("says nothing at a reading that finds its look standing as it was laid", () => {
+		onListMachine("read", ({ rows, asking, lays, ends, reads }) => {
+			lays(asks(), 38);
+			ends(WHOLE, 67);
+
+			reads([asks({ state: "opened" })]);
+			reads([asks({ state: "opened" })]);
+
 			expect(rows).toEqual([]);
-			expect(kept()[0]?.look).toEqual({ kind: "page", target: PAGE });
+			expect(asking()).toEqual([PAGE]);
 		});
 	});
 
@@ -267,6 +331,18 @@ describe("what the log says of a question and the looks beside it", () => {
 		});
 	});
 
+	it("says such a question once, though a later run says it again with other words under it", () => {
+		onListMachine("beside-once", ({ logged, lays, ends }) => {
+			lays(asks({}, "https://example.test/other"), 10);
+			ends("The look says it all.", 20);
+
+			ends(WHOLE, 67);
+			ends(`${ASK}\nLed to it: a second dry run passed too.`, 120);
+
+			expect(logged).toEqual([{ asked: LINE, beside: { own: 1, others: 0 } }]);
+		});
+	});
+
 	it("says nothing of a question no look stands beside", () => {
 		onListMachine("alone", ({ logged, ends }) => {
 			ends(WHOLE, 67);
@@ -304,6 +380,19 @@ describe("whether only the question named the choice its session would take", ()
 		expect(
 			choiceOnlyInQuestion(WHOLE, asks({ why: "Not Yet is safer today." })),
 			"the look names one",
+		).toBe(false);
+	});
+
+	it("reads a choice's label as words of its own, never as letters inside another", () => {
+		const short = asks({
+			choices: ["Go", "No"].map((label) => ({ value: label, label })),
+			matters: "Nothing is going wrong; another check is good to have.",
+		});
+
+		expect(choiceOnlyInQuestion(WHOLE, short), "no label is a word").toBe(true);
+		expect(
+			choiceOnlyInQuestion(WHOLE, { ...short, matters: "I'd go: it passed." }),
+			"a label as a word, in any case",
 		).toBe(false);
 	});
 });
