@@ -256,6 +256,24 @@ QtObject {
                 Letters.wayOf("machine", [{ name: "Stop" }, { name: "Show", into: "timers" }]),
                 Letters.wayOf("machine", [])],
             [null, { name: "Show", into: "timers" }, null]);
+        const cell = { key: "verb:agent:cell:AB12CD" };
+        check(failures, "under what it is a letter lists what he chooses among: never its "
+            + "way in, which is Return there, nor the door to its cell's page",
+            [Letters.listed("session", [key("answer:0"), key("deal"), cell, key("go"),
+                key("notNow")]),
+                Letters.listed("meeting", [{ name: "Join" }, { name: "Open in Calendar" }]),
+                Letters.listed("machine", [{ name: "Save Power", into: "" }])],
+            [[key("answer:0"), key("deal"), key("notNow")], [{ name: "Open in Calendar" }],
+                [{ name: "Save Power", into: "" }]]);
+        const long = "It counts in both totals, which doubles March's spend in the summary "
+            + "until the split is mended.";
+        check(failures, "what follows an answer is said after its name where it's a phrase, "
+            + "and at the side, whole and only there, where a row would cut it",
+            [Letters.followsSaid("it counts in that trip alone"),
+                Letters.followsSaid(`  ${long.replace("which", "\n which")} `),
+                Letters.followsSaid(""), Letters.followsSaid(undefined)],
+            [{ note: "it counts in that trip alone", aside: "" }, { note: "", aside: long },
+                { note: "", aside: "" }, { note: "", aside: "" }]);
     }
 
     function run() {

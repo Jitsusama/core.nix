@@ -12473,6 +12473,14 @@ Scope {
         return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
     }
     readonly property real letterTall: letterHead.item?.tall ?? 0
+    // The room the place's rows leave over them, each as tall as it
+    // stands in the list (tallOf): what a letter may take to say itself
+    // in before a row of its own is hidden, so what ends it is never a
+    // scroll away (E6N55C, 2026-12-16: "the block gives a line back
+    // before a row is hidden").
+    readonly property real letterRoom: letterSays === null ? 0
+        : Math.max(0, tall - composedTall
+            - matches.reduce((sum, row, at) => sum + tallOf(row, at), 0))
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -18825,6 +18833,7 @@ Scope {
 
                     sourceComponent: Letter {
                         says: root.letterSays
+                        roomFor: root.letterRoom
                         inset: card.inset
                         textAt: root.columns.text
                     }

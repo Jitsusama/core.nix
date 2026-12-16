@@ -156,6 +156,38 @@ function wayOf(from, rows) {
     return rows.find(row => String(row.into ?? "") !== "") ?? null;
 }
 
+// The key every door to a cell's page in Agents starts with (Doors.qml's
+// cellAct), as a session's ask holds one among its acts, Its Cell.
+const CELL = "verb:agent:cell:";
+
+// The rows a letter lists under what it is, of the `rows` the thing has
+// where it stands: all but its way in, which is Return on what it is and
+// would be said twice as a row, and the door to its cell's page, a third
+// way into the one session (E6N55C, 2026-12-16: "drop «Go To» AND «Its
+// Cell» from a letter; the question's Return is the one way in"). What
+// he chooses among is left: its answers, then its other acts.
+function listed(from, rows) {
+    const way = wayOf(from, rows);
+    return rows.filter(row => row !== way && !String(row.key ?? "").startsWith(CELL));
+}
+
+// The most letters of what follows an answer that are said after its
+// name, on its row: a phrase, as "it counts in that trip alone" is.
+// Longer words a row would cut, so they're said at the side instead.
+const PHRASE = 48;
+
+// Where an answer says what `follows` it: after its name (`note`) where
+// that's a phrase the row holds whole, and else at the side, whole
+// (`aside`), and then not after its name too, so he reads where each
+// answer leads as he moves down them and none is cut or said twice
+// (E6N55C, 2026-12-16: "on an answer's row the drawer says what follows
+// that answer, whole, and nothing else"; "where an answer has no more to
+// say than its row, no drawer").
+function followsSaid(follows) {
+    const said = String(follows ?? "").replace(BLANKS, " ").trim();
+    return said.length <= PHRASE ? { note: said, aside: "" } : { note: "", aside: said };
+}
+
 // What led to an ask, out of its `whole` question: everything it says but
 // its own `line`, which the letter already says as what it is; "" where
 // the whole says no more than the line, so the letter says its session

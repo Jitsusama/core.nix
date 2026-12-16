@@ -510,6 +510,16 @@ ShellRoot {
         id: inTray
     }
 
+    // An opened letter's head (launcher/Letter.qml), as wide as the card,
+    // in no window: its lines are laid all the same (letterHeadFits).
+    Launcher.Letter {
+        id: letterHead
+
+        width: 680
+        inset: 24
+        textAt: 72
+    }
+
     // The notices' own rows, which Now's Desktop and History hold.
     Launcher.PastNotices {
         id: pastNotices
@@ -6224,6 +6234,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         nextLetterOpens(toDo);
+        letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
@@ -7371,13 +7382,17 @@ ShellRoot {
                 wants: { kind: "question", since: since, said: said } } });
         const led = "Eleven of March's receipts name two trips.\n\nWhich trip does one count "
             + "in?\n\nI stopped at the first.";
+        // What follows the second answer, too long for a row to say after a name.
+        const bothLead = "it counts in both totals, which doubles March's spend in the "
+            + "summary until the split is mended";
         Sessions.wanting = [wants("WANTG", "Receipts Filed by Trip", "2026-11-12T07:10:00Z",
             "Which trip does one count in?"),
             wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Which?")];
         agents.wants = { WANTG: { whole: led, answers: { want: "question@1", own: true,
             choices: [{ value: "first", label: "The First Trip",
                 description: "it counts in that trip alone", recommended: true },
-            { value: "both", label: "Both Trips", description: "", recommended: false }] } } };
+            { value: "both", label: "Both Trips", description: bothLead,
+                recommended: false }] } } };
         agents.asked = { WANTG: "Which trip does one count in?", WANTH: "Which?" };
         WaitingOnYou.now = [toDo("Sign In")];
         let ran = "";
@@ -7422,9 +7437,10 @@ ShellRoot {
         theLauncher.open = true;
         theLauncher.held = [{ row: place }];
         const first = place.verbs();
-        same("Super+N opens the oldest ask's letter, in normal, under For You",
+        same("Super+N opens the oldest ask's letter, in normal, inside Needs You",
             [theLauncher.ledOn, now.leadsTo("next").map(row => row.key), place.name],
-            [[["next", true]], [now.waiting.key, "on:waiting:next"], "Session H"]);
+            [[["next", true]], [now.waiting.key, now.needsYouKey, "on:waiting:next"],
+                "Session H"]);
         same("the path says where it is among those waiting, in the room the head keeps "
             + "for what a place asks, and the foot the key that opens the one after",
             [place.ask, place.footKey(), place.standing],
@@ -7433,9 +7449,8 @@ ShellRoot {
             first.map(row => theLauncher.landsOn(row)), [true, false, false]);
         same("what it is says its line alone, with no number, no drawer and nothing after "
             + "it, since its head says the rest",
-            [first[0].name, first[0].note, first[0].unnumbered, first[0].thing === true,
-                typeof first[0].drawer],
-            ["Which?", "", true, false, "undefined"]);
+            [first[0].name, first[0].note, first[0].unnumbered, first[0].drawer()],
+            ["Which?", "", true, null]);
         const head = place.letter();
         expect("its head says since when with how long ago, and that its own work waits "
             + "where what it holds up is only the session its path names",
@@ -7459,13 +7474,29 @@ ShellRoot {
         same("]b opens the letter beside it, its place the same row named anew",
             [theLauncher.ledOn.length, pile.place === place, place.name, place.ask],
             [2, true, "Receipts Filed by Trip", "\u00b7 2 of 5"]);
-        same("one saying what led to it says so in its head, and each answer what follows",
+        same("one saying what led to it says so in its head, and each answer what follows: "
+            + "after its name where that's a phrase, and at the side, whole and only there, "
+            + "where a row would cut it",
             [second[0].name, place.letter().led, place.letter().left,
-                second.slice(1, 3).map(row => [row.name, row.side, row.note])],
+                // Only a thing's drawer is drawn (Launcher.qml's detailed).
+                second.slice(1, 3).map(row => [row.name, row.side, row.note,
+                    row.thing === true ? row.drawer() : null])],
             ["Which trip does one count in?",
                 "Eleven of March's receipts name two trips. I stopped at the first.", "",
-                [["The First Trip", "recommended", "it counts in that trip alone"],
-                    ["Both Trips", "", ""]]]);
+                [["The First Trip", "recommended", "it counts in that trip alone", null],
+                    ["Both Trips", "", "", { title: "Both Trips", body: bothLead }]]]);
+        // The head says whether it had to cut what led to it, and only then does the
+        // row saying what it is hold a drawer, those words whole in their paragraphs.
+        const uncut = second[0].drawer();
+        place.letter().cuts(true);
+        const cutShort = place.verbs()[0].drawer();
+        place.letter().cuts(false);
+        same("what it is holds a drawer only where its head cut what led to it, saying "
+            + "that whole",
+            [uncut, cutShort, place.verbs()[0].drawer()],
+            [null, { title: "Which trip does one count in?",
+                body: "Eleven of March's receipts name two trips.\n\nI stopped at the first." },
+                null]);
         // What a want carries apart, what led to it and what it holds up, is said in
         // place of what its whole question and its session's name would say.
         const whole = agents.wants;
@@ -7623,6 +7654,47 @@ ShellRoot {
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];
+    }
+
+    // A letter's head as it's laid (launcher/Letter.qml): what led to it in three lines
+    // at the most, cut at a whole word where it runs past them, giving its lines back
+    // where its rows leave less room, and saying to the pile that gave it its words
+    // whether it cut them (E6N55C, 2026-12-16: "three lines, cut at a whole word"; "the
+    // block gives a line back before a row is hidden").
+    function letterHeadFits() {
+        const pitch = Theme.level.words.pitch;
+        const apart = Theme.space.rung.apart;
+        const long = Array.from({ length: 12 }, (_, at) =>
+            `Eleven of the March receipts name two trips, part ${at + 1}.`).join(" ");
+        const told = [];
+        const says = led => ({ led: led, left: "", stands: "holds up March's receipts",
+            when: "11:48 \u00b7 12 min ago", cuts: was => told.push(was) });
+        letterHead.roomFor = 8 * pitch;
+        letterHead.says = says(long);
+        const shown = letterHead.drawn.led;
+        const kept = shown.slice(0, -1);
+        expect("what led to a letter stands in three lines at the most, cut at a whole word "
+            + "with an ellipsis after it, over the line saying how it stands",
+            letterHead.drawn.lines === 3 && letterHead.drawn.cut && shown.endsWith("\u2026")
+                && long.startsWith(`${kept} `) && letterHead.tall === 2 * apart + 4 * pitch
+                && letterHead.drawn.stands === "holds up March's receipts",
+            JSON.stringify([letterHead.drawn, letterHead.tall]));
+        letterHead.roomFor = 2 * apart + 2 * pitch;
+        const fewer = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut];
+        letterHead.roomFor = 0;
+        same("where its rows leave less room it gives its lines back, down to one over how "
+            + "it stands, and no further",
+            [fewer, letterHead.drawn.lines, letterHead.tall],
+            [[1, 2 * apart + 2 * pitch, true], 1, 2 * apart + 2 * pitch]);
+        letterHead.roomFor = 8 * pitch;
+        letterHead.says = says("Eleven name two trips.");
+        same("words that fit are said whole, and the pile is told each time whether they "
+            + "were cut",
+            [letterHead.drawn.led, letterHead.drawn.cut, letterHead.tall, told.slice(-1),
+                told.includes(true)],
+            ["Eleven name two trips.", false, 2 * apart + 2 * pitch, [false], true]);
+        letterHead.says = null;
+        same("and with no letter it takes no room", letterHead.tall, 0);
     }
 
     // A kind's row the launcher holds lists what its kind holds now. The

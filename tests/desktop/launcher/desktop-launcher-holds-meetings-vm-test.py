@@ -1224,10 +1224,13 @@ def three_need_joel(desktop: Desktop) -> Iterator[str]:
     ask = {"choices": TRIPS, "recommended": "first"}
     wants = {"kind": "question", "since": since, "said": ASKED, "asked": LED, "ask": ask}
     try:
-        # A minute and a half on, the meeting says in place that it starts. The other two
-        # are staged while it's waited for, so the case has the meeting's whole five
-        # minutes as a letter.
-        desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
+        # A minute and a half on, the meeting says in place that it starts, two others
+        # asked to it, so its letter says who he's in it with. The other two are staged
+        # while it's waited for, so the case has the meeting's whole five minutes as a
+        # letter.
+        guests = '"GOOGLE_STAND_IN_GUESTS=Ana Lima,Tomas Reyes"'
+        soon = "GOOGLE_STAND_IN_SOON=90000"
+        desktop.as_account(f"systemctl --user set-environment {soon} {guests}")
         with desktop.told("rewords Design Review", timeout=dt.timedelta(minutes=3)):
             desktop.as_account("systemctl --user restart google.service")
             desktop.power("off")
@@ -1239,7 +1242,8 @@ def three_need_joel(desktop: Desktop) -> Iterator[str]:
         machine.succeed(f"echo {was} > {capacity}")
         desktop.power("on")
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-        desktop.as_account("systemctl --user unset-environment GOOGLE_STAND_IN_SOON")
+        unset = "GOOGLE_STAND_IN_SOON GOOGLE_STAND_IN_GUESTS"
+        desktop.as_account(f"systemctl --user unset-environment {unset}")
 
 
 @pytest.mark.usefixtures("google")
@@ -1277,9 +1281,9 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     # Go To isn't listed: it's the Return of the row he stands on. What led to the ask
     # stands whole in the card over its rows, with no drawer, so it stays as he moves
     # onto an answer, and the answers count from one under a row with no number.
-    acts = ["Deal With It", "Its Cell", "Put It Off"]
+    acts = ["Deal With It", "Put It Off"]
     assert shown["rows"] == [ASKED, "The First Trip", "Both Trips", *acts], shown
-    assert shown["held"][:2] == ["now", "For You"], shown
+    assert shown["held"][:3] == ["now", "For You", "Needs You"], shown
     assert shown["selected"]["verb"] == "go to", shown
     led = context_stands(shown)
     a_count_goes_by_the_numbers_drawn(desktop)
@@ -1288,6 +1292,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     machine.send_chars("]b")
     shown = letter_opened(desktop, "Design Review", "\u00b7 2 of 3", "letter-meeting")
     assert shown["rows"][1:] == ["Open in Calendar"], shown
+    assert shown["letter"]["stands"] == "with Ana Lima and Tomas Reyes", shown
     assert shown["letter"]["when"].startswith("began "), shown
     machine.send_chars("[b")
     letter_opened(desktop, session, first)

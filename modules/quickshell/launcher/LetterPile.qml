@@ -179,8 +179,16 @@ QtObject {
             led: more.unless || (began ? "" : piece.message || piece.context) };
     }
 
+    // Whether the head drew what led to the letter cut short, as it says
+    // once it has laid its lines (Letter.qml, through `cuts` below): only
+    // then does the row saying what it is hold a drawer, with those words
+    // whole.
+    property bool cut: false
+
     // What the letter the place holds says of itself above its rows
-    // (Letters.headSaid), or null with none or with nothing to say.
+    // (Letters.headSaid), or null with none or with nothing to say. With
+    // it goes `cuts`, which the head calls with whether it had to cut
+    // what led to it.
     function head() {
         const thing = current();
         if (thing === null)
@@ -190,14 +198,17 @@ QtObject {
         const ago = at => Ago.ago(at, Date.now());
         const head = Letters.headSaid(says, said, since === null ? ""
             : Letters.sinceSaid(since, now.forYouSaid(Date.now()).clock, ago));
-        return Letters.headSays(head) ? head : null;
+        return Letters.headSays(head) ? Object.assign(head, { cuts: was => pile.cut = was })
+            : null;
     }
 
     // A letter's rows: what it is, first, where the cursor lands, and then
     // the rows the thing has where it stands, an answer saying what
-    // follows it after its name. A piece's are its acts, however few. The
-    // act that is its way in is left out, since Return on what it is does
-    // that very act and a row for it would say it twice.
+    // follows it: after its name where that's a phrase, and else in a
+    // drawer of its own, whole, so he reads where each answer leads as he
+    // moves down them (Letters.followsSaid). A piece's are its acts,
+    // however few. Its way in and the door to its cell aren't listed
+    // (Letters.listed).
     function rows() {
         const thing = current();
         const stood = thing === null ? null : own(thing);
@@ -209,19 +220,26 @@ QtObject {
             : typeof stood.verbs === "function" ? stood.verbs() : [];
         const acts = inside.filter(row => row !== null).map(row => {
             const answer = follows.find(one => one.label === row.copies);
-            return answer?.description ? Object.assign({}, row, { note: answer.description })
-                : row;
+            if (!answer?.description)
+                return row;
+            const leads = Letters.followsSaid(answer.description);
+            return Object.assign({}, row, { note: leads.note }, leads.aside === "" ? {} : {
+                thing: true,
+                drawer: () => ({ title: row.name, body: leads.aside })
+            });
         });
-        const way = Letters.wayOf(thing.from, acts);
-        return [first(thing, stood, acts)].concat(acts.filter(row => row !== way));
+        return [first(thing, stood, acts)].concat(Letters.listed(thing.from, acts));
     }
 
     // The row saying what a letter is: its line, and after it what he's
     // to do where it says so, as a battery's "plug in to keep going". It
-    // has no drawer and no number: what led to it and how it stands are
-    // the head's, above it, where they stay as he moves over its answers,
-    // and the rows under it count from one, so the answers read 1, 2, 3
-    // (E6N55C, 2026-12-15: "the question's row carries no number"). Its
+    // has no number: what led to it and how it stands are the head's,
+    // above it, where they stay as he moves over its answers, and the
+    // rows under it count from one, so the answers read 1, 2, 3 (E6N55C,
+    // 2026-12-15: "the question's row carries no number"). It holds a
+    // drawer only where the head had to cut what led to it, saying those
+    // words whole, in their paragraphs (E6N55C, 2026-12-16: "on the
+    // question's row only where the block cut the context"). Its
     // Return is the way in (Letters.wayOf),
     // as Super+N then Return went to a notice's sender before, and never
     // an answer (E6N55C, 2026-12-15); with no way in it's held still and
@@ -235,6 +253,9 @@ QtObject {
             key: `on:waiting:next:is:${thing.is}`,
             letterSays: true,
             unnumbered: true,
+            thing: true,
+            drawer: () => pile.cut ? { title: says.is, body: String(says.led ?? "").trim() }
+                : null,
             name: says.is,
             glyph: stood.glyph,
             hue: stood.hue,
