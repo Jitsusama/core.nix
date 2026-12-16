@@ -36,7 +36,6 @@ import vm_helpers
 from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
-    NOTICES,
     PI_PRESENCE,
     handing,
     kept,
@@ -1077,14 +1076,15 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
-def test_a_start_he_left_is_a_notice_that_opens_its_cell_at_one_press(desktop: Desktop) -> None:
+def test_a_start_he_left_is_a_notice_whose_return_opens_its_cell(desktop: Desktop) -> None:
     """A start come up after Joel shut the launcher is told by its address, and Return opens it.
 
     Where he no longer waits on its act, a cell come up may take no key of his, so it was
     said in the foot by its name, words that went at his next key and left him to find it
     in Agents. Here the launcher is shut before its session is up: a notice says its address
     first, no window opens under him, the journal says that end once, and Return on that
-    notice among the notices goes to the cell, its window opened holding the keys.
+    notice goes to the cell, its window opened holding the keys. This machine draws no card,
+    as Joel's draws none, so the notice is reached where it's kept, in For You's History.
     """
     machine = desktop.machine
     words = "count the harbour buoys"
@@ -1109,9 +1109,6 @@ def test_a_start_he_left_is_a_notice_that_opens_its_cell_at_one_press(desktop: D
         # He leaves before its session says it's up, so nothing may open under him.
         desktop.as_account("qs ipc call launcher toggle")
         desktop.launcher_until(lambda shown: shown["open"] is False)
-        # What the shut noticed of the foot's words leaves the screen first, so the notice in
-        # front, which Super+N opens the launcher on, is the one that says it's up.
-        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
         began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
         presents(desktop, "sprouted", "SPROUT", {"cwd": began})
         machine.wait_until_succeeds(
@@ -1120,16 +1117,19 @@ def test_a_start_he_left_is_a_notice_that_opens_its_cell_at_one_press(desktop: D
         )
         brought = [one for one in desktop.windows() if one["id"] not in before]
         assert not brought, f"a window opened under him: {brought}"
-        # Super+N opens the notices on the one in front, and Return on it opens what it's
-        # about, which for this one is its cell.
+        start_ended_once(desktop, since, "its address is said, nothing moved under him")
+        # No card is drawn and it is no letter of For You's, so Super+N opens For You, whose
+        # History keeps it, and Return on it there does what it offers first: go to its cell.
         machine.send_key("meta_l-n")
         desktop.launcher_ready()
-        desktop.launcher_until(
-            lambda shown: (shown["selected"] or {}).get("name", "").startswith("Start New Work")
+        desktop.down_to("History")
+        desktop.step_in()
+        kept = desktop.launcher_until(
+            lambda shown: any("Start New Work" in row for row in shown["rows"])
         )
+        desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
         machine.send_key("ret")
         opened_focused(desktop, before)
-        start_ended_once(desktop, since, "its address is said, nothing moved under him")
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
