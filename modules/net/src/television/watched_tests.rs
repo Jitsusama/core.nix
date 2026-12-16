@@ -172,24 +172,72 @@ fn an_app_running_a_look_ago_that_the_tv_now_hasnt_leaves_while_another_is_watch
 }
 
 // An app one wrong answer dropped while another was watched is asked after
-// again at the hour's look, which sweeps whole whatever is on screen.
+// again at the hour's look, which sweeps whole whatever is on screen, and
+// is back among the TV's apps the look it answers.
 #[test]
-fn the_hours_look_sweeps_whole_while_an_app_is_watched() {
+fn an_app_dropped_while_another_is_watched_is_back_at_the_hours_look() {
     let ids = ["a", "b", "c", "d", "e"];
-    let asked = Mutex::new(Vec::new());
-    let last = Screen {
-        installed: Some(owned(&["a", "c", "d"])),
-        has: owned(&["a", "c", "d"]),
-        ..answered_all(RESWEEP - 1, Some("c"))
-    };
-    let screen = looked(&ids, &last, AMPLE, |id| {
+    let (asked, wrong) = (Mutex::new(Vec::new()), AtomicBool::new(true));
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
         asked.lock().expect("the asks were kept").push(id);
-        Ok((id != "e").then(|| app(id, &id.to_uppercase(), id == "c", id == "c")))
-    })
-    .expect("the TV answered");
+        let said_none = id == "e" || (id == "b" && wrong.load(Ordering::Relaxed));
+        Ok((!said_none).then(|| app(id, &id.to_uppercase(), id != "a", id == "c")))
+    };
+    let last = Screen {
+        running: owned(&["b", "c"]),
+        ..answered_all(RESWEEP - 2, Some("c"))
+    };
+    let dropped = looked(&ids, &last, AMPLE, ask).expect("the TV answered");
     assert_eq!(
-        (taken(&asked), screen.has, screen.since_swept),
-        (ids.to_vec(), its_apps(), 0),
-        "the hour's look on a watched app didn't ask after every app net knows"
+        (
+            taken(&asked),
+            dropped.installed.clone(),
+            dropped.has.clone()
+        ),
+        (
+            vec!["b", "c"],
+            Some(owned(&["a", "c", "d"])),
+            owned(&["a", "c", "d"])
+        ),
+        "an app the TV said it hasn't while another was watched stayed listed"
     );
+    wrong.store(false, Ordering::Relaxed);
+    let hour = looked(&ids, &dropped, AMPLE, ask).expect("the TV answered");
+    assert_eq!(
+        (taken(&asked), hour.installed, hour.has, hour.since_swept),
+        (ids.to_vec(), Some(its_apps()), its_apps(), 0),
+        "the hour's look on a watched app didn't ask after every app net knows, or \
+         didn't bring back the app dropped before it"
+    );
+}
+
+// An app the TV answered before, that the hour's look runs out of time to
+// ask after, stays among its apps: an ask not made says nothing of it,
+// on an input as while an app is watched.
+#[test]
+fn an_app_the_hours_look_leaves_unasked_stays_among_the_tvs_apps() {
+    for showing in [None, Some(app("a", "A", true, true))] {
+        let on = showing.is_some();
+        let last = Screen {
+            showing,
+            ..answered_all(RESWEEP - 1, Some("a"))
+        };
+        let asked = Mutex::new(Vec::new());
+        // The app running answers only once the bound has passed, so no
+        // other ask starts. Two seconds is the margin for a builder slow
+        // to start it.
+        let within = Duration::from_secs(2);
+        let by = Instant::now() + within;
+        let screen = looked_by(&["a", "b", "c", "d", "e"], &last, by, within, |id| {
+            asked.lock().expect("the asks were kept").push(id);
+            thread::sleep(by.saturating_duration_since(Instant::now()) + Duration::from_millis(1));
+            Ok(Some(app(id, &id.to_uppercase(), true, on)))
+        })
+        .expect("the TV answered");
+        assert_eq!(
+            (taken(&asked), screen.has),
+            (vec!["a"], its_apps()),
+            "an app the hour's look didn't reach left the TV's apps (on screen: {on})"
+        );
+    }
 }

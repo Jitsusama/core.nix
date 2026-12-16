@@ -476,9 +476,10 @@ fn asked_in_turn<'a>(
 
 /// The screen now, asked through `ask` after `ids`, all within `within`.
 /// The apps on screen or running at the `last` look are asked first, and
-/// while one of them is still on screen nothing more is but the asks a
-/// sweep left to make again, so most minutes' looks are a few asks and a
-/// TV woken straight into an app still learns the apps it has.
+/// while one of them is still on screen, short of the hour's look, nothing
+/// more is but the asks a sweep left to make again, so most minutes' looks
+/// are a few asks and a TV woken straight into an app still learns the
+/// apps it has.
 /// Otherwise the apps the TV said it has are asked, but those the first
 /// round heard of; or, at the first look and the `RESWEEP`th since,
 /// whatever is on screen, every one net knows, which says which it has, as
@@ -647,11 +648,14 @@ fn watched<'a>(
 
 /// The ids of `installed` the TV answered as an app, among `sweep`'s apps
 /// now or at a look before, as `last` holds them. One answered before
-/// leaves once an ask of it now is refused for good, as a TV that no
-/// longer has an app may refuse it at each ask; and, at a `whole` look,
-/// one of each `RESWEEP` that asks all it answered, once it fails at all,
-/// so an app the TV keeps failing on is listed an hour at most. It stays among those the TV may
-/// have, so it's asked again and comes back the look it answers.
+/// leaves once an ask of it now is refused for good or answered with no
+/// app's page (`open::said_for_good`), as a TV that no longer has an app
+/// may answer it at each ask; and, at a `whole` look, one of each
+/// `RESWEEP` that asks all it answered, once it fails at all, so an app
+/// the TV keeps failing on is listed an hour at most. One left unasked,
+/// as a look out of time leaves it, says nothing and stays. Each that
+/// leaves stays among those the TV may have, so it's asked again and
+/// comes back the look it answers.
 fn answered(installed: &[String], sweep: &Sweep, last: &Screen, whole: bool) -> Vec<String> {
     let still = |id: &String| {
         let failed = sweep.unsure.iter().find(|(one, _)| one == id);
