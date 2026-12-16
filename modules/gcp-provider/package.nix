@@ -111,8 +111,9 @@
   # The one machine type made and offered: a shape of another type isn't
   # offered or made, whatever `offered` names. Null makes any type.
   machineType ? null,
-  # The provider's script, which a check hurries its waits in.
-  script ? ./provider.sh,
+  # The provider's script, as its text, which a check hurries its waits
+  # in: text, so the hurried one is read from no build.
+  text ? builtins.readFile ./provider.sh,
   # Its keep, read in before its dispatch, which asks for it, and after
   # the shellcheck lines that hold for the whole of provider.sh.
   keepScript ? ./keep.sh,
@@ -145,7 +146,7 @@ let
   # Engine makes a disk of.
   isGib = gib: builtins.isInt gib && gib >= 1 && gib <= 65536;
   dispatch = "\ncase \${1:-} in\n";
-  provider = builtins.readFile script;
+  provider = text;
   withKeep =
     lib.replaceStrings
       [ dispatch ]

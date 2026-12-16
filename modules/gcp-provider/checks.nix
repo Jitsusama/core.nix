@@ -48,7 +48,15 @@ let
   providerReading = roomReadsCache: providerOn roomReadsCache { };
   providerOn =
     roomReadsCache: disk: script:
-    pkgs.callPackage ./package.nix (madeUp // { inherit script roomReadsCache; } // disk);
+    pkgs.callPackage ./package.nix (
+      madeUp
+      // {
+        inherit roomReadsCache;
+        # The script as a file, or its text as `hurried` gives it.
+        text = if builtins.isPath script then builtins.readFile script else script;
+      }
+      // disk
+    );
   # Whether package.nix refuses the settings `disk`, as it's evaluated.
   refusesDisk = disk: !(builtins.tryEval (providerOn false disk ./provider.sh).drvPath).success;
 
@@ -104,13 +112,11 @@ let
     in
     assert lib.assertMsg (lib.all (wait: writtenIn wait text) written)
       "provider.sh no longer holds each wait the check hurries: create_within, answer_within and ask_every";
-    pkgs.writeText "provider-hurried.sh" (
-      lib.replaceStrings written [
-        "create_within=40\n"
-        "answer_within=${toString seconds}\n"
-        "ask_every=1\n"
-      ] text
-    );
+    lib.replaceStrings written [
+      "create_within=40\n"
+      "answer_within=${toString seconds}\n"
+      "ask_every=1\n"
+    ] text;
   # The check's commands for the provider's let-read, read and unread,
   # given its script.
   reads = script: ''
