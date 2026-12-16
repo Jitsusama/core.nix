@@ -232,12 +232,21 @@ holding a space, as one broken across two lines does, is counted too.
   looks give those: one form whether an opener leads or several are given by as many.
   Where the looks give three openers or fewer each is said with its count, so none is
   said one hour and gone the next as a count moves. Where they give more, which three are
-  named moves as a count moves by one, the third named among them, and one that gives way
-  is counted with its looks. It is a warning and no count rests on it: a look's
+  named moves as a count moves by one, up or down: one look more of an opener only counted
+  leaves the third named out, and one look fewer of any of the three, as when a look
+  leaves the days read, can leave that one out, the first said among them. One that gives
+  way is counted with its looks, and the line says that `cadence landed --format json`
+  lists each look whole. The two don't read the same looks: the hour reads those of
+  sessions with no work named for them and `cadence landed` those of every session, each
+  at its own moment, so with more than three openers the two can name different ones at
+  once with nothing wrong in either. It is a warning and no count rests on it: a look's
   id, its opener and its session are its file's words, and whoever writes the folder can
-  write as many files as it likes. It can outvote the rest, give a harness's own opener
-  with an id that sorts first and be the look said beside it, so one file has a session
-  of its choosing named as one to ask, or, among openers as many give, give any name
+  write as many files as it likes. It can outvote the rest. It can give an opener said as
+  a harness's is, with an id that sorts first, and be counted among the harness's looks
+  and said beside them: any record is said as every record is, and names are said alike
+  that differ only in what a short word doesn't keep. So one file has a session of its
+  choosing named as one to ask and, where the looks give three openers or fewer, a word
+  of its choosing said each hour. Or, among openers as many give, it can give any name
   where a harness's opener is no name, or a name that sorts ahead of a harness's, so a
   harness's is only counted. Nor are the openers
   known a guard against a written file, since one that names no opener is read as his
