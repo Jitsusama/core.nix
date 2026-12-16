@@ -134,7 +134,7 @@ export const KEPT_FIRST_AS = ".kept-";
 export interface OlderLogs {
 	/** Each put aside, by the name it has now. */
 	readonly aside: readonly string[];
-	/** Each that couldn't be, and why: `pi --session` in its folder still opens it. */
+	/** Each that couldn't be, and why: a pi that reads where it lies opens it. */
 	readonly kept: readonly string[];
 	/**
 	 * Each place in the store that couldn't be looked at, and why: a
@@ -506,11 +506,11 @@ function filled(fd: number, into: Buffer, count: number, at: number): boolean {
 
 /** What a log left where it was costs, and what puts it right. */
 export const UNTIL_RENAMED =
-	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
+	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder, or reading pi's store itself where the log lies directly in it, opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
 
 /** What a place that couldn't be looked at costs, and what puts it right. */
 export const UNTIL_SEEN =
-	"An older log there is one pi started in its folder opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
+	"An older log there is one pi started in its folder, or reading pi's store itself where it lies directly in it, opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
 
 /** What the session told of the logs left is told beside them. */
 export interface TellingLeft {
