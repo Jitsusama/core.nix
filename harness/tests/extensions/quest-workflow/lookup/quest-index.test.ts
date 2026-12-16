@@ -369,13 +369,13 @@ describe("the quests the desktop lists", () => {
 		it("one no living session names, a day past its last write, with its machine and that write", () => {
 			const listed = listedWith(taken([]));
 
-			expect(listed.find((entry) => entry.id === CHILD)?.left).toEqual({
+			expect(listed.find((entry) => entry.id === CHILD)?.leftBehind).toEqual({
 				on: "kestrel",
 				written: "2026-01-02T11:00:00Z",
-				taken: "2026-01-01T09:00:00Z",
+				takenUp: "2026-01-01T09:00:00Z",
 			});
 			expect(listed.find((entry) => entry.id === MISSION)).not.toHaveProperty(
-				"left",
+				"leftBehind",
 			);
 		});
 
@@ -383,7 +383,7 @@ describe("the quests the desktop lists", () => {
 			const listed = listedWith(taken(["CHILDQ"]));
 
 			expect(listed.find((entry) => entry.id === CHILD)).not.toHaveProperty(
-				"left",
+				"leftBehind",
 			);
 		});
 
@@ -393,7 +393,8 @@ describe("the quests the desktop lists", () => {
 			expect(listed).toEqual(
 				questsIn(discoverQuests(root).index, nothingKnown, root),
 			);
-			for (const entry of listed) expect(entry).not.toHaveProperty("left");
+			for (const entry of listed)
+				expect(entry).not.toHaveProperty("leftBehind");
 		});
 	});
 
@@ -668,9 +669,9 @@ describe("the quests the desktop lists", () => {
 			);
 
 			const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-			expect(read(questIndexPath()).quests[0].left).toEqual({
+			expect(read(questIndexPath()).quests[0].leftBehind).toEqual({
 				on: "kestrel",
-				taken: "2026-01-01T09:00:00Z",
+				takenUp: "2026-01-01T09:00:00Z",
 			});
 			expect(read(orchestratorsPath()).orchestrators).toEqual([
 				{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },

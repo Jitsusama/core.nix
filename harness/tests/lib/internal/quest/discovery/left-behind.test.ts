@@ -35,7 +35,7 @@ describe("a quest home took up from a worker machine", () => {
 		expect(left).toEqual({
 			on: "kestrel",
 			written: "2026-01-02T11:00:00Z",
-			taken: "2026-01-01T09:00:00Z",
+			takenUp: "2026-01-01T09:00:00Z",
 		});
 	});
 
@@ -54,7 +54,7 @@ describe("a quest home took up from a worker machine", () => {
 	it("is judged by when it was taken up where the node holds no ledger of it", () => {
 		const left = leftBehind(takenUpFrom(answer({ last_write: null })), QUEST);
 
-		expect(left).toEqual({ on: "kestrel", taken: "2026-01-01T09:00:00Z" });
+		expect(left).toEqual({ on: "kestrel", takenUp: "2026-01-01T09:00:00Z" });
 	});
 });
 

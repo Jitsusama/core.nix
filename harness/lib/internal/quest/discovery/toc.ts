@@ -56,7 +56,7 @@ const LEFT_BELOW: QuestPriority = "queued";
 function leftLine(entry: QuestEntry, left: LeftBehind): string {
 	const moved = left.written
 		? `last written ${left.written.slice(0, 10)}`
-		: `taken up ${left.taken.slice(0, 10)}`;
+		: `taken up ${left.takenUp.slice(0, 10)}`;
 	return `${questLine(entry)} (found on ${left.on}, ${moved})`;
 }
 

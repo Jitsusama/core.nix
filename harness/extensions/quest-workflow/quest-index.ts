@@ -148,7 +148,7 @@ export interface QuestIndexEntry {
 	 * on and when it last moved, for a reader to draw it apart from the
 	 * quests work goes on in. Its priority stands as its README says.
 	 */
-	readonly left?: LeftBehind;
+	readonly leftBehind?: LeftBehind;
 }
 
 /** One concluded or retired quest, as the desktop finds it. */
@@ -339,7 +339,7 @@ export function questsIn(
 					...(resume ? { resume } : {}),
 					start,
 					updated: fm.updated,
-					...(left ? { left } : {}),
+					...(left ? { leftBehind: left } : {}),
 				});
 			}
 			visit(id);

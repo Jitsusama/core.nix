@@ -71,7 +71,7 @@ export interface LeftBehind {
 	/** When a write to it last crossed, where the node still says. */
 	readonly written?: string;
 	/** When home's node took it up. */
-	readonly taken: string;
+	readonly takenUp: string;
 }
 
 /** A time the node says, in milliseconds, or nothing where it is none. */
@@ -151,7 +151,7 @@ export function leftBehind(
 		...(quest.lastWrite === undefined
 			? {}
 			: { written: said(quest.lastWrite) }),
-		taken: said(quest.takenUp),
+		takenUp: said(quest.takenUp),
 	};
 }
 
