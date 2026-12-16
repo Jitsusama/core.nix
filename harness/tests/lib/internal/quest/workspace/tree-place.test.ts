@@ -81,9 +81,10 @@ describe("a tree that stands here under other machines' records only", () => {
 	it("is no such tree where a record of this machine's names the path, named or not", () => {
 		const theirs = cut("/here", "kestrel");
 		for (const ours of [cut("/here", "osprey"), tree("/here")]) {
-			expect(standsHereUnrecorded(theirs, [theirs, ours], onOsprey)).toBe(
-				false,
-			);
+			expect(
+				standsHereUnrecorded(theirs, [theirs, ours], onOsprey),
+				`beside this machine's record ${JSON.stringify(ours)}`,
+			).toBe(false);
 		}
 	});
 
@@ -91,6 +92,7 @@ describe("a tree that stands here under other machines' records only", () => {
 		const theirs = cut("/here", "kestrel");
 		expect(
 			standsHereUnrecorded(theirs, [theirs, cut("/b", "osprey")], onOsprey),
+			"this machine's record names /b, not the folder at /here",
 		).toBe(true);
 	});
 
