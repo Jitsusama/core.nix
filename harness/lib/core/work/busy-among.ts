@@ -60,7 +60,7 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * {@link PARKED_FOLDER_HOLDS_MS} from its park, and not once its quest
  * is concluded or retired. That bounds the record alone: a park the
  * mesh still shows, by a marker that stands until the next boot, and
- * for good on a machine that won't say when it booted, as a Mac, or
+ * for good on a machine that won't say when it booted, or
  * one a host's roster keeps, counts its folder through those with no
  * clock. `parked.passed` hears of each the record's rule left out that
  * neither of those shows, which is each whose folder counted for

@@ -580,8 +580,11 @@ as one does the day a parked session keeps the trees its record
 names, or a machine booted each week would free nothing. The days
 bound the record alone. A park the mesh still shows counts its
 folder through that with no clock: its marker stands until the next
-boot, and for good on a machine that won't say when it booted, as a
-Mac. So does one a host's roster keeps. A quest's sealing reads the
+boot, and for good on a machine that won't say when it booted. A Mac
+says so since 16 December 2026 (`lib/internal/machine/booted.ts`):
+until then its markers stood for good, and 43 of the 48 one Mac held
+that day were of earlier boots, each keeping every tree its session
+had cut. So does one a host's roster keeps. A quest's sealing reads the
 records itself and keeps its own day for a parked one. A tree freed
 this way goes by the rules above, so work is put aside, never
 removed. A session woken after that finds its folder gone: reopening
