@@ -157,7 +157,13 @@ machines need to be treated the same").
   of the arrangement's paths. A change one of whose files shows no
   path is covered by no narrowed arrangement. The host is the one
   the change's page names, and the repository its key after its
-  provider's prefix.
+  provider's prefix. Where the node keeps none for the repository,
+  one its machine's own list declared for every repository of the
+  host (`repository` `*`, `by` `declared`, no paths) is read the
+  same way; one kept for the repository, standing or ended,
+  decides alone, so a press of theirs still ends one repository. A
+  node from before that list serves none, and a `*` one a press
+  made is never read.
 - What holds a post gives way to a newer say of theirs on that
   post: a line of their own in the session's log dated later that
   asks for the post, or the words of a start they asked themselves,

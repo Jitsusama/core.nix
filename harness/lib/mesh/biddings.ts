@@ -245,10 +245,25 @@ function arrangementIn(
 }
 
 /**
+ * What an arrangement's `repository` says where it is for every
+ * repository of its host, and what made the only kind that may say
+ * so: the machine's own list, which a node keeps as the person's.
+ * A press arranges one repository, and a node refuses one that
+ * says otherwise.
+ */
+const EVERY_REPOSITORY = "*";
+const DECLARED = "declared";
+
+/**
  * The arrangement a node's list of its `arrangement` kind holds for
  * `of`'s author and repository, its three names matched in any ASCII
  * case, while it stands; nothing where the newest one for them is
  * ended, or one for them doesn't read whole, which may be its ending.
+ *
+ * Where the node keeps none for that repository, the one its list
+ * declared for every repository of the host is read the same way.
+ * One kept for the repository, standing or ended, is the narrower
+ * say and decides alone, so a press still ends one repository.
  */
 export function arrangementFrom(
 	line: string,
@@ -257,11 +272,26 @@ export function arrangementFrom(
 	const named = (value: unknown, name: string) =>
 		typeof value === "string" && sameName(value, name);
 	const theirs = (recordsOf(line) ?? []).filter(
-		(record) =>
-			named(record.host, of.host) &&
-			named(record.author, of.author) &&
-			named(record.repository, of.repository),
+		(record) => named(record.host, of.host) && named(record.author, of.author),
 	);
+	const one = theirs.filter((record) =>
+		named(record.repository, of.repository),
+	);
+	if (one.length > 0) return standingOf(one);
+	const every = standingOf(
+		theirs.filter((record) => record.repository === EVERY_REPOSITORY),
+	);
+	return every?.by === DECLARED && every.paths.length === 0 ? every : undefined;
+}
+
+/**
+ * The newest of `theirs`, the records kept by one key, while it
+ * stands; nothing where it is ended or one of them doesn't read
+ * whole.
+ */
+function standingOf(
+	theirs: readonly Record<string, unknown>[],
+): Arrangement | undefined {
 	const read = theirs.flatMap((record) => arrangementIn(record) ?? []);
 	if (read.length < theirs.length) return undefined;
 	const newest = read.reduce<ReturnType<typeof arrangementIn>>(
