@@ -22,6 +22,12 @@
 //! put to it would answer. Only what a record serves is kept, so no
 //! line the daemon holds back and no secret's ask is in the file.
 //!
+//! His answer is held in this daemon's memory alone, never in the
+//! file: a program he runs may write there, and an answer read from
+//! it would be handed to a session as his with no press of his. So a
+//! daemon started again holds each ask and no answer, and one he had
+//! answered whose session is still unheard is his to answer again.
+//!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
 //! table, and each row of it has a case.
@@ -264,8 +270,6 @@ impl Kept {
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
-                    "answer": one.answer,
-                    "taken": one.taken,
                 })
             })
             .collect();
@@ -732,8 +736,8 @@ fn worded(record: &Value, answer: &Value) -> String {
 }
 
 /// One entry of the file as an ask kept, or none where it says no
-/// address or no record. An answer handed before the daemon stopped
-/// is handed again, nothing here knowing whether the node took it.
+/// address or no record. It is read with no answer of his, whatever
+/// the entry says of one: the file is no word of what he pressed.
 fn entry(said: &Value) -> Option<Stood> {
     let address = said["address"].as_str().filter(|one| !one.is_empty())?;
     let record = said["record"].as_object()?;
@@ -742,8 +746,8 @@ fn entry(said: &Value) -> Option<Stood> {
         record: Value::Object(record.clone()),
         unheard: said["unheard"] == true,
         back_at: said["backAt"].as_i64(),
-        answer: said["answer"].as_object().cloned().map(Value::Object),
-        taken: said["taken"] == true,
+        answer: None,
+        taken: false,
         tried_at: None,
         missed: false,
         road: Road::Answer,
@@ -1193,7 +1197,9 @@ mod tests {
     fn what_is_kept_is_read_back_as_it_was_written() {
         let folder = std::env::temp_dir().join(format!("wants-kept-{}", std::process::id()));
         let path = folder.join(FILE);
-        let mut kept = answered_unheard("aa");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
         kept.write(&path)
             .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
         let (read, lines) = Kept::read(&path);
@@ -1210,7 +1216,7 @@ mod tests {
         assert_eq!(
             (fields, &entry["record"]),
             (
-                vec!["address", "answer", "backAt", "record", "taken", "unheard"],
+                vec!["address", "backAt", "record", "unheard"],
                 &asks("SKIFF", AT, "aa")
             ),
             "the file holds more of an ask than the record served of it and how it stands"
@@ -1247,6 +1253,58 @@ mod tests {
         assert!(
             none == Kept::default() && lines.is_empty(),
             "no file was said as a fault"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// His answer lives in the daemon's memory alone. The file is one a
+    /// program he runs may write, so an answer found in it is no press
+    /// of his: none is written there and none is taken from there, and
+    /// an ask read with one stands unanswered (HBZALA's read of
+    /// 2026-12-15).
+    #[test]
+    fn his_answer_is_neither_written_to_the_file_nor_taken_from_it() {
+        let folder = std::env::temp_dir().join(format!("wants-answers-{}", std::process::id()));
+        let path = folder.join(FILE);
+        let mut kept = answered_unheard("aa");
+        kept.write(&path)
+            .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
+        let bytes = fs::read(&path).unwrap_or_else(|why| panic!("the file wasn't read: {why}"));
+        let written: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        let entry = &written["asks"][0];
+        assert!(
+            entry.get("record").is_some()
+                && entry.get("answer").is_none()
+                && entry.get("taken").is_none(),
+            "his answer was written to the file with its ask: {written}"
+        );
+
+        let asked = [asks("SKIFF", AT, "aa")];
+        let laid = json!({"v": 1, "asks": [{"address": "SKIFF", "record": asked[0],
+            "unheard": true, "backAt": null, "taken": false,
+            "answer": {"want": format!("question@{AT}"), "value": "yes", "at": NOON}}]});
+        fs::write(&path, laid.to_string())
+            .unwrap_or_else(|why| panic!("the file wasn't written: {why}"));
+        let (mut read, lines) = Kept::read(&path);
+        assert!(
+            lines.is_empty(),
+            "an ask laid with an answer was read with lines: {lines:?}"
+        );
+        let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
+        assert_eq!(
+            stood.len(),
+            1,
+            "an ask read with an answer laid in its file wasn't his to answer: {stood:?}"
+        );
+        let again = served(&mut read, &asked, Heard::Unheard, NOON + 6);
+        assert_eq!(
+            again,
+            asked.to_vec(),
+            "said again by its session, it wasn't shown as asked"
+        );
+        assert!(
+            read.to_give(NOON + 6).is_empty(),
+            "an answer laid in the file was given the node as his"
         );
         let _ = fs::remove_dir_all(&folder);
     }

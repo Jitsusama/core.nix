@@ -38,16 +38,21 @@ pub(super) struct HarnessFlags {
     /// build from before this flag reads past. Told of none, the
     /// node reads the profile its own takes of the harness move;
     /// told of one not named whole from the root it does the same,
-    /// and its log says so.
+    /// and its log says so. What the link yields is the word of
+    /// whoever may write the link or the build it leads to.
     #[arg(long, value_name = "LINK")]
     pub(super) harness_link: Option<PathBuf>,
 }
 
 impl HarnessFlags {
     /// The link the node of `machine` reads what its sessions start
-    /// under from, where it was told one named whole from the root.
-    /// Of one that isn't the log is told, and it is none: once, as
-    /// the node starts, which is the one time this is asked.
+    /// under from, where it was told one named whole from the root:
+    /// named by its parts, so a slash after it names the link still
+    /// and never the folder it leads to. The log is told of it, and
+    /// whether a link stands there now; of one not named whole it
+    /// is told that, and it is none. Each line is said once, as the
+    /// node starts, which is the one time this is asked, and never
+    /// at a measure, so none needs a pace.
     pub(super) fn link(&self, machine: &str) -> Option<PathBuf> {
         let link = self.harness_link.as_ref()?;
         if !link.is_absolute() {
@@ -60,6 +65,21 @@ impl HarnessFlags {
             );
             return None;
         }
-        Some(link.clone())
+        let link: PathBuf = link.components().collect();
+        let told = format!(
+            "mycelium: {machine}'s node is told {} as the link its sessions' harness stands at",
+            link.display()
+        );
+        let stands = |found: std::fs::Metadata| found.file_type().is_symlink();
+        if link.symlink_metadata().is_ok_and(stands) {
+            tell!("{told}");
+        } else {
+            tell!(
+                "{told}, and no link stands there, so {machine} says nothing of what its \
+                 sessions start under until one does; lay the link, or tell the node another \
+                 by --harness-link or {HARNESS_LINK_SAID} in its unit"
+            );
+        }
+        Some(link)
     }
 }

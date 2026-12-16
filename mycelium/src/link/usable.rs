@@ -5,7 +5,10 @@
 //! goes where one sent to the address that signed it would, to a far
 //! end this one reached as a worker ([`Lives::following`]): a session moved to a
 //! worker is sent what was said to it, and without what it answered
-//! it is counted there as owing each answer. Over a link not a
+//! it is counted there as owing each answer. It goes so only while
+//! no session on another machine holds that address, as a name is
+//! held against a worker's word: what such a one answers is its own.
+//! Over a link not a
 //! worker's a message is held back only when every peer it names is known
 //! to live elsewhere, so one for a peer no presence names goes there, as
 //! it did before.
@@ -40,6 +43,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use super::presence::heard::names::{long_gone, names_lapse};
+use super::stubs;
 use crate::forage;
 use crate::mesh::within;
 use crate::store::{Presence, Reading};
@@ -357,11 +362,20 @@ pub struct Known {
     /// none of them, and each is still a session of that machine's
     /// and of no other ([`Self::shown_off`]).
     beyond: HashMap<String, HashSet<String>>,
+    /// The machines of the sessions that hold each address, upper
+    /// case, against a worker's word, none for this machine
+    /// ([`Self::held_elsewhere`]).
+    holders: HashMap<String, HashSet<Option<Arc<str>>>>,
+    /// Whether the reading it was built of came up short
+    /// ([`Self::read`]), so none read holding an address is not none
+    /// there.
+    short: bool,
     /// When it was built.
     from: i64,
     /// When the first presence it counts, of a machine out of reach,
-    /// counts no more ([`UNREACHED_STILL_COUNTS`]), so one built then
-    /// would differ.
+    /// counts no more ([`UNREACHED_STILL_COUNTS`]), or the first
+    /// session that holds an address on one holds it no longer
+    /// ([`names_lapse`]), so one built then would differ.
     until: i64,
 }
 
@@ -382,7 +396,11 @@ impl Known {
             until: i64::MAX,
             ..Self::default()
         };
+        if let Some(lapses) = names_lapse(presences, now) {
+            known.until = lapses;
+        }
         for presence in presences {
+            known.holds(presence, now);
             if let Some(since) = presence.unreachable_since {
                 if now.saturating_sub(since) >= UNREACHED_STILL_COUNTS {
                     if let Some(machine) = &presence.elsewhere {
@@ -422,6 +440,54 @@ impl Known {
             || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.contains(&address))
     }
 
+    /// Whether a session on a machine other than `there` holds
+    /// `address`, upper case, as a name is held against a worker's
+    /// word ([`holds_name`]): one that stands, here or on a machine
+    /// this node hasn't seen out of reach ten minutes. One parked
+    /// here stands, and one whose word says it ended doesn't. One a
+    /// machine long out of reach showed holds nothing, so a session
+    /// carried from a machine that stopped before it said the
+    /// session ended is held up by the row it left no longer than a
+    /// name is. It is so too where the reading came up short, which
+    /// may have left out the session that holds it, as no name is
+    /// given back of one ([`Reading::whole`]); a file read as no
+    /// presence leaves a reading whole, and its session holds
+    /// nothing.
+    ///
+    /// [`holds_name`]: crate::link::presence::heard::names::holds_name
+    fn held_elsewhere(&self, address: &str, there: &str) -> bool {
+        let held = self.holders.get(address);
+        self.short || held.is_some_and(|by| by.iter().any(|on| on.as_deref() != Some(there)))
+    }
+
+    /// Counts `presence` as holding each address it is judged by
+    /// ([`forage::judged_by`]), where its session holds a name
+    /// against a worker's word at `now`, for the machine it lives
+    /// on: for a stub another node told of it, the machine that node
+    /// named ([`stubs::RELAYED_FROM`]).
+    fn holds(&mut self, presence: &Presence, now: i64) {
+        if !super::stands(presence) || long_gone(presence, now) {
+            return;
+        }
+        let told = (presence.body.get(stubs::RELAYED_FROM)).and_then(Value::as_str);
+        let on = (presence.elsewhere.as_deref()).map(|sent| Arc::from(told.unwrap_or(sent)));
+        let listed = presence.body.get("addresses").unwrap_or(&Value::Null);
+        for address in forage::judged_by(&presence.session, listed) {
+            let held = self.holders.entry(address.to_ascii_uppercase());
+            held.or_default().insert(on.clone());
+        }
+    }
+
+    /// [`Self::of`] the presences of `reading`, which holds every
+    /// answer from following where it came up short
+    /// ([`Self::held_elsewhere`]).
+    fn read(reading: &Reading, now: i64) -> Self {
+        Self {
+            short: !reading.whole,
+            ..Self::of(&reading.presences, now)
+        }
+    }
+
     /// Whether one built of the same presences at `now` would hold what
     /// this does: no presence it counts has since been out of reach too
     /// long to count, and the clock hasn't gone back past its building.
@@ -440,7 +506,9 @@ thread_local! {
 /// Where the sessions of `reading` live at `now` ([`Known::of`]), built
 /// by the first on this thread to ask it of that reading and shared
 /// with each that asks after, until the store reads presence anew or a
-/// machine out of reach has been so too long to count.
+/// machine out of reach has been so too long to count. A reading that
+/// came up short may have left out the session that holds an address
+/// ([`Known::held_elsewhere`]).
 #[must_use]
 pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
     BUILT.with_borrow_mut(|built| {
@@ -450,7 +518,7 @@ pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
         {
             return Arc::clone(known);
         }
-        let known = Arc::new(Known::of(&reading.presences, now));
+        let known = Arc::new(Known::read(reading, now));
         *built = Some((reading.id, Arc::clone(&known)));
         known
     })
@@ -510,14 +578,18 @@ impl Lives {
     /// Whether `sender`, an answer's own, lives at the far end as an
     /// address a message is sent to does: a presence that end sent
     /// names it, or none anywhere does and a session that end sent
-    /// says it is reached by it. Never where an answer follows no
-    /// sender ([`Self::following`]).
+    /// says it is reached by it. Not where a session on another
+    /// machine holds it ([`Known::held_elsewhere`]): a worker's
+    /// lane kept with a name before a session came to hold it lists
+    /// it still, and that holder's answers are its own. Never where
+    /// an answer follows no sender ([`Self::following`]).
     fn followed(&self, sender: Option<&String>) -> bool {
         let named = |from: &String| self.there().addresses.contains(from);
         let said = |from: &String| {
             self.said.contains(from) && !self.known.anywhere.addresses.contains(from)
         };
-        self.follows && sender.is_some_and(|from| named(from) || said(from))
+        let held = |from: &String| self.known.held_elsewhere(from, &self.there);
+        self.follows && sender.is_some_and(|from| (named(from) || said(from)) && !held(from))
     }
 
     /// Whether the far end can use `body` for nothing but that its
