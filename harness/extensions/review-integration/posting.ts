@@ -412,10 +412,14 @@ export async function actingFor(
 
 /**
  * {@link actingFor}'s answer for a change as read. An act let through
- * takes down the row that held it: on 16 December one held because
- * the host failed to say who was signed in went through an hour
- * later as the person's own, and its row stood on, asking their yes
- * for an act done.
+ * takes down the row that held it: on 16 December an edit held for
+ * the person's word went through an hour later as their own, and its
+ * row stood on, asking their yes for an act done. The row goes as the
+ * rule lets the act through, whether or not the act then lands: their
+ * word is no longer what holds it. Only the row of that very act
+ * goes: the acts that share a yes share a key, and the row under it
+ * asks for the one first refused, which a line that lets another
+ * through does not ask for. An act they left on its row stays left.
  */
 function actingAs(
 	change: ChangeRef,
@@ -425,7 +429,11 @@ function actingAs(
 	const acting = heldOrLet(change, proposal, asked);
 	if (acting.may && proposal) {
 		const { label, url } = spelled(change, proposal);
-		dropWanted(asked.session, yesKey(asked.act, url ?? label));
+		dropWanted(
+			asked.session,
+			yesKey(asked.act, url ?? label),
+			`${HELD[asked.act]} ${label}`,
+		);
 	}
 	return acting;
 }
