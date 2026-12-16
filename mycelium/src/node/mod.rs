@@ -13790,7 +13790,7 @@ impl<S: Store> Shared<S> {
                 drop(self.judge_sessions_apart());
                 self.said.machines_moved();
             }
-            Change::Machine(_) => self.said.machines_moved(),
+            Change::Machine(name) => self.machine_moved(name),
             Change::Carries(_) => self.said.sessions_moved(),
         }
     }

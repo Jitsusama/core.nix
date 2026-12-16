@@ -197,6 +197,15 @@ async function whomToAsk(
 }
 
 /**
+ * What a refused need's answer says of it beside what a send's does:
+ * `lost` where the need was put and no live cell took it, the network
+ * having counted it as lost, its asker alone working on it or a cell
+ * having been started to hold it, and unset for a need that could not
+ * be asked at all.
+ */
+export type NeedDetails = SendDetails & { readonly lost?: boolean };
+
+/**
  * The intents a need no live cell holds starts a cell for: one that
  * wants an answer, and one for whoever owns what it is about. An fyi
  * is context alone, and a hold or a pivot is no need.
@@ -235,8 +244,13 @@ export async function needRead(
 ): Promise<NeedRead> {
 	const named = needNamed(params.to ?? "");
 	if (!named.asked) return { to: params.to ?? "" };
-	const refused = (why: string): NeedRead => ({
-		refused: answer(`Not sent: ${why}`, { sent: false } satisfies SendDetails),
+	// `lost` where the need was asked and found no other cell, which a
+	// caller that owes a need before it goes tells from one never asked.
+	const refused = (why: string, lost = false): NeedRead => ({
+		refused: answer(`Not sent: ${why}`, {
+			sent: false,
+			...(lost ? { lost } : {}),
+		} satisfies NeedDetails),
 	});
 	const fromText = params.about === undefined;
 	const written = params.about ?? params.text;
@@ -292,11 +306,12 @@ export async function needRead(
 		return startSaid(came, asker, now);
 	};
 	// A cell begun for a need takes time to stand and answer, and the
-	// records may hold the answer now, so they are said here too.
+	// records may hold the answer now, so they are said here too. A need
+	// a started cell holds was put, as one counted lost was.
 	const held = async (why: string, cell: StartSaid): Promise<NeedRead> => ({
 		refused: answer(
 			`Not sent to a live cell: ${why}${cell.said}${await recorded()}`,
-			{ sent: false } satisfies SendDetails,
+			{ sent: false, lost: true } satisfies NeedDetails,
 		),
 	});
 	const found = await at.need(
@@ -340,6 +355,7 @@ export async function needRead(
 		if (fromText) {
 			return refused(
 				`no word of its text is one any cell works on, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address. ${await whomToAsk(at, true, gone)}`,
+				true,
 			);
 		}
 		const cell = await cellFor(saidAs(words, written).join(" "));
@@ -348,6 +364,7 @@ export async function needRead(
 		}
 		return refused(
 			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	const ended = endedText(found);
@@ -385,6 +402,7 @@ export async function needRead(
 	if (found.fit === null && found.fellShort !== undefined) {
 		return refused(
 			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	if (found.fit === null) {
@@ -395,11 +413,13 @@ export async function needRead(
 				: "Name the peers it is for by address.";
 		return refused(
 			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	if (found.fit === asker) {
 		return refused(
 			`this peer works on all of ${about} itself, so there is no other cell to ask. Name the peers it is for by address if it is for someone else.`,
+			true,
 		);
 	}
 	return {
