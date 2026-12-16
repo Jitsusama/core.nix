@@ -1697,8 +1697,20 @@ fn unheld(key: &str, measures: &[Measure]) -> bool {
 /// that row again, so one filed before was held to a fix nobody is asked
 /// for: it closed only a week after the row came back in, and a day
 /// with one said again inside that week opened it anew, red and owed,
-/// to go late beside its owner for good (round 000591, F1, F20).
+/// to go late beside its owner for good (round 000591, F1, F20). It is
+/// closed ahead of any fix its owner named, which is so counted by
+/// nothing: no one was asked for one.
 const UNASKED: [&str; 1] = [SAID_AGAIN];
+
+/// Whether `key`, as the ledger files it, asks of a measure the hour
+/// asks no one of now, so its owner's word on it after the hour closed
+/// it is told so (see `owe::done`), as one on a measure [`withdrawn`]
+/// is, and not that no such key is filed.
+#[must_use]
+pub fn unasked_now(key: &str) -> bool {
+    key.strip_prefix("hour:")
+        .is_some_and(|key| UNASKED.contains(&key))
+}
 
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
 /// keyed `measure`, whose lines' owner follows it.
@@ -3990,29 +4002,41 @@ mod tests {
     /// a ledger may hold an ask of them open. The hour files none of that
     /// row now and still judges it, so nothing else closed the ask but a
     /// week back in, and a day with one said again opened it anew. The
-    /// hour closes it whatever the row reads, and keeps the open pains'
-    /// ask beside it (round 000591, F1, F20).
+    /// hour closes it whatever the row reads, past its target, in or
+    /// unjudged, and keeps the open pains' ask beside it (round 000591,
+    /// F1, F20; round 20261216T041313, F16).
     #[test]
     fn an_ask_of_the_pains_said_again_filed_while_they_led_is_closed() {
-        let open_pains = measure("pains-open", Class::Pains, 3.0, Some(0.0));
-        let again = measure(SAID_AGAIN, Class::Pains, 2.0, Some(0.0));
-        let hour = [open_pains, again];
-        let mut ledger = Vec::new();
-        file(&mut ledger, &hour, "2026-12-15", 1000);
-        let mut before = ledger[0].clone();
-        before.key = format!("hour:{SAID_AGAIN}");
-        ledger.push(before);
-        file(&mut ledger, &hour, "2026-12-15", 4600);
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open,
-            ["hour:pains-open"],
-            "an ask of the pains said again, which the hour asks no one of now, stayed \
-             open while the row was past its target, or the open pains' ask closed"
+        for (reads, now, target) in [
+            ("past its target", 2.0, Some(0.0)),
+            ("in", 0.0, Some(0.0)),
+            ("unjudged", 0.0, None),
+        ] {
+            let open_pains = measure("pains-open", Class::Pains, 3.0, Some(0.0));
+            let again = measure(SAID_AGAIN, Class::Pains, now, target);
+            let hour = [open_pains, again];
+            let mut ledger = Vec::new();
+            file(&mut ledger, &hour, "2026-12-15", 1000);
+            let mut before = ledger[0].clone();
+            before.key = format!("hour:{SAID_AGAIN}");
+            ledger.push(before);
+            file(&mut ledger, &hour, "2026-12-15", 4600);
+            let open: Vec<&str> = ledger
+                .iter()
+                .filter(|e| e.open)
+                .map(|e| e.key.as_str())
+                .collect();
+            assert_eq!(
+                open,
+                ["hour:pains-open"],
+                "an ask of the pains said again, which the hour asks no one of now, stayed \
+                 open while the row was {reads}, or the open pains' ask closed"
+            );
+        }
+        assert!(
+            unasked_now(&format!("hour:{SAID_AGAIN}")) && !unasked_now(SAID_AGAIN),
+            "the key of the pains said again, as the ledger files it, isn't known as one \
+             the hour asks no one of, or it is known without its `hour:`"
         );
     }
 
