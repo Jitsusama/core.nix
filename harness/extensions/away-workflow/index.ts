@@ -134,6 +134,7 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import { FOLDED_ENTRY } from "./folded.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
@@ -205,7 +206,7 @@ import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
-import { WRITTEN_TO_MESSAGE, writtenToText } from "./written-to.ts";
+import { tellWritten } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -262,10 +263,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// can be explained afterwards.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
 		// Said with their line, in the turn that answers it (written-to.ts).
-		written: (ask) => {
-			const text = writtenToText(ask);
-			if (latest) sayWithTurn(pi, latest, WRITTEN_TO_MESSAGE, text);
-		},
+		written: (ask) => tellWritten(pi, latest, ask),
+		// A question kept under a look, or said beside some (folded.ts).
+		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
 	// A roll's fresh log has another name, so what stands goes in its
 	// record for the session that starts on it (kept-wants.ts).

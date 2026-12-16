@@ -109,6 +109,7 @@ import {
 import {
 	type Asking,
 	looksAsking,
+	looksBeside,
 	looksStood,
 	onLookLeft,
 } from "../../lib/mesh/looks/raised.ts";
@@ -120,6 +121,7 @@ import {
 	heard,
 } from "./answered.ts";
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
+import { choiceOnlyInQuestion } from "./folded.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
 import type { OverCause } from "./written-to.ts";
 
@@ -228,14 +230,17 @@ export type Stands = (kind: KeptKind) => boolean;
 /**
  * The wants of a session whose person is not away, over `wanting`;
  * `stands` says whether a kind is being said now, `asking` gives the
- * looks of its own they can answer that stand as wants, and `left`
- * has it told of each such look that is lowered.
+ * looks of its own they can answer that stand, as wants or on a list
+ * their launcher reads, `left` has it told of each such look that is
+ * lowered, and `beside` counts those another session of its hypha
+ * laid.
  */
 export function hereWants(
 	wanting: KeptWants,
 	stands: Stands = (kind) => sessionWants().stands?.(kind) ?? false,
 	asking: () => readonly Asking[] = () => looksAsking(sessionWants()),
 	left: typeof onLookLeft = onLookLeft,
+	beside: () => number = () => looksBeside(sessionWants()),
 ): HereWants {
 	const answering: Answering = freshAnswering();
 	/** When the run before this one ended: a look raised since is this run's. */
@@ -291,13 +296,14 @@ export function hereWants(
 	 * is: one raised since `since`, or the one that asks `standing` on
 	 * this very line. Never where a question
 	 * stands by itself: that one was asked before the look was, so the
-	 * look is not it said twice.
+	 * look is not it said twice. `laid` is the look as this run raised
+	 * it, where it did.
 	 */
 	const asker = (
 		line: string,
 		since: number,
 		standing: KeptWant | undefined,
-	): KeptLook | undefined => {
+	): { look: KeptLook; laid?: Asking["look"] } | undefined => {
 		const by = standing?.look;
 		if (standing !== undefined && by === undefined) return undefined;
 		// The newest raised is the one their list shows.
@@ -305,10 +311,23 @@ export function hereWants(
 			.filter((one) => one.at !== undefined && one.at > since)
 			.at(-1);
 		if (raised !== undefined) {
-			return { kind: raised.look.kind, target: raised.look.target };
+			const { kind, target } = raised.look;
+			return { look: { kind, target }, laid: raised.look };
 		}
 		// Whether that look still asks is weighed as the run's end is.
-		return wanting.says("question", line) ? by : undefined;
+		const same = wanting.says("question", line) && by !== undefined;
+		return same ? { look: by } : undefined;
+	};
+	/** Keep the question `asked` under the look `by` names, where it can be. */
+	const folds = (
+		asked: string,
+		text: string,
+		by: ReturnType<typeof asker>,
+	): boolean => {
+		if (by === undefined) return false;
+		// What the look's own words leave out goes with the question's row.
+		const only = by.laid !== undefined && choiceOnlyInQuestion(text, by.laid);
+		return wanting.sayByLook(asked, text, by.look, undefined, only);
 	};
 	/**
 	 * Say the question a look asked, where that look asks no more: the
@@ -402,10 +421,8 @@ export function hereWants(
 			// that look asks. Never where the reply answers a line of
 			// theirs, whose words are what they wait for.
 			const stood = other ? undefined : standing;
-			const look = answers ? undefined : asker(asked, since, stood);
-			if (look !== undefined && wanting.sayByLook(asked, text, look)) {
-				return;
-			}
+			const by = answers ? undefined : asker(asked, since, stood);
+			if (folds(asked, text, by)) return;
 			// What makes it whole, where the reply said any under its mark.
 			const parts = askPartsIn(text);
 			const more = parts === undefined ? undefined : { parts };
@@ -413,6 +430,8 @@ export function hereWants(
 			if (saidAlready("question", asked, answers, more)) return;
 			// Its line asks; the launcher shows the whole.
 			wanting.say("question", asked, undefined, text, false, false, more);
+			// Said beside a look that asks and folded with none: counted.
+			wanting.unfolded(asked, asking().length, beside());
 			return;
 		}
 		// What the session itself asked stands, whatever this reply

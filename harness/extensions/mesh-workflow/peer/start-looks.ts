@@ -23,12 +23,12 @@ import { questEnded } from "../../../lib/mesh/presence.ts";
 import { seatsSaying } from "../../../lib/mesh/presence-person.ts";
 import { sumsAgain } from "../look-copy.ts";
 import {
+	countBeside,
 	endLooksThrough,
 	lookCopiedAgain,
-	looksCross,
 	lowerLook,
 	pickTeller,
-	raiseStanding,
+	standAgain,
 } from "../look-want.ts";
 import {
 	endPickedLook,
@@ -102,6 +102,8 @@ export function keepLooksClock(
 		// start's peer, and a look a tick finds ended lowers its want.
 		const lower = (kind: string, target: string, showing?: number) =>
 			withSession(asking, () => lowerLook(kind, target, undefined, showing));
+		// Counted as a question of the session's is said beside them.
+		withSession(asking, () => countBeside(looksDir, holding));
 		withSession(asking, () =>
 			endLooksThrough((look, given) =>
 				endPickedLook(peer, looksDir, holding(), look, given),
@@ -219,11 +221,12 @@ export function keepLooksClock(
 				// on its session: its own looks' wants are raised where none
 				// stands, or his row for one leads to a session not waiting.
 				// By the reading that was said, which a call's taking back is in.
-				if (!looksCross()) return;
+				// Where a launcher reads the list they are kept as asking with
+				// no want, so a question one of them asks is not a second row.
 				const own = said.filter(
 					(look) => look.session === asking && live(look),
 				);
-				withSession(asking, () => raiseStanding(own, pickTeller(m.pi)));
+				withSession(asking, () => standAgain(own, pickTeller(m.pi)));
 			});
 		};
 		said = first().catch(() => {

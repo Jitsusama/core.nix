@@ -4,6 +4,13 @@
  * them). Kept here so what judges a run's end reads them too: a look
  * the person can answer is an ask already, and the line a run ends on
  * must not say it a second time.
+ *
+ * Where a launcher does read the list, a look is raised as no want,
+ * and until 16 December 2026 nothing here knew of it: a run that laid
+ * a look with two choices and ended on a line asking the same choice
+ * put two rows on its person's list, counted as two. So a look that
+ * asks is kept here on such a machine too ({@link listAsking}), with
+ * no want of its own, and leaves as one raised does.
  */
 
 import { sessionCell } from "../../core/session/index.ts";
@@ -32,6 +39,12 @@ export interface Raised {
 	 */
 	readonly asking?: { look: Look; at?: number };
 	readonly lower: () => void;
+	/**
+	 * Set where it stands on a list a launcher reads and no want was
+	 * raised for it: it stands for as long as it is kept here, which
+	 * whoever keeps that list ends as the look leaves it.
+	 */
+	readonly listed?: true;
 }
 
 /** A look standing as a want that asks the person something back. */
@@ -63,6 +76,112 @@ export function raisedOn(wants: Wants): Raised[] {
 	return made;
 }
 
+/** Whether `look` asks the person something back: a choice, or his words. */
+function asksBack(look: Look): boolean {
+	return (look.choices?.length ?? 0) > 0 || look.wants?.words === true;
+}
+
+/**
+ * Keep `look` as one that asks on `wants`, laid at `at` by a run, or
+ * by a start where none is given, on a machine whose launcher reads
+ * the look list: no want is raised, since the list is its row. One
+ * kept before at the same thing, or on the same thread, is let go as
+ * the list folds them, after this one is kept, so what hears it leave
+ * finds this one asking. A look that asks nothing back is not kept,
+ * and lets go of the one it was laid over.
+ */
+export function listAsking(wants: Wants, look: Look, at?: number): void {
+	const all = raisedOn(wants);
+	const thread = look.thread?.trim() || undefined;
+	const before = all.filter(
+		(one) =>
+			(one.kind === look.kind && one.target === look.target) ||
+			(thread !== undefined && one.thread === thread),
+	);
+	if (asksBack(look)) {
+		all.push({
+			kind: look.kind,
+			target: look.target,
+			title: look.title,
+			...(thread === undefined ? {} : { thread }),
+			...(look.raised === undefined ? {} : { showing: look.raised }),
+			asking: { look, ...(at === undefined ? {} : { at }) },
+			lower: () => undefined,
+			listed: true,
+		});
+	}
+	for (const one of before) {
+		all.splice(all.indexOf(one), 1);
+		one.lower();
+		lookLeft(wants, one, false);
+	}
+}
+
+/**
+ * Keep each of `looks`, a session's own as its list holds them, that
+ * stands and is not kept on `wants` already, as a start finds it:
+ * what {@link listAsking} keeps, laid by no run. Then say the start
+ * has its looks again ({@link looksStoodAgain}), so a question kept
+ * under a look not among them is said by itself.
+ */
+export function listStanding(wants: Wants, looks: readonly Look[]): void {
+	const held = raisedOn(wants);
+	for (const look of looks) {
+		const stands = look.state === "waiting" || look.state === "opened";
+		const kept = held.some(
+			(one) => one.kind === look.kind && one.target === look.target,
+		);
+		if (stands && !kept) listAsking(wants, look);
+	}
+	looksStoodAgain(wants);
+}
+
+/** The session cell keeping what counts the looks beside each session's own. */
+const BESIDE = "agentic-harness.mesh-looks-beside";
+
+/**
+ * Have `count` say, for `wants`, how many looks that ask stand on the
+ * person's list for its session's hypha, laid by another session:
+ * each is a row beside a question this session asks, which nothing
+ * folds, and is counted where the question is said.
+ */
+export function countsLooksBeside(wants: Wants, count: () => number): void {
+	const cell = sessionCell<WeakMap<Wants, () => number>>(BESIDE);
+	const byWants = cell.get() ?? new WeakMap<Wants, () => number>();
+	cell.set(byWants);
+	byWants.set(wants, count);
+}
+
+/** How many such looks stand beside `wants`' session's own: none where unread. */
+export function looksBeside(wants: Wants): number {
+	try {
+		const count = sessionCell<WeakMap<Wants, () => number>>(BESIDE).get();
+		return count?.get(wants)?.() ?? 0;
+	} catch {
+		// The list unreadable now: nothing is counted of it.
+		return 0;
+	}
+}
+
+/**
+ * Which of `listed` ask the person something back, stand, and are
+ * held for `quest` by another session than `session`.
+ */
+export function askingBeside(
+	listed: readonly Look[],
+	session: string,
+	quest: string | undefined,
+): Look[] {
+	return listed.filter(
+		(look) =>
+			quest !== undefined &&
+			look.quest === quest &&
+			look.session !== session &&
+			(look.state === "waiting" || look.state === "opened") &&
+			asksBack(look),
+	);
+}
+
 /**
  * The looks standing on `wants` that ask the person something back,
  * by a choice or his own words, each as it was last laid. One whose
@@ -77,9 +196,9 @@ export function looksAsking(wants: Wants): Asking[] {
 		const { asking, lower } = one;
 		if (asking === undefined) return [];
 		const { look, at } = asking;
-		const asks = (look.choices?.length ?? 0) > 0 || look.wants?.words === true;
-		const stands = wants.relook?.(lower, (same) => same) ?? false;
-		return asks && stands
+		const stands =
+			one.listed === true || (wants.relook?.(lower, (same) => same) ?? false);
+		return asksBack(look) && stands
 			? [{ look, lower, ...(at === undefined ? {} : { at }) }]
 			: [];
 	});
