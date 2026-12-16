@@ -102,7 +102,7 @@ describe("a ledger's shedding of calls", () => {
 			{
 				day: dayOf(31),
 				source: "inner",
-				name: "slack_search",
+				name: "chart_search",
 				calls: 1,
 				errors: 0,
 			},

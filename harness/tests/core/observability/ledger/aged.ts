@@ -83,8 +83,8 @@ export function innerAged(digest: string, days: number): InnerCallRecord {
 		entryId: `e-${digest}`,
 		outerCallId: `t-${digest}`,
 		timestamp: daysAgo(days),
-		name: "slack_search",
-		via: "tool_gateway_run_tool",
+		name: "chart_search",
+		via: "codemode",
 		status: "ok",
 		durationMs: 5,
 	};
