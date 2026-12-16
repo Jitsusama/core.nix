@@ -88,3 +88,27 @@ of it is carried stiff, which the theme's check holds each drawing to
 with its fore legs out and its rump high, and sits square to him as she
 answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
+
+## The Side of a Window Past the Screen's Edge
+
+Joel's columns are the screen's width less a gap each side, and the gaps
+are as wide as she is. niri lays the next column a gap past the one in
+view, so its near side is at the screen's very edge: the strip she
+climbs beside the window in view is that window's side and the side of
+the one out of sight alike. Her routes took either, whichever the search
+came to first, and on the one out of sight she climbed with her paws to
+the screen's edge and leapt the gap at its top (Joel, 16 December: "i
+still see the cat climbing up the side of the screen instead of the
+window often"). A side is one she can hang by only where some of its
+window shows (`MarginCatLedges.js`'s `hangs()`): her routes from the
+floor and across a gap, her way up from under the screen, the corners
+and feet she catches between workspaces, a corner grabbed in a fall and
+the side she's taken to hang by when a walk is cut short all ask it.
+Caught in a lane between two windows that both show, she still keeps the
+side she's drawn turned to.
+
+Down such a side to a seat on the floor she drops the last of it, and
+she walked the floor from there a quarter turn round, as she had hung:
+she drops on her feet now. And a seat on the floor was taken for one on
+the tops, so she walked the top to over it and then straight down the
+window's face; she goes round by a side.

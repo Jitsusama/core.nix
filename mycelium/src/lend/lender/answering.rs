@@ -9,6 +9,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use crate::lend::{BACKLOG, Lend, Lent};
+use crate::unlike::Kind as Unlike;
 
 use super::allowed::{Asking, allowed};
 use super::drain::{CUT, CUT_WHY, InFlight, STOPPING};
@@ -29,16 +30,17 @@ fn not_lent_beside(lender: &Lender, machine: &str, sibling: &str) -> Option<Refu
             "{machine} lends {sibling}, a room beside it, only what it was handed, and this \
              is its lend file's"
         );
-        return Some(refused(403, why));
+        return Some(refused(403, why).unlike(Unlike::LendBeside));
     }
     if !lender.lends() {
         let why = format!(
             "{machine} holds nothing handed it to lend now, so it lends {sibling}, a room \
              beside it, nothing"
         );
-        return Some(refused(403, why));
+        return Some(refused(403, why).unlike(Unlike::LendBeside));
     }
-    lender.cut_off_why(sibling).map(|why| refused(403, why))
+    let cut = lender.cut_off_why(sibling);
+    cut.map(|why| refused(403, why).unlike(Unlike::LendCutOff))
 }
 
 /// Answers `lend`, asked by `machine`, in a task of its own: each piece
@@ -196,7 +198,19 @@ pub(super) async fn carry(
         drop(in_flight);
         return (outcome, used);
     }
-    if let Some(Refusal { status, why, .. }) = told {
+    if let Some(Refusal {
+        status,
+        why,
+        unlike,
+        ..
+    }) = told
+    {
+        // Counted as it is said, and only then: one another lender may
+        // lend past was let go above, and is no refusal its borrower
+        // met.
+        if let (Some(kind), Some(kept)) = (unlike, lender.counts_in()) {
+            crate::unlike::count_in(&kept, kind, None);
+        }
         // A borrower gone meanwhile has nothing to be told, and one that
         // stopped taking what it is sent holds the stop no longer than
         // its cut.
@@ -300,7 +314,7 @@ pub(super) async fn lent(
             "{machine} lends {sibling}, a room beside it, its model calls alone, and {named} \
              is a forge's budget"
         );
-        return Ended::Refused(refused(403, why));
+        return Ended::Refused(refused(403, why).unlike(Unlike::LendBeside));
     }
     let counted = match &beside {
         None => lender.count(machine, limits),
@@ -430,7 +444,7 @@ async fn carried(
         .flatten()
         .find_map(|one| lender.cut_off_why(one));
     if let Some(why) = cut_off {
-        return give_back(Ended::Refused(refused(403, why)));
+        return give_back(Ended::Refused(refused(403, why).unlike(Unlike::LendCutOff)));
     }
     if sending.is_closed() {
         return give_back(Ended::Gone);
@@ -499,7 +513,7 @@ async fn watched(
             () = tokio::time::sleep(CUTS_LOOKED_AT) => {
                 let cut_off = lent_to.into_iter().flatten().find_map(|one| lender.cut_off_why(one));
                 if let Some(why) = cut_off {
-                    return Ended::Refused(refused(403, why));
+                    return Ended::Refused(refused(403, why).unlike(Unlike::LendCutOff));
                 }
                 if !lender.lends() {
                     return Ended::Refused(refused(

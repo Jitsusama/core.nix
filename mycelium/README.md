@@ -201,9 +201,10 @@ The harness mesh's messages and presence, carried between machines:
   its own record says a session there would lack, the sentences say it
   takes runs, and of sessions only those that tolerate the key,
   apart from a machine that declares the same key and takes none:
-  a run starts no session, so none is kept off; the pack still
-  names it in `refusing`, since no session of a machine to go
-  would land there.
+  a run starts no session, so none is kept off, and the pack
+  weighs it with the others, so it may be the one to go, though
+  nothing a machine that takes sessions holds is weighed as
+  landing there.
   Work that tolerates `cordoned` weighs a cordoned machine as any
   other too. A machine that is over while others have room is one
   sentence `hot while cool`, however many they are: how many have
@@ -245,13 +246,15 @@ The harness mesh's messages and presence, carried between machines:
   memory are its host's, and but for each that refuses work by a
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
-  free cores are no room for what another carries: the `cores` work
+  free cores carry nothing of another's; one that takes runs still
+  is weighed and is not named there: the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
-  them, which is the cores of the largest of them (`overhead_by`
-  `largest`) until a realm declares the number; and the `emptiest`,
+  them, which is the cores of the two largest of them (`overhead_by`
+  `two_largest`; it was `largest`, the cores of one, before 16
+  December 2026) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
   over each that declares itself `kept`, which is never the one to
@@ -261,13 +264,19 @@ The harness mesh's messages and presence, carried between machines:
   `as_is`, unless they want one more. A machine's word reaches the
   reading only through builds that say it, so `kept` is where to
   check that it arrived, and a machine that runs within another
-  keeps nothing by it: its host says it. Its
-  `verdict` is `one_more` where fewer cores than the overhead are free
-  between them or none of them has room, so one machine alone wants
-  another as soon as a core of it is taken; `one_fewer` where there
-  are two or more and, with the emptiest gone, one of the rest has
-  room, the cores taken and the cores of the largest of the rest fit
-  in their cores, and the memory in use fits in four fifths of theirs;
+  keeps nothing by it: its host says it. Work
+  may fill half of the cores left once the overhead is set aside:
+  the share a machine may spend of its own processors and still
+  take more, `ROOM_PROCESSOR`, 0.5 (0.75 before 16 December 2026).
+  Its `verdict` is `one_more` where more cores than that are taken,
+  or where no machine that takes sessions has space for more (none
+  at all, where none takes sessions), so fewer than three machines
+  want another as soon as a core is taken; `one_fewer` where, with
+  the emptiest gone, two or more are left, the cores taken fit in
+  half of what the rest have past their own two largest, the memory
+  in use fits in four fifths of theirs, and one of the rest has
+  space, what a machine that takes sessions holds being weighed
+  against the space and memory of the others that take them alone;
   and `as_is` otherwise. Beside `one_fewer`, and beside no other
   verdict, `emptiest_first` lists by name each machine that may be
   drained and whose going alone the rest would carry so, the
@@ -283,9 +292,9 @@ The harness mesh's messages and presence, carried between machines:
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
   and the emptiest are of those that say, a silent one is never the
-  one to go, and the rest keep free the cores of the largest of
-  themselves or of the silent. Of such a part only `one_fewer` is
-  said, where two or more say and it holds of them; otherwise the
+  one to go, and the rest set aside the cores of the two largest
+  among themselves and the silent. Of such a part only `one_fewer`
+  is said, where it holds of them; otherwise the
   sums, the emptiest and the verdict are null rather than guessed,
   since a silent one may hold the cores the rest are short of, as
   they and `overhead_cores` are null where one shows no cores. Then

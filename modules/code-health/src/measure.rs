@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
 use crate::opening::says_why_long;
-use crate::{attributes, lints, notes, reached, stale, terraform};
+use crate::{attributes, lints, notes, owed, reached, stale, terraform};
 
 /// A file of the repository: its path from the folder read, and its text.
 pub struct File {
@@ -138,7 +138,7 @@ pub fn is_quarantine(path: &str) -> bool {
 /// Every measure `measure` counts, those it leaves out when a repository
 /// keeps none of what they count among them, so a count held at a change
 /// (held.rs) reads one left out as none rather than refusing it.
-pub const COUNTED: [&str; 11] = [
+pub const COUNTED: [&str; 14] = [
     "long-files",
     "suppressions",
     "crowded-folders",
@@ -150,6 +150,9 @@ pub const COUNTED: [&str; 11] = [
     "stale-paths",
     "vm-test-lines",
     "daemons-waiting",
+    "modules-for-core",
+    "module-lines-for-core",
+    "paths-into-core",
 ];
 
 /// Every measure of `files`, given `paths`, every file's path, so a folder
@@ -253,6 +256,11 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
             .collect();
         let count = points.len();
         health.put("daemons-waiting", points, count);
+    }
+
+    // Likewise a repository keeping no list of what it owes core.
+    for (measure, (named, count)) in owed::figures(files) {
+        health.put(measure, named, count);
     }
     health
 }

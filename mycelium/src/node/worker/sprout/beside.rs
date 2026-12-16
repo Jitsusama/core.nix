@@ -141,8 +141,8 @@ impl Known {
     /// it a worker and a way to cut a tree, since one that cuts none
     /// would begin the lane in its sessions' home, where its guard
     /// ends it, its asker told it sprouted; that is told from a
-    /// machine a person works at ([`Self::unproved`]); and that a
-    /// link here reaches now.
+    /// machine a person works at ([`Self::unproved`]). Whether a link
+    /// here reaches it now is [`lacking`]'s to say, past all of these.
     fn lacks<S: Store>(&self, shared: &Shared<S>, named: &str) -> Option<Lacks> {
         if named == shared.machine {
             // Said with what does work from where the asker stands.
@@ -174,9 +174,6 @@ impl Known {
         }
         if let Some(unproved) = self.unproved(shared, record) {
             return Some(unproved);
-        }
-        if !self.reached.iter().any(|one| one == named) {
-            return Some(Lacks::told("no link here reaches it now"));
         }
         None
     }
@@ -463,9 +460,10 @@ fn is_a_worker_machine<S: Store>(shared: &Shared<S>) -> bool {
 }
 
 /// What `named` lacks to be a room beside this one that what `asks`
-/// here may name ([`Known::lacks`]), with the rooms it could be, or
-/// nothing where it is one. What only this node's log is told of why
-/// is said there.
+/// here may name ([`Known::lacks`]), counted as a difference from a
+/// machine made for the person, or that no link reaches it now; with
+/// the rooms it could be, or nothing where it is one. What only this
+/// node's log is told of why is said there.
 ///
 /// # Errors
 ///
@@ -476,17 +474,19 @@ pub(in crate::node::worker) fn lacking<S: Store>(
     asks: Asks,
 ) -> Result<Option<(String, String)>, String> {
     let known = Known::of(shared, asks)?;
-    let Some(Lacks { told, logged }) = known.lacks(shared, named) else {
+    let counted = |_: &Lacks| super::super::unlike::counted(shared, asks.into(), None);
+    let unlike = known.lacks(shared, named).inspect(counted);
+    let reached = known.reached.iter().any(|one| one == named);
+    let unreached = || (!reached).then(|| Lacks::told("no link here reaches it now"));
+    let Some(Lacks { told, logged }) = unlike.or_else(unreached) else {
         return Ok(None);
     };
     if let Some(logged) = logged {
         said!("{logged}");
     }
-    let beside = known.worker_machines(shared);
-    let could_be = if beside.is_empty() {
-        "no such room is in reach".to_owned()
-    } else {
-        format!("it could be {}", beside.join(", "))
+    let could_be = match known.worker_machines(shared).as_slice() {
+        [] => "no such room is in reach".to_owned(),
+        beside => format!("it could be {}", beside.join(", ")),
     };
     Ok(Some((told, could_be)))
 }

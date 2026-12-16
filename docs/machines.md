@@ -73,6 +73,66 @@ home-on-nixos-personal = core.lib.evaluates pkgs "home-on-nixos-personal" (
 );
 ```
 
+A machine repository holds only what is its owner's: a module any machine
+could use belongs in core.nix, where every machine takes it. So each of its
+modules says in its opening what of its owner's it holds, and a check holds
+them to it, given what the owner's things are called, since core names
+nothing that builds on it:
+
+```nix
+every-module-says-whose-it-is = core.lib.everyModuleSaysWhoseItIs pkgs {
+  src = ./.;
+  # The owner, as a failure says it, and what its things are called.
+  whose = "Example";
+  names = [
+    "Example"
+    "\\bForge\\b"
+  ];
+  # Each module that waits, with the points it waits on.
+  waiting = (core.lib.waitingLists pkgs).points ./every-module-says-whose-it-is-waiting;
+};
+```
+
+A module is each folder of `modules/`, or of the folders `under` names. Its
+opening is the comment its `home.nix`, `nixos.nix`, `darwin.nix`,
+`system.nix` or `package.nix` begins with, its `SKILL.md`'s front matter or
+its `README.md`'s title and first paragraph; `openings` names others. One
+whose opening names nothing of its owner's fails, told it belongs in
+core.nix, unless it waits on `says`; a module a reader found to hold what any
+machine could use, whatever its opening names, waits on `holds` until it has
+moved or been split. One waiting on `says` that says, or waiting and gone,
+fails too, so the list only shrinks.
+
+It reads core by its outputs, as [architecture.md][8] asks, through another:
+
+```nix
+core-is-read-by-its-outputs = core.lib.coreIsReadByItsOutputs pkgs {
+  src = ./.;
+  # What the flake calls core, each name it takes it by.
+  inputs = [ "core" ];
+  # How many lines reading inside core each file holds while core gives an
+  # output for what each reads.
+  waiting = (core.lib.waitingLists pkgs).counts ./core-is-read-by-its-outputs-waiting;
+};
+```
+
+A line of Nix that follows the input with a path, as
+`"${core}/modules/calls/package.nix"` does, breaks when core moves the file.
+A file holding more such lines than it waits with fails, told to ask core
+for an output, and one holding fewer fails until its count is lowered. The
+rule sees a path that follows the input's own name, so `inputs` lists every
+name the repository takes core by, and a path built through another name is
+unseen.
+
+Each list is a folder of a file an entry, as core keeps its own
+(`tests/rules/README.md`), and code-health counts both for a repository it
+reads each day, wherever the folders lie: `modules-for-core`, the modules
+that wait, `module-lines-for-core`, the lines in them, and
+`paths-into-core`, the lines reading inside core. Nothing judges a figure
+until the machine gives it a target among code-health's `targets` for that
+repository: set each to the day's count, and lower it in the change that
+takes an entry off its list.
+
 ## The Machine's Own Directory
 
 It holds what belongs to that machine alone:
@@ -122,6 +182,25 @@ home-manager.users.jitsusama.jitsusama.niri.outputs."eDP-1" = [
   "position x=560 y=1440"
 ];
 ```
+
+A laptop's account names the timed units that rest while it's on battery,
+since a battery is the person's, each by the service its timer starts:
+
+```nix
+home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
+  repos-count = { };
+  night-shift-repack = {
+    longestHours = 72;
+    ran = "%S/night-shift/repack.done";
+  };
+};
+```
+
+A run due off the charger is skipped and never made up, and the timer keeps
+its beat. A unit naming `longestHours` runs anyway once it has rested that
+long, on a battery over half. The condition is the service's, so a start by
+hand is skipped too: a unit something starts and waits on isn't named. The
+option's own words in `modules/rests-on-battery/home.nix` say the rest.
 
 An unfree package is allowed only by name, so a machine that installs one of
 its own names it in its system configuration, even when its home
@@ -763,3 +842,4 @@ each run adds a line to
 [5]: conventions.md#long-files-say-why
 [6]: conventions.md#scripts-stay-files
 [7]: conventions.md#a-failed-read-says-so
+[8]: architecture.md#the-librarys-interface
