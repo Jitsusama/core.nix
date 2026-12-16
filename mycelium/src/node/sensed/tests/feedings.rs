@@ -193,7 +193,9 @@ fn feedings_are_kept_as_one_counts_and_once_a_minute_at_the_most() {
     );
     let nowhere = Tied::default();
     assert!(nowhere.fed("slack", ["AAAAAA"], NOON));
-    nowhere.keep(NOON).expect("a node with no folder keeps none");
+    nowhere
+        .keep(NOON)
+        .expect("a node with no folder keeps none");
 }
 
 #[test]
