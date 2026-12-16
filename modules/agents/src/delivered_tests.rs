@@ -124,6 +124,21 @@ fn none_live_is_said_only_of_a_quest_read_whole() {
         "a quest read whole with nothing live says so; one not read whole says the \
          unread mark, never a count that may be short"
     );
+    let misshapen = [
+        json!({"whole": null}),
+        json!({"whole": "true"}),
+        json!({"unknown": [change("reef#50", 2, None)]}),
+        json!({"unread": 2}),
+        json!({"live": null}),
+        json!({"open": "1"}),
+    ];
+    assert_eq!(
+        misshapen.map(|says| saids(&delivered(file(says))).join("")),
+        ["\u{2026}"; 6],
+        "a row that doesn't say whole as true, one that says it and lists a change as \
+         unknown or counts one unread, and one that leaves a list or a count out are \
+         each read as not whole"
+    );
     assert_eq!(
         (&short["acts"], facts(&short)),
         (
@@ -177,9 +192,10 @@ fn a_changes_words_from_its_host_are_held_to_one_line_and_cut() {
     unnamed["ref"] = json!(7);
     let mut neither = change("", 3, None);
     neither["ref"] = Value::Null;
+    let lengthy = change(&"r".repeat(60), 4, Some(""));
     let row = delivered(file(
         json!({"live": [change("reef#44", 1, Some(&long)), unnamed,
-        neither]}),
+        neither, lengthy]}),
     ));
     let said: Vec<&str> = facts(&row).iter().map(|(_, said)| *said).collect();
     let cut = format!(
@@ -187,10 +203,16 @@ fn a_changes_words_from_its_host_are_held_to_one_line_and_cut() {
         "x".repeat(51)
     );
     assert_eq!(
-        said[..3],
-        [cut.as_str(), "Only a Title", "\u{2026}"],
+        said[..4],
+        [
+            cut.as_str(),
+            "Only a Title",
+            "\u{2026}",
+            "r".repeat(48).as_str()
+        ],
         "a title is spaced to one line and cut at eighty letters; a change that says no \
-         ref in text is named by its title, and one that says neither is unread"
+         ref in text is named by its title, and one that says neither is unread; a ref is \
+         cut at forty-eight, and a title of no words is none"
     );
 }
 
@@ -247,9 +269,75 @@ fn a_row_with_no_count_says_unread_or_not_counted_and_its_drawer_says_why() {
          quest out and a cell on a quest that isn't its own have no figure, said in words"
     );
     assert_eq!(
-        made[1]["acts"],
-        json!([{"key": "verb:details", "step": "drawer"}]),
-        "a row that says nothing opens its drawer and copies nothing"
+        (saids(&made[0]), &made[1]["acts"]),
+        (
+            vec!["none live", "2 open"],
+            &json!([{"key": "verb:details", "step": "drawer"}])
+        ),
+        "yesterday's file says its counts, and a row that says nothing opens its drawer \
+         and copies nothing"
+    );
+}
+
+#[test]
+fn today_or_yesterday_is_by_the_utc_day_and_not_by_hours() {
+    let inputs = contract::inputs();
+    let spoken = &inputs.words.places;
+    // Half past midnight, UTC.
+    let now = contract::now_ms().div_euclid(DAY_MS) * DAY_MS + 30 * 60_000;
+    let said = |ago: i64| {
+        let mut file = file(json!({}));
+        file["at"] = json!(now - ago);
+        let under = ("cell/TIDE01", "row:cell/TIDE01:spend");
+        let row = row(spoken, &Kept::saying(file), Some(QUEST), now, under);
+        saids(&row).join("")
+    };
+    let (minute, hour) = (60_000, 3_600_000);
+    assert_eq!(
+        [
+            said(24 * hour + 20 * minute),
+            said(24 * hour + 40 * minute),
+            said(-hour)
+        ],
+        ["none live", "\u{2026}", "none live"],
+        "at half past midnight a file of ten past midnight yesterday, over a day old, is \
+         read; one of ten to midnight the day before, twenty minutes older, is not; and \
+         one a clock ahead wrote an hour from now is"
+    );
+}
+
+#[test]
+fn it_says_no_amount_so_it_stands_while_the_screen_is_shared() {
+    let mut inputs = contract::inputs();
+    inputs.sharing = true;
+    let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    assert_eq!(
+        (
+            saids(&page[ROW]["row"]),
+            saids(&page["row:cell/TIDE01:spend:today"]["row"])
+        ),
+        (vec!["2 live", "1 merged, not live", "1 open"], vec![]),
+        "the counts stand beside a Today that says nothing while the screen is shared"
+    );
+}
+
+#[test]
+fn changes_of_one_moment_are_named_live_first_and_one_with_no_moment_last() {
+    let mut undated = change("reef#9", 0, None);
+    undated["at"] = Value::Null;
+    let row = delivered(file(json!({"whole": false,
+        "live": [undated, change("reef#1", 2, None)],
+        "merged": [change("reef#2", 2, None)],
+        "unknown": [change("reef#3", 2, None)]})));
+    assert_eq!(
+        facts(&row)[..4],
+        [
+            ("Live", "reef#1"),
+            ("Merged, Not Live", "reef#2"),
+            ("Merged, Not Known", "reef#3"),
+            ("Live", "reef#9"),
+        ],
+        "three of one moment in the order of their states, then the one that says none"
     );
 }
 
@@ -272,52 +360,100 @@ fn written(path: &Path, file: &str, seconds: u64) {
     held.set_modified(at).expect("its time is set");
 }
 
-#[test]
-fn the_newest_file_of_today_or_yesterday_is_read_and_again_once_it_is_written() {
-    let harness = std::env::temp_dir().join(format!("agents-delivered-{}", std::process::id()));
+/// The measure's folder under a harness's state made for the case
+/// `named`, empty but for the folder the measure stages its writes in,
+/// and the files read from it.
+fn measures(named: &str) -> (PathBuf, Kept) {
+    let harness = std::env::temp_dir().join(format!("agents-{named}-{}", std::process::id()));
     let folder = harness.join(FOLDER);
     let _ = fs::remove_dir_all(&harness);
     fs::create_dir_all(folder.join(".writing")).expect("the folder is made");
-    let kept = Kept::beside(&harness.join("quest-workflow").join("orchestrators.json"));
+    let orchestrators = harness.join("quest-workflow").join("orchestrators.json");
+    (folder, Kept::beside(&orchestrators))
+}
+
+/// A file as the measure writes one `days` before the contract's
+/// moment, the tide cell's quest read whole with `count` changes live.
+fn live(count: i64, days: i64) -> String {
+    let live: Vec<Value> = (0..count).map(|at| change("reef#1", at, None)).collect();
+    let mut file = file(json!({"live": live}));
+    file["at"] = json!(contract::now_ms() - days * DAY_MS);
+    file.to_string()
+}
+
+/// What the tide cell's row says at its right, read from `kept`.
+fn said_of(kept: &Kept) -> String {
     let inputs = contract::inputs();
-    let spoken = &inputs.words.places;
-    let said = || {
-        let under = ("cell/TIDE01", "row:cell/TIDE01:spend");
-        let row = row(spoken, &kept, Some(QUEST), contract::now_ms(), under);
-        saids(&row).join(" \u{b7} ")
-    };
-    let live = |count: i64, days: i64| {
-        let live: Vec<Value> = (0..count).map(|at| change("reef#1", at, None)).collect();
-        let mut file = file(json!({"live": live}));
-        file["at"] = json!(contract::now_ms() - days * DAY_MS);
-        file.to_string()
-    };
+    let under = ("cell/TIDE01", "row:cell/TIDE01:spend");
+    let now = contract::now_ms();
+    let row = row(&inputs.words.places, kept, Some(QUEST), now, under);
+    saids(&row).join(" \u{b7} ")
+}
+
+#[test]
+fn the_newest_file_of_today_or_yesterday_that_is_the_measures_is_read() {
+    let (folder, kept) = measures("delivered-newest");
     let (today, yesterday) = (day_file(&folder, 0), day_file(&folder, 1));
-    let mut read = vec![said()];
+    let mut read = vec![said_of(&kept)];
     written(&yesterday, &live(1, 1), 100);
-    read.push(said());
+    read.push(said_of(&kept));
     written(&today, &live(2, 0), 100);
-    read.push(said());
-    written(&today, &live(3, 0), 200);
-    read.push(said());
-    written(&today, &live(4, 0).replace("\"v\":2", "\"v\":1"), 300);
-    read.push(said());
+    read.push(said_of(&kept));
+    written(&today, &live(5, 0).replace("\"v\":2", "\"v\":1"), 300);
+    read.push(said_of(&kept));
     written(&today, "{\"v\":2,", 400);
-    read.push(said());
+    read.push(said_of(&kept));
     // A file the measure could have written, but for the room after it.
     let room = usize::try_from(LARGEST).expect("a size");
-    written(&today, &format!("{}{}", live(5, 0), " ".repeat(room)), 500);
-    read.push(said());
+    written(&today, &format!("{}{}", live(6, 0), " ".repeat(room)), 500);
+    read.push(said_of(&kept));
+    // A link where the day's file should be, to a file that reads.
+    let other = folder.join("other.json");
+    written(&other, &live(7, 0), 600);
+    fs::remove_file(&today).expect("the file goes");
+    std::os::unix::fs::symlink(&other, &today).expect("the link is laid");
+    read.push(said_of(&kept));
+    let followed = taken(&today).map_err(|why| why.raw_os_error());
     fs::remove_file(&yesterday).expect("the file goes");
-    read.push(said());
-    let _ = fs::remove_dir_all(&harness);
+    read.push(said_of(&kept));
+    let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
     assert_eq!(
         read,
         [
-            "\u{2026}", "1 live", "2 live", "3 live", "1 live", "1 live", "1 live", "\u{2026}"
+            "\u{2026}", "1 live", "2 live", "1 live", "1 live", "1 live", "1 live", "\u{2026}"
         ],
-        "no file, nothing said; yesterday's; today's over it; today's written again; then a \
-         today's of the first version, one cut short and one past the largest read each \
-         leave yesterday's standing, until that is gone too"
+        "no file, nothing said; yesterday's; today's over it; then a today's of the first \
+         version, one cut short, one past the largest read and a link each leave \
+         yesterday's standing, until that is gone too"
+    );
+    assert_eq!(
+        followed.map(|file| file.is_some()),
+        Err(Some(libc::ELOOP)),
+        "a link laid between the look and the read isn't followed either"
+    );
+}
+
+#[test]
+fn a_file_is_read_again_only_once_its_moment_or_its_length_has_changed() {
+    let (folder, kept) = measures("delivered-kept");
+    let today = day_file(&folder, 0);
+    let opened = |file: String| file.replace("\"open\":0", "\"open\":7");
+    let mut read = Vec::new();
+    written(&today, &live(3, 0), 200);
+    read.push(said_of(&kept));
+    // Other words of the same length, written at the same moment: as
+    // far as the look can tell, the file read already.
+    written(&today, &opened(live(3, 0)), 200);
+    read.push(said_of(&kept));
+    written(&today, &live(4, 0), 200);
+    read.push(said_of(&kept));
+    written(&today, &opened(live(4, 0)), 250);
+    read.push(said_of(&kept));
+    let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
+    assert_eq!(
+        read,
+        ["3 live", "3 live", "4 live", "4 live \u{b7} 7 open"],
+        "the same moment and length is the file already read; another length at that \
+         moment, and the same length at another, are each read again"
     );
 }

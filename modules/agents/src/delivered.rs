@@ -25,9 +25,11 @@
 //! only once it has changed, so nothing is watched for it while no page
 //! is.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read as _;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use serde_json::{Value, json};
@@ -46,8 +48,9 @@ const VERSION: u64 = 2;
 
 /// The largest file read. The measure's holds a row a quest, some
 /// hundreds of kilobytes at six hundred quests; one far past that is no
-/// file of the measure's, and reading it would stall every place.
-const LARGEST: u64 = 16 * 1024 * 1024;
+/// file of the measure's, and it is parsed on the thread that makes a
+/// place, so no more than this is ever taken off the disk.
+const LARGEST: u64 = 4 * 1024 * 1024;
 
 /// How many changes a drawer names, the newest first.
 const NAMED: usize = 12;
@@ -76,10 +79,12 @@ const UNCOUNTED: &str = "agents:delivered/notCounted";
 const STATES: [&str; 3] = ["live", "merged", "unknown"];
 
 /// One of the measure's files as it was last read: what it held, or
-/// none where it couldn't be read, by when it was last written.
-struct Read {
+/// none where it was refused, by when it was last written and how long
+/// it then was.
+struct Held {
     path: PathBuf,
     stamp: SystemTime,
+    length: u64,
     file: Option<Arc<Value>>,
 }
 
@@ -87,8 +92,9 @@ struct Read {
 #[derive(Default)]
 pub struct Kept {
     folder: Option<PathBuf>,
-    read: Mutex<Vec<Read>>,
+    read: Mutex<Vec<Held>>,
     /// A file laid by a case in place of the folder's.
+    #[cfg(test)]
     laid: Option<Arc<Value>>,
 }
 
@@ -105,6 +111,7 @@ impl Kept {
     }
 
     /// `file` as the one the measure wrote last, with no folder read.
+    #[cfg(test)]
     #[must_use]
     pub fn saying(file: Value) -> Self {
         Self {
@@ -116,6 +123,7 @@ impl Kept {
     /// The newest file of today's and yesterday's UTC day that is the
     /// measure's as this reads it, or none.
     fn file(&self, now_ms: i64) -> Option<Arc<Value>> {
+        #[cfg(test)]
         if let Some(laid) = &self.laid {
             return Some(Arc::clone(laid)).filter(|file| current(file, now_ms));
         }
@@ -128,27 +136,37 @@ impl Kept {
     }
 
     /// The file at `path`, read again only where it was written since
-    /// it was last read. The two last read are kept, today's and
-    /// yesterday's, so a day whose file is unreadable doesn't have the
-    /// other read at every making.
+    /// it was last read: what it held is kept by when it was written
+    /// and how long it was. The two last read are kept, today's and
+    /// yesterday's, so a day whose file is refused doesn't have the
+    /// other read at every making. A file that was there at the look
+    /// and failed to read is kept as nothing, and is asked for again
+    /// at the next making.
     fn read(&self, path: &Path) -> Option<Arc<Value>> {
         // A day the measure hasn't run has no file, and the folder is
         // absent on a machine whose harness is of before the measure:
-        // either way there is nothing to say, which is no row.
-        let about = fs::metadata(path).ok()?;
-        let stamp = about.modified().ok()?;
-        let mut held = self.read.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = |read: &&Read| read.path == path && read.stamp == stamp;
-        if let Some(read) = held.iter().find(known) {
-            return read.file.clone();
+        // either way there is nothing to say, which the row does say.
+        let about = fs::symlink_metadata(path).ok()?;
+        let (stamp, length) = (about.modified().ok()?, about.len());
+        let known =
+            |held: &&Held| held.path == path && held.stamp == stamp && held.length == length;
+        if let Some(held) = self.held().iter().find(known) {
+            return held.file.clone();
         }
-        let file = (about.is_file() && about.len() <= LARGEST)
-            .then(|| parsed(path))
-            .flatten();
-        held.retain(|read| read.path != path);
-        held.push(Read {
+        let file = if about.is_file() {
+            // It went, or was written over, between the look and the
+            // read: the measure writes by a rename, so the next making
+            // finds what took its place.
+            taken(path).ok()?
+        } else {
+            refused(path, "it is no plain file")
+        };
+        let mut held = self.held();
+        held.retain(|held| held.path != path);
+        held.push(Held {
             path: path.to_owned(),
             stamp,
+            length,
             file: file.clone(),
         });
         if held.len() > 2 {
@@ -156,15 +174,53 @@ impl Kept {
         }
         file
     }
+
+    /// The files last read, whatever became of a thread that held them.
+    fn held(&self) -> MutexGuard<'_, Vec<Held>> {
+        self.read.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
-/// The JSON the file at `path` holds, or none.
-fn parsed(path: &Path) -> Option<Arc<Value>> {
-    // The measure writes its file by a rename, so one that fails to
-    // read went between the look and the read, and one that doesn't
-    // parse is not the measure's: neither says anything of any quest.
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok().map(Arc::new)
+/// What the file at `path` holds, none where it isn't the measure's to
+/// read, and the failure where it couldn't be opened or read. It is
+/// opened once and judged by what was opened, never by its path again,
+/// and no more than the largest read is taken: a pipe put there isn't
+/// waited on, a link isn't followed, and a file that grew since the
+/// look is still held to its bound.
+fn taken(path: &Path) -> std::io::Result<Option<Arc<Value>>> {
+    let flags = libc::O_NONBLOCK | libc::O_NOFOLLOW;
+    let file = File::options().read(true).custom_flags(flags).open(path)?;
+    if !file.metadata()?.is_file() {
+        return Ok(refused(path, "it is no plain file"));
+    }
+    let mut bytes = Vec::new();
+    file.take(LARGEST + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > LARGEST {
+        return Ok(refused(path, "it is longer than the most that is read"));
+    }
+    let parsed = serde_json::from_slice::<Value>(&bytes);
+    Ok(parsed.map_or_else(
+        |_| refused(path, "it isn't JSON"),
+        |file| Some(Arc::new(file)),
+    ))
+}
+
+/// Journals that the file at `path` was seen and not read, and why:
+/// once for each time it is written, since what it held is kept. Read
+/// as no measure, it would else look as though the measure never ran.
+fn refused(path: &Path, why: &str) -> Option<Arc<Value>> {
+    eprintln!(
+        "agents: the daily measure's file {} isn't read: {why}",
+        path.display()
+    );
+    None
+}
+
+/// The day of `ms` since 1970 as a drawer says one: where Joel is, as
+/// every other day this daemon says, or UTC's where that can't be said.
+fn said_day(ms: i64) -> Option<String> {
+    let local = Some(clock::date_of(ms)).filter(|day| !day.is_empty());
+    local.or_else(|| utc_day(ms))
 }
 
 /// The UTC day of `ms` since 1970, as the measure names its files:
@@ -207,11 +263,10 @@ fn named(spoken: &Spoken, change: &Value) -> String {
         let words = change[key].as_str().map(|words| held_to(words, most));
         words.filter(|words| !words.is_empty())
     };
+    // Joined here and never through a sentence of the vocabulary's,
+    // where a ref that held a part's name would take that part's place.
     match (said("ref", REF), said("title", TITLE)) {
-        (Some(change), Some(title)) => {
-            let parts = [("ref", change.as_str()), ("title", title.as_str())];
-            spoken.say("agents:delivered/change", &parts)
-        }
+        (Some(change), Some(title)) => Spoken::dotted(&[change, title]),
         (Some(only), None) | (None, Some(only)) => only,
         (None, None) => spoken.unread(),
     }
@@ -225,6 +280,17 @@ struct Quest<'a> {
 }
 
 impl Quest<'_> {
+    /// Whether the measure read all of the quest: its row says so, says
+    /// every list and count, and lists nothing as unknown or unread. A
+    /// row that says whole and falls short of that is read as not
+    /// whole, since none live is said only of a quest known whole.
+    fn whole(&self) -> bool {
+        let listed = STATES.iter().all(|state| self.row[*state].is_array());
+        let counted = ["open", "unread"].iter().all(|key| self.row[*key].is_u64());
+        let known = changes(self.row, "unknown").is_empty() && count(self.row, "unread") == 0;
+        self.row["whole"] == true && listed && counted && known
+    }
+
     /// How many of something, in the words for it.
     fn counted(spoken: &Spoken, word: &str, count: usize) -> String {
         let count = spoken.whole(count);
@@ -317,12 +383,12 @@ pub fn row(
     };
     let rows = file["rows"].as_array();
     let found = rows.and_then(|rows| rows.iter().find(|row| row["quest"] == quest));
-    let day = file["at"].as_i64().and_then(utc_day);
+    let day = file["at"].as_i64().and_then(said_day);
     let (Some(found), Some(day)) = (found, day) else {
         return uncounted(UNNAMED);
     };
     let quest = Quest { row: found, day };
-    let row = if quest.row["whole"] == true {
+    let row = if quest.whole() {
         let side = quest.side(spoken);
         let copy = Spoken::dotted(&side);
         let keeps = (1..=3).rev();

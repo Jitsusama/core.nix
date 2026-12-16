@@ -1096,7 +1096,6 @@
       "name": "Delivered",
       "said": {
         "asOf": "the last seven days, as of {day}",
-        "change": "{ref} \u00b7 {title}",
         "live": "{count} live",
         "merged": "{count} merged, not live",
         "more": "{count} more",

@@ -830,14 +830,19 @@ On a cell's page as the daemon makes it today:
   `missions` of the harness's state; the newest of today's and
   yesterday's is read, of its second version alone (`v` is 2 and each
   `at` is milliseconds), as a cell's page is made and again only once
-  it is written. A quest's row there lists its changes under `live`,
-  `merged` and `unknown`, each with a `ref`, an `at` and, where its
-  host gave one, a `title`, and counts those `open` and `unread`. The
-  counts are said only where the row says `whole`; short of that the
-  figure says "…". Its drawer names twelve changes at the most, the
-  newest first, each by its state (Live; Merged, Not Live; Merged, Not
-  Known), then how many it didn't name, those open, what isn't known
-  and the days counted ("the last seven days, as of 2026-12-14"). A
+  its written time or its length has changed. Only a plain file of 4
+  MiB at the most is read, never a link or a pipe; one refused is
+  journalled with why, once a write, and the other day's stands. A
+  quest's row there lists its changes under `live`, `merged` and
+  `unknown`, each with a `ref`, an `at` and, where its host gave
+  one, a `title`, and counts those `open` and `unread`. The
+  counts are said only where the row says `whole` as true, says each
+  list and each count, and lists nothing unknown and counts nothing
+  unread; short of that the figure says "…". Its drawer names twelve
+  changes at the most, the newest first, each by its state (Live;
+  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known
+  and the days counted ("the last seven days, as of 2026-12-14", the
+  day where Joel is). A change's ref is held to forty-eight letters. A
   title is a host's words: it is held to one line and to eighty
   letters. The figure stands on every cell's page. With no file of
   those two days it says "…", as a count that exists and wasn't read;
