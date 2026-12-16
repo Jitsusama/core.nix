@@ -779,7 +779,7 @@ describe("a room's seat that stays on the code it runs", () => {
 			`another harness is laid, and ${BEGINS_UNTOLD}, so it keeps the code it runs`,
 		]);
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: ${BEGINS_UNTOLD}. ${BEGINS_ROADS}.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: ${BEGINS_UNTOLD}. ${BEGINS_ROADS}.`,
 		]);
 	});
 
@@ -1957,7 +1957,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 		await quietFor(LOOK_MS, 3);
 
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. The session starts again on it by itself, on this conversation, between runs, once nothing would be lost. It stays for now: text is typed and unsent.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. The session starts again on it by itself, on this conversation, between runs, once nothing would be lost. It stays for now: text is typed and unsent.`,
 		]);
 	});
 
@@ -2038,7 +2038,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 		await until("it to tell its session", () => room.told.length > 0);
 
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: this machine's launcher did not say, as this session began, that it keeps a conversation across a start.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: this machine's launcher did not say, as this session began, that it keeps a conversation across a start.`,
 		]);
 	});
 

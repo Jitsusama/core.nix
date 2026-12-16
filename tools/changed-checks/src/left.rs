@@ -85,11 +85,11 @@ fn builds(file: &str) -> bool {
         || parts.any(|part| part == CONFIGURED)
 }
 
-/// The list at `base` in the repository at `root`, where git reads
-/// one. What git says of a base that holds none, as each before the
-/// list is, is kept off this run's standard error.
-fn list_at(root: &str, base: &str) -> Option<String> {
-    let list = format!("{base}:{LIST}");
+/// The list `path` names at `base` in the repository at `root`, where
+/// git reads one. What git says of a base that holds none, as each
+/// before the list is, is kept off this run's standard error.
+pub fn list_at(root: &str, base: &str, path: &str) -> Option<String> {
+    let list = format!("{base}:{path}");
     let read = Command::new("git")
         .args(["-C", root, "cat-file", "blob", &list])
         .stderr(Stdio::null())
@@ -227,7 +227,7 @@ impl<'a> Left<'a> {
         // can't read, and so does a run for a system the gate builds
         // nothing for: every check is built.
         let names = (system == GATED)
-            .then(|| list_at(root, base))
+            .then(|| list_at(root, base, LIST))
             .flatten()
             .map(|text| named(&text))
             .unwrap_or_default();

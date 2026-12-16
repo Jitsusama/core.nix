@@ -8,7 +8,10 @@
  * from before, a skill or a habit may still call it so, and a call to
  * a tool pi doesn't know is refused, so the old name stays registered
  * beside the new one, taking the same calls, with its declaration left
- * out of every request: it answers and is never listed.
+ * out of every request: it answers and is never listed. A session
+ * keeps what its head left out (`lib/internal/cache/head-hidden.ts`),
+ * so the day the old name goes, or another is hidden beside it, moves
+ * no tool in a running session's request.
  */
 
 import type {
@@ -28,6 +31,7 @@ import {
 } from "../../../lib/core/quest/said.ts";
 import { boundedByDetails } from "../../../lib/core/result/details.ts";
 import { openSessionStore } from "../../../lib/core/result/location.ts";
+import { hiddenAtHead } from "../../../lib/internal/cache/head-hidden.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
 import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
@@ -116,6 +120,9 @@ function hyphaTool(
 	pi: ExtensionAPI,
 	state: QuestState,
 ): ToolDefinition<typeof QUEST_PARAMETERS> {
+	// The old name is left out for a session begun since it was, and for
+	// one that ran this before: what a head left out, it keeps leaving out.
+	const hidden = hiddenAtHead(pi, HYPHA_TOOL, [OLD_TOOL]);
 	return {
 		name: "hypha",
 		label: "Hypha",
@@ -137,7 +144,7 @@ function hyphaTool(
 			"A refused act returns guidance and changes nothing. Nobody approves one and nothing prompts for one.",
 		],
 		parameters: QUEST_PARAMETERS,
-		prepareLoadout: () => ({ hiddenDeclarations: [OLD_TOOL] }),
+		prepareLoadout: () => ({ hiddenDeclarations: hidden() }),
 		// pi checks what this returns against the schema next, as it
 		// does for its own edit tool's rewritten arguments.
 		prepareArguments: (args) =>

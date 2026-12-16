@@ -469,6 +469,9 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "show_person",
+		// Loaded on demand: on 16 December one cloud room's sessions read
+		// its 4,983 characters on every turn, and 14 of 146 called it.
+		exposure: "deferred",
 		label: "Mesh",
 		promptSnippet:
 			"Point the person at something to look at (a PR, a page, a file, a diff, a terminal): it goes on their look list, never opened for them.",

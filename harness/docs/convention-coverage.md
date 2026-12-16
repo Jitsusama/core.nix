@@ -345,6 +345,7 @@ On-disk shape of a hypha's README and the documents under it.
 | ID format `PREFIX-YYYYMMDD-XXXXXX` (6-char base-36 upper) | Identifiers | 🟢 | `lib/internal/quest/creation/id.ts` `isId` validates; the discovery walk surfaces directory-name vs id mismatches as errors. |
 | Frontmatter required scalars (id, kind, parent, status, priority, rank, started, updated) | Frontmatter | 🟢 | `lib/internal/quest/documents/frontmatter.ts` returns undefined when any required scalar is missing; the discovery walk records the failure. |
 | `kind` enum (quest, subquest, sidequest) | Frontmatter | 🟢 | Same parser rejects unknown kinds. |
+| `due` and `eta` hold only a date the person passed in, never a day a session gives its own work | Frontmatter | ⚪ | Judgment: nothing in a date says who gave it. `tests/package/words/a-day-is-asked-only-as-he-gave-it.test.ts` holds the skill to the words. |
 | `status` enum (active, paused, blocked, concluded, retired) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | `priority` enum (driving, active, queued, bench, someday) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | Alias format `type:value` matching the refs registry | Frontmatter | 🚫 | The parser accepts any `type:value` pair; the refs registry decides at lookup time. Unregistered types simply have no URL. |

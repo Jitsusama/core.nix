@@ -17,8 +17,10 @@ node serves no socket and ends refused (77), told to set
 `$XDG_RUNTIME_DIR` to a folder only its account enters, and a command
 looks for no node and ends so too, told to set it to the folder its
 node serves in or to name the socket with `--socket`. A command that
-names its socket asks that one, and the sessions held are then still
-looked for under the shared folder, which is known.
+names its socket asks that one, and takes the folder that socket lies
+in for the one every realm's node serves in: the sessions held and
+the other realms' sockets are looked for beside it, and nothing in
+the shared folder.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
@@ -56,7 +58,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -898,10 +900,12 @@ there until the session's own program writes the file over. A reader
 that takes a session as a hold's by its `held` is sure of it on a
 worker machine and only narrowed on one account, and the harness
 knows the session a start of its own began by the id it named in
-that start's command alone, holding its presence to no `held`. The
-cure is the one owed below for `heldAs` and the four beside it, a
-presence said on a socket there too and kept by the process that
-said it; it is unbuilt. A
+that start's command alone, holding its presence to no `held`. No
+cure is owed for it: a presence said on a socket there too would
+prove no more, since the node would keep it as a file in the folder
+every process of its own account may write, and can't tell its own
+write there from another's. So on one account `held` narrows which
+hold a session runs in and is never proof of it. A
 held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
@@ -1130,8 +1134,12 @@ another machine was on no link, and is read as that machine's all
 the same, `returningAs` and all: whoever can write that folder,
 which is every session where node and sessions are one account, can
 make such a row say a return no link said. The same stands of
-`heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and one cure
-is owed for the five. An end that hears a `returning` beside a
+`heldAs`, `startedByAs`, `joinedAs` and `heldBeforeAs`, and no cure
+is owed for the five, as none is for `held` above: where only the
+node may write that folder, as on a worker machine, each is a link's
+word, and where node and sessions are one account each narrows what
+is so and is never proof of it. An end that hears a `returning`
+beside a
 presence writes it so, and an end says it beside the presence of
 each session a hold on its machine keeps (A Link, frame 4). A
 session a boot ended that is not back has no presence for an end to
@@ -2240,12 +2248,19 @@ still read where it lies 63 deep in an answer.
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
-Its `starts_under` is the commit of core the harness the next
-session on it starts under was built from, and since when: `commit`,
+Its `starts_under` is the commit of core the build of the harness
+that one link names was built from, and since when: `commit`,
 its forty letters whole, and `since`, the second its harness's
 profile was pointed at that build, in whole seconds since 1970
-began. It says what the next session on that machine starts under,
-never what a session that runs there runs: a reader judging a
+began. It is the word of that link, and of nothing that starts a
+session: the next session on that machine starts under that build
+where whatever starts it starts it on what the link names. A
+launcher that asks more of a build than standing where the link
+leads, and passes one it finds lacking over for another, starts its
+sessions under that other, and this word names the link's build
+still: a reader takes it as what the machine's link names, never as
+proof of what a session there will start under. It says nothing of
+what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
 reads them then of one link: the link its node was told its
 sessions' harness stands at (`--harness-link`, or
@@ -2289,7 +2304,9 @@ look no answer within a second, or the look ends with none, the
 node says that and starts all the same, the look left to end by
 itself. A link whose target can't be reached for any other reason
 is said at the start as one that stands, and why it isn't read is
-the measure's to say. A reader takes its absence as not known. It
+the measure's to say. A reader takes its absence as not known, and
+never as a machine that starts no session: one with no such link
+may start them all the same, under a build its launcher keeps. It
 is the machine's own word of itself, as `built_from` is.
 Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
@@ -7471,6 +7488,34 @@ refuses it itself from a worker's session. A node from before
 know, naming the field, and begins nothing; its asker asks no
 start in its stead, since the same sprout without it tells its
 session the person asked.
+`screen` is the screen its session has: `"none"` where pi is to
+draw nothing of it, since what asks draws it itself, and left out
+where pi draws it as it draws any. A sprout that says it has its
+command set `PI_SCREEN=none` just before `pi`, after its seed's
+variable where it has one, and the command is a sprout's own still:
+word for word as a sprout's is, that word once, there, with that
+value. A session so started has no screen of pi's for as long as it
+runs: what starts sessions on its machine attaches none to it, so
+it is seen, and what it asks is answered, only by what draws it.
+The word is `"none"` and nothing else: a sprout that says another
+is no sprout at all, refused as `` `screen` takes the one value
+"none", for a session with no screen of pi's, and this is WHAT: say
+"none", or leave it out for a session pi draws ``, WHAT being
+`another string`, `a boolean`, `a number`, `null`, `a list` or `an
+object`, and nothing is begun. The person's sprout alone says it:
+one that names its `asker` too is refused by the code `not_a_cell`,
+``a sprout that says a cell asks it starts a session pi draws, and
+this one asks for no screen of pi's, so nothing was started: leave
+`screen` out, or leave the asker out where the person asks``, and a
+worker's sprout (The Worker Socket) refuses the key as one it
+doesn't know. `mycelium sprout --screen none` says it, and refuses
+it itself from a worker's session. A node from before `screen`
+refuses a sprout that says it, as any field it doesn't know, naming
+the field, and begins nothing. The command asks that node nothing
+in its stead and ends `Until then ask again without --screen, for a
+session pi draws`: an asker that can show a session pi draws asks
+once more without the word and says that it did, and one that
+can't starts nothing.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8291,8 +8336,9 @@ It regrows none, saying why, where:
   ends (`pi/agentic-harness.pi/fallow/<day>.jsonl` in the state
   folder of the account its sessions run as) is an `end` whose `by`
   is `itself`, written since its hold began. Any command of that
-  account may write there, so such a line refuses a regrow and
-  proves nothing;
+  account may write there, so a line proves nothing either way: an
+  `end` refuses a regrow and a later `carried-on` takes that back,
+  whoever wrote either;
 - its hold was ended as asked, by anything but a regrow;
 - the person stopped agents' starts and it ran in a fence or a cell
   asks, since either is an agent's start, or its line's tree or
@@ -8312,7 +8358,15 @@ judge says the bound isn't up, the refusal names the instant it is
 judged at; where a session presents in the hold, the hold is parked,
 or this node saw no session leave it to count from, as after the
 node's own restart, it is refused in those words and nothing is
-ended. A hold so judged is ended as `mycelium holds <id> end` ends
+ended. A hold whose session the node before this one left is judged
+as that node's start is 45 seconds old, and for 30 seconds past
+that it is ended for no regrow: a session that lives tries a new
+node again within them, so the refusal says when they are over, and
+the first ask from that instant ends the hold. The refusal of a hold
+still counted says the session by the two ends of its name where
+that is longer than 16 characters, the hold likewise past 12, and
+the instant to the second, so it is one line under 240 characters.
+A hold so judged is ended as `mycelium holds <id> end` ends
 one, its program with it, and the regrow waits up to 15 seconds for
 the presence the node kept standing in it to go.
 
@@ -8321,15 +8375,22 @@ taken away, so a line names the session at every instant. It answers
 once the session is present in the new hold, waiting up to 180
 seconds: `started` is its start, `address` the address it is present
 as, `ended` the hold ended for it, left out where none was, and
-`took_ms` the milliseconds from the ask to that presence. One not
+`took_ms` the milliseconds from the ask to that presence. Where
+`started` says a `tree`, the session begins in that tree, at its
+zone where it names one, and not in `folder`, which is then only
+the folder its launcher was asked to begin it in. One not
 present by then is refused naming the new hold, which is left as it
 stands. The session is then told once, as a steer from the machine,
 that it was regrown, when, at whose asking, into which hold, and of
 the hold that was ended; what it had under way in the old hold, its
 commands and what it sensed, went with that hold and is its
-harness's to say and lay again. What was regrown within the hour and
+harness's to say and lay again. Where a regrow ended a hold and the
+begin after it was refused, the line of that hold is kept as of an
+end nobody asked (A Held Session), so a regrow asked again goes by
+it. What was regrown within the hour and
 which holds a regrow ended are kept by the running node alone, so its
-restart forgets both. A node from before `"Regrow"` answers `not a
+restart forgets both, and reads such a hold as ended as asked. A
+node from before `"Regrow"` answers `not a
 request: unknown variant` naming it, and nothing is ended or begun.
 
 Where the judgement stops. It reads the asker's mount view only, so a
@@ -10926,6 +10987,23 @@ and as an agent's from any other, a person working on it or not,
 and an offer is screened for `runs` only for an agent's start, so the
 person's start may yet be refused on a machine made and paid for it
 where another machine than its maker relays it.
+An agent's run that placement sends to another machine carries its
+command, and what it is fed, off the machine its session runs on,
+so it is put first to the one judge of what leaves a machine (The
+Daemon Interface, `EntriesAs`), by the road `run`: asked of the
+session the node proved asks it, on a machine nothing made, for a
+machine that is none of the person's own, as a carry is (Carrying
+a Quest). A session shown to be the realm's work has its run sent
+on; any other, and an agent no session is proved of, is refused
+before anything is said to a link, as `MACHINE sends TO no run of
+this session: its node finds it on no quest its realm shares, so
+its words stay: run it on MACHINE instead`, one line for every
+reason, 219 characters at machines' names of 34, the reason kept
+as a line of the day's file in the folder `leaves`. The person's
+own run, one another machine asked, one that names an act and any
+run on a machine made to work are asked nothing; so the judge is
+asked of no run a worker machine's session asks through the machine
+that made it, nor of what an act's asker says with it.
 An agent's run naming no machine that every machine refuses, this one for its
 launcher, is told this one's reason and then every other's; one a
 link carried here is told this machine by name, not as here. Each

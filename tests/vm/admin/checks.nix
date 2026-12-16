@@ -97,7 +97,8 @@ onLinux {
   vm-a-node-does-only-its-machine-s-named-acts = import ./named-acts.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.
-  # So does what a new pipe holds for an account busy with two thousand.
+  # So does what a new pipe holds for an account busy with two thousand,
+  # and a mount taking the interval the btrfs module's unit remounts it with.
   vm-admins-tune-memory = import ./memory-tune.nix { inherit self pkgs; };
   # Whether root with no capability can hold a tracing instance, and
   # whether a wake for more than a page reaches the journal, shows only

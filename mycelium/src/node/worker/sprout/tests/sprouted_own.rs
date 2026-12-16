@@ -412,3 +412,87 @@ async fn a_connection_holding_a_presence_is_told_no_lanes() {
         "its presence is held, and the read is refused on that connection"
     );
 }
+
+/// What skiff's worker socket answers this process's hold a sprout, a
+/// read of its lanes and an end of a lane, each asked on a connection
+/// of its own, in that order.
+async fn each_ask_answered(skiff: &Shared<Memory>) -> Vec<Value> {
+    let sprout = json!({"Sprout": {"words": ["Look"]}});
+    let read = its_lanes();
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let mut answered = Vec::new();
+    for ask in [&sprout, &read, &end] {
+        answered.extend(answers_each(skiff, &[ask]).await);
+    }
+    answered
+}
+
+/// Each of the three asks ([`each_ask_answered`]) refused as `why`.
+fn each_refused(why: &str) -> Vec<Value> {
+    vec![json!({"Err": why}); 3]
+}
+
+// Which cell asks is the one session the node lists in the asking
+// hold. Where it lists none, every ask from that hold is refused in
+// one line that names no act, where a read of its lanes and an end
+// were told no cell was there to sprout. A hold no session says at
+// all may hold one that hasn't said its presence yet, so there the
+// line ends on asking again.
+#[tokio::test]
+async fn an_ask_from_a_hold_no_session_says_is_refused_in_one_line_ending_on_asking_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    // Its presence names no owner now, so it is listed in no hold.
+    skiff
+        .store
+        .start_here("01a1", presence("01a1", "4UHC5Q"), true);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused(
+            "no session is listed in 5e551011, so which cell asks can't be told; ask again \
+             once its session is listed"
+        ),
+        "a sprout, a read of its lanes and an end of a lane, each in the one line"
+    );
+}
+
+// Asking again changes nothing where the hold's session says it has
+// ended: none is to be listed there by waiting, so the line names no
+// way.
+#[tokio::test]
+async fn an_ask_from_a_hold_whose_session_ended_is_refused_in_the_line_with_no_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let mut ended = presence("01a1", "4UHC5Q");
+    ended["owner"] = json!({"pid": P4242});
+    skiff.store.start_here("01a1", ended, false);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused("no session is listed in 5e551011, so which cell asks can't be told"),
+        "each in the one line, which ends on no way"
+    );
+}
+
+// Nor can it be told where two sessions are listed in the asking
+// hold: the same line, of more than one, and no way.
+#[tokio::test]
+async fn an_ask_from_a_hold_that_lists_two_sessions_is_refused_in_the_line_of_more_than_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let mut second = presence("01c3", "SECOND");
+    second["owner"] = json!({"pid": P4242});
+    skiff.store.start_here("01c3", second, true);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused(
+            "more than one session is listed in 5e551011, so which cell asks can't be told"
+        ),
+        "each in the one line"
+    );
+}

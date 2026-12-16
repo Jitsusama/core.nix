@@ -104,6 +104,24 @@ describe("a machine's file of a quest's changes", () => {
 		]);
 	});
 
+	// Whether a change is the signed-in account's own is each machine's
+	// to find by its own read (lib/mesh/looks/written-by.ts): a file
+	// says who wrote it and no more, and so reads back as it was kept.
+	it("says who wrote a change, never that it is this machine's account's own, and is not written again for that", () => {
+		const own = {
+			...mergedOnTrunk(NOON - HOUR, "Draw the tide"),
+			author: "acme",
+			own: true as const,
+		};
+		kept([{ url: pull(1), stands: own }]);
+
+		const again = kept([{ url: pull(1), stands: own }], NOON + HOUR);
+
+		const { own: _here, ...said } = own;
+		expect(again, "it reads as it was written").toBe(false);
+		expect(read().from[0]?.changes).toEqual([{ url: pull(1), stands: said }]);
+	});
+
 	// One row its readers refuse voids the whole file on every machine.
 	it("leaves out what no reader would read as a change, and says how many it left out", () => {
 		kept([{ url: pull(1) }, ...NO_ADDRESS.map((url) => ({ url }))]);

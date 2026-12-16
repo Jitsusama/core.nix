@@ -240,7 +240,9 @@ export interface QuestFrontMatter {
 	rank: number;
 	started: string;
 	updated: string;
+	/** The day the person must have it by, where he passed one in. */
 	due?: string;
+	/** The day the person said he expects it; never a session's own guess. */
 	eta?: string;
 	aliases: QuestAlias[];
 	sessions: QuestSession[];

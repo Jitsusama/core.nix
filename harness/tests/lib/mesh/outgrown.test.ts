@@ -4,13 +4,14 @@
  * said in, the line each saying is kept as, and when it is said again.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	keepOutgrown,
 	MOST_LETTERS,
+	MOST_LINE_BYTES,
 	type OutgrownLine,
 	type Outgrowth,
 	outgrownLine,
@@ -53,18 +54,25 @@ describe("the signs that a session's work has outgrown it", () => {
 		["two compactions and no landing", 2, 0, []],
 		["three compactions and three landings", 3, 3, []],
 		["four compactions and nine landings", 4, 9, []],
+		// Landings that could not be read are not none: a session that
+		// landed four times is not told it stands still.
+		["five compactions and landings it could not read", 5, undefined, []],
 	])("reads %s", (_what, compactions, landings, signs) => {
 		expect(signsOf(counted({ compactions, landings }))).toEqual(signs);
 	});
 
-	// «Needs wait behind it: more are put to it than it takes.»
+	// «Needs wait behind it: more are put to it than it takes.» Counted
+	// by the cells that wait, so no one cell reaches it alone.
 	it.each([
 		[3, ["waited-on"]],
 		[9, ["waited-on"]],
 		[2, []],
-	])("reads %i questions put to it and unanswered", (unanswered, signs) => {
-		expect(signsOf(counted({ unanswered }))).toEqual(signs);
-	});
+	])(
+		"reads %i cells with a question put to it and unanswered",
+		(unanswered, signs) => {
+			expect(signsOf(counted({ unanswered }))).toEqual(signs);
+		},
+	);
 
 	// «Past about seven pieces of delegated work under way at once, the
 	// cell can't follow them all.»
@@ -106,7 +114,7 @@ describe("what a session is told of work that has outgrown it", () => {
 		expect(said.split("\n")).toEqual([
 			HEADER,
 			"Compactions this session's log holds in the last day: 5. Landings this hypha's record holds in that day: 1.",
-			"Questions put here in two hours and unanswered: 4.",
+			"Cells with a question put here in two hours and unanswered: 4.",
 			"This hypha's unchecked plan items: 12. Live hyphae under it: 2.",
 			"Cells this session started in the last day: 0.",
 			RULE,
@@ -117,14 +125,17 @@ describe("what a session is told of work that has outgrown it", () => {
 		const said = outgrownSaid(
 			counted({
 				compactions: 3,
+				unanswered: 3,
+				landings: undefined,
 				planUnchecked: undefined,
 				liveUnder: undefined,
 			}),
 		);
 
-		expect(said.split("\n")[3]).toBe(
+		expect([said.split("\n")[1], said.split("\n")[3]]).toEqual([
+			"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: not known.",
 			"This hypha's unchecked plan items: not known. Live hyphae under it: not known.",
-		);
+		]);
 	});
 
 	it("claims no quest's record for a session on no quest", () => {
@@ -139,7 +150,7 @@ describe("what a session is told of work that has outgrown it", () => {
 
 		expect(said.split("\n").slice(1)).toEqual([
 			"Compactions this session's log holds in the last day: 4. This session extends no hypha, so no landing is counted.",
-			"Questions put here in two hours and unanswered: 0.",
+			"Cells with a question put here in two hours and unanswered: 0.",
 			"Cells this session started in the last day: 0.",
 			RULE,
 		]);
@@ -202,9 +213,23 @@ describe("the line a saying is kept as", () => {
 	});
 
 	it("keeps what was not known as null", () => {
-		const kept = line({ planUnchecked: undefined, liveUnder: undefined });
+		const kept = line({
+			landings: undefined,
+			planUnchecked: undefined,
+			liveUnder: undefined,
+		});
 
-		expect([kept.plan_unchecked, kept.live_under]).toEqual([null, null]);
+		expect([kept.landings, kept.plan_unchecked, kept.live_under]).toEqual([
+			null,
+			null,
+			null,
+		]);
+	});
+
+	it("is read back whole where it holds landings that were not known", () => {
+		const kept = line({ unanswered: 3, landings: undefined });
+
+		expect(outgrownLineFrom(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
 	});
 
 	it("is no line at a time no date holds", () => {
@@ -249,41 +274,50 @@ describe("when a session is told again", () => {
 		owedTelling(...given) ? "told" : "not told";
 
 	it("is told the first time a sign holds", () => {
-		expect(owed(undefined, summarizing, false)).toBe("told");
+		expect(owed(undefined, summarizing, 0)).toBe("told");
 	});
 
 	it("is told nothing while no sign holds, whatever went before", () => {
 		expect([
-			owed(undefined, line({}), false),
-			owed(summarizing, line({}), true),
+			owed(undefined, line({}), 0),
+			owed(summarizing, line({}), 3),
 		]).toEqual(["not told", "not told"]);
 	});
 
 	it("is not told again while the same signs hold and it has not compacted since", () => {
 		const later = line({ compactions: 6, unanswered: 2 }, NOON + 60_000);
 
-		expect(owed(summarizing, later, false)).toBe("not told");
+		expect(owed(summarizing, later, 0)).toBe("not told");
 	});
 
-	// A compaction is when a session may no longer hold what it was
-	// told, and the count that says so has just moved.
-	it("is told again once it has compacted since the last telling", () => {
-		const later = line({ compactions: 6 }, NOON + 60_000);
+	// On 16 December 2026 a session that compacted twice in 132
+	// seconds was told twice, and one three times in its first two
+	// hours: a block read that often is one a session passes over.
+	it.each([
+		["once", "not told", 1],
+		["twice", "not told", 2],
+		["three times, which is the sign anew", "told", 3],
+		["five times", "told", 5],
+	])(
+		"having compacted %s since the last telling, is %s",
+		(_what, said, since) => {
+			const later = line({ compactions: 5 + since }, NOON + 60_000);
 
-		expect(owed(summarizing, later, true)).toBe("told");
-	});
+			expect(owed(summarizing, later, since)).toBe(said);
+		},
+	);
 
 	it("is told again where a sign holds that did not at the last telling", () => {
 		const later = line({ compactions: 5, unanswered: 3 }, NOON + 60_000);
 
-		expect(owed(summarizing, later, false)).toBe("told");
+		expect(owed(summarizing, later, 0)).toBe("told");
 	});
 
 	it("is not told again where a sign that held has gone and none is new", () => {
 		const both = line({ compactions: 5, unanswered: 3 });
 		const later = line({ compactions: 5 }, NOON + 60_000);
 
-		expect(owed(both, later, false)).toBe("not told");
+		expect(owed(both, later, 0)).toBe("not told");
 	});
 });
 
@@ -328,6 +362,18 @@ describe("the record of what sessions were told, and what they started", () => {
 		expect(splitLine(SAID, undefined)?.told_at).toBeNull();
 	});
 
+	// A line that says no tool is a `mesh_sprout` start, as every line
+	// kept before a spawn was counted is.
+	it("says the tool of a start a spawn made, and none of a sprout's", () => {
+		expect([
+			splitLine(SAID, undefined, { held: "a-session", by: "spawn" }),
+			splitLine(SAID, undefined, { held: "ab12cd34" }),
+		]).toEqual([
+			expect.objectContaining({ held: "a-session", by: "spawn" }),
+			expect.not.objectContaining({ by: expect.anything() }),
+		]);
+	});
+
 	it("says a line was not kept where its folder can't be written", () => {
 		const told = line({ compactions: 5 });
 		keepOutgrown(join(dir, "record"), told);
@@ -336,5 +382,19 @@ describe("the record of what sessions were told, and what they started", () => {
 			keepOutgrown(join(dir, "record", "2026-12-16.jsonl"), told),
 			"a line was kept in a folder that is a file",
 		).toBe(false);
+	});
+
+	// A start's line holds what its answer named, which is the one
+	// place a string from outside reaches the record.
+	it("keeps no line that would run past its bytes, and makes no file for it", () => {
+		const start = splitLine(SAID, undefined, {
+			held: "h".repeat(MOST_LINE_BYTES),
+		});
+		if (start === undefined) throw new Error("no line");
+
+		expect([
+			keepOutgrown(join(dir, "record"), start),
+			existsSync(join(dir, "record", "2026-12-16.jsonl")),
+		]).toEqual([false, false]);
 	});
 });
