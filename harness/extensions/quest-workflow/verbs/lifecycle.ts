@@ -250,7 +250,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = mintId("QEST");
+	const id = mintId("HYPH");
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
