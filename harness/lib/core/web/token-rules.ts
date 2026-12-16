@@ -56,7 +56,12 @@ export interface TokenRule {
 	readonly cookie?: string;
 	/** The path a read must be of or under, with no closing slash. */
 	readonly path?: string;
+	/** Whether a browser sent there is lent the token, as a read is. */
+	readonly browser?: true;
 }
+
+/** Who asks for a host's token: a page read, or a browser sent there. */
+export type Asks = "read" | "browser";
 
 /** What the section holds. */
 export interface WebSettings {
@@ -182,6 +187,7 @@ function isUnder(asked: string, path: string): boolean {
 export function ruleFor(
 	rules: readonly TokenRule[],
 	url: string,
+	_asks: Asks = "read",
 ): TokenRule | undefined {
 	let read: URL;
 	try {

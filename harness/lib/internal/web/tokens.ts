@@ -107,3 +107,7 @@ export function lending(
 			unsent === undefined ? answer : `${answer}\n\n${unsent}`,
 	};
 }
+
+/** The lending of one going of a browser. */
+export const browserLending: typeof lending = (load, mint) =>
+	lending(load, mint);
