@@ -138,3 +138,27 @@ fn a_node_that_names_its_socket_is_refused_all_the_same() {
     assert_eq!(status.code(), Some(77), "it ends refused: {err}");
     assert_eq!(err, NONE_SERVED, "its holds would lie in the shared folder");
 }
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_command_that_names_its_socket_asks_it_whatever_its_login_names() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let named = socket.to_str().expect("a socket named in text");
+
+    let asked = named_no_folder(home.path(), &["--socket", named, "sessions"])
+        .output()
+        .expect("sessions runs");
+    let (out, err) = said(&asked);
+
+    assert_eq!(
+        asked.status.code(),
+        Some(1),
+        "it ends as any failure: {err}"
+    );
+    assert!(
+        err.contains(&format!("no node answers at {named}")),
+        "having asked the socket it named, where no node is: {err}"
+    );
+    assert!(out.is_empty(), "and prints no line: {out}");
+}
