@@ -26,7 +26,8 @@
 # the record once, so a Mac that waits for days says so where it is
 # read. What it can't read is a wait too, never leave to build or to
 # ask. A commit that passed here and whose ask waited is asked for at a
-# later look whatever the green then is, with nothing built again. A
+# later look whatever the green then is, with nothing built again, but
+# not while the green is behind it, which is the ref set back. A
 # file named held in its state holds every look, and an ask within one:
 # an ask of this is a person's to update-to-main, which its pause
 # doesn't refuse, so the file is how a person keeps this Mac's node
@@ -36,10 +37,13 @@
 # commit is then the green, since a test that races under load fails one
 # run in many; two reds running are kept as a red, with the failed
 # tests' names, and nothing is built again until the pace is over and
-# the green has moved. An ask update-to-main refuses, or doesn't answer,
-# started nothing and is asked again at each look. One that fails is a
+# the green has moved. An ask update-to-main refuses, or doesn't answer
+# before a switch begins, is put off and asked again at each look, and
+# one put off for a whole pace is given up, since what is refused for
+# good would hold every newer green behind it. One that fails is a
 # switch that went back, so it is asked once more at the next look; a
-# second such end is kept, and the commit isn't asked for again. A red
+# second such end is kept, and so is one given up, and the commit isn't
+# asked for again. A red
 # kept and an ask kept are each told once, to the command given after
 # the settings, its line on standard input; what that answers is kept
 # with the commit's words, and a telling that fails is said and fails
@@ -47,7 +51,7 @@
 #
 # The record, <state>/record.jsonl, takes one line of JSON for each
 # start and end of a build, each ask, each wait, each red kept and each
-# ask refused twice. The lock, named apart, is a symbolic link whose
+# ask kept. The lock, named apart, is a symbolic link whose
 # target reads «PID keeps-up SHA» while a build runs here: a link is
 # made whole or not at all, fails where one stands, and is read without
 # opening anything. A builder that would have one cargo run at a time
@@ -257,8 +261,16 @@ tell() {
 # time it reads who is at the Mac: a file laid while a look builds or
 # waits for the keys holds its ask too.
 held() {
-  [ ! -e "${state}/held" ] ||
-    waits held "a file named held lies in its state, so it does nothing until that is removed"
+  local said="a file named held lies in its state, so it does nothing until that is removed"
+  [ -e "${state}/held" ] || return 0
+  # One hold is one line of the record, whichever commit the look it
+  # was laid under was about.
+  kept waits
+  [[ ${was} != *" held" ]] || {
+    say "${said}"
+    exit 0
+  }
+  waits held "${said}"
 }
 held
 
@@ -289,6 +301,9 @@ kept red
 read -r red reds red_at <<<"${was}" || true
 kept refused
 read -r refused asks _ <<<"${was}" || true
+kept put-off
+read -r put_off put_off_at <<<"${was}" || true
+[[ ${put_off_at:-} =~ ${number} ]] || put_off_at=0
 [[ ${asked_at:-} =~ ${number} ]] || asked_at=0
 [[ ${passed_at:-} =~ ${number} ]] || passed_at=0
 [[ ${reds:-} =~ ${number} ]] || reds=0
@@ -333,10 +348,10 @@ idle() {
 # here, once the Mac can spare the system's build and nobody is at it,
 # and keeps how that ended.
 ask() {
-  local at bad=0 rc=0 row said since target=$1 until=$((EPOCHSECONDS + waits_for)) why words
+  local at bad=0 first how put=0 rc=0 row said since target=$1 why words
+  local until=$((EPOCHSECONDS + waits_for))
   subject=${target}
   [ "${refused:-}" != "${target}" ] || bad=${asks}
-  held
   spare
   while :; do
     held
@@ -350,50 +365,95 @@ ask() {
   words=${state}/logs/${target}.ask.$((bad + 1)).log
   timeout "${ask_within}" update-to-main ask --at "${input}=${target}" >"${words}" 2>&1 || rc=$?
   stamp at "${EPOCHSECONDS}"
-  case "${rc}" in
-  0) ;;
-  # It started nothing: update-to-main refused it, as during a call or
-  # while another update runs, or its daemon didn't answer, as while it
-  # starts again. Neither is a switch that failed, so neither is
-  # counted, and the commit is asked for again at the next look.
-  69 | 77)
-    why="update-to-main ended ${rc} asked for ${input} at what passed here, which started nothing"
-    waits "ask ${rc}" "${why}" \
-      "${why}, so it is asked again at the next look; its words are kept in ${words}"
-    ;;
-  # A switch that fails goes back to the system it left, and each of
-  # the two starts the node again, so an ask that ends so is asked
-  # once more and no more.
-  *)
-    bad=$((bad + 1))
-    echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused"
-    [ "${bad}" -ge 2 ] || waits "ask ${rc}" \
-      "update-to-main ended ${rc} asked for ${input} at what passed here, and is asked once more"
-    printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s}' \
-      "${at}" "${target}" "${input}" "${rc}"
+  if [ "${rc}" -eq 0 ]; then
+    printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' \
+      "${at}" "${target}" "${input}"
     line "${row}"
-    said="update-to-main ended ${rc} at its second ask for ${input} at ${target}, which passed"
-    said+=" here, so this Mac's node stays where it is until a newer green passes;"
-    said+=" update-to-main's words are kept in ${words}"
-    say "${said}"
-    tell "${target}" "${said}"
-    exit 0
-    ;;
+    echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
+    rm -f "${state}/waits" "${state}/refused" "${state}/put-off"
+    say "asked for ${input} at ${target}, which passed here"
+    return 0
+  fi
+  # An ask put off began no switch: update-to-main refused it (77), as
+  # during a call or while another update runs, which it does before it
+  # switches; or its daemon didn't answer (69) and said no switch
+  # first, as while it starts again. A 69 after a switch began is the
+  # daemon reloaded under it, and counts as a switch that failed does:
+  # the node may have been started again.
+  case "${rc}" in
+  77) put=1 ;;
+  69) grep -qF '"step":"switching"' "${words}" 2>/dev/null || put=1 ;;
+  *) ;;
   esac
-  printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' "${at}" "${target}" "${input}"
+  if [ "${put}" -eq 1 ]; then
+    # It is no switch that failed, so it isn't counted, and the commit
+    # is asked for again at the next look. But a refusal may be for
+    # good, as of a commit behind what the Mac now runs, and what
+    # passed is asked for ahead of every newer green: one put off at
+    # each look for a whole pace is given up as one that failed twice
+    # is, so the green after it has its build.
+    first=${put_off_at}
+    if [ "${put_off:-}" != "${target}" ]; then
+      first=${EPOCHSECONDS}
+      echo "${target} ${first}" >"${state}/put-off"
+    fi
+    if [ $((EPOCHSECONDS - first)) -lt "${pace}" ]; then
+      why="update-to-main ended ${rc} asked for ${input} at what passed here, with no switch begun"
+      waits "ask ${rc}" "${why}" \
+        "${why}, so it is asked again at the next look; its words are kept in ${words}"
+    fi
+    bad=2
+    how="has ended ${rc}, with no switch begun, at each ask in ${pace} s for ${input} at ${target}"
+  else
+    # A switch that fails goes back to the system it left, and each of
+    # the two starts the node again, so an ask that ends so is asked
+    # once more and no more.
+    bad=$((bad + 1))
+    if [ "${bad}" -lt 2 ]; then
+      echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused"
+      waits "ask ${rc}" \
+        "update-to-main ended ${rc} asked for ${input} at what passed here, and is asked once more"
+    fi
+    how="ended ${rc} at its second ask for ${input} at ${target}"
+  fi
+  # Given up: kept as failed twice, which later looks leave alone.
+  echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused"
+  rm -f "${state}/put-off"
+  printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s}' \
+    "${at}" "${target}" "${input}" "${rc}"
   line "${row}"
-  echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
-  rm -f "${state}/waits" "${state}/refused"
-  say "asked for ${input} at ${target}, which passed here"
+  said="update-to-main ${how}, which passed here, so this Mac's node stays where it is until a"
+  said+=" newer green passes; update-to-main's words are kept in ${words}"
+  say "${said}"
+  tell "${target}" "${said}"
+  exit 0
 }
+
+# Git asks the remote by itself for a commit a clone kept without its
+# trees is named and lacks. That is forbidden for every question asked
+# of what is kept of main, which is said where main is read below.
+export GIT_NO_LAZY_FETCH=1
 
 # A commit that passed here and hasn't been asked for since is asked
 # for first, with nothing built, whatever the green now is: its ask
 # waited for someone to leave the Mac, or for update-to-main, and the
-# ref moved meanwhile. One whose ask failed twice is left.
+# ref moved meanwhile. One whose ask failed twice, or was given up, is
+# left. And none is asked for while the green is behind it, which is
+# the ref set back since it passed: it waits until the green is at it
+# or past it again. Git ends 1 for a green that doesn't hold it, and
+# otherwise where what is kept of main lacks the green, as one newer
+# than the last read, which is nothing known against the pass.
 if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
   [ "${passed_at}" -gt "${asked_at}" ]; then
   if [ "${refused:-}" != "${passed}" ] || [ "${asks}" -lt 2 ]; then
+    behind=0
+    [ "${passed}" = "${green}" ] ||
+      timeout "${look_within}" git --git-dir "${mains}" merge-base --is-ancestor "${passed}" \
+        "${green}" 2>/dev/null || behind=$?
+    if [ "${behind}" -eq 1 ]; then
+      subject=${passed}
+      waits "set back" "the green is behind what passed here, so that isn't asked for"
+    fi
     ask "${passed}"
     exit 0
   fi
@@ -438,9 +498,9 @@ fi
 #
 # Kept without their trees, the commits are a partial clone, and git asks
 # the remote by itself for a commit such a clone is named and lacks:
-# the green, where main doesn't hold it. That is forbidden here, so a
+# the green, where main doesn't hold it. That is forbidden above, so a
 # green off main is refused from what is kept and nothing of it is read.
-export GIT_NO_LAZY_FETCH=1
+#
 # Made at each look, which changes nothing in one that stands and mends
 # one a stopped look left half made.
 git init -q --bare "${mains}" || {
@@ -540,6 +600,21 @@ trap release EXIT
 
 # Words older than they are kept for go before more are written.
 find "${state}/logs" -type f -mtime "+${words_kept}" -delete 2>/dev/null || true
+# Nix's cache for the build takes each green's source and what it
+# evaluated of it, and removes none by itself. So it is made anew once
+# it is as old as words are kept for, whole, since Nix keeps git's
+# objects in it and one without its oldest files reads as broken; the
+# build after reads the flake's inputs again.
+since=${state}/cache/since
+stale=$(find "${since}" -mtime "+${words_kept}" -print 2>/dev/null) || stale=""
+if [ -n "${stale}" ]; then
+  rm -rf "${state}/cache"
+  mkdir -p "${state}/cache" || {
+    say "it can't make ${state}/cache anew, so it builds nothing"
+    exit 69
+  }
+fi
+[ -e "${since}" ] || : >"${since}" || true
 
 try=$((reds + 1))
 began=${EPOCHSECONDS}
@@ -598,8 +673,9 @@ trap - EXIT
 
 if [ "${rc}" -eq 0 ]; then
   echo "${green} ${ended}" >"${state}/passed"
-  rm -f "${state}/red" "${state}/refused"
+  rm -f "${state}/red" "${state}/refused" "${state}/put-off"
   refused=""
+  put_off=""
   ask "${green}"
   exit 0
 fi

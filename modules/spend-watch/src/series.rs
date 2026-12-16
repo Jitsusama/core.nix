@@ -288,6 +288,11 @@ impl Hours {
         let mut out: BTreeMap<i64, Vec<HourRow>> = BTreeMap::new();
         for row in rows {
             let (hour, session, quest, model, kind, provider, budget, cost) = row.map_err(fail)?;
+            // An id a log said as empty names no quest: kept as one, nine
+            // dollars under it outweighed a named quest's one, and stood
+            // in the way of a run's own where an agent's log said it
+            // (#12483's round, F1, F8).
+            let quest = quest.filter(|quest| !quest.is_empty());
             let row = HourRow {
                 session: self.names.of(&session),
                 quest: quest.map(|quest| self.names.of(&quest)),
@@ -335,16 +340,16 @@ type Repos = HashMap<String, Name>;
 /// piece says it, `subagent:<kind>`.
 type Agents = HashMap<String, (Name, Name)>;
 /// The quest a session served in each hour it spent in, by the session:
-/// the named one it spent most on that hour, the one read last where
-/// two tie, and none only where the hour named none. The hours don't
-/// say which it had loaded at an instant.
+/// the named one it spent most on that hour, the one whose id sorts
+/// last where two tie, as an hour's rows are read in their ids' order,
+/// and none only where the hour named none. The hours don't say which
+/// it had loaded at an instant.
 type Served = HashMap<Name, BTreeMap<i64, Option<Name>>>;
 
 /// The quest a session spent most on in an hour, as its rows are read.
 /// An hour's rows come by quest, so each quest's are one run of them,
-/// and a quest is weighed once, by the whole of its run: weighed row by
-/// row, one whose rows fell after a peak stood by the peak (round
-/// 000589, F17). Spend on no quest is weighed against none: a session
+/// and a quest is weighed once, by the whole of its run. Spend on no
+/// quest, or under an empty id, is weighed against none: a session
 /// that spent six dollars before it loaded a quest and five after, in
 /// one hour, started that hour's council for the quest (F1, F8).
 #[derive(Default)]
@@ -601,7 +606,12 @@ impl Inputs {
             let parent = self.names.of(&parent.unwrap_or_default());
             let known = Known {
                 quest: self.session_quest(&parent, hour),
-                repo: repos.get(parent.as_str()).cloned().unwrap_or_default(),
+                // No session is named by an empty id, so none's repo is
+                // a starterless run's, whatever row the logs with no
+                // header left under that id (#12483's round, F9).
+                repo: (repos.get(parent.as_str()).filter(|_| !parent.is_empty()))
+                    .cloned()
+                    .unwrap_or_default(),
                 budget: self.session_budget(logged_at, &parent, hour),
                 own: parent.clone(),
                 session: parent,
@@ -612,7 +622,10 @@ impl Inputs {
                 logged: None,
                 list: cost,
             };
-            let ids: Vec<String> = serde_json::from_str(&sessions).unwrap_or_default();
+            // An agent named by an empty id is none: kept, every log
+            // with no header would be read as that agent's (F10, F15).
+            let mut ids: Vec<String> = serde_json::from_str(&sessions).unwrap_or_default();
+            ids.retain(|id| !id.is_empty());
             for id in &ids {
                 let own = self.names.of(id);
                 self.subagents.insert(
