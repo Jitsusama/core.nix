@@ -4,7 +4,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{Error, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The endings of the files a carry leaves in `handover/MACHINE/` of a
 /// quest's scratch, after the name of the session carried, or of the
@@ -25,7 +25,11 @@ const RECORD: u64 = 256;
 /// the quest on the machine its session went to, and on every other,
 /// once no session worked it there.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Here(Option<Vec<String>>);
+pub struct Here {
+    /// Where the node records the machine's name, to read it anew.
+    record: Option<PathBuf>,
+    names: Option<Vec<String>>,
+}
 
 impl Here {
     /// This machine's names, with its hostname as the kernel says it.
@@ -51,21 +55,35 @@ impl Here {
     #[must_use]
     pub fn named(record: Option<&Path>, system: &str) -> Self {
         let Some(record) = record else {
-            return Self(None);
+            return Self::default();
+        };
+        let told = |names| Self {
+            record: Some(record.to_owned()),
+            names,
         };
         let recorded = match crate::parks::small(record, RECORD) {
             Ok(name) => Some(String::from_utf8_lossy(&name).into_owned()),
             Err(error) if absent(&error) => None,
-            Err(_) => return Self(None),
+            Err(_) => return told(None),
         };
         let names = recorded.as_deref().into_iter().chain([system]);
-        Self(names.map(label).collect())
+        told(names.map(label).collect())
+    }
+
+    /// This machine's names read again, where they aren't these: a
+    /// node records a name at each start, its first or one under a new
+    /// name, and a session then hands over in a folder these don't name.
+    fn anew(&self) -> Option<Self> {
+        let now = Self::read(self.record.as_deref());
+        (now != *self).then_some(now)
     }
 
     /// Whether `folder`, a machine's under a quest's handovers, is this
     /// machine's by its name.
     fn owns(&self, folder: &Path) -> bool {
-        let Some(names) = &self.0 else { return true };
+        let Some(names) = &self.names else {
+            return true;
+        };
         let name = folder.file_name().and_then(OsStr::to_str).and_then(label);
         name.is_some_and(|name| names.contains(&name))
     }
@@ -109,6 +127,15 @@ fn absent(error: &Error) -> bool {
 pub fn holds(workspace: &Path, here: &Here) -> bool {
     let marked = |machine: &Path| here.owns(machine) && any(machine, stands).unwrap_or(true);
     any(&workspace.join("handover"), marked).unwrap_or(true)
+}
+
+/// Whether a carry's mark holds the quest's `workspace` at a pass, by
+/// the names its survey read, `here`, or by this machine's as they
+/// read now where those differ: a name may be recorded between the two,
+/// and a mark in a folder either names is this machine's.
+#[must_use]
+pub fn holds_now(workspace: &Path, here: &Here) -> bool {
+    holds(workspace, here) || here.anew().is_some_and(|now| holds(workspace, &now))
 }
 
 /// Whether any entry of `folder` `holds`: none where it isn't there or

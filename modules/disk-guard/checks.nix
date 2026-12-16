@@ -415,8 +415,9 @@
   # words or as --state=dir, would fail here. That a node keeps its
   # ledgers in its state's shared/ is mycelium's own, which only its tests
   # can show. The name the home node goes by is read from that same state,
-  # where it records it for every command on the machine: read elsewhere,
-  # a carry's mark holds in any machine's folder.
+  # where it records it for every command on the machine: read where no
+  # record is, the hostname alone names the machine, and a session's done
+  # file in the folder its record names holds nothing where the two differ.
   disk-guard-reads-every-realms-ledgers =
     let
       words = unit: lib.splitString " " (toString unit.Service.ExecStart);

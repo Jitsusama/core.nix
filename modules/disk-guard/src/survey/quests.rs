@@ -14,10 +14,10 @@ use std::path::Path;
 impl Action {
     /// Whether a carry's mark holds its quest now, for what a survey
     /// offered beside a quest's `tmp/`, by the names of this machine
-    /// that survey read; never for any other.
+    /// that survey read or those it goes by now; never for any other.
     #[must_use]
     pub fn carried_now(&self) -> bool {
-        matches!(self, Action::Scratch { root, here, .. } if crate::carried::holds(root, here))
+        matches!(self, Action::Scratch { root, here, .. } if crate::carried::holds_now(root, here))
     }
 }
 

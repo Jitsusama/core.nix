@@ -56,12 +56,12 @@ let
     parked = "${stateHome}/pi/agentic-harness.pi/park-workflow/parked";
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
-    # Mycelium's ledger of each quest it shares between machines, naming
-    # the folders of its scratch it shares: where the home realm's node
-    # keeps them, and where each further realm's does, in its own state.
     # The home realm's node's record of the name this machine goes by,
     # which names the folder its sessions hand a quest over in.
     machine = "${stateHome}/mycelium/machine";
+    # Mycelium's ledger of each quest it shares between machines, naming
+    # the folders of its scratch it shares: where the home realm's node
+    # keeps them, and where each further realm's does, in its own state.
     shared = [
       "${stateHome}/mycelium/shared"
     ]

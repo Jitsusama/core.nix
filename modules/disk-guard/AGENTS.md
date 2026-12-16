@@ -478,7 +478,9 @@ or launchd, and [`home.nix`][2] the account's.
   and a survey reads the marks after the sessions, never before,
   so no survey finds a quest between the two with neither; a pass
   asks the marks again of what a survey offered beside `tmp/`,
-  just before it goes, by the names its survey read. A mark holds
+  just before it goes, by the names its survey read and by those
+  the machine goes by then, since a node records a name at each
+  start. A mark holds
   whatever its age and through any boot, since only whoever
   carried the session knows it came back or ended. A
   link or a folder by a mark's name is none, nor is a mark reached
@@ -488,12 +490,19 @@ or launchd, and [`home.nix`][2] the account's.
   looked at.
   `src/carried.rs` holds the reading, and repeats the two endings
   mycelium's carry gives its marks, which no check ties together.
-  Known and left: nothing takes a mark away when its session comes home or ends elsewhere,
+  Known and left: nothing takes a mark away when its session comes
+  home or ends elsewhere,
   so a quest once carried is held until its mark goes, and one is
   never removed by hand, since the share carries a removal to the
   machine that may yet read it; no line counts what the marks hold
   or says at a survey that one holds; a quest that is over gives up
   its whole workspace, marks and all, unless its ledgers share it;
+  a machine given a new name reads the marks of its earlier carries
+  as another machine's once its node has started under it, so what
+  those quests left goes by age, and no line says a survey couldn't
+  tell the machine's name and read every folder as its own; what a
+  carry lays on the machine it arrives at is held by nothing until
+  its session lives there;
   and the trees of a carried quest are held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
