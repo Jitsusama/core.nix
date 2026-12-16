@@ -7,19 +7,16 @@
 
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
-	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { claimLease } from "../../../extensions/spend-workflow/keeper.ts";
 import {
 	CAPTURES_FOLDER,
@@ -37,15 +34,13 @@ import {
 	NOON,
 	turnAged,
 } from "../../core/observability/ledger/aged.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("ledger-shed-run-");
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "ledger-shed-run-"));
-});
-
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = scratch();
 });
 
 const DAY_MS = 86_400_000;
@@ -96,7 +91,7 @@ const run = (over: Parameters<typeof settleShed>[1] = {}) =>
 describe("the ledger's shedding, settled", () => {
 	it("does nothing where no ledger stands", async () => {
 		expect(await run({ byHand: true })).toEqual({ kind: "none" });
-		expect(existsSync(join(dir, SHED_NAME))).toBe(false);
+		expect(existsSync(join(dir, SHED_NAME)), "no record is left").toBe(false);
 	});
 
 	it("takes nothing by itself before a first run by hand left its record", async () => {
@@ -147,7 +142,7 @@ describe("the ledger's shedding, settled", () => {
 			expect.objectContaining({ table: "turns", shed: 1, pieces: 1 }),
 		]);
 		const capture = said.capture as { file: string; bytes: number };
-		expect(statSync(join(dir, CAPTURES_FOLDER, capture.file)).size).toBe(
+		expect(lstatSync(join(dir, CAPTURES_FOLDER, capture.file)).size).toBe(
 			capture.bytes,
 		);
 		expect(said.bytes).toMatchObject({
@@ -173,7 +168,10 @@ describe("the ledger's shedding, settled", () => {
 
 		await run({ byHand: true });
 
-		expect(existsSync(join(dir, CAPTURES_FOLDER))).toBe(false);
+		expect(
+			existsSync(join(dir, CAPTURES_FOLDER)),
+			"no capture folder is made",
+		).toBe(false);
 		expect(record().capture).toBeUndefined();
 	});
 
@@ -194,7 +192,7 @@ describe("the ledger's shedding, settled", () => {
 
 	it("leaves the ledger to a pass that holds the lease", async () => {
 		await aged();
-		const release = claimLease(dir, NOON);
+		const release = claimLease(dir);
 
 		const settled = await run({ byHand: true });
 		release?.();
@@ -239,13 +237,13 @@ describe("the ledger's shedding, settled", () => {
 
 	it("shrinks the ledger once at a whole shedding's end when asked", async () => {
 		await aged(4000);
-		const before = statSync(join(dir, "ledger.db")).size;
+		const before = lstatSync(join(dir, "ledger.db")).size;
 
 		await run({ byHand: true, shrink: true });
 
 		const said = record() as { shrink?: { ms: number } };
 		expect(said.shrink?.ms).toEqual(expect.any(Number));
-		expect(statSync(join(dir, "ledger.db")).size).toBeLessThan(before / 2);
+		expect(lstatSync(join(dir, "ledger.db")).size).toBeLessThan(before / 2);
 	});
 
 	it("holds back the keeper's own shrink where one cost the apps more than its bar", async () => {
@@ -259,7 +257,10 @@ describe("the ledger's shedding, settled", () => {
 		});
 
 		expect(record()).toMatchObject({ shrink: { appsStallUs: 25_000 } });
-		expect(existsSync(join(dir, SHRINK_HELD_NAME))).toBe(true);
+		expect(
+			existsSync(join(dir, SHRINK_HELD_NAME)),
+			"the file that holds the keeper's shrink back stands",
+		).toBe(true);
 		const ledger = {
 			pages: async () => ({ pages: 100, free: 90, pageBytes: 4096 }),
 			shrink: async () => {
@@ -320,6 +321,6 @@ describe("a shedding's captures", () => {
 
 		await run();
 
-		expect(existsSync(old)).toBe(false);
+		expect(existsSync(old), "the old capture is gone").toBe(false);
 	});
 });

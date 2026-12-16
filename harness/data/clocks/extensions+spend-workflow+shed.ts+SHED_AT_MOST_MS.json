@@ -1,0 +1,7 @@
+{
+	"name": "SHED_AT_MOST_MS",
+	"where": "extensions/spend-workflow/shed.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long one run of the ledger's shedding goes on before it leaves the rest to the next morning's, so that it fits inside the daily measure's unit, which may run half an hour in all."
+}

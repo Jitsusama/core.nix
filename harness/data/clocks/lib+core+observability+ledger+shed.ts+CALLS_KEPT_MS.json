@@ -1,0 +1,7 @@
+{
+	"name": "CALLS_KEPT_MS",
+	"where": "lib/core/observability/ledger/shed.ts",
+	"number": 30,
+	"unit": "d",
+	"why": "How long the ledger keeps a tool call, an inner call and a dropped call's mark before a shedding takes it and leaves the day's count by tool: no reader asks for a call past thirty days, and they are most of the ledger's bytes."
+}

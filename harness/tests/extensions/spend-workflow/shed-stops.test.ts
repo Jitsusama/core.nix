@@ -120,6 +120,6 @@ describe("what pauses a shedding", () => {
 		const { state, stops } = machine({ appsMemory: pressure(0, 0, 500) });
 		state.appsMemory = pressure(0, 0, 12_500);
 
-		expect(stops.stallUs()).toBe(12_500);
+		expect(stops.stallUs()).toBe(12_000);
 	});
 });

@@ -26,7 +26,11 @@ export {
 	openLedgerReader,
 	openTurnStore,
 	SHRINK_STOPPED,
+	type ShedMarks,
+	type ShedTable,
+	type ShedTableName,
 	type Shrunk,
+	shedLedger,
 	shrinkLedger,
 	type TurnStore,
 } from "./store.ts";
