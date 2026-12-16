@@ -1049,8 +1049,7 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         if said.len() == ALSO_AT_MOST {
             break;
         }
-        let his =
-            wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants);
+        let his = his_beside(wants);
         let who = json!(known(one.address(), wants));
         let want = want_id(wants);
         let served = want.as_ref().is_some_and(|want| wants_said.contains(want));
@@ -1060,6 +1059,13 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         }
     }
     said
+}
+
+/// Whether a want its session lists beside the one it leads with
+/// (`wanting`) is Joel's to answer: put to him, no action, and no ask
+/// for a secret.
+pub(crate) fn his_beside(wants: &Value) -> bool {
+    wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants)
 }
 
 /// The most of a want's whole question read, in characters, as the
@@ -1595,7 +1601,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
 /// The id a want is known to its session by: its kind and when it
 /// began, to the millisecond (`<kind>@<since>`, as the harness makes
 /// one). None where it says no time that can be read.
-fn want_id(wants: &Value) -> Option<String> {
+pub(crate) fn want_id(wants: &Value) -> Option<String> {
     let since = clock::ms_of(&wants["since"])?;
     let kind = wants["kind"].as_str().unwrap_or("");
     Some(format!("{kind}@{}", clock::text_of(since)))

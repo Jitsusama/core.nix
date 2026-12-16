@@ -285,17 +285,25 @@ and its folder's name), the door finds no row of Code's.
   says it, while the cell stands as it would wanting nothing. A put-off
   has no undo, so typing the cell's name finds what it asks on its row.
   One stuck says why instead, and one out of reach what it last asked.
-- `note`, of a cell he has written to about its ask: one item,
-  "written to {time} · waiting for its reply", `at` when his line came
-  and `as` `moment`, never ahead of the realm's moment. It is read by
+- `note`, of a cell he has written to about the want it leads with:
+  one item, "written to {time} · waiting for its reply", `at` when his
+  line came as its session said it and `as` `moment`. It is read by
   the one function For You's record of a want is made with: a question
   whose `writtenTo` is text that reads as a time, for as long as the
-  presence says it. The cell then stands as it would wanting nothing
-  and is counted so, and its page's Standing row carries the same
-  `note`. One stuck says why instead; one ended or out of reach says
-  nothing of his line. What the shell alone knows, an answer of his
-  put and not yet taken, is not read: a cell he answered from the
-  launcher counts as needing him until its session says his line came.
+  presence says it. A cell that runs then stands as it would wanting
+  nothing and is counted so, and its page's Standing row carries the
+  same `note`, which stands only on a cell moving or quiet. A cell
+  keeps needing him, and notes nothing of his line, where it can make
+  no reply (parked or paused) or where another want of his stands
+  beside the first and unwritten to (`wanting`: his, no act of the
+  launcher's and no secret, another asking than the first). One whose
+  ask he put off keeps the ask as its note; one stuck says why; one
+  ended or out of reach says nothing of his line. Two readers still
+  differ. The shell alone knows an answer of his put and not yet
+  taken, so a cell he answered from the launcher counts as needing him
+  until its session says his line came. And the session rows made
+  before these places know nothing of `writtenTo`, so such a row
+  still stands as needing him.
 - `note`, of an ended cell: where it ran, its machine and its repository
   or folder, as Recent's row of it said.
 - `side`, of a cell that needs him: how long it has asked is counted
@@ -898,7 +906,10 @@ On a cell's page as the daemon makes it today:
   after Needs You For, and first where the drawer says no such fact. A
   part the want doesn't say has no fact, never the unread mark, and an
   ask for a secret says none. Each is held to one line and its length
-  as For You's record holds it.
+  as For You's record holds it. On the drawer of a cell asking at
+  length only Options and Its Choice stay in the glance, what he
+  chooses between; Led to It and Holds Up lead its fold (`nerd`),
+  ahead of what else gave way.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
