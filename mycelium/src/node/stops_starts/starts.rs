@@ -13,19 +13,25 @@
 //! more begins for [`SETTLES_WITHIN`], so the machine started is
 //! weighed by the watch before another is asked for.
 
-use std::io;
+use std::fs;
+use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use jiff::Timestamp;
+use rustix::fs::{Mode, OFlags};
 use serde::Serialize;
 use tokio::time::Instant;
 
-use super::super::Shared;
-use super::Line;
-use super::acts::Acting;
-use super::armed::{May, Outside};
-use crate::made::Made;
+use super::super::demand::names_a_machine;
+use super::super::{Shared, still_asked};
+use super::acts::{self, Acting};
+use super::armed::{ARMED, May, Outside};
+use super::{Line, keep_as};
+use crate::balance::Act;
+use crate::facts::{self, Readiness};
+use crate::made::{self, Made};
 use crate::store::Store;
 
 /// The file, in the folder a node's looks are kept in, of the
@@ -59,13 +65,45 @@ static LAID: Mutex<()> = Mutex::new(());
 /// When it can't be read, isn't a plain file or holds more than
 /// [`STOPPED_HOLDS`] bytes.
 pub(super) fn stopped(folder: &Path) -> io::Result<Vec<String>> {
-    todo!()
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let file = match rustix::fs::open(folder.join(STOPPED), flags, Mode::empty()) {
+        Ok(file) => fs::File::from(file),
+        Err(rustix::io::Errno::NOENT) => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    };
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::other("it isn't a plain file"));
+    }
+    let mut text = String::new();
+    file.take(STOPPED_HOLDS.saturating_add(1))
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > STOPPED_HOLDS {
+        return Err(io::Error::other("it holds more than it may"));
+    }
+    let mut names: Vec<String> = Vec::new();
+    for name in text.lines().filter(|one| names_a_machine(one)) {
+        if !names.iter().any(|kept| kept == name) {
+            names.push(name.to_owned());
+        }
+    }
+    Ok(names)
 }
 
 /// Lays `names` as the file in `folder`, whole: written beside it
 /// and put in its place, so a read finds the old file or the new.
 fn lay(folder: &Path, names: &[String]) -> io::Result<()> {
-    todo!()
+    let beside = folder.join(format!("{STOPPED}.new"));
+    let flags =
+        OFlags::WRONLY | OFlags::CREATE | OFlags::TRUNC | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let opened = rustix::fs::open(&beside, flags, Mode::from_raw_mode(0o600))?;
+    let mut file = fs::File::from(opened);
+    let mut text = names.join("\n");
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    fs::rename(&beside, folder.join(STOPPED))
 }
 
 /// Keeps `machine` in the file in `folder` as the last stopped, the
@@ -76,7 +114,16 @@ fn lay(folder: &Path, names: &[String]) -> io::Result<()> {
 /// When its name could be no machine's, or the file can't be read
 /// or laid.
 pub(super) fn keep_stopped(folder: &Path, machine: &str) -> io::Result<()> {
-    todo!()
+    if !names_a_machine(machine) {
+        return Err(io::Error::other("its name could be no machine's"));
+    }
+    let _laid = LAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut names = stopped(folder)?;
+    names.retain(|one| one != machine);
+    names.push(machine.to_owned());
+    let over = names.len().saturating_sub(STOPPED_MOST);
+    names.drain(..over);
+    lay(folder, &names)
 }
 
 /// Keeps `machines` in the file in `folder` no longer, answering
@@ -86,7 +133,14 @@ pub(super) fn keep_stopped(folder: &Path, machine: &str) -> io::Result<()> {
 ///
 /// When the file can't be read or laid.
 pub(super) fn forget_stopped(folder: &Path, machines: &[String]) -> io::Result<bool> {
-    todo!()
+    let _laid = LAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut names = stopped(folder)?;
+    let held = names.len();
+    names.retain(|one| !machines.contains(one));
+    if names.len() == held {
+        return Ok(false);
+    }
+    lay(folder, &names).map(|()| true)
 }
 
 /// The machine a look's `line` has an armed node start, where it
@@ -101,7 +155,14 @@ pub(super) fn due_start(
     up: &[String],
     mut begins: impl FnMut(&str) -> bool,
 ) -> Option<String> {
-    todo!()
+    let would = line.would.as_ref().filter(|_| line.acts)?;
+    if would.act != Act::Start {
+        return None;
+    }
+    (stopped.iter().rev())
+        .filter(|one| **one != line.machine && may.contains_key(*one) && !up.contains(one))
+        .find(|one| begins(one))
+        .cloned()
 }
 
 /// When an armed node's last start ended well, in memory alone.
@@ -111,13 +172,14 @@ pub(super) struct Started(Arc<Mutex<Option<Instant>>>);
 impl Started {
     /// Keeps that a start ended well at `now`.
     pub(super) fn at(&self, now: Instant) {
-        todo!()
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(now);
     }
 
     /// Whether a start may begin at `now`: none ended well inside
     /// [`SETTLES_WITHIN`].
     pub(super) fn settled(&self, now: Instant) -> bool {
-        todo!()
+        let last = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        last.is_none_or(|last| now.saturating_duration_since(last) >= SETTLES_WITHIN)
     }
 }
 
@@ -135,7 +197,18 @@ impl Starting {
     /// What the node's log is told of a file read as `read` says:
     /// why it wasn't, where that differs from the look before.
     pub(super) fn read(&mut self, read: &Result<Vec<String>, String>) -> Option<String> {
-        todo!()
+        let why = read.as_ref().err().cloned();
+        let said = why
+            .as_ref()
+            .filter(|why| self.unread.as_ref() != Some(*why));
+        let said = said.map(|why| {
+            format!(
+                "starts no machine by its looks: the file of those it stopped can't be \
+                 read: {why}"
+            )
+        });
+        self.unread = why;
+        said
     }
 }
 
@@ -164,14 +237,38 @@ pub(super) enum Begun {
 impl Begun {
     /// What the node's log is told of `machine`'s asking.
     pub(super) fn said(&self, machine: &str) -> String {
-        todo!()
+        match self {
+            Self::Started => format!(
+                "started {machine} by its look: its watch held one more, it had stopped the \
+                 machine itself, and its provider started it"
+            ),
+            Self::NotOurs(why) => format!(
+                "left {machine} stopped, which its look would start: it isn't this node's \
+                 to start, since {why}"
+            ),
+            Self::Refused(refused) => format!(
+                "left {machine} stopped, which its look would start: its provider didn't \
+                 start it: {}",
+                refused.escape_debug()
+            ),
+        }
     }
 }
 
 /// Keeps `machine` in the file in `folder` as one this node stopped
 /// by a look, telling its log where it can't.
 pub(super) async fn stopped_now(folder: &Path, machine: &str) {
-    todo!()
+    let (within, one) = (folder.to_owned(), machine.to_owned());
+    let kept = tokio::task::spawn_blocking(move || keep_stopped(&within, &one))
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|kept| kept.map_err(|error| error.to_string()));
+    if let Err(error) = kept {
+        said!(
+            "stopped {machine} and can't keep that it did, so no look of its starts it \
+             again: {error}"
+        );
+    }
 }
 
 impl<S: Store> Shared<S> {
@@ -191,7 +288,52 @@ impl<S: Store> Shared<S> {
         (asking, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        todo!()
+        let wants = |would: &crate::balance::Would| would.act == Act::Start;
+        if !line.acts || !line.would.as_ref().is_some_and(wants) {
+            return;
+        }
+        let now = Instant::now();
+        if !starting.started.settled(now) {
+            return;
+        }
+        let within = folder.to_owned();
+        let read = tokio::task::spawn_blocking(move || stopped(&within))
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|read| read.map_err(|error| error.to_string()));
+        if let Some(said) = starting.read(&read) {
+            said!("{said}");
+        }
+        let Ok(names) = read else {
+            return;
+        };
+        let said_at = Timestamp::now();
+        let others = self.others();
+        let up: Vec<String> = (names.iter())
+            .filter(|name| {
+                (others.iter()).any(|one| one.name == **name && acts::said_now(one, said_at))
+            })
+            .cloned()
+            .collect();
+        if !up.is_empty() {
+            let (within, gone) = (folder.to_owned(), up.clone());
+            let forgot = tokio::task::spawn_blocking(move || forget_stopped(&within, &gone));
+            if matches!(forgot.await, Ok(Ok(true))) {
+                said!(
+                    "keeps {} as stopped no longer: each says itself now, started by \
+                     another",
+                    up.join(", ")
+                );
+            }
+        }
+        let begins = |one: &str| asking.begin(one, now);
+        let Some(machine) = due_start(line, may, &names, &up, begins) else {
+            return;
+        };
+        said!("asks to start {machine}, which it stopped by a look and root armed it for");
+        let asked = (machine.clone(), may.get(&machine).cloned().flatten());
+        let held = (asking.clone(), starting.started.clone());
+        tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
     }
 
     /// How `machine` is started again, or why it isn't this node's
@@ -207,7 +349,53 @@ impl<S: Store> Shared<S> {
         machine: &str,
         outside: Option<&Outside>,
     ) -> Result<ToStart, String> {
-        todo!()
+        let book = self.book.clone();
+        let standing = tokio::task::spawn_blocking(move || book.standing())
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|read| read.map_err(|error| error.to_string()))
+            .map_err(|error| format!("its book of makes can't be read: {error}"))?;
+        let made = (standing.made.into_iter().rev()).find(|made| made.machine == machine);
+        if let Some(made) = made {
+            if made.until <= Timestamp::now() {
+                return Err("its make's time is up, and its provider ends it".to_owned());
+            }
+            let Some(provider) = still_asked(&self.providers, &made.provider).cloned() else {
+                return Err(format!(
+                    "it was made by {}, which this node no longer asks",
+                    made.provider
+                ));
+            };
+            let ready = |one: &facts::Machine| one.name == machine && one.state == Readiness::Ready;
+            if self.others().iter().any(ready) {
+                return Err(
+                    "its record reads ready still, and the asking every start of a make \
+                     shares asks nothing of a machine that reads up"
+                        .to_owned(),
+                );
+            }
+            let asker = (made.asker.clone()).unwrap_or_else(|| made::UNKNOWN.to_owned());
+            return Ok(ToStart::Made(Box::new(made), provider, asker));
+        }
+        let Some(outside) = outside else {
+            return Err(
+                "its book holds no make of it standing, and the file that arms the node \
+                 says no place of it"
+                    .to_owned(),
+            );
+        };
+        let [provider] = &*self.providers else {
+            return Err(format!(
+                "its book holds no make of it standing, and the node asks {} providers, \
+                 not the one it would take to know whose it is",
+                self.providers.len()
+            ));
+        };
+        Ok(ToStart::Outside(
+            provider.clone(),
+            outside.place.clone(),
+            outside.asker.clone(),
+        ))
     }
 
     /// Asks `machine`'s provider to start it again where it is this
@@ -216,7 +404,27 @@ impl<S: Store> Shared<S> {
     /// by the asking every start of it shares
     /// ([`Self::started_again`]), so the node dials it once it runs.
     pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>) -> Begun {
-        todo!()
+        let how = match self.how_to_start(machine, outside).await {
+            Ok(how) => how,
+            Err(why) => return Begun::NotOurs(why),
+        };
+        let answer = match how {
+            ToStart::Made(made, provider, asker) => {
+                let mut going = self.started_again(&made, provider, asker);
+                match going.wait_for(Option::is_some).await {
+                    Ok(answer) => answer.as_ref().map(|(answer, _)| answer.clone()),
+                    Err(_) => None,
+                }
+                .unwrap_or_else(|| Err("the node stopped as it was asked".to_owned()))
+            }
+            ToStart::Outside(provider, place, asker) => {
+                made::start_again(&provider, &place, &asker).await
+            }
+        };
+        match answer {
+            Ok(()) => Begun::Started,
+            Err(refused) => Begun::Refused(refused),
+        }
     }
 
     /// One asking to start `machine`, begun by a look: made, its
@@ -230,6 +438,40 @@ impl<S: Store> Shared<S> {
         (asking, started): (Acting, Started),
         folder: PathBuf,
     ) {
-        todo!()
+        let ended = self.starts(&machine, outside.as_ref()).await;
+        let now = Instant::now();
+        asking.end(&machine, now);
+        said!("{}", ended.said(&machine));
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "start": machine,
+            "ended": ended,
+        });
+        let began = ended == Begun::Started;
+        let kept = tokio::task::spawn_blocking(move || {
+            let forgot = if began {
+                forget_stopped(&folder, &[machine]).map(|_| ())
+            } else {
+                Ok(())
+            };
+            (keep_as(&folder, &at, &line), forgot)
+        })
+        .await;
+        if began {
+            started.at(now);
+        }
+        match kept {
+            Ok((Ok(true), Ok(()))) => {}
+            Ok((Ok(false), _)) => {
+                said!("how its asking to start a machine ended isn't kept: its day's file is full");
+            }
+            Ok((Err(error), _) | (_, Err(error))) => {
+                said!("how its asking to start a machine ended isn't kept whole: {error}");
+            }
+            Err(error) => said!("how its asking to start a machine ended isn't kept: {error}"),
+        }
     }
 }

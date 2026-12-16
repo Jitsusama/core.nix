@@ -532,8 +532,10 @@ impl<S: Store> Shared<S> {
     /// Where root armed it ([`armed::ARMED_AT`]), a look that says to
     /// stop a machine the file names begins an asking of it
     /// ([`Self::asks_stop`]), one that says to empty such a machine
-    /// begins its emptying ([`Self::asks_empty`]), and its log is told
-    /// as the arming changes ([`Self::acts_by`]).
+    /// begins its emptying ([`Self::asks_empty`]), one that says to
+    /// start a machine begins the start of one it stopped
+    /// ([`Self::starts_by`]), and its log is told as the arming
+    /// changes ([`Self::acts_by`]).
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut looped = Looped::laying(self.stops_starts.clone());
@@ -573,6 +575,8 @@ impl<S: Store> Shared<S> {
             if let Some(may) = may {
                 line.word = armed::ARMED;
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
+                let held = (&hands.stopping, &mut hands.starting);
+                self.starts_by(&line, &may, held, &folder).await;
             } else {
                 self.acts_no_more(&hands);
             }
