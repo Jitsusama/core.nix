@@ -29,6 +29,7 @@ import {
 	saidLine,
 	whatWaits,
 	whollyRead,
+	YOU_SAID_ELSEWHERE,
 } from "./tools/person.ts";
 
 /** How long opening a link may take before it counts as failed. */
@@ -43,6 +44,8 @@ export interface NeedsDeps {
 	readonly now?: () => number;
 	/** This machine's short name, for a cell that names none. */
 	readonly machine?: string;
+	/** The environment, which says whether this machine names a worker socket. */
+	readonly env?: NodeJS.ProcessEnv;
 }
 
 /** One row he can pick: a cell's want, a look, or what he said to one. */
@@ -60,7 +63,14 @@ const LEAVE = "Leave it";
 /** Show what waits on the person, and take the act he picks. */
 export async function needsCommand(deps: NeedsDeps): Promise<void> {
 	const now = deps.now?.() ?? Date.now();
-	const waits = await whatWaits(deps.exec, deps.looks, now);
+	const waits = await whatWaits(
+		deps.exec,
+		deps.looks,
+		now,
+		undefined,
+		undefined,
+		deps.env,
+	);
 	// A read that failed is said, never shown as nothing waiting.
 	if (!waits.needs.ok) {
 		deps.ui.notify(
@@ -75,10 +85,15 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 		);
 	}
 	if (!waits.said.ok) {
-		deps.ui.notify(
-			`What you said couldn't be read: ${waits.said.reason}`,
-			"warning",
-		);
+		// A node that keeps none of it failed at nothing, so it is no warning.
+		if (waits.said.elsewhere) {
+			deps.ui.notify(YOU_SAID_ELSEWHERE, "info");
+		} else {
+			deps.ui.notify(
+				`What you said couldn't be read: ${waits.said.reason}`,
+				"warning",
+			);
+		}
 	}
 	const needs = waits.needs.ok ? waits.needs.needs : [];
 	const looks = waits.looks.ok ? waits.looks.looks : [];
