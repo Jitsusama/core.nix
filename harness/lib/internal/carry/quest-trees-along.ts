@@ -77,11 +77,7 @@ import {
 	parseSessionRecord,
 	type SessionRecord,
 } from "../quest/sessions/session-registry.ts";
-import {
-	type RostersRead,
-	rostersRead,
-	unreadRostersSaid,
-} from "../session/host-holds.ts";
+import { rostersRead, unreadRostersSaid } from "../session/host-holds.ts";
 import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
 import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
@@ -147,7 +143,7 @@ export interface AlongPlaces {
 	 * What the hosts' rosters here keep and which of them couldn't be
 	 * read, from one reading of each; `rostersRead` by default.
 	 */
-	readonly rosters?: () => RostersRead;
+	readonly rosters?: typeof rostersRead;
 	/** Reads the tree records; off the thread by default (`recordsOff`). */
 	readonly read?: (dir: string) => Promise<RecordsRead>;
 }
