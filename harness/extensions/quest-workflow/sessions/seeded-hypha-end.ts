@@ -91,7 +91,7 @@ export async function retireUntouchedAtQuit(
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		process.stderr.write(
-			`[quest-workflow] a quit couldn't weigh the hypha its sprout made: ${why}\n`,
+			`[hypha] a quit couldn't weigh the hypha its sprout made: ${why}\n`,
 		);
 		return undefined;
 	}
