@@ -35,6 +35,7 @@ mod sources;
 mod stopped;
 mod stops_and_starts;
 mod talked;
+mod unplaced;
 mod work_disk;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
@@ -49,6 +50,7 @@ pub use sources::Sources;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
+pub use unplaced::Unplaced;
 pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -660,6 +662,14 @@ pub struct Machine {
         deserialize_with = "own_node::heard"
     )]
     pub node: Option<Box<OwnNode>>,
+    /// The runs it holds for placing on others, sent to no door yet,
+    /// as its placer's file says them ([`Unplaced`]); none as said there.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "unplaced::heard"
+    )]
+    pub unplaced: Option<Unplaced>,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
@@ -1156,6 +1166,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         starts_under: BuiltFrom::starts_under(&sources.system),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
+        unplaced: Unplaced::read(sources, now),
         misread: Vec::new(),
     }
 }
@@ -2016,6 +2027,8 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
+    // The runs its placer holds, sent to no door yet.
+    mod says_what_it_holds_unplaced;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
