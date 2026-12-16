@@ -133,6 +133,7 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
+import { parkAstray } from "./worker-asked.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -477,6 +478,11 @@ export interface WatchOptions {
 	 * begins a carried session, to the program the launcher asks.
 	 */
 	readonly asksBegins?: (session: string) => string | undefined;
+	/**
+	 * The folder a worker machine's node said this session's hold was
+	 * begun in, or nothing where it said none or has yet to answer.
+	 */
+	readonly heldIn?: () => string | undefined;
 	/**
 	 * Why a worker machine's node wouldn't wake this session for a
 	 * message once parked, or nothing where it would
@@ -969,6 +975,19 @@ export function watch(
 			return `${messageOf(thrown)}; ${owing.stands}`;
 		}
 	};
+	// Why a worker machine's session would not wake as itself: for its
+	// person's Park, `asked`, or for the clock's.
+	const wakesAstray = (asked: boolean): string | undefined => {
+		const seat = {
+			folder: ctx.cwd,
+			record: ctx.sessionManager.getSessionFile(),
+			reads: options.startReads ?? roomStartReads(),
+			begins: lookBegins,
+		};
+		return asked
+			? parkAstray({ ...seat, heldIn: options.heldIn?.() }, env)
+			: wakeAstray({ ...seat, args }, env);
+	};
 	// A check answers what would refuse a park once the run settles, and
 	// parks nothing, writing nothing its holder would read.
 	const decide = (
@@ -998,20 +1017,11 @@ export function watch(
 		if (hosted() && !parkingHost()) return HOST_PARKS;
 		// The clock's own park of a worker machine's session, which nobody
 		// chose: only one whose wake would come back as itself
-		// (worker-clock.ts). Its person's Park is theirs, as it was.
+		// (worker-clock.ts). Its person's Park is theirs, but for a wake
+		// that would lose them the session (worker-asked.ts), weighed by
+		// what its node said as it started: nothing is asked of it yet.
 		const onClock = room && !asked;
-		const astray = onClock
-			? wakeAstray(
-					{
-						args,
-						folder: ctx.cwd,
-						record: ctx.sessionManager.getSessionFile(),
-						reads: options.startReads ?? roomStartReads(),
-						begins: lookBegins,
-					},
-					env,
-				)
-			: undefined;
+		const astray = room ? wakesAstray(asked) : undefined;
 		if (astray !== undefined) return astray;
 		const ask: ParkAsk = {
 			session,

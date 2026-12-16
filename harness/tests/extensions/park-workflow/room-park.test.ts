@@ -47,13 +47,15 @@ import { quietFor, until } from "../../support/until.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /**
- * A room whose launcher keeps a seat's conversation across a start.
- * It says nothing of where a wake begins, and the seat's folder is not
- * there, either of which holds the idle clock and neither its person.
+ * A room whose launcher keeps a seat's conversation across a start
+ * and begins a wake where the conversation was made. The seat's folder
+ * is not there, which holds the idle clock and not its person. A room
+ * that says nothing of where a wake begins is worker-asked.test.ts's.
  */
 const ROOM = {
 	MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
 	PI_ROOM_KEEPS_SESSIONS: "1",
+	PI_ROOM_BEGINS_WHERE_HELD: "1",
 };
 /** What its node answers stands once the hold is named and marked. */
 const STANDS = "its hold here is marked parked and named";
