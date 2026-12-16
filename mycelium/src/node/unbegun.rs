@@ -182,16 +182,28 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Stands in for the end a carry this node carries on asks of
-    /// `to`'s node, of the hold `held` there in which the arrival of
-    /// the session going by `address` runs: it asks nothing.
+    /// Asks `to`'s node, through this node's link with it, to end the
+    /// hold `held` there, in which the arrival of the session going by
+    /// `address` runs: for a carry this node carries on, whose wait ran
+    /// out on an arrival with no done file there to begin from. It is
+    /// asked as the start's own cell asks an end of it, so `to` ends
+    /// the hold only where its book keeps it as a start this machine
+    /// relayed ([`Self::ask_end`]). Why it wasn't ended is said as a
+    /// session is told it: who spoke, that machine or the link to it.
     pub(super) async fn end_arrival(
         &self,
         to: &str,
         address: &str,
         held: &str,
     ) -> Result<(), String> {
-        todo!("no end is asked of {to} for {address}'s arrival in {held}")
+        said!(
+            "asking {to} to end {}, the arrival of {address}, whose done file {to} never said \
+             it holds",
+            held.escape_debug()
+        );
+        let by = hold::end::Asker::Starter(address.to_owned());
+        let ended = self.ask_end(to, held, by).await;
+        ended.map(drop).map_err(|why| why.to_a_session(to, held))
     }
 
     /// Answers whether the arrival `asked` names began no session on
