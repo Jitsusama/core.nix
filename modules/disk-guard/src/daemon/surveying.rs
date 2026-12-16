@@ -405,6 +405,7 @@ impl Guard {
             unread: Vec::new(),
             parks: &parks,
             parked: (0, Vec::new()),
+            carried: crate::carried::Held::default(),
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -428,8 +429,7 @@ impl Guard {
         if part.is_some() {
             return Ok((scan, offers));
         }
-        (self.kept, self.survey_said) = (kept, Some(said));
-        self.ledgers_noted = ledger_notes;
+        (self.kept, self.survey_said, self.ledgers_noted) = (kept, Some(said), ledger_notes);
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
         offers.extend(self.garbage_offers(tick));
