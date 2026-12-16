@@ -46,28 +46,28 @@ import {
 	type HostKind,
 	hostKey,
 	hostRealm,
-} from "../../host/service/address.ts";
+} from "../../../host/service/address.ts";
 import type {
 	SpawnHostSetting,
 	StartHostSetting,
-} from "../../lib/core/quest/config.ts";
-import { startsOwn } from "../../lib/internal/automated.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
+} from "../../../lib/core/quest/config.ts";
+import { startsOwn } from "../../../lib/internal/automated.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import {
 	firstWordsDir,
 	leaveFirstWords,
 	recordTaking,
 	takeFirstWords,
-} from "../../lib/internal/quest/sessions/first-words.ts";
-import { carriedEnvironment } from "../../lib/internal/session/carried-environment.ts";
-import { isThinkingLevel } from "../../lib/thinking/index.ts";
-import { spawnHostSetting, startHostSetting } from "./config.ts";
-import { agentCommand } from "./verbs/spawn-held.ts";
+} from "../../../lib/internal/quest/sessions/first-words.ts";
+import { carriedEnvironment } from "../../../lib/internal/session/carried-environment.ts";
+import { isThinkingLevel } from "../../../lib/thinking/index.ts";
+import { spawnHostSetting, startHostSetting } from "../config.ts";
+import { agentCommand } from "../verbs/spawn-held.ts";
 import {
 	type ControlCall,
 	hostBySetting,
 	spawnInHost,
-} from "./verbs/spawn-host.ts";
+} from "../verbs/spawn-host.ts";
 
 /** The variable naming the quest a spawned pi loads as it starts. */
 const AUTOLOAD_VARIABLE = "QUEST_WORKFLOW_AUTOLOAD_ID";
@@ -114,7 +114,10 @@ export function launchedSpawn(
 }
 
 /** The value a flag is given, as `--flag value` or `--flag=value`, up to `--`. */
-function flagValue(argv: readonly string[], flag: string): string | undefined {
+export function flagValue(
+	argv: readonly string[],
+	flag: string,
+): string | undefined {
 	for (let at = 0; at < argv.length; at += 1) {
 		const arg = argv[at] ?? "";
 		if (arg === "--") return undefined;
@@ -125,7 +128,7 @@ function flagValue(argv: readonly string[], flag: string): string | undefined {
 }
 
 /** `provider/id`, with a thinking level after a colon, as spawn words it. */
-function modelOf(
+export function modelOf(
 	named: string | undefined,
 ): Pick<LaunchedSpawn, "model" | "thinkingLevel"> {
 	if (!named) return {};

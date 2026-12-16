@@ -87,11 +87,14 @@ export interface EndedTerminalPi {
 /**
  * Run a plain pi as {@link startTerminalPi} starts one, for a pi that
  * ends on its own, answering once it has, or failing after `withinMs`.
+ * With `hangUp`, its terminal hangs up once that settles, as a hold's
+ * does when the hold is stopped.
  */
 export async function runTerminalPi(
-	options: TerminalStart & { withinMs: number },
+	options: TerminalStart & { withinMs: number; hangUp?: Promise<unknown> },
 ): Promise<EndedTerminalPi> {
 	const run = inTerminal(options);
+	void options.hangUp?.then(() => run.child.kill("SIGHUP"));
 	// any time: a pi still running at the bound has already failed it.
 	const timer = setTimeout(() => run.child.kill("SIGKILL"), options.withinMs);
 	const [code, signal] = (await run.exited) as [number | null, string | null];

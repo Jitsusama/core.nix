@@ -51,7 +51,6 @@ extensions/quest-workflow/ends-with-quest.ts 3
 extensions/quest-workflow/enforce.ts 8
 extensions/quest-workflow/first-turn-watch.ts 1
 extensions/quest-workflow/guard.ts 5
-extensions/quest-workflow/launched-spawn.ts 3
 extensions/quest-workflow/lifecycle.ts 3
 extensions/quest-workflow/lookup.ts 1
 extensions/quest-workflow/orchestration/claim.ts 4
@@ -63,6 +62,7 @@ extensions/quest-workflow/resume.ts 3
 extensions/quest-workflow/scratch.ts 2
 extensions/quest-workflow/sessions/shared-at-start.ts 2
 extensions/quest-workflow/sessions/sprout-start.ts 12
+extensions/quest-workflow/starts/launched-spawn.ts 3
 extensions/quest-workflow/transitions.ts 5
 extensions/quest-workflow/verbs/address.ts 2
 extensions/quest-workflow/verbs/budget-sweep.ts 3
