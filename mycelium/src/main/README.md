@@ -41,6 +41,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   quietly.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
+- `receptors_listed.rs`: what is asked of the receptors by the words
+  after `receptors`, and the list of them that the group alone and
+  `mycelium receptors list` print: the rows `mycelium cells` draws
+  under its receptors, and at a terminal a table.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
@@ -62,7 +66,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
   `mycelium health` draw for a person at a terminal, a table, a list
   and a table, in place of the line of JSON a pipe still gets, and the
-  writing of that line.
+  writing of that line; and the table any other list draws for a
+  person.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
