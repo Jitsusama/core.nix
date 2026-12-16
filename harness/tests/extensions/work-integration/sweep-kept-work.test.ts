@@ -103,12 +103,15 @@ function movedOut(name: string, days: number): string {
 	return folder;
 }
 
-/** A run on a machine whose first run, which only lists, is behind it. */
+/**
+ * A run on a machine whose first run, which only lists, is behind
+ * it: made here, an hour before, with every repository read.
+ */
 const run = async (
 	more: Partial<Parameters<typeof takeKeptWorkAndLog>[0]> = {},
 ): Promise<string[]> => {
-	mkdirSync(join(state, "aside-refs"), { recursive: true });
-	writeFileSync(join(state, "aside-refs", ".listed"), "");
+	await firstRun({ now: NOW - 60 * 60 * 1000 });
+	logged = [];
 	return firstRun(more);
 };
 
@@ -148,11 +151,11 @@ it("takes a ref and a folder past their days, and says each whole", async () => 
 		"the younger ref alone stands",
 	).toBe(young);
 	expect(existsSync(folder), `${folder} is gone`).toBe(false);
+	// Each taking is logged as it begins, ahead of the run's own line.
 	expect(logged).toEqual([
-		{
-			keptWork: expect.objectContaining({ stands: 3, due: 2 }),
-			keptWorkNotedFromLog: 0,
-		},
+		{ keptWorkTaking: expect.objectContaining({ name: `${ref} in ${main}` }) },
+		{ keptWorkTaking: expect.objectContaining({ name: folder }) },
+		{ keptWork: expect.objectContaining({ stands: 3, due: 2 }) },
 	]);
 });
 
@@ -200,10 +203,118 @@ it("lists again where its first run couldn't be marked done, and says so", async
 
 	expect(lines).toHaveLength(2);
 	expect(lines[1]).toMatch(
-		/^couldn't mark this machine's first run of the rule as made \(.+\), so the run after this one lists again and takes none$/,
+		/^couldn't mark this run of the rule as made \(.+\), so a run after this one may list again and take none$/,
 	);
-	expect(again).toEqual(lines);
+	// The failure names a file of its own each time; the rest is the same.
+	expect(again[0]).toBe(lines[0]);
+	expect(again[1]).toMatch(/^couldn't mark this run of the rule as made \(/);
+	expect(again).toHaveLength(2);
 	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("leaves no mark where a first run couldn't read which hyphae live, so the run after is a first again", async () => {
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+
+	const unread = await firstRun({
+		living: () => ({ unread: "a store wouldn't list" }),
+	});
+	const next = await firstRun();
+
+	expect(unread).toEqual([
+		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 0 taken this run; 1 past it stays (${folder}: which hyphae have a living session couldn't be read whole (a store wouldn't list))`,
+	]);
+	expect(next[0]).toContain(
+		"this machine's first run of the rule takes none and names what would go",
+	);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("lists again, and takes none, on a machine no run judged kept work on for over a week", async () => {
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	await firstRun({ now: NOW - 8 * DAY });
+
+	const back = await firstRun();
+
+	expect(back).toEqual([
+		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 0 taken this run; no run judged kept work here for over ${SWEEP_NUMBERS.sessionlessHyphaDays} days, so this one takes none and names what would go, each in sweep.log: the folder ${folder}, kept ${DAYS + 2} days; a run after this one takes them`,
+	]);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+
+	const after = await firstRun();
+
+	expect(after[0]).toMatch(/^took the folder /);
+	expect(existsSync(folder), `${folder} is gone`).toBe(false);
+});
+
+it("names the refs of a repository no run had read before it takes any, on a machine past its first run", async () => {
+	await run();
+	const old = await putAside("skiff", DAYS + 4);
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	noteAsides([{ checkout: main }], state);
+	const ref = `refs/pi-aside/${stampOf(DAYS + 4)}-skiff-0a1b2c3d`;
+
+	const lines = await firstRun();
+
+	expect(lines).toEqual([
+		`took the folder ${folder}: it was kept for a session that ended, ${DAYS + 2} days ago, which is past the ${DAYS} days such work is kept, and no hypha it was kept for has a living session here`,
+		`2 pieces of work kept for ended sessions stand, each kept ${DAYS} days from its making; 2 past that; 1 taken this run; what lies in a repository no run had read is named this run and not taken, each in sweep.log: the ref ${ref} in ${main}, at ${old}, kept ${DAYS + 4} days; a run after this one takes them`,
+	]);
+	expect(await git(main, "rev-parse", ref), "the ref stands").toBe(old);
+
+	const after = await firstRun();
+
+	expect(after[0]).toMatch(/^took the ref /);
+});
+
+it("begins no taking once it has spent its minutes, and says so", async () => {
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	await firstRun({ now: NOW - 60 * 60 * 1000 });
+	let asked = 0;
+	const clock = vi
+		.spyOn(performance, "now")
+		// The run's start, then every look after it eleven minutes on.
+		.mockImplementation(() => (asked++ === 0 ? 0 : 11 * 60_000));
+
+	let lines: string[];
+	try {
+		lines = await firstRun();
+	} finally {
+		clock.mockRestore();
+	}
+
+	expect(lines).toEqual([
+		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 0 taken this run; 1 wait for a run after this one; stood down for the ${SWEEP_NUMBERS.keptWorkMinutes} minutes a run gives kept work`,
+	]);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("keeps a room's tree put aside from the place a living hypha lists its tree at, and takes another", async () => {
+	const returned = join(root, ".returned");
+	const at = NOW - (DAYS + 3) * DAY;
+	const put = (place: string): string => {
+		const tree = join(returned, `${place}.earlier-${at}`);
+		mkdirSync(join(tree, ".git"), { recursive: true });
+		writeFileSync(join(tree, ".git", "HEAD"), "ref: refs/heads/topic\n");
+		utimesSync(join(tree, ".git", "HEAD"), new Date(at), new Date(at));
+		return tree;
+	};
+	const theirs = put("app+src");
+	const others = put("lib+src");
+
+	const lines = await run({
+		returned,
+		roomTrees: "/room/trees",
+		living: () => ({
+			living: [{ id: "QEST-20261101-AAAAAA", trees: ["/room/trees/app/src"] }],
+		}),
+	});
+
+	expect(lines).toEqual([
+		`took the tree ${others}: it was kept for a session that ended, ${DAYS + 3} days ago, which is past the ${DAYS} days such work is kept, and no hypha it was kept for has a living session here`,
+		`2 pieces of work kept for ended sessions stand, each kept ${DAYS} days from its making; 2 past that; 1 taken this run; 1 past it stays (${theirs}: QEST-20261101-AAAAAA, which has a living session, lists the tree at its place)`,
+	]);
+	expect(existsSync(theirs), `${theirs} stands`).toBe(true);
+	expect(existsSync(others), `${others} is gone`).toBe(false);
 });
 
 it("takes a tree a room's arrival put aside, once past its days", async () => {
@@ -278,7 +389,11 @@ it("judges no ref in a repository the fence's guard won't run git in, and says s
 });
 
 it("notes no checkout a sweep named no string for", () => {
-	noteAsides([{ checkout: undefined }, {}], state);
+	// As a provider's module may hand a sweep, whatever the type says.
+	noteAsides(
+		[{ checkout: undefined }, {}] as unknown as { checkout: string }[],
+		state,
+	);
 
 	expect(existsSync(join(state, "aside-refs")), "no folder made").toBe(false);
 });

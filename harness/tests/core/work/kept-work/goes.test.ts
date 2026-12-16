@@ -307,3 +307,148 @@ it("names the first few that stay and counts the rest", async () => {
 	expect(said.kept).toHaveLength(5);
 	expect(said.keptMore).toBe(2);
 });
+
+it("takes a thing made thirty days ago to the millisecond, and keeps one a millisecond younger", async () => {
+	const days = SWEEP_NUMBERS.keptWorkDays;
+	const due = kept("due", days);
+	const under = kept("under", days, { madeAt: NOW - days * DAY + 1 });
+
+	const said = await keptWorkGoes({
+		things: [due, under],
+		living: () => NONE,
+		now: NOW,
+	});
+
+	expect(said.due).toBe(1);
+	expect([due.gone, under.gone]).toEqual([true, false]);
+});
+
+it("keeps a thing whose record says it was claimed and lists no hypha at all", async () => {
+	// As putting aside writes where a hypha was left out of the walk:
+	// claimed, and none named.
+	const unnamed = kept("unnamed", 40, { hyphae: [], hyphaeMore: true });
+
+	const said = await keptWorkGoes({
+		things: [unnamed],
+		living: () => NONE,
+		now: NOW,
+	});
+
+	expect(said.kept).toEqual([
+		{
+			name: "unnamed",
+			why: "its record names more hyphae than it lists, so none can be read as ended",
+		},
+	]);
+	expect(unnamed.gone, "it stays").toBe(false);
+});
+
+it("keeps a thing kept from the place a living hypha lists a tree at, and takes one from another", async () => {
+	const theirs = kept("theirs", 40, {
+		kind: "tree",
+		keptFrom: (tree) => tree === "/room/trees/app/src",
+	});
+	const others = kept("others", 40, {
+		kind: "tree",
+		keptFrom: (tree) => tree === "/room/trees/lib/src",
+	});
+
+	const said = await keptWorkGoes({
+		things: [theirs, others],
+		living: () => ({
+			living: [{ id: "QEST-1-AAAAAA", trees: ["/room/trees/app/src"] }],
+		}),
+		now: NOW,
+	});
+
+	expect(said.kept).toEqual([
+		{
+			name: "theirs",
+			why: "QEST-1-AAAAAA, which has a living session, lists the tree at its place",
+		},
+	]);
+	expect([theirs.gone, others.gone]).toEqual([false, true]);
+});
+
+it("names a thing no run has named and takes none of it, beside the one it takes", async () => {
+	const unnamed = kept("unnamed", 50, { listsFirst: true });
+	const named = kept("named", 40);
+
+	const said = await keptWorkGoes({
+		things: [unnamed, named],
+		living: () => NONE,
+		now: NOW,
+	});
+
+	expect(said.listed).toEqual([{ kind: "ref", name: "unnamed", days: 50 }]);
+	expect(said.took.map((one) => one.name)).toEqual(["named"]);
+	expect([unnamed.gone, named.gone]).toEqual([false, true]);
+});
+
+it("asks what works in a thing again after the pause, the moment before it goes", async () => {
+	const heard: string[] = [];
+	let paused = false;
+	const taken = kept("taken", 50, {
+		staysFor: () => {
+			heard.push("taken asked");
+			return undefined;
+		},
+	});
+	const entered = kept("entered", 40, {
+		staysFor: () => {
+			heard.push("entered asked");
+			// Something began to work in it while the run paused.
+			return paused ? "a process works in it" : undefined;
+		},
+	});
+	const busy = kept("busy", 45, { staysFor: () => "a process works in it" });
+
+	const said = await keptWorkGoes({
+		things: [taken, entered, busy],
+		living: () => NONE,
+		now: NOW,
+		between: async () => {
+			heard.push("paused");
+			paused = taken.gone;
+		},
+		taking: (thing) => heard.push(`taking ${thing.name}`),
+	});
+
+	expect(heard).toEqual([
+		"taken asked",
+		"paused",
+		"taken asked",
+		"taking taken",
+		// One that stays at the first asking costs the run no pause.
+		"entered asked",
+		"paused",
+		"entered asked",
+	]);
+	expect(said.took.map((one) => one.name)).toEqual(["taken"]);
+	expect(said.kept.map((one) => one.name)).toEqual(["busy", "entered"]);
+	expect(entered.gone, "it stays").toBe(false);
+});
+
+it("says a folder that wouldn't go whole may be part gone, and a ref only that it wouldn't go", async () => {
+	const stuck = (kind: string) =>
+		kept(kind, 40, {
+			kind,
+			take() {
+				throw new Error("rm said no");
+			},
+		});
+
+	const said = await keptWorkGoes({
+		things: [stuck("folder"), stuck("ref")],
+		living: () => NONE,
+		now: NOW,
+	});
+
+	expect(said.kept).toEqual([
+		{
+			name: "folder",
+			why: "it wouldn't go whole, and part of it may be gone (rm said no)",
+		},
+		{ name: "ref", why: "it wouldn't go (rm said no)" },
+	]);
+});

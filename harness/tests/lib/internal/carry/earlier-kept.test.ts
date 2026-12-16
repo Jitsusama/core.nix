@@ -8,6 +8,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	realpathSync,
 	renameSync,
 	symlinkSync,
 	utimesSync,
@@ -27,7 +28,9 @@ let top = "";
 let aside = "";
 
 beforeEach(() => {
-	top = mkdtempSync(join(tmpdir(), "earlier-kept-"));
+	// Its real place, since a held folder is one with no link on the
+	// way to it, and a machine's temporary folder may lie through one.
+	top = realpathSync(mkdtempSync(join(tmpdir(), "earlier-kept-")));
 	aside = join(top, ".returned");
 	mkdirSync(aside);
 });
@@ -46,21 +49,68 @@ function putAside(place: string, at = MOVED, movedAt = at - DAY): string {
 	return tree;
 }
 
-it("lists each tree put aside by its path, the moment its name carries and the name of its place", () => {
+it("lists each tree put aside by its path and the moment its name carries", () => {
 	const plain = putAside("skiff");
 	const deep = putAside("lane-a+trees+tern", MOVED + DAY);
 
 	expect(
-		earlierTreesKept({ aside }).map(({ kind, name, madeAt, tree }) => ({
+		earlierTreesKept({ aside }).map(({ kind, name, madeAt }) => ({
 			kind,
 			name,
 			madeAt,
-			tree,
 		})),
 	).toEqual([
-		{ kind: "tree", name: deep, madeAt: MOVED + DAY, tree: "tern" },
-		{ kind: "tree", name: plain, madeAt: MOVED, tree: "skiff" },
+		{ kind: "tree", name: deep, madeAt: MOVED + DAY },
+		{ kind: "tree", name: plain, madeAt: MOVED },
 	]);
+});
+
+it("knows the place it was put aside from, whole, and no other tree of the same last name", () => {
+	putAside("app+src");
+	putAside("with+plus");
+	const trees = "/room/trees";
+
+	const [app, plus] = earlierTreesKept({ aside, trees });
+
+	expect(
+		[
+			"/room/trees/app/src",
+			"/room/trees/lib/src",
+			"/room/trees/src",
+			"/elsewhere/app/src",
+		].map((tree) => app?.keptFrom?.(tree)),
+	).toEqual([true, false, false, false]);
+	// A plus in a tree's own name is written as a folder's parting is,
+	// so either reads as its place: it is kept for both, never for neither.
+	expect(
+		["/room/trees/with+plus", "/room/trees/with/plus"].map((tree) =>
+			plus?.keptFrom?.(tree),
+		),
+	).toEqual([true, true]);
+	expect(
+		earlierTreesKept({ aside })[0]?.keptFrom,
+		"no place is read where the room's trees aren't given",
+	).toBeUndefined();
+});
+
+it("stays a run where its git moved since it was listed, and where nothing can say what works in it", async () => {
+	const tree = putAside("skiff");
+	const [listed] = earlierTreesKept({
+		aside,
+		busyAmong: async () => new Set(),
+	});
+	const [unasked] = earlierTreesKept({ aside });
+	expect(await listed?.staysFor?.(), "as listed").toBeUndefined();
+
+	const later = new Date(MOVED + 3 * DAY);
+	utimesSync(join(tree, ".git", "HEAD"), later, later);
+
+	expect(await listed?.staysFor?.()).toBe("its git moved since it was listed");
+	expect(await unasked?.staysFor?.()).toBe("its git moved since it was listed");
+	expect(
+		await earlierTreesKept({ aside })[0]?.staysFor?.(),
+		"listed anew, with nothing to ask",
+	).toBe("nothing was given to say whether a process works in it");
 });
 
 it("counts its days again from the last time its own git moved", () => {

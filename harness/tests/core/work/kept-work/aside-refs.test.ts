@@ -6,10 +6,12 @@
 
 import {
 	appendFileSync,
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
+	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -266,15 +268,109 @@ it("won't take a ref that names another commit by then", async () => {
 	expect(await git(main, "rev-parse", ref), "the ref stands").toBe(moved);
 });
 
-it("drops the note of a repository that holds no such ref, and of a checkout that is gone", async () => {
+it("drops the note of a repository that holds no such ref, and of a checkout gone from a folder that stands", async () => {
 	const { main } = await repository();
 	noteAsideCheckout(notes, main);
 	noteAsideCheckout(notes, join(top, "gone"));
 
-	expect(await asideRefsKept(notes, exec)).toEqual({ things: [], unread: [] });
+	const read = await asideRefsKept(notes, exec);
+
+	expect(read).toMatchObject({ things: [], unread: [] });
+	expect([...read.dropped].sort()).toEqual([main, join(top, "gone")].sort());
 	expect(readdirSync(notes).filter((name) => name.endsWith(".json"))).toEqual(
 		[],
 	);
+});
+
+it("keeps the note of a checkout whose folder is gone with the one it lay in, as a disk away is", async () => {
+	noteAsideCheckout(notes, join(top, "unmounted", "repo"));
+
+	const read = await asideRefsKept(notes, exec);
+
+	expect(read).toMatchObject({ things: [], unread: [], dropped: [] });
+	expect(
+		readdirSync(notes).filter((name) => name.endsWith(".json")),
+		"looked for again next run",
+	).toHaveLength(1);
+});
+
+it("marks each ref of a repository no run has read to be listed first, until that run is said", async () => {
+	const { main } = await repository();
+	await asideRef(main, "refs/pi-aside/20261110T080000Z-skiff-0a1b2c3d", RECORD);
+	noteAsideCheckout(notes, main);
+
+	const first = await asideRefsKept(notes, exec);
+
+	expect(first.things[0]?.listsFirst, "at its first reading").toBe(true);
+	// A run that names nothing leaves the repository unread.
+	const again = await asideRefsKept(notes, exec);
+	expect(again.things[0]?.listsFirst, "still, with no run said").toBe(true);
+
+	again.named();
+	const after = await asideRefsKept(notes, exec);
+
+	expect(after.things[0]?.listsFirst, "once a run named it").toBeUndefined();
+	// Noting it again, as a later putting aside does, unsays nothing.
+	noteAsideCheckout(notes, main);
+	expect(
+		(await asideRefsKept(notes, exec)).things[0]?.listsFirst,
+		"after a later note",
+	).toBeUndefined();
+});
+
+it("writes again a note a write cut short left naming nothing", async () => {
+	const { main } = await repository();
+	await asideRef(main, "refs/pi-aside/20261110T080000Z-skiff-0a1b2c3d", RECORD);
+	noteAsideCheckout(notes, main);
+	const [note = ""] = readdirSync(notes).filter((name) =>
+		name.endsWith(".json"),
+	);
+	writeFileSync(join(notes, note), "");
+	expect((await asideRefsKept(notes, exec)).things, "unread so").toEqual([]);
+
+	noteAsideCheckout(notes, main);
+
+	expect(JSON.parse(readFileSync(join(notes, note), "utf8"))).toEqual({
+		checkout: main,
+	});
+	expect((await asideRefsKept(notes, exec)).things).toHaveLength(1);
+});
+
+it("takes a symbolic ref laid among them and never the branch it names", async () => {
+	const { main, head } = await repository();
+	const laid = "refs/pi-aside/20261110T080000Z-laid-0a1b2c3d";
+	await git(main, "symbolic-ref", laid, "refs/heads/main");
+	noteAsideCheckout(notes, main);
+
+	const { things } = await asideRefsKept(notes, exec);
+	await things[0]?.take()?.catch(() => undefined);
+
+	expect(await git(main, "rev-parse", "refs/heads/main"), "the branch").toBe(
+		head,
+	);
+});
+
+it("judges no ref of a repository whose list can't be parted whole, and says so", async () => {
+	const { main } = await repository();
+	// A record holding the byte the fields are parted by, before the
+	// line that names who claimed it: cut there it would name nobody.
+	await asideRef(
+		main,
+		"refs/pi-aside/20261110T080000Z-skiff-0a1b2c3d",
+		"the work of /trees/ski\x1fff, put aside\n\nA quest claimed it (QEST-20261101-AAAAAA), and its work went aside because its node ended.",
+	);
+	await asideRef(main, "refs/pi-aside/20261111T080000Z-tern-0a1b2c3d", RECORD);
+	noteAsideCheckout(notes, main);
+
+	const read = await asideRefsKept(notes, exec);
+
+	expect(read.things, "none of them").toEqual([]);
+	expect(read.unread).toEqual([
+		{
+			checkout: main,
+			why: "git's list of them can't be parted whole into refs",
+		},
+	]);
 });
 
 it("keeps the note and says why where git couldn't list a repository", async () => {
@@ -286,9 +382,10 @@ it("keeps the note and says why where git couldn't list a repository", async () 
 		stderr: "cut off by its clock",
 	});
 
-	expect(await asideRefsKept(notes, failing)).toEqual({
+	expect(await asideRefsKept(notes, failing)).toMatchObject({
 		things: [],
 		unread: [{ checkout: main, why: "cut off by its clock" }],
+		dropped: [],
 	});
 	expect(
 		readdirSync(notes).filter((name) => name.endsWith(".json")),
@@ -297,7 +394,10 @@ it("keeps the note and says why where git couldn't list a repository", async () 
 });
 
 it("lists nothing where no note was ever written", async () => {
-	expect(await asideRefsKept(notes, exec)).toEqual({ things: [], unread: [] });
+	expect(await asideRefsKept(notes, exec)).toMatchObject({
+		things: [],
+		unread: [],
+	});
 	expect(existsSync(notes), "and makes no folder").toBe(false);
 });
 
@@ -330,3 +430,20 @@ it("reads a log that isn't there as naming nothing, once", async () => {
 	expect(await notesFromLog(notes, join(top, "none.log"))).toBe(0);
 	expect(await notesFromLog(notes, join(top, "none.log"))).toBeUndefined();
 });
+
+it.skipIf(process.getuid?.() === 0)(
+	"leaves no mark where the log can't be read, so the next run reads it",
+	async () => {
+		const log = join(top, "sweep.log");
+		writeFileSync(
+			log,
+			`${JSON.stringify({ taken: [{ asideIn: "/src/kestrel" }] })}\n`,
+		);
+		chmodSync(log, 0o000);
+
+		await expect(notesFromLog(notes, log)).rejects.toThrow();
+
+		chmodSync(log, 0o600);
+		expect(await notesFromLog(notes, log), "read the run after").toBe(1);
+	},
+);

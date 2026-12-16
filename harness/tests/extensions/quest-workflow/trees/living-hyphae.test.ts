@@ -105,12 +105,27 @@ it("says why where a record that wouldn't read may hide a living session", async
 	).toEqual({ living: [] });
 });
 
+it("reads a root that isn't there as unread, never as nobody living", async () => {
+	// A shared store that dropped out since the sweep began: read as
+	// whole it would say every hypha had ended.
+	const gone = join(root, "gone");
+
+	const said = await livingHyphae(gone, {
+		records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+		now: () => NOW,
+	});
+
+	expect(said).toEqual({ unread: `the quests aren't at ${gone}` });
+});
+
 it("says why where a hypha's folder was left out of the walk", async () => {
 	hypha(WORKED, INSIDE_THE_WEEK);
 	mkdirSync(join(root, "QEST-20261101-EEEEEE"));
 	writeFileSync(join(root, "QEST-20261101-EEEEEE", "README.md"), "no hypha");
 
 	expect(await read()).toEqual({
-		unread: "a hypha was left out of the reading of the hyphae",
+		unread: expect.stringContaining(
+			"QEST-20261101-EEEEEE can't be read for its claims",
+		),
 	});
 });
