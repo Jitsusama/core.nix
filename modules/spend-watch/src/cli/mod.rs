@@ -721,7 +721,8 @@ fn show(context: &Context, config: &Config, collection: bool) -> Result<(), Fail
 
 /// `import`: reads everything new into the history while the daemon isn't
 /// running, and says how much it holds, with how many logs and folders
-/// the read passed over where it wasn't whole.
+/// the read passed over where it wasn't whole. One that fails has read
+/// every log it could first, and says how much the history holds too.
 fn import(context: &Context, config: &Config) -> Result<(), Failure> {
     no_own_form(context, "import")?;
     let _lock = held(config)?;
@@ -732,20 +733,25 @@ fn import(context: &Context, config: &Config) -> Result<(), Failure> {
     };
     let began = std::time::Instant::now();
     crate::daemon::harness(&history, config);
-    let passed_over = crate::daemon::catch_up(&history, config).map_err(unimported)?;
+    let read = crate::daemon::catch_up(&history, config);
     let turns: i64 = history
         .db
         .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
         .map_err(|error| unread(error.to_string()))?;
+    let passed_over = read.map_err(|why| unimported(&why, turns))?;
     let seconds = began.elapsed().as_secs_f64();
     if context.format().is_json() {
-        return answer(
-            context,
-            "spend-watch.import/1",
-            json!({"turns": turns, "read_seconds": seconds, "passed_over": passed_over}),
-        );
+        let facts = import_facts(turns, seconds, passed_over);
+        return answer(context, "spend-watch.import/1", facts);
     }
     wrote(context.say(&imported(turns, seconds, passed_over)))
+}
+
+/// What an import answers of its read to a program: the turns the
+/// history holds, how long the read took, and how many logs or folders
+/// it passed over, nought where it was whole.
+fn import_facts(turns: i64, seconds: f64, passed_over: u64) -> Value {
+    json!({"turns": turns, "read_seconds": seconds, "passed_over": passed_over})
 }
 
 /// What an import says to a person of its read: the turns the history

@@ -54,7 +54,8 @@ import { CARRIED } from "../../../lib/internal/work-records.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { treeDir } from "../broker.ts";
 import { GLYPH, treeLine } from "../render.ts";
-import { sweepLockPath, useSigns } from "../sweep.ts";
+import { sweepLockPath } from "../sweep.ts";
+import { useSigns } from "../use-signs.ts";
 import { CLAIMED_PROVIDER } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 

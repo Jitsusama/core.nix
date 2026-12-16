@@ -27,7 +27,8 @@ let
   # `within`, as poseFaults reads them), so an animal redrawn says where
   # its feet and tail now are rather than being read as 8 cells, and
   # whether its walk is drawn `whole`, every part of it moving, or a
-  # pair of feet a stride.
+  # pair of feet a stride; and which poses are `laden` by a thing drawn
+  # with them, and by how many pixels, none where it wears nothing.
   readsAsOne =
     {
       check,
@@ -43,6 +44,7 @@ let
       tail,
       within,
       whole,
+      laden,
     }:
     assert lib.assertMsg (lib.isString meant) "${check}: meant must be the words its poses mean";
     let
@@ -57,6 +59,7 @@ let
           tail
           within
           whole
+          laden
           ;
         poses = lib.unique (
           posesOf {
@@ -168,6 +171,9 @@ let
     "roundingA"
     "roundingB"
     "roundingC"
+    "roundingD"
+    "roundingE"
+    "roundingF"
     "runningA"
     "runningB"
     "runningC"
@@ -208,6 +214,8 @@ let
     "puppyBearingCOn"
     "puppyBearingD"
     "puppyBearingDOn"
+    "puppyBearingVeering"
+    "puppyBearingWag"
     "puppyBoltingA"
     "puppyBoltingB"
     "puppyBoltingC"
@@ -221,6 +229,7 @@ let
     "puppyCarryingD"
     "puppyCarryingDOn"
     "puppyCarryingFacing"
+    "puppyCarryingVeering"
     "puppyCrouchingA"
     "puppyCrouchingB"
     "puppyCrouchingC"
@@ -231,6 +240,7 @@ let
     "puppyNosingA"
     "puppyNosingB"
     "puppyOffering"
+    "puppyOfferingRising"
     "puppyOfferingWag"
     "puppyPlayBowing"
     "puppyPlayBowingWag"
@@ -243,6 +253,8 @@ let
     "puppyPostingCOn"
     "puppyPostingD"
     "puppyPostingDOn"
+    "puppyPostingVeering"
+    "puppyPostingWag"
     "puppyRushingA"
     "puppyRushingB"
     "puppyRushingC"
@@ -254,7 +266,9 @@ let
     "puppyShoulderingA"
     "puppyShoulderingB"
     "puppySitting"
+    "puppySquatting"
     "puppyStanding"
+    "puppyStandingWag"
     "puppyTrottingA"
     "puppyTrottingAOn"
     "puppyTrottingB"
@@ -266,6 +280,7 @@ let
     "puppyTurning"
     "puppyUnslingingA"
     "puppyUnslingingB"
+    "puppyVeering"
     "puppyWaiting"
     "puppyWaitingPerked"
     "puppyWaitingWag"
@@ -276,9 +291,15 @@ let
     "yarnRollingB"
     "yarnRollingC"
     "yarnThread"
+    "yarnUnwindingA"
+    "yarnUnwindingB"
+    "yarnUnwindingC"
   ];
   butterflyDrawings = [
     "butterfly"
+    "butterflyFanned"
+    "butterflyHalf"
+    "butterflyOpen"
     "butterflyUp"
   ];
   # The marks drawn as a made thing standing in the gap's corner
@@ -439,6 +460,7 @@ in
     # leap is the same cat stretched thin in profile, and tucked in the
     # air it's smaller still: 385 pixels to sitting's 598.
     within = 40;
+    laden = { };
   };
 
   # Every drawing of the cat's gallop moves all of her, as her walk's must
@@ -491,10 +513,28 @@ in
     whole = true;
     # Its sitting faces him, where its trot is the same puppy in profile
     # with a letter's room under its chin, a sixth more lit, and lying
-    # down it's a sixth less; the most is a third more, as it takes its
-    # bag up by the strap, the bag's body drawn with it
-    # (puppyShoulderingA).
-    within = 34;
+    # down it's a sixth less.
+    within = 18;
+    # With its bag on its back, or going on or coming off, it may be lit
+    # by as much more as the bag is: the bag is bigger than a letter
+    # (Joel, 2026-12-16 06:19Z: "the mailbag is smaller than the
+    # letters"), and near as big as the puppy.
+    laden =
+      let
+        cells = rows: lib.stringToCharacters (lib.concatStrings rows);
+        lit = rows: lib.length (lib.filter (cell: cell != ".") (cells rows));
+        bag = lit (import ./animals.nix).mailbag;
+        bagged = [
+          "Posting"
+          "Bearing"
+          "Bolting"
+          "Rushing"
+          "Shouldering"
+          "Unslinging"
+        ];
+        wears = name: lib.any (worn: lib.hasPrefix "puppy${worn}" name) bagged;
+      in
+      lib.genAttrs (lib.filter wears puppyPoses) (_: bag);
   };
 
   # The pose rules refuse what they're for: the cat's own strides out of
@@ -507,8 +547,9 @@ in
   # its last column; a pose planted with a pixel two cells from the rest
   # refused, and one joined by a corner held; on the cat's sitting of 37,
   # just under 15% fewer or more held and just over refused, on one of 20,
-  # 15% held and past it refused, and on one of 13, 2 more or fewer
-  # refused; a sitting misnamed, or a pose listed but undrawn, said
+  # 15% held and past it refused, a pose past it and laden by as much
+  # held and one lit less refused though laden, and on one of 13, 2 more
+  # or fewer refused; a sitting misnamed, or a pose listed but undrawn, said
   # undrawn; a stride no pose lists held to the stray and size rules, and
   # one meant otherwise than its animal's poses are picked by refused,
   # the same strides all meant so held, all meant alike but not as asked

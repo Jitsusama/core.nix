@@ -1,6 +1,6 @@
 // The margin cat's plays that move it, once Joel has left the keys
 // (MarginCatPlays.js draws which, MarginCat.qml says when): a hop, a pounce
-// at nothing it's sure of, and its ball of yarn rolling up, batted, pounced
+// at nothing it's sure of, and its ball of yarn dropping in, batted, pounced
 // on and sent off (Joel, 2026-11-12: "bat balls of yarn and stuff", "proper
 // smooth animations with character to them"). Each is a way of the walk's
 // own beats (MarginCatWays.js), so it keeps the rules every way keeps
@@ -13,21 +13,19 @@
 .import "MarginCatFalls.js" as Falls
 .import "MarginCatPosed.js" as Posed
 .import "MarginCatWays.js" as Ways
+.import "MarginCatYarn.js" as Yarn
 
-// How long each of its beats lasts, in ms at the theme's pace: the yarn
-// rolling up as it sits, its ears going up, eyeing it (as long as it
-// thinks, besides), the bat, watching it go, each wiggle before it leaps,
-// holding it under a paw, sending it off, and looking about after a pounce.
-// The yarn's roll in and its sending off take at least these, and longer
-// from further off (FASTEST).
-const ROLLS_IN = 1200;
+// How long each of its beats lasts, in ms at the theme's pace: its ears
+// going up, eyeing it (as long as it thinks, besides), the bat, watching
+// it go, each wiggle before it leaps, holding it under a paw, and looking
+// about after a pounce. The yarn's drop in and its sending off are as
+// long as MarginCatYarn.js says.
 const NOTICES = 140;
 const EYES = 450;
 const BATS = 200;
 const WATCHES = 700;
 const WIGGLES = 70;
 const PINS = 360;
-const SENDS = 1400;
 const LOOKS = 500;
 // A hop's crouch and landing (VKCF3Z, 5e211585), and how high it goes, in the cat's cells:
 // five, ten rows of her drawing, a third of her height as she sits and as high as her gap
@@ -140,49 +138,30 @@ function played(kind, way, dir, yarn) {
     return Object.assign(Ways.timed(way), { kind, way: dir, yarn: yarn ?? null });
 }
 
-// The yarn: rolling out from `gone`, just behind its room's edge, to lie
-// `near` its paws as it sits, batted on to `knocked` as it watches, lying
-// there as it leaps on it, and sent back behind the edge to `gone`; drawn
-// only `within` its room, so it comes out from behind the edge and goes
-// back behind it, never appearing or going in open space (VKCF3Z,
-// edf2b2c2). Its track by the cat's beats; lying, it faces the way it
-// last rolled, `dir` once batted. Its `thread` is held at the edge it
-// came out from (threadFrom).
-function yarnOf({ gone, near, knocked }, dir, within) {
-    const lies = (still, facing) => ({ from: still, to: still, facing });
+// The yarn's tracks by the cat's beats where it lies or rolls on the ground: lying `near`
+// its paws as it sits, batted on to `knocked` as it watches, and lying there as it leaps
+// on it and pins it. How it drops in and is sent off are beats' own (MarginCatYarn.js). It's
+// drawn over the whole screen, `across` wide, never only within its room (Joel, 2026-12-16:
+// "disappearing at a window edge instead of a screen edge"); wound, it has no thread lying.
+function yarnOf(near, knocked, across) {
+    const lies = still => ({ from: still, to: still });
     return {
-        within,
-        thread: threadFrom(within, dir),
+        within: { left: 0, right: across },
         tracks: {
-            waits: { from: gone, to: near }, notices: lies(near, -dir), eyes: lies(near, -dir),
-            bats: lies(near, -dir), watches: { from: near, to: knocked },
-            crouches: lies(knocked, dir), wiggles: lies(knocked, dir),
-            leaps: lies(knocked, dir), lands: lies(knocked, dir), pins: lies(knocked, dir),
-            sends: { from: knocked, to: gone }
+            notices: lies(near), eyes: lies(near), bats: lies(near),
+            watches: { from: near, to: knocked }, crouches: lies(knocked),
+            wiggles: lies(knocked), leaps: lies(knocked), lands: lies(knocked),
+            pins: lies(knocked)
         }
     };
 }
 
-// Where the yarn's thread is held: the edge of its room, `within`, that it rolls out from
-// behind as it comes the way `dir` plays. The ball pays its thread out from there, so the
-// thread lies from that edge to the ball however far it's rolled, and winds back up as it
-// rolls back (Joel, 2026-12-14: "having a trailing string that stsays the same length makes
-// no sense"; the thread was a few pixels drawn on the ball).
-function threadFrom(within, dir) {
-    return dir > 0 ? within.right : within.left;
-}
-
-// Where the thread of a `yarn` (a frame's) lies across its room, in pixels from the room's
-// left edge as the screen `snap`s each to its own pixels: from its `x`, `width` on, between
-// the edge it's held at and under the ball's middle, the ball `size` across; and whether it's
-// held at the right (`fromRight`), where its squares are laid from. Behind its edge still,
-// the ball has none of it lying in the room.
-function threadLaid(yarn, size, snap) {
-    const left = snap(yarn.within.left);
-    const held = snap(yarn.thread) - left;
-    const paysOut = snap(yarn.x) + size / 2 - left;
-    return { x: Math.min(held, paysOut), width: Math.abs(held - paysOut),
-        fromRight: held > paysOut };
+// Each of `them` (MarginCatYarn.js's) a beat of `way` by `name`, held as long as it says in
+// the cat's `pose`, with the track the yarn is on through it.
+function heldOn(way, name, pose, them) {
+    for (const one of them) {
+        Ways.leg(way, "holds", way, { name, pose, ms: one.ms, ease: null, track: one.track });
+    }
 }
 
 // How long the yarn takes to roll `cells`, slowing as it goes: `least`, or
@@ -224,19 +203,14 @@ function play(kind, at) {
     if (behind < 2 * c || ahead < needs) {
         return null;
     }
-    // Where something `cells` past the cat's side would put its own left,
-    // and how far past it the yarn is wholly behind its room's edge.
+    // Where something `cells` past the cat's side would put its own left.
     const past = cells => (dir > 0 ? x + at.wide + cells * c : x - at.wide - cells * c);
-    const far = Math.floor(ahead / c) + 1;
-    const within = { left: x - spare.left, right: x + at.wide + spare.right };
-    const yarn = kind === "yarn"
-        ? yarnOf({ gone: past(far), near: past(NEAR), knocked: past(NEAR + KNOCKS) }, dir, within)
-        : null;
+    const yarn = kind === "yarn" ? yarnOf(past(NEAR), past(NEAR + KNOCKS), at.across) : null;
     // A pounce lands seven cells on; on the yarn, its front half over the yarn's drawing, so
     // its front paws are on the ball, which lies in the middle of its square.
     const lands = yarn ? yarn.tracks.watches.to - dir * (at.wide / 2) : x + dir * POUNCES * c;
     if (yarn) {
-        Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
+        heldOn(way, "waits", "sitting", Yarn.dropsIn(past(NEAR), at));
     }
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
@@ -252,7 +226,10 @@ function play(kind, at) {
     Ways.holds(way, "lands", MarginCat.LANDS);
     if (yarn) {
         Ways.holds(way, "pins", PINS);
-        Ways.holds(way, "sends", rolls(far - NEAR - KNOCKS, SENDS));
+        // Her paw keeps its thread's end as it goes, and is set down as she lets it go.
+        const sent = Yarn.sentOff(past(NEAR + KNOCKS), dir, at);
+        heldOn(way, "pays", "battingLeft", sent.slice(0, -1));
+        heldOn(way, "sends", "sitting", sent.slice(-1));
         setsDown(way);
     } else {
         Ways.holds(way, "looks", LOOKS);
@@ -262,9 +239,9 @@ function play(kind, at) {
 
 // Its yarn by a click on the cat, `at` as play() takes it (Joel,
 // 2026-11-12: "i want to be able to also use my mouse to engage with my
-// animals."): rolling in from behind its column's edge toward the more
-// room, as the play's does, never appearing at rest, to lie NEAR its paws
-// as it notices and eyes it. It sits as it sat, and the yarn `rests` there
+// animals."): dropping in from over the screen's top on the side with the
+// more room, as the play's does, never appearing at rest, to lie NEAR its
+// paws as it notices and eyes it. It sits as it sat, and the yarn `rests` there
 // once it's done, for a click on it (chase), with no timer and nothing
 // drawn till then. Null where the yarn has no room to lie.
 function fetch(at) {
@@ -279,19 +256,15 @@ function fetch(at) {
         return null;
     }
     const x = at.seat.x;
-    const past = cells => (dir > 0 ? x + at.wide + cells * c : x - at.wide - cells * c);
-    const far = Math.floor(ahead / c) + 1;
-    const near = past(NEAR);
-    const lies = { from: near, to: near, facing: -dir };
-    const within = { left: x - spare.left, right: x + at.wide + spare.right };
+    const near = dir > 0 ? x + at.wide + NEAR * c : x - at.wide - NEAR * c;
+    const lies = { from: near, to: near };
     const yarn = {
-        within,
-        thread: threadFrom(within, dir),
-        tracks: { waits: { from: past(far), to: near }, notices: lies, eyes: lies },
+        within: { left: 0, right: at.across },
+        tracks: { notices: lies, eyes: lies },
         rests: { x: near, facing: -dir }
     };
     const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
-    Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
+    heldOn(way, "waits", "sitting", Yarn.dropsIn(near, at));
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", EYES + (at.pause ?? 0));
@@ -299,8 +272,8 @@ function fetch(at) {
     return played("fetch", way, dir, yarn);
 }
 
-// A click on its yarn, lying at `yarn` ({ x, facing }, turned and its thread held as
-// frame() last said), on its `side` of
+// A click on its yarn, lying at `yarn` ({ x, facing }, turned as frame() last said), on
+// its `side` of
 // the yarn (-1 its left, 1 its right), as the cat sits at `at`: the yarn
 // rolls 4 to 8 cells away from the click by `chance` (0 to 1), slowing, as
 // the cat's eyes follow it; never past a cell short of its room's ends, nor
@@ -359,10 +332,9 @@ function chase(at, yarn, side, chance) {
         Ways.holds(way, "eyes", EYES);
         stares(way);
     }
-    const kept = yarn.within ?? within;
     return played("chase", way, toward, {
-        within: kept, tracks, rests: { x: restsAt, facing: restsFacing },
-        thread: yarn.thread ?? threadFrom(kept, toward), turn: yarn.turn ?? 0
+        within: { left: 0, right: at.across }, tracks,
+        rests: { x: restsAt, facing: restsFacing }, turn: yarn.turn ?? 0
     });
 }
 
@@ -447,8 +419,11 @@ function wound(playing, upTo) {
 // play holds by the beat's name, and its drawings the ones the play names (`drawn`), the
 // yarn's where it names none. A thing that `turns`, as the yarn does, is in the drawing it's
 // turned to (wound), never mirrored, since its light stays where the lamp is, and says how
-// far it's `turn`ed and where its `thread` is held. Any other is in its `still` drawing
-// lying, facing the way it last went, and in its `moving` ones by turns going, a drawing a
+// far it's `turn`ed; off the ground it's as far down as its track's `air` has it, unwinding
+// where the track says, with its `thread` where it lies (MarginCatYarn.js). Any other is in
+// its `still` drawing lying, or its `fanned` one through each stretch of the play its
+// `fans` name, facing the
+// way it last went, and in its `moving` ones by turns going, a drawing a
 // stretch, or each about `beats` ms where it says so, a flight a whole number of times
 // through them, so its first is never the one it rested in; one that `flies` is lifted so
 // many cells off the ground between where it sets off and where it comes down, quickly up
@@ -465,18 +440,20 @@ function frame(playing, t) {
         return Object.assign(now, { yarn: null });
     }
     const drawn = yarn.drawn ?? DRAWN;
+    const fanned = (yarn.fans ?? []).some(([from, to]) => t >= from && t < to);
+    const still = fanned ? drawn.fanned : drawn.still;
     const c = playing.cell;
     const many = drawn.turns?.length ?? 0;
     const turned = turn => ({ pose: drawn.turns[((turn % many) + many) % many], facing: -1,
-        turn: ((turn % many) + many) % many, thread: yarn.thread });
+        turn: ((turn % many) + many) % many });
     if (rests) {
         const looks = many ? turned(wound(playing, playing.beats.length))
-            : { pose: drawn.still, facing: rests.facing };
+            : { pose: still, facing: rests.facing };
         return Object.assign(now, { yarn: Object.assign(
             { x: rests.x, y: playing.from.y, within: yarn.within }, looks) });
     }
     const p = (t - beat.begins) / (beat.ends - beat.begins);
-    const along = track.from + (track.to - track.from) * rolled(p);
+    const along = track.from + (track.to - track.from) * (track.gathers ? p * p : rolled(p));
     const x = Posed.onCells(along, track.from, track.to, playing.grain ?? c);
     const way = Math.sign(track.to - track.from);
     const turns = stretches(Math.abs(x - track.from), stretch(track, beat, c));
@@ -489,8 +466,11 @@ function frame(playing, t) {
     const shown = each ? Math.floor(Math.min(p, 1 - 1e-9) * through * drawn.moving.length)
         : turns;
     const looks = many ? turned(wound(playing, at) - way * turns)
-        : { pose: way !== 0 ? drawn.moving[shown % drawn.moving.length] : drawn.still,
+        : { pose: way !== 0 ? drawn.moving[shown % drawn.moving.length] : still,
             facing: way !== 0 ? way : track.facing };
-    return Object.assign(now, { yarn: Object.assign(
-        { x, y: playing.from.y - lift, within: yarn.within }, looks) });
+    const y = playing.from.y - lift + Yarn.aloft(track.air, p, playing.grain ?? c);
+    const loose = track.unwinds ? Yarn.unwound(track.unwinds, p) : null;
+    const thread = Yarn.lay(track.thread, p, { x, y, top: loose?.top });
+    return Object.assign(now, { yarn: Object.assign({ x, y, within: yarn.within }, looks,
+        loose ? { x: loose.x, pose: loose.pose } : null, thread ? { thread } : null) });
 }

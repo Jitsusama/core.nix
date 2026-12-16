@@ -538,6 +538,7 @@ mod ends_with;
 mod hosted;
 mod kept;
 mod made_there;
+pub(in crate::node::worker) mod maker;
 pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
@@ -554,6 +555,7 @@ mod start_behind;
 mod started_again;
 mod tolerated;
 mod typed;
+pub(in crate::node::worker) mod unlike;
 mod what_works;
 #[cfg(target_os = "linux")]
 mod whose;

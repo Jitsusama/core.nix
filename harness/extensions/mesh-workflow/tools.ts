@@ -69,10 +69,11 @@ import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
 import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
-import { end } from "./tools/end.ts";
+import { END_TOOL, type EndParams, end } from "./tools/end.ts";
 import {
 	groupsText,
 	join,
+	LEAVE_TOOL,
 	leave,
 	listable,
 	peersText,
@@ -86,7 +87,7 @@ import {
 	pointingSaid,
 	type ShowPersonParams,
 } from "./tools/look-said.ts";
-import { NEED_GRANTS_NOTHING } from "./tools/need.ts";
+import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
@@ -96,6 +97,7 @@ import {
 	whatWaitsText,
 } from "./tools/person.ts";
 import { MOST_READ, read } from "./tools/read.ts";
+import { RECALL_TOOL, recall } from "./tools/recall.ts";
 import {
 	type SendParams,
 	send,
@@ -118,7 +120,7 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
-import { sayToDos, waitOnPerson } from "./wait.ts";
+import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
 
@@ -193,8 +195,8 @@ export function registerTools(
 		// one a session reading it after a reload concluded it had no mesh
 		// tools and went through codemode; one line names them all.
 		promptSnippet:
-			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack or a main branch's head rather than polling it, and mesh_end lets an orchestrator end a session of its own.",
-		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, an answer to its question or its orchestrator's pivot starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
+			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack or a main branch's head rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first, or lets an orchestrator end a session of its own.",
+		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, an answer to its question or its orchestrator's pivot starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its quest's (#quest/5gv2ah, quests under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
 				Type.String({
@@ -233,12 +235,7 @@ export function registerTools(
 						"Another realm to send into by address, such as work, as an fyi, finding or question; only realms this node has a flow to, and nothing there can answer back. Leave it out for this realm",
 				}),
 			),
-			about: Type.Optional(
-				Type.String({
-					description:
-						"With need in to: what the need is about, in a few words of the work, such as 'mycelium carry'; matched against what each cell works on. Left out, the text's words are used",
-				}),
-			),
+			...NEED_TAKES,
 		}),
 		execute: using(async (at, params: SendParams) =>
 			unsentIsAnError(
@@ -307,18 +304,9 @@ export function registerTools(
 
 	pi.registerTool({ ...BEARING_TOOL, execute: using(bearing) });
 
-	pi.registerTool({
-		name: "mesh_leave",
-		// Called in 1 of 40 sessions from 18 October: loaded on demand.
-		exposure: "deferred",
-		label: "Mesh",
-		description:
-			"Leave a mesh group this peer joined and no longer works on, so its messages stop reaching it. The groups its work puts it in are left with the work.",
-		parameters: Type.Object({
-			group: Type.String({ description: "The group to leave" }),
-		}),
-		execute: using(leave),
-	});
+	pi.registerTool({ ...RECALL_TOOL, execute: using(recall) });
+
+	pi.registerTool({ ...LEAVE_TOOL, execute: using(leave) });
 
 	pi.registerTool({
 		name: "mesh_stop",
@@ -361,21 +349,16 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "mesh_end",
-		// For an orchestrator alone: loaded on demand.
+		// Called seldom, and named by a flow reading: loaded on demand.
 		exposure: "deferred",
 		label: "Mesh",
-		description:
-			"End a session of this orchestration, by its address, once it is no longer needed: its pi is asked to quit, as a closed window would, and the window it is shown in closes with it. Only the session playing an orchestrator's role may, only for sessions whose quests it orchestrates on this machine, and a turn running there ends with it. It first asks the session for its necromass line and waits about two minutes at most for it. A session whose quest is concluded or retired ends itself, so this is for the rest. A session a pi host holds may also end its own conversation by its own address, orchestrator or not: the host closes it once this turn ends.",
-		parameters: Type.Object({
-			peer: Type.String({
-				description: "The address of the session to end, such as 5GV2AH",
-			}),
-		}),
-		execute: using((at, params: { peer: string }, _ctx, signal) =>
-			end(at, params, signal, (run) => {
+		...END_TOOL,
+		execute: using((at, params: EndParams, ctx, signal) => {
+			const after = (run: () => Promise<unknown>) => {
 				atTurnEnd = run;
-			}),
-		),
+			};
+			return end(at, params, signal, after, ctx);
+		}),
 	});
 
 	pi.registerTool({
@@ -459,13 +442,13 @@ export function registerTools(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),
 		}),
-		execute: using(async (at, params: Parameters<typeof waitOnPerson>[1]) => {
+		execute: using(async (at, params: Parameters<typeof waitAsked>[1]) => {
 			if (!at.waiting) {
 				return answer(
 					"Nothing was kept: this pi keeps no folder for what waits on the person.",
 				);
 			}
-			const outcome = waitOnPerson(at.waiting, params, at.onARoom === true);
+			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.

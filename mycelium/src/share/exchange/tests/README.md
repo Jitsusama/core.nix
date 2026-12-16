@@ -30,6 +30,16 @@ an area, each a module of that `tests` that shares its helpers:
   and its record waits, the word waits for the copy's README as a
   live word does; a ledger that isn't there keeps nothing; and an
   id that is no quest's reads no README.
+- `given_read_once.rs`: who was given what is read from what is kept
+  of the marks. A mark is opened once while it stands, by each of
+  its five readers between them; one written again, in place or by
+  a file put in its place, reads as it now says and is opened once
+  more; one just written is opened at each ask until it has settled;
+  one a hand took away opens nothing. The gifts' folder and a
+  machine's folder of marks are each listed once while they stand
+  and once more as a machine or a quest is first given; a folder
+  that can't be listed is tried at each ask. Two states keep apart,
+  and a machine past the most kept empties the keeping.
 - `gift_named_next.rs`: a quest given or taken back on the machine
   that made a worker, between two looks of its link to that worker.
   It is named to the worker, or named no longer, on the first look
@@ -48,8 +58,8 @@ an area, each a module of that `tests` that shares its helpers:
   account can't open it, is said in the same line with why, and so
   is a walk that gives none. A named folder of the scratch that is
   a link is said once, by its name. Where a system refuses the bit
-  that passes a folder's group on, or shuts no file to its account,
-  a case that needs it says that it judged nothing.
+  that passes a folder's group on or keeps none, or shuts no file to
+  its account, a case that needs it says that it judged nothing.
 - `made_here.rs`: a quest kept on a worker machine that nothing ever
   shared, as the worker's link to the machine that made it looks. It
   reaches that machine whole, said once, once the link heard what

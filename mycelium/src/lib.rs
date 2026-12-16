@@ -130,6 +130,7 @@ pub mod hosted_attach;
 pub mod hyphae;
 pub mod idle_bounds;
 pub mod install;
+pub mod itself;
 pub mod lend;
 pub mod lines;
 pub mod link;

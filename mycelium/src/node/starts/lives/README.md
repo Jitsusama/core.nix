@@ -30,6 +30,11 @@ apart from it for its length:
   newest start, eight at the most; the line of its own the book's
   file says each naming by; and that a start that keeps a session
   lives while the node holds that session's presence.
+- `relayed.rs`: how the holds a machine's relayed starts began here
+  ended, as the book says them to that machine: the newest
+  sixty-four, how many more stand unsaid and how many say none yet;
+  and the ends another machine's node said of its own holds, each
+  kept on the start this book counted.
 - `tests.rs`: a living hold's start outlasts the book's bound, by the
   one rule of a day from when it was last started or named and an
   hour's settling; the newest of a hold is the one kept and read,

@@ -96,7 +96,10 @@ function holding(place, cols, at, reach) {
             }
         }
     }
-    return sides.find(one => one.side === at.drawnTurn) ?? sides[0] ?? null;
+    // Of those whose window shows, where any does, the one she's drawn turned to.
+    const shown = sides.filter(one => Routes.hangs(cols[one.c], one.side, at));
+    const held = shown.length > 0 ? shown : sides;
+    return held.find(one => one.side === at.drawnTurn) ?? held[0] ?? null;
 }
 
 // A corner it can grab from `place`: the top of a window's side, a
@@ -112,7 +115,8 @@ function grabbed(place, cols, at) {
                 const off = Math.hypot(x - place.x, y - place.y);
                 const reaches = Math.abs(x - place.x) <= GRABS_ACROSS * at.wide
                     && y >= place.y && y - place.y <= GRABS_DOWN * at.tall;
-                const free = within({ x, y }, cols, at) === null && Routes.onScreen(x, at);
+                const free = within({ x, y }, cols, at) === null
+                    && Routes.hangs(column, side, at);
                 if (reaches && free && off < far) {
                     far = off;
                     found = { kind: "side", c, side, x, y, row: r, how: "grabs" };

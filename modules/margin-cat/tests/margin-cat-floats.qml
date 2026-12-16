@@ -193,16 +193,16 @@ QtObject {
             return runs.map(([drawn, ms]) => [drawn, ms >= 33]);
         };
         const bent = named(climbsOn, "over");
-        const set = [0.2, 0.5, 0.8].map(share => Paths.frame(climbsOn,
+        const set = [0.1, 0.5, 0.9].map(share => Paths.frame(climbsOn,
             bent.begins + share * (bent.ends - bent.begins)));
         expect("onto one she climbs she rears to its side and comes up bent over its corner",
             [turned(climbsOn, "rears"), turned(climbsOn, "over"),
                 set.map(one => [one.drawing, one.planted, one.x, one.y]),
                 names(climbsOn).slice(names(climbsOn).indexOf("over") + 1)],
             [[["leaping 0", true], ["falling -1", true]],
-                [["roundingA -1", true], ["roundingB -1", true], ["roundingC -1", true]],
-                [["roundingA", true, 293, 95], ["roundingB", true, 295.75, 94.75],
-                    ["roundingC", true, 298, 94]], ["goes", "settles"]]);
+                ["A", "B", "C", "D", "E", "F"].map(one => [`rounding${one} -1`, true]),
+                [["roundingA", true, 292.5, 96], ["roundingD", true, 295.75, 94.75],
+                    ["roundingF", true, 298, 94]], ["goes", "settles"]]);
         expect("sprung up beside one's edge she comes over its corner tucked, then reaching",
             [turned(leapsOn, "leaps").map(([drawn]) => drawn), turned(leapsOn, "over")],
             [["leaping 0", "tucked 0"], [["tucked 0", true], ["falling 0", true]]]);

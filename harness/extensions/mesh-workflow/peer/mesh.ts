@@ -270,6 +270,19 @@ export interface MeshState {
 	 */
 	asksTrue?: (ended: (quest: string) => boolean) => Promise<void>;
 	/**
+	 * Send this peer's own need on where `message` is the word of the
+	 * cell it reached that it is no work of its own, and say what became
+	 * of it (tools/need-sent-on.ts); nothing for any other message. It
+	 * never rejects.
+	 */
+	needOn?: (message: Message) => Promise<string | undefined>;
+	/**
+	 * Count `heard`, messages this peer was handed, toward its own
+	 * overload, and put that as a need once it stands
+	 * (tools/strain-need.ts). It answers at once and never throws.
+	 */
+	strained?: (heard: readonly Message[]) => void;
+	/**
 	 * Settles as work on what this peer heard next ends, or answers
 	 * nothing where none is under way (handing.ts); a Park steered in
 	 * waits on it, asking again until it answers nothing.

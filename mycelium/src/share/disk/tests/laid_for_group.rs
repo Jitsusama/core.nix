@@ -17,33 +17,23 @@ use std::path::{Path, PathBuf};
 use super::super::Quest;
 use super::super::for_group::laid_in;
 use super::record;
+use crate::stand_in::folder_set_to;
 
 /// A quest whose record's folder, under `dir`, stands at `mode`,
-/// read back so a system that takes a bit away fails here; none
-/// where this system refuses the bit that passes a folder's group
-/// on, which the case given, named as its build names it, then says
-/// it judged nothing by: past what a test's run holds back of a
-/// case that passes, so every log of a run in such a system shows
-/// it.
+/// read back ([`folder_set_to`]); none where this system refuses
+/// the bit that passes a folder's group on, or keeps none, which
+/// the case given, named as its build names it, then says it
+/// judged nothing by: past what a test's run holds back of a case
+/// that passes, so every log of a run in such a system shows it.
 fn quest_in<C: Fn() + Copy>(dir: &Path, mode: u32, _case: C) -> Option<Quest> {
     let folder = dir.join("record");
     fs::create_dir_all(&folder).expect("the record's folder");
-    let set = fs::set_permissions(&folder, fs::Permissions::from_mode(mode));
-    let refused = |error: &io::Error| error.kind() == io::ErrorKind::PermissionDenied;
-    if mode & 0o2000 != 0 && set.as_ref().is_err_and(refused) {
+    if let Err(why) = folder_set_to(&folder, mode) {
         let case = std::any::type_name::<C>();
-        let said =
-            format!("{case} judged nothing: this system refuses the setgid bit on a folder\n");
+        let said = format!("{case} judged nothing: {why}\n");
         io::stderr().write_all(said.as_bytes()).expect("said aloud");
         return None;
     }
-    set.expect("its mode set");
-    let stands = fs::metadata(&folder).expect("the folder read");
-    assert_eq!(
-        stands.permissions().mode() & 0o7777,
-        mode,
-        "the control: the folder stands at the mode set"
-    );
     Some(Quest::new(folder, PathBuf::from("/home/person")))
 }
 

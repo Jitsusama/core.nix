@@ -4,6 +4,9 @@
 //! that it is answered, or that no ask of its asker's does it and
 //! whom its asker tells. And that an ask answered no because its
 //! asker is a worker is counted on this machine as it is refused.
+//! And, in `refused_roads/`, a run one of the person's machines asks
+//! another: which links prove who asks, so that it goes to the node,
+//! and what its refusal over any other says would prove one.
 //!
 //! The owner's seat's order, 11 December 2026 (ce089263): a refusal
 //! that says only what was wrong leaves whoever asked to guess what
@@ -11,6 +14,8 @@
 //! these said why and stopped there.
 
 use super::*;
+
+mod proved_runs;
 
 /// What skiff says ahead of why it starts nothing for tern.
 const STARTS_NONE: &str = "skiff starts nothing for a worker but a gate or lend it answers: ";
@@ -155,11 +160,12 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     // asker: it would answer a session's ask as the person's own.
     let entries = serde_json::from_value(json!({"session": "s1"})).expect("entries asked");
     let cannot = "say a session's entries to the session that asks";
+    let by = crate::link::entries::Asker {
+        session: "20ksi7".to_owned(),
+        looser: false,
+    };
     assert_eq!(
-        (asks
-            .entries("tern", entries, Some("20ksi7".to_owned()))
-            .await)
-            .map(|_| ()),
+        (asks.entries("tern", entries, Some(by)).await).map(|_| ()),
         Err(format!(
             "{}: {tells}; until then ask the quest of the session they are of",
             too_old_to(cannot)
@@ -545,16 +551,17 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
     })
     .await
     .expect("skiff answers each ask");
-    let refused: Vec<Reply> = ["starts", "updates", "starts"]
+    let updates = "skiff updates nothing for a worker";
+    let refused: Vec<Reply> = [makers::ONLY_A_SPROUT, updates, makers::ONLY_A_SPROUT]
         .iter()
-        .map(|does| Err(format!("skiff {does} nothing for a worker")))
+        .map(|said| Err((*said).to_owned()))
         .collect();
     assert_eq!(
         answers.into_values().collect::<Vec<_>>(),
         refused,
         "each is answered as it was, in the same words"
     );
-    let kept = crate::unlike::read(&state, began);
+    let kept = crate::unlike::read(&crate::unlike::kept_in(&state, "work"), began);
     let counts: Vec<(&str, u64)> = (kept.kinds.iter())
         .map(|(name, counted)| (name.as_str(), counted.count))
         .collect();
@@ -562,5 +569,30 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
         counts,
         [("link:start", 2), ("link:update", 1)],
         "and counted in skiff's own folder, by what was asked"
+    );
+}
+
+// A machine heard as a worker for what both ends declare, which no
+// key proved and no dial of this node's reached as one, is refused
+// the lane it sprouts here as it is each start, and skiff's node is
+// handed nothing.
+#[tokio::test]
+async fn a_sprout_of_a_machine_only_declared_a_worker_is_refused_as_its_every_start() {
+    let declared = Back {
+        heard: Heard::Declared,
+        carry: None,
+        ..Back::ASKED
+    };
+
+    let (reply, handed) = start_asked_back(declared, makers::a_sprout()).await;
+
+    let refused = reply.expect_err("skiff refuses the start");
+    assert!(
+        refused.starts_with("skiff starts nothing for tern"),
+        "it is refused as an unproven machine beside is: {refused}"
+    );
+    assert!(
+        handed.is_empty(),
+        "skiff's node is handed nothing: {handed:?}"
     );
 }

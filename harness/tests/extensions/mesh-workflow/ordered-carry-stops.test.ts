@@ -135,7 +135,7 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 		return { ...one, left };
 	}
 
-	it("is the end of each wait its close stops, under the job's own id, before its work is carried", async () => {
+	it("is the end of each wait its close stops, under the job's own id, before its note and before its work is carried", async () => {
 		const one = leaving({
 			stopping: () => [
 				{ id: "j3", label: "sleep 600", waits: true },
@@ -147,7 +147,7 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 
 		await one.ordering.order(ORDER);
 
-		expect(one.did.slice(0, 3)).toEqual(["note", "leave", "carry to skiff"]);
+		expect(one.did.slice(0, 3)).toEqual(["leave", "note", "carry to skiff"]);
 		expect(one.left).toEqual([
 			[{ jobId: "j3", label: "sleep 600", text: expect.any(String) }],
 		]);
@@ -180,7 +180,7 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 
 		await one.ordering.order(ORDER);
 
-		expect(one.did).toEqual(["note", "leave", "take back", "note"]);
+		expect(one.did).toEqual(["leave", "note", "take back", "note"]);
 		expect(one.refused).toEqual([
 			"its work couldn't be carried: no quest is loaded",
 		]);
@@ -201,7 +201,7 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 		).toHaveLength(1);
 	});
 
-	it("is not asked for where the note of what stops can't be written", async () => {
+	it("is taken back where the note of what stops can't be written", async () => {
 		const one = leaving({
 			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
 			note: () => {
@@ -211,7 +211,38 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 
 		await one.ordering.order(ORDER);
 
-		expect(one.left).toEqual([]);
+		expect(one.did.slice(0, 2)).toEqual(["leave", "take back"]);
+		expect(one.did, "and nothing is carried").not.toContain("carry to skiff");
+	});
+
+	it("names no timer that is run again where the session lands", async () => {
+		const one = leaving({
+			stopping: () => [
+				{ id: "j3", label: "sleep 600", waits: false, again: true },
+			],
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.noted, "its work was left, so nothing is stopped").toEqual([]);
+		expect(one.left).toEqual([[]]);
+	});
+
+	it("names a timer as stopped where nothing could be left of it", async () => {
+		const one = session({
+			stopping: () => [
+				{ id: "j3", label: "sleep 600", waits: false, again: true },
+				{ id: "j4", label: "three lanes", waits: false },
+			],
+			leave: () => undefined,
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.noted).toHaveLength(1);
+		expect(one.noted[0]).toContain(
+			"stopped a background command that only waited, as the session closed here:\n- sleep 600\nThe session",
+		);
 	});
 });
 
