@@ -12,7 +12,20 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500,2000,15000 --hold 3600 --out grown.json
 ```
 
-It prints a raw table, one line a measure, with `OVER` on each measure
+With `--a-machine` the realm is spread as thousands of cells would
+be: a worker's node for each machine of that many cells, every one
+linked to the person's node by a way, as a cloud machine is. The cells
+then speak on their worker's socket, every word between two workers
+crosses the person's node, and that node holds every session. A
+change of presence is then given the ten seconds a link paces one
+session's by, on top of what it has on one machine.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
+```
+
+It prints a raw table, one line a measure, with `PAST` on each measure
 past its bound, and then the count: the most cells it held with every
 measure inside its bound, and the measure that failed first above it.
 `--out` writes the same as JSON. A measure with no bound is a figure to
@@ -27,8 +40,13 @@ may write, since a node refuses a mesh that one may.
   node stopped.
 - `home.rs`: the home a node runs over, the node as a process, and what
   it holds read from `/proc`.
+- `spread.rs`: a realm spread over machines: a worker's node for
+  each, the way from the person's node to it, and what they took
+  between them.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
+- `workers.rs`: a cell on a worker: its connection on the worker's
+  socket, and what its node answered its words with.
 - `day.rs`: a recorded day of the mesh as counts, and the traffic and
   presence changes played from it. `--day` takes another day's counts.
 - `hearing.rs`: every cell's watch, and what each heard: how long a
@@ -41,9 +59,12 @@ may write, since a node refuses a mesh that one may.
 
 ## What It Leaves Out
 
-Every run prints this list, since a count is only true of what was run:
-links between machines, the worker socket, the harness's own work on
-each message, need routing itself, receptors, shared quests, the
-programs that draw the launcher, the map and the terminal, and parks,
-wakes and starts. The words each of those asks of the node are timed
-where they have any; the rest is still to add.
+Every run prints its own list, since a count is only true of what was
+run. Whichever shape: the harness's own work on each message, need
+routing itself, receptors, shared quests, the programs that draw the
+launcher, the map and the terminal, and parks, wakes and starts. Alone
+on a person's machine: links and the worker socket. Spread: a network
+between the machines, since every node runs on the one machine, cells
+beside the person, and a worker's own hold of each session. The words
+each of those asks of the node are timed where they have any; the rest
+is still to add.

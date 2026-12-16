@@ -22,9 +22,16 @@
 //!   by are asked again and again;
 //! - the node is stopped, and each measure is said beside its bound.
 //!
-//! What it does not exercise is said with every run ([`bounds::LEFT`]):
-//! it is one machine's node, with no link to another, and its cells
-//! are files and watches, with no harness behind them.
+//! Asked how many cells a machine holds (`--a-machine`), the realm is
+//! spread instead as thousands of cells would be ([`spread`]): a
+//! worker's node for each machine, linked to the person's, the cells
+//! speaking on their worker's socket.
+//!
+//! What it does not exercise is said with every run: alone it is one
+//! machine's node with no link to another, spread it is every node on
+//! the one machine with no network between them, and either way its
+//! cells are files, connections and watches with no harness behind
+//! them.
 //!
 //! ```sh
 //! nix develop -c cargo bench --bench grown -- \
@@ -36,10 +43,12 @@ mod cells;
 mod day;
 mod hearing;
 mod home;
+mod spread;
 mod views;
+mod workers;
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -74,6 +83,11 @@ struct Asked {
     /// written into this bench ([`Day::recorded`]).
     #[arg(long)]
     day: Option<PathBuf>,
+    /// Spread the realm over workers' machines, this many cells to
+    /// each, every one linked to the person's node, which then holds
+    /// no cell of its own. With none, every cell is on the person's.
+    #[arg(long)]
+    a_machine: Option<usize>,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
     readers: usize,
@@ -87,8 +101,12 @@ struct Asked {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let asked = Asked::parse();
-    if asked.cells.contains(&0) || asked.hold == 0 || asked.readers == 0 {
-        return Err("cells, hold and readers must each be at least 1".into());
+    if asked.cells.contains(&0)
+        || asked.hold == 0
+        || asked.readers == 0
+        || asked.a_machine == Some(0)
+    {
+        return Err("cells, hold, readers and a machine's cells must each be at least 1".into());
     }
     let mycelium = asked
         .mycelium
@@ -125,42 +143,93 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Written after each size, so a later one that ends the run
         // loses nothing measured before it.
         if let Some(out) = &asked.out {
-            bounds::write(out, &mycelium, &day, asked.hold, &steps)?;
+            bounds::write(out, &mycelium, &day, asked.hold, asked.a_machine, &steps)?;
         }
         if failed {
             break;
         }
     }
-    bounds::print_count(&steps, asked.hold);
+    bounds::print_count(&steps, asked.hold, asked.a_machine.is_some());
     if let Some(out) = &asked.out {
         println!("written whole to {}", out.display());
     }
     Ok(())
 }
 
-/// One realm of `cells` cells, laid, started, held and stopped.
+/// One realm of `cells` cells, laid, started, held and stopped: alone
+/// on the person's machine, or spread over workers where a machine's
+/// cells are asked.
 fn measured(
     asked: &Asked,
-    mycelium: &std::path::Path,
+    mycelium: &Path,
     day: &Day,
     cells: usize,
 ) -> Result<Step, Box<dyn Error>> {
     let mut measures = Vec::new();
-    let laying = Instant::now();
-    let home = home::Home::laid(asked.folder.as_deref())?;
-    let mut realm = cells::Realm::laid(&home, cells, day)?;
-    measures.push(Measure::said(
-        "rig",
-        "home laid",
-        laying.elapsed().as_secs_f64(),
-        "s",
-    ));
+    let Some(each) = asked.a_machine else {
+        let laying = Instant::now();
+        let home = home::Home::laid(asked.folder.as_deref())?;
+        let mut realm = cells::Realm::laid(&home, cells, day)?;
+        measures.push(Measure::said(
+            "rig",
+            "home laid",
+            laying.elapsed().as_secs_f64(),
+            "s",
+        ));
+        let node = home::Node::started(&home, mycelium, home::MACHINE, &[], cells)?;
+        measures.push(node.took_to_answer());
+        let person = Person {
+            home: &home,
+            node: node.pid(),
+            others: None,
+        };
+        measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
+        measures.push(node.stopped()?);
+        return Ok(Step { cells, measures });
+    };
+    let (spread, started) =
+        spread::Spread::started(asked.folder.as_deref(), mycelium, cells.div_ceil(each))?;
+    measures.extend(started);
+    let (mut realm, said) = cells::Realm::spread(spread.sockets(), cells)?;
+    measures.push(said);
+    measures.push(spread.held(cells)?);
+    let person = Person {
+        home: spread.home(),
+        node: spread.person(),
+        others: Some(&spread),
+    };
+    measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
+    measures.extend(realm.measures());
+    drop(realm);
+    measures.push(spread.stopped()?);
+    Ok(Step { cells, measures })
+}
 
-    let node = home::Node::started(&home, mycelium, cells)?;
-    measures.push(node.took_to_answer());
+/// The person's node a realm is held under, and the nodes beside it
+/// where the realm is spread.
+struct Person<'a> {
+    /// The home its node runs over, which the views are asked in.
+    home: &'a home::Home,
+    /// Its node's process.
+    node: u32,
+    /// The workers' nodes linked to it.
+    others: Option<&'a spread::Spread>,
+}
 
+/// Holds `realm` under the day's traffic for the time asked, its nodes
+/// started and its cells living: every cell's watch opened, the views
+/// asked and the nodes read throughout, and what each came to.
+fn held(
+    asked: &Asked,
+    mycelium: &Path,
+    day: &Day,
+    person: &Person,
+    realm: &mut cells::Realm,
+) -> Result<Vec<Measure>, Box<dyn Error>> {
+    let (home, cells) = (person.home, realm.len());
+    let mut measures = Vec::new();
     let start = Instant::now();
-    let hearing = hearing::Hearing::begun(&home.socket(), &realm, asked.readers, start)?;
+    let hearing = hearing::Hearing::begun(&home.socket(), realm, asked.readers, start)?;
     measures.extend(hearing.opened(cells)?);
 
     let done = Arc::new(AtomicBool::new(false));
@@ -170,11 +239,14 @@ fn measured(
         thread::spawn(move || views::asked_until(&home, &mycelium, &network, &cell, &done))
     };
     let sampling = {
-        let (pid, done) = (node.pid(), Arc::clone(&done));
+        let (pid, done) = (person.node, Arc::clone(&done));
         thread::spawn(move || home::sampled_until(pid, &done))
     };
+    let others = person
+        .others
+        .map(|spread| spread.sampled_until(Arc::clone(&done)));
     let hold = Duration::from_secs(asked.hold);
-    let played = day::played(&mut realm, day, hold, start, &hearing);
+    let played = day::played(realm, day, hold, start, &hearing);
     // What was written last is given a while to be heard before the
     // count of what was lost is read. The views and the sampling end
     // with the hold, however it ended.
@@ -185,18 +257,24 @@ fn measured(
     done.store(true, Ordering::Relaxed);
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
-    measures.extend(hearing.measures(&played, lost));
+    measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
     measures.extend(
         sampling
             .join()
             .map_err(|_| "the node's sampling panicked")?
             .measures(),
     );
+    if let Some(others) = others {
+        measures.extend(
+            others
+                .join()
+                .map_err(|_| "the workers' sampling panicked")?,
+        );
+    }
     measures.extend(viewing.join().map_err(|_| "the views panicked")?);
-    measures.push(node.stopped()?);
     drop(hearing);
     if asked.keep {
         println!("kept: {}", home.kept().display());
     }
-    Ok(Step { cells, measures })
+    Ok(measures)
 }

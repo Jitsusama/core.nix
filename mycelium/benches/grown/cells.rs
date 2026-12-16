@@ -5,17 +5,22 @@
 //! One process holds them all. A node judges a session of its machine
 //! by the process its presence names, so thousands of presences naming
 //! this one are thousands of living sessions to it; each says it is
-//! hosted, as the conversations of one pi host do.
+//! hosted, as the conversations of one pi host do. On a worker each
+//! is a connection this process holds on the worker's socket, which
+//! its node judges living for as long as it is open.
 
 use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
+use crate::bounds::Measure;
 use crate::day::{Day, Random};
 use crate::home::{Home, REALM};
+use crate::workers::{Hold, Said};
 
 /// Cells to a repository, though a few hold far more.
 const CELLS_A_REPOSITORY: usize = 30;
@@ -51,12 +56,27 @@ pub struct Cell {
     presence: Value,
 }
 
-/// A realm of stand-in cells, laid in a home.
+/// A realm of stand-in cells, laid in a home or held on workers.
 pub struct Realm {
     cells: Vec<Cell>,
     members: HashMap<String, u32>,
-    mesh: PathBuf,
-    pid: u32,
+    ways: Ways,
+}
+
+/// How a realm's cells are real to their node.
+enum Ways {
+    /// As a harness's on a person's machine: each a presence file in
+    /// the mesh's folders at `mesh`, hearing by the node's socket at
+    /// `socket`, and writing each message as a file.
+    Files { mesh: PathBuf, socket: PathBuf },
+    /// As a worker machine's: each a connection on its worker's
+    /// socket, one of `sockets`, by which it says its presence and
+    /// sends what it says.
+    Sockets {
+        holds: Vec<Hold>,
+        sockets: Vec<PathBuf>,
+        said: Said,
+    },
 }
 
 impl Realm {
@@ -70,28 +90,55 @@ impl Realm {
             fs::create_dir_all(mesh.join(folder))?;
         }
         fs::create_dir_all(home.scratch())?;
-        let owner = owner()?;
-        let pid = std::process::id();
-        let now = jiff::Timestamp::now();
-        let mut members: HashMap<String, u32> = HashMap::new();
-        let mut cells = Vec::with_capacity(count);
-        for n in 0..count {
-            let cell = cell(n, count, &owner, now, &mut random);
-            for group in &cell.groups {
-                *members.entry(group.clone()).or_default() += 1;
-            }
+        let (cells, members) = cells(count, &mut random)?;
+        for cell in &cells {
             put(&mesh.join("presence"), &cell.session, &cell.presence)?;
-            cells.push(cell);
         }
         let realm = Self {
             cells,
             members,
-            mesh,
-            pid,
+            ways: Ways::Files {
+                mesh: mesh.clone(),
+                socket: home.socket(),
+            },
         };
         realm.quests_laid(&home.quests(), &mut random)?;
-        realm.messages_laid(day, now, &mut random)?;
+        realm.messages_laid(&mesh, day, &mut random)?;
         Ok(realm)
+    }
+
+    /// Holds `count` cells on the workers whose sockets are `sockets`,
+    /// each machine as many as the next: every cell's connection
+    /// opened and its presence said. No quest is laid and no message
+    /// lies in a store.
+    pub fn spread(sockets: Vec<PathBuf>, count: usize) -> io::Result<(Self, Measure)> {
+        let mut random =
+            Random::seeded(0x9e37_79b9_7f4a_7c15 ^ u64::try_from(count).unwrap_or(u64::MAX));
+        let (cells, members) = cells(count, &mut random)?;
+        let begun = Instant::now();
+        let mut said = Said::default();
+        let mut holds = Vec::with_capacity(count);
+        for (n, cell) in cells.iter().enumerate() {
+            let mut hold = Hold::opened(&sockets[n % sockets.len()])?;
+            said.presence(&mut hold, &cell.presence)?;
+            holds.push(hold);
+        }
+        let took = Measure::said(
+            "workers",
+            "every cell's presence said and answered",
+            begun.elapsed().as_secs_f64(),
+            "s",
+        );
+        let realm = Self {
+            cells,
+            members,
+            ways: Ways::Sockets {
+                holds,
+                sockets,
+                said,
+            },
+        };
+        Ok((realm, took))
     }
 
     /// How many cells there are.
@@ -119,14 +166,34 @@ impl Realm {
         self.members.get(group).copied().unwrap_or(0)
     }
 
-    /// The mesh's folders these cells are laid in.
-    pub fn mesh(&self) -> &Path {
-        &self.mesh
+    /// Where cell `n`'s watch is asked, and the line that asks it: of
+    /// every group on a person's machine, as a session there keeps,
+    /// and of its own session's on a worker.
+    pub fn watch(&self, n: usize, recent: usize) -> (PathBuf, String) {
+        match &self.ways {
+            Ways::Files { socket, .. } => (
+                socket.clone(),
+                json!({"Watch": {"groups": ">", "recent": recent}}).to_string(),
+            ),
+            Ways::Sockets { sockets, .. } => (
+                sockets[n % sockets.len()].clone(),
+                json!({"Watch": {
+                    "session": self.cells[n].session, "groups": null, "recent": recent,
+                }})
+                .to_string(),
+            ),
+        }
     }
 
-    /// The process that holds every cell.
-    pub fn pid(&self) -> u32 {
-        self.pid
+    /// Whether every cell's watch is sent every message, as on a
+    /// person's machine, or only what is for its cell, as on a worker.
+    pub fn hears_all(&self) -> bool {
+        matches!(self.ways, Ways::Files { .. })
+    }
+
+    /// Whether cell `n` last said it was in a turn.
+    pub fn busy(&self, n: usize) -> bool {
+        self.cells[n].presence["busy"].as_bool().unwrap_or(false)
     }
 
     /// Writes cell `n`'s presence anew, as a session does when it
@@ -138,7 +205,29 @@ impl Realm {
         cell.presence["state"] = json!(if busy { "busy" } else { "listening" });
         cell.presence["changed"] = json!(now);
         cell.presence["at"] = json!(now);
-        put(&self.mesh.join("presence"), &cell.session, &cell.presence)
+        match &mut self.ways {
+            Ways::Files { mesh, .. } => put(&mesh.join("presence"), &cell.session, &cell.presence),
+            Ways::Sockets { holds, said, .. } => said.presence(&mut holds[n], &cell.presence),
+        }
+    }
+
+    /// Sends the message `id`, whose file holds `body`, as cell `from`
+    /// does: written into the mesh's folders on a person's machine,
+    /// said to its node on a worker.
+    pub fn post(&mut self, from: usize, id: &str, body: &Value) -> io::Result<()> {
+        match &mut self.ways {
+            Ways::Files { mesh, .. } => put(&mesh.join("messages"), id, body),
+            Ways::Sockets { holds, said, .. } => said.send(&mut holds[from], body),
+        }
+    }
+
+    /// What the workers' nodes answered these cells' words with, where
+    /// they are on workers.
+    pub fn measures(&mut self) -> Vec<Measure> {
+        match &mut self.ways {
+            Ways::Files { .. } => Vec::new(),
+            Ways::Sockets { said, .. } => said.measures(),
+        }
     }
 
     /// Lays each quest a cell works on: its record, as the quest
@@ -172,14 +261,10 @@ impl Realm {
     /// Lays the messages a node of this size would find at the top of
     /// the mesh's folder as it starts, the day's rate over six hours,
     /// up to the most a node holds.
-    fn messages_laid(
-        &self,
-        day: &Day,
-        now: jiff::Timestamp,
-        random: &mut Random,
-    ) -> io::Result<()> {
+    fn messages_laid(&self, mesh: &Path, day: &Day, random: &mut Random) -> io::Result<()> {
         let count = day.at_the_top(self.len()).min(MESSAGES_HELD);
-        let top = self.mesh.join("messages");
+        let top = mesh.join("messages");
+        let (now, pid) = (jiff::Timestamp::now(), std::process::id());
         for _ in 0..count {
             let from = random.below(self.len());
             let to = (from + 1 + random.below(self.len().max(2) - 1)) % self.len();
@@ -189,7 +274,7 @@ impl Realm {
             let id = format!(
                 "{at}-{}-{}-{:08x}",
                 self.cells[from].address,
-                self.pid,
+                pid,
                 random.next() & 0xffff_ffff
             );
             let chars = day.text_chars(random);
@@ -201,7 +286,7 @@ impl Realm {
                 "to": [format!("@{}", self.cells[to].address)],
                 "intent": "fyi",
                 "text": words(random, chars),
-                "pid": self.pid,
+                "pid": pid,
                 "hosted": true,
             });
             fs::write(top.join(format!("{id}.json")), body.to_string())?;
@@ -210,9 +295,26 @@ impl Realm {
     }
 }
 
+/// `count` cells as they stand now, and how many of them hear each
+/// group.
+fn cells(count: usize, random: &mut Random) -> io::Result<(Vec<Cell>, HashMap<String, u32>)> {
+    let owner = owner()?;
+    let now = jiff::Timestamp::now();
+    let mut members: HashMap<String, u32> = HashMap::new();
+    let mut cells = Vec::with_capacity(count);
+    for n in 0..count {
+        let cell = cell(n, count, &owner, now, random);
+        for group in &cell.groups {
+            *members.entry(group.clone()).or_default() += 1;
+        }
+        cells.push(cell);
+    }
+    Ok((cells, members))
+}
+
 /// Writes `body` whole as `folder/name.json`: staged beside it and
 /// renamed into place, as a harness writes every file of the mesh's.
-pub fn put(folder: &Path, name: &str, body: &Value) -> io::Result<()> {
+fn put(folder: &Path, name: &str, body: &Value) -> io::Result<()> {
     let staged = folder
         .join(".writing")
         .join(format!("{name}.json.{}", std::process::id()));

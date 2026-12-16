@@ -17,7 +17,6 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use mycelium::client::Client;
-use mycelium::group::Pattern;
 use mycelium::wire::{Event, Request, Response};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
@@ -47,6 +46,21 @@ const OPEN_WITHIN: Duration = Duration::from_secs(1800);
 /// on a line is said in.
 const MIB: f64 = 1.048_576;
 
+/// What each session last wrote and what the node last told of it.
+#[derive(Default)]
+struct Written {
+    /// When a session's presence was written anew and whether it said
+    /// a turn, until the node tells as much.
+    awaited: HashMap<String, (Instant, bool)>,
+    /// Whether the node last told a session as in a turn.
+    told: HashMap<String, bool>,
+}
+
+/// How long a change a link carries may wait its turn to be sent: the
+/// least time between two sends of one session's presence
+/// (`PACE`, src/link/paced.rs).
+const PACED: f64 = 10_000.0;
+
 /// A message heard by a cell it was for: which, and how long it took.
 type Heard = (usize, Duration);
 
@@ -72,46 +86,46 @@ struct Tally {
 pub struct Hearing {
     tally: Arc<Tally>,
     heard: Mutex<mpsc::Receiver<Heard>>,
-    changed: Arc<Mutex<HashMap<String, Instant>>>,
+    changed: Arc<Mutex<Written>>,
     told: Arc<Mutex<Vec<f64>>>,
     readers: Vec<(tokio::sync::oneshot::Sender<()>, JoinHandle<()>)>,
     begun: Instant,
     took: Mutex<Vec<(u32, f64)>>,
+    /// Whether every watch is sent every message.
+    all: bool,
 }
 
 impl Hearing {
-    /// Opens a watch for each cell of `realm` on the node at `socket`,
-    /// read on `readers` threads, each message's time counted from
-    /// `start`.
+    /// Opens each cell of `realm`'s watch where the realm says it is
+    /// asked, read on `readers` threads, each message's time counted
+    /// from `start`, and a watch of the sessions on the person's node
+    /// at `socket`, for how long a presence takes to be told there.
     pub fn begun(socket: &Path, realm: &Realm, readers: usize, start: Instant) -> io::Result<Self> {
         let tally = Arc::new(Tally::default());
         let (heard, hearing) = mpsc::channel();
-        let asked = serde_json::to_string(&Request::Watch {
-            groups: Some(Pattern::new(">").map_err(io::Error::other)?),
-            recent: RECENT,
-        })
-        .map_err(io::Error::other)?;
         let mut running = Vec::new();
         for reader in 0..readers {
-            let cells: Vec<Vec<Vec<u8>>> = (reader..realm.len())
+            let cells: Vec<(PathBuf, String, Vec<Vec<u8>>)> = (reader..realm.len())
                 .step_by(readers)
-                .map(|n| needles(realm, n))
+                .map(|n| {
+                    let (socket, asked) = realm.watch(n, RECENT);
+                    (socket, asked, needles(realm, n))
+                })
                 .collect();
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
             let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-            let (socket, asked) = (socket.to_path_buf(), asked.clone());
             let (tally, heard) = (Arc::clone(&tally), heard.clone());
             running.push((
                 stop,
                 thread::spawn(move || {
                     runtime.block_on(async {
                         let gate = Arc::new(Semaphore::new(OPENED_AT_ONCE));
-                        for needles in cells {
+                        for (socket, asked, needles) in cells {
                             tokio::spawn(watched(
-                                socket.clone(),
-                                asked.clone(),
+                                socket,
+                                asked,
                                 needles,
                                 Arc::clone(&tally),
                                 heard.clone(),
@@ -125,7 +139,7 @@ impl Hearing {
                 }),
             ));
         }
-        let changed = Arc::new(Mutex::new(HashMap::new()));
+        let changed = Arc::new(Mutex::new(Written::default()));
         let told = Arc::new(Mutex::new(Vec::new()));
         told_as_changed(socket, Arc::clone(&changed), Arc::clone(&told))?;
         Ok(Self {
@@ -136,6 +150,7 @@ impl Hearing {
             readers: running,
             begun: Instant::now(),
             took: Mutex::default(),
+            all: realm.hears_all(),
         })
     }
 
@@ -192,10 +207,33 @@ impl Hearing {
         ])
     }
 
-    /// Says that `session`'s presence is being written anew now.
-    pub fn changing(&self, session: &str) {
+    /// How many message events the watches are owed for `played`:
+    /// every message to every open watch where each hears all, and
+    /// else each message to the cells it was for.
+    fn owed(&self, played: &Played) -> u64 {
+        if self.all {
+            long(played.posts.len()) * long(self.tally.opened.load(Ordering::Relaxed))
+        } else {
+            played
+                .posts
+                .iter()
+                .map(|post| u64::from(post.hearers))
+                .sum()
+        }
+    }
+
+    /// Says that `session`'s presence is being written anew now,
+    /// saying whether it is in a turn. A writing that says what the
+    /// node last told has nothing to be told, and is not timed.
+    pub fn changing(&self, session: &str, busy: bool) {
         if let Ok(mut changed) = self.changed.lock() {
-            changed.insert(session.to_owned(), Instant::now());
+            if changed.told.get(session) == Some(&busy) {
+                changed.awaited.remove(session);
+            } else {
+                changed
+                    .awaited
+                    .insert(session.to_owned(), (Instant::now(), busy));
+            }
         }
     }
 
@@ -231,9 +269,9 @@ impl Hearing {
             }
         }
         let lost = whole(&took);
-        // Every watch is owed every message, and the last written may
-        // still be on its way to those it wasn't for.
-        let owed = long(played.posts.len()) * long(self.tally.opened.load(Ordering::Relaxed));
+        // The last written may still be on its way to a watch it is
+        // owed to and wasn't for.
+        let owed = self.owed(played);
         let waited = Instant::now();
         while self.tally.messages.load(Ordering::Relaxed) < owed && waited.elapsed() < within {
             thread::sleep(Duration::from_millis(20));
@@ -245,7 +283,8 @@ impl Hearing {
     }
 
     /// What the watches heard of `played`, as measures.
-    pub fn measures(&self, played: &Played, lost: usize) -> Vec<Measure> {
+    pub fn measures(&self, played: &Played, lost: usize, spread: bool) -> Vec<Measure> {
+        let (told_within, told_since) = told_within(spread);
         let mut took: Vec<f64> = self.took.lock().map_or_else(
             |_| Vec::new(),
             |took| {
@@ -263,9 +302,9 @@ impl Hearing {
             .map(|told| told.clone())
             .unwrap_or_default();
         told.sort_by(f64::total_cmp);
-        let opened = self.tally.opened.load(Ordering::Relaxed);
-        let owed = to_f64(played.posts.len()) * to_f64(opened);
-        let unsent = (owed - figure(self.tally.messages.load(Ordering::Relaxed))).max(0.0);
+        let unsent = self
+            .owed(played)
+            .saturating_sub(self.tally.messages.load(Ordering::Relaxed));
         vec![
             Measure::said(
                 "delivery",
@@ -300,10 +339,14 @@ impl Hearing {
             Measure::said(
                 "delivery",
                 "message events owed a watch and not sent",
-                unsent,
+                figure(unsent),
                 "",
             )
-            .within(0.0, "every session's watch hears every group"),
+            .within(
+                0.0,
+                "a watch is sent each message it hears: every group's on a person's machine, \
+                 its own session's on a worker",
+            ),
             Measure::said(
                 "delivery",
                 "watches the node ended",
@@ -333,11 +376,7 @@ impl Hearing {
                 bounds::at(&told, 990),
                 "ms",
             )
-            .within(
-                2500.0,
-                "a change is handed on within half a second and a launcher's row may wait \
-                 two more (protocol/the-store.md, the-daemon-interface.md)",
-            ),
+            .within(told_within, told_since),
         ]
     }
 }
@@ -353,8 +392,12 @@ impl Drop for Hearing {
 }
 
 /// What cell `n` knows a message as its own by: each group it hears,
-/// quoted as the node writes a message's groups.
+/// quoted as the node writes a message's groups. None where its watch
+/// is sent only what is for it, so every message there is its own.
 fn needles(realm: &Realm, n: usize) -> Vec<Vec<u8>> {
+    if !realm.hears_all() {
+        return Vec::new();
+    }
     realm
         .cell(n)
         .groups
@@ -449,7 +492,7 @@ fn heard_in(
         return;
     }
     tally.messages.fetch_add(1, Ordering::Relaxed);
-    if !needles.iter().any(|needle| holds(kept, needle)) {
+    if !needles.is_empty() && !needles.iter().any(|needle| holds(kept, needle)) {
         return;
     }
     let Some((index, written)) = opening(kept) else {
@@ -465,23 +508,51 @@ fn holds(line: &[u8], needle: &[u8]) -> bool {
 }
 
 /// Which message a line carries and when it was written, as its text
-/// opens with them.
+/// opens with them. A message heard on another machine than it was
+/// said on opens with where that was, in square brackets, which is
+/// passed over.
 fn opening(line: &[u8]) -> Option<(usize, Duration)> {
     const TEXT: &[u8] = b"\"text\":\"";
-    let at = line.windows(TEXT.len()).position(|window| window == TEXT)?;
-    let opening = std::str::from_utf8(line.get(at + TEXT.len()..at + TEXT.len() + 64)?).ok()?;
+    let at = line.windows(TEXT.len()).position(|window| window == TEXT)? + TEXT.len();
+    let rest = line.get(at..)?;
+    let opening = String::from_utf8_lossy(&rest[..rest.len().min(192)]);
+    let opening = match opening.strip_prefix('[') {
+        Some(said_on) => said_on.split_once("] ")?.1,
+        None => &opening,
+    };
     let mut words = opening.split(' ');
     let index = words.next()?.parse().ok()?;
     let written = Duration::from_nanos(words.next()?.parse().ok()?);
     Some((index, written))
 }
 
+/// How long a presence written anew may take to be told, and why:
+/// longer where a link carries it, as it does where cells are `spread`
+/// over worker machines.
+fn told_within(spread: bool) -> (f64, &'static str) {
+    if spread {
+        (
+            PACED + 2500.0,
+            "a link sends one session's presence no oftener than every ten seconds \
+             (src/link/paced.rs), and a launcher's row may wait two more",
+        )
+    } else {
+        (
+            2500.0,
+            "a change is handed on within half a second and a launcher's row may wait \
+             two more (protocol/the-store.md, the-daemon-interface.md)",
+        )
+    }
+}
+
 /// Watches the sessions on the node at `socket`, on a thread of its
 /// own until the node hangs up, and adds to `told` how long each
-/// change took from when `changed` says its presence was written.
+/// change took from when `changed` says its presence was written. A
+/// change is told once the node tells the session as what it wrote:
+/// in a turn or out of one.
 fn told_as_changed(
     socket: &Path,
-    changed: Arc<Mutex<HashMap<String, Instant>>>,
+    changed: Arc<Mutex<Written>>,
     told: Arc<Mutex<Vec<f64>>>,
 ) -> io::Result<()> {
     let mut client = Client::connect(socket)?;
@@ -501,11 +572,15 @@ fn told_as_changed(
             let Event::SessionChanged { session } = event else {
                 continue;
             };
-            let written = changed
-                .lock()
-                .ok()
-                .and_then(|mut changed| changed.remove(&session.id));
-            if let (Some(written), Ok(mut told)) = (written, told.lock()) {
+            let Some(busy) = session.presence["busy"].as_bool() else {
+                continue;
+            };
+            let written = changed.lock().ok().and_then(|mut changed| {
+                changed.told.insert(session.id.clone(), busy);
+                let (_, awaited) = changed.awaited.get(&session.id)?;
+                (*awaited == busy).then(|| changed.awaited.remove(&session.id))?
+            });
+            if let (Some((written, _)), Ok(mut told)) = (written, told.lock()) {
                 told.push(written.elapsed().as_secs_f64() * 1000.0);
             }
         }

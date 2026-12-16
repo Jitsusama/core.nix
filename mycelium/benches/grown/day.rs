@@ -288,8 +288,11 @@ pub fn played(
         thread::sleep((begun + next).saturating_duration_since(Instant::now()));
         if change_due <= post_due {
             let n = random.below(realm.len());
-            hearing.changing(&realm.cell(n).session);
-            realm.changed(n, random.below(2) == 0)?;
+            // Each change starts or ends a turn, so a far end has
+            // something it reads to be told of.
+            let busy = !realm.busy(n);
+            hearing.changing(&realm.cell(n).session, busy);
+            realm.changed(n, busy)?;
             played.presences += 1;
             change_due += random.wait(changes);
             continue;
@@ -297,12 +300,12 @@ pub fn played(
         let peak = post_due.as_secs_f64() < hold.as_secs_f64() * AT_THE_PEAK;
         post_due += random.wait(if peak { minute } else { hour });
         let index = played.posts.len();
-        let (draft, hearers, answered) =
+        let (draft, from, hearers, answered) =
             drafted(realm, day, &mut random, last.take(), index, start);
-        let (id, mut body) = mesh::written(&draft, realm.pid());
+        let (id, mut body) = mesh::written(&draft, std::process::id());
         body["hosted"] = json!(true);
         let writing = Instant::now();
-        cells::put(&realm.mesh().join("messages"), &id, &body)?;
+        realm.post(from, &id, &body)?;
         played.posts.push(Post {
             hearers,
             wrote: writing.elapsed(),
@@ -313,7 +316,7 @@ pub fn played(
 }
 
 /// The next message: who sends it, to whom, asking what, how long,
-/// and how many cells are to hear it as theirs. A message to one
+/// which cell sends it and how many cells are to hear it as theirs. A message to one
 /// address says who sent it and who it reached, for the next to
 /// answer, as a quarter of the day's did.
 fn drafted(
@@ -323,7 +326,7 @@ fn drafted(
     last: Option<(usize, usize, String)>,
     index: usize,
     start: Instant,
-) -> (Draft, u32, Option<(usize, usize)>) {
+) -> (Draft, usize, u32, Option<(usize, usize)>) {
     let cells = realm.len();
     let replies = random.below(below(day.messages)) < below(day.answers);
     let (from, targets, re) = match last {
@@ -375,7 +378,7 @@ fn drafted(
         realm: None,
         proposes: false,
     };
-    (draft, hearers, answered)
+    (draft, from, hearers, answered)
 }
 
 /// Numbers drawn in an order a seed fixes, so a run sends the same

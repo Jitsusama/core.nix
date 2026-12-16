@@ -8,7 +8,8 @@ that machine was; each prints its load beside it.
   of live cells: the real node run as its own process, stand-in cells
   that call no model, a recorded day's traffic scaled to them, and each
   part's time and memory beside its bound, ending in a count of the
-  most cells held with every part inside its bound.
+  most cells held with every part inside its bound. `--a-machine`
+  spreads the realm over workers' nodes linked to the person's.
 
 ```sh
 nix develop -c cargo bench --bench grown -- --cells 500,2000 --hold 3600 --out grown.json

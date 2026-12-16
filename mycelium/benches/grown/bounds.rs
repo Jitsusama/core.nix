@@ -9,13 +9,29 @@ use serde_json::{Value, json};
 
 use crate::day::Day;
 
-/// What a run here does not exercise, said with every result so no
-/// count is read as more than it is.
-pub const LEFT: [&str; 8] = [
+/// What a run of a realm alone on a person's machine leaves out
+/// beside [`LEFT`].
+const LEFT_ALONE: [&str; 2] = [
     "links between machines: every cell is on one machine's node, where 15,000 would be \
      spread over many, each node holding the others' sessions by a link",
     "the worker socket: cells here are a harness's files and watches on a person's \
      machine, not a worker machine's sessions, which say their presence to their node",
+];
+
+/// What a run of a realm spread over workers leaves out beside
+/// [`LEFT`].
+const LEFT_SPREAD: [&str; 4] = [
+    "machines apart: every node runs on the one machine, each link a pipe between two \
+     processes there, so no network's delay, loss or cost is in any figure",
+    "cells beside the person: every cell is on a worker, none on the person's machine",
+    "a worker's hold of its sessions: each cell is a connection of this one process, \
+     with no account, fence or process of its own",
+    "what a node holds as it starts: no message lies in any store and no quest is laid",
+];
+
+/// What every run leaves out, whichever shape its realm has, said
+/// with every result so no count is read as more than it is.
+const LEFT: [&str; 6] = [
     "the harness: no session's own work on each message, presence or minute is run, so \
      what a pi process pays to hear is not in any figure",
     "need routing in the harness: the three lists a need is routed by are timed, the \
@@ -197,8 +213,15 @@ fn count(steps: &[Step]) -> (usize, Option<(usize, &Measure)>) {
     (held, None)
 }
 
+/// What a run leaves out: of a realm `spread` over workers, or of one
+/// alone on a person's machine.
+fn left(spread: bool) -> Vec<&'static str> {
+    let shape: &[&str] = if spread { &LEFT_SPREAD } else { &LEFT_ALONE };
+    shape.iter().chain(&LEFT).copied().collect()
+}
+
 /// Prints the count, and what a run here leaves out.
-pub fn print_count(steps: &[Step], seconds: u64) {
+pub fn print_count(steps: &[Step], seconds: u64, spread: bool) {
     let (held, failed) = count(steps);
     println!("THE COUNT: {held} cells held for {seconds} s with every measure inside its bound");
     if let Some((cells, measure)) = failed {
@@ -208,7 +231,7 @@ pub fn print_count(steps: &[Step], seconds: u64) {
         );
     }
     println!("not exercised by this run:");
-    for left in LEFT {
+    for left in left(spread) {
         println!("  - {left}");
     }
 }
@@ -219,6 +242,7 @@ pub fn write(
     mycelium: &Path,
     day: &Day,
     seconds: u64,
+    a_machine: Option<usize>,
     steps: &[Step],
 ) -> io::Result<()> {
     let (held, failed) = count(steps);
@@ -227,6 +251,7 @@ pub fn write(
         "load": load(),
         "mycelium": mycelium,
         "hold_seconds": seconds,
+        "cells_a_machine": a_machine,
         "day": day.written(),
         "count": {
             "cells_held": held,
@@ -240,7 +265,7 @@ pub fn write(
             "measures": step.measures.iter().map(Measure::written).collect::<Vec<_>>(),
             "past_bound": step.failing().iter().map(|measure| measure.written()).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "not_exercised": LEFT,
+        "not_exercised": left(a_machine.is_some()),
     });
     fs::write(out, format!("{result:#}\n"))
 }

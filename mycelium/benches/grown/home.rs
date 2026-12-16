@@ -24,8 +24,8 @@ use crate::bounds::Measure;
 /// refused, and nothing crosses between realms.
 pub const REALM: &str = "grown";
 
-/// The machine the node says it is.
-const MACHINE: &str = "kestrel";
+/// The machine the person's own node says it is.
+pub const MACHINE: &str = "kestrel";
 
 /// How long a node is waited on to answer once started.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(600);
@@ -34,15 +34,15 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(600);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 /// How often the node's process is read while a realm is held.
-const SAMPLED_EVERY: Duration = Duration::from_secs(5);
+pub const SAMPLED_EVERY: Duration = Duration::from_secs(5);
 
 /// The clock ticks Linux counts a process's time in, a second.
-const TICKS_A_SECOND: f64 = 100.0;
+pub const TICKS_A_SECOND: f64 = 100.0;
 
 /// What a node started here must not inherit: each would point it at
 /// the machine's own folders or start it as a node of another kind, as
 /// the tests of the command hold (`tests/process/mod.rs`).
-const NOT_INHERITED: [&str; 16] = [
+pub const NOT_INHERITED: [&str; 16] = [
     "AGENTS_RUNTIME_DIR",
     "INVOCATION_ID",
     "PI_CODING_AGENT_DIR",
@@ -108,6 +108,27 @@ impl Home {
         self.root().join("k/pi/agentic-harness.pi/quest-workspace")
     }
 
+    /// The socket a worker's sessions speak to its node on.
+    pub fn worker_socket(&self) -> PathBuf {
+        self.root()
+            .join("r/mycelium")
+            .join(format!("{REALM}-worker.sock"))
+    }
+
+    /// The variables a command run in this home is given, each with
+    /// the folder it names.
+    pub fn variables(&self) -> [(&'static str, PathBuf); 6] {
+        let root = self.root();
+        [
+            ("HOME", root.to_path_buf()),
+            ("XDG_RUNTIME_DIR", root.join("r")),
+            ("XDG_CONFIG_HOME", root.join("c")),
+            ("XDG_STATE_HOME", root.join("s")),
+            ("XDG_DATA_HOME", root.join("d")),
+            ("XDG_CACHE_HOME", root.join("k")),
+        ]
+    }
+
     /// What the node says as it runs.
     pub fn log(&self) -> PathBuf {
         self.root().join("node.log")
@@ -116,7 +137,6 @@ impl Home {
     /// `mycelium` as run in this home and realm, with `words` after
     /// the realm, its input empty.
     pub fn command(&self, mycelium: &Path, words: &[&str]) -> Command {
-        let root = self.root();
         let mut command = Command::new(mycelium);
         for name in NOT_INHERITED {
             command.env_remove(name);
@@ -124,12 +144,7 @@ impl Home {
         command
             .args(["--realm", REALM])
             .args(words)
-            .env("HOME", root)
-            .env("XDG_RUNTIME_DIR", root.join("r"))
-            .env("XDG_CONFIG_HOME", root.join("c"))
-            .env("XDG_STATE_HOME", root.join("s"))
-            .env("XDG_DATA_HOME", root.join("d"))
-            .env("XDG_CACHE_HOME", root.join("k"))
+            .envs(self.variables())
             .stdin(Stdio::null());
         command
     }
@@ -150,17 +165,25 @@ pub struct Node {
 }
 
 impl Node {
-    /// Starts the node in `home` and waits until it answers an ask of
-    /// its sessions, which it does only once it has read the messages
-    /// its store holds, with each of `cells` cells living. A node that
-    /// reads fewer has not read the home as laid, as one refuses a
-    /// folder another account may write in, and nothing measured of it
-    /// would be of that many cells.
-    pub fn started(home: &Home, mycelium: &Path, cells: usize) -> io::Result<Self> {
+    /// Starts the node in `home` as `machine`, with `words` after its
+    /// name, and waits until it answers an ask of its sessions, which
+    /// it does only once it has read the messages its store holds,
+    /// with each of `cells` cells living. A node that reads fewer has
+    /// not read the home as laid, as one refuses a folder another
+    /// account may write in, and nothing measured of it would be of
+    /// that many cells.
+    pub fn started(
+        home: &Home,
+        mycelium: &Path,
+        machine: &str,
+        words: &[String],
+        cells: usize,
+    ) -> io::Result<Self> {
         let log = fs::File::create(home.log())?;
         let begun = Instant::now();
         let child = home
-            .command(mycelium, &["node", "--machine", MACHINE])
+            .command(mycelium, &["node", "--machine", machine])
+            .args(words)
             .stdout(Stdio::null())
             .stderr(log)
             .spawn()?;
@@ -252,7 +275,7 @@ impl Drop for Node {
 
 /// How many sessions the node at `socket` says are living, or none
 /// where it doesn't answer.
-fn living(socket: &Path) -> Option<usize> {
+pub fn living(socket: &Path) -> Option<usize> {
     if !socket.exists() {
         return None;
     }
@@ -279,6 +302,9 @@ pub struct Sampled {
     open_files: usize,
     /// Its share of one processor between each two readings.
     shares: Vec<f64>,
+    /// The bytes it had read and written at the first reading and at
+    /// the last, by every file, pipe and socket it holds.
+    moved: Option<(u64, u64)>,
 }
 
 impl Sampled {
@@ -291,7 +317,11 @@ impl Sampled {
             self.shares.iter().sum::<f64>() / to_f64(self.shares.len())
         };
         let most = self.shares.iter().copied().fold(0.0, f64::max);
+        let moved = self
+            .moved
+            .map_or(0, |(first, last)| last.saturating_sub(first));
         vec![
+            Measure::said("node", "read and written, whole hold", mb(moved), "MB"),
             Measure::said("node", "memory held, most", mb(self.held), "MB"),
             Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
             Measure::said("node", "files open, most", to_f64(self.open_files), ""),
@@ -332,13 +362,31 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
         sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
         let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);
         sampled.open_files = sampled.open_files.max(open);
+        if let Some(now) = moved(pid) {
+            sampled.moved = Some((sampled.moved.map_or(now, |(first, _)| first), now));
+        }
     }
     sampled
 }
 
+/// The bytes `pid` has read and written by every file, pipe and
+/// socket, as Linux counts them.
+fn moved(pid: u32) -> Option<u64> {
+    let io = fs::read_to_string(format!("/proc/{pid}/io")).ok()?;
+    let line = |named: &str| -> Option<u64> {
+        io.lines()
+            .find(|line| line.starts_with(named))?
+            .split_whitespace()
+            .nth(1)?
+            .parse()
+            .ok()
+    };
+    Some(line("rchar:")? + line("wchar:")?)
+}
+
 /// The processor time `pid` has taken, in clock ticks, its own and
 /// its system calls', as Linux says.
-fn ticks(pid: u32) -> Option<f64> {
+pub fn ticks(pid: u32) -> Option<f64> {
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // The program's name may hold spaces, and ends at the last bracket.
     let after = stat.rsplit_once(')')?.1;
