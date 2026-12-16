@@ -10,6 +10,10 @@
  * the most, with how many there are under `cut_there_in_all`. A spawn
  * read neither, so the session it started found those files empty and
  * was told nothing (G2E0EI [d3566c88], 15 December).
+ *
+ * With them, the whole of what a spawn reads off a share's own line
+ * ({@link shareLine}): that it is still landing, and when a taking
+ * back it lifted was made.
  */
 import { NOTHING_SHOWN, shownLines } from "../../../lib/mesh/shown-line.ts";
 
@@ -38,7 +42,7 @@ export interface CutThere {
  * are as many as the line gave. The count is kept only where it is a
  * whole number no smaller than the names the line gave.
  */
-export function cutThereIn(said: object): CutThere | undefined {
+function cutThereIn(said: object): CutThere | undefined {
 	const given: unknown = "cut_there" in said ? said.cut_there : undefined;
 	if (!Array.isArray(given) || given.length === 0) return undefined;
 	if (!given.every((name): name is string => typeof name === "string")) {
@@ -54,6 +58,78 @@ export function cutThereIn(said: object): CutThere | undefined {
 		count >= given.length
 		? { names, inAll: count }
 		: { names };
+}
+
+/**
+ * A time as the node writes one (RFC 3339), whole, so nothing else a
+ * line holds there is ever said as when a taking back was made.
+ */
+const A_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,9})?(Z|[+-]\d\d:\d\d)$/;
+
+/**
+ * Whether what a share's line says under `lifted_taking_back` names a
+ * lift: anything but the ways a line says there was none, which are
+ * null, false, zero, and an empty string, list or record.
+ */
+function namesALift(made: unknown): boolean {
+	if (made === null || made === undefined || made === false) return false;
+	if (typeof made === "string") return made.trim() !== "";
+	if (typeof made === "number") return made !== 0;
+	// A list is a record of its places, so an empty one has none.
+	if (typeof made === "object") return Object.keys(made).length > 0;
+	return true;
+}
+
+/** What mycelium's own line on stdout says of a share. */
+export interface ShareLine {
+	/**
+	 * The quest was given and is still landing: its record, which is
+	 * what the session loads, is there or on its way, so the spawn
+	 * counts it as shared.
+	 */
+	readonly behind: boolean;
+	/**
+	 * When the taking back this share lifted was made
+	 * (`lifted_taking_back`, from 7 December's node on), said whatever
+	 * came of the share after, since the gift stands either way. The
+	 * empty string where the line names a lift and no time that reads:
+	 * taken for no lift, it was said nowhere.
+	 */
+	readonly lifted?: string;
+	/**
+	 * The files the machine holds cut to nothing by its own writer
+	 * (`cut_there`), as the last line to name any names them.
+	 */
+	readonly cut?: CutThere;
+}
+
+/** What mycelium's answer on `stdout` says of the share, read line by line. */
+export function shareLine(stdout: string): ShareLine {
+	let behind = false;
+	let lifted: string | undefined;
+	let cut: CutThere | undefined;
+	for (const line of stdout.split("\n")) {
+		try {
+			const said: unknown = JSON.parse(line);
+			if (typeof said !== "object" || said === null) continue;
+			if ("reason" in said && said.reason === "behind") behind = true;
+			cut = cutThereIn(said) ?? cut;
+			if (!("lifted_taking_back" in said)) continue;
+			const made = said.lifted_taking_back;
+			if (!namesALift(made)) continue;
+			const time =
+				typeof made === "string" && A_TIME.test(made) ? made : undefined;
+			// A time one line gave stands over another line's that doesn't read.
+			lifted = time ?? lifted ?? "";
+		} catch {
+			// A line that isn't JSON is words, which the reason quotes instead.
+		}
+	}
+	return {
+		behind,
+		...(lifted === undefined ? {} : { lifted }),
+		...(cut === undefined ? {} : { cut }),
+	};
 }
 
 /**

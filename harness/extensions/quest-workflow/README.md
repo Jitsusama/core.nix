@@ -686,10 +686,11 @@ shipped and tested.
   named as it is. One that can't be made
   leaves the start in `/world/trees`, said in the answer, and
   the lane is told to make its own. Its quest is shared to the
-  room with `mycelium share --seat`, so what the lane writes
-  of its record comes home and no more than a read share's
-  files go out; a mycelium that doesn't know the word shares
-  it to read alone, and the answer says so. It is never asked
+  room with `mycelium share --for-a-session`, so what the lane
+  writes of its record comes home and no more than a read
+  share's files go out; a mycelium that doesn't know the word
+  is asked by its older one, `--seat`, and one that knows
+  neither shares it to read alone, and the answer says so. It is never asked
   for `--write`, which sends the quest's whole scratch. Where
   the share lifted a taking back of the quest from that
   machine, as the node's line says, the answer says so and
