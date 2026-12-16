@@ -11,6 +11,12 @@
  * Without a day it reads today's, in UTC. With `--json` it prints the
  * count as one line of JSON, for a program. Exits 2 on a day that
  * names none, 0 otherwise: a machine that met nothing is a count too.
+ *
+ * The daily measure takes the same count as a section, a row for each
+ * of the whole UTC days before it is made ({@link painsSection}), so
+ * the machine says each morning, with no cell asking, how many of the
+ * pains that went sore on it a session put to the network and how
+ * soon.
  */
 
 import { pathToFileURL } from "node:url";
@@ -55,6 +61,55 @@ export function describeDay(day: PainDay): string[] {
 		);
 	}
 	return lines;
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** One day's row of the measure's table. */
+function row(day: PainDay): string {
+	const median =
+		day.medianMinutes === undefined
+			? "none"
+			: String(Math.round(day.medianMinutes));
+	return `| ${day.day} | ${day.met} | ${day.sessions} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put} | ${median} |`;
+}
+
+/**
+ * The count as one section of the daily measure: a row for each of
+ * the `days` whole UTC days before `now`, oldest first, read from the
+ * `folder` this machine's sessions keep their pains in. Reading it
+ * throws nothing: a folder that isn't there is days of none.
+ */
+export async function painsSection(
+	now: number,
+	days: number,
+	folder: string = painsFolder(),
+): Promise<string> {
+	const counted: PainDay[] = [];
+	for (let back = days; back >= 1; back -= 1) {
+		const named = new Date(now - back * DAY_MS).toISOString().slice(0, 10);
+		const day = await painDay(folder, named);
+		if (day !== undefined) counted.push(day);
+	}
+	const sore = counted.reduce((sum, day) => sum + day.found.length, 0);
+	const put = counted.reduce((sum, day) => sum + day.put, 0);
+	const met = counted.reduce((sum, day) => sum + day.met, 0);
+	const said =
+		met === 0 && sore === 0
+			? "No call was kept as refused or failed in these days: no session here met one, or none ran a harness that reads them."
+			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session that met ${put === 1 ? "it" : "them"}, with nobody watching; the aim is each of them, in minutes.`;
+	return [
+		"## Pains This Machine Read on Itself",
+		"",
+		"The calls this machine's sessions had refused or failed, by UTC day, as each session kept them when the call ended. A pain is sore at five calls refused or failed the same way in a day, and the session whose call made it so is told to put it to the network as a need.",
+		"",
+		said,
+		"",
+		"| Day | Calls | Sessions | Ways | Went sore | Put | Not put | Median minutes to put |",
+		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+		...counted.map(row),
+		"",
+	].join("\n");
 }
 
 /** Read the day `argv` names, print it, and answer the exit code. */
