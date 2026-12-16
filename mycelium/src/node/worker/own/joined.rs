@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::super::super::Shared;
-use super::super::super::asker::host::{self, Unproved};
+use super::super::super::asker::host::{self, Term, Unproved};
 use super::super::super::asker::{self, Claim, Processes};
 use super::super::super::uncounted::Hosted;
 use super::super::{Reply, Said};
@@ -127,7 +127,9 @@ fn holder(
     claims: &[Claim],
     (processes, hosts, logs): (&Processes, &Path, &Path),
 ) -> Result<String, Unproved> {
-    let mut why = Unproved::NoHost(client.0);
+    // The term goes unsaid in this answer's words, so it is the
+    // proof's first whatever fails here.
+    let mut why = Unproved::NoHost(client.0, Term::Owner);
     let Some(ticks) = client.1 else {
         return Err(why);
     };
@@ -172,7 +174,7 @@ fn refused<S: Store>(shared: &Shared<S>, why: &Unproved, conversation: &str) -> 
                                 told of its conversation"
             .to_owned(),
         Unproved::Traced(why) => format!("{why}, so a host's ask can't be told from a command's"),
-        Unproved::NoHost(pid) => {
+        Unproved::NoHost(pid, _) => {
             format!("process {pid} is no pi host this node proved holds that conversation")
         }
         Unproved::Opened(why) => format!("{why}, so its ask can't be told from a command's"),
@@ -181,7 +183,7 @@ fn refused<S: Store>(shared: &Shared<S>, why: &Unproved, conversation: &str) -> 
         said!("mycelium: who is joined to conversation {named} isn't told: {kept}");
     }
     match why {
-        Unproved::NoHost(pid) => format!(
+        Unproved::NoHost(pid, _) => format!(
             "process {pid} is no pi host this node proved holds conversation {named}, so it \
              is not told who is joined to it; ask with no `conversation` to read the start \
              of your own hold"

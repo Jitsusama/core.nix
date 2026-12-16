@@ -40,7 +40,7 @@ use crate::session::{Lives, Session};
 mod bid;
 pub mod kept;
 mod own_words;
-mod parts;
+pub(crate) mod parts;
 mod summed;
 
 /// The kind of a session's want record.
@@ -936,7 +936,7 @@ pub fn records(
 /// else under that name says nothing, and none is read on another
 /// kind, since a presence is another program's writing and what is
 /// served here orders and ages his list.
-fn first_since(wants: &Value) -> Option<&str> {
+pub(crate) fn first_since(wants: &Value) -> Option<&str> {
     let first = wants["firstSince"].as_str()?;
     let since = wants["since"].as_str().map(|since| json!(since))?;
     let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
@@ -949,7 +949,7 @@ fn first_since(wants: &Value) -> Option<&str> {
 /// name says nothing, and none is read on another kind, for the reason
 /// `first_since` gives: what is served here keeps an ask out of his
 /// pile.
-fn written_to(wants: &Value) -> Option<&str> {
+pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     let came = wants["writtenTo"].as_str()?;
     clock::ms_of(&json!(came))?;
     (wants["kind"] == "question").then_some(came)
@@ -1045,8 +1045,7 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         if said.len() == ALSO_AT_MOST {
             break;
         }
-        let his =
-            wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants);
+        let his = his_beside(wants);
         let who = json!(known(one.address(), wants));
         let want = want_id(wants);
         let served = want.as_ref().is_some_and(|want| wants_said.contains(want));
@@ -1056,6 +1055,13 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         }
     }
     said
+}
+
+/// Whether a want its session lists beside the one it leads with
+/// (`wanting`) is Joel's to answer: put to him, no action, and no ask
+/// for a secret.
+pub(crate) fn his_beside(wants: &Value) -> bool {
+    wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants)
 }
 
 /// The most of a want's whole question read, in characters, as the
@@ -1591,7 +1597,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
 /// The id a want is known to its session by: its kind and when it
 /// began, to the millisecond (`<kind>@<since>`, as the harness makes
 /// one). None where it says no time that can be read.
-fn want_id(wants: &Value) -> Option<String> {
+pub(crate) fn want_id(wants: &Value) -> Option<String> {
     let since = clock::ms_of(&wants["since"])?;
     let kind = wants["kind"].as_str().unwrap_or("");
     Some(format!("{kind}@{}", clock::text_of(since)))

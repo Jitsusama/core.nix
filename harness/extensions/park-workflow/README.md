@@ -316,9 +316,10 @@ its window and in its awake note. A refusal holds the clock's next
 try for half an hour, as any failed park does, and never its
 person's next Park. Only
 the switch's `off` and `PI_PARK=off` refuse the person there, a log
-not yet written, a room whose launcher keeps no conversation
-across a start (`PI_ROOM_KEEPS_SESSIONS`), where a wake would open
-an empty one, and a seat whose record lies anywhere but directly in
+not yet written, a launcher that did not say, as the session began,
+that it keeps a conversation across a start
+(`PI_ROOM_KEEPS_SESSIONS`), where a wake would open an empty one,
+and a seat whose record lies anywhere but directly in
 pi's sessions folder, as one a carry brought does, since its node
 wakes it by its id from that folder alone and would find nothing;
 the clock's park of such a seat is refused the same. One a carry
