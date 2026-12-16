@@ -718,8 +718,9 @@ pub struct Sources {
     /// machine says, and nothing says it was dropped.
     pub busy: bool,
     /// How long its measure waits for its read of a disk that may
-    /// not answer. A stand-in: its cases come first, and no read
-    /// waits by it until what they ask for is laid after them.
+    /// not answer ([`WorkDisk::read`]): a second on a machine, and
+    /// half a minute for one measured from nowhere, as a test's is,
+    /// whose builder may be too busy to answer in a second.
     pub reads_within: std::time::Duration,
 }
 
@@ -821,7 +822,7 @@ impl Sources {
             cgroups: "/nowhere/cgroup".into(),
             system: SystemFiles::nowhere(),
             busy: false,
-            reads_within: work_disk::WITHIN,
+            reads_within: std::time::Duration::from_secs(30),
         }
     }
 
@@ -1267,7 +1268,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .disk_guard
             .as_deref()
             .and_then(|status| disk::band(status, &sources.home, now.as_second())),
-        work_disk: WorkDisk::read(&sources.home, sources.found_queue.as_deref()),
+        work_disk: WorkDisk::read(sources),
         stops_and_starts: None,
         accelerators: read.accelerators,
         power,
