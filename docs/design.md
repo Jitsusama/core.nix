@@ -1291,8 +1291,10 @@ the puppy below other ones"): the top one whole and nearest her, a sliver
 of each under it showing on the side away from her, and every letter its
 full size wherever it is ("the letter should remain the same size"). Past
 the pile lies the puppy's mailbag, its mouth to the pile, and past the bag
-the puppy sits for as long as a letter lies, at ease, wagging or pricking
-its ears every few seconds while she's awake, and sat as it is while she
+the puppy sits for as long as a letter lies, at ease, and every few
+seconds while she's awake does something of its own (a wag, its ears up, a
+look up at her, a scratch behind its ear, or lying down with its chin on
+its paws until its next), and stays as it is while she
 sleeps or is kept still (Do Not Disturb, a call, the lock), since the shell
 draws nothing for an empty room. While somebody waits on his answer to a
 letter it sits up and holds that letter out in its jaws, the pile's
@@ -4168,9 +4170,9 @@ What each studio round settled, newest first, with the reason.
   trot's drawing turning every three or four frames; far along a wide
   top that pace would be half a minute, so past 240 pixels it goes at
   her chase's pace and past 480 at ten pixels a frame, which
-  brings a window across his monitor to six seconds. Its trot's drawings
-  skate at those paces, which is known wrong until it's given the run
-  that's drawn for it. There is
+  brings a window across his monitor to six seconds. At those paces it
+  gallops, in the four drawings the theme has of it with its bag on,
+  where its trot's drawings skated until 2026-12-16. There is
   one puppy, so its visit at play waits while a letter lies and until it
   has trotted out after the last. Where the corner's things cut her top
   short their clear line is no end of it, so the pile lies on her other
@@ -4216,6 +4218,26 @@ What each studio round settled, newest first, with the reason.
   it packs, goes and comes, and the letter waited on for as long as the
   puppy is out of sight; next it keeps that letter in its jaws as it
   packs and goes.
+
+- **The puppy has things of its own to do, and gallops its far way**
+  (2026-12-16, of Joel's words, 2026-12-15 19:39Z: "i want more attention
+  on the dog", "he just starees at me"). Sat at ease it wagged or pricked
+  its ears every four to eight seconds, square on to him, which is still
+  a stare. Now three in five of those are turned from him: a look up at
+  her, a scratch behind its ear with its eyes shut, or lying down with
+  its chin on its paws, up again at its next. Each begins and ends in
+  its sit, so whatever comes next finds it as it always did, and lying
+  it gets up through its crouch before it does anything else. Her top
+  may end where its sit does, so its scratch, a hind paw a pixel further
+  out, and its lying, a square across, are played only where the top
+  goes on under them, and there it looks up at her instead. Holding a
+  letter out it only wags, since that letter is what he's to see. They
+  rest while she sleeps or is kept still, as its wags did. On its far
+  way its trot's drawings went four to ten pixels a frame and skated;
+  it gallops there now, off in the first of its four drawings and down
+  to its trot from the last, and on a walk along her top it trots a
+  drawing or three longer so its gallop comes out whole, or trots
+  through where there's no ground for all four.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I

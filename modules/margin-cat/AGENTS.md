@@ -1225,8 +1225,12 @@ It stood on its hind legs with its forepaws on a letter until he saw it
 on top of it, it looks weird. i want something cuter and less awkward
 looking"), and the drawing up on its hind legs is gone from the theme; then
 it sat square to him only while somebody waited, which he saw as a stare
-(2026-12-15, below). Now it sits at ease by its mail, wagging or pricking
-its ears every few seconds while she's awake, and sat as it is while she
+(2026-12-15, below). Now it sits at ease by its mail and every few seconds
+while she's awake does something of its own (Joel, 2026-12-15 19:39Z: "i
+want more attention on the dog", "he just starees at me"): a wag, its ears
+up, a look up at her, a scratch behind its ear, or lying down with its chin
+on its paws until its next, each begun and ended in its sit and none drawn
+past the end of her top; and as it is while she
 sleeps or is kept still, since the shell draws nothing for an empty room
 (`vm-desktop-shows-then-rests`); and while somebody waits on his answer to a
 letter it sits up holding that letter out in its jaws, the pile's
@@ -1294,6 +1298,12 @@ the letters lie for among them (docs/design.md, The Next Letter).
   sits up holding it out"
 - Held by `margin-cat-letters.qml`: "sat, he wags or pricks his ears now and then; holding a
   letter out, he wags"
+- Held by `margin-cat-letters.qml`: "or he looks up at her, or scratches behind his ear, his
+  paw's three strokes"
+- Held by `margin-cat-letters.qml`: "or he lies down by his crouch, chin on his paws, and is
+  up and sat at his next"
+- Held by `margin-cat-letters.qml`: "where her top ends at his sit he looks up at her
+  instead: no paw or rump past it"
 - Held by `margin-cat-letters.qml`: "answered, the letter he held out goes back in his bag,
   and he sits at ease"
 - Held by `margin-cat-letters.qml`: "the ledge is laid beside her once she sits at her seat"
@@ -1398,8 +1408,10 @@ holds the bag's flap up, but for those that come out of the bag while it
 holds another out. Further off than that it goes at her
 chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
 in is over five seconds on his laptop's top, or six across his monitor's.
-Known wrong, 2026-12-15: at those two paces its trot's drawings skate,
-until it's given the run the theme has drawn for it.
+At those two paces it gallops, in the four drawings the theme has of it
+with its bag on: off in the first from whichever stride its trot was in,
+and down to its trot from the last. Its trot's drawings skated there until
+2026-12-16.
 
 No words are drawn on the ledge. Her plays go on beside it: it keeps its
 place whatever she plays from her seat, what she plays with stops short of
@@ -1467,6 +1479,10 @@ Whether the trot looks right now, his eye says on his own screen.
   or the one she came by"
 - Held by `margin-cat-letters.qml`: "far off he goes at her chase's pace, further off he
   bolts: no way there over six"
+- Held by `margin-cat-letters.qml`: "past 240 pixels he gallops, his four drawings in turn,
+  to his trot from the last"
+- Held by `margin-cat-letters.qml`: "a wide top's middle he gallops, off in its first
+  drawing and down from its last"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
   back leave it lying"
 - Held by `margin-cat-letters.qml`: "so the puppy sat by his bag keeps his place whatever she
@@ -1518,10 +1534,9 @@ Whether the trot looks right now, his eye says on his own screen.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.
-- Owed since 2026-12-15: its run on its far way, which the theme has drawn in four
-  (`puppyBoltingA` to `puppyBoltingD`) and the ledge doesn't play yet; its trot's
-  drawings turn by the clock there until then. Lying down, a scratch and a look up at
-  her are drawn for its wait too, and not played yet.
+- Owed since 2026-12-16: a gallop with a letter in its jaws as well as its bag on, for its
+  far way in with somebody waiting; the theme has drawn none, and its trot's drawings turn
+  by the clock there until then.
 - Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation
   speeds feel right" and "insanely polished and joyous"; the round has been judged only
   as strips of every drawing in order, drawn from the scripts and the theme's rows.
@@ -1662,8 +1677,9 @@ the corner, she's still shoved clear, grabs or falls as before.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
   just starees at me" and "he should have like a mailbag and follow after the kitty": the
   puppy now trots in wearing his mailbag, sets it down, and packs it and follows her when
-  she goes, which The Puppy Brings the Letters, and Her Play Stays holds. What's left is
-  things of his own to do while he waits beyond a wag and pricked ears.
+  she goes, and has things of his own to do while he waits, turned from him (a look up at
+  her, a scratch, lying down), which The Puppy Brings the Letters, and Her Play Stays
+  holds. What's left is his word on his laptop that it no longer just appears or stares.
 - Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 [design]: ../../docs/design.md

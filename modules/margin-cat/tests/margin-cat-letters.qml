@@ -454,12 +454,43 @@ QtObject {
         // At ease he's never still for long, and never busy (ruling 3).
         const idle = (from, roll) => posed(drawn(Posts.idles(from, roll, pace)));
         expect("sat, he wags or pricks his ears now and then; holding a letter out, he wags",
-            [idle(sat3, 0.2), idle(sat3, 0.8), idle(waiting.done, 0.8),
+            [idle(sat3, 0.2), idle(sat3, 0.3), idle(waiting.done, 0.8),
                 Posts.idles(Mail.bare(), 0.2, pace)],
             [["puppyWaitingWag", "puppyWaiting", "puppyWaitingWag", "puppyWaiting"],
                 ["puppyWaitingPerked", "puppyWaiting"],
                 [Mail.DRAWN.offersWag, Mail.DRAWN.offers, Mail.DRAWN.offersWag, Mail.DRAWN.offers],
                 null]);
+        // More of his own to do (Joel, 2026-12-15: "i want more attention on
+        // the dog", "he just starees at me"), each begun and ended in his sit.
+        const scratch = idle(sat3, 0.8);
+        expect("or he looks up at her, or scratches behind his ear, his paw's three strokes",
+            [idle(sat3, 0.5), scratch.slice(0, 3), scratch.length, scratch[scratch.length - 1],
+                [0.5, 0.8].every(roll => drawn(Posts.idles(sat3, roll, pace)).every(on =>
+                    on.stands.puppy.x === Letters.SEAT && on.stands.puppy.set === "sat"))],
+            [["puppyLookingUp", "puppyWaiting"],
+                ["puppyScratchingA", "puppyScratchingB", "puppyScratchingA"], 8, "puppyWaiting",
+                true]);
+        const down = Posts.idles(sat3, 0.9, pace);
+        const lain = drawn(down).map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
+        const up = Posts.idles(down.done, 0.9, pace);
+        expect("or he lies down by his crouch, chin on his paws, and is up and sat at his next",
+            [lain, down.done.puppy.set, posed(drawn(up)).slice(0, 4), up.done.puppy,
+                beats(plan(down.done, 4, false))[0]],
+            [[["puppySettling", 67], ["puppyStanding", 68], ["puppyCrouchingA", 68],
+                ["puppyCrouchingB", 69], ["puppyCrouchingC", 70], ["puppyLying", 72]], "lying",
+                ["puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA", "puppyStanding"],
+                sat3.puppy, "fetches"]);
+        // Her top may end where his sit does: what's drawn further out
+        // than that is played only where the top goes on under it.
+        const short = roll => posed(drawn(Posts.idles(sat3, roll,
+            Object.assign({}, pace, { ends: Letters.REACH }))))[0];
+        const inks = [Mail.DRAWN.looks].concat(Mail.DRAWN.scratches, [Mail.DRAWN.lies])
+            .map(pose => across(pose)[1]);
+        expect("where her top ends at his sit he looks up at her instead: no paw or rump past it",
+            [short(0.8), short(0.9), inks, [Mail.OUT.scratches, Mail.OUT.lies],
+                Letters.REACH - Letters.SEAT - 1, Mail.LIES + across(Mail.DRAWN.lies)[0]
+                    - (Letters.BAG + Letters.BAG_INK.right) - 1],
+            ["puppyLookingUp", "puppyLookingUp", [27, 28, 28, 31], [28, 31], 27, 2]);
         expect("his rests between are four to eight seconds, at the theme's pace",
             [Posts.rests(0, 1), Posts.rests(0.5, 1), Posts.rests(0.5, 2)], [4000, 6000, 12000]);
     }

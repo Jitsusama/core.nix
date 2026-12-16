@@ -303,21 +303,65 @@ function rests(roll, slowdown) {
     return (RESTS.least + roll * (RESTS.most - RESTS.least)) * (slowdown ?? 1);
 }
 
+// What it does of its own sat at ease, each with the roll its share of them ends
+// under (Joel, 2026-12-15: "i want more attention on the dog", "he just starees at
+// me"): a wag, its ears up a moment, a look up at her, a scratch behind its ear,
+// and lying down with its chin on its paws, which it gets up from at its next.
+const EASES = [["wags", 0.25], ["perks", 0.4], ["looks", 0.7], ["scratches", 0.85], ["lies", 1]];
+// How many strokes a scratch is, its hind paw down a row and up again.
+const STROKES = 3;
+
+// It lies down from its seat: onto its feet, down through its crouch a pixel further
+// out at each, and onto its forepaws, its head where its crouch had it.
+function lies(to) {
+    Mail.rises(to, "lies");
+    Mail.DRAWN.crouches.forEach((pose, down) => {
+        Mail.show(to, Mail.HELD.crouches, "lies", { puppy: Mail.posed(pose, Mail.STANDS + down) });
+    });
+    Mail.show(to, Mail.HELD.sits, "lies",
+        { puppy: Mail.posed(Mail.DRAWN.lies, Mail.LIES, "lying") });
+}
+
+// The idle a `roll` gives it sat at ease (EASES), all but its lying down done where
+// it sits. Where her top ends short of its hind paw or its rump, it looks up at her.
+function eases(to, roll) {
+    const { x, set } = to.now.puppy;
+    const sat = pose => ({ puppy: Mail.posed(pose, x, set) });
+    const [ease] = EASES.find(([, under]) => roll < under) ?? EASES[0];
+    if (ease === "wags") {
+        Mail.wags(to, Mail.DRAWN.wags, Mail.DRAWN.sits);
+    } else if (ease === "perks") {
+        Mail.show(to, Mail.HELD.perks, ease, sat(Mail.DRAWN.perks));
+        Mail.show(to, Mail.HELD.wags, ease, sat(Mail.DRAWN.sits));
+    } else if (ease === "scratches" && to.ends > x + Mail.OUT.scratches) {
+        const [raised, stroke] = Mail.HELD.scratches;
+        Mail.show(to, raised, ease, sat(Mail.DRAWN.scratches[0]));
+        for (let strokes = 0; strokes < STROKES; strokes += 1) {
+            Mail.show(to, stroke, ease, sat(Mail.DRAWN.scratches[1]));
+            Mail.show(to, stroke, ease, sat(Mail.DRAWN.scratches[0]));
+        }
+        Mail.show(to, Mail.HELD.wags, ease, sat(Mail.DRAWN.sits));
+    } else if (ease === "lies" && to.ends > Mail.LIES + Mail.OUT.lies) {
+        lies(to);
+    } else {
+        Mail.show(to, Mail.HELD.looks, "looks", sat(Mail.DRAWN.looks));
+        Mail.show(to, Mail.HELD.wags, "looks", sat(Mail.DRAWN.sits));
+    }
+}
+
 // An idle where it sits, by a `roll` in [0, 1), as a showing (shows()):
-// a wag, or its ears up a moment, and holding a letter out, a wag; null
-// where it isn't sat.
+// one of its own at ease (eases()); up from where it lay, and sat again;
+// and holding a letter out, a wag. Null where it's neither sat nor lying.
 function idles(from, roll, at) {
     const to = Mail.script(from, at);
     const set = to.now.puppy?.set;
     if (set === "offering") {
         Mail.wags(to, Mail.DRAWN.offersWag, Mail.DRAWN.offers);
-    } else if (set === "sat" && roll < 0.5) {
-        Mail.wags(to, Mail.DRAWN.wags, Mail.DRAWN.sits);
+    } else if (set === "lying") {
+        Mail.rises(to, "sits");
+        Mail.sits(to);
     } else if (set === "sat") {
-        Mail.show(to, Mail.HELD.perks, "perks",
-            { puppy: Mail.posed(Mail.DRAWN.perks, to.now.puppy.x, set) });
-        Mail.show(to, Mail.HELD.wags, "perks",
-            { puppy: Mail.posed(Mail.DRAWN.sits, to.now.puppy.x, set) });
+        eases(to, roll);
     } else {
         return null;
     }
