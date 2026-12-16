@@ -15833,6 +15833,7 @@ mod tests {
     mod ended_unread;
     mod gift_named_next;
     mod given_read_once;
+    mod known_there;
     mod laid_before;
     mod made_here;
     mod made_here_aside;
@@ -18388,16 +18389,8 @@ mod tests {
         let said = far.look().expect("skiff looks");
         carry(said, &mut far, &mut near);
         // Skiff stops naming the parent before the hold lifts.
-        near.hear(Say::Shares {
-            quests: vec![child.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[child], &[]))
+            .expect("kestrel hears");
 
         near.withhold_above(false);
         near.look().expect("kestrel looks");
@@ -18419,16 +18412,8 @@ mod tests {
         let top = "QEST-20261007-WCJQSG";
         let mut near = kestrel.exchange(&skiff);
         near.withhold_above(true);
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         // A Holds after the first says only what changed.
         for key in ["record/README.md", "record/JOURNEY.md"] {
             near.hear(Say::Holds {
@@ -18466,16 +18451,8 @@ mod tests {
             ledger().above,
             "kestrel shares the parent only for its child"
         );
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         let holds = |hash: &str| Say::Holds {
             quest: top.to_owned(),
             files: BTreeMap::from([(
@@ -18520,16 +18497,8 @@ mod tests {
             .get(readme)
             .map(Entry::state)
             .expect("kestrel holds the parent's README");
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top], &[top]))
+            .expect("kestrel hears");
         let changed = State {
             hash: Some(content(body).hash),
             version: ours.version.changed_on("skiff"),
@@ -18708,15 +18677,7 @@ mod tests {
             held.keep().expect("shared");
         }
         kestrel.places.give("skiff", top).expect("given");
-        let shares = || Say::Shares {
-            quests: vec![top.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let shares = || shares_naming(&[top], &[top]);
         let holds = || Say::Holds {
             quest: top.to_owned(),
             files: BTreeMap::from([("record/README.md".to_owned(), State::default())]),
@@ -18769,16 +18730,8 @@ mod tests {
         put(quests, &format!("{top}/plan.md"), "the plan\n");
         let mut near = kestrel.exchange(&skiff);
         near.withhold_above(true);
-        near.hear(Say::Shares {
-            quests: vec![top.to_owned(), child.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::from([top.to_owned()]),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears");
+        near.hear(shares_naming(&[top, child], &[top]))
+            .expect("kestrel hears");
         assert_eq!(
             fs::read_to_string(kestrel.places.record(top).join("plan.md"))
                 .ok()
@@ -19654,16 +19607,8 @@ mod tests {
         }
         assert_eq!(far.waiting(), 21, "every file is waited on, asked or not");
 
-        far.hear(Say::Shares {
-            quests: Vec::new(),
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("kestrel hears skiff share nothing");
+        far.hear(shares_naming(&[], &[]))
+            .expect("kestrel hears skiff share nothing");
         assert_eq!(far.waiting(), 0, "nothing of it is waited on");
         let later = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert!(asked(&later).is_empty(), "nor asked: {later:?}");
@@ -24191,16 +24136,7 @@ mod tests {
     fn ended_hears_live(kestrel: &Machine, skiff: &Machine) -> Exchange {
         kestrel.write("README.md", &concluded());
         let mut far = kestrel.exchange(skiff);
-        far.hear(Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("heard");
+        far.hear(shares_naming(&[QUEST], &[])).expect("heard");
         far
     }
 
@@ -25807,15 +25743,7 @@ mod tests {
             let said = crate::lines::said();
             said[before..].iter().filter(read).cloned().collect()
         };
-        let shares = || Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let shares = || shares_naming(&[QUEST], &[]);
         near.hear(shares()).expect("it hears the quest named");
         let said = untaken();
         assert_eq!(said.len(), 1, "named first, it is said untaken: {said:?}");
@@ -27441,18 +27369,24 @@ mod tests {
         );
     }
 
-    /// Has `near` hear the other end name `quests` as those it shares.
-    fn named_shared(near: &mut Exchange, quests: &[&str]) {
-        near.hear(Say::Shares {
+    /// What an end says it shares where it names `quests`, those of
+    /// `above` only for a quest under each, and nothing else.
+    fn shares_naming(quests: &[&str], above: &[&str]) -> Say {
+        Say::Shares {
             quests: quests.iter().map(|id| (*id).to_owned()).collect(),
             scratch: BTreeMap::new(),
             clones: BTreeMap::new(),
             ended: BTreeSet::new(),
-            above: BTreeSet::new(),
+            above: above.iter().map(|id| (*id).to_owned()).collect(),
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
-        })
-        .expect("it hears the quests named");
+        }
+    }
+
+    /// Has `near` hear the other end name `quests` as those it shares.
+    fn named_shared(near: &mut Exchange, quests: &[&str]) {
+        near.hear(shares_naming(quests, &[]))
+            .expect("it hears the quests named");
     }
 
     /// Has `near` hear the other end send the README of `quest`'s
@@ -30525,16 +30459,7 @@ mod tests {
         kestrel.write("README.md", &format!("---\nid: {QUEST}\n---\n# Shared\n"));
         share(&kestrel, QUEST);
         let mut far = kestrel.exchange(&skiff);
-        far.hear(Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
-        .expect("heard");
+        far.hear(shares_naming(&[QUEST], &[])).expect("heard");
         let files: BTreeMap<String, State> = (0..20)
             .map(|n| {
                 let path = format!("attachments/note-{n}.md");
@@ -30633,15 +30558,7 @@ mod tests {
         let ended = format!("---\nid: {QUEST}\nstatus: concluded\n---\n# Shared\n");
         kestrel.write("README.md", &ended);
         let mut far = kestrel.exchange(&skiff);
-        let live = || Say::Shares {
-            quests: vec![QUEST.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        };
+        let live = || shares_naming(&[QUEST], &[]);
         let holds = |version: Version| Say::Holds {
             quest: QUEST.to_owned(),
             files: BTreeMap::from([(
