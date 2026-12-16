@@ -1457,6 +1457,60 @@ holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
 
+A holder whose record does name a pid namespace reads «unknown»
+from every other seat, running or gone: a seat sees no process of
+another. So a row whose pi had ended still counted as a holder to a
+session asking by name, which was refused the worktree, and whose
+release left it. On 16 December one cloud machine held 60 rows on
+64 records; read from its first pid namespace, 50 named a process
+that had gone, on 47 records whose trees all stood. A Mac has no
+pid namespace, and none of its 200 rows named one.
+
+The sweeper outside every seat ends such a row: last in a run that
+had its turn, it writes `ended` on each row whose process it sees
+gone (when, and that the machine's first namespace read it), and
+logs each once as `rowEnded` (`sweep-rows.ts`,
+`lib/core/work/rows-ended.ts`). The row stays, since a record that
+names nobody is judged by no ended rule again. Only a row of this
+boot named by its start in ticks is ended, on a listing that saw
+every process and is later than the record; no seat writes one,
+nor a Mac. A reader in a seat takes the row's word only where it
+can't tell of itself, never of a process it sees; the first
+namespace reads the process and never the word, and a reader with
+no namespace reads its own table. So that sweep judges a tree
+exactly as before, and takes none by a row it ended that run. A
+session in a seat then meets the rules for a tree whose other
+holders have gone: it takes the worktree up, a release takes it
+down, and tidy and reclaim offer it, keeping one with a change
+nobody committed.
+
+A record is a file a sandboxed command can write, so an `ended`
+is believed only as far as the record is. The sweeper takes one
+off a row it sees running, logs it as `rowEndedWrongly` and fails
+its unit for that run; one it couldn't take off, its record
+unwritten, fails the unit too. A pass it couldn't read is logged
+as `rowsUnread` and each record it couldn't rewrite as
+`rowsUnwritten`, and its journal says both. A record whose lock is
+held past its wait ends the pass, so a run waits on one lock at
+most, and a run after it asks again. A seat's own sweep, which
+left such a tree as held by somebody it couldn't see ended, then
+judges it by the ended rules the sweeper goes by, and no other:
+clean and landed, it goes.
+
+Left as they are: a release or a reclaim removes a tree with
+git's own `worktree remove`, which takes the files git ignores
+with it, as on every machine before this. An `ended` forged on a
+row whose process runs is believed by other seats until the
+sweeper next has its turn, which a rest or a stand-down puts off.
+The word is taken wherever a record named by its start in ticks
+is read, while only a tree's rows are looked over. A record's
+lock is told by a pid, which a seat reads in its own table, so a
+session there can take the sweeper's lock over: the sweeper
+awaits nothing between reading a record under its lock and
+writing it, and what such a session wrote in that moment is
+written over. And a row counted in the first namespace itself is
+never ended, though a seat can't see it either.
+
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,
 not locked and holding no submodules. So does one whose record names

@@ -302,10 +302,16 @@ export async function create(
 		(parent !== null
 			? index.quests.get(parent)?.doc.frontMatter.realm
 			: undefined) ?? sessionRealmName();
+	// Each asks the session's node of its start, so together: neither
+	// waits out the other's time where a start is still going.
+	const [asker, split] = await Promise.all([
+		askerAtBirth(ctx, state.questId),
+		splitAtBirth(state.questId, ctx),
+	]);
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
-		...askerAtBirth(ctx, state.questId),
-		...(await splitAtBirth(state.questId, ctx)),
+		...asker,
+		...split,
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,

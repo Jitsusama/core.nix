@@ -6,6 +6,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+	cellAloneStarted,
 	cellStartedIn,
 	cellStartedOwn,
 	cellStartedWholeIn,
@@ -634,5 +635,69 @@ describe("asking a node which cell this session's start was counted toward", () 
 		expect(await cellStartedOwn(socket(), 5_000, 20, 200)).toBeUndefined();
 		expect(performance.now() - began).toBeLessThan(2_000);
 		expect(heard.connections.length, "asked again").toBeGreaterThan(1);
+	});
+});
+
+// A quit closes the empty hypha a sprout's start made only where a
+// cell asked the start and nobody is behind it: a start the person
+// may be behind is one whose closing they would notice.
+describe("asking a node which cell asked this session's start, with no person behind it", () => {
+	useStandInNode();
+	const socket = () => join(dir, "worker.sock");
+	const of = { address: "CELL42", at: AT, words: HASH, joined: 0 };
+	/** What a node answers of a kept start a cell asked, with `more` over it. */
+	const cells = (more: object = {}) => ({
+		Ok: {
+			StartedOwn: {
+				held: "hold-7",
+				by: { cell: "CELL42" },
+				at: AT + 40,
+				asked_of: of,
+				...more,
+			},
+		},
+	});
+
+	it("reads the cell where the node names nobody behind the start", async () => {
+		await node(() => [JSON.stringify(cells())]);
+
+		expect(await cellAloneStarted(socket())).toBe("CELL42");
+	});
+
+	it("reads the cell where the node says the start has no person, whoever it says asked", async () => {
+		await node(() => [
+			JSON.stringify(cells({ unattended: true, behind: true, asked: persons })),
+		]);
+
+		expect(await cellAloneStarted(socket())).toBe("CELL42");
+	});
+
+	it.each([
+		[
+			"the person asked the start",
+			() => [JSON.stringify(cells({ asked: persons }))],
+		],
+		[
+			"the asking cell said the person was behind it",
+			() => [JSON.stringify(cells({ behind: true }))],
+		],
+		[
+			"the node counted the start toward nobody",
+			() => [JSON.stringify(started())],
+		],
+		[
+			"the start is still going when its time is up",
+			() => [JSON.stringify(going)],
+		],
+		["the node doesn't answer in time", () => []],
+		["the node answers what doesn't read", () => ["by: CELL42"]],
+	])("reads no cell where %s", async (_why, answer) => {
+		await node(answer);
+
+		expect(await cellAloneStarted(socket(), 150, 20, 100)).toBeUndefined();
+	});
+
+	it("reads no cell where nothing listens", async () => {
+		expect(await cellAloneStarted(socket())).toBeUndefined();
 	});
 });

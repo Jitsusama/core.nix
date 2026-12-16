@@ -118,7 +118,10 @@ describe("a quest made by a session a cell started", () => {
 		const readme = await made(buildState(), "Calm Water");
 
 		expect(splitFromIn(readme)).toBe("CELL42");
+		// Asked twice, each on a connection of its own: of the cell it
+		// split from, and of who asked for it (cell-asked-at-birth.ts).
 		expect(heard.connections.map((on) => on.said)).toEqual([
+			[{ StartedOwn: {} }],
 			[{ StartedOwn: {} }],
 		]);
 	});
@@ -131,11 +134,12 @@ describe("a quest made by a session a cell started", () => {
 		const heard = await node(() => [countedToward({ cell: "CELL42" })]);
 		const state = buildState();
 		await made(state, "Calm Water");
+		const asked = heard.connections.length;
 
 		const second = await made(state, "Still Water");
 
 		expect(splitFromIn(second)).toBeUndefined();
-		expect(heard.connections.length, "asked for the first alone").toBe(1);
+		expect(heard.connections.length, "asked for the first alone").toBe(asked);
 	});
 
 	// A start is one start: a quest made once the first was let go
@@ -147,12 +151,18 @@ describe("a quest made by a session a cell started", () => {
 		const mine = session();
 		await made(state, "Calm Water", mine);
 		await handle(state, mine.pi, mine.ctx, { action: "unload" });
+		const asked = heard.connections.length;
 
 		const second = await made(state, "Still Water", mine);
 
 		expect(splitFromIn(second)).toBeUndefined();
 		expect(saidIn(second, "split-at"), "one start, said once").toBeUndefined();
-		expect(heard.connections.length, "asked for the first alone").toBe(1);
+		// Who asked for a quest is asked of the node at each making with
+		// none loaded (verbs/seal-asked.ts); the split is asked no more.
+		expect(
+			heard.connections.length - asked,
+			"asked who asked for it, and of the split no more",
+		).toBe(1);
 	});
 
 	// That it was said is kept once the quest is written: a create
@@ -185,15 +195,15 @@ describe("a quest made by a session a cell started", () => {
 
 	it("says it for a later quest where the node named no cell for the first", async () => {
 		onARoom();
-		const answers = [
-			countedToward("unknown"),
-			countedToward({ cell: "CELL42" }),
-		];
-		await node(() => [answers.shift() ?? ""]);
+		// The node is asked more than once as a quest is made, so what it
+		// answers turns on which quest is being made, not on a count.
+		let by: unknown = "unknown";
+		await node(() => [countedToward(by)]);
 		const state = buildState();
 		const mine = session();
 		await made(state, "Calm Water", mine);
 		await handle(state, mine.pi, mine.ctx, { action: "unload" });
+		by = { cell: "CELL42" };
 
 		expect(splitFromIn(await made(state, "Still Water", mine))).toBe("CELL42");
 	});
