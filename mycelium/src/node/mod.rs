@@ -49111,6 +49111,12 @@ exec sleep 30 >/dev/null 2>&1
     /// Holds a session in `folder` as `id`, its holder and its program
     /// each a process that ends as it's told to, answering their pids.
     pub(in crate::node) fn holds_for_real(folder: &Path, id: &str) -> (u32, u32) {
+        holds_running(folder, id, &["pi"])
+    }
+
+    /// Holds in `folder` as `id` a stand-in whose record says it runs
+    /// `command`, as [`holds_for_real`] holds one that runs pi alone.
+    pub(in crate::node) fn holds_running(folder: &Path, id: &str, command: &[&str]) -> (u32, u32) {
         use std::os::unix::process::CommandExt;
         // Neither holds the output the build reads from, so one a test
         // leaves running, failed or not, never keeps the build waiting
@@ -49135,7 +49141,7 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir_all(folder).expect("the held folder is made");
         let record = hold::Held {
             id: id.to_owned(),
-            command: vec!["pi".to_owned()],
+            command: command.iter().map(|word| (*word).to_owned()).collect(),
             folder: folder.to_owned(),
             holder,
             pid: program,

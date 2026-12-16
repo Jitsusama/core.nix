@@ -36,32 +36,7 @@ fn asked_by(dir: &Path, by: By) -> Shared<Memory> {
 /// given: laid before its socket answers, so the node never reads
 /// the hold as one that resumes nothing.
 fn holds_resuming(folder: &Path, id: &str, session: &str) -> LetGo {
-    use std::os::unix::process::CommandExt;
-    let sleeps = || {
-        let mut sleep = std::process::Command::new("sleep");
-        sleep
-            .arg("1000")
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-        sleep
-    };
-    let holder = reaped(sleeps().spawn().expect("the holder starts"));
-    let program = reaped(
-        sleeps()
-            .process_group(0)
-            .spawn()
-            .expect("the program starts"),
-    );
-    fs::create_dir_all(folder).expect("the held folder is made");
-    let record = json!({"id": id, "command": ["pi", "--session", session], "folder": folder,
-                        "holder": holder, "pid": program, "parked": false,
-                        "since": jiff::Timestamp::now().to_string()});
-    fs::write(folder.join(format!("{id}.json")), record.to_string()).expect("its record");
-    let answers = std::os::unix::net::UnixListener::bind(folder.join(format!("{id}.sock")))
-        .expect("its socket answers");
-    // It answers for as long as the test runs, as a live holder's does.
-    std::mem::forget(answers);
+    let (holder, program) = holds_running(folder, id, &["pi", "--session", session]);
     LetGo(vec![holder, program])
 }
 
@@ -540,22 +515,26 @@ async fn a_regrow_that_names_no_session_or_one_past_128_bytes_is_refused_whole()
     );
 }
 
-/// Lays aside in `dir` the line of the hold `id`, which held
-/// `session`, addressed `address`, in `dir`'s harbour in no fence and
-/// ended at `ended` with nobody asking, as a look does once the
-/// machine has outlived that end.
-fn laid_aside(dir: &Path, id: &str, (session, address): (&str, &str), ended: jiff::Timestamp) {
+/// Lays aside in `dir` the line of the hold `id`, which held the
+/// session `its` names by id and address, in `dir`'s harbour in no
+/// fence and ended at `ended` with nobody asking, as a look does once
+/// the machine has outlived that end: the line an earlier boot left
+/// ([`left_by_a_boot`]), said as one laid aside.
+fn laid_aside(
+    skiff: &Shared<Memory>,
+    dir: &Path,
+    id: &str,
+    its: (&str, &str),
+    ended: jiff::Timestamp,
+) {
+    let more = json!({"ran": "none", "ended": ended.to_string()});
+    left_by_a_boot(skiff, dir, id, its, &more);
     let folder = dir.join("comes-back");
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(&folder)
-        .expect("the folder its lines are kept in");
-    let line = json!({"id": id, "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
-                      "folder": dir.join("harbour"), "cwd": dir.join("harbour"),
-                      "session": session, "address": address, "ran": "none",
-                      "ended": ended.to_string()});
-    fs::write(folder.join(format!("{id}.past")), line.to_string()).expect("its line, aside");
+    fs::rename(
+        folder.join(format!("{id}.json")),
+        folder.join(format!("{id}.past")),
+    )
+    .expect("its line, aside");
 }
 
 /// Whether `dir` keeps the line of the hold `id` laid aside.
@@ -638,7 +617,7 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
     let ago = |seconds: i64| now - jiff::SignedDuration::from_secs(seconds);
     let folder = dir.path().join("comes-back");
 
-    laid_aside(dir.path(), "w1", ("s-open", "OPEN01"), ago(600));
+    laid_aside(&skiff, dir.path(), "w1", ("s-open", "OPEN01"), ago(600));
     fs::set_permissions(folder.join("w1.past"), fs::Permissions::from_mode(0o666))
         .expect("another account may write it");
     let none = refused(&skiff, dir.path(), "OPEN01").await;
@@ -653,10 +632,16 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
     );
     fs::remove_file(folder.join("w1.past")).expect("it is taken away by hand");
 
-    laid_aside(dir.path(), "d1", ("s-day", "DAY001"), ago(25 * 3600));
-    laid_aside(dir.path(), "d2", ("s-named", "NAMED1"), ago(3600));
+    laid_aside(
+        &skiff,
+        dir.path(),
+        "d1",
+        ("s-day", "DAY001"),
+        ago(25 * 3600),
+    );
+    laid_aside(&skiff, dir.path(), "d2", ("s-named", "NAMED1"), ago(3600));
     left_by_a_boot(&skiff, dir.path(), "n2", ("s-named", "NAMED1"), &json!({}));
-    laid_aside(dir.path(), "d3", ("s-hour", "HOUR01"), ago(3600));
+    laid_aside(&skiff, dir.path(), "d3", ("s-hour", "HOUR01"), ago(3600));
     fs::write(folder.join("d4.past"), "no line").expect("one that doesn't read");
     let sessions = skiff.lock().state.sessions();
     skiff.keep_holds(&sessions, now);
@@ -670,7 +655,7 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
     for older in 0..257_i64 {
         let its = (format!("s-m{older}"), format!("M{older:05}"));
         let (id, ended) = (format!("m{older}"), ago(7200 + older));
-        laid_aside(dir.path(), &id, (&its.0, &its.1), ended);
+        laid_aside(&skiff, dir.path(), &id, (&its.0, &its.1), ended);
     }
     skiff.keep_holds(&sessions, now);
     let kept = fs::read_dir(&folder)
