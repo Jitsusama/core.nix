@@ -235,19 +235,30 @@ Scope {
             const waits = !notice.held && line.waitsOut(notification.id);
             const how = notice.held ? "held" : waits ? "waits out a call" : "shows card";
             Report.say(`${how} ${notification.summary}`);
+            if (waits)
+                root.waited = root.waited.concat([Notices.kindOf(notification.id)]);
             if (notice.held)
                 root.spare(notification);
             root.launcher?.ledCame();
         }
     }
 
+    // The kind of each notice left waiting through the call that's on, as the daemon says
+    // it, in the order they came.
+    property var waited: []
+
     // A call beginning or ending is said, so the journal tells why a notice waited and
-    // when the line took it up.
+    // when the line took it up; and as one ends, how many it held and of which kinds,
+    // where the machine has them wait (NoticeLine.js's heldSaid).
     Connections {
         target: CallHeard
 
         function onOnChanged() {
             Report.say(CallHeard.on ? "a call is on" : "no call is on");
+            if (CallHeard.on || Options.notices.waitOutCalls !== true)
+                return;
+            Report.say(Line.heldSaid(root.waited));
+            root.waited = [];
         }
     }
 

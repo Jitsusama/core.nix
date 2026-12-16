@@ -42,16 +42,36 @@ function through(made, hints) {
 // no longer applicable should disappear).
 //
 // In a call (`inCall`) that isn't held as well, it's the first in the
-// daemon's order that `shows` through one, given its id, whoever is in
+// daemon's order that `stands` through one, given its id, whoever is in
 // front: the rest stay open and unshown, their time not running, and the
 // line takes them up in that order once the call is over.
-function chosen(front, held, inCall = false, shows = () => false) {
+function chosen(front, held, inCall = false, stands = () => false) {
     if (inCall && !held) {
-        const first = (front?.order ?? []).find(one => shows(one));
+        const first = (front?.order ?? []).find(one => stands(one));
         return typeof first === "number" ? first : -1;
     }
     const id = held ? front?.critical : front?.id;
     return typeof id === "number" ? id : -1;
+}
+
+// His four kinds as the notices daemon says them (modules/notices'
+// judged.rs), and the word for one it says no kind of.
+const KINDS = ["needs", "important", "interest", "none"];
+const UNSAID = "unsaid";
+
+// What the shell says as a call ends of the notices it left waiting
+// through it, `kinds` being the kind the daemon said of each, or none:
+// how many, and how many of each kind, so a week's journal tells how
+// many cards a call holds and whether drawing each for its full time
+// after it is too long a tail (VV0WMB, 2026-12-16).
+function heldSaid(kinds) {
+    const named = kinds.map(kind => KINDS.includes(kind) ? kind : UNSAID);
+    const counted = KINDS.concat([UNSAID])
+        .map(kind => ({ kind, many: named.filter(one => one === kind).length }))
+        .filter(one => one.many > 0)
+        .map(one => `${one.kind} ${one.many}`);
+    const by = counted.length > 0 ? ` (${counted.join(", ")})` : "";
+    return `held through the call: ${kinds.length}${by}`;
 }
 
 // Whether the line is up with a notice chosen. It steps aside while the
