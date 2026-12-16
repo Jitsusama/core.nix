@@ -1932,4 +1932,7 @@ areas sharing one would hide one from a reader:
   another machine too, the hold found of it kept. Any other word
   moved, and a session come or ended, judges whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once.
+  A judgement lists what is held once. A word only a session's own
+  cell reads (its step, its footer, what it has used), said or taken
+  back, makes no model again: that cell alone says it, heard when
+  its session said it, and every other record is the one it was.
