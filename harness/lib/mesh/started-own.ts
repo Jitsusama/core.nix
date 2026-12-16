@@ -33,6 +33,14 @@
  * too. A surface this reader doesn't know makes the ask nobody's,
  * whatever machine is named beside it.
  *
+ * The command's word is proved by less than the other two: of any
+ * process the node judges the person's, where a launcher's is proved
+ * of one program its machine declares. A process that shed a
+ * session's marks is judged so too and says the word as easily. So
+ * the word makes no start theirs that named no surface before a node
+ * said it: relayed from another machine it is theirs, as such a
+ * start was, and counted by this machine's own node it is nobody's.
+ *
  * What `by` is worth: the counting node's reading of the process that
  * asked at its socket, and no more. An agent on that machine that runs
  * outside its fence and drops the marks a session carries is read as
@@ -128,11 +136,15 @@ export function personAskedIn(answer: unknown): PersonAsked | undefined {
 		// A relayed start's ask names its machine: one that names none
 		// is no word of this machine's own node.
 		if (started.relayed_from !== undefined) return undefined;
+		if (surface === COMMAND) return undefined;
 		return { at, words, from: THIS_MACHINE, surface };
 	}
 	if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
 	return { at, words, from, surface };
 }
+
+/** The word a node says of a start `mycelium sprout` asked as the person. */
+const COMMAND = "command";
 
 /** What `from` says where the session's own node counted the start. */
 const THIS_MACHINE = "this machine";
@@ -182,7 +194,7 @@ const HASH = /^[0-9a-f]{64}$/u;
  * word a node says of each: read by name, so a new word reads as
  * theirs only once it is written here.
  */
-const SURFACES: readonly string[] = ["launcher", "portal", "command"];
+const SURFACES: readonly string[] = ["launcher", "portal", COMMAND];
 
 /** A machine's name, which is said back to the session: a name's shape alone. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
