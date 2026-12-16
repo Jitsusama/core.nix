@@ -68,11 +68,18 @@ let
   stands = "sense-reader-${source}-stands.service";
   # A round ends before the reader is said off: stopping the unit that
   # says it stops this first, so no round in flight says the reader
-  # reading once it has been said gone.
+  # reading once it has been said gone, and none starts once it is.
   ordered = lib.optionalAttrs says {
     PartOf = [ stands ];
     After = [ stands ];
+    Requisite = [ stands ];
   };
+  # The timer goes with that unit, and is ordered after nothing: the
+  # unit is after basic.target, which an account's manager orders after
+  # timers.target and so after every timer, a cycle systemd would break
+  # at login by dropping a start. A round it fires as both stop is
+  # refused, the unit being gone (`Requisite`).
+  timed = lib.optionalAttrs says { PartOf = [ stands ]; };
   # A reader that says nothing of itself has no unit to say it off.
   said =
     units:
@@ -120,9 +127,10 @@ said {
   # This stands while the reader does and, stopped as a switch takes
   # the reader away or the account's units stop, says it off to each
   # node by a process of its own, which a node reads as gone at once.
-  # The rounds and their timer are ordered after it and part of it, so
-  # systemd stops them first however the stop begins, and the off is
-  # the last word said. A switch that only changes it, as one moving
+  # The rounds are ordered after it and part of it, and need it
+  # standing to start, so systemd stops them first however the stop
+  # begins, none starts after, and the off is the last word said; their
+  # timer is part of it alone. A switch that only changes it, as one moving
   # the reader's or mycelium's store path does, keeps it standing: the
   # reader isn't leaving, so nothing says it off, and what it says as
   # it next stops is what the units then hold.
@@ -169,7 +177,7 @@ said {
     Unit = {
       Description = "Reads ${readsShort} this machine's cells sense every ${toString every} s";
     }
-    // ordered;
+    // timed;
     Timer =
       if schedule == null then
         {

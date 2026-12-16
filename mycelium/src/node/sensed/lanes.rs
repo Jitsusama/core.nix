@@ -24,6 +24,7 @@
 //! host's child's is, so it reads what any session of its machine
 //! might: the records of units open to every cell ([`Proof::Named`]).
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -65,6 +66,11 @@ impl Tray {
             held.lanes = true;
             held.unrested = true;
         }
+    }
+
+    /// The receptors' folder it rests in, none where it rests nowhere.
+    pub(in crate::node) fn receptors(&self) -> Option<&Path> {
+        self.file.as_deref().and_then(Path::parent)
     }
 }
 

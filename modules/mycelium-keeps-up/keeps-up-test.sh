@@ -14,10 +14,13 @@
 # taken from it during its build is left; someone at the Mac holds the
 # ask and not the build, and what passed is asked for at a later look
 # with nothing built again, whatever the green then is, and given up
-# where the green is behind it; an ask update-to-main refuses or
-# doesn't answer is asked again at each look, and given up, kept and
-# told once refusals that follow each other have gone on for a pace,
-# so the green after it is built; one that
+# and told where the green is behind it; an ask update-to-main refuses
+# or doesn't answer is asked again at each look, each saying how far
+# its count has come, and given up, kept and told with
+# update-to-main's why once its refusals have counted a pace, the time
+# from one to the next for a sixth of it at the most, rounded up,
+# whatever gap, clock set back or count it can't read lies between
+# them, so the green after it is built; one that
 # fails, or whose daemon stops answering after a switch began, is asked
 # once more, then kept and told; a file named held holds every look,
 # and the ask of one it was laid under, and is one line of the record;
@@ -42,7 +45,8 @@
 #   keeps-up-test.sh KEEPS-UP LINES
 #
 # LINES is update-to-main's src/line.rs, whose line of a switch that
-# began the stand-in below writes by hand.
+# began, and whose why of an ask refused or failed, the stand-in below
+# writes by hand.
 set -euo pipefail
 
 keeps_up=$1
@@ -171,12 +175,22 @@ fail() {
 # serde's. One renamed there would have every daemon that stopped
 # answering under a switch read here as an ask put off. It reads the
 # source, not a line written, since nothing here builds that crate:
-# a name serde is told for one variant alone would pass the first
-# two, so none may be told.
+# a name serde is told for one variant or one field alone would pass
+# the first two, so none may be told, in any of the ways serde takes
+# one: every word of serde's that renames is the one both of its
+# lists here open with.
+renames=$(grep -E 'serde\(.*(rename|alias)' "${lines}" |
+  grep -cvE '^#\[serde\((tag = "step", )?rename_all = "kebab-case"') || true
 if ! grep -qF '#[serde(tag = "step", rename_all = "kebab-case"' "${lines}" ||
   ! grep -qE '^ +Switching \{ commit: String \},$' "${lines}" ||
-  grep -qF 'serde(rename = ' "${lines}"; then
+  [ "${renames}" != 0 ]; then
   fail "${lines} no longer writes a switch as {\"step\":\"switching\",\"commit\":...}"
+fi
+# What is told of an ask given up is the why of its ending, which is
+# a field of that name on each of the two endings.
+if ! grep -qE '^ +Refused \{ commit: Option<String>, why: String \},$' "${lines}" ||
+  ! grep -A 3 -E '^ +Failed \{$' "${lines}" | grep -qE '^ +why: String,$'; then
+  fail "${lines} no longer ends an ask refused or failed with a why"
 fi
 
 # Every line a case left in the record is JSON whole.
@@ -213,8 +227,10 @@ look() {
   local case=$1 want=$2 says=$3 ended=0
   shift 3
   PATH=${bin}:${PATH} "${BASH}" "${keeps_up}" https://example.com/core refs/checks/green \
-    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" "${lock}" 21600 \
-    30720 25 3 5 120 "${given}" "$@" 2>"${world}/said" || ended=$?
+    github:example/core checks.aarch64-darwin.mycelium node-core "${state}" "${lock}" \
+    "${pace_is:-21600}" 30720 25 3 5 120 "${given}" "$@" 2>"${world}/said" || ended=$?
+  # A pace a case names is one look's.
+  pace_is=21600
   if [ -z "${says}" ] && [ -s "${world}/said" ]; then
     fail "${case}: wanted nothing said: $(<"${world}/said")"
   elif [ "${ended}" != "${want}" ] || ! grep -qF -- "${says}" "${world}/said"; then
@@ -704,8 +720,18 @@ recorded "is no ask kept either" "\"step\":\"refused\"" 0
 put_off_for "a refusal weeks after the last" 4500
 # A clock set back since the last refusal adds nothing.
 put_off_ago "${one}" 900 -5000
-look "refused again by a clock set back" 0 "update-to-main ended 77 ${no_switch}" "${bin}/tell"
+# And the look says how far the count has come.
+look "refused again by a clock set back" 0 \
+  "${no_switch}, so it is asked again at the next look, 900 s of the 21600 that give it up" \
+  "${bin}/tell"
 put_off_for "a refusal before the last" 900
+# A sixth of a pace is rounded up, so a pace six doesn't divide gives
+# a commit up too: at seven seconds, a refusal long after the last
+# adds two where a sixth rounded down would add one.
+put_off_ago "${one}" 0 999
+pace_is=7
+look "refused at a pace six doesn't divide" 0 "2 s of the 7 that give it up" "${bin}/tell"
+put_off_for "a refusal at a pace of seven seconds" 2
 # Nor is one whose counts can't be read, either of them, taken as put
 # off since 1970, nor one with a time where its count is, as an
 # earlier build of this kept it.
@@ -720,8 +746,8 @@ recorded "is no ask kept, a third time" "\"step\":\"refused\"" 0
 put_off_ago "${one}" 18060 3540
 echo 69 >"${world}/asks"
 printf '%s\n' "the daemon didn't answer" "" >"${world}/says"
-look "a daemon that answers nothing for a whole pace" 0 "has ended 69, with no switch begun" \
-  "${bin}/tell"
+look "a daemon that answers nothing for a whole pace" 0 \
+  "ended 69 with no switch begun, and its asks that ended so have counted 21600 s" "${bin}/tell"
 recorded "is given up and kept" "\"input\":\"node-core\",\"rc\":69,\"switch_began\":false}" 1
 [[ $(<"${world}/told") == *"the last of them: the daemon didn't answer" ]] ||
   fail "an ask given up wasn't told with the last line it wrote: $(<"${world}/told")"
@@ -737,7 +763,8 @@ printf -v long '%0400d' 0
 why='{"step":"refused","commit":null,"why":"a hold'
 printf '%s\033[2J %s"}\n%s\n' "${why}" "${long}" "the update was refused" >"${world}/says"
 why="${why}?[2J ${long}"
-given_up="update-to-main has ended 77, with no switch begun, at each ask in 21600 s"
+given_up="update-to-main ended 77 with no switch begun, and its asks that ended so have counted"
+given_up+=" 21600 s, the time from one to the next for 3600 s at most, asked"
 look "an ask put off for a whole pace" 0 "${given_up} for node-core at ${one}" "${bin}/tell"
 recorded "is given up and kept" "\"input\":\"node-core\",\"rc\":77,\"switch_began\":false}" 1
 grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
@@ -786,7 +813,11 @@ calls "twice in all" "update-to-main ask" 2
 [ ! -e "${state}/refused" ] || fail "an ask that went through left its failure"
 fresh "${one}"
 echo 1 >"${world}/asks"
+# Whether a switch began is kept of its last ask: the first said one
+# began, and the second said none.
+: >"${world}/switches"
 look "an ask that failed, again" 0 "update-to-main ended 1 asked for node-core" "${bin}/tell"
+rm "${world}/switches"
 look "an ask that failed twice" 0 \
   "update-to-main ended 1 at its second ask for node-core at ${one}" "${bin}/tell"
 recorded "is kept" "{\"step\":\"refused\"" 1
@@ -803,9 +834,10 @@ look "a newer green inside the pace of its pass" 0 "builds again once in 21600 s
 calls "what failed twice is asked for no more behind it" "update-to-main ask" 2
 fresh "${one}"
 echo 1 >"${world}/asks"
+# And the other way about: none at the first, one at the second.
+look "a build that failed" 0 "update-to-main ended 1 asked for node-core" "${bin}/tell"
 : >"${world}/switches"
-look "a switch that failed" 0 "update-to-main ended 1 asked for node-core" "${bin}/tell"
-look "a switch that failed twice" 0 \
+look "then a switch that failed" 0 \
   "update-to-main ended 1 at its second ask for node-core at ${one}" "${bin}/tell"
 recorded "is kept as begun" "\"input\":\"node-core\",\"rc\":1,\"switch_began\":true}" 1
 
@@ -847,7 +879,8 @@ touch -t 202001010000 "${state}/cache-since"
 : >"${world}/rm-stops"
 look "a cache whose removal stops part-way" 69 "it can't make ${state}/cache anew"
 aged=$(find "${state}/cache-since" -mtime +1 -print) || aged=unread
-[ -n "${aged}" ] || fail "a removal stopped part-way made the cache's time anew"
+[ "${aged}" = "${state}/cache-since" ] ||
+  fail "a removal stopped part-way made the cache's time anew, or took it away: ${aged}"
 rm "${world}/rm-stops"
 look "the look after it" 0 "asked for node-core at ${one}"
 [ ! -e "${state}/cache/left" ] || fail "the look after a removal stopped part-way left the rest"

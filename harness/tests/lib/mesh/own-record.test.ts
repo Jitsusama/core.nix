@@ -26,6 +26,7 @@ import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	heldByEvery,
 	type OwnRecordPlaces,
+	ownMission,
 	ownRecordCounted,
 	putHereUnanswered,
 	trunksLanded,
@@ -526,6 +527,78 @@ describe("the questions put to a session and unanswered", () => {
 		const kept = message({ at: new Date(NOON - 2 * HOUR).toISOString() });
 
 		expect(askers([old, node, far, kept])).toEqual(["XL4N3E"]);
+	});
+});
+
+describe("what a session's mission says of its end", () => {
+	const OWN = "QEST-20261021-7M6JKG";
+	const ABOVE = "QEST-20261021-5GV2AH";
+	const ROOT = "QEST-20261001-HARBOR";
+	const seeded = (status: Partial<Record<string, QuestStatus>> = {}) => {
+		seedQuest(questState(), "Harbour", {
+			id: ROOT,
+			status: status[ROOT] ?? "active",
+		});
+		seedQuest(questState(), "Above", {
+			id: ABOVE,
+			parent: ROOT,
+			status: status[ABOVE] ?? "active",
+		});
+		seedQuest(questState(), "Own", {
+			id: OWN,
+			parent: ABOVE,
+			status: status[OWN] ?? "active",
+			_extra: { asker: "KESTRL" },
+		});
+	};
+
+	it("is its stretch and its asker, and no hypha sealed where each above it is live", () => {
+		seeded();
+
+		expect(ownMission(places(), OWN)).toEqual({
+			stretchMs: 24 * HOUR,
+			asker: { by: "cell", address: "KESTRL" },
+		});
+	});
+
+	it.each<[string, Partial<Record<string, QuestStatus>>, object]>([
+		[
+			"its own, concluded",
+			{ [OWN]: "concluded" },
+			{ hypha: "7M6JKG", own: true },
+		],
+		[
+			"the one above it, retired",
+			{ [ABOVE]: "retired" },
+			{ hypha: "5GV2AH", own: false },
+		],
+		[
+			"the nearest sealed above it, past one that is live",
+			{ [ROOT]: "concluded" },
+			{ hypha: "HARBOR", own: false },
+		],
+		[
+			"its own before any above it",
+			{ [OWN]: "retired", [ROOT]: "concluded" },
+			{ hypha: "7M6JKG", own: true },
+		],
+	])("names the hypha that is sealed: %s", (_what, status, movedOn) => {
+		seeded(status);
+
+		expect(ownMission(places(), OWN).movedOn).toEqual(movedOn);
+	});
+
+	it("names none sealed for a paused or blocked hypha, a session on none, or hyphae it can't read", () => {
+		seeded({ [ABOVE]: "paused", [ROOT]: "blocked" });
+
+		expect(ownMission(places(), OWN).movedOn).toBeUndefined();
+		expect(ownMission(places(), undefined)).toEqual({
+			stretchMs: undefined,
+			asker: { by: "no-quest" },
+		});
+		expect(
+			ownMission({ ...places(), quests: "/dev/null/nowhere" }, OWN),
+		).toEqual({ stretchMs: undefined, asker: { by: "nobody" } });
 	});
 });
 
