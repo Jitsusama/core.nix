@@ -335,7 +335,7 @@ impl Asks {
 /// that asks, where one does, the entries asked, where what the far
 /// reader says goes, and where the link's answer goes.
 pub(crate) type EntriesAsked = (
-    Option<String>,
+    Option<super::entries::Asker>,
     crate::wire::Entries,
     mpsc::Sender<crate::wire::Entered>,
     oneshot::Sender<Reply>,
@@ -358,7 +358,9 @@ impl Asks {
                     let _ = ask.answer.send(Err(refused));
                     continue;
                 };
-                if (hand.send((wanted.asker, wanted.entries, said, ask.answer))).is_err() {
+                let looser = false;
+                let by = (wanted.asker).map(|session| super::entries::Asker { session, looser });
+                if (hand.send((by, wanted.entries, said, ask.answer))).is_err() {
                     break;
                 }
             }

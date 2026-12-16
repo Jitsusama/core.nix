@@ -62,7 +62,7 @@ pub mod carried;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
-mod entries;
+pub(crate) mod entries;
 mod fared;
 mod filed;
 mod frames;

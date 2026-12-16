@@ -782,7 +782,7 @@ impl Asks {
         &self,
         machine: &str,
         asked: Entries,
-        by: Option<String>,
+        by: Option<super::entries::Asker>,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         let (entered, said) = mpsc::channel(crate::run::BACKLOG);
         let entries = super::entries::Wanted::by(by, asked);

@@ -134,7 +134,11 @@ impl<S: Store> Shared<S> {
         let follow = asked.follow;
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
             let turn = self.entering.ones.turn(&proved, follow)?;
-            let said = (self.asks.entries(&machine, asked, Some(proved)).await)
+            let by = crate::link::entries::Asker {
+                session: proved,
+                looser: false,
+            };
+            let said = (self.asks.entries(&machine, asked, Some(by)).await)
                 .map_err(|why| format!("that session runs on {machine}: {why}"))?;
             return Ok(Begun {
                 machine,

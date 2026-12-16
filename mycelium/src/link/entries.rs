@@ -81,6 +81,17 @@ pub struct Wanted {
     pub asker: Option<String>,
 }
 
+/// The session that asks a session's entries of another machine,
+/// as its own machine's node proved and judged it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asker {
+    /// The session, by its id.
+    pub session: String,
+    /// Whether its node judged it to run looser than strictly
+    /// fenced. Nothing reads it yet: no frame carries the word.
+    pub looser: bool,
+}
+
 /// Reads an `asker` that is said. A null is one said, of no id's
 /// shape: read as none, a session's ask would be answered as the
 /// person's own.
@@ -94,8 +105,11 @@ where
 impl Wanted {
     /// `entries` as the session `asker` asks them, or as none does.
     #[must_use]
-    pub const fn by(asker: Option<String>, entries: Entries) -> Self {
-        Self { entries, asker }
+    pub fn by(asker: Option<Asker>, entries: Entries) -> Self {
+        Self {
+            entries,
+            asker: asker.map(|one| one.session),
+        }
     }
 }
 
