@@ -73,6 +73,8 @@ struct Held {
     /// When it last said each thing a program below a hold can have
     /// it say of a presence past its connection ([`stands::Paces`]).
     stands_said: stands::Paces,
+    /// How often each receptor's source was said ([`receptor_said`]).
+    receptors_said: receptor_said::Paced,
     /// When a finding was last told of each hold ([`unsaid`]).
     told: unsaid::Paces,
     /// What the judge of a hold that presents nothing keeps beside
@@ -283,6 +285,9 @@ pub(super) async fn serve<S: Store>(
         Ok(asked @ (Asked::Found(_) | Asked::Sensed(_) | Asked::SensedWithin(_))) => {
             sensed::keep(asked, &shared, answers.senses, client, lines, writing).await;
         }
+        Ok(Asked::ReceptorSays(says)) => {
+            receptor_said::answer(&shared, &holdings, answers.senses, says, writing).await;
+        }
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
@@ -405,6 +410,7 @@ impl<S: Store> Present<'_, S> {
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
                     Ok(
                         Asked::Found(_)
+                        | Asked::ReceptorSays(_)
                         | Asked::Sensed(_)
                         | Asked::SensedWithin(_)
                         | Asked::Sense { .. },
@@ -671,7 +677,9 @@ mod hyphae;
 mod leases;
 mod lend;
 mod own;
+pub(super) mod parks;
 mod reads;
+mod receptor_said;
 mod restarts;
 pub(super) mod rouse;
 mod run;

@@ -39,7 +39,7 @@ import {
 	keeperStands,
 	keepHeard,
 } from "../../../lib/mesh/bearing.ts";
-import { caughtUp, MOST_CAUGHT_UP } from "../../../lib/mesh/damping.ts";
+import { caughtUp, MOST_CAUGHT_UP, spared } from "../../../lib/mesh/damping.ts";
 import { flowsAt } from "../../../lib/mesh/flow.ts";
 import {
 	type GoneElsewhere,
@@ -54,6 +54,8 @@ import {
 } from "../../../lib/mesh/group.ts";
 import { awaitedSessions, changesOf } from "../../../lib/mesh/lease.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
+import { isAwaited, roomLeft } from "../../../lib/mesh/load.ts";
+import { SHED } from "../../../lib/mesh/load-log.ts";
 import {
 	asksEach,
 	clock,
@@ -111,6 +113,7 @@ import type { Handing } from "./handing.ts";
 import { hearLanding } from "./landing-heard.ts";
 import {
 	answeringAt,
+	countLoad,
 	delivered,
 	type Heeded,
 	LEFT_MS,
@@ -575,20 +578,38 @@ export function createHearing(m: MeshState, f: Handing) {
 				: raisedAll;
 		const damped: string[] = [];
 		const inFull: Message[] = [];
+		// What the hour still takes of what this peer had not asked for,
+		// less each such message of this arrival handed over in full. A
+		// catch-up is held to what a peer starting can take in above, by
+		// its own count, so the hour's room cuts nothing more from it.
+		let room = starting
+			? Number.POSITIVE_INFINITY
+			: roomLeft(m.peer.load, Date.now());
+		const shed: string[] = [];
 		const heeded: Heeded[] = routed.map(({ message }, at) => {
 			const raised = raisedEach[at] as Heed;
-			const heed = m.damper.damp(
+			const held = m.damper.damp(
 				message,
 				raised,
 				depthOf(message, read),
 				Date.now(),
 				inFull,
 			);
+			const heed = spared(message, held, room);
 			if (heed.attention !== raised.attention) damped.push(heed.why);
-			if (heed.attention !== "glance") inFull.push(message);
+			if (heed !== held) shed.push(message.id);
+			if (heed.attention !== "glance") {
+				inFull.push(message);
+				if (!isAwaited(heed.why)) room -= 1;
+			}
 			return { message, heed };
 		});
 		f.say(damped);
+		if (shed.length > 0) {
+			// Named in the log, where the day's measure counts them.
+			m.pi.appendEntry(SHED, { shed });
+			countLoad(m, { kind: "shed", at: Date.now(), shed: shed.length });
+		}
 		if (heeded.some(({ heed }) => heed.unblocks && heed.attention === "turn")) {
 			wokeFor = ended?.id;
 		}

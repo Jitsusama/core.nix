@@ -355,14 +355,14 @@ fn own(
         }
         // His answer to what a session asks while it is unheard is kept
         // for when it says the ask again, never steered at it now.
-        if let Some(kept) = wants.kept_answer(said, now) {
+        if let Some(kept) = wants.kept_answer_by(said, node.as_deref(), now, pressed) {
             return Some(match kept {
                 Ok((address, answer)) => {
                     let at = i64::try_from(now).unwrap_or(0);
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
+                Err(refused) => refused,
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
@@ -796,3 +796,7 @@ mod sprouts;
 #[cfg(test)]
 #[path = "main_pressed_tests.rs"]
 mod pressed;
+
+#[cfg(test)]
+#[path = "main_bid_tests.rs"]
+mod bid;

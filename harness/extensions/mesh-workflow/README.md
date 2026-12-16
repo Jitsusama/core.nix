@@ -149,7 +149,18 @@ Pieces, so a change to one piece touches that piece's note.
   hour and today. A message ties its sender to each peer its
   `to` names and to the one it answers; one only to groups ties
   no one. With no node, or one before ties, it says nothing of
-  them. A bare name joins a peer's
+  them. It ends on whether a person is behind this session, as
+  the harness reads it, and what says so: a line of theirs in
+  its log, its node's word that they asked its start, or the
+  word of the cell that asked it, which goes one start and no
+  further (`tools/behind.ts`), on a line of its own that opens
+  `Person behind:`. It is one thing an act in their name is
+  judged by, and no proof of who asked or word of what they
+  asked for. It asks the node once a call at the most, bounded
+  at three seconds, and not at all where the log holds a line
+  of theirs, the node has said yes before, or a pi host runs
+  the session.
+  A bare name joins a peer's
   home group when some peer goes by it, and a named group
   otherwise; joining a group nobody is in makes it. A join
   answers with the group's last ten messages, a line each, so
@@ -200,7 +211,9 @@ Pieces, so a change to one piece touches that piece's note.
   weight. It sends nothing and costs no cell a turn. A need said
   with an `about` that finds no live cell is answered the same
   way at the end of its refusal, shorter: two records, read for
-  at most three seconds. A pass reads within bounds (twenty
+  at most three seconds; so is one that went to a cell found by
+  one word alone while other words of it found nobody, after
+  the word of where it went. A pass reads within bounds (twenty
   seconds, each file's first 4 MB, a quest's newest sixty
   journey days and forty documents) and opens only plain files,
   never a link; its answer says how many quests were read, read
@@ -481,7 +494,8 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
 - `recalls/`: one file a UTC day, a line for each recall: who
   asked, the need's words that a record says, each record named
   with the cells on its quest then, how many records were read,
-  and whether the tool or a lost need asked
+  and whether the tool or a need asked (a lost one, or one a
+  single word found a cell for)
   (`lib/mesh/recall-kept.ts`). No passage is kept. It goes with
   the day's needs, a week on.
 - `bearings/`: one file per named group that keeps a bearing,

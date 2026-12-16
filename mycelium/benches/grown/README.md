@@ -48,6 +48,20 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500 --a-machine 36 --beside 13 --hold 600 --out grown.json
 ```
 
+A realm's own cells only start and end turns. With `--passing N`,
+`N` more cells come each minute for each thousand held, each on a
+worker, and go a minute later, as sessions start and end: who lives
+where then moves, which every link's choice of what it tells is made
+by. One read of a fleet of 217 living sessions over fifteen minutes
+on 16 December 2026 saw four come and none go, 1.2 a minute for
+each thousand. With none, no cell comes or goes while a realm is
+held.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500 --a-machine 36 --passing 1.2 --hold 600 --out grown.json
+```
+
 It prints a raw table, one line a measure, with `PAST` on each measure
 past its bound, and then the count: the most cells it held with every
 measure inside its bound, and the measure that failed first above it.
@@ -74,6 +88,8 @@ may write, since a node refuses a mesh that one may.
   one worker's words passed on to another.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
+- `passing.rs`: cells that come and go beside a spread realm's
+  while it is held, as sessions start and end.
 - `workers.rs`: a cell on a worker: its connection on the worker's
   socket, and what its node answered its words with.
 - `day.rs`: a recorded day of the mesh as counts, and the traffic and
@@ -87,7 +103,10 @@ may write, since a node refuses a mesh that one may.
   asks once its harness says the word; with none it asks for every
   session too, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
-  launcher and the terminal make, asked each minute and timed.
+  launcher and the terminal make, asked each minute and timed. The
+  swarm's health is followed meanwhile as its service does, a count
+  each minute kept for the person's node to serve, and both the count
+  afresh and the one kept are held to two seconds.
 - `bounds.rs`: a measure, its bound and where the bound is from, the
   table, the count and the result file.
 
