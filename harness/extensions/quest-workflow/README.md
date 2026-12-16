@@ -237,7 +237,15 @@ shipped and tested.
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
-  (the folder `spawn` would open it in) and `updated`. What a
+  (the folder `spawn` would open it in) and `updated`. A quest
+  a worker machine left behind also says `leftBehind`: the machine it
+  was found `on`, when it was last `written` where the node
+  still says, and when home's node had it `takenUp`. It is one
+  that began on a worker machine, that no living session names
+  and that went a day with no write, by the node's one read of
+  the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
+  asked once a pass; its priority stands, no file of it changes,
+  and where the node gives no answer no quest says `leftBehind`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
@@ -1013,9 +1021,25 @@ while it waits its turn leaves without running.
   It is named by its hypha's address, or by its session's own
   where it has no hypha: that one ends with its session, and
   reads as an asker that ended once the session's presence names
-  its end (`lib/mesh/own-flow.ts`).
+  its end (`lib/mesh/own-flow.ts`). A machine the person sits at
+  has no node to ask, so there the hypha names the cell its
+  sprout's seed says the session came from, as `split-from`
+  takes it: the word of whoever started pi, which no node
+  vouches for.
   A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. Where a
+  nothing and no quest above it names an address. A hypha made
+  before its record named a cell says no `asker`, so the cell
+  its `split-from` names is read as its asker
+  (`lib/internal/quest/fields/asker.ts`), and the session's own
+  record and end go by that. `split-from` is written also for a
+  start the person asked through a cell, so as such a hypha
+  closes on a worker machine its node is asked once more who
+  asked the session's start, and it is held as theirs where the
+  node may say they did or gives no answer: the stricter of the
+  two readings. And a hypha a cell asked for is held as theirs
+  where a line of their own stands in the log of the session
+  that closes it, so work they took up after it was made is not
+  closed without them. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged

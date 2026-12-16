@@ -60,6 +60,22 @@
  * `/etc/pi-sandbox`; a machine that gives the folder or the file to
  * another account trusts that account with every strict session's
  * fence.
+ *
+ * A machine may keep more than one such file, for sessions it trusts
+ * differently: the launcher of a session that runs a stranger's code
+ * names one that grants less, in `PI_STRICT_GRANTS`, by a name of
+ * lower-case letters and dashes and never a path, and
+ * `/etc/pi-sandbox/strict-NAME-grants.json` is read in the machine's
+ * own file's place, under the same checks (`grantsFile`). A name of
+ * another shape, or one whose file isn't there, grants nothing and says
+ * so: never the machine's own file, which may grant more. A fenced
+ * command can't rename it for the next, since the variable is read from
+ * the process that lays the fence, and every file it can name is one
+ * only root wrote.
+ *
+ * A file may also say `"network": false`, which closes the network to
+ * every strict command under it (`sandbox.ts`, `fence-run.ts`). It can
+ * only close: `true`, or no word, leaves the profile's own.
  */
 
 import { accessSync, constants, lstatSync, readFileSync } from "node:fs";
@@ -77,12 +93,44 @@ import { QUEST_LOCKS } from "../quest/lock-folder.ts";
 /** Where a machine's owner writes what the strict profile adds there. */
 export const MACHINE_GRANTS = "/etc/pi-sandbox/strict-grants.json";
 
+/** The variable a session's launcher names another of the machine's grants files in. */
+const GRANTS_VARIABLE = "PI_STRICT_GRANTS";
+
+/** A grants file's name: lower-case letters and dashes, so never a path. */
+const GRANTS_NAME = /^[a-z][a-z-]{0,31}$/u;
+
+/** A name that names no grants file, and why, in words a session is told. */
+interface Unnamed {
+	readonly unnamed: string;
+}
+
+/**
+ * The grants file the launcher of a session with `env` named for its
+ * strict commands: the machine's own where it named none, the file of
+ * that name beside it where it named one, and no file, with why, where
+ * the name is of another shape.
+ */
+export function grantsFile(
+	env: NodeJS.ProcessEnv = process.env,
+): string | Unnamed {
+	const named = env[GRANTS_VARIABLE];
+	if (named === undefined) return MACHINE_GRANTS;
+	if (GRANTS_NAME.test(named)) {
+		return `${dirname(MACHINE_GRANTS)}/strict-${named}-grants.json`;
+	}
+	return {
+		unnamed: `${GRANTS_VARIABLE} names no grants file of this machine's: a name is lower-case letters and dashes, 32 at most, as stranger names ${dirname(MACHINE_GRANTS)}/strict-stranger-grants.json`,
+	};
+}
+
 /** The paths a machine adds to the strict profile, by what they allow. */
 export interface MachineGrants {
 	readonly read: readonly string[];
 	readonly write: readonly string[];
 	/** Whether pi-fence lays its nest (`fence-nest.ts`); not unless the file says. */
 	readonly nest?: boolean;
+	/** Said only where the file closes the network to every strict command. */
+	readonly network?: false;
 }
 
 /** What is known of a path on disk without following it, as the grant needs. */
@@ -249,9 +297,15 @@ export function grantPlace(
  */
 export function machineGrants(
 	place: GrantPlace,
-	path: string = MACHINE_GRANTS,
+	path: string | Unnamed = grantsFile(),
 	disk: GrantDisk = DISK,
 ): MachineGrants {
+	if (typeof path !== "string") {
+		disk.say(
+			`the strict profile and agent fence take no grant: ${path.unnamed}`,
+		);
+		return NO_GRANTS;
+	}
 	const file = disk.lstat(path);
 	const refused = (why: string): MachineGrants => {
 		disk.say(
@@ -263,11 +317,18 @@ export function machineGrants(
 	if (file === undefined) {
 		// A folder this account can't search hides the file either way.
 		const hidden = folder?.kind === "folder" && !disk.searchable(dirname(path));
-		return hidden
-			? refused(
-					"its folder can't be searched, so whether it grants anything can't be told",
-				)
-			: NO_GRANTS;
+		if (hidden) {
+			return refused(
+				"its folder can't be searched, so whether it grants anything can't be told",
+			);
+		}
+		// A machine with no grants file is most machines, and says nothing;
+		// a file a launcher named is one its session was meant to have.
+		return path === MACHINE_GRANTS
+			? NO_GRANTS
+			: refused(
+					"its launcher named it and it isn't there, so nothing is granted, the machine's own file's grants neither",
+				);
 	}
 	const root = disk.rootSeenAs();
 	const unsafe =
@@ -288,7 +349,7 @@ export function machineGrants(
 	const unknown = Object.keys(given).filter((key) => !KEYS.includes(key));
 	if (unknown.length > 0) {
 		return refused(
-			`it names ${unknown.join(", ")}, which is neither read, write nor nest`,
+			`it names ${unknown.join(", ")}, which is neither read, write, nest nor network`,
 		);
 	}
 	const read = Reflect.get(given, "read") ?? [];
@@ -298,6 +359,10 @@ export function machineGrants(
 	}
 	const nest = Reflect.get(given, "nest") ?? false;
 	if (typeof nest !== "boolean") return refused("nest must be true or false");
+	const network = Reflect.get(given, "network") ?? true;
+	if (typeof network !== "boolean") {
+		return refused("network must be true or false");
+	}
 	const repositoryHomes =
 		place.repositoryHomes ?? namedRepositoryHomes(place.home);
 	for (const [use, listed] of [
@@ -315,11 +380,12 @@ export function machineGrants(
 		read: read as string[],
 		write: write as string[],
 		...(nest ? { nest } : {}),
+		...(network ? {} : { network: false as const }),
 	};
 }
 
 /** The keys a grant may have. */
-const KEYS: readonly string[] = ["read", "write", "nest"];
+const KEYS: readonly string[] = ["read", "write", "nest", "network"];
 
 /**
  * Folders a grant may neither name nor hold, by their parts, `*` standing

@@ -72,10 +72,10 @@
 //! that commit, evaluates the checks and builds them itself (`there.rs`
 //! says why).
 //!
-//! A check the net holds in quarantine on origin's main
-//! (`quarantine.rs` says what that is) is built on its own, after the
-//! rest, and its failure is said and blocks nothing, unless its entry
-//! names subtests and its log names a failure outside them, or none.
+//! A check main quarantines (`quarantine.rs`) is built alone, after the
+//! rest, and its failure is said and blocks nothing, unless its entry names
+//! subtests and its log names a failure outside them, or none; so is one
+//! judged at the merge, where the tree doesn't hold main (`lands.rs`).
 //!
 //! Each run that reaches its base adds a line to `changed-checks/runs.jsonl`
 //! under XDG's state folder, saying what each evaluation and the build took
@@ -97,6 +97,7 @@ mod first;
 mod gathered;
 mod gating;
 mod keep;
+mod lands;
 mod left;
 mod outcome;
 mod pressure;
@@ -350,7 +351,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
         } else {
             None
         };
-    let held = quarantine::on_main(&root, ORIGIN_MAIN);
+    let held = lands::beside(quarantine::on_main(&root, ORIGIN_MAIN), &root, ORIGIN_MAIN);
     let mut noted = Run::new(&base, &system);
     noted.aged(runs::committed(&root));
     let compared = compare(options, &root, &base, &system, &held, &mut noted, out);
