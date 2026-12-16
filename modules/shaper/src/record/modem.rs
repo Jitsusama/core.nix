@@ -294,9 +294,10 @@ fn address_at(bytes: &[u8], at: usize) -> Option<usize> {
         }
         _ => six,
     };
-    let colons = six.iter().filter(|byte| **byte == b':').count();
+    // Six colons part seven groups, as a whole IPv6 address has eight.
+    let groups = six.split(|byte| *byte == b':').count();
     let wide = (six.windows(2).any(|pair| pair == b"::") && six.iter().any(u8::is_ascii_digit))
-        || colons >= 6;
+        || groups > 6;
     (wide && alone(six.len(), b":")).then_some(six.len())
 }
 
