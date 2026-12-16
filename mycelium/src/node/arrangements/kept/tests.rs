@@ -9,6 +9,7 @@ use super::*;
 use crate::record::arrangement::Mode;
 
 mod brought;
+mod started;
 
 const TIDE: &str = "harbour/tide";
 const OARS: &str = "harbour/oars";
