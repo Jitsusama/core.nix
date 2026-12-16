@@ -2856,7 +2856,8 @@ worker home does;
 `lends_with_sessions`, the share of its cores it lends to runs while
 it holds sessions, a number from 0, none of them, to 1, all of them,
 read as no share in any other shape, which spoils nothing else
-declared, and a machine that declares no share lends all; and
+declared and is told to the log by that shape alone, and a machine
+that declares no share lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
