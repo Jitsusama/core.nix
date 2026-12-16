@@ -746,7 +746,7 @@ describe("a sprouted session's start", () => {
 			id: "S1",
 		});
 		expect(source).toBe("sprout");
-		expect(state.questId).toMatch(/^QEST-/);
+		expect(state.questId).toMatch(/^HYPH-/);
 		expect(sproutedQuest("S1")).toBe(state.questId);
 		expect(words).toMatch(
 			/is germinated and extended for it from the words it was asked with/u,
@@ -823,7 +823,7 @@ describe("a sprouted session's start", () => {
 				{ throws: true },
 			);
 			expect(threw).toBeInstanceOf(Error);
-			expect(state.questId).toMatch(/^QEST-/);
+			expect(state.questId).toMatch(/^HYPH-/);
 			expect(startsWords(words)).toMatch(
 				/is germinated and extended for it.* no log holds what it missed: the need it serves isn't recorded on the hypha/u,
 			);
@@ -862,7 +862,7 @@ describe("a sprouted session's start", () => {
 			url: "https://github.com/o/r/pull/1",
 			note: "this one",
 		});
-		expect(state.questId).toMatch(/^QEST-/);
+		expect(state.questId).toMatch(/^HYPH-/);
 		expect(words).toMatch(/from https:\/\/github\.com\/o\/r\/pull\/1/u);
 	});
 
@@ -886,7 +886,7 @@ describe("a sprouted session's start", () => {
 					sessionId: "sess-marks-fail",
 				},
 			);
-			expect(state.questId, "the quest still stands").toMatch(/^QEST-/u);
+			expect(state.questId, "the quest still stands").toMatch(/^HYPH-/u);
 			expect(sproutedQuest("S30"), "its mark didn't hold").toBeUndefined();
 			const made = state.questId
 				? discoverQuests(join(tmpRoot, "quests")).index.quests.get(
@@ -993,7 +993,7 @@ describe("a sprouted session's start", () => {
 			{ sessionId: "sess-mark-refused" },
 		);
 		const made = again.state.questId ?? "";
-		expect(made, "a quest of its own").toMatch(/^QEST-\d{8}-[A-Z0-9]{6}$/u);
+		expect(made, "a quest of its own").toMatch(/^HYPH-\d{8}-[A-Z0-9]{6}$/u);
 		const dir =
 			discoverQuests(join(tmpRoot, "quests")).index.quests.get(made)?.dir ?? "";
 		expect(
@@ -1105,7 +1105,7 @@ describe("a sprouted session's start", () => {
 			{ sessionId: "sess-link-mark-refused" },
 		);
 		const made = again.state.questId ?? "";
-		expect(made, "a quest of its own").toMatch(/^QEST-\d{8}-[A-Z0-9]{6}$/u);
+		expect(made, "a quest of its own").toMatch(/^HYPH-\d{8}-[A-Z0-9]{6}$/u);
 		expect(made).not.toBe(endedId);
 		expect(sproutedQuest("S61"), "its own mark held").toBe(made);
 		const dir =
@@ -1365,7 +1365,7 @@ describe("a sprouted session's start", () => {
 		);
 
 		expect(again.state.questId, "a quest of its own").toMatch(
-			/^QEST-\d{8}-[A-Z0-9]{6}$/u,
+			/^HYPH-\d{8}-[A-Z0-9]{6}$/u,
 		);
 		expect(
 			asked.filter((one) => (one as { url?: string }).url),
@@ -1477,7 +1477,7 @@ describe("a sprouted session's start", () => {
 				{},
 			);
 
-			expect(state.questId, "the quest still stands").toMatch(/^QEST-/u);
+			expect(state.questId, "the quest still stands").toMatch(/^HYPH-/u);
 			expect(words).toContain(" Cell TERN02 asked for it.");
 			expect(words, "and its words say the need went unrecorded").toContain(
 				"no log holds what it missed: the need it serves isn't recorded on the hypha",
@@ -1752,7 +1752,7 @@ describe("a sprouted session's start", () => {
 			["https://github.com/o/r/pull/1", undefined],
 			["https://github.com/o/r/pull/1", "Tidy the rows"],
 		]);
-		expect(state.questId).toMatch(/^QEST-/);
+		expect(state.questId).toMatch(/^HYPH-/);
 		expect(words).toMatch(/is germinated and extended for it from https/u);
 	});
 
@@ -2098,7 +2098,7 @@ describe("a sprouted session's start", () => {
 			},
 			{ sessionId: "sess-2", asked },
 		);
-		expect(again.state.questId).toMatch(/^QEST-/u);
+		expect(again.state.questId).toMatch(/^HYPH-/u);
 		expect(again.state.questId).not.toBe(ended);
 		expect(again.words).toMatch(/is germinated and extended for it/u);
 		expect(asked).toEqual([
@@ -2312,7 +2312,7 @@ describe("a sprouted session's start", () => {
 
 	it("makes one from a seed with no id, marking none, even with no session id", async () => {
 		const { state, words } = await start({ words: "tea" }, { sessionId: "" });
-		expect(state.questId).toMatch(/^QEST-/);
+		expect(state.questId).toMatch(/^HYPH-/);
 		expect(words).toMatch(/is germinated and extended for it/u);
 	});
 

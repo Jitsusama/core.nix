@@ -167,7 +167,7 @@ describe("an ending", () => {
 		const made = succeeded(
 			await run({ action: "create", title: "Other Quest" }),
 		);
-		const other = /QEST-\d{8}-[0-9A-Z]{6}/.exec(
+		const other = /HYPH-\d{8}-[0-9A-Z]{6}/.exec(
 			made.message.replaceAll(loaded, ""),
 		)?.[0];
 		expect(other, "the second quest's id is said").toBeDefined();
