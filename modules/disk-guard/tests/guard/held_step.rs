@@ -6,7 +6,7 @@ use crate::daemon::{CALM, Home, wall};
 use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use crate::unmeasured::{held, watching};
-use disk_guard::daemon::Guard;
+use disk_guard::daemon::{Guard, Places};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -427,6 +427,55 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
         "a directory above a disk first watched, found out by two heartbeats and \
          then failing, wasn't warned of once as out and once as having failed its \
          lookup, with why, each naming that directory: {said}"
+    );
+}
+
+// What the machine's guard answers a heartbeat is looked up
+// through the step's one door, as the step's other looks are: a
+// path it says it collects on whose lookup doesn't answer is said
+// out by its own name, and one that fails is said as failed.
+// Looked up past that door, a path that didn't answer held the
+// step there with nothing said. The guard is stepped until the
+// path is asked for, so the heartbeat's own wait for an answer
+// decides nothing.
+#[test]
+fn a_path_the_machine_s_guard_collects_on_is_looked_up_held_as_out() {
+    let name = "held_step::a_path_the_machine_s_guard_collects_on_is_looked_up_held_as_out";
+    let (home, start) = (Home::new(), wall());
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let sockets = crate::daemon::socket_dir();
+    let socket = sockets.path().join("system.socket");
+    let collected = home.root.join("collected");
+    let _answering = crate::daemon::fake_system_collecting_on(&socket, vec![collected.clone()]);
+    let places = Places {
+        system: Some(socket),
+        ..home.places()
+    };
+    let mut guard = Guard::new(crate::unpaced(resting(&home)), &places).unwrap();
+    guard.measure_with(Arc::new(|_| Ok(room(10))));
+    let asked = failing_after_two_beats(&mut guard, &collected);
+    let looked = || asked.lock().unwrap().contains(&collected);
+    let mut steps = 0.0;
+    let wait = "the path the stand-in answers it collects on to be looked up through \
+                the guard's lookup";
+    crate::waiting::until(wait, || {
+        guard.step(&after(start, steps), &CALM).unwrap();
+        steps += 5.0;
+        looked()
+    });
+    if std::env::var(SAYING).is_ok_and(|asked| asked == name) {
+        return;
+    }
+    // The case run again makes a home of another name.
+    let said = homes_named(
+        &crate::said_in(name, SAYING, name),
+        home.root.parent().unwrap(),
+    );
+    assert!(
+        said_out_and_failed(&said, Path::new("HOME/collected")),
+        "a path the machine's guard answered a heartbeat it collects on, found out \
+         by two heartbeats and then failing, wasn't warned of once as out and once \
+         as having failed its lookup, with why, each naming that path: {said}"
     );
 }
 
