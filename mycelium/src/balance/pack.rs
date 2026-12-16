@@ -619,6 +619,7 @@ mod tests {
     mod emptiest_first;
     mod half;
     mod machines;
+    mod out_of_reach;
     mod runs;
     mod unplaced;
 
@@ -1128,7 +1129,7 @@ mod tests {
     fn the_emptiest_holds_the_fewest_sessions_then_has_the_fewest_cores_taken() {
         let emptiest = |machines: &[Machine]| pack(machines)["emptiest"]["machine"].clone();
         let mut away = machine("kestrel", 0, 0.0, 40, 0);
-        away.state = Readiness::Unreachable;
+        away.state = Readiness::Stopped;
         let mut free = machine("wren", 0, 0.0, 40, 0);
         free.declared = None;
         let machines = [
@@ -1141,7 +1142,7 @@ mod tests {
         assert_eq!(
             (emptiest(&machines), pack(&machines)["machines"].clone()),
             (json!("tern"), json!(3)),
-            "of the two holding fewest, the one with no cores taken; one out of reach \
+            "of the two holding fewest, the one with no cores taken; one stopped \
              and one that costs nothing are not weighed"
         );
         let alike = [
@@ -1408,7 +1409,7 @@ mod tests {
         assert_eq!(two["refusing"], json!(["skiff", "tern"]));
         assert_eq!(two["weighed"], json!(["osprey"]));
         let mut away = refusing(skiff.clone());
-        away.state = Readiness::Unreachable;
+        away.state = Readiness::Stopped;
         let mut free = refusing(skiff.clone());
         free.declared.as_mut().expect("declared").costs_money = false;
         let mut within = refusing(skiff.clone());

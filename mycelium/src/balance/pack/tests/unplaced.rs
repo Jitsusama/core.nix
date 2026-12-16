@@ -90,7 +90,7 @@ fn what_is_held_is_summed_over_each_ready_machine_that_says_it_weighed_or_not() 
     weighed.unplaced = hub(1, 8, 120, 0).unplaced;
     let mut gone = hub(4, 50, 700, 0);
     gone.name = "egret".to_owned();
-    gone.state = Readiness::Unreachable;
+    gone.state = Readiness::Stopped;
     let mut machines = four(0, vec![hub(2, 16, 30, 0), gone]);
     machines[0] = weighed;
     assert_eq!(
@@ -99,7 +99,7 @@ fn what_is_held_is_summed_over_each_ready_machine_that_says_it_weighed_or_not() 
             "runs": 3, "cores": 24, "longest_seconds": 120, "said_by": ["osprey", "heron"]
         }),
         "the hub that costs nothing and the machine weighed are summed, the longest wait \
-         of the two said, and one out of reach counts as none"
+         of the two said, and one stopped counts as none"
     );
     assert_eq!(
         pack(&four(0, Vec::new())).get("unplaced"),

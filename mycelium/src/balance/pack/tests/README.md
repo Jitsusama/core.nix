@@ -24,6 +24,11 @@ money and takes work, which shows as many cores busy as its runs
 said since such a machine is weighed by what it measures, the same
 busy on fewer, of another size, and under pressure.
 
+`out_of_reach.rs` holds which machines a reading counts while one
+is out of reach: by the last it said for a look, and no longer than
+facts may be placed by; never one stopped or said to have left; one
+that refuses named so still; and what it holds unplaced summed.
+
 `runs.rs` holds the machines that take runs and no session: each is
 weighed and leads those that could go when idle, one holding
 sessions goes only where another that takes them has the space and

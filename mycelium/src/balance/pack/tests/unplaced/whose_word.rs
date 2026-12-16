@@ -15,14 +15,14 @@ fn a_reading_names_the_machines_whose_words_made_what_is_held() {
     weighed.unplaced = hub(1, 8, 120, 0).unplaced;
     let mut gone = hub(4, 50, 700, 0);
     gone.name = "egret".to_owned();
-    gone.state = Readiness::Unreachable;
+    gone.state = Readiness::Stopped;
     let mut machines = four(0, vec![hub(2, 16, 30, 0), gone]);
     machines[0] = weighed;
     assert_eq!(
         pack(&machines)["unplaced"]["said_by"],
         json!(["osprey", "heron"]),
-        "each ready machine that said it is named in the order read, and one out of \
-         reach, whose word counts as none, isn't"
+        "each ready machine that said it is named in the order read, and one \
+         stopped, whose word counts as none, isn't"
     );
 }
 
