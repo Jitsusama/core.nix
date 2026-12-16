@@ -21,6 +21,8 @@ another in a circle.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `again.ts`: an ask from outside that the session begin again,
+  handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
 - `heavy.ts`: leasing the files, checkouts and heavy work a session's
