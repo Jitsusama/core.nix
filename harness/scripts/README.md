@@ -1,7 +1,9 @@
 # Scripts
 
 Programs run by hand, by `pnpm`, by a user's merge gate or by the
-host or a user timer: the load check, the merge and host gates, the
+host or a user timer: the load check, the check of what laying a
+head costs each running session's cache (`lay-cost.ts`, run by name
+before a lay), the merge and host gates, the
 gate run laid on a machine kept for it (`hgate-run.sh`), the rules
 such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
@@ -21,3 +23,13 @@ Many entries because each is run by its path from somewhere outside
 this folder: `package.json`, a user's merge-gate setting, the docs and
 skills that name them, and the host gate's own match on `scripts/host-*`,
 so a subfolder would move what every one of those names.
+
+Run `pnpm lay-cost` before laying a change to what a session's
+request leads with: a tool declared, hidden or reordered, the system
+prompt, a hook on what is sent, or the cache life asked for. It
+begins a session on origin's main (or `--from <ref>`), restarts it on
+the checkout and says "Laying this will cost every running session
+its cache" with the reason, or that it keeps it, and ends 1 or 0; it
+ends 2 where it weighed nothing, which is never a pass. It weighs a
+session's first turn on the checkout's own pi, says with each answer
+what that leaves out, and no gate runs it.

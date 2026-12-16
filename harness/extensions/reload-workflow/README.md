@@ -29,7 +29,19 @@ loads the install and the install is `main`.
     only onto `installed`: a reload runs the code it loads outside
     the fence, and a tree is a folder the fenced commands may have
     written. To try a tree there, run it as a fenced command
-    (`pi -p -e <tree>`).
+    (`pi -p --no-session --no-extensions -e <tree> "<what to try>"`,
+    which loads the tree alone, as the load check does).
+  - Where pi's settings name no package at all, as on a cloud
+    machine, whose pi is started with `-e` on a store path, there is
+    no install to swap a tree for, and a reload onto a tree is
+    refused. The tool's rule there says so before it is called,
+    with what does try a tree: the same command, in a pi of its
+    own, `<tree>` being the worktree's harness folder. It asks
+    only whether the settings list any package, which needs no
+    package manager to answer as the extension loads, so settings
+    that list others and not this one keep the usual rule. On
+    16 December five sessions on one such machine were told to
+    reload onto their tree and each was refused (`rules.ts`).
   - The reload waits for the run to end, then runs. When it lands, a
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going
@@ -194,9 +206,10 @@ loads the install and the install is `main`.
   parked, so its hold starts that command at once, on the laid
   harness.
   - It asks only where its launcher set `PI_ROOM_KEEPS_SESSIONS=1`,
-    which says the room keeps a seat's conversation across a start. A
-    room that doesn't would start it on an empty conversation, so
-    there the seat keeps the code it runs and says why once, in a
+    which says it keeps a session's conversation across a start. A
+    launcher that didn't say so as the session began may start it on an
+    empty conversation, so there it keeps the code it runs and says
+    that its machine's launcher did not say it, once, in a
     `reload-waiting` entry.
   - It asks only where its record lies directly in pi's sessions
     folder, which is the one folder a room's start made again reads.
@@ -305,9 +318,22 @@ loads the install and the install is `main`.
     which: a room's pi runs in a pid space of its own that ends
     with it, so a call there can't be known to outlive its quit.
     So does every job where the job workflow on its bus is from
-    before it carried. Known wrong: a session that keeps a command
-    out, laid again as each ends, still keeps the code it runs; no
-    pi was started again with a wait out on a real machine; a wait
+    before it carried. A session that keeps a command out, laid
+    again as each ends, was busy at every look, since each end
+    started a turn at once: on 16 December 2026 such sessions ran
+    harnesses many lays old. So the job workflow asks, before it
+    says a result that would start a turn, whether the session
+    starts again ahead of it (`startsAhead`, in the same file), and
+    at the end of its last command out it does, by the same checks
+    and whatever its place in the spread: the result stays unsent,
+    the quit writes it in the log, and the start says it, once, so
+    its turn runs on the harness laid. An end that finds another
+    command out, its person at its window or its node unwilling is
+    said as before, a second later at most. Known wrong: a command
+    that never ends and two that overlap for good leave no such
+    moment, so a session with either still keeps the code it runs;
+    no pi was started again at a command's end on a real machine,
+    nor with a wait out; a wait
     still holds a park, and the park watch's own start again; and
     a record that can't be written at the quit leaves a wait
     stopped and unsaid, where a bash call's end would be said.
