@@ -668,7 +668,7 @@ const START_APART: u64 = 1_000;
 
 /// The name and the count of an ask known by which raising it is
 /// (`offering`), none of one known otherwise.
-fn raising(known: &str) -> Option<(&str, u64)> {
+fn numbered(known: &str) -> Option<(&str, u64)> {
     let (named, count) = known.rsplit_once(" raised:")?;
     Some((named, count.parse().ok()?))
 }
@@ -816,18 +816,14 @@ impl PutOff {
     /// approval in 79 minutes). It is held for what is left of the hour
     /// he gave the first, and no longer.
     pub fn holds_by(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> bool {
-        match self.0.get(known).filter(|(until, _)| *until > now_ms) {
-            Some((_, kept)) => {
-                kept.is_empty() || {
-                    let sum = sum();
-                    sum.is_empty() || *kept == sum
-                }
-            }
-            None => {
-                let before = self.before_this_start(known, now_ms);
-                !before.is_empty() && before.contains(&sum().as_str())
-            }
+        if let Some((_, kept)) = self.0.get(known).filter(|(until, _)| *until > now_ms) {
+            return kept.is_empty() || {
+                let sum = sum();
+                sum.is_empty() || *kept == sum
+            };
         }
+        let before = self.before_this_start(known, now_ms);
+        !before.is_empty() && before.contains(&sum().as_str())
     }
 
     /// The sums of the asks he put off, each inside its hour, that the
@@ -840,14 +836,14 @@ impl PutOff {
     /// him as ever, the same call asked anew being another ask (a
     /// council, 2026-12-12).
     fn before_this_start(&self, known: &str, now_ms: u128) -> Vec<&str> {
-        let Some((named, raised)) = raising(known) else {
+        let Some((named, raised)) = numbered(known) else {
             return Vec::new();
         };
         self.0
             .iter()
             .filter(|(_, (until, kept))| *until > now_ms && !kept.is_empty())
             .filter_map(|(other, (_, kept))| {
-                let (name, went) = raising(other)?;
+                let (name, went) = numbered(other)?;
                 let apart = raised.checked_sub(went)?;
                 (name == named && apart >= START_APART).then_some(kept.as_str())
             })
@@ -2675,6 +2671,7 @@ mod tests {
         let want = "NW0KRT approval@2026-12-16T10:30:48.000Z";
         let at = |raised: u64| format!("{want} raised:{raised}");
         let first = 1_797_425_627_088;
+        let buoys = "BUOY approval@2026-12-16T10:30:48.000Z raised:1797429089435";
         let mut put_off = PutOff::default();
         let _ = put_off.put(&at(first), sum, 1_000);
         let _ = put_off.put("NW0KRT question-1", sum, 1_000);
@@ -2688,7 +2685,7 @@ mod tests {
                 held(&at(first + 3_462_347), "", 2_000),
                 held(&at(first - START_APART), sum, 2_000),
                 held(&at(first + 3_462_347), sum, 1_000 + PUT_OFF_FOR_MS),
-                held("BUOY approval@2026-12-16T10:30:48.000Z raised:1797429089435", sum, 2_000),
+                held(buoys, sum, 2_000),
                 held("NW0KRT question-2", sum, 2_000),
             ],
             [true, true, false, false, false, false, false, false, false],
@@ -2701,10 +2698,15 @@ mod tests {
         let mut unsummed = PutOff::default();
         let _ = unsummed.put(&at(first), "", 1_000);
         assert_eq!(
-            [first, first + 3_462_347].map(|raised| unsummed.holds(&at(raised), sum, 2_000)),
-            [true, false],
+            [
+                (first, sum),
+                (first + 3_462_347, sum),
+                (first + 3_462_347, "")
+            ]
+            .map(|(raised, said)| unsummed.holds(&at(raised), said, 2_000)),
+            [true, false, false],
             "whether an ask put off with no sum holds its own name, and a later start's \
-             ask under its want, which nothing tells from a new one"
+             ask under its want, summed and not, which nothing tells from a new one"
         );
     }
 
