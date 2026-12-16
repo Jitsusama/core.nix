@@ -93,6 +93,36 @@ it("knows the place it was put aside from, whole, and no other tree of the same 
 	).toBeUndefined();
 });
 
+it("knows its place where a hypha lists the tree through a link, or the room's trees are given through one", () => {
+	putAside("lane+skiff");
+	const trees = join(top, "trees");
+	mkdirSync(join(trees, "lane", "skiff"), { recursive: true });
+	mkdirSync(join(trees, "lane", "tern"));
+	const linked = join(top, "linked");
+	symlinkSync(trees, linked);
+	const lane = join(top, "lane-linked");
+	symlinkSync(join(trees, "lane"), lane);
+
+	const [led] = earlierTreesKept({ aside, trees });
+	const [through] = earlierTreesKept({ aside, trees: linked });
+
+	expect(
+		[
+			join(linked, "lane", "skiff"),
+			join(lane, "skiff"),
+			join(trees, "lane", "skiff"),
+			join(lane, "tern"),
+			// One that stands nowhere is known as it is spelled.
+			join(linked, "lane", "gone"),
+		].map((tree) => led?.keptFrom?.(tree)),
+	).toEqual([true, true, true, false, false]);
+	expect(
+		[join(trees, "lane", "skiff"), join(lane, "skiff")].map((tree) =>
+			through?.keptFrom?.(tree),
+		),
+	).toEqual([true, true]);
+});
+
 it("stays a run where its git moved since it was listed, and where nothing can say what works in it", async () => {
 	const tree = putAside("skiff");
 	const [listed] = earlierTreesKept({
