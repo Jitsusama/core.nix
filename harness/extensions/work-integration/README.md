@@ -569,6 +569,36 @@ with 2,061 cost 29 s and 19 s a take, so a run took 20 of 1,800.
 Dropping a merged branch with `git branch -D` still reads them all,
 but that cost 0.27 s with 1,130, and detached snapshots, most of
 what a sweep takes, have no branch to drop.
+A tree a session's folder lies in is kept while that session may work
+there again: one on the mesh, one nobody closed, one a host keeps
+for its resume, and one parked, which a wake takes up where it left.
+A parked session's record counts its folder for seven days from its
+park, and not at all once its quest is concluded or retired. It had
+no clock: on 16 December a Mac's records still named three sessions
+parked 17, 21 and 28 November. No boot starts the seven days again,
+as one does the day a parked session keeps the trees its record
+names, or a machine booted each week would free nothing. The days
+bound the record alone. A park the mesh still shows counts its
+folder through that with no clock: its marker stands until the next
+boot, and for good on a machine that won't say when it booted, as a
+Mac. So does one a host's roster keeps. A quest's sealing reads the
+records itself and keeps its own day for a parked one. A tree freed
+this way goes by the rules above, so work is put aside, never
+removed. A session woken after that finds its folder gone: reopening
+its quest starts a session afresh in place of it, and its tree is
+cut again at its branch when asked for, without what its builds
+left there. The log line's `parkedFolders` says the days, how many
+parked sessions' folders counted for nothing by being past them
+(`aged`) or on a finished quest (`sealed`), and the first five of
+those `sessions` by id.
+
+The numbers these newer rules go by are rows of one table
+(`lib/core/work/sweep-numbers.ts`):
+
+| Row                | Number | What it bounds                                  |
+| ------------------ | ------ | ----------------------------------------------- |
+| `parkedFolderDays` | 7      | Days a parked session's folder keeps its tree   |
+
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was
 carried to another machine, where it lives on though no process here
@@ -700,7 +730,9 @@ checks among them, are still read by the config home.
 `tidy` and `reclaim` read a quest's claim as before.
 A tree claimed
 over `work:tree-claims:v1` for good, one whose record names nobody,
-and one the broker never cut are left alone; one claimed only until
+and one the broker never cut are left alone by the ended rules (the
+idle rules below judge one whose record names no holder as they
+judge any other); one claimed only until
 spent goes by the rules above once its sessions end, and by the idle
 rules below only as they say. The outside runner alone also
 finishes up to ten removals a run that stopped part way: folders named
@@ -1184,7 +1216,30 @@ tree such a holder joined is kept and counted in neither.
 
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,
-not locked and holding no submodules. Its use is the latest of its
+not locked and holding no submodules. So does one whose record names
+no holder, as records from before the broker stamped them do, and a
+worktree of that kind by the day-long rule further down: such a
+record read as held for good, and on 16 December a Mac's `tidy` said
+of 16 trees that nothing recorded who cut them. The idle rules go by
+a tree's use and by who stands in it, never by who holds it, and the
+line says "its record naming no holder" of each taken so.
+
+Files deleted from a snapshot and not staged are no change to it:
+its commit holds each. A snapshot at its pin whose status names only
+such files (`onlyDeleted`) is judged as a clean one by the idle rule,
+by the ended rules and by `tidy`, and is removed though git would
+refuse. Just before it goes its status is read again, and that its
+HEAD is still that commit and names no branch; `reclaim`, whose
+remove by force lifts git's refusal of a tree holding submodules
+too, also leaves one that holds any to git. Never a tree on a
+branch, where deletions are work begun; never a snapshot with any
+other line; and never one a quest claims, whose session comes back
+to it. The sweep's memory of statuses never serves such an answer,
+so no take begins on one a day old, and a take by this rule says so
+in its `why`, since git itself would have refused. On 16 December
+a Mac kept 30 snapshots of one repository for one line each, a file
+the repository tracks under a folder named `node_modules`, which the
+disk guard had emptied as an install. Its use is the latest of its
 record's own file, which every ask rewrites on any version of this
 code, the record's date, git's HEAD, index and log, and the folder.
 A claimed snapshot, or one a process works in, runs from or holds a

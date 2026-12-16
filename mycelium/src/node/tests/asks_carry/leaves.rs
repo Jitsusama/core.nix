@@ -14,7 +14,7 @@ use super::*;
 
 /// The fence of a session that runs in none, as it claims it and as
 /// its process shows it.
-const NONE: (&str, &str) = ("none", UNFENCED);
+pub(super) const NONE: (&str, &str) = ("none", UNFENCED);
 
 /// The reason its session is told and its carry kept by.
 fn whole_reason() -> String {
@@ -59,7 +59,7 @@ fn shares_in(places: &Path) -> Places {
 /// agents; skiff declaring [`UNIT`] as the unit sessions leave by,
 /// and this process asking from that unit. With its socket and where
 /// its quests lie, what holds the node up.
-async fn skiff_left_by_its_unit(
+pub(super) async fn skiff_left_by_its_unit(
     dir: &Path,
     store: &Memory,
     fence: (&str, &str),
@@ -83,7 +83,7 @@ async fn skiff_left_by_its_unit(
 
 /// What skiff's node answers the carry of HARBOR's quest to `to`,
 /// asked on its socket by this process.
-async fn asks_carried(socket: &Path, to: &str) -> Value {
+pub(super) async fn asks_carried(socket: &Path, to: &str) -> Value {
     let mut client = Speaking::greeted(socket).await;
     client.ask(carry(2, to, WHY)).await;
     client.next().await
@@ -224,6 +224,255 @@ async fn the_unit_a_machine_declares_asks_a_session_off_it_and_its_node_carries_
         "and that a session moved said no time the person wrote in it"
     );
     its_session_refuses(&socket, &places).await;
+}
+
+/// A second session of HARBOR's quest stands on skiff by HARBR2,
+/// in no fence, saying `more` beside; this answers once skiff's
+/// node lists it.
+pub(super) async fn harbour_has_another(store: &Memory, socket: &Path, more: Value) {
+    pi_runs(socket, P7004, UNFENCED);
+    holds_log(socket, P7004, "s-harbour-too");
+    let mut presence = json!({
+        "session": "s-harbour-too", "addresses": ["HARBR2"],
+        "groups": ["#orchestration/wcjqsg"],
+        "busy": false, "state": "listening",
+        "at": jiff::Timestamp::now().to_string(), "quest": QUEST,
+        "orchestratedBy": "WCJQSG", "fence": "none",
+        "owner": {"pid": P7004, "startTicks": started_at(P7004)},
+    });
+    for (word, said) in more.as_object().into_iter().flatten() {
+        presence[word] = said.clone();
+    }
+    store.start_here("s-harbour-too", presence, true);
+    let listed = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let Ok(Response::Sessions(all)) = ask(socket.to_path_buf(), Request::Sessions).await
+            else {
+                panic!("the node lists its sessions");
+            };
+            if all.iter().any(|one| one.id == "s-harbour-too") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    assert!(listed.await.is_ok(), "the node lists HARBR2 in time");
+}
+
+/// Both sessions of HARBOR's quest refuse the carry skiff's node
+/// carries on, so that carry ends, and this answers once the node
+/// keeps `many` carries as failed, as [`its_session_refuses`] does
+/// for one.
+async fn both_sessions_refuse(socket: &Path, places: &Path, many: usize) {
+    let host = rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    let handover = through::handover(&places.join("scratch"), QUEST, &host);
+    fs::create_dir_all(&handover).expect("its handover");
+    let refusal = json!({"session": "s-harbour-too", "why": "it holds a lease",
+                         "at": jiff::Timestamp::now().to_string()});
+    let written = handover.join("s-harbour-too.refused.json.new");
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join("s-harbour-too.refused.json")).expect("put in place");
+    refuses(places);
+    keeps_failed(socket, many).await;
+}
+
+/// Each carry skiff's node keeps as failed, in the order kept: the
+/// session it was of and the step it failed at.
+fn failed_kept(socket: &Path) -> Vec<(String, String)> {
+    let kept = fs::read_to_string(socket.with_file_name("carries.jsonl")).unwrap_or_default();
+    let lines = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok());
+    lines
+        .filter_map(|line: Value| {
+            let (session, _) = line["failed"].as_str()?.split_once(':')?;
+            Some((session.to_owned(), line["step"].as_str()?.to_owned()))
+        })
+        .collect()
+}
+
+/// Answers once skiff's node keeps `many` carries as failed, so a
+/// carry it carried on has ended.
+async fn keeps_failed(socket: &Path, many: usize) {
+    let ended = tokio::time::timeout(PATIENCE, async {
+        while failed_kept(socket).len() < many {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    assert!(
+        ended.await.is_ok(),
+        "{many} carries are kept as failed in time: {:?}",
+        failed_kept(socket)
+    );
+}
+
+// A quest with two sessions on the machine a person works at was
+// refused whole, so no program emptied a machine that held one. Its
+// sessions share its trees and its scratch, so they leave together:
+// each is told the carry and kept in a line of its own, one carry
+// carries them on, and whoever asked is answered each address.
+#[tokio::test]
+async fn every_session_of_a_quest_leaves_together_at_the_units_asking() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
+    harbour_has_another(&store, &socket, json!({})).await;
+    let answered = asks_carried(&socket, "tern").await;
+    assert_eq!(
+        answered["carried"],
+        json!({"step": "handed", "state": "done", "machine": "tern",
+               "sessions": [], "handed": ["HARBOR", "HARBR2"]}),
+        "answered as one carry of both, handed to this node: {answered}"
+    );
+    let why = whole_reason();
+    for address in ["HARBOR", "HARBR2"] {
+        let steers = held_in(&inboxes(&socket).join(address));
+        let [steer] = steers.as_slice() else {
+            panic!("{address} is told once: {steers:?}");
+        };
+        assert_eq!(
+            only(steer, &["act", "to", "why", "by"]),
+            json!({"act": "ordered-carry", "to": "tern", "why": why, "by": "node@skiff"}),
+            "{address} is told the carry its own node ordered: {steer}"
+        );
+    }
+    let kept = fs::read_to_string(socket.with_file_name("carries.jsonl")).expect("it is kept");
+    let lines: Vec<Value> = kept
+        .lines()
+        .take(2)
+        .map(|line| serde_json::from_str(line).expect("a JSON line"))
+        .collect();
+    let of = |line: &Value| only(line, &["by", "session", "quest", "to", "askedBy"]);
+    let line = |session: &str| {
+        json!({"by": "node@skiff", "session": session, "quest": QUEST, "to": "tern",
+               "askedBy": {"machine": "skiff", "unit": UNIT}})
+    };
+    assert_eq!(
+        lines.iter().map(of).collect::<Vec<_>>(),
+        [line("s-harbour"), line("s-harbour-too")],
+        "each kept in a line of its own, naming the unit that asked: {kept}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("are told the carry"),
+        [format!(
+            "HARBOR, HARBR2 are told the carry of {QUEST} off skiff to tern that {UNIT} asks, \
+             and this node carries them on together"
+        )],
+        "the log says which sessions, where to and who asked"
+    );
+    both_sessions_refuse(&socket, &places, 1).await;
+}
+
+// A quest runs on one machine, so where one of its sessions stays
+// they all do: the session the person wrote in inside a day keeps
+// the other here too, in that session's own words, and neither is
+// told anything.
+#[tokio::test]
+async fn a_session_that_stays_keeps_every_session_of_its_quest_where_it_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, _places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
+    let hour = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
+    harbour_has_another(&store, &socket, json!({"spoken_at": hour.to_string()})).await;
+    let answered = asks_carried(&socket, "tern").await;
+    assert_eq!(
+        message(&answered),
+        format!(
+            "HARBR2 says the person wrote in it at {hour}, inside a day, so it stays on skiff: \
+             no program's asking carries a session off skiff that says so"
+        ),
+        "refused for the one that stays, in its own words: {answered}"
+    );
+    assert!(
+        untold(&socket),
+        "HARBOR is told nothing and no carry is kept"
+    );
+    assert_eq!(
+        held_in(&inboxes(&socket).join("HARBR2")),
+        [Value::Null; 0],
+        "and neither is the one that stays"
+    );
+}
+
+// Each session is told in turn, so one may be told and the next not,
+// as where its inbox can't be written. The one told ends as it was
+// told, so its node carries it on all the same, and whoever asked is
+// answered which went and which stays, and to ask again. The one
+// kept and not told is kept as failed, so the asking made again
+// finds no carry of it on its way and takes what is here: a line
+// that stood as ordered kept that session from every carry until it
+// read as stuck.
+#[tokio::test]
+async fn a_session_that_cant_be_told_stays_and_the_asking_made_again_takes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
+    harbour_has_another(&store, &socket, json!({})).await;
+    let inbox = inboxes(&socket).join("HARBR2");
+    let _ = fs::remove_dir_all(&inbox);
+    fs::create_dir_all(inboxes(&socket)).expect("the folder of inboxes");
+    fs::write(&inbox, "no folder").expect("a file stands where its inbox would");
+    let answered = asks_carried(&socket, "tern").await;
+    let ending = "; told by then, and carried on to tern: HARBOR; told nothing, and still on \
+                  skiff: HARBR2; ask the carry again once those told have left, and it takes \
+                  the rest";
+    assert!(
+        message(&answered).ends_with(ending),
+        "answered which was told and which was not: {answered}"
+    );
+    assert_eq!(
+        held_in(&inboxes(&socket).join("HARBOR")).len(),
+        1,
+        "HARBOR was told once"
+    );
+    let untold = ("s-harbour-too".to_owned(), "tell".to_owned());
+    assert_eq!(
+        failed_kept(&socket),
+        std::slice::from_ref(&untold),
+        "the one kept and not told is kept as failed where it was to be told"
+    );
+    let held = asks_carried(&socket, "tern").await;
+    assert!(
+        message(&held).contains(" holds the turn of skiff and tern "),
+        "the pair's turn is held for the one told: {held}"
+    );
+    refuses(&places);
+    keeps_failed(&socket, 2).await;
+    assert_eq!(
+        failed_kept(&socket),
+        [untold, ("s-harbour".to_owned(), "push".to_owned())],
+        "only the one told was carried on, and its carry ends as it refused"
+    );
+    fs::remove_file(&inbox).expect("its inbox can be made again");
+    // The turn the first asking holds goes with HARBOR's own word
+    // that it refused, as it does once one told is seen where it went.
+    let since = jiff::Timestamp::now().to_string();
+    let refused = json!({"carry": its_carry("tern", &since, "refused")});
+    harbour_says(&store, &socket, refused).await;
+    let again = tokio::time::timeout(PATIENCE, async {
+        loop {
+            let answered = asks_carried(&socket, "tern").await;
+            if !answered["carried"].is_null() {
+                break answered;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    });
+    let again = again.await.expect("the asking made again is taken in time");
+    assert_eq!(
+        again["carried"]["handed"],
+        json!(["HARBOR", "HARBR2"]),
+        "asked again, every session of it here is told and carried on: {again}"
+    );
+    assert_eq!(
+        held_in(&inbox).len(),
+        1,
+        "HARBR2 told once, by the asking made again"
+    );
+    both_sessions_refuse(&socket, &places, 3).await;
 }
 
 // The asking is the one declared unit's alone: another unit's, any

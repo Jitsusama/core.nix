@@ -908,10 +908,24 @@ static CAP_HELD_FOR: AtomicU8 = AtomicU8::new(HeldFor::Unanswered as u8);
 /// `CAP_HELD_FOR` while no call may be on.
 const NO_CALL: u8 = 0;
 
-/// Keeps why `call` asks agents' download cap now, saying whether that
-/// changed since the last step, which brings the look forward.
-fn held_anew(call: &Call) -> bool {
-    let asked = call.holds_for().map_or(NO_CALL, |why| why as u8);
+/// Why agents' download cap is asked at `now`: as `call` asks it, or for
+/// a call on at another machine of the house, `elsewhere`, which shares
+/// the line agents' downloads here fill, so it reads as a call, which a
+/// call here only maybe on (`HeldFor::Silent`, `HeldFor::Unanswered`)
+/// never hides.
+fn asked_for(call: &Call, elsewhere: bool, now: Instant) -> Option<HeldFor> {
+    if elsewhere {
+        Some(HeldFor::Call)
+    } else {
+        call.holds_for(now)
+    }
+}
+
+/// Keeps why agents' download cap is asked at `now` (`asked_for`), saying
+/// whether that changed since the last step, which brings the look
+/// forward.
+fn held_anew(call: &Call, elsewhere: bool, now: Instant) -> bool {
+    let asked = asked_for(call, elsewhere, now).map_or(NO_CALL, |why| why as u8);
     CAP_HELD_FOR.swap(asked, Ordering::Relaxed) != asked
 }
 
@@ -1306,13 +1320,23 @@ const FIRST_PERSON: u32 = 1000;
 /// until calls-heard answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
+/// How long agents' download cap is held past a call said to end: a
+/// calls-heard started afresh mid-call, as it is whenever PipeWire goes,
+/// says no call is on until a recording has lasted `calls::STARTS_AFTER`,
+/// after PipeWire's first graph and its own two seconds to restart, so a
+/// said end shorter than this may be that flap, and the line stays the
+/// call's through it. Only the cap waits: apps' UDP and typed turns go as
+/// the answer says (agents' cap round 1's F22 and F29).
+const CALL_ENDING: Duration = Duration::from_secs(10);
+
 /// Whether a call is on in any account, as calls-heard last said, since
-/// when it hasn't answered, whether a call was taken to have ended for its
-/// silence, and the reading.
+/// when it hasn't answered, when it last said a call ended, whether a call
+/// was taken to have ended for its silence, and the reading.
 #[derive(Default)]
 struct Call {
     on: bool,
     unsure: Option<Instant>,
+    ended: Option<Instant>,
     unheard: bool,
     hearing: Hearing,
 }
@@ -1378,6 +1402,7 @@ impl Call {
             };
         }
         self.on = on;
+        self.ended = (!on).then_some(now);
         Some(if on {
             "a call is on, so what apps send by UDP goes as video"
         } else {
@@ -1407,9 +1432,12 @@ impl Call {
     /// typed turn, so a call heard, one gone silent and calls-heard not
     /// answering at all each hold agents' downloads as before calls were
     /// heard, each told apart so status can say which (agents' cap round
-    /// 2's F25).
-    fn holds_for(&self) -> Option<HeldFor> {
-        if self.on {
+    /// 2's F25), and a call said to end at `now` holds it `CALL_ENDING` more.
+    fn holds_for(&self, now: Instant) -> Option<HeldFor> {
+        let ending = self
+            .ended
+            .is_some_and(|at| now.saturating_duration_since(at) < CALL_ENDING);
+        if self.on || ending {
             Some(HeldFor::Call)
         } else if self.unheard {
             Some(HeldFor::Silent)
@@ -1744,7 +1772,7 @@ fn run(options: &Options) -> Result<(), Failure> {
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
         let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
-        if held_anew(&call) {
+        if held_anew(&call, most.call_elsewhere(now), now) {
             last_look = None;
         }
         if last_look.is_none_or(|at| now - at >= Duration::from_secs(1)) {
@@ -2689,6 +2717,9 @@ struct NetworkCeilings {
     /// Whether a house held anything at the last step, so the journal
     /// says only when that changes.
     held: bool,
+    /// Whether a call was on at a house's other machine at the last step,
+    /// so the journal says only when that changes.
+    called: bool,
     steady: house::Steady,
     /// Each network's download line, under which a call is given room
     /// (src/room.rs).
@@ -2705,9 +2736,39 @@ impl NetworkCeilings {
             ear: (!houses.is_empty()).then(from),
             houses,
             held: false,
+            called: false,
             steady: house::Steady::default(),
             lines: file.map(networks::lines).unwrap_or_default(),
         }
+    }
+
+    /// Whether a house's other machine said, fresh at `now`, that a call
+    /// is on there, from any address its house names or by its key alone,
+    /// said in the journal as that changes.
+    fn call_elsewhere(&mut self, now: Instant) -> bool {
+        let Some(ear) = &self.ear else {
+            return false;
+        };
+        let on = self.houses.iter().any(|(network, h)| {
+            h.from
+                .iter()
+                .map(|&address| house::Source::from(address))
+                .chain([house::Source::House(network.clone())])
+                .any(|source| ear.call(source, now))
+        });
+        if on != self.called {
+            self.called = on;
+            eprintln!(
+                "{}",
+                if on {
+                    "a call is on at the house's other machine, so agents' downloads keep to \
+                     their cap"
+                } else {
+                    "no call is on at the house's other machine any more"
+                }
+            );
+        }
+        on
     }
 
     /// What each network's house holds its links to at `now`, said in the
@@ -5383,7 +5444,7 @@ mod tests {
         ] {
             placed(&mut call, heard, at);
             assert_eq!(
-                call.holds_for(),
+                call.holds_for(at),
                 why,
                 "calls-heard said {heard:?} {:?} after the first read",
                 at - start
@@ -5396,6 +5457,68 @@ mod tests {
             let kept = why.map_or(NO_CALL, |why| why as u8);
             assert_eq!(HeldFor::of(kept), why, "{why:?} didn't read back");
         }
+    }
+
+    // A call at another machine of the house holds the cap as one here
+    // does, said as a call over a call here that may only be on.
+    #[test]
+    fn a_call_elsewhere_in_the_house_holds_the_cap_as_a_call() {
+        let start = Instant::now();
+        let mut call = Call::default();
+        placed(&mut call, Some(false), start);
+        assert_eq!(
+            [false, true].map(|elsewhere| asked_for(&call, elsewhere, start)),
+            [None, Some(HeldFor::Call)],
+            "a call elsewhere didn't hold the cap, or none held it"
+        );
+        let quiet = start + CALL_EVERY * 2;
+        let silent = quiet + CALL_UNSURE;
+        placed(&mut call, Some(true), start + CALL_EVERY);
+        placed(&mut call, None, quiet);
+        placed(&mut call, None, silent);
+        assert_eq!(
+            [false, true].map(|elsewhere| asked_for(&call, elsewhere, silent)),
+            [Some(HeldFor::Silent), Some(HeldFor::Call)],
+            "a call elsewhere was said as one here gone silent"
+        );
+    }
+
+    // A said end holds the cap `CALL_ENDING` more, as a calls-heard started
+    // afresh mid-call says no call until a recording has lasted, while a
+    // typed turn goes as it says at once; a call back within the while
+    // keeps the cap with no gap (agents' cap round 1's F22 and F29).
+    #[test]
+    fn a_said_end_holds_the_cap_a_while_and_nothing_else() {
+        let start = Instant::now();
+        let ended = start + CALL_EVERY;
+        let mut call = Call::default();
+        placed(&mut call, Some(true), start);
+        let sets = placed(&mut call, Some(false), ended);
+        let late = ended + CALL_ENDING;
+        let just = late
+            .checked_sub(Duration::from_millis(1))
+            .expect("a while past a second");
+        let held = [ended, just, late].map(|at| call.holds_for(at));
+        assert_eq!(
+            held,
+            [Some(HeldFor::Call), Some(HeldFor::Call), None],
+            "a said end let the cap go at once, or held it past its while"
+        );
+        assert!(
+            !call.may_be_on_for_typed(),
+            "a said end held typed turns as for a call"
+        );
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "a said end held a typed turn out of the video tin"
+        );
+        placed(&mut call, Some(true), ended + CALL_EVERY);
+        assert_eq!(
+            call.holds_for(late + CALL_ENDING),
+            Some(HeldFor::Call),
+            "a call back within the while lost the cap"
+        );
     }
 
     // The switch file wins over a call, and no call takes the cap off, so

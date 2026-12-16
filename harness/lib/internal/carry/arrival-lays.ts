@@ -3,7 +3,8 @@
  * the READMEs of the quests above its own, and what of its quest's
  * scratch came with it. Neither fails the arrival: a session without
  * its lead's rules, or without its labs and notes, still starts, and
- * each that wasn't laid is told to whoever asked.
+ * each that wasn't laid is told to whoever asked, as are the trees
+ * its carry left where they stood (trees-left.ts).
  */
 
 import { basename, join } from "node:path";
@@ -18,12 +19,14 @@ import {
 	noneToLay,
 	withPacked,
 } from "./scratch-laid.ts";
+import { treesLeftIn } from "./trees-left.ts";
 
 /**
  * Lays what `handover` brought beside its session: the READMEs above
  * its quest, and the scratch, which is laid only for the session
  * `asked` to arrive, since a done file lies where a fenced command
- * can write one and names whatever session it likes.
+ * can write one and names whatever session it likes. The trees it
+ * says its carry left are told for that session alone too.
  */
 export function layBeside(
 	arriving: Arriving,
@@ -31,7 +34,10 @@ export function layBeside(
 	asked: boolean,
 ): void {
 	aboveLaid(arriving, handover);
-	if (asked) scratchLaid(arriving, handover);
+	if (!asked) return;
+	scratchLaid(arriving, handover);
+	const left = treesLeftIn(handover);
+	if (left !== undefined) arriving.treesLeft?.(left, basename(arriving.from));
 }
 
 /**

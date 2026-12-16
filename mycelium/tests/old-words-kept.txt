@@ -76,6 +76,9 @@ src/link/stubs.rs room how much more a list can take
 src/machines.rs room how much more a machine can take, or the width a row has left
 src/main.rs Room the width a row has, as the terminal kit names it
 src/main.rs room how much more a buffer can take
+src/main/helped.rs rooms the word the command is typed by, set under its heading in help
+src/main/tabled.rs Room the width a row has, as the terminal kit names it
+src/main/tabled.rs room the width a row has left
 src/networks/kept.rs room how much more a machine can take
 src/networks/made.rs room how much more a machine or a list can take
 src/networks/shown.rs room the width a row has left

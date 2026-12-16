@@ -21,7 +21,11 @@ change of presence is then given the ten seconds a link paces one
 session's by, on top of what it has on one machine. Each way puts the
 build under test first on its far end's search path, since a far end
 ends its link a minute in where that path names another build; the
-table counts the links that ended, which should be none.
+table counts the links that ended or failed, which should be none.
+Where one did, or the realm could not be held at all, the end of the
+person's node's log and of the first three such workers' is kept in a
+folder beside `--out`, named for it and the size (`grown.15000.logs`),
+since the homes are gone with the run.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \
@@ -45,8 +49,13 @@ may write, since a node refuses a mesh that one may.
 - `home.rs`: the home a node runs over, the node as a process, and what
   it holds read from `/proc`.
 - `spread.rs`: a realm spread over machines: a worker's node for
-  each, the way from the person's node to it, and what they took
-  between them.
+  each, the way from the person's node to it, what they took
+  between them, and their logs kept where a link went.
+- `crossed.rs`: what crossed the links of a spread realm while it
+  was held, as each node counts what it sent (`mycelium health`):
+  the bytes a second the person's own line would carry were the
+  workers elsewhere, and how much of what the person's node sent was
+  one worker's words passed on to another.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `workers.rs`: a cell on a worker: its connection on the worker's
@@ -57,7 +66,10 @@ may write, since a node refuses a mesh that one may.
   message took to reach the cells it was for, and how much the node
   sent. With `--hosted` a cell on a person's machine keeps a feed
   of sessions beside its watch, as a conversation a host holds does,
-  counted apart.
+  counted apart. With `--watches messages` a cell on a person's
+  machine asks its watch for messages alone, as a session by itself
+  asks once its harness says the word; with none it asks for every
+  session too, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
   launcher and the terminal make, asked each minute and timed.
 - `bounds.rs`: a measure, its bound and where the bound is from, the

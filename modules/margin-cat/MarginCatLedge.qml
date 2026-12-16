@@ -104,6 +104,12 @@ Item {
     // was planned for, so the same want plans nothing again.
     property var showing: null
     property string wantedFor: ""
+    // What's kept of the ground sliding under the row (Letters.rides),
+    // and how far into its showing the puppy was as the clock last
+    // started, in ms: held through a slide, it goes on from the drawing
+    // it was on.
+    property var rode: ({ on: false, moved: false })
+    property real since: 0
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -111,6 +117,10 @@ Item {
     // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
     readonly property bool about: stands.puppy !== null
+    // Whether the puppy has just come to her or looks up at her from its
+    // seat, the two moments her screen has her look over at it, so the
+    // two are in one scene.
+    readonly property bool hails: beat === "hails" || beat === "looks"
     // Whether the puppy stands at rest with its bag on and the pile in it.
     readonly property bool packed: showing === null && stands.puppy?.set === "laden"
     // The ledge as it lies on the side it's on, and as it would on
@@ -131,8 +141,10 @@ Item {
     signal changed()
 
     function laid(held: int): var {
+        // As the ground slides it's on the column it lay on, whatever
+        // she's over by then on the workspace coming in.
         return Letters.laid(Object.assign(laidOn(drawnAt), {
-            column: Letters.bears(drawnAt, home, column, drawnOn),
+            column: rode.on ? drawnOn : Letters.bears(drawnAt, home, column, drawnOn),
             side: held
         }));
     }
@@ -181,9 +193,13 @@ Item {
     // launcher's card. With the puppy about already, it's let get to its
     // next rest first, never stopped mid-gesture; under the card, or with
     // the ground gone from under it, it's taken as having got where it
-    // was going.
-    function settle(): void {
-        const now = Object.assign({ home }, doing);
+    // was going. As the ground slides under it nothing is settled, and
+    // the slide done it's settled from what she's `read` as doing
+    // (slides()).
+    function settle(read: var): void {
+        if (rode.on)
+            return;
+        const now = read ?? Object.assign({ home }, doing);
         trail = Letters.trails(trail, now);
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
         if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
@@ -201,7 +217,7 @@ Item {
         // she sits and it stands there packed, with no step of its own,
         // and it walks to her along the top (Rounds.follows).
         const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
-            packed ? stands.puppy : stands.puppy && { x: Mail.NOSES, faces: -1 }) : null;
+            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }) : null;
         const set = Letters.draws(lay, onward !== null && packed);
         if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
             drawnAt = set.drawn;
@@ -220,7 +236,7 @@ Item {
         if (wants === wantedFor)
             return;
         if (showing !== null && !(carded || wanted.gone)) {
-            showing = Posts.cut(showing, clock.elapsedTime * 1000);
+            showing = Posts.cut(showing, played());
             wantedFor = "";
             return;
         }
@@ -233,8 +249,44 @@ Item {
             later();
             return;
         }
+        shows(next);
+    }
+
+    // How far into its showing the puppy is, in ms.
+    function played(): real {
+        return since + (clock.running ? clock.elapsedTime * 1000 : 0);
+    }
+
+    // Sets the puppy about a showing from its first drawing.
+    function shows(next: var): void {
         showing = next;
+        since = 0;
         clock.restart();
+    }
+
+    // The ground beginning to slide under the row, or done sliding
+    // (Letters.rides; Joel, 2026-12-16: "same with the dog & mail &etc").
+    // Sliding, the row is held as it lay, the puppy in the drawing it was
+    // on, and her screen draws it off with the workspace. Done, it's
+    // settled in the turn that says so, never a turn later, when it would
+    // be drawn once where it lay with nothing sliding it: gone, where she
+    // moved, or going on from that drawing.
+    function slides(): void {
+        const was = rode;
+        const now = Letters.rides(was, doing);
+        if (now.on === was.on && now.moved === was.moved)
+            return;
+        rode = now;
+        if (now.on === was.on)
+            return;
+        if (now.on) {
+            since = played();
+            clock.stop();
+            return;
+        }
+        settle(Letters.slid(was, Object.assign({ home }, doing)));
+        if (showing !== null)
+            clock.restart();
     }
 
     // Each change read once the turn that made it is done, so a letter
@@ -253,7 +305,10 @@ Item {
     onWaitedChanged: later()
     onVisitedChanged: later()
     onHomeChanged: later()
-    onDoingChanged: later()
+    onDoingChanged: {
+        slides();
+        later();
+    }
     onLiesChanged: later()
     onCardedChanged: {
         if (!carded || showing === null)
@@ -264,7 +319,10 @@ Item {
         wantedFor = "";
         later();
     }
-    Component.onCompleted: later()
+    Component.onCompleted: {
+        slides();
+        later();
+    }
 
     FrameAnimation {
         id: clock
@@ -274,7 +332,7 @@ Item {
             // or late shows the drawing it falls in: read on the frame's
             // edge, which is each drawing's edge too, a hold of four
             // frames would show as three on one pass and five the next.
-            const now = Posts.frame(ledge.showing, clock.elapsedTime * 1000 + Trots.TICK / 2);
+            const now = Posts.frame(ledge.showing, ledge.played() + Trots.TICK / 2);
             ledge.stood(now);
             if (now.done) {
                 clock.stop();
@@ -287,19 +345,19 @@ Item {
 
     // Sat with nothing to do, it's never still for long: a rest, then an
     // idle, at the theme's pace, and none under the launcher's card,
-    // while it's at play with her, or while nobody's there to see one.
+    // while it's at play with her, while the ground slides under it, or
+    // while nobody's there to see one.
     Timer {
         interval: Posts.rests(Math.random(), Theme.motion.slowdown)
         repeat: true
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
-            && !ledge.unwatched
+            && !ledge.unwatched && !ledge.rode.on
         onTriggered: {
             const idle = Posts.idles(ledge.stands, Math.random(), ledge.paced());
             interval = Posts.rests(Math.random(), Theme.motion.slowdown);
             if (idle === null)
                 return;
-            ledge.showing = idle;
-            clock.restart();
+            ledge.shows(idle);
         }
     }
 
@@ -368,12 +426,14 @@ Item {
             tones: Theme.tone
         }
 
-        // The bag, its mouth to her, over the puppy as its nose goes in
-        // and as it goes by behind, and under the letter it sits holding
-        // out, which is his to see whole.
+        // The bag, its mouth to her: over the pile, so a letter under its
+        // lip is hidden, and behind the puppy and the letter in its jaws,
+        // since it came down the puppy's far side and lies there (Joel,
+        // 2026-12-16: "the mailbag is smaller than the letters"; the
+        // bigger one would hide the puppy that stood behind it).
         Drawn {
             x: ledge.put(ledge.bagAt)
-            z: ledge.stands.offers ? 0 : 3
+            z: 0
             rows: ledge.bagAt < 0 ? []
                 : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
             tones: Theme.tone

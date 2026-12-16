@@ -36,7 +36,7 @@ QtObject {
             "machine/heron/machines", "network/ties.reef02/networks",
             "network/ties.reef02/machines", "cell/TIDE01/networks", "cell/TIDE01/started",
             "health", "footprint", "carried",
-            "footprint/machines", "footprint/disk"])
+            "footprint/machines", "footprint/disk", "footprint/node"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
             "machines/heron", "health/cells", "health/links", "quest/QEST-20261203-TIDE01",

@@ -8,16 +8,24 @@
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
  * each tool declared against whether it was called that day, what
- * each line said into the void cost to route, and what this machine's
- * idle cells and their wakes cost on the UTC day before. Its
+ * each line said into the void cost to route, what each quest spent
+ * in seven days against what it landed that is live (missions.ts),
+ * and what this machine's idle cells and their wakes cost on the UTC
+ * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
  * day's measure ends with the runs this machine's mycelium node began
  * the UTC day before, by the pair of machines each was asked from and
- * ran on, and each reason one failed or was refused. A
+ * ran on, and each reason one failed or was refused, and last how
+ * many cells a cell started that day, by the hyphae the machine
+ * keeps, and how many of them on the telling that a session's work
+ * had outgrown one cell (splits-on-sign.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
+ *
+ * Right after the audit either says how many live cells say what
+ * they are for, beside the lines typed asking one (purpose-count.ts).
  *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
@@ -26,6 +34,11 @@
  * pass has written so far. The one
  * thing a session would add, which tools load on demand, is left
  * out, since only a running pi knows.
+ *
+ * Where this machine's node lists machines, the report also holds
+ * those whose node is more than an hour behind the newest build a
+ * machine runs, as they stand when the measure is made, after the
+ * one-call turns (`behind-green.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -57,11 +70,15 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
+import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { runsSection } from "./runs-by-pair.ts";
+import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -84,6 +101,12 @@ export async function measure(opts: {
 	span: Span;
 	out?: string;
 	top?: number;
+	/**
+	 * What asks this machine's node and git for the nodes behind; the
+	 * section is left out unless given, so a measure made for its other
+	 * figures waits on no machine.
+	 */
+	nodes?: Ask;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -133,11 +156,19 @@ export async function measure(opts: {
 		}
 	}
 	const indexed = passed ? undefined : unindexedSaid(readStamp(ledgerDir));
+	const behind =
+		opts.nodes === undefined
+			? undefined
+			: (await behindGreen({ now: opts.now, ask: opts.nodes })).replace(
+					/^#/gm,
+					"##",
+				);
 	const reader = await openLedgerReader(ledger);
 	let audit: string;
 	let oneCall: string;
 	let declared: string;
 	let theVoid: string;
+	let missions: string;
 	let start: number;
 	let from: string;
 	let to: string;
@@ -152,6 +183,7 @@ export async function measure(opts: {
 		oneCall = formatOneCall(await oneCallTurns(query, opts.now));
 		declared = formatDeclaredCalled(await declaredCalled(query, opts.now));
 		theVoid = formatVoidCost(await voidCost(voidDay, query, opts.now));
+		missions = await missionsSection(query, opts.now, opts.top ?? 12);
 		start = Date.parse(input.period.from);
 		from = input.period.from.slice(0, 10);
 		to = input.period.to.slice(0, 10);
@@ -183,17 +215,29 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
+		purposeSection(opts.now),
+		"",
 		oneCall.trimEnd(),
 		"",
+		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
 		"",
 		theVoid.trimEnd(),
+		"",
+		missions.trimEnd(),
 		"",
 		idle.trimEnd(),
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? [runsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [
+					runsSection(opts.now).trimEnd(),
+					"",
+					splitsSection(lastWholeDay(opts.now)).trimEnd(),
+					"",
+				]
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -249,6 +293,21 @@ async function leaseWithin(
  * pass in a session held the ledger, so they stand as the last pass
  * left them.
  */
+/**
+ * The section on what cells are for, of the day before `until` in a
+ * week's report as in a day's; or a sentence where it could not be
+ * counted, since it is read after every other section is made and a
+ * count that throws must not lose them.
+ */
+function purposeSection(until: number): string {
+	try {
+		return formatPurposeCount(purposeCountHere(until)).trimEnd();
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
+	}
+}
+
 export function unindexedSaid(stamp: ReturnType<typeof readStamp>): string {
 	const last =
 		stamp === undefined
@@ -351,6 +410,7 @@ async function main(): Promise<void> {
 		measure({
 			now: Date.now(),
 			span,
+			nodes: ask,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),

@@ -3707,7 +3707,7 @@ impl Sent<'_> {
     /// builder's shell would have run it, or none when it couldn't be
     /// started: nothing ran, so it ends as a run nothing took, as `--run`
     /// does, never as checks that failed. It takes a turn at it first,
-    /// held until it ends (`changed/turns.rs`), so only so many evaluate
+    /// held until it has evaluated (`changed/turns.rs`), so only so many evaluate
     /// here at once; with none free it's nowhere too, saying where the
     /// machine's file sends it, rather than waiting, unless it asks to
     /// wait (`there::WAITS_HERE`), when it does, for so long, a gate
@@ -3728,8 +3728,8 @@ impl Sent<'_> {
             None if there::declines_the_wait() => changed::turns::declined(&turns),
             waits => changed::turns::here(&turns, waits),
         });
-        // Held until the run ends, which gives the turn back.
-        let _held = match turn {
+        // Held until the run has evaluated, or ends having said nothing.
+        let held = match turn {
             Some(changed::turns::Here::Had(held)) => held,
             Some(changed::turns::Here::Away(why)) => {
                 eprintln!("nix-offload: {why}: take it to {}", elsewhere());
@@ -3739,7 +3739,7 @@ impl Sent<'_> {
         };
         eprintln!("nix-offload: this machine builds for itself, so changed-checks runs here");
         let before = changed::runs::length_here(&state());
-        let finished = changed::itself::run(&self.sending(arguments))
+        let finished = changed::itself::run(&self.sending(arguments), held)
             .map(|(status, printed)| Finished::of(status, Some(printed)))
             .map_err(|error| {
                 eprintln!("nix-offload: changed-checks couldn't be run here: {error}");

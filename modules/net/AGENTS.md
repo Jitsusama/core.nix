@@ -423,18 +423,15 @@ figures with the line back to its place, so each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
-other and draws as written: one two devices share in any case, one
-spelling another device's id or address, one opening with a hyphen,
-one holding a control, a character of no width, a private one or a
-blank but the space (braille's empty pattern and the Hangul fillers
-among them), or one past 32 cells quoted, is named by its id
-(`views::naming`), never a leased address, so a line an agent keeps and
-runs whole later reaches the device it was read beside. A combining
-mark counts as a character of no width, so a name in a script written
-with them (Thai, Hindi, an accent typed apart from its letter) is named
-by its id. The refusal of a name two devices share offers the first
-one's id the same way, and a mistyped name nearest one several share
-offers that name, so its refusal tells them apart. Each act is a leaf
+other and draws as written and as no other. One two devices share,
+one spelling another's id or address, opening with a hyphen or with a
+space at an end, holding anything but printable ASCII, accented Latin,
+CJK, kana or Hangul (a control, a blank, a look-alike such as Cyrillic
+o), or past 32 cells quoted, is named by its id (`views::naming`), an
+address only where another bears its id too, so a line kept and run
+later reaches the device it was read beside; an id two bear is
+refused. A shared name's refusal lists each one's id, and a mistyped
+name nearest one several share offers that name. Each act is a leaf
 under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
@@ -680,8 +677,10 @@ offers `power standby` again, never the bare key or a wake.
   is refused as not saying it's on, apart from one saying standby; a
   cabled TV, saying only its Wi-Fi address, is refused, as the daemon
   doesn't look at one. The app is named by its name, in any case, or
-  its id, and looked for among those the TV says it has, listed as
-  above, so only an id it owns to is sent. Ids `apps.txt` lists under
+  its id, and looked for among those the TV says it has: the ids a look
+  heard it names, with their app's others, asked once, else every app,
+  listed as above, the daemon's under the TV's turn listed once, so only
+  an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
   each id. A close of an app named by its name and found idle exits

@@ -40,7 +40,9 @@ writes it reaches:
   `mesh_send` to `need` saying what it is `about`, which starts a
   cell where no cell works on it and so is held on every machine,
   whether or not a live cell would have taken it (name that cell by
-  address meanwhile), and a `review_ask` round. Each is
+  address meanwhile), and a `review_ask` round. A need a cell turned
+  away is sent on by no call, so while a stop stands the mesh sends
+  none on at all. Each is
   held in the
   usual ways a command runs another: behind a wrapper, through a
   launcher, a terminal or a runner such as `ssh` or `tmux`, in a loop

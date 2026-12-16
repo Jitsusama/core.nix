@@ -67,6 +67,12 @@ const STARTED: &str = "s-tern-02";
 const ONLY_ITS_MAKER: &str =
     "only the machine that made this one is answered what its sessions wrote";
 
+/// What the node refuses an ask with that says its session runs
+/// looser than strictly fenced, where what says so is no link's end.
+const ONLY_A_LINK: &str = "a session of another machine is read what this machine's sessions \
+                           wrote only as a link whose key proved that machine says it asks: \
+                           ask through your own machine's node";
+
 /// The hold the session started here runs in, and how far below a
 /// home its socket is bound, the deepest of those bound here.
 const HOLD: &str = "5e551011";
@@ -140,8 +146,18 @@ impl Far {
     /// session [`ASKER`], and answers what the end says of that ask,
     /// each `Entered` in order to the one that ends it.
     fn entries_as(&mut self, ask: u64, session: &str) -> Vec<Value> {
-        let asked = json!({"session": session});
-        self.say(&json!({"Entries": {"ask": ask, "asked": asked, "asker": ASKER}}));
+        self.entries_by(ask, session, false)
+    }
+
+    /// [`Self::entries_as`], the ask saying where `looser` that the
+    /// asking machine's node judged [`ASKER`] to run looser than
+    /// strictly fenced.
+    fn entries_by(&mut self, ask: u64, session: &str, looser: bool) -> Vec<Value> {
+        let mut asked = json!({"ask": ask, "asked": {"session": session}, "asker": ASKER});
+        if looser {
+            asked["looser"] = json!(true);
+        }
+        self.say(&json!({ "Entries": asked }));
         let by = Instant::now() + PATIENCE;
         let mut said = Vec::new();
         loop {
@@ -385,6 +401,39 @@ fn an_ask_of_a_session_the_node_saw_begin_in_no_hold_is_refused_back_in_the_node
         logs(home)
     );
     assert_eq!(made_by(home).as_deref(), Some(MAKER), "{}", logs(home));
+}
+
+// A session its own machine's node judged to run looser than
+// strictly fenced is read any session this node keeps, and the
+// word that says so is another node's: it crosses in the frame,
+// the link's end hands it on, and the node weighs who says it
+// before anything it keeps. All is as in the case above, where the
+// hold refused; said looser, the ask comes instead to the gate for
+// a link's word, which refuses here whatever runs the test, since
+// the presence marks the end the test started as that session's.
+#[test]
+fn an_ask_said_looser_comes_to_the_gate_that_weighs_a_links_word() {
+    let dir = short_home(HOLDS_SOCKET.len());
+    let home = dir.path();
+    booked(home, ASKER);
+    present(home, STARTED);
+    let _node = serving(home);
+    let mut far = linked(home);
+    assert_eq!(made_by(home).as_deref(), Some(MAKER), "{}", logs(home));
+
+    let said = far.entries_by(1, STARTED, true);
+
+    let refusal = format!("{HERE} refused the entries: {ONLY_A_LINK}");
+    assert_eq!(
+        said,
+        [json!({"Failed": refusal})],
+        "refused where a link's word of a session's fence is weighed\n{}",
+        logs(home)
+    );
+    logged(
+        home,
+        "entries: refused an asker that said a session of \"tern\" runs looser",
+    );
 }
 
 // The hold, the presence and the book's line are all an asker needs

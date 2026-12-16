@@ -184,6 +184,12 @@ reader.
   no person works on its machine and its sessions run as another
   account, and removing it unread anywhere else, its log saying why
   and never the key
+- `helped.rs`: `mycelium --help` setting the command's commands under
+  headings that name what each set holds, a line to each and none
+  past eighty columns at a terminal with the width, within sixty
+  through a pipe and within a narrower terminal, and closing on the
+  next help to run; the same by each way it is asked; a command's own
+  help laid as it was, and bare `mycelium` saying what it said
 - `here_marked.rs`: a node given `--here-mark` saying with its machine
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
@@ -207,7 +213,15 @@ reader.
   own words, though its way leads on through a second link; a
   folder there said as no link, a place the node can't look at said
   so with the error's own words, and a link whose target can't be
-  reached said as one taken, a measure saying why
+  reached said as one taken, a measure saying why. The node of each
+  such case waits one second of the real clock for its look and one
+  for each measure's reading of the link, and a machine too busy
+  for either reds no case and passes none: a node whose look was
+  given no answer is started anew, within the half minute a start
+  has, and a case whose node says a reading wasn't done in time
+  judged nothing, so it is run anew, failing only where every run
+  in half a minute was so; the node's lines of such a reading are
+  counted by no case
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
@@ -337,8 +351,9 @@ reader.
 - `node_itself.rs`: a node counting what it itself takes of its
   machine from its start, keeping the counts beside its socket and
   saying with its machine since when it runs, how long it has
-  counted, the memory it holds, the disk its state takes and the bar
-  it is held to, with no rate while it has counted under a minute
+  counted, the memory it holds, the disk its state takes, nothing
+  sent or received where it links with none, and the bar it is held
+  to, with no rate while it has counted under a minute
 - `library-readers.txt`: how many times each file hands a word
   another program said to `serde_json`'s own reader of a value, a
   path, a count and the keeper who owes its going a line, each held
@@ -720,6 +735,14 @@ reader.
   stderr, and no word where no node here answers
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
+- `tabled.rs`: `mycelium sessions`, `mycelium messages` and `mycelium
+  health` asked of a stand-in worker socket: through a pipe, and at a
+  terminal where JSON is asked for by name, each the line of JSON it
+  always was; at a terminal the sessions a table sorted by address
+  that gives up the machine first, the messages a list of who said
+  what to whom over the opening of each, and the health a title over a
+  machine a line, those with a link down and no session counted; a
+  refusal shown as it came
 - `taken.rs`: a node started on a build of mycelium a take pointed its
   link at, proving itself by its own health and saying it took, and
   one started a second time before that pointing its link back and

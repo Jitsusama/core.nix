@@ -18,3 +18,7 @@ mechanism fired beside how often its condition held.
   them come which compactions are counted, that two lines counted in
   one moment are both kept, and that pi is answered before anything
   is kept and without waiting on the desktop.
+- **`line-need.test.ts`**: the counts of the lines the person types,
+  said on the bus as `line-needs-workflow` says them: each is kept
+  by its sum, lines that ask beyond and keep going nowhere are said
+  once, and so are lines that go unjudged.

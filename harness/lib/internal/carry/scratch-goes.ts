@@ -128,6 +128,7 @@ export const WHY = {
 	built: "build output",
 	hidden: "a hidden name",
 	checkout: "a git checkout",
+	left: "a tree its carry left",
 	link: "a link",
 	noFolder: "not a folder",
 	other: "neither a plain file nor a folder",

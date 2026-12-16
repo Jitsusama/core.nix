@@ -2108,10 +2108,10 @@ def click(shell: Shell, x: float, y: float) -> None:
     shell.as_account(f"{os.environ['WLRCTL']} pointer click left")
 
 
-def test_a_click_on_the_cat_rolls_its_yarn_in_and_one_on_the_yarn_sends_it_on(
+def test_a_click_on_the_cat_drops_its_yarn_in_and_one_on_the_yarn_sends_it_on(
     shell: Shell,
 ) -> None:
-    """A click on the cat rolls its yarn in to lie by it, and a click on the yarn rolls it on.
+    """A click on the cat drops its yarn in to lie by it, and a click on the yarn rolls it on.
 
     Joel, 2026-11-12: "i want to be able to also use my mouse to engage with my animals". The
     plays are held in Qt's engine (margin-cat-games.qml); here, that niri's clicks reach the

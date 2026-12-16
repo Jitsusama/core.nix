@@ -781,7 +781,8 @@ impl PutOff {
     }
 }
 
-/// A want record per session asking Joel, the oldest ask first, one Joel
+/// A want record per session asking Joel, the oldest ask first, by
+/// when it was first asked where it says so (`first_since`), one Joel
 /// put off saying so at `now_ms`. Each is the want its presence leads
 /// with, the longest standing of his, and says beside it what else the
 /// session asks him (`also`).
@@ -806,7 +807,10 @@ pub fn records(
             } else {
                 said
             };
-            let since = wants["since"].as_str().unwrap_or("").to_owned();
+            let since = first_since(wants)
+                .or_else(|| wants["since"].as_str())
+                .unwrap_or("")
+                .to_owned();
             let mut record = asks(one.address(), wants, (put_off, now_ms));
             let also = also(*one, &record["known"], (put_off, now_ms));
             for (field, value) in [
@@ -827,12 +831,28 @@ pub fn records(
     wanting.into_iter().map(|(_, record)| record).collect()
 }
 
+/// When a question was first asked, where its session says it asks
+/// the same thing again (the harness's `firstSince`, written on a
+/// question his own line ended and its session asked again inside the
+/// hour): a time, as text, earlier than this asking's start. Anything
+/// else under that name says nothing, and none is read on another
+/// kind, since a presence is another program's writing and what is
+/// served here orders and ages his list.
+fn first_since(wants: &Value) -> Option<&str> {
+    let first = wants["firstSince"].as_str()?;
+    let since = wants["since"].as_str().map(|since| json!(since))?;
+    let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
+    (wants["kind"] == "question" && earlier).then_some(first)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
-/// when; the answers it offers; whether it rings; who it is; and a
-/// sum of all it says (`summed::summed`), by which the shell tells an
-/// ask raised anew that is the one he put off from one that isn't.
+/// when, and since when it was first asked where that is earlier
+/// (`firstSince`, there only then); the answers it offers; whether it
+/// rings; who it is; and a sum of all it says (`summed::summed`), by
+/// which the shell tells an ask raised anew that is the one he put off
+/// from one that isn't.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -843,7 +863,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     let known = known(address, wants);
     let sum = summed::summed(wants);
     let held_off = put_off.holds(&known, &sum, now_ms);
-    json!({
+    let mut record = json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
         "whole": whole,
@@ -854,7 +874,11 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
         "putOff": held_off,
         "known": known,
         "sum": sum,
-    })
+    });
+    if let Some(first) = first_since(wants) {
+        record["firstSince"] = json!(first);
+    }
+    record
 }
 
 /// The most things served beside a session's first (`also`): each is
@@ -1698,6 +1722,88 @@ mod tests {
             alone[0]["also"],
             json!([]),
             "a presence that lists nothing standing, as an older harness's, asks its first alone"
+        );
+    }
+
+    /// A session whose ask his own line ended, and which asks the same
+    /// thing again inside the hour, says when it first asked beside the
+    /// new asking's start (the harness's `firstSince`, on a question
+    /// alone). Served by its new start alone, the ask he had left for
+    /// an hour stood in For You as a minute old, under asks that had
+    /// waited less. The record carries the first asking, and the records
+    /// come by it; who the ask is, its sum and the want an answer names
+    /// are of the new asking still, so the bell and a row he put off
+    /// read what they did.
+    #[test]
+    fn a_question_asked_again_says_when_it_was_first_asked() {
+        let again = json!({"kind": "question", "said": "which tide?",
+            "since": "2026-12-16T01:10:00.000Z", "firstSince": "2026-12-16T00:20:00.000Z"});
+        let mut plain = again.clone();
+        let _ = plain.as_object_mut().expect("a want").remove("firstSince");
+        let other = json!({"kind": "question", "said": "which sail?",
+            "since": "2026-12-16T01:00:00.000Z"});
+        let wants = served(&[
+            asking("KELP", "running", &other),
+            asking("SKIFF", "running", &again),
+        ]);
+        let order: Vec<&Value> = wants.iter().map(|one| &one["address"]).collect();
+        assert_eq!(
+            (order, &wants[0]["firstSince"], &wants[0]["since"]),
+            (
+                vec![&json!("SKIFF"), &json!("KELP")],
+                &json!("2026-12-16T00:20:00.000Z"),
+                &json!("2026-12-16T01:10:00.000Z")
+            ),
+            "an ask first made fifty minutes before its new start isn't served ahead of \
+             one made after that, saying both its first asking and its new one"
+        );
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        for part in ["known", "sum", "answers", "rings"] {
+            assert_eq!(
+                wants[0][part], as_plain[0][part],
+                "saying when it was first asked changed the ask's `{part}`"
+            );
+        }
+        assert_eq!(
+            as_plain[0].get("firstSince"),
+            None,
+            "an ask that says no first asking is served one"
+        );
+        let said = |first: Value, kind: &str| {
+            let mut want = again.clone();
+            want["firstSince"] = first;
+            want["kind"] = json!(kind);
+            served(&[asking("SKIFF", "running", &want)])[0]
+                .get("firstSince")
+                .cloned()
+        };
+        let at = |time: &str| json!(format!("2026-12-16T{time}:00.000Z"));
+        for (first, kind, why) in [
+            (at("01:10"), "question", "the new asking's own start"),
+            (at("02:00"), "question", "a time after the new asking"),
+            (json!("an hour ago"), "question", "no time"),
+            (json!(1_797_380_400_000_i64), "question", "a number"),
+            (json!(""), "question", "nothing"),
+            (Value::Null, "question", "null"),
+            (at("00:20"), "approval", "on an approval"),
+        ] {
+            assert_eq!(
+                said(first, kind),
+                None,
+                "a first asking that is {why} isn't dropped"
+            );
+        }
+        let lead = json!({"kind": "approval", "said": "Run it",
+            "since": "2026-12-16T00:50:00.000Z"});
+        let beside = served(&[asking_all(
+            "SKIFF",
+            &lead,
+            &[standing(&lead, true), standing(&again, true)],
+        )]);
+        assert_eq!(
+            beside[0]["also"][0]["firstSince"],
+            json!("2026-12-16T00:20:00.000Z"),
+            "an ask beside its session's first doesn't say when it was first asked"
         );
     }
 

@@ -19,13 +19,14 @@ What `../facts.rs` keeps apart from itself for its length:
 - `built_from.rs`: the commit a machine's system was built from and
   since when, as the system's two files say them, the same of the
   harness its sessions start under, as the build its profile names
-  says it, and how another machine's node reads either. The look a
-  node makes as it starts at a link it was told is in the folder
-  beside it (`built_from/README.md`).
+  says it, and how another machine's node reads either. A measure's
+  reading of the harness's link is held to a second, as a work
+  disk's is. The look a node makes as it starts at a link it was
+  told is in the folder beside it (`built_from/README.md`).
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
-- `hardware.rs`: what a machine is made of beyond its processor: its
+- `hardware.rs`: what a machine is made of: its processor, its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
@@ -47,6 +48,11 @@ What `../facts.rs` keeps apart from itself for its length:
   them.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
+- `sources.rs`: where a machine's facts are read from, beyond the
+  machine itself: the files and folders its measure reads, how
+  long it waits for a disk that may not answer, a second on a
+  machine and half a minute for one a test measures from nowhere,
+  and which queue's record speaks for its room.
 - `stops_and_starts.rs`: which node stops and starts machines. The
   word a node that does says in its machine's record, when it last
   looked, and how another machine's node reads it; what a node
