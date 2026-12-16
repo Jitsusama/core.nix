@@ -183,6 +183,8 @@ export async function setUp() {
 				| "standsDownFor"
 				| "exec"
 				| "walked"
+				| "treesDir"
+				| "leftForParks"
 			>
 		> = {},
 	) =>
