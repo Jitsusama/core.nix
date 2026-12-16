@@ -26,6 +26,7 @@ import {
 	type Target,
 } from "../target/index.ts";
 import { failureText } from "../telemetry/index.ts";
+import type { TokenFor } from "../token.ts";
 import type { EmulationController } from "./emulation.ts";
 import type { PageSettler } from "./settling.ts";
 import type { SessionTab } from "./tab.ts";
@@ -77,7 +78,10 @@ export class SessionNavigation {
 	}
 
 	/** Navigate the tab to a URL and wait for the network to settle. */
-	async navigate(url: string): Promise<{ status?: number; failure?: string }> {
+	async navigate(
+		url: string,
+		_token?: TokenFor,
+	): Promise<{ status?: number; failure?: string }> {
 		await this.wires.ready();
 		// Cookies are per-domain, so they are injected against the
 		// URL we are about to visit rather than once at open.
