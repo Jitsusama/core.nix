@@ -2041,8 +2041,11 @@ ShellRoot {
     // One place is watched ahead at a time: the page asked ahead before is let go at the
     // daemon as the next rests, since the daemon makes every place watched again at each
     // of its turns and every step waits on that (B3QV1X, 2026-12-15). A rest follows the
-    // steps again and they have not changed, so it tells no step. Then he steps out.
+    // steps again and they have not changed, so it tells no step. The shell lets it go
+    // too, with what it holds: kept, a step into it later drew rows as old as that rest.
+    // Then he steps out.
     property int stepsBefore: 0
+    property string restedBefore: ""
     readonly property string restedLast: "Keep the Lamp Lit"
     function restedNext() {
         const page = String(theLauncher.restsOn?.watches ?? "");
@@ -2050,10 +2053,13 @@ ShellRoot {
         if (pages.join() !== `row+head of ${page}` && Date.now() - restedAt < restWait)
             return;
         Expect.same(`rested on ${theLauncher.restsOn?.name}, one place is watched ahead, its`
-            + " page's rows and head, none rested on before it, and the rest tells no step",
-            [page.startsWith("cell/"), pages, places.ahead, stepsTold() - root.stepsBefore],
-            [true, [`row+head of ${page}`], page, 0]);
+            + " page's rows and head, none rested on before it, nothing kept of that one,"
+            + " and the rest tells no step",
+            [page.startsWith("cell/"), pages, places.ahead, stepsTold() - root.stepsBefore,
+                root.restedBefore in places.watched, places.heldLately.includes(restedBefore)],
+            [true, [`row+head of ${page}`], page, 0, false, false]);
         if (theLauncher.restsOn?.name !== restedLast) {
+            root.restedBefore = page;
             theLauncher.selected = named(places.rowsOf("cells"), restedLast);
             theLauncher.restsOn = theLauncher.selected;
             root.restedAt = Date.now();
@@ -2087,44 +2093,34 @@ ShellRoot {
             root.restedAt = Date.now();
             return;
         }
-        // However many rows he rests on in turn, the places kept for it are those held
-        // lately and no more: the one rested on last, and the one longest since let go,
-        // each only watched ahead going before any place he stepped into. None costs a
-        // place stepped into: where every place kept is one, the place watched ahead is
-        // kept one past the most.
+        // However many rows he rests on in turn, the one place kept for it is the one
+        // rested on last, each before it let go with what it holds as the next is watched.
+        // None costs a place stepped into: the place watched ahead is kept one past the most.
         const pages = [];
         for (let n = 0; n <= places.keptMost; n += 1)
             pages.push(`cell/AHED0${n}`);
         // He leaves Agents for home with a place watched ahead, and no row rests there: the
         // steps hold no place before or after, so only his leaving lets it go.
-        places.ahead = pages[0];
+        places.watchAhead(pages[0]);
         places.follow();
+        const watchedAhead = pages[0] in places.watched;
         theLauncher.held = [];
-        Expect.same("a place watched ahead is let go as he leaves Agents for home",
-            [pages[0] in places.watched, places.ahead], [true, ""]);
+        Expect.same("a place watched ahead is let go with what it holds as he leaves Agents"
+            + " for home",
+            [watchedAhead, pages[0] in places.watched, places.ahead], [true, false, ""]);
         theLauncher.held = [{ row: { key: "collection:agents" } }];
-        // A share begins: what was only watched ahead is let go, and what he stepped into
-        // is kept.
         const stepped = Object.keys(places.steppedInto);
-        const passed = () => places.heldLately.filter(place => !stepped.includes(place));
-        const before = passed();
-        places.sharing = true;
-        Expect.same("as a share begins the places only watched ahead are let go with what"
-            + " they hold, and none he stepped into",
-            [before.includes(pages[0]), passed(),
-                stepped.filter(place => !(place in places.watched))], [true, [], []]);
-        places.sharing = false;
         for (const page of pages) {
-            places.ahead = page;
+            places.watchAhead(page);
             places.follow();
         }
-        Expect.same("places watched ahead are kept among those held lately and no more, but"
-            + " for one past the most where every place kept was stepped into, and no rest"
+        Expect.same("of the places only watched ahead the one rested on last is kept and no"
+            + " other, one past the most where the places stepped into fill it, and no rest"
             + " lets go a place he stepped into",
-            [places.heldLately.length, pages[pages.length - 1] in places.watched,
-                pages[0] in places.watched, stepped.length > 1,
+            [places.heldLately.filter(place => !stepped.includes(place) && place !== "cells"),
+                places.heldLately.length <= places.keptMost + 1, stepped.length > 1,
                 stepped.filter(place => !(place in places.watched))],
-            [Math.max(places.keptMost, stepped.length + 1), true, false, true, []]);
+            [[pages[pages.length - 1]], true, true, []]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

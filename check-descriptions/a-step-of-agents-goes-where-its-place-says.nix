@@ -17,8 +17,9 @@
   a step says in one line where its rows stood as it was taken, held ahead, kept from
   before, asked ahead and not come or asked at the step, naming its place by its kind and
   never by the name a network, a machine or a cell was given; of
-  the places held lately the one let go is never one watched now, one only watched ahead
-  before one stepped into, and none he stepped into for a place only watched ahead; the
+  the places held lately the one let go is never one watched now, the longest since held
+  first, and none while a place is watched ahead; a place the watch ahead leaves is let go
+  with what it holds unless a step holds it or held it before; the
   collections that hold a place of the launcher's are named once each, and the rows whose
   making no longer says whether they hold anything, of those kept as a line or a step, are
   named by place, with those their place serves no more; a cell's answer is made of whether

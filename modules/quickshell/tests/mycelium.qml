@@ -276,21 +276,30 @@ QtObject {
             [["mycelium", "networks"], ["mycelium", "networks"],
                 ["mycelium", "networks", "machines"], ["mycelium", "networks"]]);
 
-        // Which place held lately is let go: never one watched now, one only watched ahead
-        // before one stepped into, the longest since held first.
+        // Which place held lately is let go: never one watched now, the longest since
+        // held first, and none while a place is watched ahead.
         const lately = ["networks", "machines", "cell/TIDE01", "health"];
-        const stepped = { networks: true, machines: true, health: true };
-        Expect.same("one only watched ahead goes before any stepped into; with none, the"
-            + " longest since held; never one watched now; none where all are; and none he"
-            + " stepped into for a place only watched ahead",
-            [Mycelium.letGo(lately, [], stepped, ""),
-                Mycelium.letGo(lately, ["cell/TIDE01"], stepped, ""),
-                Mycelium.letGo(lately, ["networks", "cell/TIDE01"], stepped, ""),
-                Mycelium.letGo(lately, ["cell/TIDE01"], {}, ""),
-                Mycelium.letGo(lately, lately, stepped, ""),
-                Mycelium.letGo(lately, ["cell/TIDE01"], stepped, "cell/TIDE01"),
-                Mycelium.letGo(lately, ["cell/REEF02"], stepped, "cell/REEF02")],
-            ["cell/TIDE01", "networks", "machines", "networks", "", "", "cell/TIDE01"]);
+        Expect.same("the longest since held goes first; never one watched now; none where"
+            + " all are; and none while a place is watched ahead, among them or not",
+            [Mycelium.letGo(lately, [], ""),
+                Mycelium.letGo(lately, ["networks"], ""),
+                Mycelium.letGo(lately, ["networks", "machines"], ""),
+                Mycelium.letGo(lately, lately, ""),
+                Mycelium.letGo(lately, ["cell/TIDE01"], "cell/TIDE01"),
+                Mycelium.letGo(lately, ["cell/REEF02"], "cell/REEF02")],
+            ["networks", "machines", "cell/TIDE01", "", "", ""]);
+        // Which place watched ahead is let go with all it holds as the watch moves off it.
+        const steps = ["mycelium", "networks"];
+        Expect.same("a place the watch ahead leaves is let go with what it holds: for another"
+            + " place or for none; not while it stays the one watched, where a step holds it"
+            + " now or held it before, nor where none was watched",
+            [Mycelium.passedBy("cell/TIDE01", "cell/REEF02", steps, false),
+                Mycelium.passedBy("cell/TIDE01", "", steps, false),
+                Mycelium.passedBy("cell/TIDE01", "cell/TIDE01", steps, false),
+                Mycelium.passedBy("networks", "", steps, false),
+                Mycelium.passedBy("machines", "", steps, true),
+                Mycelium.passedBy("", "machines", steps, false)],
+            [true, true, false, false, false, false]);
 
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });

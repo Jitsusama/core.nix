@@ -364,19 +364,28 @@ function opened(rows) {
 }
 
 // Which of the places held lately is let go once they're too many, "" for
-// none: never one watched `now`, and one only ever watched ahead before one
-// he stepped into (`stepped`, by place), the longest since held first. So a
-// run of rows rested on costs him no place he was in while one he never
-// entered is still kept. Nor does a rest alone, where every place kept is
-// one he was in: while a place is watched `ahead`, none of those is let go
-// and it is kept one past the most, until the rest moves or a step takes it.
-function letGo(lately, now, stepped, ahead) {
-    const free = lately.filter(place => !now.includes(place));
-    const passed = free.find(place => stepped[place] !== true);
-    if (passed !== undefined || ahead !== "") {
-        return passed ?? "";
+// none: never one watched `now`, the longest since held first. And none
+// while a place is watched `ahead`: every other place kept is one he was
+// in (`passedBy`), so a rest alone costs him none of them, and the place
+// watched ahead is kept one past the most until the rest moves or a step
+// takes it.
+function letGo(lately, now, ahead) {
+    if (ahead !== "") {
+        return "";
     }
-    return free[0] ?? "";
+    return lately.find(place => !now.includes(place)) ?? "";
+}
+
+// Whether the place watched ahead until now, `was`, is let go with all it
+// holds as the watch moves to `ahead`: one no step holds (`wanted`) and
+// none held before (`kept`). Its watch is let go then, so what it holds
+// goes stale unseen. Kept, it read as a place held from a step before:
+// a later rest began no watch of it, and the step drew rows as old as
+// his last pass over its row, the selection on one of them, with today's
+// coming a round trip on. A closed orchestration's At Rest was missed so,
+// under the row the selection stood on (a gate's desktop test, 2026-12-16).
+function passedBy(was, ahead, wanted, kept) {
+    return was !== "" && was !== ahead && !kept && !wanted.includes(was);
 }
 
 // The place a row's step leads to, which is watched ahead of that step

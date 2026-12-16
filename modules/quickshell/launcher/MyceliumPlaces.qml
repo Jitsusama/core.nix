@@ -71,20 +71,6 @@ Scope {
     // ahead has answered (Mycelium.aheadSaid), which a test waits on where it would guess
     // how long a rest and an answer take. By default only the journal is told, the first.
     property var stepSaid: null
-    // Whether the screen is shared, as Agents says it. The daemon serves a live watch
-    // anew as a share begins, with what it withholds kept back; a place only watched
-    // ahead and passed has no live watch, and he never saw what it holds, so its records
-    // are let go then, where a step into it would draw them for the frames before its own
-    // watch answered (a council, 2026-12-16). A place he stepped into and left keeps its
-    // rows through a share as it did before any was watched ahead.
-    property bool sharing: false
-    onSharingChanged: {
-        if (!sharing)
-            return;
-        const now = Mycelium.watchedWith(wanted, ahead);
-        heldLately.filter(place => !now.includes(place) && steppedInto[place] !== true
-            && place !== "cells").forEach(place => forget(place));
-    }
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -218,8 +204,9 @@ Scope {
     }
 
     // A place a step holds, watched while it's held, or the one the selection rests on,
-    // watched ahead of its step (`ahead`). Its rows stay held once it's left, so a step back
-    // draws them at once, and past `keptMost` one is let go (`follow`).
+    // watched ahead of its step (`ahead`). A place a step held keeps its rows once it's
+    // left, so a step back draws them at once, and past `keptMost` one is let go (`follow`);
+    // one only watched ahead keeps none once the watch moves off it (`watchAhead`).
     Component {
         id: stepped
 
@@ -481,8 +468,9 @@ Scope {
     // the step into it moves the selection too, and a watch let go then would be asked
     // anew as the step holds it, and answered a second time. It holds records and makes no
     // row of them, asks what a step's watch would, so reads nothing a shared screen
-    // withholds, and is kept and let go among the places held lately (`keptMost`), one
-    // watched ahead at a time and let go before any he stepped into (`steppedInto`). Only
+    // withholds, and is one place at a time, let go with all it holds as the watch moves
+    // off it unless a step holds it or held it before (`watchAhead`), so the places kept
+    // (`keptMost`) are those he stepped into and a share begins with none he never saw. Only
     // while a step holds Agents (`inside`): a row his typing found at home, rested on,
     // begins no watch, and lets go the one a rest inside Agents left standing. And only a
     // place none of whose records is held (`keeps`): one kept from a step before draws them
@@ -500,7 +488,18 @@ Scope {
     // it would ask for again as it next opened, of a row nothing rests on.
     onInsideChanged: {
         if (!inside)
-            ahead = "";
+            watchAhead("");
+    }
+    // Moves the watch ahead to `place`, "" for none, and lets the place it leaves go with
+    // all it holds where no step holds it or held it before (Mycelium.passedBy): its
+    // watch ends here, and what it held would be drawn, as old as it then is, by a step
+    // taken later. Cells is kept whatever is held, its search asked on its connection.
+    function watchAhead(place) {
+        const was = ahead;
+        ahead = place;
+        const kept = steppedInto[was] === true || was === "cells";
+        if (was in watched && Mycelium.passedBy(was, place, wanted, kept))
+            forget(was);
     }
     // Whether any record of a place is held, its headline as much as a row: a place that
     // lists nothing now is answered and held all the same.
@@ -514,7 +513,7 @@ Scope {
             : Mycelium.aheadOf(rests, ahead, keeps(rests));
         if (rested === ahead)
             return;
-        ahead = rested;
+        watchAhead(rested);
         follow();
     }
     // Whether a place's rows are shown: a step holds it, or it is Cells while a search
@@ -567,7 +566,9 @@ Scope {
     }
     // Lets a place go with all that is held of it.
     function forget(place) {
-        heldLately.splice(heldLately.indexOf(place), 1);
+        const at = heldLately.indexOf(place);
+        if (at >= 0)
+            heldLately.splice(at, 1);
         watched[place].destroy();
         delete watched[place];
         delete actsHeld[place];
@@ -588,7 +589,7 @@ Scope {
         // The steps changed: the place watched ahead is one a step holds now, or one he
         // stepped past, and either way is watched ahead no more.
         if (wanted.join("\n") !== steppedNow.join("\n"))
-            ahead = "";
+            watchAhead("");
         steppedNow.length = 0;
         wanted.forEach(place => steppedNow.push(place));
         // Read of the steps as they stand, since this runs as they change, before a
@@ -620,7 +621,7 @@ Scope {
         // Cells is kept whatever is held, as its search is asked on its connection.
         const kept = now.concat(["cells"]);
         while (heldLately.length > keptMost) {
-            const left = Mycelium.letGo(heldLately, kept, steppedInto, ahead);
+            const left = Mycelium.letGo(heldLately, kept, ahead);
             if (left === "")
                 break;
             forget(left);
