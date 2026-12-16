@@ -1,8 +1,9 @@
 // The ledge's own view, MarginCatLedge.qml, driven as her screen drives
 // it: what she's doing, her seat and her window's tile handed to it, and
-// what it then plans and draws read back. Four changes of 16 December
+// what it then plans and draws read back. Five changes of 16 December
 // rest on this wiring (the row riding its workspace, his way in from off
-// the screen, his paw on the letters, his following her by the air), and
+// the screen, his paw on the letters, his following her by the air, and
+// his run after her in sight along level tops), and
 // every other case holds the rule those plan with, never the view that
 // asks it: were the wiring wrong, none of them would show on his screen
 // (Joel, 2026-12-15: "follow after the kitty when I move windows";
@@ -29,11 +30,15 @@ ShellRoot {
     // screen's edges, and a lone one in the screen's middle.
     readonly property var wide: ({ left: 20, top: 400, width: 720 })
     readonly property var lone: ({ left: 200, top: 400, width: 360 })
+    // Two side by side, a gap of 32 between their tops.
+    readonly property var west: ({ left: 20, top: 400, width: 344 })
+    readonly property var east: ({ left: 396, top: 400, width: 344 })
     property var column: wide
     property var home: ({ x: 300, y: 336 })
     property var doing: does({})
     // Where the puppy was drawn, each time it changed, and what failed.
     property var seen: []
+    property int blank: 0
     property var failures: []
     // What's waited for next, and what's done once it's so.
     property var waits: null
@@ -114,7 +119,9 @@ ShellRoot {
             onStandsChanged: {
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
-                        to: ledge.reach.to });
+                        to: ledge.reach.to, x: ledge.puppyAt, up: ledge.lifted });
+                else
+                    root.blank += 1;
                 root.checks();
             }
             onShowingChanged: root.checks()
@@ -254,14 +261,92 @@ ShellRoot {
             doing = does({ sitting: false, departing: true });
             expect("the slide done, it's gone in that turn and he keeps count of it",
                 [ledge.up, ledge.stands.seen], [false, 2]);
-            column = wide;
-            home = { x: 300, y: 336 };
+            column = east;
+            home = { x: 474, y: 336 };
             doing = does({});
             until("his coming after her planned", () => ledge.showing !== null, () => {
                 expect("on her next workspace he comes after her by the air with what he's seen",
                     [went(ledge.showing.steps[0])[0]?.y ?? null, ledge.showing.done.lie.length],
                     [200, 2]);
-                ends();
+                until("laid out on her next workspace", () => rests(2), sets);
+            });
+        });
+    }
+
+    // She sets off for the window beside hers, her way all along level
+    // tops and over the gap between (Joel, 2026-12-16: "the puppy, when
+    // moving across windows, needs to jump like the kitty instead of
+    // disappearing and reappearing"): he packs and stands; then the ledge
+    // is drawn at her seat to be and he runs after her in sight.
+    readonly property var bound: ({ x: 98, y: 336, left: 2500, column: west,
+        tops: [east, west] })
+    function sets(): void {
+        doing = does({ sitting: false, departing: true, bound });
+        until("his packing for the run planned", () => ledge.showing !== null, () => {
+            expect("she sets off along level tops: the view has him pack and stand, never spring",
+                [beats(ledge.showing), ledge.showing.done.puppy?.set ?? null, ledge.drawnAt],
+                ["packs sweeps loads", "laden", { x: 474, y: 336 }]);
+            until("his run planned", () => (ledge.showing?.steps ?? [])
+                .some(step => step.beat === "follows" && step.way), chases);
+        });
+    }
+
+    // She tarries where she set off from, whatever her plan said: he's
+    // held behind her. Then she sits, and he comes on over the gap.
+    function chases(): void {
+        const way = ledge.showing.steps.find(step => step.way);
+        expect("packed, the ledge is drawn at her seat to be and he's to run to her over the gap",
+            [ledge.drawnAt, ledge.side, way.past, went(way)[0].x <= 234, went(way)[0].x > 226,
+                went(way).some(on => on.y > 0), went(way)[went(way).length - 1].x],
+            [{ x: 98, y: 336 }, 1, 1, true, true, true, 46]);
+        seen = [];
+        blank = 0;
+        after(1500, () => {
+            // Her middle is 188 of his pixels out from her seat to be.
+            expect("she tarries: he's held where he'd come nearer her than his bag's place",
+                [ledge.puppyAt >= 188 + 46, ledge.showing !== null, ledge.beat],
+                [true, true, "follows"]);
+            column = west;
+            home = { x: 98, y: 336 };
+            doing = does({});
+            until("laid out beside her", () => rests(2) && ledge.within.to === 364, () => {
+                const air = seen.filter(on => on.up > 0);
+                expect("she sits, he comes on: in the air only over the gap, in sight all the way",
+                    [air.length > 0, air.every(on => on.x > 117 - 32 - 4 && on.x < 133), blank,
+                        seen.every(on => on.past === 1 ? on.to === 760
+                            : on.from === 20 && on.to === 364)],
+                    [true, true, 0, true]);
+                expect("the pile lies beside her on the window she went to",
+                    [ledge.within, ledge.side, ledge.lie.length, ledge.stands.seen],
+                    [{ from: 20, to: 364 }, 1, 2, 0]);
+                strays();
+            });
+        });
+    }
+
+    // She sets off back for the east window, to a seat with room on his
+    // side of it, he's to run after her, and she changes her mind for a
+    // way he can't run: his run is cut short where he is, through a
+    // drawn halt, and he goes after her from there.
+    function strays(): void {
+        const back = { x: 600, y: 336, left: 2500, column: east, tops: [west, east] };
+        const runs = () => (ledge.showing?.steps ?? [])
+            .some(step => step.beat === "follows" && step.way);
+        doing = does({ sitting: false, departing: true, bound: back });
+        until("his run back planned", runs, () => {
+            const from = ledge.puppyAt;
+            doing = does({ sitting: false, departing: true });
+            until("his run cut short", () => ledge.showing !== null && !runs(), () => {
+                expect("her mind changes as he runs: he halts where he is, never run on",
+                    [beats(ledge.showing), ledge.puppyAt > 46, from - ledge.puppyAt < 8,
+                        ledge.showing.done.puppy.set, ledge.past],
+                    ["hails", true, true, "laden", 1]);
+                until("his going after her planned", () => ledge.showing !== null
+                    && beats(ledge.showing) !== "hails", () => {
+                    expect("halted, he goes after her from where he stands",
+                        [beats(ledge.showing), ledge.drawnAt], ["goes", { x: 600, y: 336 }]);
+                    ends();
+                });
             });
         });
     }

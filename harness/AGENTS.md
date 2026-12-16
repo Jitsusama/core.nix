@@ -187,7 +187,6 @@ pnpm test:host       # the host end to end and its engine, on the host's built p
 bash scripts/lent-check.sh   # the whole merge gate at the commit checked out, pushed first, judged on a cloud room
 pnpm test:browser    # the browser lane, which needs a Chrome
 pnpm exec vitest run <paths>   # the tests a change touches, as you go
-pnpm lay-cost        # what a lay costs running sessions
 ```
 
 On a machine a person works at, the Linux desktop and the Macs, nothing
@@ -277,7 +276,8 @@ rules, and where it doesn't yet.
   `/dev/full` (a record that opens and takes no line), a temp
   folder whose disk says when a folder was made
   (`keepsTimeOfMaking`), an account a
-  file's mode holds back (not root), a pid namespace the process
+  file's mode holds back (not root), an account in two groups (a
+  file in a group not its folder's), a pid namespace the process
   can read as its own (`HIDES_ITS_PID_SPACE`), or a platform. The browser lane fails without
   a Chrome rather than skipping.
 - **Sleeps:** a fixed sleep in a test says why in a comment. The
