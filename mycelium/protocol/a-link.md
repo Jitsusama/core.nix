@@ -3757,26 +3757,33 @@ The lines are:
     it as `from`, only where a key proved that machine and either
     the two ends tell each other their carries (both hellos say
     `shows`, neither says `releases` and the other end is no
-    worker) or that machine made this one. So a worker's is
+    worker) or that machine made this one; and over a link that
+    machine dialled, only where it made this one. So a worker's is
     dropped, and so is one a machine this one made tells: where
     this end's way in says `releases` and the other end's hello
     doesn't, it is dropped by that alone, whatever either hello
     says it shows. One longer than 4096 bytes, written as JSON, is
-    dropped unread by its node. It gives the rest from its node's
-    own process, one at a time in the order told, 64 waiting at the
+    dropped unread by its node. It gives the rest at its node's
+    socket, one at a time in the order told, 64 waiting at the
     most and one told past them dropped, so 262,144 bytes wait at
-    the most; so only a link its node dialled gives its node any,
-    and one the other machine dialled drops each. The log says one
+    the most: from its node's own process where its node dialled
+    the link, and from its own where the other machine did, which
+    its node takes only as the end of its link with the machine
+    that made it. So an end the other machine dialled gives its
+    node what its maker tells and drops any other machine's. The
+    log says one
     dropped once a link for each reason: `OTHER told a bidding over
     a link its key didn't prove, which is dropped`, `OTHER told a
     bidding, which is taken from no machine this one made, so it is
     dropped`, `OTHER told a bidding, which is taken only over a
     link whose two ends tell each other their carries or from the
     machine that made this one, so it is dropped`, `OTHER told a
+    bidding over a link it dialled, which is taken only from the
+    machine that made this one, so it is dropped`, `OTHER told a
     bidding, which no node here takes`, `OTHER told a bidding
     longer than 4096 bytes, which is dropped`, `OTHER told a
-    bidding over a link this machine's node doesn't keep, which
-    hands it none, so it is dropped` and `OTHER told a bidding
+    bidding over a link that hands this machine's node nothing, so
+    it is dropped` and `OTHER told a bidding
     while 64 wait on this machine's node, so it is dropped`. One
     its node keeps none of is counted a link by why: its node
     refused it (`Bidden`, The Socket), answered otherwise, gave no

@@ -1775,23 +1775,38 @@ mod tests {
             [measures::unbilled::KEY, measures::unresolved::KEY],
             "a collection with no rent made a measure of the machines' list"
         );
-        // An hour that can't read the collection can't say nothing is
-        // rented: the list's measure is made beside the budgets', each
-        // unjudged (round 000541, F6, F15).
-        let unread = spend_watch_judged(None, Some(&status), now);
-        assert_eq!(
-            unread
-                .iter()
-                .map(|m| (m.key.as_str(), m.target))
-                .collect::<Vec<_>>(),
-            [
-                (measures::unbilled::KEY, None),
-                (measures::unresolved::KEY, None),
-                (measures::listed::KEY, None),
-            ],
-            "an hour that couldn't read spend-watch's collection made no measure of the \
-             machines' list, or judged one"
-        );
+    }
+
+    // An hour that can't read the collection can't say nothing is
+    // rented, and neither can one whose watch stopped over a collection
+    // that held no rent: the list's measure is made beside the budgets',
+    // each unjudged (round 000541, F6, F15; round 000572).
+    #[test]
+    fn the_hour_leaves_the_list_unjudged_where_nothing_says_now_that_nothing_is_rented() {
+        let now = 1_795_089_600;
+        let status = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 30);
+        let stopped = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 16 * 60);
+        let rentless = r#"{"findings": []}"#;
+        for (collection, status) in [
+            (None, Some(status.as_str())),
+            (Some(rentless), Some(stopped.as_str())),
+            (Some(rentless), None),
+        ] {
+            let unread = spend_watch_judged(collection, status, now);
+            assert_eq!(
+                unread
+                    .iter()
+                    .map(|m| (m.key.as_str(), m.target))
+                    .collect::<Vec<_>>(),
+                [
+                    (measures::unbilled::KEY, None),
+                    (measures::unresolved::KEY, None),
+                    (measures::listed::KEY, None),
+                ],
+                "an hour reading {collection:?} under {status:?} made no measure of the \
+                 machines' list, or judged one"
+            );
+        }
     }
 
     // Nothing counted how often he had to say a thing again: a pain
