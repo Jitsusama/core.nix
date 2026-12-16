@@ -60,7 +60,7 @@ fn node(home: &Path, machines: &[&str]) -> PathBuf {
     let machines = json!({ "Ok": { "Machines": listed } }).to_string();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
+            let stream = stream.expect("a caller reaches the stand-in node's socket");
             let mut writing = stream.try_clone().expect("the socket clones");
             for line in BufReader::new(stream).lines() {
                 let Ok(line) = line else { break };
