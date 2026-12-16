@@ -424,6 +424,7 @@ pub fn asked(work: Work, folder: Option<PathBuf>, command: Vec<String>) -> Run {
         made_alike: false,
         act: None,
         fed: None,
+        asked_on: None,
     }
 }
 

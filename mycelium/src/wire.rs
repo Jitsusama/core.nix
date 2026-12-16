@@ -1629,6 +1629,16 @@ pub struct Run {
     /// run that names no command, as for [`Self::act`], and runs nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fed: Option<Box<crate::run::fed::Fed>>,
+    /// The worker the node that hands this run on took it from, where
+    /// it hands on one a worker it dialled asked: that node's own
+    /// word, which the link that carries it proves nothing of. The
+    /// machine that hears it keeps it beside `from` in its record of
+    /// runs, only in a machine's name's shape, and steers nothing by
+    /// it. Left out where none, so a run is read as it was, and a
+    /// node or an end from before the word reads past it. Only a node
+    /// handing on its worker's run says it: one asked here keeps none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_on: Option<String>,
 }
 
 /// Who asks a run: the person, or an agent and the fence it runs in.
@@ -2706,37 +2716,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    // Followup 507(b): a run a node recast, saying who asked it, is read
-    // and written as PROTOCOL.md says, so a node clearing it has it to
-    // clear, and a run that says nothing of it is written as before it was
-    // said.
-    #[test]
-    fn a_run_saying_who_asked_it_reads_and_writes_as_said() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"by":{"Agent":"fence"},"from":"tern","asked_by":"Person"}}"#;
-        let request = serde_json::from_str::<Request>(said).expect("a run reads");
-        let Request::Run(run) = &request else {
-            panic!("a run: {request:?}");
-        };
-        assert_eq!(run.asked_by, Some(By::Person), "{said}");
-        assert_eq!(run.by, Some(By::Agent(Kind::Fence)), "{said}");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(written.contains(r#""asked_by":"Person""#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request
-        );
-        let plain = Run {
-            asked_by: None,
-            ..run.clone()
-        };
-        assert!(
-            !serde_json::to_string(&plain)
-                .expect("a run writes")
-                .contains("asked_by"),
-            "a run no node recast says nothing of it"
-        );
     }
 
     #[test]

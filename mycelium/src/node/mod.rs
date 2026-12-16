@@ -23911,12 +23911,8 @@ impl<S: Store> Shared<S> {
             "folder": asked.folder,
             "command": run::kept_command(&asked.command),
         });
-        // Who asked is kept beside how it ran, so the journal tells the
-        // person's run sent to a room from an agent's own, here and on the
-        // room alike.
-        if let Some(person) = asked.asked_by {
-            started["asked_by"] = serde_json::json!(person);
-        }
+        // Who asked is kept beside how it ran, and where it was asked.
+        run_dialled::who_asked(&mut asked, lent.is_some(), &mut started);
         let (input, taken) = run_asked::noted(fed, &mut started);
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the

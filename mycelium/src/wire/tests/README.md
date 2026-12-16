@@ -76,9 +76,11 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   read past; the answer, which leaves out what it says none of; and
   the telling of them, which is no ask without the machine they
   ended on.
-- `runs.rs`: a run as the socket reads it and writes it back. Where
-  the machine that passes it on says it was asked is written as it
-  was read, and a run no node passed on says nothing of it.
+- `runs.rs`: a run as the socket reads it and writes it back. Who
+  a node that recast it says asked it is written as read, and a run
+  no node recast says nothing of it. Where the machine that passes
+  it on says it was asked is written as it was read, and a run no
+  node passed on says nothing of it.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.
