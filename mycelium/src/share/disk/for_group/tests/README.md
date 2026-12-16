@@ -13,7 +13,7 @@ that it reaches what that file keeps to itself:
   it: a named folder of the scratch gives its files to its group,
   and one that is a link gives nothing to the files it leads to.
   Each needs a folder that passes its group on, and says that it
-  judged nothing where a system refuses that bit.
+  judged nothing where a system refuses that bit or keeps none.
 - `unlinked.rs`: the link rule by itself: the mode a folder of a
   quest stands at by what leads to it, which named folders of a
   scratch are links, and what the log is told of one, once. No case

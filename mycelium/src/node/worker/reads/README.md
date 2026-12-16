@@ -2,6 +2,9 @@
 
 What `../reads.rs` keeps apart from itself:
 
+- `kinds.rs`: the kinds a read through this socket lists, each list
+  by what its hold reads it for, and which of them the log says a
+  hold read.
 - `places.rs`: the places a room beside has for the asks of how its
   take went that are in hand here. A room has four, one with it and
   three waiting, and one hold has two of them at most, so a hold that

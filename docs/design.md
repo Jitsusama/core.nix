@@ -1291,8 +1291,10 @@ the puppy below other ones"): the top one whole and nearest her, a sliver
 of each under it showing on the side away from her, and every letter its
 full size wherever it is ("the letter should remain the same size"). Past
 the pile lies the puppy's mailbag, its mouth to the pile, and past the bag
-the puppy sits for as long as a letter lies, at ease, wagging or pricking
-its ears every few seconds while she's awake, and sat as it is while she
+the puppy sits for as long as a letter lies, at ease, and every few
+seconds while she's awake does something of its own (a wag, its ears up, a
+look up at her, a scratch behind its ear, or lying down with its chin on
+its paws until its next), and stays as it is while she
 sleeps or is kept still (Do Not Disturb, a call, the lock), since the shell
 draws nothing for an empty room. While somebody waits on his answer to a
 letter it sits up and holds that letter out in its jaws, the pile's
@@ -1308,13 +1310,18 @@ down, takes a letter out in its jaws, lowers it, backs off and nudges it
 with its nose to her side or under the pile's outer edge ("i like the
 puppy nudging the lteters in, i don't want them looking like they will
 topple though"). Of several it lays all but the last out of the bag in
-one go, so once it's in he never waits over seven seconds for a count. A letter
+one go, so once it's in he never waits over seven seconds for a count.
+With somebody waiting it comes in with that letter in its jaws already,
+shrugs the bag off its shoulder before it and sits up holding the letter
+out, the others coming out of the bag by themselves as it holds it. A letter
 he's dealt with is gone at once and the puppy closes the pile up; with
 none left it takes its bag and trots out. When she leaves for another
 window it packs the pile into the bag, waits with the bag on until she's
 off its top, and follows by the way she went, to lay it out again where
 she sits next ("he should have like a mailbag and follow after the kitty
-when I move windows"). Every pose changes through a drawing between,
+when I move windows"). Where her seat only moves along the top it stands
+on it never leaves: it packs, waits until she sits, and walks to her
+along the top with its bag on. Every pose changes through a drawing between,
 every drawing holds whole frames, and nothing beside the pile moves over
 two of her pixels from one drawing to the next, nor on its way near it
 over two from one frame to the next ("transitions between
@@ -4351,9 +4358,9 @@ What each studio round settled, newest first, with the reason.
   trot's drawing turning every three or four frames; far along a wide
   top that pace would be half a minute, so past 240 pixels it goes at
   her chase's pace and past 480 at ten pixels a frame, which
-  brings a window across his monitor to six seconds. Its trot's drawings
-  skate at those paces, which is known wrong until it's given the run
-  that's drawn for it. There is
+  brings a window across his monitor to six seconds. At those paces it
+  gallops, in the four drawings the theme has of it with its bag on,
+  where its trot's drawings skated until 2026-12-16. There is
   one puppy, so its visit at play waits while a letter lies and until it
   has trotted out after the last. Where the corner's things cut her top
   short their clear line is no end of it, so the pile lies on her other
@@ -4366,6 +4373,76 @@ What each studio round settled, newest first, with the reason.
   same top it walks along it with its bag on, and with somebody waiting
   it comes in with that letter in its jaws already. Its idles are a wag
   and pricked ears for now; more are drawn and not played yet.
+
+- **The puppy walks along her top, and comes in holding what's waited
+  on** (2026-12-16, of the same words of Joel's, 2026-12-15: "follow
+  after the kitty when I move windows", and 2026-12-14: "i need to have
+  some indication that something needs me"). The round as it first
+  merged took what's for him off the ledge for some ten seconds at every
+  change of her seat, the letter somebody waits on included, and that
+  letter is the one thing on the ledge that must not be long gone. Two
+  things cut it. Where her seat only moves along the top the puppy stands
+  on, a window resized or moved under her, it goes nowhere: going out
+  behind an end to come straight back in by it read as a puppy that had
+  lost her. It waits with its bag on until she sits, as it does before
+  it follows her anywhere, and walks to her along the top; the ledge is
+  drawn at her new seat in the same turn the puppy is counted from it,
+  so nothing is seen to move but the puppy. The pile lies next on the
+  side it already stands on, where that has room, so it doesn't walk
+  round behind her to keep a side nothing lies on. Its walk sets off as
+  its way out does and stops as its way in does, the two met in the
+  middle with its strides counted back from the stop, so no drawing is
+  skipped and none is shown for a single frame. And with somebody
+  waiting it comes in with that letter in its jaws, its bag on, in
+  strides drawn for that, and shrugs the bag off its shoulder in two
+  drawings with its jaws never letting go, so the letter is in sight
+  from the moment the puppy is and held out inside two seconds of its
+  getting there; the rest of the pile comes out of the bag by itself
+  behind it, as one more letter already did while it held one out. Not
+  done: to another window the pile still goes for the time it packs,
+  goes and comes.
+
+- **The letter somebody waits on never leaves the puppy's jaws**
+  (2026-12-16, of Joel's words, 2026-12-14: "i need to have some
+  indication that something needs me"). As she left her seat it put
+  that letter back in the bag with the rest, so the one thing on the
+  ledge that says somebody waits was out of sight for the whole pack, go
+  and come, some ten seconds at every change of window. Now it keeps it:
+  it gets up and goes to the bag with the letter, and as it stands over
+  the bag the pile goes in by itself, the mirror of the letters that
+  come out of the bag while it holds one, and the one more time a letter
+  moves with no nose on it or on the flap. The pile moves only once the
+  puppy has come for it, never as it sits still, so it reads as the
+  puppy's gathering up; it shrugs the bag on over its shoulder as it shrugs it off, its
+  jaws never letting go; and it goes out, comes in and walks along her
+  top with both, in strides and a gallop drawn for that. Where its way
+  wants it turned about, it turns as it does with a letter alone, square
+  on to him with the letter laid over it, its bag at its hip. So that
+  letter is out of his sight only while the puppy is, between her old
+  top's end and her new one's. Answered while it stands with it, the
+  letter is gone from its jaws at once, as any letter dealt with goes.
+  Where it has no way in to be seen on, her top ending short of the
+  bag's place, the letter is the first thing out of the bag instead.
+
+- **The puppy has things of its own to do, and gallops its far way**
+  (2026-12-16, of Joel's words, 2026-12-15 19:39Z: "i want more attention
+  on the dog", "he just starees at me"). Sat at ease it wagged or pricked
+  its ears every four to eight seconds, square on to him, which is still
+  a stare. Now three in five of those are turned from him: a look up at
+  her, a scratch behind its ear with its eyes shut, or lying down with
+  its chin on its paws, up again at its next. Each begins and ends in
+  its sit, so whatever comes next finds it as it always did, and lying
+  it gets up through its crouch before it does anything else. Her top
+  may end where its sit does, so its scratch, a hind paw a pixel further
+  out, and its lying, a square across, are played only where the top
+  goes on under them, and there it looks up at her instead. Holding a
+  letter out it only wags, since that letter is what he's to see. They
+  rest while she sleeps or is kept still, as its wags did. On its far
+  way its trot's drawings went four to ten pixels a frame and skated;
+  it gallops there now, off in the first of its four drawings and down
+  to its trot from the last, and on a walk along her top it trots a
+  drawing or three longer so its gallop comes out whole, or trots
+  through where there's no ground for all four.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
