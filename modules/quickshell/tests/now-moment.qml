@@ -5740,6 +5740,13 @@ ShellRoot {
             unmarked.side === "its session isn't heard just now"
                 && !unmarked.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([unmarked.side, unmarked.drawer().facts]));
+        // Nor is one of no value, which a clock would read as the first of 1970.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: null })];
+        const valueless = goneRow();
+        expect("a mark of no value says nothing of an answer",
+            valueless.side === "its session isn't heard just now"
+                && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
+            JSON.stringify([valueless.side, valueless.drawer().facts]));
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
             goneRow() === undefined && ForYouHolds.count === countBefore
