@@ -6,7 +6,7 @@
  * on.
  */
 
-import { existsSync, readdirSync, symlinkSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { packedSaidIn } from "../../../../lib/internal/carry/scratch-goes.ts";
@@ -104,6 +104,24 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 				until: 2002,
 				now,
 			}),
+		).toBe(2);
+	});
+
+	it("counts for nothing a file gone since its folder was listed", async () => {
+		const at = places();
+		const gone = wrote(at.scratch, "built/a.o", "gone by then");
+		wrote(at.scratch, "built/b.o", "bb");
+		let asked = 0;
+		// The clock is asked once before a folder is listed, then before
+		// its files are looked at: a build still running removes one there.
+		const now = () => {
+			asked += 1;
+			if (asked === 2) rmSync(gone);
+			return 1;
+		};
+
+		expect(
+			await bytesUnder(join(at.scratch, "built"), { left: 10, until: 2, now }),
 		).toBe(2);
 	});
 
