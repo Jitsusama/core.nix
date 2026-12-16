@@ -7,6 +7,7 @@ host/.
 - `engine/`: mirrors host/engine/.
 - `screen/`: mirrors host/screen/.
 - `service/`: socket contract tests.
+- `tender/`: mirrors host/tender/, run as a node of its own.
 - `fixtures/`: the programs threads-as-source.test.ts runs as module
   source, as a host's end-to-end runs start one, and the preload that
   kills every thread a child starts, each in its own file so a linter

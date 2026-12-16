@@ -16,6 +16,34 @@
 			"why": "How long a session's end, or a reload, waits on lines still on their road, so a line still out then leaves its count and its note, and an end is held no longer than this."
 		},
 		{
+			"name": "ANSWER_WITHIN_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 10,
+			"unit": "s",
+			"why": "How long a stopped hold's tender waits on one answer from its host, a list or a close, before it gives that ask up and asks again. A host answers a list at once and a close once the session's turn lets it, so past this the host is taken as not answering."
+		},
+		{
+			"name": "ASKS_AGAIN_FIRST_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 200,
+			"unit": "ms",
+			"why": "The first wait before a tender whose host closed its connection, or didn't answer, asks again. A host restarting is back in seconds, so the first ask comes soon, and each wait after it is twice the last up to ASKS_AGAIN_MOST_MS."
+		},
+		{
+			"name": "ASKS_AGAIN_MOST_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 5,
+			"unit": "s",
+			"why": "The longest a tender waits between two asks of a host that doesn't answer. It asks for as long as its hold lives, since a host's stop ends no session, so this is what each session with no screen costs a machine whose host is down: one connect every five seconds."
+		},
+		{
+			"name": "CLOSE_WITHIN_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 20,
+			"unit": "s",
+			"why": "How long the tender of a hold that was stopped keeps asking a host to close its session before it ends anyway, saying the session is left to its host. It bounds how long a hold's stop can take; past it, a session whose host was down runs on with no hold once that host is back."
+		},
+		{
 			"name": "COPY_LEFT_MS",
 			"where": "lib/core/web/cookies/extract.ts",
 			"number": 1,
