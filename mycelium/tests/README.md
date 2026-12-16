@@ -46,9 +46,10 @@ reader.
   the journal's and none where it isn't, words mycelium itself
   refuses 64 with their line, a misnamed host `--on` another machine
   among them before any dial and a realm that opens with a dash
-  however it is said, a group with none of its commands
-  showing its help and ending 64, help, the version and bare
-  `mycelium` 0, the help of `--may-wait` saying what it does for a
+  however it is said, a group whose line goes on and names none of
+  its commands or asks for JSON 64, help, the version, bare
+  `mycelium` and a group typed with none of its commands 0, each of
+  the last two printing its help on stdout, the help of `--may-wait` saying what it does for a
   placing, a run and a start and that of `--need` naming the machine
   as what says and uses its cores and memory, that of a sprout's
   `--tolerate` saying what a key is, where a machine says it and what
@@ -199,8 +200,9 @@ reader.
   what it is for, its example ahead of its options, what it says at
   length under them with no word gone, and closing on the next help
   to run; the options every command takes listed at the root alone;
-  the same by each way it is asked, a group named alone getting the
-  same; and bare `mycelium` saying what it said
+  the same by each way it is asked; and bare `mycelium` and a group
+  named alone each printing the help its `-h` draws, through a pipe
+  and at a terminal
 - `refused.rs`: the refusal a command ends on, said through a pipe
   as its one line and at a terminal as what was refused under the
   failed mark with the rest of the sentence under it, wrapped within
