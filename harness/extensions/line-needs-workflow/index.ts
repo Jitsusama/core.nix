@@ -9,9 +9,10 @@
  * need is built from the record, never written by a model, put through
  * the mesh's door, and the session is told where it went (`told.ts`).
  * Which sessions' lines may leave their machine is the machine's to
- * say (`settings.ts`). Nothing here waits on a line's road: the session
- * reads the line as it always did, and a subagent, which no person
- * types to, is left alone.
+ * say (`settings.ts`), read afresh at each line. Nothing here waits on
+ * a line's road: the session reads the line as it always did. A
+ * subagent and a pi with no window and no host, as a script's run is,
+ * are left alone: no person types to either.
  */
 
 import { join } from "node:path";
@@ -20,31 +21,52 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { runSideCompletion } from "../../lib/completion/index.ts";
+import { hosted } from "../../lib/core/session/host.ts";
 import { onRoom } from "../../lib/internal/away/room.ts";
-import { sayLineCounted } from "../../lib/internal/firings/line-need.ts";
+import { firingsFolder, heldSince } from "../../lib/internal/firings/kept.ts";
+import {
+	LINE_NEED,
+	sayLineCounted,
+} from "../../lib/internal/firings/line-need.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { sessionRealmName } from "../../lib/internal/machine/realm.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
 import { lineWords } from "../../lib/internal/session/said-behind.ts";
 import { isSaidLine } from "../../lib/internal/session/said-line.ts";
-import { loadedQuest, sessionAddress } from "../../lib/mesh/address.ts";
+import { sessionAddress } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
 import { findNeedDoor } from "../../lib/mesh/need-door.ts";
 import { carryLine, LINE_JUDGED, type Typed } from "./carry.ts";
-import { missionOf } from "./mission.ts";
+import { missionOf, questOf } from "./mission.ts";
 import { carriesIn, settledLineNeeds } from "./settings.ts";
 import { LINE_TOLD } from "./told.ts";
 
 /** How long a session's end waits on lines still on their road. */
 const END_WAITS_MS = 10_000;
 
-/** The session a line was typed to, read from its context as the line arrives. */
-function typedTo(ctx: ExtensionContext, env: NodeJS.ProcessEnv): Typed {
-	const session = ctx.sessionManager.getSessionId();
-	const quest = loadedQuest(
-		session,
-		join(stateDir("quest-workflow"), "sessions"),
+/** How far back the machine's count is read for a line sent already. */
+const SENT_ONCE_MS = 24 * 60 * 60_000;
+
+/** Whether the machine's count holds a need that went for `sha` lately. */
+async function wentBefore(sha: string, now: number): Promise<boolean> {
+	const rows = await heldSince(firingsFolder(), now - SENT_ONCE_MS);
+	return rows.some(
+		(row) => row.mechanism === LINE_NEED && row.fired > 0 && row.ref === sha,
 	);
+}
+
+/**
+ * The session a line was typed to, read from its context as the line
+ * arrives, or nothing where its quest's record can't be read.
+ */
+function typedTo(
+	ctx: ExtensionContext,
+	env: NodeJS.ProcessEnv,
+): Typed | undefined {
+	const session = ctx.sessionManager.getSessionId();
+	const loaded = questOf(session, join(stateDir("quest-workflow"), "sessions"));
+	if (loaded === "unreadable") return undefined;
+	const { quest } = loaded;
 	return {
 		session,
 		address: sessionAddress(session),
@@ -56,6 +78,7 @@ function typedTo(ctx: ExtensionContext, env: NodeJS.ProcessEnv): Typed {
 		available: ctx.modelRegistry.getAvailable(),
 		registry: ctx.modelRegistry,
 		branch: () => ctx.sessionManager.getBranch(),
+		log: () => ctx.sessionManager.getEntries(),
 	};
 }
 
@@ -64,16 +87,33 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 	const env = process.env;
 	const bus = pi.events;
 	if (isSubagent(env) || !bus) return;
-	const settled = settledLineNeeds();
 	/** The lines still on their road, waited on as the session ends. */
 	const going = new Set<Promise<void>>();
+	/** Whether a run is under way, which a note can be steered into. */
+	let running = false;
+	/** Whether the session is ending, when no note may start a turn. */
+	let ending = false;
+
+	pi.on("agent_start", async () => {
+		running = true;
+	});
+	pi.on("agent_settled", async () => {
+		running = false;
+	});
 
 	pi.on("message_start", async (event, ctx) => {
+		// A print-mode run's prompt, from a file or a pipe, is a script's.
+		if (!ctx.hasUI && !hosted()) return;
 		const words = lineWords(event.message);
 		if (words === undefined || !isSaidLine(words)) return;
 		const road = (async () => {
-			const settings = await settled;
+			// Read at each line, so a realm taken off the list, or the whole
+			// thing switched off, holds from the next line typed.
+			const settings = await settledLineNeeds();
+			// A quest's record that won't read may be one kept home.
 			const typed = typedTo(ctx, env);
+			if (typed === undefined) return;
+			const counts: Promise<void>[] = [];
 			await carryLine({ words, at: event.message.timestamp }, typed, {
 				carries: carriesIn(settings, sessionRealmName(env), onRoom(env)),
 				...("settings" in settings && { settings: settings.settings }),
@@ -85,17 +125,28 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 					),
 				complete: runSideCompletion,
 				door: () => findNeedDoor(bus),
-				count: (row) => sayLineCounted(bus, row),
+				wentBefore: (sha) => wentBefore(sha, Date.now()),
+				count: (row) => {
+					counts.push(sayLineCounted(bus, row));
+				},
 				keep: (entry) => pi.appendEntry(LINE_JUDGED, entry),
 				tell: (content, act) =>
 					pi.sendMessage(
 						{ customType: LINE_TOLD, content, display: true },
-						// Steered into the run that reads the line; at rest, only a
-						// line the session must act on starts a turn.
-						{ deliverAs: "steer", triggerTurn: act || !ctx.isIdle() },
+						// Steered into a run under way. At rest, only a line the
+						// session must act on starts a turn; while pi compacts or
+						// the session ends, nothing does, and the note is kept
+						// for the next turn to read.
+						{
+							deliverAs: "steer",
+							triggerTurn: !ending && (ctx.isIdle() ? act : running),
+						},
 					),
 				now: Date.now,
 			});
+			// The road ends once its counts are written, so a session's
+			// end, which waits on the road, loses none of them.
+			await Promise.all(counts);
 		})().catch(() => {
 			// A context the session replaced throws on use: the line stays
 			// the session's alone, as every line did before this.
@@ -104,9 +155,11 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		void road.finally(() => going.delete(road));
 	});
 
-	pi.on("session_shutdown", async (event) => {
-		// A reload leaves each road running, and it lands all the same.
-		if (event.reason === "reload" || going.size === 0) return;
+	pi.on("session_shutdown", async () => {
+		ending = true;
+		// A reload waits too: what a road reaches is dead once it ends,
+		// so a line still out then would leave no count and no note.
+		if (going.size === 0) return;
 		let timer: NodeJS.Timeout | undefined;
 		await Promise.race([
 			Promise.all(going),

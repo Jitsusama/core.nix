@@ -73,6 +73,16 @@ export function holdsLineNeed(text: string): boolean {
 	return text.includes(LINE_NEED_OPENS);
 }
 
+/**
+ * Whether `words` hold a mark a carried line is framed with. Such
+ * words are never carried: a reader that checks the sum is not fooled
+ * by them, but a model reading the need's text would see the frame
+ * close early and words after it standing outside the data.
+ */
+export function holdsLineMark(words: string): boolean {
+	return holdsLineNeed(words) || words.includes(WORDS_END);
+}
+
 /** The text of the need that carries `line`: built, never written. */
 export function lineNeedText(line: CarriedLine): string {
 	return [

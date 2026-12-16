@@ -17,6 +17,34 @@ import {
 import { isRecord } from "../../lib/internal/record.ts";
 import { BEFORE_CHARS } from "../../lib/mesh/line-judge.ts";
 
+/**
+ * The quest the session `session` has loaded, as its record under
+ * `sessions` says: none where it has no record or its record names
+ * none, and `unreadable` where a record is there and can't be read.
+ * The two are kept apart because a quest kept home must never be read
+ * for a need, and a record that won't read may be such a quest's.
+ */
+export function questOf(
+	session: string,
+	sessions: string,
+): { readonly quest?: string } | "unreadable" {
+	let text: string;
+	try {
+		text = readFileSync(join(sessions, `${session}.json`), "utf8");
+	} catch (error) {
+		const missing = isRecord(error) && error.code === "ENOENT";
+		return missing ? {} : "unreadable";
+	}
+	try {
+		const record: unknown = JSON.parse(text);
+		if (!isRecord(record)) return "unreadable";
+		return typeof record.quest === "string" ? { quest: record.quest } : {};
+	} catch {
+		// A record half written reads as no JSON: nothing says which quest.
+		return "unreadable";
+	}
+}
+
 /** What a session works on, as far as a line is judged against it. */
 export interface Mission {
 	readonly title: string;

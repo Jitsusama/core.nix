@@ -8,7 +8,9 @@
  * carried line already: a need that comes back as a cell's first words
  * is not judged again, so one line makes one need. It is judged against
  * the session's mission, and where it asks beyond, its need is built
- * from the record and put through the mesh's door.
+ * from the record and put through the mesh's door, once: the same
+ * words that went already, from this session at any time or from any
+ * session of the machine in the last day, are held back.
  *
  * Whatever comes of a line is said three ways and waited on by nothing:
  * to the machine's count of mechanisms that stop without a word, as a
@@ -24,7 +26,7 @@ import { isRecord } from "../../lib/internal/record.ts";
 import { ownLineOf } from "../../lib/internal/session/own-lines.ts";
 import {
 	type CarriedHow,
-	holdsLineNeed,
+	holdsLineMark,
 	lineNeedText,
 	lineSha,
 } from "../../lib/mesh/line-need.ts";
@@ -37,7 +39,7 @@ import {
 } from "./judge.ts";
 import { lastSaid, type Mission } from "./mission.ts";
 import type { Carries, LineNeedsSettings } from "./settings.ts";
-import { toldStayed, toldWent } from "./told.ts";
+import { toldHeld, toldStayed, toldWent } from "./told.ts";
 
 /** The custom type of the entry a session's log keeps of each line judged. */
 export const LINE_JUDGED = "line-judged";
@@ -51,6 +53,14 @@ export const LINE_JUDGED = "line-judged";
 export const NEEDS_AN_HOUR = 8;
 
 const HOUR_MS = 60 * 60_000;
+
+/**
+ * The lines on their way through the door now, by session and sum. A
+ * line is in the session's log as sent only once the mesh has
+ * answered, so lines judged at once would each read the log as it was
+ * and pass the cap together; these are counted with it.
+ */
+const sending = new Map<string, Set<string>>();
 
 /** What a session's log keeps of a line judged. */
 export interface LineJudged {
@@ -94,6 +104,11 @@ export interface Typed {
 	readonly registry: CompletionRegistry;
 	/** The session's log along its branch, oldest first. */
 	branch(): readonly unknown[];
+	/**
+	 * The session's whole log, every branch: what it sent is counted
+	 * here, so stepping back along the tree forgets no need.
+	 */
+	log(): readonly unknown[];
 }
 
 /** What a line's road reaches outside itself. */
@@ -106,6 +121,8 @@ export interface Ports {
 	readonly complete: Complete;
 	/** The mesh's door now, or none while the session is off the mesh. */
 	door(): NeedDoor | undefined;
+	/** Whether the machine's count holds a need sent for this sum lately. */
+	wentBefore(sha: string): Promise<boolean>;
 	/** Say a holding to the machine's count. */
 	count(row: Held): void;
 	/** Keep what came of the line in the session's log. */
@@ -115,15 +132,15 @@ export interface Ports {
 	now(): number;
 }
 
-/** The needs `branch` says the session sent since `since`. */
-function sentSince(branch: readonly unknown[], since: number): number {
-	let sent = 0;
-	for (const entry of branch) {
+/** What `log` keeps of each line that went as a need. */
+function sentIn(log: readonly unknown[]): { at: number; sha: unknown }[] {
+	const sent: { at: number; sha: unknown }[] = [];
+	for (const entry of log) {
 		if (!isRecord(entry) || entry.type !== "custom") continue;
 		if (entry.customType !== LINE_JUDGED || !isRecord(entry.data)) continue;
-		const { at, sent: went } = entry.data;
-		if (went === true && typeof at === "string" && Date.parse(at) >= since) {
-			sent += 1;
+		const { at, sent: went, sha } = entry.data;
+		if (went === true && typeof at === "string") {
+			sent.push({ at: Date.parse(at), sha });
 		}
 	}
 	return sent;
@@ -132,6 +149,15 @@ function sentSince(branch: readonly unknown[], since: number): number {
 /** The first line of what the mesh said, as a reason. */
 function reasonOf(said: string): string {
 	return said.split("\n")[0]?.trim() || "the mesh gave no reason";
+}
+
+/**
+ * `why` as the machine's count keeps it: a refusal names what the need
+ * is about, which are words drawn from the person's line, and the
+ * count holds none of those.
+ */
+function counted(why: string, about: string): string {
+	return why.replaceAll(about, "what it is about");
 }
 
 /** Put a need through `door`, a throw read as a refusal. */
@@ -164,7 +190,7 @@ export async function carryLine(
 ): Promise<void> {
 	const line = ownLineOf(read.words);
 	if (line.how !== "typed" && line.how !== "outside") return;
-	if (holdsLineNeed(line.words)) return;
+	if (holdsLineMark(line.words)) return;
 	const how = line.how;
 	const words = line.words;
 	const at = new Date(read.at).toISOString();
@@ -191,12 +217,12 @@ export async function carryLine(
 		ports.count(row(LINE_JUDGE, 0, "the session has no model"));
 		return;
 	}
-	const before = lastSaid(typed.branch());
+	const said = lastSaid(typed.branch());
 	const judgement = await judgeLine(
 		{
 			title: mission.title,
 			...(mission.summary !== undefined && { summary: mission.summary }),
-			...(before !== undefined && { before }),
+			...(said !== undefined && { before: said }),
 			at,
 			words,
 		},
@@ -219,59 +245,77 @@ export async function carryLine(
 		return;
 	}
 	const about = verdict.about;
-	const stays = (why: string, act: boolean) => {
-		ports.count(row(LINE_NEED, 0, why));
-		ports.keep({
-			at,
-			sha,
-			how,
-			verdict: "beyond",
-			by,
-			about,
-			sent: false,
-			why,
-		});
-		ports.tell(toldStayed(at, about, why), act);
+	const beyond = { at, sha, how, verdict: "beyond" as const, by, about };
+	// Held back on purpose: the session is asked for nothing, since
+	// telling it to act would have it send what was just held back.
+	const held = (why: string, more: string, stopped: boolean) => {
+		if (stopped) ports.count(row(LINE_NEED, 0, why));
+		ports.keep({ ...beyond, sent: false, why });
+		ports.tell(toldHeld(at, `${why}${more}`), false);
 	};
-	if (sentSince(typed.branch(), ports.now() - HOUR_MS) >= NEEDS_AN_HOUR) {
-		// Nothing to do about it this hour: telling it to act would have
-		// the session send what the cap just held back.
-		stays(`this session sent ${NEEDS_AN_HOUR} lines as needs this hour`, false);
+	const stays = (why: string) => {
+		ports.count(row(LINE_NEED, 0, counted(why, about)));
+		ports.keep({ ...beyond, sent: false, why });
+		ports.tell(toldStayed(at, about, why), true);
+	};
+	const before = await ports.wentBefore(sha);
+	// Nothing waits from here to the door, so lines judged at once each
+	// see the ones before them on their way.
+	const under = sending.get(typed.session) ?? new Set<string>();
+	const sent = sentIn(typed.log());
+	if (before || under.has(sha) || sent.some((one) => one.sha === sha)) {
+		// No stop of the mechanism: the need this line makes has gone.
+		held(
+			"the same words went as a need already",
+			", and a line goes once",
+			false,
+		);
+		return;
+	}
+	const since = ports.now() - HOUR_MS;
+	const lately = sent.filter((one) => one.at >= since).length;
+	if (lately + under.size >= NEEDS_AN_HOUR) {
+		held(
+			`this session sent ${NEEDS_AN_HOUR} lines as needs this hour`,
+			", the most one may, so this one went nowhere: say so to the person",
+			true,
+		);
 		return;
 	}
 	const door = ports.door();
 	if (door === undefined) {
-		stays("this session is not on the mesh", true);
+		stays("this session is not on the mesh");
 		return;
 	}
-	const went = await put(
-		door,
-		about,
-		lineNeedText({
-			at,
-			session: typed.session,
-			address: typed.address,
-			...(typed.quest !== undefined && { quest: typed.quest }),
-			machine: typed.machine,
-			how,
-			words,
-		}),
-	);
-	if (!went.sent) {
-		stays(reasonOf(went.said), true);
-		return;
+	sending.set(typed.session, under.add(sha));
+	try {
+		const went = await put(
+			door,
+			about,
+			lineNeedText({
+				at,
+				session: typed.session,
+				address: typed.address,
+				...(typed.quest !== undefined && { quest: typed.quest }),
+				machine: typed.machine,
+				how,
+				words,
+			}),
+		);
+		if (!went.sent) {
+			stays(reasonOf(went.said));
+			return;
+		}
+		ports.count(row(LINE_NEED, 1));
+		ports.keep({
+			...beyond,
+			sent: true,
+			...(went.message !== undefined && { need: went.message }),
+			to: went.reached,
+		});
+		ports.tell(toldWent(at, about, went.reached, went.message), false);
+	} finally {
+		under.delete(sha);
+		if (under.size === 0) sending.delete(typed.session);
 	}
-	ports.count(row(LINE_NEED, 1));
-	ports.keep({
-		at,
-		sha,
-		how,
-		verdict: "beyond",
-		by,
-		about,
-		sent: true,
-		...(went.message !== undefined && { need: went.message }),
-		to: went.reached,
-	});
-	ports.tell(toldWent(at, about, went.reached, went.message), false);
 }

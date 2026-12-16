@@ -81,9 +81,11 @@ export type OwnLineHow = "typed" | "outside" | "look" | "skill" | "start";
  * command line, so they read as typed there: on 15 December three
  * cells' briefs on one cloud machine were kept as lines the person
  * typed. Whoever's ask a sprout carries, nobody typed it to the
- * session it starts.
+ * session it starts. A sprout that names the cell its work comes from
+ * says so between the two halves, as most cells' sprouts do.
  */
-const SPROUT_OPENS = /^The (?:person|cell \S+) sprouted this session from /;
+const SPROUT_OPENS =
+	/^The (?:person|cell \S+) sprouted this session(?:, naming \S+ as the cell the work comes from,)? from /;
 
 /**
  * How `words`, a line a session read as the person's, came, and the

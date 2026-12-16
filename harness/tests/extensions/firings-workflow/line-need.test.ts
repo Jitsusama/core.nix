@@ -48,7 +48,7 @@ async function session(id: string) {
 	};
 	await fire("session_start", { reason: "startup" });
 	/** A line's count said, back once the session ends and it is kept. */
-	const counts = async (mechanism: string, fired: number, why?: string) => {
+	const counts = (mechanism: string, fired: number, why?: string) =>
 		sayLineCounted(pi.events, {
 			at: NOW,
 			mechanism,
@@ -57,7 +57,6 @@ async function session(id: string) {
 			ref: "ab".repeat(32),
 			...(why !== undefined && { why }),
 		});
-	};
 	const ends = (reason = "quit") => fire("session_shutdown", { reason });
 	return { pi, said, counts, ends };
 }
@@ -125,12 +124,14 @@ describe("the count of the lines the person types", () => {
 		]);
 	});
 
-	it("keeps nothing said after the session ended", async () => {
+	// A line still on its road as the session ends says its rows after
+	// this workflow's own end has run, and waits on each being kept.
+	it("keeps what is said after its own end has run", async () => {
 		const { counts, ends } = await session("a");
 
 		await ends();
 		await counts(LINE_JUDGE, 1);
 
-		expect(kept()).toEqual([]);
+		expect(await kept()).toMatchObject([{ mechanism: LINE_JUDGE, fired: 1 }]);
 	});
 });

@@ -9,8 +9,11 @@
  * without this one loaded loses only the count.
  *
  * It hurts nothing: no model is called, no entry is written to the
- * session and no message sent. Only a session's end waits on what is
- * still being kept, as the other counts do.
+ * session and no message sent. Each row's keeping is handed back to
+ * whoever said it, and a session's end waits on what is still being
+ * kept, as the other counts do. It listens as long as the bus lasts:
+ * a line still on its road while the session ends says its rows
+ * after this workflow's own end has run.
  */
 
 import type {
@@ -29,13 +32,13 @@ export function registerLineNeedCount(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx) => {
 		context = ctx;
 	});
-	const unlisten = onLineCounted(pi.events, (row) => {
+	onLineCounted(pi.events, (row) => {
 		const ctx = context;
-		if (ctx === undefined) return;
+		if (ctx === undefined) return Promise.resolve();
 		keeping = keeping.then(() => countAndTell(row, ctx));
+		return keeping;
 	});
 	pi.on("session_shutdown", async (event) => {
-		unlisten();
 		// The process may be going, so this one is waited on.
 		if (event.reason !== "reload") await keeping;
 	});

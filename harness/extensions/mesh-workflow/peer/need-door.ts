@@ -61,6 +61,7 @@ export function openNeedDoor(
 					intent: "finding",
 					about: need.about,
 					text: need.text,
+					answersNothing: true,
 				}),
 			);
 	});

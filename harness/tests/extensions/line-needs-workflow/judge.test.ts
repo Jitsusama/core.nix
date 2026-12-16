@@ -34,12 +34,18 @@ const WITHIN = '{"beyond": false, "about": ""}';
 
 /** A backend that answers each model as `answers` says, noting who was asked. */
 function backend(answers: Record<string, string | Error | undefined>) {
-	const asked: { model?: string; reasoning?: string; system: string }[] = [];
+	const asked: {
+		model?: string;
+		reasoning?: string;
+		system: string;
+		exact?: boolean;
+	}[] = [];
 	const complete: Complete = async (_registry, request) => {
 		asked.push({
 			model: request.model,
 			reasoning: request.reasoning,
 			system: request.systemPrompt,
+			...(request.exact !== undefined && { exact: request.exact }),
 		});
 		const answer = answers[request.model ?? ""];
 		if (answer instanceof Error) throw answer;
@@ -145,8 +151,10 @@ describe("judging a line with two models", () => {
 		await judgeLine(JUDGED, { light: LIGHT, own: OWN }, registry, complete);
 
 		expect(asked).toEqual([
-			{ model: "light-1", reasoning: "low", system: JUDGE_SYSTEM },
-			{ model: "deep-1", reasoning: "low", system: JUDGE_SYSTEM },
+			// `exact`: the prompt holds the person's line, so it goes to the
+			// model named or to none.
+			{ model: "light-1", reasoning: "low", system: JUDGE_SYSTEM, exact: true },
+			{ model: "deep-1", reasoning: "low", system: JUDGE_SYSTEM, exact: true },
 		]);
 	});
 

@@ -343,8 +343,15 @@ describe("how a line came, and the words kept of it", () => {
 		const byPerson =
 			"The person sprouted this session from the launcher. Their words: mend the rudder.";
 
+		const naming =
+			'The cell K3STRL sprouted this session, naming T3RN01 as the cell the work comes from, from its words: "mend the rudder".';
+
 		expect(ownLineOf(byCell, none)).toEqual({ how: "start", words: byCell });
 		expect(ownLineOf(byPerson, none)).toMatchObject({ how: "start" });
+		expect(
+			ownLineOf(naming, none),
+			"one that names the cell its work comes from",
+		).toMatchObject({ how: "start" });
 		expect(
 			ownLineOf(`why did ${byCell.toLowerCase()}`, none),
 			"a line that only quotes one",

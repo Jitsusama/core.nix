@@ -96,14 +96,21 @@ export type SettledLineNeeds =
 
 /**
  * The settings the package's config names. A config that can't be
- * read, or a section that is misshapen, settles nothing: a guess at
- * which realms carry would be a guess at where the person's words go.
+ * read, a section that is misshapen, and a section written beside
+ * `sections` rather than in it, which the loader drops, settle
+ * nothing: a guess at which realms carry would be a guess at where the
+ * person's words go, and a dropped `off` would read as on.
  */
 export async function settledLineNeeds(
 	load: () => Promise<ConfigLoadResult> = loadPackageConfig,
 ): Promise<SettledLineNeeds> {
 	const loaded = await load();
 	if (!loaded.ok) return { unread: loaded.error };
+	if (loaded.strays?.includes(LINE_NEEDS_SECTION)) {
+		return {
+			unread: `${LINE_NEEDS_SECTION} is written beside sections, not in it`,
+		};
+	}
 	const section = getSection(
 		loaded.config,
 		LINE_NEEDS_SECTION,

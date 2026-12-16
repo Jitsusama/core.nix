@@ -138,6 +138,22 @@ describe("the settings a machine's config gives", () => {
 		expect(read).toMatchObject({ unread: expect.stringContaining("realms") });
 	});
 
+	// The loader drops a section written at the root, so an `off` or an
+	// empty list there would read as nothing set, and a room would carry.
+	it("are unread where the section is written beside sections", async () => {
+		const read = await settledLineNeeds(async () => ({
+			ok: true,
+			path: "/etc/kestrel/config.json",
+			config: { version: 1, sections: {} },
+			strays: ["line-needs"],
+			strayValues: { "line-needs": { off: true } },
+		}));
+
+		expect(read).toMatchObject({
+			unread: expect.stringContaining("beside sections"),
+		});
+	});
+
 	it("are unread where the config can't be loaded", async () => {
 		const read = await settledLineNeeds(async () => ({
 			ok: false,

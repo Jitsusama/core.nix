@@ -51,6 +51,34 @@ export interface SideCompletionRequest {
 	 * (lib/mesh/line-judge.ts).
 	 */
 	readonly reasoning?: ThinkingLevel;
+	/**
+	 * Ask the model named by `provider` and `model` and no other. Left
+	 * out, a named model that can't be reached gives way to the next
+	 * that fits, which may be another provider's: right for a summary,
+	 * and wrong for a prompt that holds the person's words, which must
+	 * go only where the caller chose.
+	 */
+	readonly exact?: boolean;
+}
+
+/** The models to try for `request`, in order. */
+function candidatesFor(
+	registry: CompletionRegistry,
+	request: SideCompletionRequest,
+): ModelRef[] {
+	if (request.exact === true) {
+		const named =
+			request.provider !== undefined && request.model !== undefined
+				? registry.find(request.provider, request.model)
+				: undefined;
+		return named === undefined ? [] : [named];
+	}
+	return rankModels(
+		registry.getAvailable(),
+		request.current,
+		{ provider: request.provider, model: request.model },
+		(p, m) => registry.find(p, m),
+	);
 }
 
 /** The outcome of a side completion. */
@@ -76,7 +104,8 @@ function textOf(content: Array<{ type: string; text?: string }>): string {
  * Resolve a model and its auth from `registry`, run one
  * completion through `complete` and return the text and usage.
  *
- * Models are tried in `rankModels` order. A model that cannot be
+ * Models are tried in `rankModels` order, or the named one alone
+ * where the request is `exact`. A model that cannot be
  * reached (no auth, or an error saying it is not there) gives way
  * to the next; any other outcome, success or failure, is the
  * answer. A model `gone` remembers is passed over unasked, and one
@@ -92,12 +121,7 @@ export async function runSideCompletion(
 	complete: CompleteSimple,
 ): Promise<SideCompletionResult> {
 	const target = { provider: request.provider, model: request.model };
-	const candidates = rankModels(
-		registry.getAvailable(),
-		request.current,
-		target,
-		(p, m) => registry.find(p, m),
-	);
+	const candidates = candidatesFor(registry, request);
 	const missing = toldMissing(target, candidates);
 	if (missing !== undefined) request.onNotice?.(missing);
 	if (candidates.length === 0) {

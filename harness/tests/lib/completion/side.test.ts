@@ -209,6 +209,49 @@ describe("runSideCompletion against a fake completion backend", () => {
 		expect(result.usage?.totalTokens).toBe(2);
 	});
 
+	// A prompt that holds the person's words goes where its caller chose
+	// or nowhere: never on to the next model that fits.
+	it("asks no other model where the named one must be the one", async () => {
+		const named = { id: "light-1", provider: "osprey" };
+		const tried: string[] = [];
+		const only: CompletionRegistry = {
+			getAvailable: () => [glm, named],
+			find: (provider, model) =>
+				provider === named.provider && model === named.id ? named : undefined,
+			getApiKeyAndHeaders: async (model) => {
+				tried.push(model.id);
+				return { ok: false, error: "no key" };
+			},
+		};
+
+		const unkeyed = await runSideCompletion(
+			only,
+			{
+				systemPrompt: "s",
+				prompt: "hi",
+				provider: "osprey",
+				model: "light-1",
+				exact: true,
+			},
+			unreachable,
+		);
+		const unknown = await runSideCompletion(
+			only,
+			{
+				systemPrompt: "s",
+				prompt: "hi",
+				provider: "osprey",
+				model: "light-9",
+				exact: true,
+			},
+			unreachable,
+		);
+
+		expect(unkeyed).toMatchObject({ ok: false, model: "light-1" });
+		expect(unknown).toMatchObject({ ok: false, error: "no model available" });
+		expect(tried).toEqual(["light-1"]);
+	});
+
 	it("asks for thinking only where its caller names how hard", async () => {
 		const asked: unknown[] = [];
 		const complete: CompleteSimple = async (_model, _context, options) => {

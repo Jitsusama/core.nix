@@ -25,11 +25,16 @@ const row = (mechanism: string, more: Partial<Held> = {}): Held => ({
 	...more,
 });
 
+/** A listener that keeps what it hears in `heard`, at once. */
+const into = (heard: Held[]) => async (held: Held) => {
+	heard.push(held);
+};
+
 describe("a line's counts on the bus", () => {
 	it("are heard as they were said, the judge's and the need's", () => {
 		const bus = fakePi().events;
 		const heard: Held[] = [];
-		onLineCounted(bus, (held) => heard.push(held));
+		onLineCounted(bus, into(heard));
 		const stayed = row(LINE_NEED, { fired: 0, why: "no node answered" });
 
 		sayLineCounted(bus, row(LINE_JUDGE));
@@ -41,7 +46,7 @@ describe("a line's counts on the bus", () => {
 	it("are heard no more once the listener stops", () => {
 		const bus = fakePi().events;
 		const heard: Held[] = [];
-		const stop = onLineCounted(bus, (held) => heard.push(held));
+		const stop = onLineCounted(bus, into(heard));
 
 		stop();
 		sayLineCounted(bus, row(LINE_JUDGE));
@@ -58,10 +63,43 @@ describe("a line's counts on the bus", () => {
 	])("leave out %s", (_what, said) => {
 		const pi = fakePi();
 		const heard: Held[] = [];
-		onLineCounted(pi.events, (held) => heard.push(held));
+		onLineCounted(pi.events, into(heard));
 
 		pi.events.emit("agentic-harness.pi/firings/line-counted", said);
 
 		expect(heard).toEqual([]);
+	});
+
+	it("are said to be kept only once every keeper has kept them", async () => {
+		const bus = fakePi().events;
+		let keep = () => {};
+		let kept = false;
+		onLineCounted(
+			bus,
+			() =>
+				new Promise<void>((resolve) => {
+					keep = () => {
+						kept = true;
+						resolve();
+					};
+				}),
+		);
+
+		let said = false;
+		const saying = sayLineCounted(bus, row(LINE_JUDGE)).then(() => {
+			said = true;
+		});
+		await Promise.resolve();
+		expect(said).toBe(false);
+
+		keep();
+		await saying;
+		expect(kept).toBe(true);
+	});
+
+	it("are said at once where nothing keeps them", async () => {
+		await expect(
+			sayLineCounted(fakePi().events, row(LINE_JUDGE)),
+		).resolves.toBeUndefined();
 	});
 });

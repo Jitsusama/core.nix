@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	lastSaid,
 	missionOf,
+	questOf,
 } from "../../../extensions/line-needs-workflow/mission.ts";
 import { BEFORE_CHARS } from "../../../lib/mesh/line-judge.ts";
 
@@ -36,6 +37,39 @@ function readme(front: string, body: string): void {
 const FRONT = `id: ${QUEST}\nkind: quest\nstatus: active\npriority: active`;
 const BODY =
 	"# Mend the Skiff's Rudder\n\n## 📋 Summary\n\nThe rudder sticks at full lock.\nFit a new pin.\n\n## 🧭 Journey\n\n- cut the pin\n";
+
+describe("the quest a session has loaded", () => {
+	const record = (text: string) =>
+		writeFileSync(join(root, "session-a.json"), text);
+
+	it("is the one its record names", () => {
+		record(JSON.stringify({ quest: QUEST }));
+
+		expect(questOf("session-a", root)).toEqual({ quest: QUEST });
+	});
+
+	it("is none where it has no record, or its record names none", () => {
+		expect(questOf("session-a", root)).toEqual({});
+		record(JSON.stringify({ focus: null }));
+		expect(questOf("session-a", root)).toEqual({});
+	});
+
+	// Such a record may be a kept-home quest's: nothing says it is not.
+	it.each([
+		["is half written", '{"quest": "QEST-2026'],
+		["is no record", '"QEST-20261216-SKIFF1"'],
+	])("can't be told where its record %s", (_how, text) => {
+		record(text);
+
+		expect(questOf("session-a", root)).toBe("unreadable");
+	});
+
+	it("can't be told where its record is there and won't open", () => {
+		mkdirSync(join(root, "session-a.json"));
+
+		expect(questOf("session-a", root)).toBe("unreadable");
+	});
+});
 
 describe("the mission of the session a line was typed to", () => {
 	it("is its quest's title and summary", () => {

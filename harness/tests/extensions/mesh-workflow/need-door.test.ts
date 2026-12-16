@@ -6,12 +6,18 @@
  */
 
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lineNeedIn, lineNeedText } from "../../../lib/mesh/line-need.ts";
 import { shortId } from "../../../lib/mesh/message.ts";
 import { findNeedDoor } from "../../../lib/mesh/need-door.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
-import { fixture, peer, session, startSession } from "./support/mesh.ts";
+import {
+	fixture,
+	fromElsewhere,
+	peer,
+	session,
+	startSession,
+} from "./support/mesh.ts";
 import { asker, expectSentToNobody, tiedTo } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
@@ -24,7 +30,7 @@ async function besideLive(title: string) {
 		[asker, { key: "cell:5HJZ8Z", title }],
 		[tiedTo("5HJZ8Z")],
 	);
-	return startSession(env);
+	return startSession(env, { isIdle: () => true });
 }
 
 /** A line typed to the fixture's session, as its need carries it. */
@@ -55,6 +61,31 @@ describe("the door a session on the mesh opens for a need", () => {
 		expect(lineNeedIn(message?.text ?? "")?.words).toBe(
 			"a carry should keep its tree's network.\nwhy doesn't it?",
 		);
+	});
+
+	// News to the one cell whose question this peer took up is taken for
+	// its answer; a line the harness carries is nobody's answer.
+	it("answers no question the cell it reaches asked this session", async () => {
+		const { emit, sent } = await besideLive("Carry a Session");
+		fromElsewhere({
+			from: "5HJZ8Z",
+			intent: "question",
+			to: ["@7M6JKG"],
+			text: "which tree did the carry leave?",
+		});
+		await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+		const went = await findNeedDoor({ emit })?.({ about: "carry", text: TEXT });
+
+		expect(went).toMatchObject({ sent: true, reached: ["5HJZ8Z"] });
+		expect(went?.said).not.toContain("It answers");
+		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
+		const need = transport
+			.ids()
+			.map((id) => transport.read(id))
+			.find((message) => message?.intent === "finding");
+		expect(need).toMatchObject({ to: ["@5HJZ8Z"] });
+		expect(need).not.toHaveProperty("re");
 	});
 
 	it("hands back the mesh's refusal where no cell works on it", async () => {

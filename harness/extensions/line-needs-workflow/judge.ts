@@ -93,6 +93,9 @@ async function ask(
 			systemPrompt: JUDGE_SYSTEM,
 			prompt: judgePrompt(judged),
 			reasoning: "low",
+			// The prompt holds the person's line: it goes to this model or
+			// to none.
+			exact: true,
 			signal: AbortSignal.timeout(JUDGE_WITHIN_MS),
 		});
 	} catch (error) {
