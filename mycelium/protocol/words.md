@@ -1,7 +1,7 @@
 ## Words
 
-- **Machine:** one computer, whether Joel's, one on his network or one in
-  a cloud. Every machine runs the same node.
+- **Machine:** one computer, whether the person's own, one on their
+  network or one in a cloud. Every machine runs the same node.
 - **Node:** mycelium's program, one per machine and realm.
 - **Realm:** a set of machines that link, such as work or personal.
   Nothing crosses between realms, not even presence, but the text a

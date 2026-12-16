@@ -325,6 +325,7 @@ impl Holdings {
         if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
             self.let_go_stood(shared, standing);
         }
+        self.regrows_still(shared);
         self.settle(shared);
     }
 

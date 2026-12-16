@@ -14,6 +14,7 @@
 // plans. Imported as Posts.
 .pragma library
 .import "MarginCatFollows.js" as Follows
+.import "MarginCatLeaps.js" as Leaps
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
 .import "MarginCatRounds.js" as Rounds
@@ -65,7 +66,9 @@ function packs(to, seen, keeps, hurried) {
 // once (MarginCatFollows.js); or, her way all `along` level tops, packs
 // in that hurry, stands with its bag on, and once the ledge is laid at
 // her seat to be and it's told of her `chase`, runs after her in sight
-// (Follows.runs).
+// (Follows.runs); or, her way climbing, waits there in sight until
+// she's whole on her new top and goes after her from top to top by the
+// `chase`'s `legs` (Leaps.waits, Leaps.goes).
 // The letter it holds out goes with her in its jaws; with nothing left
 // for him that one is gone too, from its jaws where it stood with its
 // bag on already.
@@ -83,11 +86,20 @@ function leaves(to, wanted) {
         Mail.show(to, Mail.HELD.stands, "loads", { held: null, puppy: Mail.posed(
             Mail.DRAWN.posts[Trots.STOOD], now.puppy.x, "laden", now.puppy.faces) });
     }
-    if (wanted.laid) {
+    if (now.puppy.set === "laden" && (now.puppy.lifted ?? 0) !== 0 && !runs) {
+        // On another top than hers, with no way to her from it.
+        Leaps.quits(to);
+    } else if (wanted.laid) {
         now.seen = 0;
         Rounds.goes(to, 1);
     } else if (runs) {
-        if (to.chase && now.puppy.set === "laden") {
+        if (to.chase?.legs && now.puppy.set === "laden") {
+            if (to.chase.waits) {
+                Leaps.waits(to, to.chase.faces);
+            } else {
+                Leaps.goes(to, to.chase);
+            }
+        } else if (to.chase && now.puppy.set === "laden") {
             Follows.runs(to, to.chase);
         }
     } else if (flies || wanted.leaves !== null) {

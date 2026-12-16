@@ -13,6 +13,7 @@ import {
 	spend,
 	withinBudget,
 } from "./cloud-shell.ts";
+import { NONE, ranByFind, startsAt } from "./cloud-shell-hands.ts";
 import {
 	callReadings,
 	mainReadings,
@@ -48,41 +49,6 @@ export const SHELLS = new Set([
 
 /** Programs that run the file they are given, which this can't read. */
 const PROGRAMS = /^(python[0-9.]*|node|nodejs|deno|bun|tsx|ruby|perl)$/;
-
-const NONE: ReadonlySet<string> = new Set();
-
-/** Words of the shell's own that stand before the command they run. */
-const KEYWORDS = new Set([
-	"if",
-	"then",
-	"elif",
-	"else",
-	"do",
-	"while",
-	"until",
-	"!",
-	"{",
-]);
-
-/**
- * Words a command starts with that run the rest of it, each with its
- * flags that hold the next word, as `sudo -u NAME`. A flag or a
- * number is passed without being named here.
- */
-const WRAPPERS = new Map<string, ReadonlySet<string>>([
-	["sudo", new Set(["-u", "-g", "-h", "-p", "-D", "-R", "-U", "--user"])],
-	["doas", new Set(["-u"])],
-	["env", new Set(["-u", "-C", "--unset", "--chdir"])],
-	["timeout", new Set(["-s", "--signal"])],
-	["stdbuf", new Set(["-i", "-o", "-e"])],
-	["time", NONE],
-	["nice", NONE],
-	["ionice", NONE],
-	["nohup", NONE],
-	["exec", NONE],
-	["command", NONE],
-	["setsid", NONE],
-]);
 
 /** Flags that hold the next word, by the program they are given to. */
 const HOLDS_NEXT: Record<string, ReadonlySet<string>> = {
@@ -267,16 +233,22 @@ function stepsIn(
 	});
 }
 
-/** The steps of one command, by its `words`. */
+/**
+ * The steps of one command, by its `words`. A `cd` moves the shell
+ * only where the shell runs it: one that `xargs`, `find` or another
+ * program past the first wrappers runs moves that program alone.
+ */
 function stepsFor(words: readonly ShellWord[]): Step[] {
-	const at = startsAt(words);
+	const passed: number[] = [];
+	const at = startsAt(words, passed);
 	const first = words[at]?.text ?? "";
-	if (first === "popd") return [{ to: undefined }];
-	if (first !== "cd" && first !== "pushd")
-		return scriptOf(words).map((run) => ({ run }));
+	const runs = scriptOf(words).map((run) => ({ run }));
+	const own = passed.every((nth) => words[nth]?.text === "builtin");
+	if (!own || !/^(cd|pushd|popd)$/.test(first)) return runs;
+	if (first === "popd") return [...runs, { to: undefined }];
 	const to = words[at + 1]?.text;
 	const plain = to !== undefined && !/[$`*?]|^-/.test(to);
-	return [{ to: plain ? to : undefined }];
+	return [...runs, { to: plain ? to : undefined }];
 }
 
 /**
@@ -652,8 +624,34 @@ function kept(rest: string, rooted: boolean): string[] {
 	return left;
 }
 
-/** The script one simple command runs, where it runs one. */
+/**
+ * The scripts one simple command runs: its own program's, or each
+ * that a `find` runs for it, and before them the file a wrapper may
+ * be where it is written by a path and isn't one known by any, as
+ * `scripts/watch` is a file before it is the program `watch`.
+ */
 function scriptOf(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
+	const passed: number[] = [];
+	startsAt(words, passed);
+	const files = passed
+		.filter((nth) => words[nth]?.text.includes("/"))
+		.map((nth) => byPath(words, nth));
+	const ran = ranByFind(words);
+	const runs = ran.length > 0 ? ran.flatMap(scriptOf) : ownScript(words);
+	return [...files, ...runs];
+}
+
+/** The file the word at `at` runs by its path, with the words after it. */
+function byPath(
+	words: readonly ShellWord[],
+	at: number,
+): Omit<ScriptRun, "folder"> {
+	const [path = "", ...args] = words.slice(at).map((word) => word.text);
+	return { path, kind: "named", args };
+}
+
+/** The script a command's own program runs, where it runs one. */
+function ownScript(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
 	const at = startsAt(words);
 	const first = words[at];
 	if (first === undefined) return [];
@@ -673,9 +671,7 @@ function scriptOf(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
 	}
 	// A file run by its own path; a bare name is looked up on PATH,
 	// which this doesn't follow.
-	if (first.text.includes("/"))
-		return [{ path: first.text, kind: "named", args: rest }];
-	return [];
+	return first.text.includes("/") ? [byPath(words, at)] : [];
 }
 
 /** Which program's flags a name's are read as, where it runs a file. */
@@ -684,38 +680,6 @@ function familyOf(name: string): string | undefined {
 	if (/^python/.test(name)) return "python";
 	if (/^(node|nodejs|deno|bun|tsx)$/.test(name)) return "node";
 	return PROGRAMS.test(name) ? "other" : undefined;
-}
-
-/**
- * Where a command's own program stands: past the shell's keywords,
- * each `NAME=value`, and a wrapper with its flags, its numbers and its
- * own `NAME=value`, as in `sudo -E env TZ=UTC timeout 30 ./deploy.sh`
- * and `then bash deploy.sh`, and past the name a function is given
- * where its body stands on the same line. The shell runs the word
- * there as a program however it is quoted.
- */
-export function startsAt(words: readonly ShellWord[]): number {
-	let at = 0;
-	for (;;) {
-		const text = words[at]?.text ?? "";
-		if (text === "function") at += 2;
-		else if (KEYWORDS.has(text)) at += 1;
-		else break;
-	}
-	let holds: ReadonlySet<string> | undefined;
-	while (at < words.length) {
-		const text = words[at]?.text ?? "";
-		const wrapper = WRAPPERS.get(programName(text));
-		if (/^[A-Za-z_]\w*=/.test(text)) at += 1;
-		else if (wrapper !== undefined) {
-			holds = wrapper;
-			at += 1;
-		} else if (holds === undefined) break;
-		else if (holds.has(text)) at += 2;
-		else if (/^(-.*|\d+(\.\d+)?[smhd]?)$/.test(text)) at += 1;
-		else break;
-	}
-	return at;
 }
 
 /**

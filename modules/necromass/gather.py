@@ -128,6 +128,12 @@ is judged by its own machine's logs alone, so a cell a log on another machine ca
 said to have ended as its record says, not as a septum. Nothing here starts a session or
 asks anything of a person.
 
+It greets the node before it asks for the watch, since a node speaks the interface a watch
+is asked in only on a connection that opens so, and takes any other for one in its own
+words, which it refuses and then holds open, silent. So silence is never taken for a watch:
+a node that answers the watch nothing within two of the waits before a dial, or in words
+that aren't a watch's, is said not to be watched, with what it said, and dialled again.
+
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
 mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
@@ -398,6 +404,9 @@ MINDS_AT_MOST = 8
 RUN_AT_MOST = 8192
 # How long the watch waits before it dials a node that hung up or wasn't there again.
 DIALS_AGAIN = 30.0
+# How many of those waits a node dialled has to answer the watch with what it holds, before
+# it is said not to be watched and dialled again: a node answers in the second it is asked.
+GREETED_WITHIN = 2
 # What begins a pass of every machine, as the watch says it.
 AS_IT_STARTS = "as the watch starts"
 A_DAY_ON = "a day after the last"
@@ -1661,6 +1670,23 @@ class RefusedError(ConnectionError):
         super().__init__(f"the node refused the watch: {plain(code)}")
 
 
+class UnansweredError(ConnectionError):
+    """A node that answered the watch nothing in the time one has."""
+
+    def __init__(self, seconds: float) -> None:
+        """Say it as why the node isn't watched."""
+        super().__init__(f"the node answered the watch nothing in {seconds:g} seconds")
+
+
+class OtherWordsError(ConnectionError):
+    """A node that answered the watch in words that aren't a watch's, and what it said."""
+
+    def __init__(self, line: bytes) -> None:
+        """Say it as why the node isn't watched."""
+        said = plain(line.decode(errors="replace"))
+        super().__init__(f"the node took the watch for another ask: {said}")
+
+
 @dataclass(frozen=True)
 class End:
     """An end the node told of: when its pass is due, where it was, and whose.
@@ -1708,13 +1734,21 @@ def begun_by(names: list[str], ripe: list[End]) -> str | None:
 class Node:
     """The node's interface, watched for sessions that end on other machines."""
 
-    def __init__(self, path: Path) -> None:
-        """Dial the node and ask it to tell each session's state and machine as they move."""
+    def __init__(self, path: Path, answers_within: float) -> None:
+        """Dial the node and ask it to tell each session's state and machine as they move.
+
+        It is greeted first: a node takes a connection that opens with any other ask for
+        one in its own words, refuses the watch in those and keeps the line open, saying
+        nothing after.
+        """
         self.where: dict[str, str] = {}
         # The sessions told as ended, so one that then goes is told once.
         self.told: set[str] = set()
         # Whether the node has answered the watch with what it holds.
         self.watched = False
+        # How long its first answer is waited for, and until when.
+        self.answers_within = answers_within
+        self.answers_by = time.monotonic() + answers_within
         self.unread = b""
         self.link = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # A node that is there and takes no call is one that isn't there.
@@ -1722,7 +1756,8 @@ class Node:
         try:
             self.link.connect(str(path))
             watch = {"id": 1, "ask": "watch", "kind": "session", "when": ["state", "machine"]}
-            self.link.sendall(json.dumps(watch).encode() + b"\n")
+            asks = [{"id": 0, "ask": "hello"}, watch]
+            self.link.sendall(b"".join(json.dumps(ask).encode() + b"\n" for ask in asks))
         except OSError:
             self.link.close()
             raise
@@ -1734,10 +1769,17 @@ class Node:
     def ended_on(self, wait: float) -> set[tuple[str, str, bool]]:
         """Wait at most this long, and give each session that ended or went, by its machine.
 
-        It raises where the node hung up or refused the watch, so whoever watches dials again.
+        It raises where the node hung up or refused the watch, so whoever watches dials again,
+        and where it answered the watch nothing in the time one has, or in no words of a
+        watch's: a watch that hears nothing is told from one with nothing to hear.
         """
+        left = self.answers_by - time.monotonic()
+        if not self.watched:
+            wait = min(wait, max(left, 0.0))
         readable, _, _ = select.select([self.link], [], [], max(wait, 0.0))
         if not readable:
+            if not self.watched and left <= wait:
+                raise UnansweredError(self.answers_within)
             return set()
         heard = self.link.recv(1 << 16)
         if not heard:
@@ -1759,6 +1801,10 @@ class Node:
             return set()
         if (refused := within(answer, "error")) is not None:
             raise RefusedError(words(within(refused, "code")) or "with no code")
+        # Every answer of the interface bears the id it was asked with; one that bears none
+        # is the node's own protocol's, which took the ask for one of its own.
+        if isinstance(answer, dict) and "id" not in answer:
+            raise OtherWordsError(line)
         # The first answer holds every session as it stands, and each after it only what
         # moved: a session's machine is said once and when it moves.
         first = isinstance(within(answer, "records"), list)
@@ -2003,7 +2049,8 @@ class Watch:
     def hear(self, wait: float) -> None:
         """Wait at most this long for the node to tell of ends, dialling it where it's gone."""
         try:
-            self.node = self.node or Node(self.socket)
+            greeted = GREETED_WITHIN * self.ask.paces.dials
+            self.node = self.node or Node(self.socket, greeted)
             heard = self.node.ended_on(wait)
             if self.node.watched:
                 self.unwatched = None

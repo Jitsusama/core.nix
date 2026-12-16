@@ -115,8 +115,8 @@ does, so the wait never uses it up (see
 | benchmark | `cargo bench`, `hyperfine` | timed | 2 GiB |
 | stamp | a deploy's whole suite: `node deploy/suite.mjs` or `node estero/suite.mjs`, and `npm test` run in a folder of a timed project (below); only the capped build starts beside one | timed | 4 GiB |
 | timed-run | one of a timed project's paired timings: `node tools/timed.mjs` run in one of its folders, whatever it times | timed | 4 GiB |
-| build | Nix builds and checks, evaluations of a whole machine or home (`nix eval` or `nix-instantiate` naming nixosSystem, nixosConfigurations, system.build or toplevel), `rg` and `git grep` over a whole World checkout, `nixos-rebuild`, `home-manager switch`, `darwin-rebuild`, cargo's builds and tests (aliases, toolchains and flags too), `make -j`, `cmake --build`, `go build` and `go test`, vitest and the pnpm scripts that run it (`pnpm check`, `pnpm test`, `pnpm test:<lane>`), type checks (`tsc`, `vue-tsc` and `tsgo` by name or a bin folder's path, and a `typecheck` or `type-check` script run by pnpm, yarn, bun or `npm run`; not a version, help, `--init`, `--showConfig`, `--clean` or watch run), `changed-checks`, `nix-fast-build`, `nix eval` of every check | bulk | 4 GiB |
-| world-walk | `git push`, `fetch`, `pull`, `clone`, `gc`, `repack`, `pack-objects`, `rebase`, `cherry-pick`, `revert`, `merge` or `sparse-checkout` in or against a World checkout; not `-h` or `--help` given just before or after the subcommand, nor a rebase's, pick's, revert's or merge's `--abort`, `--quit`, `--show-current-patch` or `--edit-todo`, nor `sparse-checkout` alone, its `list` or `check-rules` | bulk | 6 GiB |
+| build | Nix builds and checks, evaluations of a whole machine or home (`nix eval` or `nix-instantiate` naming nixosSystem, nixosConfigurations, system.build or toplevel), a build by a heavy builder the config tells (below), `rg` and `git grep` over a whole heavy checkout, `nixos-rebuild`, `home-manager switch`, `darwin-rebuild`, cargo's builds and tests (aliases, toolchains and flags too), `make -j`, `cmake --build`, `go build` and `go test`, vitest and the pnpm scripts that run it (`pnpm check`, `pnpm test`, `pnpm test:<lane>`), type checks (`tsc`, `vue-tsc` and `tsgo` by name or a bin folder's path, and a `typecheck` or `type-check` script run by pnpm, yarn, bun or `npm run`; not a version, help, `--init`, `--showConfig`, `--clean` or watch run), `changed-checks`, `nix-fast-build`, `nix eval` of every check | bulk | 4 GiB |
+| world-walk | `git push`, `fetch`, `pull`, `clone`, `gc`, `repack`, `pack-objects`, `rebase`, `cherry-pick`, `revert`, `merge` or `sparse-checkout` in or against a heavy checkout the config tells (below); not `-h` or `--help` given just before or after the subcommand, nor a rebase's, pick's, revert's or merge's `--abort`, `--quit`, `--show-current-patch` or `--edit-todo`, nor `sparse-checkout` alone, its `list` or `check-rules` | bulk | 6 GiB |
 
 A timed project is one whose runs are timings, so each waits for the
 machine to itself as a stamp or a timed-run does. The package names
@@ -131,29 +131,53 @@ each part of the folder's path, the folders above it too, so a word
 most paths hold times every suite under them: tell the project's own
 name, in the case its folder is written in. A session
 reads them as it starts, whether or not its queue folder is found
-yet, and again at each command that may be such a
-run (`mayBeTimed` in `queue.ts`, the queue's own reading with every
-folder taken as a timed project's, read on into each shell's body
-whatever else the command runs and over each step alone, since a
-reader of its steps takes one there), and carries them in its queueing
-(`turn.ts`), so a command the host's own process reads for it is read
+yet, and again at each shell call, with the heavy builders and
+checkouts the same section tells (below), and carries them in its
+queueing (`turn.ts`), so a command the host's own process reads for it is read
 by the same words. What reads a command step by step is handed them
 too, since a step read alone is a timed run only by its wrapper's
 path: the step a job or its lease is named by, the plan asked of
 Nix, and the refusals of VM work chained after a build
 (`extensions/shell-habit-interceptor`) and of a VM check that should
 be sent (`extensions/remote-check-interceptor`), which read them from
-the config for a command that may be such a run. A machine told none
+the config at each command. A machine told none
 times none of its runs, and so does one whose list can't be read,
 which warns its person once, saying that none is timed and why; its
 guards still refuse by the machine's name where that is in shape
 (below). `quest config` says the words the config tells, or why none
 is read.
 
-A world-walk is git walking World's objects: the folder it runs in,
-a `cd` before it, its `-C`, `--git-dir` or `--work-tree`, or a path
-it names is under `~/world`,
-where World's git and every World tree live. At most two run at once,
+A heavy builder is a build tool of one place's own, and a heavy
+checkout a repository so large that git's walks of its objects must
+take turns. The package names neither: the machine's config tells
+them, as `heavyBuilders` and `heavyCheckouts` in its `workplace`
+section (`lib/internal/workplace/heavy.ts`, which gives the shape of
+each). A builder is a program and what its verbs do: its `builds`
+wait a build's turn, its `builds` and `tests` are refused on the
+person's own machine, its `environments` build a dev environment, and
+its `evaluates` names a run of evaluation tests, held to their
+memory. A program is told once: a list naming one twice is out of
+shape. A checkout is a folder of the home, with the one git its
+trees share, the roots a search from which covers the whole of it,
+and where a machine that keeps it apart from the home has it. A
+fetch of main is answered by another's only where one checkout is
+told: with more, each fetch takes its own turn. A
+session reads both as it starts and again at each shell call, and
+carries them in its queueing beside the timed projects, and whatever
+reads a command step by step is handed them too. Handed none, a
+command is read as on a machine with no heavy work of its own. A key
+the config doesn't tell, or tells in a shape that can't be read, is
+read as the queue knew it before a config could tell it
+(`lib/internal/priority/told-before.ts`), so a machine whose config
+is older than its harness orders its work as it did; one that can't
+be read is said to the person once, with why. That file leaves once
+every machine's config tells both keys. `quest config` says what the
+config tells of each.
+
+A world-walk is git walking a heavy checkout's objects: the folder it
+runs in, a `cd` before it, its `-C`, `--git-dir` or `--work-tree`, or
+a path it names is under the checkout's folder in the home,
+where its git and every tree of it live. At most two run at once,
 however much memory reads free: on 4 November 3 to 5 ran at once from
 different sessions, each mapping 3 to 6 GB of packs and evicting the
 others', and the kernel killed six times in 18 minutes with 18.9 GB of
@@ -210,9 +234,9 @@ the ref in its own shell as it starts and ends, since a fetch piped
 into `grep` can exit 1 having fetched. Its outcome carries
 `walk`, `movedMain` and `answered`.
 
-A cloud room keeps World in World's own layout at
-`/world/home/world`, which the home's `world` doesn't name, so the
-queue took a push from there for no push of World: three seats on one
+A cloud room keeps such a checkout apart from the home, at the folder
+its `apart` tells, which the home's folder doesn't name, so the
+queue took a push from there for no push of it: three seats on one
 room found theirs sitting 5 to 11 minutes in the LFS hook on 5
 December. Such a push is given the push hooks below and nothing else
 of the queue's: it waits for no turn and holds no walk's place, since
@@ -278,21 +302,20 @@ file, and a call that only asks for help or the version, walk nothing.
 Until 2026-12-08 the guard refused the search once and let the same
 search through when made again, which held a search the person asked
 for until a second word. The queue reads it as a build, as it does a
-search of a whole World checkout, so it waits its turn.
+search of a whole heavy checkout, so it waits its turn.
 `/guards home-search block` refuses it every time. Other walkers (`ag`, `ack`, `ugrep`, `tree`, `du`), `bash -c`
 and a home held in a variable go unread.
 
-On the person's own machine, a `tec build`, `tec install` or `tec
-test`, and a `nix build`, `nix flake check` or `nix-build` run in a
-World folder or naming one, are refused by the `world-build-here`
-guard, in block mode. Which machine that is the package config tells,
-as `ownMachine` in its `workplace` section
+On the person's own machine, a told heavy builder's build or test,
+and a `nix build`, `nix flake check` or `nix-build` run in a heavy
+checkout's folder or naming one, are refused by the
+`world-build-here` guard, in block mode. Which machine that is the
+package config tells, as `ownMachine` in its `workplace` section
 (`lib/internal/workplace/workplace.ts`): the package holds no
-machine's name. The guard (`own-machine.ts`) reads the config, and
-this machine's name, for a call it would refuse there and for no
-other, and reads them then,
-so a config set or mended while a session runs counts at the next
-such call. Its name is this machine's whatever the case of either. A
+machine's name. The guard (`own-machine.ts`) reads the config at each
+shell call, since the builders are the config's to tell, and this
+machine's name for a call that names a builder, so a config set or
+mended while a session runs counts at the next call. Its name is this machine's whatever the case of either. A
 machine told none refuses nothing, as any machine that isn't the
 person's own; one whose config can't be read, or whose `ownMachine`
 isn't in the shape read, refuses nothing either and warns its
@@ -304,18 +327,20 @@ while it stays broken the same way, and again where it breaks another
 way or was read since and broke anew. `quest config` names the file,
 and says the name the config tells beside the one
 this machine goes by. The machine is the person's, and saying so didn't hold: on 3
-December three World builds there took the load to 38 and the CPU
+December three such builds there took the load to 38 and the CPU
 pressure to 58%. The refusal names a lent builder (`nix-offload there`
-from the tree) for a Nix build and a cloud room (mesh_sprout) for tec.
-A zone's dev environment is refused there too: `dev up`, under any
-wrapper, in a World folder, and `nix develop`, `nix print-dev-env` or
+from the tree) for a Nix build and a cloud room (mesh_sprout) for a
+told builder's.
+A dev environment is refused there too: a told builder's
+`environments` verb, under any
+wrapper, in a heavy checkout's folder, and `nix develop`, `nix print-dev-env` or
 `nix shell` of the flake where it stands, since the Nix daemon sends
 its build to a lent builder with its inputs over the home line (about
 580 MB for one zone on 4 December). Its refusal says so and names a
 room.
 The command is read as the queue reads it, past prefixes, `find
 -exec`, substitutions and `bash -c`; a step sent elsewhere, quoted
-words and reads such as `tec query` and `nix eval` go ahead, as does
+words and reads such as a builder's queries and `nix eval` go ahead, as does
 any build on another machine.
 
 Watchers such as `cargo watch` and `bacon` are left out, since they

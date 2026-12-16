@@ -1048,15 +1048,32 @@ class Watched:
         return machines
 
     def hears(self, *answers: Mapping[str, object]) -> socket.socket:
-        """Take the watch's call as the node, check what it asks, and answer it with these."""
+        """Take the watch's call as the node, check what it asks, and answer it with these.
+
+        As a node does, which speaks the interface a watch is asked in only on a connection
+        that opens with `hello`, and answers that first.
+        """
         node, _ = self.listener.accept()
         with node.makefile("rw") as told:
+            greeting = json.loads(told.readline())
+            assert greeting == {"id": 0, "ask": "hello"}, f"the watch opened with {greeting}"
+            kinds = {"session": {"live": ["state", "machine"]}}
+            hello = {"id": 0, "version": 1, "domain": "node", "state": "answering", "kinds": kinds}
             ask = json.loads(told.readline())
             asks = ("watch", "session", ["state", "machine"])
             assert (ask["ask"], ask["kind"], ask["when"]) == asks, ask
-            answered = [{"id": ask["id"], **answer} for answer in answers]
+            answered = [hello, *({"id": ask["id"], **answer} for answer in answers)]
             told.write("".join(json.dumps(answer) + "\n" for answer in answered))
             told.flush()
+        return node
+
+    def hears_as_another_ask(self, *said: str) -> socket.socket:
+        """Take the watch's call as a node that takes it for no watch, and say only these.
+
+        The line stays open after, as a node's does that refused an ask in its own words.
+        """
+        node, _ = self.listener.accept()
+        node.sendall("".join(f"{line}\n" for line in said).encode())
         return node
 
 
@@ -1188,6 +1205,26 @@ def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
         refusal = {"code": "unknown-ask", "message": "no such ask"}
         with watching.hears({"error": refusal}):
             ends(watching, re.escape("  the node refused the watch: unknown-ask"))
+
+
+def a_node_that_hears_no_watch_is_said_and_dialled_again(realm: Realm) -> None:
+    realm.machine("far-one").log(1, written=LONG_QUIET)
+    unwatched = "the node isn't watched: "
+    with watched(realm, "--json", f"--dials-again={PAUSE}") as watching:
+        watching.passed()
+        # A node that takes the ask for one of its own protocol's refuses it in a line that
+        # bears no id, and hangs up on nothing.
+        refusal = '{"Err":"not a request: unknown variant `id`, expected one of `Sessions`"}'
+        with watching.hears_as_another_ask(refusal):
+            other = f"{unwatched}the node took the watch for another ask: {refusal}"
+            assert watching.said.line_with(unwatched) == other
+            # One that says nothing at all is given its time, and no longer.
+            with watching.hears_as_another_ask():
+                nothing = f"{unwatched}the node answered the watch nothing in {2 * PAUSE:g} seconds"
+                assert watching.said.line_with(unwatched) == nothing
+                # And each time it is dialled again, until it answers as a node watched does.
+                with watching.hears({"records": []}):
+                    watching.said.line_with("the node is watched")
 
 
 def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Realm) -> None:
@@ -1846,6 +1883,7 @@ def main() -> None:
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
+        a_node_that_hears_no_watch_is_said_and_dialled_again,
         a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
         a_run_that_answered_is_left_to_end_by_itself,
         an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone,

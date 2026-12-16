@@ -130,6 +130,9 @@ pub(super) enum Asks {
     /// A cell of this machine, by the address of the session the
     /// node proved asks, where it proved one.
     Cell(Option<String>),
+    /// This machine's node itself, of a hold its own judge found not
+    /// presenting and saw stand still (the worker's `unsaid/regrows.rs`).
+    Node,
 }
 
 impl Asks {
@@ -139,6 +142,7 @@ impl Asks {
             Self::Person => "the person".to_owned(),
             Self::Cell(Some(address)) => format!("the cell {}", address.escape_debug()),
             Self::Cell(None) => "a cell this node proved no session of".to_owned(),
+            Self::Node => "this node itself".to_owned(),
         }
     }
 }

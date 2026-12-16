@@ -373,11 +373,17 @@ fn bound(held: &mut BTreeMap<Key, Kept>, now: Timestamp) {
     }
 }
 
-/// What `said`, the entries `file` lists, say was bid.
+/// What `said`, the entries `file` lists, say was bid. Of two by one
+/// change and person the one bid later stands, and the other, which
+/// read, isn't counted with those that didn't.
 fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Kept> {
-    let entries = said.len();
+    let mut unread = 0_usize;
     let mut held: BTreeMap<Key, Kept> = BTreeMap::new();
-    for kept in said.into_iter().filter_map(Kept::of) {
+    for one in said {
+        let Some(kept) = Kept::of(one) else {
+            unread += 1;
+            continue;
+        };
         let key = (kept.bid.change.clone(), kept.bid.person.clone());
         if held
             .get(&key)
@@ -386,12 +392,11 @@ fn read(file: &Path, said: Vec<Value>) -> BTreeMap<Key, Kept> {
             held.insert(key, kept);
         }
     }
-    if held.len() < entries {
+    if unread > 0 {
         said!(
-            "{} holds {} entries that read as no bidding of a change and a person of their \
-             own; each is left out, and the review it was for is held for the person",
-            file.display(),
-            entries - held.len()
+            "{} holds {unread} entries that read as no bidding of a change and a person of \
+             their own; each is left out, and the review it was for is held for the person",
+            file.display()
         );
     }
     held

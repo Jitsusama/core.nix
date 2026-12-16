@@ -107,7 +107,16 @@ stopped at its limit does is told so, and a command that couldn't be
 run is told as a node unread, with how it ended. A failed ask is kept
 before its read, and one given up is told before it too, so a look
 stopped while it reads forgets no failure and leaves no giving up
-untold. The look
+untold. That telling goes through a node the failed switch had only
+just started again, so where it didn't end well it is made once more
+after the read, which waited for the node, where that read found the
+node answering, and no more: a giving up whose two tellings both
+failed, or whose node the read found silent, is in the record and the
+log alone, and so is one whose look was stopped while it read. The
+second telling's answer is kept apart from the first's, as
+`<commit>.again.tell.log`. A telling that ends 124 or 137, as one
+stopped at its limit does, is said as one that may have been sent, and
+is made again all the same, so it may be told twice. The look
 says that it asks before it does, since an ask may take
 as long as a system's build and says nothing meanwhile.
 

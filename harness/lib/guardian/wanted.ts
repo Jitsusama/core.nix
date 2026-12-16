@@ -523,11 +523,28 @@ export function wentOn(line: string, most: number): string {
 /**
  * Lower the row of the act `key` and forget it was held, as what it
  * held is replaced by another: an answer to it is then taken by none.
+ * With `what`, only where it is held as that and still waits on
+ * their answer: a key several acts share is held for the one first
+ * refused, and an act they left stays left.
  */
-export function dropWanted(session: ExtensionContext, key: string): void {
+export function dropWanted(
+	session: ExtensionContext,
+	key: string,
+	what?: string,
+): void {
 	const state = wanted(session);
-	state.held.get(key)?.lower?.();
+	const held = state.held.get(key);
+	if (what !== undefined && (held?.what !== what || held.left)) return;
+	held?.lower?.();
 	if (state.held.delete(key)) keepRows(idOf(session), state);
+}
+
+/**
+ * Whether the act `key` waits in `session` on the person's word: held
+ * for their yes, or left undone by them on its row.
+ */
+export function waitsOnWord(session: ExtensionContext, key: string): boolean {
+	return wanted(session).held.has(key);
 }
 
 /** Whether the person left the act `key` undone on its row. */

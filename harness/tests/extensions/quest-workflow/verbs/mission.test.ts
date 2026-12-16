@@ -339,6 +339,7 @@ describe("stating a quest's mission", () => {
 		const COINED = "Land PLAN-20261216-ABC123 for the gates";
 		const { run, id, stated, journey } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: COINED, until: UNTIL }));
+		const since = stated()["mission-at"];
 
 		const coinedStill = refused(
 			await run({ action: "mission", note: "Land `gates.ts` instead" }),
@@ -358,6 +359,8 @@ describe("stating a quest's mission", () => {
 		expect(stated()).toMatchObject({
 			purpose: PURPOSE,
 			"mission-changes": 1,
+			// What the cell is for is as it was, so what it landed since counts on.
+			"mission-at": since,
 		});
 	});
 

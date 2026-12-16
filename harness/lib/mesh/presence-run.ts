@@ -36,6 +36,15 @@ export interface Run {
 	 * from a crash, which leaves none (health's agents that died).
 	 */
 	readonly ended?: string;
+	/**
+	 * Set where the end its session is making was chosen, by the
+	 * session or its person (asks-ended.ts), and absent at every other:
+	 * a signal, a stop, a carry, a begin-again, a park and a reload say
+	 * `ended` too, or carry on. Said from the presence that no longer
+	 * names the acts it held for its person's word, so what keeps their
+	 * list lets those go on this word and on no other.
+	 */
+	readonly endChosen?: true;
 }
 
 /** What a presence read from disk says of its run, held to its shape. */
@@ -46,6 +55,7 @@ export function runSaid(one: Record<string, unknown>): Run {
 		...(typeof one.ended === "string" && one.ended !== ""
 			? { ended: one.ended }
 			: {}),
+		...(one.endChosen === true ? { endChosen: true as const } : {}),
 	};
 }
 

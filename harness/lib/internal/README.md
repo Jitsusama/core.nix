@@ -203,8 +203,9 @@ no caller reads by.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
-  queue times, the host its changes live on and the launcher's
-  command that prints a host's key. The package holds no place's
+  queue times, the build tools and the large repositories whose work
+  the queue orders (`heavy.ts`), the host its changes live on and the
+  launcher's command that prints a host's key. The package holds no place's
   names, so a machine told nothing does without. The host and the
   command are read from the home folder's own config alone
   (`own-config.ts`), and only where no link on the way to that file
@@ -220,6 +221,11 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`gateway-key-variables.ts`**: the variables the model gateway's
+  key goes under: the harness's own two, and the reading of those a
+  machine's config tells of a launcher. Kept here, not in the host,
+  since the agent fence reads them too and the store's `pi-fence`
+  holds no host folder.
 - **`counts-folder.ts`**: the one folder of pi's state the day's
   counts are written in for a strictly fenced run to read, named
   once for the measure that writes it and the strict profile that
