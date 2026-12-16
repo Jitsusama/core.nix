@@ -78,18 +78,20 @@ nothing on the ledge appears. Nor does the puppy come out of bare
 desktop at her window's corner (Joel, 2026-12-15: "i hate how he just
 appears when the kitty picks a spot"): it comes from off the screen, its
 mailbag on its back, one of three ways (`MarginCatRounds.js`'s
-`passes`).
+`passes`). It comes along her top when that's quick, and from above
+when it isn't.
 
 - Her top reaches the screen's edge: it trots in from behind that.
 - Her top ends within a width and a half of the puppy's from the edge,
   as a full-width column does on his laptop, 32 pixels short: it starts
   past the screen's edge and bounds over the gap in its gallop's
   stretched-out drawing, lifted a quarter of its height at the middle,
-  two pixels a frame or its way's pace there, and comes down through the
+  three pixels a frame or its way's pace there, and comes down through the
   gallop's landing and gather into its trot. Galloping, it stays in the
   air until the gallop's own count lands it, so no drawing is skipped.
-- Anywhere else, and where a bound's landing would leave it no ground to
-  slow on: it drops in from over the screen's top, whole inside her top,
+- Anywhere else, where a bound's landing would leave it no ground to
+  slow on, and wherever its way along her top would take over 2.9
+  seconds (`ALONG`): it drops in from over the screen's top, whole inside her top,
   beside its end or no further than two of its widths from where the bag
   goes. It gathers speed all the way, 150 ms for a fall of its own
   height and by the root of the height past that, never over 0.6 s, so a
@@ -104,8 +106,10 @@ says and `MarginCatLedge.qml` draws by); the letters and the bag stay
 within it. The drop and the spring are the theme's own drawings, with
 the bag on or with a letter in its jaws too: legs out, legs down for the
 ground, squashed onto it, gathered, sprung. A drop makes a coming for
-one letter 7.3 seconds wherever she sits on her top; over the edge it's
-the old trot's time and up to a third of a second more.
+one letter 7.3 seconds wherever she sits on her top, and with the
+longest fall 7.75; over the edge it's the old trot's time and at most a
+fifth of a second more. No coming is over 8.5 seconds: from the far end of a
+wide top the trot ran to 9.2, and there it drops in now.
 
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.

@@ -4498,7 +4498,13 @@ What each studio round settled, newest first, with the reason.
   coming a long one. It goes the same ways, by a gather and a spring,
   never a fade. Only the puppy and the letter in its jaws are drawn past
   her top, and only then. A drop was chosen over a longer walk from the
-  far edge because the walk across bare desktop is the thing he saw.
+  far edge because the walk across bare desktop is the thing he saw. It
+  comes along her top when that's quick and from above when it isn't:
+  from the far end of a wide top its trot made a coming 9.2 seconds, so
+  wherever the way along would take over 2.9 it drops in, and no coming
+  is over 8.5. Its bound goes three pixels a frame, since at the two
+  nothing passes beside the pile it hung in one drawing for 0.4 seconds;
+  a body in the air isn't beside the pile.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I

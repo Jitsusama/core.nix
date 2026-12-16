@@ -94,6 +94,16 @@ const LEAPS = 1.5 * Letters.SQUARE;
 const ARC = Letters.SQUARE / 4;
 const FALLS = { each: 150, most: 600 };
 const LANDS = 2 * Letters.SQUARE;
+// How fast its bound goes at the least, in pixels a frame, so it doesn't
+// hang over the gap: a body in the air isn't beside the pile, and the two
+// pixels a frame nothing passes there don't hold it, as they don't hold
+// its drop. And the longest its way along her top may take, in ms at the
+// theme's pace, before it comes from above instead: with what it does
+// once in, and its turn where it came by her other side, no coming for
+// a letter is then over 8.5 seconds, where from the far end of a wide
+// top it ran to 9.2.
+const BOUNDS = 3;
+const ALONG = 2880;
 const AIRS = { lands: 5, settles: 6, gathers: 5 };
 
 // The drawings of its drop and its spring, with its bag on or with a
@@ -169,7 +179,7 @@ function springs(to, at, bears) {
 // it: begun whole past the
 // screen's edge, in its gallop's one drawing stretched out for as long as
 // its middle is past her top's end, lifted in an arc over the gap, at
-// the pace its way has there and never under its step a frame, so it
+// the pace its way has there and never under BOUNDS a frame, so it
 // doesn't hang. No drawing is skipped either side of it: galloping, it
 // stays in the air until the gallop's own count comes to its landing on
 // its forelegs, and takes off where that count last pushed off; trotting
@@ -188,7 +198,7 @@ function bounds(to, end, near, paced) {
     const [pushes, flies, lights, gathers] = paced.gallops;
     const last = run.length - 1;
     const edge = inward ? run[0].x - land : land - (run[last - 1]?.x ?? near);
-    const pace = Math.max(Trots.STEP, Math.abs(edge));
+    const pace = Math.max(BOUNDS, Math.abs(edge));
     const air = Array.from({ length: Math.ceil(over / pace) }, (_, at) => {
         const gone = Math.min(over, (at + 1) * pace);
         return held(to, 1, { pose: flies, x: land + end.out * (inward ? over - gone : gone),
@@ -238,26 +248,30 @@ function ended(to, out) {
 // or out from it, as { steps, past }: the steps, and the end it's drawn
 // past on them, to the screen's edge, or 0. Nothing comes out of bare
 // desktop at her window's corner or goes into it (Joel, 2026-12-15: "i
-// hate how he just appears when the kitty picks a spot"): where her top
+// hate how he just appears when the kitty picks a spot"). It comes along
+// her top when that's quick and from above when it isn't: where her top
 // goes to the screen's edge it trots from behind that, as ever; where it
 // ends within LEAPS of the edge it bounds over the gap (bounds()), if
-// there's ground past its landing to slow on; and anywhere else it drops
-// in from over the screen's top, its drawing whole inside her top, beside
-// the end or no further than LANDS from the bag's place, and on her
-// other side clear of her, and springs out there (drops(), springs()).
-// Facing away from her at the bag's place, it stands short of it by its
-// turn.
+// there's ground past its landing to slow on; and anywhere else, and
+// wherever its way along her top would take over ALONG, it drops in from
+// over the screen's top, its drawing whole inside her top, beside the
+// end or no further than LANDS from the bag's place, and on her other
+// side clear of her, and springs out there (drops(), springs()). With
+// nothing said of the screen it trots, as ever. Facing away from her at
+// the bag's place, it stands short of it by its turn.
 function passes(to, end, inward, bears) {
     const paced = Object.assign(gaited(bears), { stops: inward, slowdown: to.slow });
     const away = inward ? end.out < 0 : end.out > 0 && end.past > Mail.OVER;
     const near = away ? Mail.OVER - Mail.TURNS : Mail.OVER;
-    if (end.gap <= 0) {
-        const steps = inward ? Trots.way(end.past, near, paced) : Trots.way(near, end.past, paced);
-        return { steps, past: 0 };
-    }
     const land = end.past - (end.out * Letters.SQUARE) / 2;
-    if (end.gap <= LEAPS && end.out * (land - near) >= Trots.NEAR + Trots.EASE) {
-        return { steps: bounds(to, end, near, paced), past: end.out };
+    const leaps = end.gap > 0 && end.gap <= LEAPS
+        && end.out * (land - near) >= Trots.NEAR + Trots.EASE;
+    const trots = () => (inward ? Trots.way(end.past, near, paced)
+        : Trots.way(near, end.past, paced));
+    const along = leaps ? bounds(to, end, near, paced) : trots();
+    const quick = (leaps || end.gap <= 0) && Trots.lasts(along) <= ALONG * to.slow;
+    if (quick || (to.screen?.top ?? 0) <= 0) {
+        return { steps: along, past: leaps ? end.out : 0 };
     }
     const inside = end.past - end.out * Letters.SQUARE;
     const spot = end.out > 0 ? Math.max(Math.min(inside, Mail.OVER + LANDS), Mail.OVER)

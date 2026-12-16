@@ -1356,8 +1356,8 @@ Its motion is held to a bar. No pose changes without a drawing between,
 every drawing holds a whole number of the display's frames at the theme's
 pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
-pixels from one frame to the next but as it drops in from over the screen's
-top or springs out, its trot's drawing turning every three or four frames,
+pixels from one frame to the next but in the air (its drop, its spring,
+its bound), its trot's drawing turning every three or four frames,
 and a letter moves only in its jaws, by its nose, or under
 its lowered head at its bag, but for those that go into the bag or come
 out of it while it holds another, inside a third of a second of a

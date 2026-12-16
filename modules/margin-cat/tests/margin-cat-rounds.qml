@@ -382,17 +382,17 @@ QtObject {
             [leapt.past, leapt.way[0].x, aloft.length, aloft.every(on => on.pose === flies),
                 Math.max(...aloft.map(on => on.y)),
                 leapt.way.every(on => (on.x >= Ledge.pace.ends - 16) === (on.y > 0)),
-                aloft.every((on, at) => at === 0 || aloft[at - 1].x - on.x === Trots.STEP)],
-            [1, 170, 24, true, 8, true, true]);
+                aloft.every((on, at) => at === 0 || aloft[at - 1].x - on.x === 3)],
+            [1, 169, 16, true, 8, true, true]);
         expect("he comes down through the gallop's landing and gather: no drawing is skipped",
             [named(leapt.way).slice(0, 4), named(way(went(screened(32, 32))).way).slice(-3),
                 way(went(screened(32, 32))).way.slice(-1)[0].x],
             [[flies, lights, gathers, "puppyPostingC"], [gathers, pushes, flies], 172]);
-        const far = screened(32, 32, { ends: 700 });
+        const far = screened(32, 32, { ends: 330 });
         expect("galloping, he's in the air until its own count lands him, off from its push",
             [named(way(came(far)).way).slice(0, 2), named(way(went(far)).way).slice(-2),
                 way(came(far)).way.filter(on => on.y > 0).length],
-            [[flies, lights], [pushes, flies], 8]);
+            [[flies, lights], [pushes, flies], 13]);
         const borne = Ledge.drawn(came(far, true)).filter(on => on.beat === "comes");
         expect("the letter in his jaws is lifted over the gap with him",
             [borne[0].stands.puppy.pose, borne.some(on => on.stands.puppy.lifted === 8),
@@ -435,12 +435,19 @@ QtObject {
         const short = way(came(screened(32, 32, { ends: 80 })));
         expect("with no ground past a bound's landing to slow on, he drops in there instead",
             [short.past, short.way[0].y, short.way[0].x], [0, 32, 48]);
+        // Along her top when that's quick, from above when it isn't: from
+        // the far end of a wide top a coming ran to 9.2 seconds.
         const whole = at => Math.round(came(at).ends);
-        const wide = ends => Object.assign({}, Ledge.pace, { ends });
-        expect("a drop makes no coming over 7.4 s however far her top goes; a bound adds under 0.4",
-            [[140, 300, 688].map(ends => whole(screened(384, 32, { ends })) <= 7400),
-                [140, 300, 688].map(ends => whole(screened(32, 32, { ends })) - whole(wide(ends))
-                    < 400)],
-            [[true, true, true], [true, true, true]]);
+        const wide = Array.from({ length: 34 }, (_, at) => 60 + 20 * at);
+        const longest = gap => Math.max(...wide.map(ends => whole(screened(gap, 32, { ends }))));
+        const dropped = at => way(came(at)).way[0].y > 8;
+        expect("no coming is over 8.5 s wherever she sits: a long way along her top is a drop",
+            [[0, 32, 384].map(gap => longest(gap) <= 8500),
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) > 9000,
+                [0, 32].map(gap => [dropped(screened(gap, 32)),
+                    dropped(screened(gap, 32, { ends: 688 }))]),
+                whole(screened(384, 32, { ends: 688 })) <= 7400,
+                whole(screened(32, 32)) - whole(Ledge.pace)],
+            [[true, true, true], true, [[false, true], [false, true]], true, 0]);
     }
 }
