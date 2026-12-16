@@ -1530,7 +1530,12 @@ meanwhile waits and cuts afresh; one asked for since the sweep looked
 is left unmarked. A removal that fails leaves its record saying a
 removal stopped, as an ended tree's does, so whoever asks for it next
 finishes the removal and cuts it afresh, and the run takes no more of
-them. One its provider keeps is logged with why and remembered in
+them. A removal that fails saying the tree stands leaves it whole and
+its record as it was: it rests, remembered in `provided-kept.json`
+for a day at most (`RELEASE_REST_MS`) while nothing uses it, each run
+saying in its line that it rests and why, and the run goes on to the
+next. Until 16 December such a one, the oldest, was tried first at
+every run and ended that run's takes. One its provider keeps is logged with why and remembered in
 `provided-kept.json`, beside the lock, at the use it was judged at; a
 later run passes it over unasked while that reads the same, for a week
 at most, and `idleProvidedStood` says how many. A keep its provider
