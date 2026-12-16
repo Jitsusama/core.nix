@@ -315,6 +315,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # built as a machine repository builds them, so they're held to it, once
   # the rule is seen to judge its planted repository as planted
   # (core-is-read-by-its-outputs.sh). None reads inside core, so none waits.
+  # It sees a path after the name `core` alone: one written from a file's
+  # own folder, or after `self`, as core's tests name their own files, is
+  # unseen. rules-here gives every rule the whole tree, so there it holds
+  # all of core to the same, which names no path after `core` either.
   the-examples-read-core-by-its-outputs = self.lib.coreIsReadByItsOutputs pkgs {
     name = "the-examples-read-core-by-its-outputs";
     src = ../../examples;
@@ -457,6 +461,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
+        mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unneeded =
@@ -484,11 +489,13 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
+        rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
@@ -564,7 +571,6 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
-        elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
         file-preview = pkgs.callPackage ../../modules/open-with/file-preview.nix { };
         firmware-errors = pkgs.callPackage ../../modules/firmware-errors/package.nix { };
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };

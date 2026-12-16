@@ -87,6 +87,13 @@ export interface RunningJob {
 	readonly id: string;
 	readonly kind: string;
 	readonly label: string;
+	/**
+	 * Said, and only as `true`, of a job whose work any machine takes up
+	 * now (`JobCarry.anywhere`): a carry to another machine leaves it in
+	 * the session's log and it is run again where the session lands, so
+	 * its stop there is no end to say.
+	 */
+	readonly again?: true;
 }
 
 /** How a job ended, bounded, with the path or handle for the rest. */
@@ -152,9 +159,13 @@ export interface JobHost {
 	 * The running jobs that hold a move, since they can't be carried, or
 	 * whose work `carriable` refuses, as a host restart refuses all but
 	 * the shell's. Optional, so a host from before it holds a move on all
-	 * `pending`.
+	 * `pending`. Where the session is `leaving` the machine, a job whose
+	 * work any machine takes up holds nothing.
 	 */
-	holds?(carriable?: (work: CarriedWork) => boolean): readonly JobHold[];
+	holds?(
+		carriable?: (work: CarriedWork) => boolean,
+		leaving?: boolean,
+	): readonly JobHold[];
 	/**
 	 * The jobs whose work is still under way, oldest first: not those
 	 * finished with results waiting to be said. Optional, so a host from
@@ -254,6 +265,12 @@ export interface JobTakenUp {
 	readonly kind: string;
 	readonly label: string;
 	readonly toolCallId?: string;
+	/**
+	 * Said, and only as `true`, of a job taken up as work any machine
+	 * takes up (`JobCarry.anywhere`), which only waits: its label, cut
+	 * short where its command is long, is not what says so.
+	 */
+	readonly waits?: true;
 }
 
 function isWork(value: unknown): value is CarriedWork {
@@ -266,12 +283,16 @@ function isWork(value: unknown): value is CarriedWork {
 
 function isTakenUp(data: unknown): data is JobTakenUp {
 	if (typeof data !== "object" || data === null) return false;
-	const { jobId, kind, label, toolCallId } = data as Record<string, unknown>;
+	const { jobId, kind, label, toolCallId, waits } = data as Record<
+		string,
+		unknown
+	>;
 	return (
 		typeof jobId === "string" &&
 		typeof kind === "string" &&
 		typeof label === "string" &&
-		(toolCallId === undefined || typeof toolCallId === "string")
+		(toolCallId === undefined || typeof toolCallId === "string") &&
+		(waits === undefined || waits === true)
 	);
 }
 

@@ -205,7 +205,6 @@
         disk-guard = ./modules/disk-guard/home.nix;
         du = ./modules/du/home.nix;
         eero = ./modules/eero/home.nix;
-        elsewhere = ./modules/elsewhere/home.nix;
         ergodox = moduleFrom ./modules/ergodox/home.nix { inherit qmk lufa printf; };
         fd = ./modules/fd/home.nix;
         file-link-keys = ./modules/file-link-keys/home.nix;
@@ -296,6 +295,7 @@
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
         repos = moduleFrom ./modules/repos/home.nix { inherit mycelium; };
+        rests-on-battery = ./modules/rests-on-battery/home.nix;
         rhythm = ./modules/rhythm/home.nix;
         ripgrep = ./modules/ripgrep/home.nix;
         sccache = ./modules/sccache/home.nix;
@@ -356,6 +356,7 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;
         nix-daemon = ./modules/nix-daemon/darwin.nix;
@@ -526,10 +527,17 @@
 
       # What core.nix builds that a cache can hold apart from any machine: the
       # kernel for any x86-64 machine, the guide that installs and repairs
-      # one, and the image of the stick it runs on. A machine builds its own
-      # kernel from the same file, for its CPU.
+      # one, the image of the stick it runs on, and the harness whole as a
+      # machine with no checkout takes it. A machine builds its own kernel
+      # from the same file, for its CPU. The harness says the commit and the
+      # time this flake was read at; read from a tree with changes, which is
+      # no one commit, it says neither.
       packages.x86_64-linux = {
         guide = nixpkgs.legacyPackages.x86_64-linux.callPackage ./modules/guide/package.nix { };
+        harness = self.lib.harnessAt {
+          commit = self.rev or null;
+          committed = if self ? rev then self.lastModified else null;
+        };
         stick = stick.config.system.build.image;
         kernel = import ./modules/kernel/package.nix nixpkgs.legacyPackages.x86_64-linux {
           cpu = null;
@@ -544,6 +552,19 @@
       packages.aarch64-darwin.guide =
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./modules/guide/package.nix
           { };
+
+      # The harness whole as this flake's harness folder and recipe build it,
+      # said to be of the commit and the time given. A machine handed a
+      # harness's path with a commit and a time asks this of a main it read
+      # for itself, and takes the path only where this gives the same one
+      # (modules/pi/harness-whole/README.md): the folder and the recipe are
+      # then that main's, whatever the one who handed it over holds.
+      lib.harnessAt =
+        { commit, committed }:
+        import ./modules/pi/harness-whole/package.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          inherit commit committed;
+        };
 
       # A machine's guide, for its own repository to offer as `nix run
       # .#guide`: the stick's image and the machine's payload built in, so

@@ -2,8 +2,9 @@
 
 Counts how often a harness mechanism fired beside how often its
 condition held, in one file for the machine, so a mechanism that
-silently stops running shows as a zero. The cache warmer and the
-compaction classifier are counted so far.
+silently stops running shows as a zero. The cache warmer, the
+compaction classifier, and the judging and carrying of the lines the
+person types are counted so far.
 
 ## Why It Exists
 
@@ -85,6 +86,17 @@ are; the commit gate's are not yet.
   failed counts as fired, since the record names it. On a machine
   that lost its classifier, only the sessions begun since show it.
 
+- **The lines the person types** (`line-need.ts`), as two mechanisms
+  that `line-needs-workflow` says on the session's bus and this
+  keeps. `line-judge`: held at each line typed to a session whose
+  lines may be carried as needs, fired where the models that judge it
+  answered. `line-need`: held at each line judged to ask beyond its
+  session's mission, fired where the mesh took it as a need. Each
+  line names the typed line by the sha256 of its words in `ref`, so
+  the lines the record of them keeps can be counted against the
+  lines judged and carried. That workflow's README says what holds
+  nothing.
+
 ## The File
 
 `~/.local/state/pi/agentic-harness.pi/firings/firings.jsonl`, one for
@@ -97,7 +109,7 @@ a home. A line each time a mechanism's condition held:
 ```
 
 - `at`: when the holding was judged, as an ISO time.
-- `mechanism`: `warmer` or `classifier`.
+- `mechanism`: `warmer`, `classifier`, `line-judge` or `line-need`.
 - `fired`: how often the mechanism fired for this holding, 0 when it
   did not. Held is the count of lines, and fired the count of lines
   whose `fired` is above 0.
@@ -105,6 +117,9 @@ a home. A line each time a mechanism's condition held:
 - `why`: only where it did not fire, what the mechanism said of
   itself, in one line of at most 160 characters with no control
   character in it.
+- `ref`: only where the holding is counted against another record,
+  what names it there: a sum or an id of at most 80 characters, and
+  never words. A typed line's is the sha256 of its words.
 
 Past 1 MiB the file moves aside to `firings.jsonl.1`, replacing the
 one there, so at most 2 MiB stays on disk, 7,000 lines or more. Both

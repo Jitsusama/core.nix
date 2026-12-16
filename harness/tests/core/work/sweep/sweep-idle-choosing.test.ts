@@ -12,6 +12,7 @@ import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	idleSnapshots,
+	namesNoHolder,
 } from "../../../../lib/core/work/sweep-idle.ts";
 import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { RUNNING } from "../support/sweep-live.ts";
@@ -63,6 +64,31 @@ function idleFakes(count: number) {
 	const oldestFirst = trees.map((tree) => tree.path).reverse();
 	return { trees, choice, judgedIn, oldestFirst };
 }
+
+describe("a record naming no holder", () => {
+	it("is one with no list of holders, an empty one, or one nothing in which is a holder", () => {
+		const tree: HeldTree = {
+			identity: { key: "snapshot-fake", shareable: true },
+			path: "/nowhere/fake",
+			providerId: "git-worktree",
+		};
+		// The memory counts as holders only entries that identify a
+		// process, so one holding none of those is held for good by it.
+		const malformed = JSON.parse('[{"pid":"4002"}]');
+
+		expect({
+			noList: namesNoHolder(tree),
+			emptyList: namesNoHolder({ ...tree, owners: [] }),
+			noneAHolder: namesNoHolder({ ...tree, owners: malformed }),
+			aHolder: namesNoHolder({ ...tree, owners: [RUNNING] }),
+		}).toEqual({
+			noList: true,
+			emptyList: true,
+			noneAHolder: true,
+			aHolder: false,
+		});
+	});
+});
 
 describe("choosing the snapshots to take", () => {
 	it("chooses at most a sweep's takes, oldest first, none of them busy, though the busy are older", async () => {

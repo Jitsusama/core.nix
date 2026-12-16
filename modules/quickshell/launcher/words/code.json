@@ -166,7 +166,8 @@
       "in": "code:repository",
       "name": "Open a File by Name",
       "verb": "open",
-      "glyph": "folder"
+      "glyph": "folder",
+      "empty": "No files here yet."
     },
     {
       "id": "verb:code:branches",
@@ -175,7 +176,8 @@
       "in": "code:repository",
       "name": "Switch Branch",
       "verb": "open",
-      "glyph": "branch"
+      "glyph": "branch",
+      "empty": "No branches here yet."
     },
     {
       "id": "verb:code:cells",

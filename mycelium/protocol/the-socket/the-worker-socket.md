@@ -2391,8 +2391,9 @@ things are on that machine, and its agent fence may open what a
 worker machine's opens none of. It is counted, booked, answered and
 ended as a lane beside is. A machine only kept as having made this
 one, on a looser reading than that, is refused as before, as is a
-run that names either, and neither is among the machines a refusal
-says a sprout could name.
+run that names one only kept so (a run that names the machine this
+node reads as having made it is asked of it, below), and neither is
+among the machines a refusal says a sprout could name.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted, below its own hold on this machine
@@ -2596,7 +2597,9 @@ The node's log says who asked, in which hold, for which quest and
 lend. A lend on a connection holding a presence is refused.
 
 A connection may open with `{"Run": {"on", "command"}}`, a command run
-on a worker machine beside this one. `mycelium run` asks it where no
+on a worker machine beside this one, on the machine that made this
+one, or through that machine on another it reaches. `mycelium run`
+asks it where no
 socket is named with `--socket`, the node's own isn't there,
 `MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
 needs one machine by name and nothing else, would rather and
@@ -2615,9 +2618,14 @@ beside this one; where this machine keeps none as having made it, so
 is no worker machine; where the node lists no session or more than one
 in that hold; where that session's presence names no quest, or what is
 no quest's id; where `on` names this machine, told that its session
-runs a command there itself, the machine kept as having
+runs a command there itself, a machine only kept as having
 made it, or any other that is no worker machine beside this one as a
-sprout may name one, above, by any of its three words. A hold is held to
+sprout may name one, above, by any of its three words, and isn't the
+machine this node reads for itself as having made it, as a sprout
+there is judged, nor one asked through that machine, below; and
+where it is that machine and no link here
+reaches it, `no link here reaches MACHINE, which made HERE, so HOLD
+runs nothing there now: ask again once one does`. A hold is held to
 no count of its runs: the worker machine asked counts what it runs for
 the asking worker machine, four, and for all the worker machines beside
 it, eight ([A Link](../a-link.md#a-link)), and refuses past that in its
@@ -2633,7 +2641,36 @@ machine and nothing else, in no folder, for the quest that session's
 presence names, as an agent in the agent fence. So it is placed,
 counted and kept in the record of runs as any run is, its `"sessions"`
 that session alone, and handed to the link reaching that worker machine,
-and nothing runs on this machine or on the one that made it. The quest
+and nothing runs on this machine. One that names the machine that
+made this one is asked of it the same, but as a strictly fenced
+agent's, whatever fence the asking hold runs in, since a person's
+things may be there and no agent's run is placed on looser ground
+than it asks as; its log line says `ADDRESS in HOLD asks a run on
+MACHINE, which made HERE, for QUEST`. That machine's end of the link
+takes it as a worker's it dialled: strictly fenced whatever this
+said, counted, begun in a scratch it keeps for the quest or for this
+machine, and on no machine that doesn't say it runs Linux ([A
+Link](../a-link.md#a-link)); one of a build from before it took a
+worker's run refuses it as `MACHINE runs nothing for a worker`, a
+`Failed` after this node said it runs. One that names a machine
+which is no worker machine beside this one, and which no link here
+reaches, is asked through the machine this node reads for itself as
+having made it, where a link here reaches that one: a run needing
+the machine named and nothing else, as a strictly fenced agent's,
+which that machine's end takes as above and its node places, or
+refuses in its own words, a `Failed` after this node said it runs
+on the machine named. This road makes that machine a hub, which the
+person's words of 4 December 2026 forbid as where this ends
+("mycelium cannot be a hub and spoke"), so it is taken only where
+this node can name the machine no other way, never for one a link
+here reaches, which is asked itself or refused for what it lacks;
+such a run wants the machine that made this one up, and counts
+among the four and eight that one takes for its workers. This node
+places nothing for it and keeps it in the record of runs as asked
+here, `"on"` the machine named and `"through"` the machine asked,
+and its log line says `ADDRESS in HOLD asks a run on MACHINE through
+MAKER, which made HERE, for QUEST`. This machine itself, and a
+machine only kept as having made it, are asked through none. The quest
 is the session's own word, as a lend's is, never the ask's nor pi's
 record of the session, and what binds is the worker machine asked: its
 link's end runs it, strictly fenced, where the machine that made that

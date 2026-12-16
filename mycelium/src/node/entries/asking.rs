@@ -6,16 +6,17 @@
 //! strictly fenced is read the entries of any session this node's
 //! record keeps: the person's sessions of this realm are one
 //! network's, and a cell that can't read another's talk can judge
-//! none of its work (the person, 14 December 2026: "why can only
-//! my own login read its talk? building something agents can't
-//! evaluate is pretty shit"). A strictly fenced session, which
+//! none of its work. A strictly fenced session, which
 //! may have read a stranger's words, is read those of a session
 //! it started, and of no other: one here is judged as an ask made
 //! as a session over a link is ([`Shared::asked_the_start_of`]).
 //! A session the record shows on another machine is asked of that
-//! machine as the session that asks, whose node judges it by its
-//! own record and book. An asker the node proves no session for
-//! is refused, saying who is read what.
+//! machine as the session that asks, said looser than strictly
+//! fenced where this node judged it so, and that machine's node
+//! judges it: read a session it keeps and may send where it is
+//! said looser over a link its key proved, and else by its own
+//! record and book. An asker the node proves no session for is
+//! refused, saying who is read what.
 //!
 //! Agents ask in numbers no person does, so these asks take none
 //! of the person's turns: each session has a few answered at once
@@ -108,8 +109,9 @@ impl<S: Store> Shared<S> {
     /// an ask the judge refuses takes no turn and is never told to
     /// ask again; a session on another machine is that machine's
     /// to judge, and is asked of it over the link that reaches it
-    /// saying which session asks, never as the person's ask, which
-    /// that node answers whole. Either holds a turn of its
+    /// saying which session asks and whether it is read any
+    /// session's, never as the person's ask, which that node
+    /// answers whole. Either holds a turn of its
     /// session's own until its answer is let go, and one read here
     /// a turn of the sessions' at this machine's reader beside. A
     /// follow asked so never stands.
@@ -134,7 +136,11 @@ impl<S: Store> Shared<S> {
         let follow = asked.follow;
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
             let turn = self.entering.ones.turn(&proved, follow)?;
-            let said = (self.asks.entries(&machine, asked, Some(proved)).await)
+            let by = crate::link::entries::Asker {
+                session: proved,
+                looser: reads == Reads::Any,
+            };
+            let said = (self.asks.entries(&machine, asked, Some(by)).await)
                 .map_err(|why| format!("that session runs on {machine}: {why}"))?;
             return Ok(Begun {
                 machine,
@@ -178,7 +184,7 @@ impl<S: Store> Shared<S> {
     /// That this node keeps no session of that id, naming `asker`,
     /// the session asked for and this machine, and ending on whose
     /// quest to ask, as [`Shared::asked_the_start_of`] refuses.
-    fn kept_here(&self, asker: &str, session: &str) -> Result<(), String> {
+    pub(super) fn kept_here(&self, asker: &str, session: &str) -> Result<(), String> {
         let listed = (self.lock().state.each_session()).any(|one| one.id == session);
         if listed || self.in_holds.hold_of(session).is_some() {
             return Ok(());

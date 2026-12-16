@@ -40,6 +40,7 @@ function bindsPi(file: string): boolean {
  * the gate on 25 November.
  */
 const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
+	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
@@ -68,6 +69,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
+	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
@@ -81,10 +83,13 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
+	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
 	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
+	"scripts/splits-on-sign.ts": () =>
+		import("../../../scripts/splits-on-sign.ts"),
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/ts-import-specifiers.ts": () =>

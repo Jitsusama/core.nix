@@ -144,6 +144,11 @@ use harness_flags::HarnessFlags;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
+#[path = "main/tabled.rs"]
+mod tabled;
+use tabled::{print_line, write_line};
+#[path = "main/helped.rs"]
+mod helped;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -154,6 +159,7 @@ const HELP_WIDTH: usize = 60;
     version,
     about = "A nimble core for agent networks",
     max_term_width = HELP_WIDTH,
+    help_template = helped::template(),
     after_help = "Example:\n  mycelium networks"
 )]
 struct Command {
@@ -2234,7 +2240,8 @@ impl Output {
 struct Lines;
 
 impl clap::FromArgMatches for Lines {
-    fn from_arg_matches(_: &clap::ArgMatches) -> Result<Self, clap::Error> {
+    fn from_arg_matches(asked: &clap::ArgMatches) -> Result<Self, clap::Error> {
+        tabled::note_asked(asked);
         Ok(Self)
     }
 
@@ -3600,7 +3607,7 @@ fn main() -> ExitCode {
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
     let Some(action) = action else {
-        return bare();
+        return helped::bare();
     };
     // Before any realm is asked for, since a plain run asks it before
     // saying its realm.
@@ -3675,18 +3682,6 @@ fn is_asked_wrongly(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(|inner| inner.downcast_ref::<AskedWrongly>().is_some())
-}
-
-/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
-/// command say where it has no state of its own to show: what it is for,
-/// an example and where its help is. It changes nothing, so it ends done.
-fn bare() -> ExitCode {
-    let said = "mycelium: a nimble core for agent networks\n\n\
-                Example:\n  mycelium networks\n\n\
-                Every command: mycelium --help\n";
-    // Said where nobody reads any more, it has still been answered.
-    let _ = io::stdout().lock().write_all(said.as_bytes());
-    ExitCode::SUCCESS
 }
 
 /// How a command line clap won't read ends. Help and the version are
@@ -4142,7 +4137,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             };
             carry(&socket, (shares, &timings), carrying, asked)
         }
-        Action::Sessions(Lines) => print_read(reads, &Request::Sessions),
+        Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
         // The node's own socket: a worker socket answers its named
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
@@ -4297,7 +4292,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             groups,
             limit,
             lines: Lines,
-        } => print_read(reads, &Request::Messages { groups, limit }),
+        } => tabled::read(reads, &Request::Messages { groups, limit }),
         Action::Send(sending) => {
             let (draft, text) = sending.drafted();
             send(&socket, draft, text)
@@ -6921,9 +6916,9 @@ fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()
         slowest,
     };
     let Some(store) = store else {
-        return print_line(&mycelium::health::line_unkept(&read));
+        return tabled::print_health(&mycelium::health::line_unkept(&read));
     };
-    print_line(&mycelium::health::line(
+    tabled::print_health(&mycelium::health::line(
         &read,
         &mycelium::health::Kept {
             ended: |machine: &str| store.endings(machine, day_ago),
@@ -11878,17 +11873,6 @@ fn stop_ended(ended: &mycelium::stop_kept::Ended) -> io::Result<ExitCode> {
     }
     writeln!(io::stdout().lock(), "{word}")?;
     Ok(ExitCode::from(ended.status()))
-}
-
-fn print_line(value: &impl serde::Serialize) -> io::Result<()> {
-    write_line(&mut io::stdout().lock(), value)
-}
-
-/// Writes `value` to `out` as a JSON line. A failed write keeps its own
-/// kind, so a reader that left reads as a broken pipe.
-fn write_line(out: &mut impl Write, value: &impl serde::Serialize) -> io::Result<()> {
-    serde_json::to_writer(&mut *out, value).map_err(io::Error::from)?;
-    writeln!(out)
 }
 
 fn model(said: &str) -> Result<mycelium::wire::Model, String> {

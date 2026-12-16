@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # Shows stands-alone-holds.sh refusing, which core's own tree never does:
-# over a planted tree it passes a row that fits and one that holds more
-# than its folder says, a folder with no row, and the checks' own files,
-# and fails a folder that says more than its row, a file an ignore file
-# would hide, a row whose folder is gone, a line that is no row, rows
-# that aren't there and a pattern ripgrep can't read. A pattern of the
+# over a planted tree it passes rows that fit, one that holds more than
+# its folder says, a row that is a file, and the checks' own files, and
+# fails a folder that says more than its row, a folder or a file that
+# says a name under no row, a file an ignore file would hide, a row whose
+# folder is gone, a line that is no row, rows that aren't there and a
+# pattern ripgrep can't read. A pattern of the
 # shape stands-alone-holds.nix gives, a name on a line that says none of
 # another list's words, counts no line that says one.
 # usage: stands-alone-holds-test.sh <script>
@@ -30,25 +31,36 @@ judged() {
   fi
 }
 
-printf 'deep:3\n' >"${work}/fits"
-judged 0 "a row that fits, beside a folder with none" fits
-printf 'deep:5\n' >"${work}/fewer"
+printf 'deep:3\nother:3\n' >"${work}/fits"
+judged 0 "rows that fit" fits
+printf 'deep:5\nother:3\n' >"${work}/fewer"
 judged 0 "a folder that says fewer than its row" fewer
-printf 'deep:2\n' >"${work}/more"
+printf 'deep:2\nother:3\n' >"${work}/more"
 judged 1 "a folder that says more than its row" more
 if ! grep --quiet --fixed-strings "deep/er/two.txt:2:" "${work}/said"; then
   echo "stands-alone-holds.sh didn't say the lines of a folder past its row, saying:"
   cat "${work}/said"
   exit 1
 fi
+printf 'deep:3\n' >"${work}/unheld"
+judged 1 "a folder that says a name under no row" unheld
+if ! grep --quiet --fixed-strings "other/three.txt:1:" "${work}/said" ||
+  grep --quiet --fixed-strings "deep/one.txt" "${work}/said"; then
+  echo "stands-alone-holds.sh didn't say the lines under no row, and only those, saying:"
+  cat "${work}/said"
+  exit 1
+fi
+printf 'deep:3\nother/three.txt:3\n' >"${work}/file"
+judged 0 "a row that is a file" file
+printf 'plum\n' >"${work}/tree/other/three.txt.bak"
+judged 1 "a file whose name only opens as a row's does" file
+rm "${work}/tree/other/three.txt.bak"
 printf '^(?!.*(?i:pear)).*(?:(?i:plum))\n' >"${work}/apart"
 printf 'a plum beside a Pear\n' >>"${work}/tree/deep/one.txt"
 judged 1 "a line that says another list's word, by a pattern that counts it" fits
 judged 0 "that line, by a pattern that leaves it to the other list" fits apart
 printf 'a plum here\nno fruit\n' >"${work}/tree/deep/one.txt"
-printf 'deep:3\nother:3\n' >"${work}/both"
-judged 0 "two rows that fit" both
-printf 'deep:3\ngone:1\n' >"${work}/gone"
+printf 'deep:3\nother:3\ngone:1\n' >"${work}/gone"
 judged 1 "a row whose folder is gone" gone
 printf 'deep 3\n' >"${work}/shapeless"
 judged 1 "a line that is no row" shapeless
@@ -57,12 +69,14 @@ printf '(\n' >"${work}/unread"
 judged 1 "a pattern ripgrep can't read" fits unread
 mkdir -p "${work}/tree/tests/repository"
 printf 'plum\n' >"${work}/tree/tests/repository/stands-alone-holds.nix"
-printf 'tests:1\n' >"${work}/own"
-judged 0 "the checks' own files, read past" own
+judged 0 "the checks' own files, read past" fits
 printf 'plum\n' >"${work}/tree/tests/repository/another.nix"
-judged 0 "a file beside them, read" own
-printf 'tests:0\n' >"${work}/beside"
+judged 1 "a file beside them, under no row" fits
+printf 'deep:3\nother:3\ntests:1\n' >"${work}/own"
+judged 0 "a file beside them, read under its row" own
+printf 'deep:3\nother:3\ntests:0\n' >"${work}/beside"
 judged 1 "a file beside them, past its row" beside
+rm "${work}/tree/tests/repository/another.nix"
 printf 'plum\n' >"${work}/tree/deep/hidden.txt"
 printf 'hidden.txt\n' >"${work}/tree/deep/.ignore"
 judged 1 "a file an ignore file would hide" fits

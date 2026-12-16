@@ -12,12 +12,15 @@ use serde_json::{Value, json};
 use super::super::{Sources, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
-// What holds a read until its case frees it, and gives it up.
-mod gives_up;
+// What holds a read until its case frees it, and gives it up; the
+// cases of a harness's link beside hold their reading by it too.
+pub(super) mod gives_up;
 // How long a measure waits for its work disk.
 mod in_time;
 // How often the log is told that a disk's read wasn't done in time.
 mod paced;
+// What measures made at once cost one another: nothing.
+mod side_by_side;
 mod under_a_second;
 
 /// What tells the log of a work disk said in a way that isn't read.

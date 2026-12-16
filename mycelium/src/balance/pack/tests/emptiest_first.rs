@@ -12,20 +12,21 @@ fn said(machines: &[Machine]) -> (Value, Value) {
     (pack["emptiest_first"].clone(), pack["fewer"].clone())
 }
 
-/// Sixty cores are taken between three machines of ninety-six, so
-/// any one of them could go and no two together.
+/// Thirty-six cores are taken between four machines of ninety-six,
+/// so any one of them could go and no two together.
 #[test]
 fn each_that_could_go_alone_is_named_the_emptiest_first() {
     let machines = [
         machine("osprey", 12, 0.125, 100, 3),
-        machine("tern", 30, 0.5, 120, 5),
+        machine("tern", 12, 0.25, 120, 5),
         machine("skiff", 0, 0.0, 40, 1),
+        machine("wren", 0, 0.0, 40, 4),
     ];
     assert_eq!(
         said(&machines),
-        (json!(["skiff", "osprey", "tern"]), json!(1)),
-        "by the sessions each holds, and one alone: with two gone, sixty taken and \
-         ninety-six kept free don't fit in the ninety-six left"
+        (json!(["skiff", "osprey", "wren", "tern"]), json!(1)),
+        "by the sessions each holds, and one alone: with two gone, both left are \
+         set aside and the thirty-six taken have nowhere to go"
     );
     let line = serde_json::to_value(read(&machines, &[], now())).expect("a reading");
     let kept: Reading = serde_json::from_value(line.clone()).expect("a line kept with them");
@@ -36,12 +37,12 @@ fn each_that_could_go_alone_is_named_the_emptiest_first() {
     );
 }
 
-/// Five machines hold twelve cores of work between them, so three
+/// Six machines hold twelve cores of work between them, so three
 /// could go together; with far more memory in use, only two.
 #[test]
 fn as_many_go_together_as_the_rest_would_carry_with_the_overhead_kept() {
-    let names = ["heron", "osprey", "skiff", "tern", "wren"];
-    let five = |used: u64| {
+    let names = ["heron", "kite", "osprey", "skiff", "tern", "wren"];
+    let six = |used: u64| {
         let one = |(holds, name): (usize, &&str)| {
             let holds = u32::try_from(holds).expect("a few sessions");
             machine(name, if holds == 0 { 12 } else { 0 }, 0.0, used, holds)
@@ -49,14 +50,14 @@ fn as_many_go_together_as_the_rest_would_carry_with_the_overhead_kept() {
         names.iter().enumerate().map(one).collect::<Vec<Machine>>()
     };
     assert_eq!(
-        said(&five(40)),
+        said(&six(40)),
         (json!(names), json!(3)),
-        "twelve taken and ninety-six kept free fit in the two left, and not in one"
+        "twelve taken fit in half of the one left of three once two are set aside"
     );
     assert_eq!(
-        said(&five(150)),
+        said(&six(160)),
         (json!(names), json!(2)),
-        "750 GiB in use fit in four fifths of the three left, and not of two"
+        "960 GiB in use fit in four fifths of the four left, and not of three"
     );
 }
 
@@ -68,23 +69,24 @@ fn one_the_rest_wouldnt_carry_without_and_one_kept_are_passed_over() {
         pressed(machine("osprey", 0, 0.0, 40, 2)),
         pressed(machine("skiff", 0, 0.0, 40, 0)),
         machine("tern", 0, 0.0, 40, 5),
+        pressed(machine("wren", 0, 0.0, 40, 3)),
     ];
     assert_eq!(
         said(&machines),
-        (json!(["skiff", "osprey"]), json!(2)),
-        "with tern gone none left has space, so it isn't named, and both others may go"
+        (json!(["skiff", "osprey", "wren"]), json!(2)),
+        "with tern gone none left has space, so it isn't named, and two others may go"
     );
     let mut keeps = machines.clone();
     keeps[1].declared.as_mut().expect("declared").kept = Kept::Yes;
     assert_eq!(
         said(&keeps),
-        (json!(["osprey"]), json!(1)),
-        "skiff is kept, so osprey is the emptiest and the one that could go"
+        (json!(["osprey", "wren"]), json!(2)),
+        "skiff is kept, so osprey is the emptiest, and it and wren could go"
     );
     let stay = [
-        pressed(machine("osprey", 20, 0.0, 40, 3)),
+        pressed(machine("osprey", 0, 0.0, 40, 3)),
         machine("skiff", 0, 0.0, 40, 0),
-        pressed(machine("tern", 20, 0.0, 40, 3)),
+        pressed(machine("tern", 0, 0.0, 40, 3)),
     ];
     let pack = pack(&stay);
     assert_eq!(

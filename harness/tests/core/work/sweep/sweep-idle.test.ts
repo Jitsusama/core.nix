@@ -501,22 +501,48 @@ describe("taking the snapshots a live session pinned and left", () => {
 		).toBe(true);
 	});
 
-	it("keeps an idle one something claims, or whose record names nobody", async () => {
+	it("keeps an idle one something claims", async () => {
 		const setup = await setUp();
 		const claimed = (await leftAlone(setup, "claimed", IDLE)).tree;
-		const nobody = (await leftAlone(setup, "nobody", IDLE)).tree;
-		rewrite(setup, nobody, () => ({ owners: [] }));
 
 		const outcome = await sweepWhileOpen(setup, { claims: [claimed] });
 
 		expect(
 			outcome.taken.map((one) => one.path),
-			"a claimed snapshot, or one nobody holds, was taken as idle",
+			"a claimed snapshot was taken as idle",
 		).toEqual([]);
 		expect(existsSync(claimed), "a claimed tree went").toBe(true);
-		expect(existsSync(nobody), "a tree whose record names nobody went").toBe(
-			true,
-		);
+	});
+
+	it("takes an idle one whose record names no holder, saying so, and keeps one a process works in", async () => {
+		// A record from before the broker stamped who cut a tree reads as
+		// held for good, and nothing took it: on 16 December a Mac kept 16
+		// such trees. The idle rule never goes by who holds a snapshot.
+		const setup = await setUp();
+		const nobodys = await leftAlone(setup, "nobodys", IDLE + HOUR);
+		const stoodIn = await leftAlone(setup, "stood-in", IDLE);
+		// Such a record has no list of holders at all; one a later broker
+		// wrote with none in it reads the same.
+		rewrite(setup, nobodys.tree, () => ({ owners: undefined, sessions: [] }));
+		rewrite(setup, stoodIn.tree, () => ({ owners: [], sessions: [] }));
+		expect(
+			"owners" in (find(setup, nobodys.tree) ?? {}),
+			"the record lists holders",
+		).toBe(false);
+
+		const outcome = await sweepWhileOpen(setup, {
+			busyAmong: async () => new Set([stoodIn.tree]),
+		});
+
+		expect(outcome.taken).toEqual([
+			{
+				path: nobodys.tree,
+				commit: nobodys.commit,
+				why: "unused for 5 h, its record naming no holder",
+			},
+		]);
+		expect(existsSync(nobodys.tree), `${nobodys.tree} stands`).toBe(false);
+		expect(existsSync(stoodIn.tree), `${stoodIn.tree} went`).toBe(true);
 	});
 
 	it("keeps an idle one its holder claims until spent, though it lets idle rules take it", async () => {
