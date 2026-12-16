@@ -146,6 +146,10 @@ pub struct Pack {
     /// beside those taken for every verdict ([`unplaced`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<unplaced::Unplaced>,
+    /// The runs nodes say they turned away for want of cores or
+    /// memory, summed ([`waited`]): no verdict reads it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waited: Option<crate::facts::Waited>,
     /// How many machines' worth is short, said beside one more.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub more: Option<usize>,
@@ -597,6 +601,7 @@ mod tests {
     mod out_of_reach;
     mod runs;
     mod unplaced;
+    mod waited;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
