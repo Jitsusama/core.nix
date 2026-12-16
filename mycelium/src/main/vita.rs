@@ -60,6 +60,7 @@ pub(super) fn vita(socket: &Path, realm: &str, asked: &VitaAsked) -> io::Result<
     }
     let folder = place::state().join(mycelium::vita::KIND);
     std::fs::create_dir_all(&folder)?;
+    let mut forgot = None;
     loop {
         let began = Instant::now();
         // A node restarting or slow to answer gives this minute no
@@ -76,6 +77,14 @@ pub(super) fn vita(socket: &Path, realm: &str, asked: &VitaAsked) -> io::Result<
         if let Some(error) = mycelium::vita::follow(&folder, &mut count, took, &served)? {
             tell(&format!(
                 "mycelium vita: couldn't keep the latest count: {error}"
+            ));
+        }
+        // After the count is kept, so a folder that can't be tidied
+        // loses no minute's line.
+        if let Err(error) = mycelium::vita::forget(&folder, &count, &mut forgot) {
+            tell(&format!(
+                "mycelium vita: couldn't take away the days kept past {}: {error}",
+                mycelium::vita::DAYS_KEPT
             ));
         }
         print(&count)?;

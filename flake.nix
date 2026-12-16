@@ -273,7 +273,7 @@
         notices = ./modules/notices/home.nix;
         omni = ./modules/omni/home.nix;
         onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
-        open-quests = ./modules/open-quests/home.nix;
+        open-quests = moduleFrom ./modules/open-quests/home.nix { inherit mycelium; };
         open-with = ./modules/open-with/home.nix;
         opencode = ./modules/opencode/home.nix;
         openssl = ./modules/openssl/home.nix;
@@ -356,6 +356,12 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        # Handed the commit this core is, as the NixOS module of its
+        # name is below, for a Mac that imports it to say the same.
+        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/darwin.nix {
+          commit = self.rev or null;
+          floor = self.lastModified or 0;
+        };
         mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;

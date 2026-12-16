@@ -427,7 +427,8 @@ QtObject {
                 && on.stands.held.y === (dipped(on) ? Mail.DIPS : Mail.CARRIED)),
                 coming.some(dipped), coming[0].stands.puppy.x, coming[coming.length - 1].stands],
             [true, true, 139, Object.assign(Mail.bare(), { side: 1, held: Mail.jaws(46, Mail.DIPS),
-                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot" } })]);
+                puppy: { pose: "puppyBearingAOn", x: 46, faces: -1, set: "afoot", lifted: 0,
+                    past: 0 } })]);
         const shrugs = Ledge.drawn(Ledge.plan(Mail.bare(), 1, true))
             .filter(on => on.beat === "unloads");
         expect("he shrugs the bag off behind him where it lies, the letter in his jaws throughout",

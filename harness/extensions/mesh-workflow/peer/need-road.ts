@@ -1,6 +1,6 @@
 /**
- * This peer's door for a need the harness itself puts to the mesh
- * (lib/mesh/need-door.ts): the road mesh_send's `need` takes, with no
+ * This peer's road for a need the harness itself puts to the mesh
+ * (lib/mesh/need-road.ts): the road mesh_send's `need` takes, with no
  * model's call between.
  *
  * It goes as a finding to the one live cell that works on what it is
@@ -16,9 +16,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { shortId } from "../../../lib/mesh/message.ts";
 import {
-	announceNeedDoor,
+	announceNeedRoad,
 	type NeedWent,
-} from "../../../lib/mesh/need-door.ts";
+} from "../../../lib/mesh/need-road.ts";
 import type { Local } from "../tools/local.ts";
 import { send } from "../tools/send.ts";
 
@@ -41,17 +41,17 @@ function wentAs(answered: Awaited<ReturnType<typeof send>>): NeedWent {
 }
 
 /**
- * Answer the session's askers with this peer's door, while it is a
+ * Answer the session's askers with this peer's road, while it is a
  * peer. It listens as long as the bus lasts, as the mesh's other
- * answers on it do: once the session is no peer it has no door to
+ * answers on it do: once the session is no peer it has no road to
  * give, and answers nobody.
  */
-export function openNeedDoor(
+export function openNeedRoad(
 	pi: ExtensionAPI,
 	local: () => Local | undefined,
 ): void {
 	if (!pi.events) return;
-	announceNeedDoor(pi.events, () => {
+	announceNeedRoad(pi.events, () => {
 		const at = local();
 		if (at === undefined) return undefined;
 		return async (need) =>

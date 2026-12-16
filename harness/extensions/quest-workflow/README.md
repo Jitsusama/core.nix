@@ -137,6 +137,21 @@ shipped and tested.
   puts its session on the new quest answers with how to state
   its mission before other work, and a peer's works-on line
   says the stated purpose in the summary's place.
+- **Lines**: `lines` reads the lines the person typed that the
+  quest `id` names, else the loaded one, holds whole
+  (`lib/internal/quest/documents/person-lines-said.ts`): how many, how
+  many have nothing live against them, and each as he typed it,
+  those with nothing live first (`limit`, default 10). The
+  harness keeps them as each is read
+  (`extensions/line-needs-workflow`); the quest's cell sets only
+  what stands against one, named by `query`, the start of its
+  sha256, with `status`: live, which is refused unless it names
+  the `machine` a behaviour was read on, when (`since`) and the
+  check that read it (`note`), or dropped, with why (`reason`)
+  and whose word (`name`). Merged is no state. A state is
+  journaled by the line's sum, never its words, and `show` says
+  the count under the quest's page. It takes parameters the tool
+  already declared.
 - **Told its mission**: a session with a quest loaded is told
   what the quest's cell is for and what ends it, or that the
   quest states neither and how to state it, as a standing
