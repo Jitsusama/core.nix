@@ -9,3 +9,5 @@ What `../run.rs` keeps apart from itself:
   is held to no count of its own: the room asked counts. One refused
   the machine it names is counted as a difference from a machine
   made for the person.
+- `tests/`: the tests `tests.rs` keeps apart, each by what it holds
+  (`tests/README.md`).
