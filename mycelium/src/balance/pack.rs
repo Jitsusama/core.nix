@@ -613,6 +613,7 @@ mod tests {
 
     mod emptiest_first;
     mod half;
+    mod in_hand;
     mod machines;
     mod out_of_reach;
     mod runs;
