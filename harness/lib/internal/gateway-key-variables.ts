@@ -62,14 +62,16 @@ export function keyVariablesIn(
 		return [];
 	}
 	const taken: string[] = [];
-	for (const name of value) {
+	for (const [at, name] of value.entries()) {
 		// The harness's own is a key variable whatever is named.
 		if (name === OWN_KEY_VARIABLE) continue;
 		const why =
 			typeof name === "string" ? keyRefusal(name) : "isn't a variable's name";
+		// Said by its place and never quoted: a key pasted where a name
+		// goes would be written whole into the host's journal.
 		if (why !== undefined)
 			refused.push(
-				`names ${JSON.stringify(name)} in keyVariables, which ${why}`,
+				`names, as entry ${at + 1} of keyVariables, one that ${why}`,
 			);
 		else if (typeof name === "string" && !taken.includes(name))
 			taken.push(name);

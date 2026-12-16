@@ -121,7 +121,12 @@ nineteen such machines evaluated a base, 381 s of one gate's 851 s. A
 keep that fails takes its mark away, and a gate that waits stops the
 moment its mark is gone or its own tree fails; a keep that is killed
 leaves the mark for those 8 minutes, and `CHANGED_CHECKS_COMING_WITHIN`
-sets another time in seconds, 0 for no wait. A gate whose base no
+sets another time in seconds, 0 for no wait. A gate reads a base's
+derivations alone, so a keep told `CHANGED_CHECKS_SHORT_KEEP=1` keeps
+those and ends, tracing nothing of what each check read alone, which
+only a later keep carries from: on 2026-12-16 a keep that carried took
+646 s, 252 s of it the derivations, while main landed a head each 100 s,
+so one keep that traces runs beside short ones for each head. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on

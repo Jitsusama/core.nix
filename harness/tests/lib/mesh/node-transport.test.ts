@@ -8,6 +8,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import type { Draft } from "../../../lib/mesh/message.ts";
 import { nodeTransport } from "../../../lib/mesh/node-transport.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -51,7 +52,9 @@ async function node(): Promise<void> {
 		});
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(socketPath(), done));
+	await new Promise<void>((done) =>
+		listening.listen(socketName(socketPath()), done),
+	);
 }
 
 /** The node saying a message to every watch it holds. */

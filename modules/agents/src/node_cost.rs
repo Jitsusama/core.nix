@@ -8,9 +8,12 @@
 //! that sums it, a place of its own (`footprint/node`) with a row a
 //! machine, and one row on a machine's own page.
 //!
-//! A node at rest is held to the bar that rides in its record, for its
-//! processor, its reading and its writing; one with a session busy is
-//! held to none. A key the record leaves out wasn't read, and says the
+//! A node is held to the bar that rides in its record, for its
+//! processor, its reading and its writing, whatever runs on it: the
+//! node raises its own bar for each session busy, so no reader works
+//! that out (the node's keeper, 16 December; a laptop's node is never
+//! at rest, and one held to a bar only at rest was held to none). A
+//! key the record leaves out wasn't read, and says the
 //! unread mark: never nought. Each sum is of the machines whose node
 //! says that figure, and wears the daemon's plus as a floor while
 //! that's fewer than the node reaches. What a node's links sent is a
@@ -32,7 +35,7 @@ pub const PLACE: [&str; 2] = [footprint::PLACE, "node"];
 /// The most machines over their bar the part names under it.
 const MOST_NAMED: usize = 3;
 
-/// The figures a node at rest is held to a bar for, as its record keys
+/// The figures a node is held to a bar for, as its record keys
 /// them, each with what a rate of it says.
 const BARRED: [(&str, &str); 3] = [
     ("processor", "agents:footprint/nodeCore"),
@@ -62,13 +65,9 @@ impl<'a> Cost<'a> {
         node.is_object().then_some(Self { machine, node })
     }
 
-    /// How many times its bar a figure is, where the node is at rest and
-    /// the record says both: a node with a session busy, or one that
-    /// doesn't say how many are, is held to no bar.
+    /// How many times its bar a figure is, where the record says both,
+    /// busy or not: a figure or a bar it leaves out is held to nothing.
     fn times(&self, key: &str) -> Option<f64> {
-        if self.node["busy_sessions"].as_u64() != Some(0) {
-            return None;
-        }
         let bar = amount(&self.node["bar"], key).filter(|bar| *bar > 0.0)?;
         Some(amount(self.node, key)? / bar)
     }
@@ -83,14 +82,14 @@ impl<'a> Cost<'a> {
     }
 
     /// The figure furthest over its bar, where one is over: the bar is
-    /// the most a node at rest may take, so one at its bar isn't over.
+    /// the most a node may take, so one at its bar isn't over.
     fn over(&self) -> Option<(&'static str, &'static str)> {
         let furthest = self.furthest().filter(|(.., times)| *times > 1.0);
         furthest.map(|(key, word, _)| (key, word))
     }
 
     /// What its row leads with while a figure is over its bar: "10.7 MB
-    /// written a minute, over its 1.00 MB at rest".
+    /// written a minute, over its bar of 1.00 MB".
     fn over_said(&self, spoken: &Spoken) -> Option<String> {
         let (key, word) = self.over()?;
         let figure = told(spoken, self.node, (key, word))?;
@@ -123,7 +122,7 @@ impl<'a> Cost<'a> {
     }
 
     /// Every figure of it, under `title`: what the row hasn't room for,
-    /// the bar it's held to at rest, and how long the rates span.
+    /// the bar it's held to, and how long the rates span.
     fn drawer(&self, spoken: &Spoken, title: &str) -> Value {
         let node = self.node;
         let count = |key: &str| {
@@ -207,8 +206,8 @@ fn told(spoken: &Spoken, from: &Value, (key, word): (&str, &str)) -> Option<Stri
 
 /// The nodes in the order the list holds them: one held to a bar ahead
 /// of one held to none, the furthest over its bar first, then by name.
-/// One with a session busy, or that says no rate yet, isn't under its
-/// bar, so it's never ranked among those that are.
+/// One that says no rate yet, or no bar, isn't under its bar, so it's
+/// never ranked among those that are.
 fn in_order(mut costs: Vec<Cost<'_>>) -> Vec<Cost<'_>> {
     let times = |cost: &Cost| cost.furthest().map(|(.., times)| times);
     costs.sort_by(|one, other| {
@@ -287,7 +286,7 @@ fn summed(spoken: &Spoken, costs: &[Cost], reached: usize) -> Vec<Value> {
 
 /// Footprint's part for the node itself, `part` being the row Footprint
 /// names it by: what the nodes of the `reached` machines take together,
-/// led in warning by how many are over their bar at rest, with the
+/// led in warning by how many are over their bar, with the
 /// three furthest over named under it. It steps to the list of them
 /// all; where no machine's record says `node` it says the unread mark
 /// and steps nowhere.

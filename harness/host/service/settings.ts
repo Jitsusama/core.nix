@@ -6,11 +6,13 @@
  *
  * Each field is read alone: one the host can't take is said in the
  * journal and keeps its default, and the rest are read, so a slip in
- * one never costs a conversation the key variables beside it. A file
- * that can't be read leaves every default and is said with what that
- * costs. The host starts either way: one refusing to start would end
- * every conversation it holds, where one told no variable still serves
- * each provider that reads the harness's own.
+ * one never costs a conversation the key variables beside it. What
+ * it can't take it says by its place and quotes none of, since a key
+ * pasted where a name goes would be written whole into the journal.
+ * A file that can't be read leaves every default and is said with
+ * what that costs. The host starts either way: one refusing to start
+ * would end every conversation it holds, where one told no variable
+ * still serves each provider that reads the harness's own.
  *
  * The launcher's command that resolves the host's key is read as the
  * host starts too, from the `workplace` section, where the facts of
@@ -119,9 +121,7 @@ export function readHostSection(value: unknown): SectionRead {
 	const why =
 		launch === undefined ? undefined : launchRefusal(launch, keyVariables);
 	if (why !== undefined)
-		refused.push(
-			`names ${JSON.stringify(launch)} as its launchSettingsVariable, which ${why}`,
-		);
+		refused.push(`names a launchSettingsVariable that ${why}`);
 	return {
 		settings: {
 			collectWhenQuiet:

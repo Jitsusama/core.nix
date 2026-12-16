@@ -244,12 +244,15 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
-  what the node itself takes of each machine said from its record's own word: summed
-  on Footprint over the machines that say all of it, as floors with how many were
-  read while that's short of those reached, led by how many at rest are over the bar
+  what the node itself takes of each machine said from its record's own word: each
+  figure summed on Footprint over the machines that say it, as floors with how many
+  were read while that's short of those reached, led by how many are over the bar
   their record carries, a row a machine in a list of fifty at most, the furthest over
-  first, a node with a session busy held to no bar, a key left out said unread and
-  never as nought, and the same figures on the machine's own page,
+  first, a node held to its bar whatever runs on it, a key left out said unread and
+  never as nought, the same figures on the machine's own page, and the first two
+  records real nodes said read as their figures,
+  a cell left out of the spend watch's book trusted only by the last whole read the
+  watch's status says, its collection read for that no longer,
   a machine's boot said as a moment where its node says one and reaches it,
   a network's and a machine's cells' spend summed today, by the hour, the week and
   the month, a sum over cells the watch has read only some of said as a floor, one
@@ -261,7 +264,11 @@
   for the watch, and the cell runs on the watch's own machine and began, by its
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such
-  a cell's own page saying none of each span where the sum counts it nothing, a
+  a cell's own page saying none of each span where the sum counts it nothing, what
+  a cell's own quest delivered said under its spend from the daily measure's newest
+  file of today or yesterday, its counts only of a quest read whole, the unread mark
+  of one read short and of no file read, "not counted" of a cell on another's quest
+  and of a quest the file leaves out, each with why, a
   cell on its own quest read by that quest where spend-watch's book by quest names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying
