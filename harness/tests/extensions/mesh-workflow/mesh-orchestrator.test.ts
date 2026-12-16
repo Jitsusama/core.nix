@@ -65,7 +65,7 @@ describe("an orchestrator", () => {
 		["a mark on the quest above", "orchestrator: true\n"],
 		["the person's steward above", "steward: true\n"],
 		["nothing marked above", ""],
-	])("tells no cell above when a quest or document ends, with %s", async (_with, mark) => {
+	])("tells no cell above of an ending, with %s", async (_with, mark) => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),

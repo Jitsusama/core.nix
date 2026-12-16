@@ -1262,11 +1262,12 @@ describe("sending", () => {
 	// above named, or with no mark the live cell above this one talked
 	// with most, so a session took its questions to a cell above it
 	// without knowing which. No session answers to one above it now, so
-	// the word names nobody, marked above or not, and no node is asked.
+	// the word names nobody, marked above or not, and no node is asked:
+	// alone it is refused, and beside other groups it is left out.
 	it.each([
 		["a mark on the quest above", "orchestrator: true\n"],
 		["no mark above", ""],
-	])("sends `orchestrator` to nobody under %s, and drops the word beside other groups", async (_under, mark) => {
+	])("sends `orchestrator` to nobody under %s", async (_under, mark) => {
 		onQuest();
 		writeFileSync(
 			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
@@ -1353,7 +1354,7 @@ describe("sending", () => {
 			"#harness",
 		]);
 		expect(narrowed).toContain(
-			"no steward is live for the person here, so `person` reached nobody and was left out: tell the person in your reply",
+			"No steward is live for the person here, so `person` reached nobody and was left out: tell the person in your reply",
 		);
 	});
 
