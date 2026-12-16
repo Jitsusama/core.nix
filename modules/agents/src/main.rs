@@ -14,9 +14,7 @@
 //! WINDOWS --spend SPEND --orchestrators ORCHESTRATORS --restore RESTORE
 //! --kept KEPT --landed LANDED --steer STEER --shells SHELLS [--switched
 //! SWITCHED --clone CLONE] [--harness HARNESS] [--switches SWITCHES]
-//! [--quests QUESTS]
-//! --socket SOCKET`, where
-//! WORDS is the launcher's
+//! [--quests QUESTS] --socket SOCKET`, where WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
 //! WINDOWS the windows daemon's, SPEND spend-watch's collection (its
 //! budgets.json and its status.json, for the heartbeat that says the
