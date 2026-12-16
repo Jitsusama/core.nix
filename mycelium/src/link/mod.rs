@@ -7890,6 +7890,7 @@ mod tests {
     mod chemosense;
     mod entries;
     mod fed_runs;
+    mod got_said;
     mod guards_again;
     mod have_living;
     mod held_a_minute;
@@ -55840,45 +55841,6 @@ mod tests {
             skiff.message(&desks).is_some() && sent_on(&skiff, &desks).is_empty(),
             "a path is taken of a machine not heard as a worker: {:?}",
             skiff.far_has(&desks)
-        );
-    }
-
-    // KP0L6A's ask on the same ruling (8668456e): the machines a
-    // worker names are noted as far ends its line was sent to, and
-    // this machine's own link with one of them goes on as if nothing
-    // were noted: it holds the line back while no session there
-    // answers it, and sends it once one does.
-    #[tokio::test(start_paused = true)]
-    async fn a_path_noted_moves_nothing_this_machines_own_link_sends() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = Memory::default();
-        let (_end, _heard, mut gull) = skiff_hearing_gull(&skiff, &dir.path().join("gull")).await;
-        let wren = Far {
-            reached_as_a_worker: true,
-            ..SIBLING
-        };
-        let (_own, mut lines, mut writing) =
-            skiff_linking(&skiff, (&dir.path().join("wren"), false), wren).await;
-        let (id, body) = line_to(0, "GULL02", "@WREN05");
-        says_pathed(&mut gull, &id, json!({"body": body, "path": ["wren"]})).await;
-        until(&skiff, |store| store.message(&id).is_some()).await;
-        let before = until_kept_as_held(&skiff, &mut lines, ("wren", &id)).await;
-        assert_eq!(
-            sent_on(&skiff, &id),
-            ["wren"],
-            "gull's word of its line's path is noted"
-        );
-        assert_eq!(
-            times(&before, &id),
-            0,
-            "this machine's own link holds it back while no session of wren's answers it"
-        );
-        says(&mut writing, &[reached_by("lane-5", &["WREN05"])]).await;
-        let after = keeps_until(&mut lines, |heard| times(heard, &id) > 0).await;
-        assert_eq!(
-            times(&after, &id),
-            1,
-            "and sends it once one does, whatever was noted: {after:?}"
         );
     }
 
