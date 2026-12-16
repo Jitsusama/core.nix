@@ -17,6 +17,7 @@ import type {
 	BehindSaid,
 	PersonAsked,
 } from "../../../../lib/mesh/started-own.ts";
+import { RESUMED_TEXT } from "../../../../lib/mesh/steer.ts";
 
 /** A log entry holding `text` as a user's. */
 const said = (text: string) => ({
@@ -85,6 +86,25 @@ describe("a line of the person's in a session's log", () => {
 				personSpokeIn(log, []),
 			),
 		).toEqual([true, false, false]);
+	});
+
+	// A resume laid in a session's inbox with no words has the session
+	// send itself this sentence as a user's line. Any process of the
+	// account can lay one, so it is no line of the person's.
+	it("is none the harness wrote for a resume with no words", () => {
+		expect(
+			[
+				[said(RESUMED_TEXT)],
+				[said(RESUMED_TEXT), said("carry on with the review")],
+			].map((log) => personSpokeIn(log, [])),
+		).toEqual([false, true]);
+		expect(personsNewestLine([said("go on"), said(RESUMED_TEXT)], [])).toBe(
+			"go on",
+		);
+		expect(
+			personSpokeAfter([said("go on"), said(RESUMED_TEXT)], 1, []),
+			"a resume after their line read as a line of theirs since",
+		).toBe(false);
 	});
 
 	it("is none that pi's command line handed it", () => {
