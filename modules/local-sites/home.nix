@@ -16,9 +16,14 @@
 # the mounts and the feeds alone, never a document or the home, so a page
 # there shares its origin with nothing a session wrote. Only such a page
 # may ask a feed to act, and only an act the feed names (acts); the node's
-# feed names three, for the map. A browser can't say another page's origin, but any
-# process on this machine that reaches the port can, so an act is as open
-# as the port is.
+# feed names three, for the map. A browser can't say another page's origin,
+# but any process on this machine that reaches the port can, so on Linux
+# the server takes an act only from a browser proven as Joel's: one that
+# holds a word the server keeps in a folder of its own (proof), which the
+# browser is given by a ticket the server's prover lays there and opens in
+# it (opener). The prover runs when a page follows the link sites-prove:,
+# which the desktop hands to it (the entry below). So an act is as closed
+# as that folder and the browser's own store are.
 #
 # The home is built from sites.json, a row per site, which sessions write:
 # home/home.py writes the list, its llms.txt and Markdown twin, and each
@@ -88,7 +93,18 @@ let
       inherit acting documents;
       inherit (cfg) mounts feeds;
     }
+    // lib.optionalAttrs proves {
+      # Under the home folder by name, never by the session's own state
+      # folder, so the server and the harness that hides it from a fenced
+      # command agree on where it is.
+      proof = "${config.home.homeDirectory}/.local/state/local-sites-word";
+      opener = lib.getExe opens;
+    }
   );
+  # A browser is proven where a desktop hands a link on: on Linux.
+  proves = pkgs.stdenv.hostPlatform.isLinux;
+  # What opens an address in his browser, as everything on the machine does.
+  opens = pkgs.callPackage ../open-with/xdg-open.nix { };
   # What the home says of a live site, as a row of sites.json says it.
   row = lib.types.submodule {
     options = {
@@ -512,11 +528,13 @@ in
       # resumed and woken, as the launcher's row does each
       # (modules/mycelium/site/acting.ts). Each is the server's own steer,
       # from Joel, for the address the page names; only a page on the
-      # acting name may ask it, and the server keeps a line of each asked.
-      # A command in a fence reaches the server's port and can say that
-      # name, so the feed names nothing that ends a session's turn or the
+      # acting name in a browser proven as his may ask it, and the server
+      # keeps a line of each asked. A command in a fence can still read
+      # that browser's own store on a machine whose fence doesn't hide it,
+      # so the feed names nothing that ends a session's turn or the
       # session, nor a park: stop, close and park wait until such a
-      # command can't ask them, and no words can be said to one yet.
+      # command is seen to read neither the word nor the browser's copy
+      # of it, and no words can be said to one yet.
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
@@ -610,6 +628,21 @@ in
   # The config the unit serves, where its help's example reads it, so
   # what it serves can be read without finding its path in the store.
   config.xdg.configFile."local-sites/local-sites.json".source = served;
+
+  # What the desktop runs when a page follows sites-prove: in his browser:
+  # the server's prover, which lays a ticket beside the word and opens it in
+  # that browser. The one program that says it opens such a link, so the
+  # desktop sends it here without a default naming it. It is no program to
+  # start by hand, so no launcher lists it.
+  config.xdg.desktopEntries = lib.mkIf proves {
+    local-sites-prove = {
+      name = "Prove This Browser to the Sites";
+      comment = "Lets the pages of the local sites act from this browser";
+      exec = "${lib.getExe local-sites} --config ${served} prove %u";
+      noDisplay = true;
+      mimeType = [ "x-scheme-handler/sites-prove" ];
+    };
+  };
 
   config.assertions = [
     # A row the home lists with nothing mounted at its path would send Joel

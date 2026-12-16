@@ -2,8 +2,10 @@
 // one act done. Each goes over a socket of its own to the local-sites
 // server at /feed/<name>, which answers `hello` with the acts this page may
 // ask now (`acts`, none where it is barred) and, for a page barred only by
-// where it was served, the origin that may (`acting`); an `act` it passes
-// to the feed's daemon as a steer it writes itself (../src/act.rs).
+// where it was served, the origin that may (`acting`), or, for one barred
+// only by its browser not being proven as the person's, the link that
+// proves it (`prove`, ../src/proof.rs); an `act` it passes to the feed's
+// daemon as a steer it writes itself (../src/act.rs).
 //
 // The page is always answered once: with what the server said, or, where
 // it said nothing in WAIT or the socket closed first, that it didn't. What
@@ -18,6 +20,8 @@ interface Offered {
   readonly acts: readonly string[];
   /** The origin whose pages may act, told a page that may not here; else null. */
   readonly acting: string | null;
+  /** The link that proves this browser, told a page only that bars; else null. */
+  readonly prove: string | null;
 }
 
 /** An act a page asks: its name, and the address of the session it is for. */
@@ -102,9 +106,11 @@ function offered(feed: string, then: (offered: Offered) => void, reaching: Reach
     (answer) => {
       const acts = answer?.["acts"];
       const acting = answer?.["acting"];
+      const prove = answer?.["prove"];
       then({
         acts: Array.isArray(acts) ? acts.filter((name) => typeof name === "string") : [],
         acting: typeof acting === "string" ? acting : null,
+        prove: typeof prove === "string" ? prove : null,
       });
     },
     reaching,

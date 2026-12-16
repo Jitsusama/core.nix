@@ -12,12 +12,20 @@
 // can pass it back and forth; it stays, and draws no act it would be
 // refused.
 //
+// The server lets a page act only in a browser proven as his, since a
+// command on the machine can say any page's name. A page told its browser
+// isn't follows the link that proves it, by itself and once a load: the
+// desktop lays a ticket and opens it in a tab of this browser, which then
+// holds the proof for every page. Meanwhile this page asks the server what
+// it may do again each second, for a minute, and draws the acts once it is
+// told them.
+//
 // What ends a session's turn, or the session, is asked at a second press
 // of its key, as the launcher asks it; the first says so. What refuses an
 // act is said in the refuser's own words, whole.
 
 import { act, type Offered, type Outcome, offered } from "../../local-sites/kit/act.ts";
-import type { Reaching } from "../../local-sites/kit/feed.ts";
+import { browserClock, type Reaching } from "../../local-sites/kit/feed.ts";
 import { type ActName, allow } from "./acts.ts";
 
 /** The feed whose daemon steers a session: the node's. */
@@ -28,6 +36,20 @@ const ARMED_MS = 5000;
 
 /** What the address of a page that moved to the acting name says, so it moves no more. */
 const MOVED = "moved";
+
+/** The one link a page follows to have its browser proven, as the server names it. */
+const PROVE = "sites-prove:";
+
+/** How long a page waits on the prover, and how often it asks whether it is done. */
+const PROVING_MS = 60_000;
+const ASKS_MS = 1000;
+
+/** What the page says while its browser is being proven, once it is, and where it wasn't. */
+const PROVING =
+  "Proving this browser is yours, so the map can act: allow the link it asks to open.";
+const PROVEN = "This browser is proven as yours. The map acts from here now.";
+const UNPROVEN =
+  "This browser isn't proven as yours, so the map only shows. Open the map again to prove it.";
 
 /** What the page says of each act done. */
 const DONE: Readonly<Record<ActName, string>> = {
@@ -140,32 +162,58 @@ interface Parts {
   /** The page's address, and a way to go to another in its place. */
   readonly here: () => string;
   readonly go: (to: string) => void;
+  /** Follows `link` as a press on it would, the page staying where it is. */
+  readonly follow: (link: string) => void;
   /** The time now, in milliseconds. */
   readonly now: () => number;
+}
+
+/** Follows `link` in the browser as a press on it would: the page stays for a link it hands on. */
+function followed(link: string): void {
+  const way = document.createElement("a");
+  way.href = link;
+  way.click();
 }
 
 /**
  * Hears the presses on an opened cell's acts anywhere in the page, having
  * asked the server what this page may ask: it goes where it may act, once,
- * or stays and draws the acts it may ask, or none.
+ * or stays and draws the acts it may ask, or none; and where only its
+ * browser bars it, has that proven, once, and asks again.
  */
 function hearActs(parts: Parts, reaching: Reaching = {}): void {
   let may: ReadonlySet<string> = new Set();
+  // When the page gives up on its browser being proven; null until it asks for that.
+  let until: number | null = null;
   const armed = new Armed();
-  offered(
-    FEED,
-    (heard: Offered) => {
-      const to = movedTo(parts.here(), heard.acting);
-      if (to !== null) {
-        parts.go(to);
-        return;
+  const clock = reaching.clock ?? browserClock;
+  const ask = (): void => offered(FEED, hear, reaching);
+  const hear = (heard: Offered): void => {
+    const to = movedTo(parts.here(), heard.acting);
+    if (to !== null) {
+      parts.go(to);
+      return;
+    }
+    may = new Set(heard.acts);
+    allow(may);
+    parts.redraw();
+    // Only the link the server is known to name is followed, and once a load.
+    if (heard.prove !== PROVE) {
+      if (until !== null) {
+        parts.say(PROVEN);
       }
-      may = new Set(heard.acts);
-      allow(may);
-      parts.redraw();
-    },
-    reaching,
-  );
+    } else if (until === null) {
+      until = parts.now() + PROVING_MS;
+      parts.say(PROVING);
+      parts.follow(PROVE);
+      clock.later(ASKS_MS, ask);
+    } else if (parts.now() < until) {
+      clock.later(ASKS_MS, ask);
+    } else {
+      parts.say(UNPROVEN);
+    }
+  };
+  ask();
   parts.root.addEventListener("click", (event) => {
     const button =
       event.target instanceof Element
@@ -190,4 +238,18 @@ function hearActs(parts: Parts, reaching: Reaching = {}): void {
 }
 
 export type { Parts, Press };
-export { ARMED_MS, Armed, armedWords, hearActs, movedTo, saidOf };
+export {
+  ARMED_MS,
+  ASKS_MS,
+  Armed,
+  armedWords,
+  followed,
+  hearActs,
+  movedTo,
+  PROVE,
+  PROVEN,
+  PROVING,
+  PROVING_MS,
+  saidOf,
+  UNPROVEN,
+};

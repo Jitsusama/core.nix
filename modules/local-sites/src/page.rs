@@ -55,14 +55,16 @@ const SILENT: &str = "the node gave none in five seconds";
 
 /// One page's feed: its name, what it declares, why its page may not
 /// act, in the words it is refused in, or none where it may, the origin
-/// of the pages that may, where the server has one (door.rs), and the
-/// origin its own handshake said, which a kept line says an act was
-/// asked from.
+/// of the pages that may, where the page's own name bars it and the
+/// server has one (door.rs), the link that proves its browser, where
+/// only that bars it (proof.rs), and the origin its own handshake said,
+/// which a kept line says an act was asked from.
 pub struct Opened<'a> {
     pub name: &'a str,
     pub feed: &'a Feed,
     pub barred: Option<String>,
     pub acting: Option<String>,
+    pub prove: Option<&'static str>,
     pub origin: String,
 }
 
@@ -70,9 +72,10 @@ impl Opened<'_> {
     /// What the page is answered when it says hello under `id`: the
     /// feed's kinds, and the acts it may ask now, which are the feed's
     /// where nothing bars the page and none where something does, so a
-    /// barred page reads as one of a feed that takes none. A page barred
-    /// from a feed that does take acts is told `acting` too, the origin
-    /// that may ask them, so it can go there.
+    /// barred page reads as one of a feed that takes none. A page its
+    /// name bars from a feed that does take acts is told `acting` too,
+    /// the origin that may ask them, so it can go there; one only its
+    /// browser bars is told `prove`, the link that proves it.
     fn hello(&self, id: &Value) -> Value {
         let may = self.barred.is_none();
         let acts: &[String] = if may { &self.feed.acts } else { &[] };
@@ -90,6 +93,10 @@ impl Opened<'_> {
             .filter(|_| !may && !self.feed.acts.is_empty());
         if let Some(acting) = elsewhere {
             said["acting"] = json!(acting);
+        }
+        let unproven = self.prove.filter(|_| !may && !self.feed.acts.is_empty());
+        if let Some(link) = unproven {
+            said["prove"] = json!(link);
         }
         said
     }

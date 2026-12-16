@@ -7,7 +7,7 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
-import { hearActs } from "./acting.ts";
+import { followed, hearActs } from "./acting.ts";
 import { Address } from "./address.ts";
 import { turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -468,6 +468,7 @@ hearActs({
   say,
   here: () => location.href,
   go: (to) => location.replace(to),
+  follow: followed,
   now: () => Date.now(),
 });
 globalThis.addEventListener("hashchange", land);
