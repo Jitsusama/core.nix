@@ -966,7 +966,9 @@ for them; that there is nothing for them to see or try is such a
 sentence. So nothing reaches their important unexplained either.
 
 What undoes the merge is kept with the landing as `undo`, and
-answered to the session for its closing reply. The merge works it
+answered to the session for its closing reply, which says it as
+what the session does at the person's word, never as a command for
+them to run. The merge works it
 out, since the commit to revert doesn't exist until it is made
 (`lib/internal/session/landing-undo.ts`): `git revert -m 1` of a
 merge commit, `git revert` of a squash, and words where the change
@@ -984,6 +986,9 @@ A merge typed in the shell says no landing, so on github.com, the
 one host `review_offer` reaches through `gh`, it is refused and
 sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
+Where `review_offer` itself is broken, that leaves a session no
+way to merge there: the person lets the shell's merge through for
+that session with `/guards github-cli off`.
 
 ### Who a Round Asks
 

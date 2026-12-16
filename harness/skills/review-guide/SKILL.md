@@ -437,10 +437,12 @@ Every merge says `person`: one sentence of what changes for the
 person, or that there is nothing for them to see or try. A merge
 without it is refused before anything merges. The answer gives what
 undoes the merge, worked out from the commit it made; tell the person
-both in the reply that ends the run. Say `undo` yourself only where
-a revert is not the whole of it. A merge typed in the shell on
-github.com (`gh pr merge`, or `gh api` on a pull request's merge)
-is blocked, since it tells the person nothing.
+both in the reply that ends the run, the undoing as what you do at
+their word ("say so and I revert it"), never as a command for them to
+run. Say `undo` yourself only where a revert is not the whole of it.
+A merge typed in the shell on github.com (`gh pr merge`, or `gh api`
+on a pull request's merge) is blocked, since it tells the person
+nothing.
 
 **Never delete the branch as part of merging by hand.** `gh pr merge
 --delete-branch` deletes through a second API call, and GitHub

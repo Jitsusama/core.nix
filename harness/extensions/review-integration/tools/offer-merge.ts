@@ -181,7 +181,7 @@ function personUnsaid(params: OfferParams): boolean {
 function undoSaid(undo: string | undefined): string {
 	return undo
 		? ` What undoes it, to tell the person with what changed: ${undo}.`
-		: " What undoes it couldn't be worked out, since its host named no commit: say it in the reply that ends the run.";
+		: " What undoes it couldn't be worked out, since its host named no commit: work it out from the landed commit and say it in the reply that ends the run.";
 }
 
 /**

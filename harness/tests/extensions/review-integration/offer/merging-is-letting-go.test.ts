@@ -499,7 +499,7 @@ describe("what merging says it landed", () => {
 		expect(landed).toHaveLength(1);
 		expect(landed[0]).not.toHaveProperty("undo");
 		expect(merged).toContain(
-			"What undoes it couldn't be worked out, since its host named no commit: say it in the reply that ends the run.",
+			"What undoes it couldn't be worked out, since its host named no commit: work it out from the landed commit and say it in the reply that ends the run.",
 		);
 	});
 
