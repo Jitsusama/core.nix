@@ -2479,11 +2479,12 @@ def radios_seen(desktop: Desktop, seen: bool) -> None:
 def both_sides_said(desktop: Desktop) -> Iterator[None]:
     """Add what BlueZ and the launcher each hold to a wait in Nearby's case that ends unmet.
 
-    The case ended unmet twice on one loaded builder (2026-12-16): the launcher listed its
-    adapter off 38 s after both were powered, and after a restart the radio never looked. Then
-    30 restarts of BlueZ, half of them under load, were each taken up. So which side falls
-    behind isn't known, and an unmet wait says both: BlueZ's word of each adapter, powered,
-    looking and seen, and the launcher's rows with their sides.
+    The case ended unmet twice on one loaded builder (2026-12-16). Once the launcher listed
+    its adapter off 38 s after both were powered: the shell had missed BlueZ powering it as
+    it listed it, mended in Quickshell (bluetooth-reads-an-adapter-anew.patch). Once, after
+    BlueZ started again, no radio ever looked, which isn't explained. So an unmet wait says
+    both sides: BlueZ's word of each adapter, powered, looking and seen, and the launcher's
+    rows with their sides.
     """
     try:
         yield
