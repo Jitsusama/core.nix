@@ -261,10 +261,11 @@ pub(super) async fn serve<S: Store>(
             | Asked::UnnameOwn {}
             | Asked::ParkOwn {}
             | Asked::StoodOwn {}
-            | Asked::HeldOwn {}),
-        ) => {
-            let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
-        }
+            | Asked::HeldOwn {}
+            | Asked::Typed(_)
+            | Asked::WasTyped(_)
+            | Asked::WasSteered(_)),
+        ) => own::tell_named(&shared, client, &asked, writing).await,
         Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
@@ -400,6 +401,9 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
                     Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
+                    Ok(asked @ (Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_))) => {
+                        self.marks(asked)
+                    }
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)

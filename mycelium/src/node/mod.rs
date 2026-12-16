@@ -99,6 +99,7 @@ mod made_again;
 mod made_once;
 mod made_said;
 use made_said::unlinked;
+mod marks;
 mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
@@ -6877,6 +6878,8 @@ struct Shared<S> {
     fences: Arc<fences::Seen>,
     /// The looks it takes at its sessions' processes, each held to a bound.
     looks: Arc<looks::Looks>,
+    /// The person's marks it keeps, in its memory alone.
+    marks: Arc<marks::Marks>,
     /// The holds it remembers starting, each with its holder's process
     /// and the fence it was started in, where it tells of processes by
     /// its tools.
@@ -10183,6 +10186,7 @@ impl<S: Store> Shared<S> {
             unread: Arc::default(),
             spawners: Arc::new(asker::Spawners::on(&hello.machine)),
             tends: Arc::default(),
+            marks: Arc::default(),
             hosts,
             orchestrations,
             logs,
@@ -14660,6 +14664,11 @@ impl<S: Store> Shared<S> {
         Response::Messages(self.lock().state.recent(groups, limit))
     }
 
+    /// What [`Self::answer`] says of three asks answered elsewhere.
+    const LEND_BY: &str = "a lend is answered by `lend`";
+    const ORCHESTRATES_BY: &str = "an orchestration is answered by `orchestrates`";
+    const ORCHESTRATING_BY: &str = "an orchestration read is answered by `orchestrating`";
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
@@ -14709,9 +14718,7 @@ impl<S: Store> Shared<S> {
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
-            Request::Lend(_) | Request::LendBeside { .. } => {
-                Err("a lend is answered by `lend`".to_owned())
-            }
+            Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
             Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
@@ -14719,12 +14726,8 @@ impl<S: Store> Shared<S> {
             Request::EndStart { .. } | Request::EndOrphan { .. } => {
                 Err("a starter's end is answered by `end_start`".to_owned())
             }
-            Request::Orchestrates { .. } => {
-                Err("an orchestration is answered by `orchestrates`".to_owned())
-            }
-            Request::Orchestrating => {
-                Err("an orchestration read is answered by `orchestrating`".to_owned())
-            }
+            Request::Orchestrates { .. } => Err(Self::ORCHESTRATES_BY.into()),
+            Request::Orchestrating => Err(Self::ORCHESTRATING_BY.into()),
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
@@ -14733,6 +14736,10 @@ impl<S: Store> Shared<S> {
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             // A spawner by `spawned`, a tender by `tends::be_tending`.
             Request::Spawned { .. } | Request::Tends(_) => Err("answered before this".to_owned()),
+            Request::Typed(_)
+            | Request::WasTyped(_)
+            | Request::WasSteered(_)
+            | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => {
@@ -19576,8 +19583,7 @@ impl<S: Store> Shared<S> {
         let looked = std::cell::OnceCell::new();
         let address = &steer.address;
         if !steer.only_wakes() {
-            steer
-                .deliver(&self.steers)
+            (self.marks.delivered(steer, &self.steers))
                 .map_err(|error| format!("its inbox refused it: {error}"))?;
         }
         let boot = store::folders::boot_id();
@@ -24946,6 +24952,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
+        Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),

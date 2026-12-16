@@ -76,12 +76,14 @@ an inbox, before the file is named there, where it saw the person's
 own login ask it: `surface` is the surface it proved asked, said
 always, and `null` where it proved the login and no surface; `at` is
 when, on the node's clock; `typed` is whether it laid on the line
-that the person typed its words. A mark is answered once and then
-dropped, so a file copied back under its name is vouched no second
-time. At the node's own socket it is answered only to the process the
-node proves owns a session here that goes by `address`; at a worker
-socket, only on the connection that holds a presence that goes by it.
-A refusal drops no mark.
+that the person typed its words. On a machine no person works on it
+marks so too a carry it took its own link's end's word that the
+person asked. A mark is answered once and then dropped, so a file
+copied back under its name is vouched no second time. At the node's
+own socket it is answered only to the process the node proves owns a
+session here that goes by `address`; at a worker socket, only on the
+connection that holds a presence that goes by it. A refusal drops no
+mark.
 
 A steer that crossed a link is written into its inbox by the link's
 end, which may run apart from the node. That end asks its node to lay
@@ -91,6 +93,8 @@ is answered `"SteerCrossed"`: `from` is the machine the steer crossed
 from. The node takes it only from the end of its own link with
 `from`, proved as an end that hands it a secret is, and only where
 `from` is the machine that made this one. The mark bears no surface.
+It is a word of the node's own socket alone: a worker socket answers
+it as it does any word it doesn't know.
 An end answered nothing in time delivers the steer unmarked, and says
 so once in its log. One function makes the sum both writers say
 (`steer::sum`), so they can't come to differ.
@@ -123,6 +127,7 @@ its control characters escaped.
 | `Typed` | own | `the node can't tell which process is at the other end, so it marks no line typed: say it from the session's own pi on this machine` |
 | `Typed` | own | `` process PID isn't the pi this node proves owns SESSION, so it marks no line typed for it: only that session's own pi says `Typed`, never a command it runs `` |
 | `Typed`, `WasSteered` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
+| `Typed`, `WasSteered` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
 | `Typed` | worker | `` a line is said typed on the connection that holds its session's presence, and this one holds none: say `Typed` after that session's `Presence` `` |
 | `Typed` | worker | `` SESSION isn't the session this connection holds, so no line is marked typed for it: say `Typed` on the connection that holds its presence `` |
 | `WasTyped` | either | `` `WasTyped` names a sha, as {"sha"}, and a session beside it or none, and this doesn't: say the sum asked of `` |
@@ -130,12 +135,12 @@ its control characters escaped.
 | `WasSteered`, `SteerCrossed` | either | `` `address` is an address a steer reaches, of letters and digits alone, and this isn't one: say the one the inbox is named by `` |
 | `WasSteered`, `SteerCrossed` | either | `` `name` is a steer's file's name as it was delivered, in 1 to 128 bytes with no `/`, and this isn't one: say the file's own name `` |
 | `WasSteered` | either | `` `WasSteered` names an address, a name and a sha, as {"address", "name", "sha"}, and this doesn't: say all three `` |
+| `WasSteered` | own | `the node can't tell which process is at the other end, so it is told nothing of a steer: ask from the session's own pi on this machine` |
 | `WasSteered` | own | `process PID isn't the pi this node proves goes by ADDRESS, so it is told nothing of a steer sent there: ask from that session's own pi` |
 | `WasSteered` | worker | `this connection holds no presence that goes by ADDRESS, so it is told nothing of a steer sent there: ask on the connection that holds that session's presence` |
 | `SteerCrossed` | own | `` `SteerCrossed` names where a steer crossed from, its address, its name, its sha and whether it was typed, and this doesn't: say all five `` |
 | `SteerCrossed` | own | `` `from` is the machine a steer crossed from, by its name, and this is no machine's name: say the machine at the link's other end `` |
 | `SteerCrossed` | own | `HERE marks a steer that crossed only for the end of its link with the machine that made it, and this asker isn't proved that end: deliver it unmarked` |
-| `SteerCrossed` | worker | `a steer that crossed is marked at the node's own socket, by a link's end: deliver it unmarked` |
 
 What a mark does not say. A node that restarted holds none of the
 marks said before, so a line typed before it, and a steer delivered

@@ -50,6 +50,7 @@ mod joined;
 pub use joined::{Afar, Joined};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
+pub mod marked;
 mod model;
 pub use model::Model;
 mod none_joined;
@@ -658,6 +659,17 @@ pub enum Request {
     /// from the hold it runs in, kept while the connection stays open
     /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
     Tends(Tends),
+    /// A pi's word that the person typed a line at its own terminal
+    /// ([`marked::TypedLine`]); see the protocol's The Person's Marks.
+    Typed(marked::Said<marked::TypedLine>),
+    /// Whether a line of a sum was said typed ([`marked::WasTyped`]).
+    WasTyped(marked::Said<marked::WasTyped>),
+    /// Whether this node saw the person ask a steer a session took
+    /// from its inbox ([`marked::WasSteered`]), answered once.
+    WasSteered(marked::Said<marked::WasSteered>),
+    /// A link's end having its node mark a steer that crossed its
+    /// link, before it names the file in ([`marked::SteerCrossed`]).
+    SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -2169,6 +2181,15 @@ pub enum Response {
     Spawned,
     /// The session is tended until its tender hangs up.
     Tends,
+    /// The line said typed is marked.
+    Typed,
+    /// The mark of the line asked of, or none where none is held.
+    WasTyped(Option<marked::TypedMark>),
+    /// The mark of the steer asked of, dropped as it is answered, or
+    /// none where none is held.
+    WasSteered(Option<marked::SteerMark>),
+    /// The steer that crossed is marked.
+    SteerCrossed,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),

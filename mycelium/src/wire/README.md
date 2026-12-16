@@ -34,6 +34,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
+- `marked.rs`: the person's marks: a pi's word that a line was typed
+  in it, the ask whether one was, a session's ask of a steer it took
+  and a link's end asking one that crossed be marked, each read
+  whatever its shape with the words it is refused in, and what a
+  node answers of a mark it holds.
 - `model.rs`: the model a sprout's session runs on, as a socket is
   told it.
 - `none_joined.rs`: what a start says of the terminals that ever
