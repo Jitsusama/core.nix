@@ -48,7 +48,7 @@ fn a_count_of_one_says_its_thing_once() {
         said("{} hyphae worked on with no live plan", 1.0),
         "1 hypha worked on with no live plan"
     );
-    assert_eq!(said("{} hyphae at driving", 1.0), "1 hypha at driving");
+    assert_eq!(said("{} apical hyphae", 1.0), "1 apical hypha");
     assert_eq!(said("{} crashes over the day", 1.0), "1 crash over the day");
     assert_eq!(
         said("{} core changes reached you", 1.0),
