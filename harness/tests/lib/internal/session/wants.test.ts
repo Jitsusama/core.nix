@@ -73,6 +73,67 @@ describe("a want", () => {
 		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
 	});
 
+	it("says when its ask first stood where the raising that begins it says so", () => {
+		const { heard, wants } = bound();
+		const firstSince = "2026-10-22T07:10:00.000Z";
+
+		const lower = wants.raise(
+			"question",
+			"Which?",
+			AT,
+			undefined,
+			undefined,
+			false,
+			false,
+			{ firstSince },
+		);
+		// Nothing to one already standing: the want keeps what began it.
+		wants.raise(
+			"question",
+			"Which of the two?",
+			LATER,
+			undefined,
+			undefined,
+			false,
+			false,
+			{
+				firstSince: "2026-10-22T06:00:00.000Z",
+			},
+		);
+		lower();
+
+		expect(
+			heard.map((one) => ("firstSince" in one ? one.firstSince : null)),
+		).toEqual([firstSince, firstSince]);
+	});
+
+	it("says no first standing that is not a time before the want began", () => {
+		const { heard, wants } = bound();
+		const own = createOwnWants(wants);
+
+		for (const firstSince of [AT.toISOString(), LATER.toISOString(), "then"]) {
+			own.say("question", "Which?", AT, undefined, false, false, {
+				firstSince,
+			});
+			own.settle("question");
+		}
+		own.say("question", "Which?", LATER, undefined, false, false, {
+			firstSince: AT.toISOString(),
+		});
+
+		expect(heard.filter((one) => one.said !== null)).toEqual([
+			{ kind: "question", since: AT.toISOString(), said: "Which?" },
+			{ kind: "question", since: AT.toISOString(), said: "Which?" },
+			{ kind: "question", since: AT.toISOString(), said: "Which?" },
+			{
+				kind: "question",
+				since: LATER.toISOString(),
+				said: "Which?",
+				firstSince: AT.toISOString(),
+			},
+		]);
+	});
+
 	it("ends one kind only, so an ask and an approval stand apart", () => {
 		const { heard, wants } = bound();
 		wants.raise("question", "Which?", AT);

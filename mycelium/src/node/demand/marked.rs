@@ -110,6 +110,7 @@ pub(super) fn said_nothing() -> Declared {
         trees: None,
         carry_takes: None,
         proves_surfaces: None,
+        leaves_by: None,
     }
 }
 

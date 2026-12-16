@@ -95,6 +95,24 @@ describe("a want", () => {
 		).not.toBe(one?.id);
 	});
 
+	// A reader orders what waits by this, so one it can't trust as
+	// earlier is read as left out, never as an age.
+	it("reads when its ask first stood only where that is a time before it began", () => {
+		const since = "2026-10-22T08:00:00Z";
+		const read = (firstSince: unknown) =>
+			wantFrom({ kind: "question", since, said: "Which?", firstSince })
+				?.firstSince;
+
+		expect(read("2026-10-22T07:10:00Z"), "earlier").toBe(
+			"2026-10-22T07:10:00.000Z",
+		);
+		expect(read(since), "its own start").toBeUndefined();
+		expect(read("2026-10-22T09:00:00Z"), "later").toBeUndefined();
+		expect(read("this morning"), "no time").toBeUndefined();
+		expect(read(null), "null").toBeUndefined();
+		expect(read(""), "empty").toBeUndefined();
+	});
+
 	it("is nothing without a kind it knows, a time, or what was said", () => {
 		const since = "2026-10-22T08:00:00Z";
 		expect(wantFrom({ kind: "lunch", since, said: "hi" })).toBeUndefined();

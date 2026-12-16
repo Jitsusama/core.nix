@@ -24,7 +24,7 @@ import { isRecord } from "../record.ts";
 /** Said on the bus when a merge the tool was making failed. */
 const MERGE_FAULTED = "session:merge-faulted:v1";
 
-/** Said on the bus when the shell lets a faulted merge through. */
+/** Said on the bus when a faulted merge the shell let through ends clean. */
 const FAULT_ROAD_TAKEN = "session:fault-road-taken:v1";
 
 /** A head as a host names one, whole. */
@@ -71,7 +71,11 @@ export function onMergeFaulted(
 	});
 }
 
-/** Say on `bus` that the shell let the merge of `fault` through. */
+/**
+ * Say on `bus` that the merge of `fault` the shell let through ended
+ * clean: what marks the change as merged by the tool's fault, so it
+ * is not said of a typed merge that ended in error.
+ */
 export function sayFaultRoadTaken(
 	bus: Pick<EventBus, "emit">,
 	fault: FaultedMerge,
@@ -79,7 +83,7 @@ export function sayFaultRoadTaken(
 	bus.emit(FAULT_ROAD_TAKEN, fault);
 }
 
-/** Hear every faulted merge the shell let through. Returns a disposer. */
+/** Hear every faulted merge the shell let through that ended clean. Returns a disposer. */
 export function onFaultRoadTaken(
 	bus: EventBus,
 	listener: (fault: FaultedMerge) => void,

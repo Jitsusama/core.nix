@@ -174,7 +174,10 @@ interface Network {
   readonly sources: readonly Source[];
   readonly internet: Internet | undefined;
   readonly concerns: readonly Concern[];
-  /** The game consoles off the network, the one last on first and one with no time last. */
+  /**
+   * The game consoles off the network, the one last on first and one with no time last, a tie
+   * by name and then by id so two readings never swap them.
+   */
   readonly away: readonly Away[];
   /** What the records held that couldn't be read, for the page to say. */
   readonly unread: readonly string[];
@@ -396,6 +399,14 @@ function concernOf(record: Record): Concern | undefined {
       };
 }
 
+/** Whether `one` sorts before `other`, by code unit so every reader's locale agrees. */
+function before(one: string, other: string): number {
+  if (one === other) {
+    return 0;
+  }
+  return one < other ? -1 : 1;
+}
+
 function awayOf(record: Record): Away | undefined {
   const id = text(record, "id");
   const name = text(record, "name");
@@ -436,7 +447,10 @@ function networkOf(watched: Watched, told: ReadonlySet<string>): Network | undef
       (one, other) => one.rank - other.rank,
     ),
     away: each(watched.away, awayOf, AWAY).sort(
-      (one, other) => (other.since ?? -1) - (one.since ?? -1),
+      (one, other) =>
+        (other.since ?? -1) - (one.since ?? -1) ||
+        before(one.name, other.name) ||
+        before(one.id, other.id),
     ),
     unread,
   };

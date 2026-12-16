@@ -106,11 +106,7 @@ pub(super) fn rebuilt(
         body["hosted"] = json!(true);
     }
     if let Some(invite) = words("invite")? {
-        if !own_quest(invite, holding) {
-            return Err(format!(
-                "a worker invites only to its own quest, not {invite}"
-            ));
-        }
+        invited(invite)?;
         body["invite"] = json!(invite);
     }
     if let Some(omni) = mesh::omni_said(message.get("omni"))? {
@@ -190,7 +186,17 @@ fn one_target(target: &Value) -> Result<String, String> {
     ))
 }
 
-/// Whether `target` is `holding`'s own quest's group.
-fn own_quest(target: &str, holding: &Holding) -> bool {
-    holding.quest.is_some() && mesh::group_for(target) == holding.quest
+/// Refuses `invite`, the group a worker's message asks those it
+/// names to join, where it is none a worker may say to, in the words
+/// its `to` is refused in ([`one_target`]). A session gathers cells
+/// of other quests around one piece of work, so it invites wherever
+/// it says. A peer's address is no group to join, and an invite
+/// nobody can join would mislead its sender.
+fn invited(invite: &str) -> Result<(), String> {
+    if invite.starts_with('@') {
+        return Err(format!(
+            "a worker invites to a group, and {invite} is a peer's address"
+        ));
+    }
+    one_target(&json!(invite)).map(drop)
 }

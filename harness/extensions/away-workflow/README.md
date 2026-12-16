@@ -286,8 +286,11 @@ to a pick is not listed as answering you):
   since a model may close on it by habit:
   - Only a flat `nothing` or `none` counts, alone or with its reason
     set off after it ("nothing, a peer answered it."). "Nothing
-    else", "nothing more" and "nothing yet" say the reply adds no
-    ask and leave an earlier one standing, and so does a reason that
+    else", "nothing more", "nothing new" and "nothing yet" say the
+    reply adds no ask and leave an earlier one standing, whatever
+    is listed after them: of sixty asks read from the week to 15
+    December, six opened "nothing new" and went on to list what
+    already stood. So does a reason that
     only puts off ("nothing until the verdict is in"), which rings
     nothing either. A reason that holds something back ("nothing,
     but ...") or ends on a question asks after all, and so does a
@@ -323,9 +326,17 @@ to a pick is not listed as answering you):
     stands, so it is known through a park as through a reload. It
     is remembered for an hour, and an ask keeps its first start
     for a day at most, however often it is taken back: past
-    either, the ask is new. A word of yours between ends the
-    memory, and so does any other question the session asks, or
-    a roll onto a fresh log.
+    either, the ask is new. A word of yours while nothing stands
+    ends the memory, and so does any other question the session
+    asks, or a roll onto a fresh log.
+  - A question your words ended is remembered the same way and
+    within the same bounds, to another end. Asked again it is
+    raised anew and rings: your line took it off your list, so
+    it reaches you as any ask does, at most once for each line
+    you write. What it keeps is when it first stood, said beside
+    its new start as `firstSince`, so whatever orders your list
+    by how long each thing has waited can count from the first
+    asking. It is left out where the ask never stood before.
   - An ask taken for the one before is said in the session's log
     (`away-ask-asked-again`), with both lines and both times, so
     a launcher that stayed quiet can be explained afterwards.

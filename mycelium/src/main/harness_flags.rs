@@ -52,12 +52,18 @@ impl HarnessFlags {
     /// and never the folder it leads to; a part that is one dot is
     /// dropped so too, and one of two dots is kept as said. The log
     /// is told of it, and where no link to something stands there
-    /// now which of four that is: nothing there, what is no link, a
-    /// link that leads to nothing that stands, or a place the node
-    /// can't look at, with why and, by why, what mends it. Of one
-    /// not named whole it is told that, and it is none. Each line
-    /// is said once, as the node starts, which is the one time this
-    /// is asked, and never at a measure, so none needs a pace.
+    /// which of four that is: nothing there, what is no link, a
+    /// link that leads to nothing that stands, with where it leads
+    /// as the link says it, or a place the node can't look at, with
+    /// why and, by why, what mends it. A link whose target can't be
+    /// reached for any other reason is told as one that stands: why
+    /// it isn't read is the measure's to say, at the measure's
+    /// pace. Of one not named whole it is told that, and it is
+    /// none. Each line is said once, as the node starts, which is
+    /// the one time this is asked, and never at a measure, so none
+    /// needs a pace. It is of how the place stood at that moment,
+    /// by one reading of the link and one look where it leads: a
+    /// link laid, taken or pointed anew after is said by nothing.
     pub(super) fn link(&self, machine: &str) -> Option<PathBuf> {
         let link = self.harness_link.as_ref()?;
         if !link.is_absolute() {
@@ -77,20 +83,23 @@ impl HarnessFlags {
         );
         let another = format!("by --harness-link or {HARNESS_LINK_SAID} in its unit");
         let nothing = format!("so {machine} says nothing of what its sessions start under");
-        match link.symlink_metadata() {
-            Ok(found) if found.file_type().is_symlink() => {
-                let leads = link.metadata();
-                if leads.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+        match link.read_link() {
+            Ok(leads) => {
+                let found = link.metadata();
+                if found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
                     tell!(
-                        "{told}, and the link leads to nothing that stands, {nothing} until \
-                         it does; point the link at the harness's build, or tell the node \
-                         another {another}"
+                        "{told}, and the link leads to {}, where nothing stands, {nothing} \
+                         until something does; lay the build where it leads, point the link \
+                         at the harness's build, or tell the node another {another}",
+                        leads.display()
                     );
                 } else {
                     tell!("{told}");
                 }
             }
-            Ok(_) => tell!(
+            // What stands there and is no link is read as a link by
+            // nothing, which is the one thing this error says.
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidInput => tell!(
                 "{told}, and what stands there is no link, {nothing} while it stands; tell \
                  the node the link that leads to the harness's build, {another}"
             ),

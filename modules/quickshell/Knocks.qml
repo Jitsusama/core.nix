@@ -1,6 +1,7 @@
 pragma Singleton
-// The knock for a message to Joel himself. One the notices daemon says
-// chimes as its card shows knocks once, softly
+// The knock for a notice that needs Joel: a message to him, or a meeting
+// he's in with others starting. One the notices daemon says chimes, as
+// its card shows or as it's raised, knocks once, softly
 // (jitsusama.quickshell.sounds.addressed): Slack's every other notice
 // comes without a sound, so this is how he knows one's for him (Joel,
 // 2026-11-12: "the slack sound is the only way i notice"). Never while a
@@ -84,9 +85,12 @@ Singleton {
             SessionLines.shellSays(Sessions.behindTheLock, Sessions.stillAnHour));
     }
 
-    function chime(chimes, alarms) {
+    // `ids` are the notices that chime, none where none does, which the
+    // journal's line names: whether one chimes is read from them, so the
+    // line never names a notice the knock wasn't for, nor none.
+    function chime(alarms, ids) {
         const sound = Options.sounds.addressed ?? "";
-        if (!Knock.due({ chimes: chimes, alarms: alarms, sound: sound }))
+        if (!Knock.due({ chimes: ids.length > 0, alarms: alarms, sound: sound }))
             return;
         const became = Knock.knock(alarms, held(sound));
         const kind = Knock.kind(alarms, became);
@@ -106,6 +110,6 @@ Singleton {
         if (became === "knocked")
             Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",
                 Options.sounds.calls, Options.sounds.player, sound]);
-        console.info(Knock.said(became, alarms, SessionLines.heldSince(became)));
+        console.info(Knock.said(became, alarms, SessionLines.heldSince(became), ids));
     }
 }

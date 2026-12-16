@@ -184,12 +184,16 @@ const NOT_A_LINK: &str = "and what stands there is no link, so kestrel says noth
                           leads to the harness's build, by --harness-link or \
                           MYCELIUM_HARNESS_LINK in its unit";
 
-/// What it says after that where the link there leads to nothing
-/// that stands.
-const LEADS_NOWHERE: &str = "and the link leads to nothing that stands, so kestrel says nothing \
-                             of what its sessions start under until it does; point the link at \
-                             the harness's build, or tell the node another by --harness-link \
-                             or MYCELIUM_HARNESS_LINK in its unit";
+/// What it says after that where the link there leads to `leads`
+/// and nothing stands there.
+fn leads_nowhere(leads: &str) -> String {
+    format!(
+        "and the link leads to {leads}, where nothing stands, so kestrel says nothing of what \
+         its sessions start under until something does; lay the build where it leads, point \
+         the link at the harness's build, or tell the node another by --harness-link or \
+         MYCELIUM_HARNESS_LINK in its unit"
+    )
+}
 
 /// What it says after that, and after why, where it is let look at
 /// the place by nothing.
@@ -282,7 +286,10 @@ fn a_link_said_with_a_slash_after_it_is_read_as_the_link_it_names() {
 // says of it once, in words of its own, and says nothing of it. A
 // link named under a plain file can't be looked at, which it says
 // once with the error's own words and a way that fits. No measure
-// tells the journal more of any of them.
+// tells the journal more of any of them. A link that stands and
+// whose target lies under a plain file is one that stands: the node
+// says it took it and no more, why it isn't read being a measure's
+// to say.
 #[test]
 fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() {
     let home = tempfile::tempdir().expect("a home");
@@ -291,7 +298,7 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     let link = link.to_str().expect("a path of plain words");
     let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
     let absent = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {NO_LINK}");
-    assert_eq!(said(home, &absent), 1, "said once, whole");
+    assert_eq!(ended(home, &absent), 1, "said once, whole");
     let says = starts_under(home);
     assert_eq!(says, Value::Null, "no link there, so nothing is said");
     assert_eq!(
@@ -312,7 +319,7 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     let folder = folder.to_str().expect("a path of plain words");
     let node = started_with(other, &[], Some(("MYCELIUM_HARNESS_LINK", folder)));
     let no_link = format!("mycelium: kestrel's node is told {folder} {LINK_TAKEN}, {NOT_A_LINK}");
-    assert_eq!(said(other, &no_link), 1, "a folder is no link, said once");
+    assert_eq!(ended(other, &no_link), 1, "a folder is no link, said once");
     let says = starts_under(other);
     assert_eq!(says, Value::Null, "a folder says nothing");
     assert_eq!(said(other, folder), 1, "and no measure says more of it");
@@ -329,7 +336,7 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
          directory (os error 20), {UNSEEN}"
     );
     assert_eq!(
-        said(third, &unseen),
+        ended(third, &unseen),
         1,
         "a link named under a file, said once"
     );
@@ -341,6 +348,21 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     );
     assert_eq!(said(third, under), 1, "and no measure says more of it");
     drop(node);
+
+    let fourth = tempfile::tempdir().expect("a home");
+    let fourth = fourth.path();
+    fs::write(fourth.join("plain"), OTHER).expect("a file that is no folder");
+    let aimed = fourth.join("current");
+    std::os::unix::fs::symlink(fourth.join("plain/build"), &aimed).expect("a link laid");
+    let aimed = aimed.to_str().expect("a path of plain words");
+    let node = started_with(fourth, &[], Some(("MYCELIUM_HARNESS_LINK", aimed)));
+    drop(node);
+    let stands = format!("mycelium: kestrel's node is told {aimed} {LINK_TAKEN}");
+    assert_eq!(
+        ended(fourth, &stands),
+        1,
+        "a link whose target can't be reached stands, and is said as taken"
+    );
 }
 
 // A node told a link that stands and leads to nothing that stands
@@ -348,16 +370,18 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
 // keeper can do, serves, and says nothing of what its sessions
 // start under; no measure tells the journal more of it. A build
 // laid where the link leads is read at the next measure, with no
-// start between.
+// start between. The line says where the link leads, so its keeper
+// sees what to lay there or what was mistyped.
 #[test]
 fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_once_laid() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
-    let link = home.join("current");
-    std::os::unix::fs::symlink(home.join(COMMIT), &link).expect("a link to nothing laid");
+    let (link, build) = (home.join("current"), home.join(COMMIT));
+    std::os::unix::fs::symlink(&build, &link).expect("a link to nothing laid");
     let link = link.to_str().expect("a path of plain words");
     let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
-    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {LEADS_NOWHERE}");
+    let nowhere = leads_nowhere(build.to_str().expect("a path of plain words"));
+    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
     assert_eq!(ended(home, &nowhere), 1, "said once, whole");
     let says = starts_under(home);
     assert_eq!(
@@ -366,7 +390,7 @@ fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_onc
         "a link that leads to nothing says nothing"
     );
     assert_eq!(said(home, link), 1, "and no measure says more of it");
-    fs::create_dir(home.join(COMMIT)).expect("the build laid where the link leads");
+    fs::create_dir(&build).expect("the build laid where the link leads");
     let says = starts_under(home);
     assert_eq!(
         says["commit"], COMMIT,
@@ -374,6 +398,30 @@ fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_onc
     );
     assert_eq!(said(home, link), 1, "and nothing more is said of the link");
     drop(node);
+}
+
+// Where a link leads is said in the link's own words: one laid to a
+// name beside it is said by that name, and by no path the node made
+// of it.
+#[test]
+fn a_link_that_leads_to_nothing_is_said_with_where_it_leads_as_the_link_says_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let link = home.path().join("current");
+    let beside = format!("versions/{OTHER}");
+    std::os::unix::fs::symlink(&beside, &link).expect("a link to a name beside it");
+    let link = link.to_str().expect("a path of plain words");
+    let node = started_with(home.path(), &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+    drop(node);
+    let nowhere = leads_nowhere(&beside);
+    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
+    assert_eq!(
+        ended(home.path(), &nowhere),
+        1,
+        "said once, whole, in the link's own words"
+    );
+    let made = home.path().join(&beside);
+    let made = made.to_str().expect("a path of plain words");
+    assert_eq!(said(home.path(), made), 0, "and by no path made of them");
 }
 
 /// A folder shut to every account, opened to its own again once its
@@ -429,7 +477,7 @@ fn a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words() {
         "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which it can't look at: \
          Permission denied (os error 13), {SHUT_OUT}"
     );
-    assert_eq!(said(home, &unseen), 1, "said once, whole");
+    assert_eq!(ended(home, &unseen), 1, "said once, whole");
     assert_eq!(said(home, &link), 1, "and no measure says more of it");
     assert_eq!(says, Value::Null, "a place not looked at says nothing");
 }

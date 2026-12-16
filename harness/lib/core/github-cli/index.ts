@@ -209,6 +209,30 @@ export const FAULT_ROAD_MS = 5 * 60_000;
 /** {@link FAULT_ROAD_MS}, as the tool's answer and a refusal say it. */
 export const FAULT_ROAD_WITHIN = `within ${FAULT_ROAD_MS / 60_000} minutes`;
 
+/**
+ * What `gh` writes before a host's own answer to a call that
+ * failed, as a line of the failure's words opens with it or carries
+ * it after what was being done ("merging pull request 7 failed: gh: …").
+ */
+const HOST_ANSWERED = /(?:^|failed: )gh: /m;
+
+/** A host that broke as it answered, which is no answer to what was asked. */
+const HOST_BROKE = /\bHTTP 5\d\d\b/;
+
+/**
+ * Whether `said`, the words a failed call to GitHub was thrown
+ * with, are the host's own no to what was asked: `gh` got an answer
+ * and it wasn't the host breaking. A no keeps the fault road shut,
+ * since a merge typed in the shell would be given it too. It is read
+ * from `gh`'s mark on an answer rather than from a status, because a
+ * merge queue is asked by GraphQL, whose refusals carry none. A host
+ * that fails in an answer with no status is so read as a no: the
+ * merge is asked of the tool again, never of the shell.
+ */
+export function hostRefused(said: string): boolean {
+	return HOST_ANSWERED.test(said) && !HOST_BROKE.test(said);
+}
+
 /** The one way of merging a `gh pr merge` on the fault road may name. */
 const MERGE_METHOD = /^(?:--merge|--squash|--rebase|-m|-s|-r)$/;
 

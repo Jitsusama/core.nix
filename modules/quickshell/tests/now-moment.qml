@@ -510,6 +510,16 @@ ShellRoot {
         id: inTray
     }
 
+    // An opened letter's head (launcher/Letter.qml), as wide as the card,
+    // in no window: its lines are laid all the same (letterHeadFits).
+    Launcher.Letter {
+        id: letterHead
+
+        width: 680
+        inset: 24
+        textAt: 72
+    }
+
     // The notices' own rows, which Now's Desktop and History hold.
     Launcher.PastNotices {
         id: pastNotices
@@ -6287,6 +6297,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         nextLetterOpens(toDo);
+        letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
@@ -7434,13 +7445,17 @@ ShellRoot {
                 wants: { kind: "question", since: since, said: said } } });
         const led = "Eleven of March's receipts name two trips.\n\nWhich trip does one count "
             + "in?\n\nI stopped at the first.";
+        // What follows the second answer, too long for a row to say after a name.
+        const bothLead = "it counts in both totals, which doubles March's spend in the "
+            + "summary until the split is mended";
         Sessions.wanting = [wants("WANTG", "Receipts Filed by Trip", "2026-11-12T07:10:00Z",
             "Which trip does one count in?"),
             wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Which?")];
         agents.wants = { WANTG: { whole: led, answers: { want: "question@1", own: true,
             choices: [{ value: "first", label: "The First Trip",
                 description: "it counts in that trip alone", recommended: true },
-            { value: "both", label: "Both Trips", description: "", recommended: false }] } } };
+            { value: "both", label: "Both Trips", description: bothLead,
+                recommended: false }] } } };
         agents.asked = { WANTG: "Which trip does one count in?", WANTH: "Which?" };
         WaitingOnYou.now = [toDo("Sign In")];
         let ran = "";
@@ -7454,6 +7469,7 @@ ShellRoot {
             actions: [{ name: "Save Power", stays: true, run: () => ran = "saved" }] }),
             wanting("meeting", { waited: true, hue: "person", title: "Design Review",
                 hint: "Design Review now", context: "10:00 to 10:30",
+                message: "10:00 to 10:30",
                 letter: { began: Date.now() - 120000, by: "Ana Lima and Tomas Reyes" },
                 actions: [{ name: "Join", run: () => ran = "joined" },
                     { name: "Open in Calendar", run: () => ran = "opened" }] }),
@@ -7484,56 +7500,88 @@ ShellRoot {
         theLauncher.open = true;
         theLauncher.held = [{ row: place }];
         const first = place.verbs();
-        same("Super+N opens the oldest ask's letter, in normal, under For You",
-            [theLauncher.ledOn, now.leadsTo("next").map(row => row.key), place.name,
-                place.standing()],
-            [[["next", true]], [now.waiting.key, "on:waiting:next"], "Session H",
-                "1 of 5 \u00b7 Super+N next"]);
+        same("Super+N opens the oldest ask's letter, in normal, inside Needs You",
+            [theLauncher.ledOn, now.leadsTo("next").map(row => row.key), place.name],
+            [[["next", true]], [now.waiting.key, now.needsYouKey, "on:waiting:next"],
+                "Session H"]);
+        same("the path says where it is among those waiting, in the room the head keeps "
+            + "for what a place asks, and the foot the key that opens the one after",
+            [place.ask, place.footKey(), place.standing],
+            ["\u00b7 1 of 5", ["Super+N", "next"], undefined]);
         same("its cursor lands on what it is, never on an act",
-            first.map(row => theLauncher.landsOn(row)), [true, false, false, false]);
-        expect("what it is says its line, what it holds up and since when",
-            first[0].name === "Which?" && first[0].note.startsWith("holds up Session H \u00b7 "),
-            JSON.stringify([first[0].name, first[0].note]));
-        const facts = first[0].drawer().facts;
-        expect("and its drawer who it holds up, and since when with how long ago",
-            facts.length === 2 && facts[0].value === "Session H"
-                && facts[1].value.split(" \u00b7 ").length === 2
-                && facts[1].value.endsWith(" d ago"),
-            JSON.stringify(facts));
+            first.map(row => theLauncher.landsOn(row)), [true, false, false]);
+        same("what it is says its line alone, with no number, no drawer and nothing after "
+            + "it, since its head says the rest",
+            [first[0].name, first[0].note, first[0].unnumbered, first[0].drawer()],
+            ["Which?", "", true, null]);
+        const head = place.letter();
+        expect("its head says since when with how long ago, and that its own work waits "
+            + "where what it holds up is only the session its path names",
+            head.stands === "holds up its own work" && head.when.split(" \u00b7 ").length === 2
+                && head.when.endsWith(" d ago"),
+            JSON.stringify(head));
         same("an ask saying no more than its line says plainly its session left that out",
-            [first[0].drawer().eyebrow, first[0].drawer().body],
-            ["needs your answer \u00b7 from Session H", "Session H didn't say what led to this"]);
-        same("under it stand the ask's own rows, as For You holds them",
-            first.slice(1).map(row => row.name), ["Deal With It", "Go To", "Put It Off"]);
+            [head.led, head.left], ["", "Session H didn't say what led to this"]);
+        same("under it stand the ask's own rows, as For You holds them, but for the one "
+            + "that is its way in",
+            first.slice(1).map(row => row.name), ["Deal With It", "Put It Off"]);
         Sessions.wentTo = null;
         first[0].returns.run();
         same("Return on what it is is Go To, whole, and goes to its session",
-            [Sessions.wentTo?.address ?? null, first[0].returns === first[2],
-                agents.answered.length],
-            ["WANTH", true, 0]);
+            [Sessions.wentTo?.address ?? null, first[0].returns.name, agents.answered.length],
+            ["WANTH", "Go To", 0]);
         Sessions.wentTo = null;
         // ]b steps to the one beside, which opens in the same place; the one left lies.
         place.beside(1);
         const second = place.verbs();
         same("]b opens the letter beside it, its place the same row named anew",
-            [theLauncher.ledOn.length, pile.place === place, place.name, place.standing()],
-            [2, true, "Receipts Filed by Trip", "2 of 5 \u00b7 Super+N next"]);
-        same("one saying what led to it says so under its line, and each answer what follows",
-            [second[0].name, second[0].drawer().body,
-                second.slice(1, 3).map(row => [row.name, row.side, row.note])],
+            [theLauncher.ledOn.length, pile.place === place, place.name, place.ask],
+            [2, true, "Receipts Filed by Trip", "\u00b7 2 of 5"]);
+        same("one saying what led to it says so in its head, and each answer what follows: "
+            + "after its name where that's a phrase, and at the side, whole and only there, "
+            + "where a row would cut it",
+            [second[0].name, place.letter().led, place.letter().left,
+                // Only a thing's drawer is drawn (Launcher.qml's detailed).
+                second.slice(1, 3).map(row => [row.name, row.side, row.note,
+                    row.thing === true ? row.drawer() : null])],
             ["Which trip does one count in?",
-                "Eleven of March's receipts name two trips.\n\nI stopped at the first.",
-                [["The First Trip", "recommended", "it counts in that trip alone"],
-                    ["Both Trips", "", ""]]]);
+                "Eleven of March's receipts name two trips. I stopped at the first.", "",
+                [["The First Trip", "recommended", "it counts in that trip alone", null],
+                    ["Both Trips", "", "",
+                        { title: "Both Trips", body: bothLead, prose: true }]]]);
+        // The head says whether it had to cut what led to it, and only then does the
+        // row saying what it is hold a drawer, those words whole in their paragraphs.
+        const uncut = second[0].drawer();
+        place.letter().cuts(true);
+        const cutShort = place.verbs()[0].drawer();
+        place.letter().cuts(false);
+        same("what it is holds a drawer only where its head cut what led to it, saying "
+            + "that whole",
+            [uncut, cutShort, place.verbs()[0].drawer()],
+            [null, { title: "Which trip does one count in?",
+                body: "Eleven of March's receipts name two trips.\n\nI stopped at the first.",
+                prose: true }, null]);
+        // What a want carries apart, what led to it and what it holds up, is said in
+        // place of what its whole question and its session's name would say.
+        const whole = agents.wants;
+        agents.wants = { WANTG: Object.assign({}, whole.WANTG, { parts: {
+            ledTo: "Eleven name two trips.", holdsUp: "March's other 140 receipts" } }) };
+        same("a want that says what led to it and what it holds up apart is read there",
+            [place.letter().led, place.letter().stands],
+            ["Eleven name two trips.", "holds up March's other 140 receipts"]);
+        agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
             [Sessions.wentTo?.address ?? null, agents.answered.length], ["WANTG", 0]);
         Sessions.wentTo = null;
-        // Super+N again, on a letter it opened, goes on to the one after.
+        // Super+N again, on a letter it opened, goes on to the one after, and the foot
+        // lets go of what the key before said, which was about the letter left.
+        theLauncher.said = [["\u21b5", "again acts here"]];
         pile.next();
-        same("Super+N again on a letter opens the one after, the one left lying",
-            [pile.goesOn(), place.name, place.standing(), theLauncher.ledOn.length],
-            [true, "Sign In", "3 of 5 \u00b7 Super+N next", 3]);
+        same("Super+N again on a letter opens the one after, the one left lying, the foot "
+            + "saying its keys again",
+            [pile.goesOn(), place.name, place.ask, theLauncher.ledOn.length, theLauncher.said],
+            [true, "Sign In", "\u00b7 3 of 5", 3, []]);
         // Shut, the pile is let go; stepped into by the launcher's own row for Super+N,
         // which opens the place by its name, its first letter is taken as opened.
         theLauncher.open = false;
@@ -7542,8 +7590,8 @@ ShellRoot {
         place.stepped();
         same("shut, the pile is let go, and stepped into by its name it's counted afresh "
             + "from its first, which Super+N goes on from",
-            [letGo, place.name, place.standing(), pile.goesOn(), theLauncher.ledOn.length],
-            [["", 0, ""], "Session H", "1 of 5 \u00b7 Super+N next", true, 3]);
+            [letGo, place.name, place.ask, pile.goesOn(), theLauncher.ledOn.length],
+            [["", 0, ""], "Session H", "\u00b7 1 of 5", true, 3]);
         theLauncher.said = [];
         place.beside(-1);
         same("[b at the pile's first says so on the foot, opening nothing",
@@ -7562,8 +7610,8 @@ ShellRoot {
         same("a letter done with is counted no more and the next opens, a newcomer at the "
             + "pile's end though older; it opened by no key of his, so the launcher is told "
             + "to hold the Return pressed next",
-            [place.name, place.standing(), theLauncher.ledOn.length, theLauncher.unchosenTold],
-            ["Receipts Filed by Trip", "1 of 5 \u00b7 Super+N next", 4, 1]);
+            [place.name, place.ask, theLauncher.ledOn.length, theLauncher.unchosenTold],
+            ["Receipts Filed by Trip", "\u00b7 1 of 5", 4, 1]);
         place.beside(1);
         const signIn = place.verbs();
         same("a thing to do with nowhere to go says what it is, held still, over its acts",
@@ -7574,21 +7622,22 @@ ShellRoot {
         place.beside(1);
         const meeting = place.verbs();
         meeting[0].returns.run();
-        same("a meeting begun goes to its call, saying when it began and who is in it",
-            [place.name, meeting.map(row => row.name), ran, meeting[0].note,
-                meeting[0].drawer().facts.map(fact => fact.label),
-                meeting[0].drawer().facts[0].value, meeting[0].drawer().eyebrow],
-            ["Design Review", ["Design Review now", "Join", "Open in Calendar"], "joined",
-                "began 2 min ago \u00b7 Ana Lima and Tomas Reyes", ["With", "Began"],
-                "Ana Lima and Tomas Reyes", "yours to do"]);
+        const met = place.letter();
+        same("a meeting begun goes to its call by Return on what it is, its head saying "
+            + "who is in it and when it began, and never its hours over that",
+            [place.name, meeting.map(row => row.name), ran, meeting[0].note, met.stands,
+                met.when.startsWith("began ") && met.when.endsWith(" \u00b7 2 min ago"),
+                met.led],
+            ["Design Review", ["Design Review now", "Open in Calendar"], "joined", "",
+                "with Ana Lima and Tomas Reyes", true, ""]);
         // The machine's own goes into no place, so its Return is held still and says why.
         place.beside(1);
         const machine = place.verbs();
         same("the machine's own, after what people wait on, says what to do after its line "
-            + "and what happens otherwise in its drawer, naming nobody it holds up",
-            [place.name, machine.map(row => row.name), machine[0].note,
-                machine[0].drawer().body, machine[0].drawer().facts],
-            ["Battery", ["5% left", "Save Power"], "plug in to keep going", unplugged, []]);
+            + "and what happens otherwise in its head, naming nobody it holds up",
+            [place.name, machine.map(row => row.name), machine[0].note, place.letter()],
+            ["Battery", ["5% left", "Save Power"], "plug in to keep going",
+                { led: unplugged, left: "", stands: "", when: "" }]);
         same("Return on it held still, saying what he can do is below",
             [machine[0].still, machine[0].stillWhy],
             [true, "nowhere to go for this \u00b7 what you can do is below"]);
@@ -7604,8 +7653,8 @@ ShellRoot {
         theLauncher.said = [];
         place.beside(1);
         same("the last letter says no key for a next, and ]b there says so on the foot",
-            [place.name, place.standing(), theLauncher.said],
-            ["Session I", "5 of 5", [["nothing waits after this", ""]]]);
+            [place.name, place.ask, place.footKey(), theLauncher.said],
+            ["Session I", "\u00b7 5 of 5", null, [["nothing waits after this", ""]]]);
         // A thing come while the last is open is the one after it. One that opens where
         // it came from, as a look its session waits on him for does, opens on its row
         // where For You holds it, inside Needs You, and Super+N goes on from there to a
@@ -7614,7 +7663,7 @@ ShellRoot {
             at: root.lookedAt, target: "https://example.com", title: "Read N",
             why: "Because.", state: "waiting", session: "s-WANTI",
             choices: [{ value: "Keep" }] }) };
-        const came = [place.standing(), pile.things().filter(thing => thing.from === "look")
+        const came = [place.footKey(), pile.things().filter(thing => thing.from === "look")
             .map(thing => thing.kind)];
         pile.next();
         const needs = now.waitingRows()[0];
@@ -7629,10 +7678,10 @@ ShellRoot {
         theLauncher.held = [{ row: place }];
         same("one come while the last is open is the next; a thing that's no letter opens "
             + "on its row inside Needs You, and Super+N goes on from it to the letter after",
-            [came, inForYou, theLauncher.ledOn.slice(-1), place.name, place.standing()],
-            [["5 of 5 \u00b7 Super+N next", ["answer"]], [[["needsYou", true]],
+            [came, inForYou, theLauncher.ledOn.slice(-1), place.name, place.ask],
+            [[["Super+N", "next"], ["answer"]], [[["needsYou", true]],
                 [now.waiting.key, "on:waitingOnYou:menu:needs"], ["Read N"], true],
-                [["next", true]], "Session J", "7 of 7"]);
+                [["next", true]], "Session J", "\u00b7 7 of 7"]);
         // Past the last, Super+N opens For You and says so, and there it closes.
         theLauncher.said = [];
         pile.next();
@@ -7672,6 +7721,47 @@ ShellRoot {
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];
+    }
+
+    // A letter's head as it's laid (launcher/Letter.qml): what led to it in three lines
+    // at the most, cut at a whole word where it runs past them, giving its lines back
+    // where its rows leave less room, and saying to the pile that gave it its words
+    // whether it cut them (E6N55C, 2026-12-16: "three lines, cut at a whole word"; "the
+    // block gives a line back before a row is hidden").
+    function letterHeadFits() {
+        const pitch = Theme.level.words.pitch;
+        const apart = Theme.space.rung.apart;
+        const long = Array.from({ length: 12 }, (_, at) =>
+            `Eleven of the March receipts name two trips, part ${at + 1}.`).join(" ");
+        const told = [];
+        const says = led => ({ led: led, left: "", stands: "holds up March's receipts",
+            when: "11:48 \u00b7 12 min ago", cuts: was => told.push(was) });
+        letterHead.roomFor = 8 * pitch;
+        letterHead.says = says(long);
+        const shown = letterHead.drawn.led;
+        const kept = shown.slice(0, -1);
+        expect("what led to a letter stands in three lines at the most, cut at a whole word "
+            + "with an ellipsis after it, over the line saying how it stands",
+            letterHead.drawn.lines === 3 && letterHead.drawn.cut && shown.endsWith("\u2026")
+                && long.startsWith(`${kept} `) && letterHead.tall === 2 * apart + 4 * pitch
+                && letterHead.drawn.stands === "holds up March's receipts",
+            JSON.stringify([letterHead.drawn, letterHead.tall]));
+        letterHead.roomFor = 2 * apart + 2 * pitch;
+        const fewer = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut];
+        letterHead.roomFor = 0;
+        same("where its rows leave less room it gives its lines back, down to one over how "
+            + "it stands, and no further",
+            [fewer, letterHead.drawn.lines, letterHead.tall],
+            [[1, 2 * apart + 2 * pitch, true], 1, 2 * apart + 2 * pitch]);
+        letterHead.roomFor = 8 * pitch;
+        letterHead.says = says("Eleven name two trips.");
+        same("words that fit are said whole, and the pile is told each time whether they "
+            + "were cut",
+            [letterHead.drawn.led, letterHead.drawn.cut, letterHead.tall, told.slice(-1),
+                told.includes(true)],
+            ["Eleven name two trips.", false, 2 * apart + 2 * pitch, [false], true]);
+        letterHead.says = null;
+        same("and with no letter it takes no room", letterHead.tall, 0);
     }
 
     // A kind's row the launcher holds lists what its kind holds now. The

@@ -26,7 +26,7 @@ fn said(runs: &[bool]) -> Vec<Option<String>> {
 
 /// The realm with NAPS02 started on tern and never seen to run there,
 /// each ask after its arrival answered as `runs` says in turn.
-fn slow(runs: &[bool]) -> Realm {
+pub(super) fn slow(runs: &[bool]) -> Realm {
     Realm {
         silent: ["s-naps02"].map(str::to_owned).into(),
         arrival_said: said(runs),
@@ -35,7 +35,7 @@ fn slow(runs: &[bool]) -> Realm {
 }
 
 /// The sessions whose arrival `realm` was asked after, in order.
-fn asked_after(realm: &Realm) -> Vec<&str> {
+pub(super) fn asked_after(realm: &Realm) -> Vec<&str> {
     (realm.asked_arrival.iter())
         .map(|(session, _)| session.as_str())
         .collect()
