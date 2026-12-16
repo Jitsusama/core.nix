@@ -100,7 +100,8 @@ session starts, and each read's answer says so while it lasts. A
 token that was given and did not let the read in gets no note, and
 the page read is then most often a sign-in page. While a page is
 sent a token the browser's cache is off for it
-(`tokens.ts`, `lib/core/web/token.ts`, `lib/core/web/token-rules.ts`).
+(`lib/internal/web/tokens.ts`, `lib/core/web/token.ts`,
+`lib/core/web/token-rules.ts`).
 
 ## Requirements
 

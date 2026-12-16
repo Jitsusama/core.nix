@@ -188,6 +188,9 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`web/`**: the token a page is lent as the package's config
+  names its host, for a read and for a browser sent there, and what
+  each says of one that went unsent.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
