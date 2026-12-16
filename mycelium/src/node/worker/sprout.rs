@@ -31,6 +31,7 @@ mod emptied;
 mod ends_with;
 mod lanes;
 pub(super) mod maker;
+pub(super) mod regrow;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};

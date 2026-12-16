@@ -10,7 +10,9 @@
 //! a session that reads strangers' text ends nobody's hold. The hold
 //! is the one the asking process runs in, as the kernel names it,
 //! and the cell said to the session regrown is the one session the
-//! node lists in that hold, where it lists one.
+//! node lists in that hold, where it lists one. It is no sprout, and
+//! is kept with a sprout's parts because it is asked as one is: from
+//! a hold the node started, judged by that hold's fence.
 
 use crate::declared::Kind;
 use crate::node::Shared;
@@ -18,7 +20,8 @@ use crate::node::regrown::{Asks, STRICT};
 use crate::store::Store;
 use crate::wire::{Regrew, Regrow};
 
-use super::{own, reads, sprout};
+use super::super::super::write;
+use super::super::{Said, own, reads};
 
 /// Regrows the session `asked` names for the process `client`, as
 /// this file opens by saying.
@@ -45,14 +48,14 @@ async fn regrow<S: Store>(
             ));
         }
     }
-    let cell = sprout::listed_in(shared, &hold).ok();
+    let cell = super::listed_in(shared, &hold).ok();
     let by = Asks::Cell(cell.map(|session| session.address));
     shared.regrow(&asked.session, None, by).await
 }
 
 /// Answers the regrow `asked` on the connection it was asked on:
 /// the session regrown, or why none was.
-pub(super) async fn tell<S: Store>(
+pub(in crate::node::worker) async fn tell<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: &Regrow,
@@ -60,7 +63,7 @@ pub(super) async fn tell<S: Store>(
 ) {
     let reply = regrow(shared, client, asked)
         .await
-        .map(|regrew| super::Said::Regrew(Box::new(regrew)));
+        .map(|regrew| Said::Regrew(Box::new(regrew)));
     // An asker that hung up hears nothing.
-    let _ = super::super::write(&mut writing, &reply).await;
+    let _ = write(&mut writing, &reply).await;
 }

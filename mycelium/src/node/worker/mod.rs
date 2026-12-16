@@ -268,7 +268,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
-        Ok(Asked::Regrow(asked)) => regrow::tell(&shared, client, &asked, writing).await,
+        Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
@@ -684,7 +684,6 @@ mod own;
 pub(super) mod parks;
 mod reads;
 mod receptor_said;
-mod regrow;
 mod restarts;
 pub(super) mod rouse;
 mod run;
