@@ -1076,15 +1076,16 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
-def test_a_start_he_left_is_a_notice_whose_return_opens_its_cell(desktop: Desktop) -> None:
-    """A start come up after Joel shut the launcher is told by its address, and Return opens it.
+def test_a_start_he_left_is_said_by_its_address_and_moves_nothing(desktop: Desktop) -> None:
+    """A start come up after Joel shut the launcher is told by its address, and opens nothing.
 
     Where he no longer waits on its act, a cell come up may take no key of his, so it was
     said in the foot by its name, words that went at his next key and left him to find it
     in Agents. Here the launcher is shut before its session is up: a notice says its address
-    first, no window opens under him, the journal says that end once, and Return on that
-    notice goes to the cell, its window opened holding the keys. This machine draws no card,
-    as Joel's draws none, so the notice is reached where it's kept, in For You's History.
+    first, no window opens under him and the journal says that end once. This machine draws
+    no card, as Joel's draws none, and the notice is no letter of For You's, so Super+N opens
+    For You and the notice is kept in its History. Nothing there goes to the cell: its acts
+    are History's own, so the cell is opened from Agents, as the notice says.
     """
     machine = desktop.machine
     words = "count the harbour buoys"
@@ -1119,7 +1120,7 @@ def test_a_start_he_left_is_a_notice_whose_return_opens_its_cell(desktop: Deskto
         assert not brought, f"a window opened under him: {brought}"
         start_ended_once(desktop, since, "its address is said, nothing moved under him")
         # No card is drawn and it is no letter of For You's, so Super+N opens For You, whose
-        # History keeps it, and Return on it there does what it offers first: go to its cell.
+        # History keeps it.
         machine.send_key("meta_l-n")
         desktop.launcher_ready()
         desktop.down_to("History")
@@ -1128,8 +1129,6 @@ def test_a_start_he_left_is_a_notice_whose_return_opens_its_cell(desktop: Deskto
             lambda shown: any("Start New Work" in row for row in shown["rows"])
         )
         desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
-        machine.send_key("ret")
-        opened_focused(desktop, before)
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
