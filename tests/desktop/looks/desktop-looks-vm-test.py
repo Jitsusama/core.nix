@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import shlex
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
@@ -37,7 +38,7 @@ from looks_session import (
 from PIL import Image
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
     from PIL import Image
@@ -2474,12 +2475,39 @@ def radios_seen(desktop: Desktop, seen: bool) -> None:
         bluez_set(desktop, adapter, "Discoverable", "b", "true" if seen else "false")
 
 
+@contextmanager
+def both_sides_said(desktop: Desktop) -> Iterator[None]:
+    """Add what BlueZ and the launcher each hold to a wait in Nearby's case that ends unmet.
+
+    The case ended unmet twice on one loaded builder (2026-12-16): the launcher listed its
+    adapter off 38 s after both were powered, and after a restart the radio never looked. Then
+    30 restarts of BlueZ, half of them under load, were each taken up. So which side falls
+    behind isn't known, and an unmet wait says both: BlueZ's word of each adapter, powered,
+    looking and seen, and the launcher's rows with their sides.
+    """
+    try:
+        yield
+    except AssertionError as unmet:
+        asked = "org.bluez.Adapter1 Powered Discovering Discoverable 2>&1"
+        held = [
+            desktop.machine.execute(f"busctl get-property org.bluez {adapter} {asked}")[1].split()
+            for adapter in ADAPTERS
+        ]
+        shown = desktop.showing()
+        said = (
+            f"{unmet}\nBlueZ holds of each adapter, powered, looking and seen: {held}; the "
+            f"launcher lists {shown['rows']} with sides {shown['seen']['sides']}"
+        )
+        raise AssertionError(said) from unmet
+
+
 def looks_soon(desktop: Desktop) -> None:
     """Wait for the launcher's adapter, whichever it is, to look for devices."""
-    desktop.machine.wait_until_succeeds(
-        " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
-        timeout=timedelta(seconds=30),
-    )
+    with both_sides_said(desktop):
+        desktop.machine.wait_until_succeeds(
+            " || ".join(f"{discovering(adapter)} | grep -qx 'b true'" for adapter in ADAPTERS),
+            timeout=timedelta(seconds=30),
+        )
 
 
 def buds(shown: dict[str, Any]) -> list[bool]:
@@ -2520,7 +2548,8 @@ def nearby_heard(desktop: Desktop, at_each_scale: list[str], values: dict[str, A
                 lambda shown: (shown["selected"] or {}).get("name") == "Bluetooth"
             )
             desktop.step_in()
-            desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
+            with both_sides_said(desktop):
+                desktop.launcher_until(lambda shown: "Nearby" in shown["rows"])
             # Not looking yet: only Nearby looks.
             assert not looking(desktop)
             desktop.down_to("Nearby")
