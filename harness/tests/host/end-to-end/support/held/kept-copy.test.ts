@@ -20,6 +20,9 @@ const LOADED = [
 	"lib/subagent/runpi/journal.mjs",
 ];
 
+/** How many scripts a snapshot names of the version a host runs. */
+const RUNNING = 207;
+
 /** A replaced version holding what node loaded from it, and `kept` besides. */
 function holding(version: string, kept: string[] = []): Holds {
 	return { version, loaded: LOADED, kept };
@@ -33,6 +36,7 @@ describe("a copy kept at a reload", () => {
 		const run = {
 			heap: [183.4 * MB, 183.9 * MB, 192.3 * MB],
 			holds: [holding("two"), holding("three")],
+			running: RUNNING,
 		};
 		expect(keptCopy(run)).toBeUndefined();
 	});
@@ -44,6 +48,7 @@ describe("a copy kept at a reload", () => {
 				holding("two"),
 				holding("three", ["lib/mesh/mirror.ts", "lib/mesh/clock.ts"]),
 			],
+			running: RUNNING,
 		};
 		expect(keptCopy(run)).toBe(
 			"three still holds 2 script(s) node didn't load itself: lib/mesh/mirror.ts, lib/mesh/clock.ts",
@@ -57,6 +62,7 @@ describe("a copy kept at a reload", () => {
 				holding("two", ["extensions/mesh-workflow/index.ts"]),
 				holding("three", ["extensions/mesh-workflow/index.ts"]),
 			],
+			running: RUNNING,
 		};
 		expect(keptCopy(run)).toBe(
 			"two still holds 1 script(s) node didn't load itself: extensions/mesh-workflow/index.ts; " +
@@ -69,6 +75,7 @@ describe("a copy kept at a reload", () => {
 		const run = {
 			heap: [185.9 * MB, 186.0 * MB, 206.0 * MB],
 			holds: [holding("two"), holding("three", scripts)],
+			running: RUNNING,
 		};
 		expect(keptCopy(run)).toBe(
 			"three still holds 207 script(s) node didn't load itself: lib/a0.ts, lib/a1.ts, lib/a2.ts, lib/a3.ts, lib/a4.ts and 202 more",
@@ -76,8 +83,21 @@ describe("a copy kept at a reload", () => {
 	});
 
 	it("is a run that read nothing, which judged no version", () => {
-		expect(keptCopy({ heap: [183.4 * MB], holds: [] })).toBe(
-			"no replaced version was read",
+		const run = { heap: [183.4 * MB], holds: [], running: RUNNING };
+		expect(keptCopy(run)).toBe("no replaced version was read");
+	});
+
+	it("is a snapshot that named no script of the version running, which read nothing", () => {
+		const run = {
+			heap: [183.4 * MB, 183.9 * MB, 184.3 * MB],
+			holds: [
+				{ version: "two", loaded: [], kept: [] },
+				{ version: "three", loaded: [], kept: [] },
+			],
+			running: 0,
+		};
+		expect(keptCopy(run)).toBe(
+			"the snapshot named no script of the version running, so nothing was read",
 		);
 	});
 });
@@ -101,10 +121,12 @@ describe("what a run read, as its line", () => {
 		const run = {
 			heap: [183.4 * MB, 183.9 * MB, 192.3 * MB],
 			holds: [holding("two"), holding("three", ["lib/mesh/mirror.ts"])],
+			running: RUNNING,
 		};
 		expect(readOf(run)).toBe(
 			"two holds 0 script(s) of its own and 5 node loaded, " +
-				"three holds 1 script(s) of its own and 5 node loaded; " +
+				"three holds 1 script(s) of its own and 5 node loaded, " +
+				"beside 207 script(s) of the version running; " +
 				"the heap, which judges nothing, read 183.4 MB, 183.9 MB, 192.3 MB",
 		);
 	});

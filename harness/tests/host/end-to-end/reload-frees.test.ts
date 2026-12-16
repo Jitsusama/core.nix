@@ -114,7 +114,9 @@ const TURNS_BACK_MS = ROUND_TRIP_MS;
 /**
  * How long one count may take: a snapshot of the host's heap, about 190
  * MB, read here. On 16 December one took 15 s on a room at a load of 90
- * on 48 cores.
+ * on 48 cores. The snapshot is read as one string, about 200 MB of the
+ * 512 MB V8 lets a string be: a host whose heap more than doubles fails
+ * here saying the string is too long, and is read in parts from then.
  */
 const READING_MS = 45_000;
 
@@ -124,7 +126,11 @@ const READING_MS = 45_000;
  */
 const READ_AGAIN_MS = TURNS_BACK_MS + MOST_READINGS * (READING_MS + SETTLE_MS);
 
-/** How long each old copy of mesh-workflow is given to end what it left running. */
+/**
+ * How long each old copy of mesh-workflow is given to end what it left
+ * running: half the minute after which a mirror nobody asks stops its
+ * own clock, so the wait itself lets no kept mirror run out and pass.
+ */
 const LEFT_RUNNING_MS = 30_000;
 
 let sealed: Seal;
@@ -219,6 +225,8 @@ interface Counted {
 	readonly holds: readonly Holds[];
 	/** What holds the scripts each version left, the first among them. */
 	readonly holders: readonly string[];
+	/** How many scripts of the version running the snapshot named. */
+	readonly running: number;
 }
 
 /** Count what each version the host no longer runs still holds, in a snapshot of its heap. */
@@ -229,6 +237,9 @@ async function counted(inspecting: Inspector): Promise<Counted> {
 		return { version, mark, scripts: heap.scriptsNamed(mark) };
 	});
 	return {
+		// The version running holds its own code, so a snapshot that names
+		// none of it was not read, and one read blind would find no copy.
+		running: heap.scriptsNamed(`/versions/${VERSIONS.at(-1)}/`).named,
 		holds: left
 			.filter(({ version }) => REPLACED.includes(version))
 			.map(({ version, scripts }) => ({
@@ -278,14 +289,19 @@ it(
 				},
 			);
 			const last = counts.at(-1);
-			const run = { heap, holds: last?.holds ?? [] };
+			const run = {
+				heap,
+				holds: last?.holds ?? [],
+				running: last?.running ?? 0,
+			};
 			const read = `${readOf(run)}, at count ${counts.length}`;
 			// Said on a pass too: a run that passed only by counting again is
 			// the one thing that shows a copy let go late, so it says what
 			// each count before the last found held, and by what.
 			process.stdout.write(`reload frees proof: ${read}\n`);
-			for (const [at, { holds, holders }] of counts.slice(0, -1).entries()) {
-				const found = keptCopy({ heap, holds });
+			for (const [at, count] of counts.slice(0, -1).entries()) {
+				const { holds, holders, running } = count;
+				const found = keptCopy({ heap, holds, running });
 				process.stdout.write(
 					`reload frees count ${at + 1} found: ${found}\n${holders.join("\n")}\n`,
 				);
@@ -308,10 +324,18 @@ async function leftRunning(
 	one: string,
 ): Promise<string> {
 	let left = await meshLeft(inspecting);
+	let unread: { why: unknown } | undefined;
 	await untilAnswered(
 		"each old copy of mesh-workflow to end what it left running",
 		async () => {
-			left = await meshLeft(inspecting);
+			try {
+				left = await meshLeft(inspecting);
+			} catch (why) {
+				// An inspector that can't be asked ends the wait, and is said
+				// below as itself, not as a copy left running.
+				unread = { why };
+				return true;
+			}
 			return left === one;
 		},
 		LEFT_RUNNING_MS,
@@ -319,6 +343,7 @@ async function leftRunning(
 		// The wait ran out: the case fails on what was still left, which
 		// says more than that a wait ended.
 	});
+	if (unread) throw unread.why;
 	return left;
 }
 
@@ -344,5 +369,7 @@ it(
 	// An open and two reloads, as long as the case above's open and three
 	// reloads: at three round trips it took 255 to 259 s of its 270 s on
 	// passing runs, and timed out at 272 s on a lent builder 12% slower.
-	ROUND_TRIP_MS * 4,
+	// Each reload's wait for what it left running is its own on top, so
+	// a run that waits them out says what was left, not that it timed out.
+	ROUND_TRIP_MS * 4 + 2 * LEFT_RUNNING_MS,
 );

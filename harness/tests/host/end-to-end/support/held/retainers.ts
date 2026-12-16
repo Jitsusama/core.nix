@@ -9,6 +9,10 @@
  * of loaded modules holds is told apart: node keeps every module it
  * loaded itself, by its address, for the life of the process, so a
  * version's `.mjs` files stay whatever its copy of the harness lets go.
+ * Only a script node could have loaded itself is told apart so: the
+ * harness's own code is TypeScript, which pi's transpiler loads, so one
+ * of those held through a module node loaded is a copy that module
+ * keeps, and is counted with the kept.
  *
  * Reads the snapshot format V8's HeapProfiler writes, whose meta says
  * the fields of each node and edge.
@@ -35,6 +39,9 @@ const CACHES = ["(Compilation cache", "(Internalized strings"];
 /** Node's cache of the modules it loaded itself, as its class is named. */
 const LOADED_MODULES = "LoadCache";
 
+/** A script's name where node loads it itself, with no transpiler between. */
+const NODE_LOADS = /\.[cm]?js(?:[?#].*)?$/;
+
 /** How many of a chain's last steps belong to the one script it holds. */
 const TAIL_STEPS = 3;
 
@@ -55,9 +62,12 @@ interface Kept {
 export interface Scripts {
 	/** How many scripts the snapshot names with the mark. */
 	readonly named: number;
-	/** Those only node's cache of loaded modules holds, each from its mark on. */
+	/**
+	 * Those node loaded itself that only its cache of loaded modules
+	 * holds, each from its mark on.
+	 */
 	readonly loaded: readonly string[];
-	/** Those something else holds. */
+	/** Those something else holds, or that cache holds and node never loaded. */
 	readonly kept: readonly Kept[];
 }
 
@@ -186,7 +196,11 @@ export function heapOf(json: string): Heap {
 				const from = called.slice(called.indexOf(mark) + mark.length);
 				if (pastNode.seen[n])
 					kept.push({ name: from, ...chainTo(n, pastNode) });
-				else if (pastV8.seen[n]) loaded.push(from);
+				else if (!pastV8.seen[n]) continue;
+				else if (NODE_LOADS.test(from)) loaded.push(from);
+				// Reached only through a module node loaded, and not node's to
+				// load: that module keeps it, and its chain says which.
+				else kept.push({ name: from, ...chainTo(n, pastV8) });
 			}
 			return { named, loaded, kept };
 		},
@@ -220,7 +234,7 @@ export function retainersOf(
 				`${times} script(s) held by:\n  ${chain}\n  as one:\n    ${tail}`,
 		);
 	return [
-		`${scripts.named} script(s) named with ${mark}, ${scripts.loaded.length} held only by node's loaded modules, ${scripts.kept.length} held past every cache`,
+		`${scripts.named} script(s) named with ${mark}, ${scripts.loaded.length} node loaded and alone holds, ${scripts.kept.length} held otherwise`,
 		...commonest,
 	];
 }

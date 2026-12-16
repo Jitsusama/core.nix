@@ -115,6 +115,7 @@ const HEAP = snapshotOf({
 		to: [
 			["internal", "one", "runs"],
 			["internal", "two", "both"],
+			["internal", "three", "held"],
 		],
 	},
 	slots: {
@@ -133,11 +134,13 @@ const HEAP = snapshotOf({
 	...closure("resay", "resay", "kept"),
 	...closure("say", "say", "said"),
 	...closure("start", "start", "both"),
+	...closure("held", "held", "through"),
 	...script("cached", `${TWO}lib/cached.ts`),
 	...script("runs", `file://${TWO}lib/runs.mjs`),
 	...script("both", `file://${TWO}lib/both.mjs`),
 	...script("kept", `${TWO}lib/kept.ts`),
 	...script("said", `${TWO}lib/said.ts`),
+	...script("through", `${TWO}lib/through.ts`),
 	...script("weakly", `${TWO}lib/weakly.ts`),
 	...script("other", "/tmp/install/versions/three/lib/kept.ts"),
 });
@@ -146,7 +149,7 @@ describe("the scripts a heap snapshot names with a mark", () => {
 	const two = heapOf(HEAP).scriptsNamed("/versions/two/");
 
 	it("counts every script named with it, held or not", () => {
-		expect(two.named).toBe(6);
+		expect(two.named).toBe(7);
 	});
 
 	it("takes one only node's cache of loaded modules holds as node's own", () => {
@@ -158,7 +161,13 @@ describe("the scripts a heap snapshot names with a mark", () => {
 			"lib/both.mjs",
 			"lib/kept.ts",
 			"lib/said.ts",
+			"lib/through.ts",
 		]);
+	});
+
+	it("takes as kept one a module node loaded holds that node never loaded, by that chain", () => {
+		const through = two.kept.find((script) => script.name === "lib/through.ts");
+		expect(through?.chain).toContain("LoadCache");
 	});
 
 	it("takes one only V8's compilation cache or a weak reference holds as held by nobody", () => {
@@ -180,7 +189,7 @@ describe("what holds the kept scripts, as lines", () => {
 	it("says the counts, then each chain with how many it holds and one of them", () => {
 		const mark = "/versions/two/";
 		expect(retainersOf(mark, heapOf(HEAP).scriptsNamed(mark))).toEqual([
-			"6 script(s) named with /versions/two/, 1 held only by node's loaded modules, 3 held past every cache",
+			"7 script(s) named with /versions/two/, 1 node loaded and alone holds, 4 held otherwise",
 			[
 				"2 script(s) held by:",
 				"  -global-> object global /",
@@ -198,6 +207,15 @@ describe("what holds the kept scripts, as lines", () => {
 				"    -start-> closure start",
 				"    -shared-> code start",
 				`    -script-> code file://${TWO}lib/both.mjs`,
+			].join("\n"),
+			[
+				"1 script(s) held by:",
+				"  -global-> object global /",
+				"  -loader-> object LoadCache",
+				"  as one:",
+				"    -three-> closure held",
+				"    -shared-> code held",
+				`    -script-> code ${TWO}lib/through.ts`,
 			].join("\n"),
 		]);
 	});
