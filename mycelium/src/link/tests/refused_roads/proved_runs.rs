@@ -194,11 +194,10 @@ pub(super) fn as_handed(handed: &[Run]) -> Vec<(Option<&str>, Option<By>, bool, 
         .collect()
 }
 
-// What stood before a link this node dialled could prove who asks a
-// run (KP0L6A 7d8a55e4, 16 December 2026), and stands after: a run
-// asked over a link a key proved goes to this machine's node, as the
-// other machine's and marked by nothing; and over a link that proved
-// nothing its node is asked nothing.
+// What a link this node dialled proves of who asks a run changes
+// none of this: a run asked over a link a key proved goes to this
+// machine's node, as the other machine's and marked by nothing; and
+// over a link that proved nothing its node is asked nothing.
 #[tokio::test]
 async fn a_run_goes_to_the_node_over_a_link_a_key_proved_and_over_none_that_proved_nothing() {
     let (why, handed) = run_asked_by_kestrel(Linked::ByKey).await;
@@ -223,10 +222,9 @@ async fn a_run_goes_to_the_node_over_a_link_a_key_proved_and_over_none_that_prov
     }
 }
 
-// Of two machines only one dials, and a run was handed on only
-// where a key proved who asked: so one of the person's two machines
-// refused the other's run seconds after its own run there was taken,
-// since it was the one that had dialled (16 December 2026). A line
+// Of two machines only one dials. Were a run handed on only where
+// a key proves who asks, the machine that dialled would refuse the
+// other's run, seconds after its own run there is taken. A line
 // of this node's own SSH file proves the machine it reaches as a key
 // coming in does, so a run asked over it goes to the node too: also
 // where its file names the line another machine, since a hand's line
