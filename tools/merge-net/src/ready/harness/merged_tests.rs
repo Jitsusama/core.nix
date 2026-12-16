@@ -467,8 +467,8 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
 }
 
 /// A repository whose main and whose head each wrote to one file of
-/// the harness since the head left main, `harness/data/list.txt`,
-/// where git makes one file of the two that neither left: main
+/// the harness since the head left main, a list among its data, where
+/// git makes one file of the two that neither left: main
 /// holding `mains` as what it gives to the rules alone, and the head
 /// `heads` as its own word for the same.
 fn crossed(case: &str, mains: Option<&str>, heads: Option<&str>) -> Two {
