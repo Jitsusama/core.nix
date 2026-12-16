@@ -400,3 +400,191 @@ fn sized(state: &Path) -> Result<u64, Unsized> {
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::store::Claim;
+    use crate::store::memory::Memory;
+
+    /// Now, in milliseconds since the epoch, less `ago` seconds.
+    fn ago(ago: i64) -> i64 {
+        jiff::Timestamp::now().as_millisecond() - ago * 1000
+    }
+
+    /// Skiff's node as it counts itself over `store`, started `began`
+    /// seconds ago and linked with kestrel for as long as the claim
+    /// given with it is held. Nothing of a kernel or a folder is there
+    /// for it to read, so it counts its links alone.
+    fn skiff(store: &Memory, began: i64) -> (Keeper<Memory>, Claim) {
+        let nowhere = PathBuf::from("/nowhere/a-node-counts-its-links");
+        let given = Given {
+            store: store.clone(),
+            machine: "skiff".to_owned(),
+            record: nowhere.join("work.node.json"),
+            state: nowhere.join("state"),
+            procs: nowhere,
+        };
+        let keeper = Keeper {
+            given,
+            counted: Counted::default(),
+            links: Links::since(ago(began)),
+            round: 0,
+            unkept: false,
+            past_sizing: false,
+        };
+        let claim = store.claim("kestrel").expect("a memory store claims");
+        (keeper, claim.expect("none holds kestrel's claim"))
+    }
+
+    /// What `keeper` counts its links to have sent and received in
+    /// all, once the link with kestrel has kept `tally`.
+    fn counts(keeper: &mut Keeper<Memory>, tally: Value) -> (Option<u64>, Option<u64>) {
+        let tally = serde_json::from_value::<Tally>(tally).expect("a tally reads");
+        let store = &keeper.given.store;
+        store.put_tally("kestrel", &tally).expect("a tally is kept");
+        let count = keeper.count();
+        (count.sent, count.received)
+    }
+
+    /// A tally of a link begun `since` that has sent `sent` bytes
+    /// and, where its end counts them, received `received`.
+    fn tally(since: i64, sent: u64, received: Option<u64>) -> Value {
+        let mut tally = json!({"since": since, "kinds": {"Have": {"frames": 1, "bytes": sent}}});
+        if let Some(received) = received {
+            tally["received"] = json!(received);
+        }
+        tally
+    }
+
+    // A tally counts from its link's beginning, and the node reads it
+    // each minute: a link begun since the node started took all its
+    // tally says, and from then on what it rose by, nothing twice.
+    #[test]
+    fn a_link_begun_since_the_node_started_is_counted_whole_and_then_by_its_rise() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let began = ago(300);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, Some(40))),
+            (Some(100), Some(40)),
+            "all it took since it began"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 150, Some(90))),
+            (Some(150), Some(90)),
+            "and what it rose by"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 150, Some(90))),
+            (Some(150), Some(90)),
+            "nothing for a minute it took nothing in"
+        );
+    }
+
+    // What a link took before the node started is not the node's of
+    // this run: such a link is counted from where it is first read.
+    #[test]
+    fn a_link_older_than_the_node_is_counted_from_where_it_is_first_read() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 60);
+        let began = ago(3600);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1000, Some(2000))),
+            (Some(0), Some(0)),
+            "nothing of what it took before the node started"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1100, Some(2300))),
+            (Some(100), Some(300)),
+            "what it rose by since"
+        );
+    }
+
+    // Two links with one machine write the one tally in turn: a link
+    // made again is counted whole beside the one before it, and the
+    // one before it, saying its last after, adds only what it rose by,
+    // never its whole a second time.
+    #[test]
+    fn a_link_made_again_is_counted_whole_and_the_one_before_it_only_by_its_rise() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let (first, again) = (ago(300), ago(100));
+        assert_eq!(
+            counts(&mut keeper, tally(first, 100, Some(40))),
+            (Some(100), Some(40)),
+            "the first link"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(again, 30, Some(20))),
+            (Some(130), Some(60)),
+            "the link made again, whole, beside it"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(first, 110, Some(45))),
+            (Some(140), Some(65)),
+            "the first's last word adds what it rose by alone"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(again, 50, Some(25))),
+            (Some(160), Some(70)),
+            "and the one made again goes on from where it was read"
+        );
+    }
+
+    // A link whose end was built before a link counted what it
+    // receives keeps a tally that says none. While it is up the sum
+    // would say too little, so the node says none received: as it
+    // begins, and while its mark says it stands though its tally
+    // doesn't move. Once that link is made again by an end that
+    // counts, what the node's links received is said again.
+    #[test]
+    fn a_link_that_counts_none_received_holds_it_out_until_it_is_made_again() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let began = ago(300);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, None)),
+            (Some(100), None),
+            "a link just begun that counts none"
+        );
+        store.mark_linked("kestrel", ago(60)).expect("marked");
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, None)),
+            (Some(100), None),
+            "one that stands, though it sent nothing this minute"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(ago(50), 10, Some(7))),
+            (Some(110), Some(7)),
+            "made again by an end that counts"
+        );
+    }
+
+    // A tally a link left behind says nothing of a link that is up: one
+    // that counts none received, older than the node and last marked
+    // as standing an hour ago, holds nothing out. The same tally with
+    // a mark of a minute ago is a link that stands, and does.
+    #[test]
+    fn a_tally_left_by_a_link_long_down_holds_nothing_out() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 60);
+        let began = ago(7200);
+        store.mark_linked("kestrel", ago(3600)).expect("marked");
+        for reading in ["first", "second"] {
+            assert_eq!(
+                counts(&mut keeper, tally(began, 1000, None)),
+                (Some(0), Some(0)),
+                "the {reading} reading of a tally whose link is long down"
+            );
+        }
+        store.mark_linked("kestrel", ago(60)).expect("marked");
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1000, None)),
+            (Some(0), None),
+            "the same tally, of a link marked as standing a minute ago"
+        );
+    }
+}
