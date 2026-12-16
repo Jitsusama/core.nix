@@ -4033,6 +4033,16 @@ Provider {
     // 2026-12-16). The moment is said as For You says every moment, so it
     // is kept by what that reads as, a day turning making it anew; a mark
     // that is no time is said as none (ForYou.js's when).
+    //
+    // One its session holds for its wake, parked or on its way back, says
+    // that in place of unheard, at its side, in its drawer, on its words'
+    // prompt and on the foot his answer leaves: the daemon's record says
+    // `parked` only for such a one (wants/kept.rs), and hands his answer
+    // to the node at once, which wakes the session. Said as unheard, the
+    // row read as one to wait out, and a session parked for hours waits
+    // on him alone (DM2UB0's shape, VV0WMB's ruling, 2026-12-16). Where
+    // the wake can't happen the record says no `parked`, and the row is
+    // as any unheard one.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
         const before = forYouSaid(Date.now()).clock(record.answeredAt);
@@ -4049,12 +4059,16 @@ Provider {
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
         const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
+        const wakes = record.parked === true || record.parked === false;
+        const stands = (record.parked === true ? said.sessionParked
+            : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
         const heard = label => reply => {
             const kept = reply?.kept !== undefined;
             const why = String(reply?.error?.message ?? "");
-            provider.launcher?.say([[kept ? filledIn(said.answerKept ?? "", { label })
+            const keeps = (wakes ? said.answerWakes : said.answerKept) ?? "";
+            provider.launcher?.say([[kept ? filledIn(keeps, { label })
                 : why !== "" ? why : said.answerNotKept ?? "", ""]], !kept);
         };
         // His alone, as an answer to a session that is heard is (Agents.qml's
@@ -4073,7 +4087,7 @@ Provider {
         const inside = () => (answers === null ? [] : answers.choices.map(choice)).concat(
             answers?.own ? [thing(Object.assign(waitingVerb("own"), {
                 key: `verb:on:waiting:own:${key}`,
-                ask: said.ownWordsKept ?? "",
+                ask: (wakes ? said.ownWordsWake : said.ownWordsKept) ?? "",
                 chip: title,
                 refusesWalks: true,
                 given: words => {
@@ -4088,7 +4102,7 @@ Provider {
             glyph: Words.glyph("verb:on:waiting:answer"),
             hue: "muted",
             forYou: { kind: "agent", source: "sessions" },
-            side: lost(said.answerLost) || (said.sessionUnheard ?? ""),
+            side: lost(said.answerLost) || stands,
             note: asked,
             operands: () => [putOffWant(address, key, known)],
             drawer: () => ({
@@ -4102,7 +4116,7 @@ Provider {
                             : one.label
                     })), before === "" ? [] : [fact("answeredBefore",
                         lost(said.answerLostWhole))],
-                    [fact("session", said.sessionUnheard ?? "")])
+                    [fact("session", stands)])
             }),
             returns: null,
             verb: "more",

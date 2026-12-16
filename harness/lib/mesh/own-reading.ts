@@ -28,6 +28,12 @@
  * the sentence says whose count it is. What is not known is never said
  * as not reached.
  *
+ * Joel, 12 November: «is every dollar giving me value.» A cell that
+ * reads its landings without its spend can't judge that, so under the
+ * landings stands what the quest's sessions spent in seven days, as
+ * the machine's ledger holds it. Where the ledger says nothing the
+ * sentence is left out: no spend is never said for spend not known.
+ *
  * Each saying is one line of a record, a file a UTC day in a folder
  * of its own, which a measure reads and nothing acts on. Three things
  * hold of a line, which whoever carries a session's last reading home
@@ -46,7 +52,7 @@ import type { Standing } from "../internal/quest/fields/mission.ts";
 import { isAddress } from "./address.ts";
 
 /** The most letters a reading is said in, its header counted. */
-export const MOST_LETTERS = 600;
+export const MOST_LETTERS = 700;
 
 /** The most bytes a line of the record takes, its break counted. */
 export const MOST_LINE_BYTES = 1024;
@@ -86,6 +92,12 @@ export interface OwnReading {
 		/** Merged, with nothing saying whether it has. */
 		readonly unknown: number;
 	};
+	/**
+	 * What the quest's sessions spent in the seven days before, in
+	 * dollars, where the machine's ledger said: in its own logs, and as
+	 * sessions on other machines said they took.
+	 */
+	readonly spent?: { readonly here: number; readonly said: number };
 	/** The quest's mission, where it states one whole. */
 	readonly mission?: {
 		/** When it was last stated, in milliseconds. */
@@ -164,6 +176,35 @@ function landingsSaid(reading: OwnReading): string {
 	return `${[`${held}: ${all}`, ...kinds].join("; ")}.`;
 }
 
+/** An amount as it is said and kept: finite dollars, nought or more. */
+const isAmount = (amount: number): boolean =>
+	Number.isFinite(amount) && amount >= 0;
+
+/**
+ * What the quest spent in seven days and how much of it other
+ * machines said, in dollars: nothing where the ledger said none, where
+ * an amount is no amount, or for a session on no quest, which has no
+ * quest to have spent.
+ */
+function spentOf(
+	reading: OwnReading,
+): { readonly all: number; readonly said: number } | undefined {
+	const spent = reading.spent;
+	if (spent === undefined || reading.asker.by === "no-quest") return undefined;
+	if (!isAmount(spent.here) || !isAmount(spent.said)) return undefined;
+	return { all: spent.here + spent.said, said: spent.said };
+}
+
+/** What the quest spent, as its sentence says it, where it is known. */
+function spentSaid(reading: OwnReading): string[] {
+	const spent = spentOf(reading);
+	if (spent === undefined) return [];
+	const dollars = (amount: number) => `$${amount.toFixed(2)}`;
+	return [
+		`Spent on this quest in seven days: ${dollars(spent.all)} (of it ${dollars(spent.said)} said from other machines).`,
+	];
+}
+
 /** The months as a day is said with one, January first. */
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
@@ -209,8 +250,8 @@ function questionsSaid(reading: OwnReading, named: boolean): string {
 /**
  * A reading as it is said: the header, then each sentence on a line of
  * its own. Past `most` letters it is cut from the bottom, the waits
- * first and then the askers' addresses to their count; the asker and
- * the landings are never cut.
+ * first and then the askers' addresses to their count; the asker, the
+ * landings and what was spent are never cut.
  */
 export function ownReadingSaid(
 	reading: OwnReading,
@@ -221,6 +262,7 @@ export function ownReadingSaid(
 			automatedHeader(REASON),
 			`${askerSaid(reading.asker)} ${openSaid(reading)}`,
 			landingsSaid(reading),
+			...spentSaid(reading),
 			missionSaid(reading.mission),
 			questionsSaid(reading, named),
 			...(waits ? [`Waits it names: ${whole(reading.waits)}.`] : []),
@@ -255,6 +297,12 @@ export interface ReadingLine {
 	readonly merged_only: number;
 	readonly mission: "stated" | "unstated";
 	readonly unanswered: number;
+	/**
+	 * What the quest spent in the seven days before, in dollars to the
+	 * cent, or null where the ledger said none. It moves with every
+	 * turn, so a saying is never compared with the one before by it.
+	 */
+	readonly spent_7d: number | null;
 }
 
 /** The keys a saying is compared with the one before by. */
@@ -291,6 +339,7 @@ export function readingLine(
 	}
 	const { reached, all } = landedOf(reading);
 	const delivered = all > 0 && reached === all;
+	const spent = spentOf(reading);
 	return {
 		kind: "reading",
 		session: said.session,
@@ -307,6 +356,7 @@ export function readingLine(
 				? "stated"
 				: "unstated",
 		unanswered: reading.unanswered.length,
+		spent_7d: spent === undefined ? null : Math.round(spent.all * 100) / 100,
 	};
 }
 
@@ -335,7 +385,9 @@ const isName = (value: unknown): value is string =>
  * The line `kept` holds, as a session's log or a day's file gave it
  * back, with its own keys and no other: nothing where any key is
  * missing or holds what a line never does, so a torn or foreign
- * record is read as no reading at all.
+ * record is read as no reading at all. What was spent is the one key
+ * a line may lack, as every line kept before it was counted does: one
+ * that keeps no amount there is read as saying none.
  */
 export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	if (typeof kept !== "object" || kept === null || Array.isArray(kept)) {
@@ -347,6 +399,7 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	const at = read("at");
 	const when = read("when");
 	const mission = read("mission");
+	const spent = read("spent_7d");
 	const [undelivered, open, landings, reached, mergedOnly, unanswered] =
 		COUNTS.map(read);
 	if (read("kind") !== "reading" || !isName(session) || !isName(cell)) {
@@ -380,6 +433,7 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 		merged_only: mergedOnly,
 		mission,
 		unanswered,
+		spent_7d: typeof spent === "number" && isAmount(spent) ? spent : null,
 	};
 }
 

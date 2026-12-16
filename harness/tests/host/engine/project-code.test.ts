@@ -485,6 +485,12 @@ describe("whether a folder's code may load", () => {
 });
 
 describe("what is said of code that may not load", () => {
+	/**
+	 * The folder as the saying names it: a short name, since the
+	 * temporary folder a case works in may be long enough to be cut.
+	 */
+	const SAID = "/src/tree";
+
 	it("says why code it can't check whole can't be allowed", () => {
 		write(
 			".pi/settings.json",
@@ -492,8 +498,8 @@ describe("what is said of code that may not load", () => {
 		);
 		const code = projectCode(folder);
 		if (!code) throw new Error("the folder should hold code");
-		expect(unpinnedSaying(folder, { code })).toBe(
-			`${folder}'s .pi holds code pi would run outside the sandbox that the host can't check whole, since its settings name ../ext/{a,b}.ts, a pattern it can't follow, so it can't be allowed until that changes`,
+		expect(unpinnedSaying(SAID, { code })).toBe(
+			`${SAID}'s .pi holds code pi would run outside the sandbox that the host can't check whole, since its settings name ../ext/{a,b}.ts, a pattern it can't follow, so it can't be allowed until that changes`,
 		);
 	});
 
@@ -504,8 +510,18 @@ describe("what is said of code that may not load", () => {
 		if (!code) throw new Error("the folder should hold code");
 		// Written in one tick or several, so their order is the next case's to show.
 		const named = code.files.slice(0, 3).join(", ");
-		expect(unpinnedSaying(folder, { code })).toBe(
-			`${folder}'s .pi holds code pi would run outside the sandbox (5 files, the newest first: ${named} and 2 more) that is new or changed since it was last allowed`,
+		expect(unpinnedSaying(SAID, { code })).toBe(
+			`${SAID}'s .pi holds code pi would run outside the sandbox (5 files, the newest first: ${named} and 2 more) that is new or changed since it was last allowed`,
+		);
+	});
+
+	it("cuts a long folder's name short from the front, keeping its end", () => {
+		write(".pi/extensions/a.ts", "a");
+		const code = projectCode(folder);
+		if (!code) throw new Error("the folder should hold code");
+		const long = `/src/${"deep/".repeat(20)}tree`;
+		expect(unpinnedSaying(long, { code })).toMatch(
+			/^\.\.\.[a-z]*\/(?:deep\/)+tree's \.pi holds code /,
 		);
 	});
 
