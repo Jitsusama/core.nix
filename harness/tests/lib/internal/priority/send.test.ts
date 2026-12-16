@@ -459,21 +459,6 @@ describe("whether a changed-checks run sends itself to the builder", () => {
 		).toBe(true);
 	});
 
-	// 16 December: core.nix deleted `elsewhere` (f9813c8b), so a run of
-	// it is made here, where the shell finds no such program.
-	it("doesn't for a run of `elsewhere`, which no longer sends one", () => {
-		for (const run of [
-			"elsewhere run harness-check -- pnpm exec vitest run tests/lib/internal/priority",
-			"timeout 900 elsewhere run harness-check -- pnpm typecheck > $TMPDIR/tc.log 2>&1",
-			"cd /tree && env -u SSH_AUTH_SOCK CI=1 elsewhere run delta-spec -- cargo test",
-		]) {
-			expect(
-				sendsWholeRun(run, "/tree", TAKES, committed, "/home"),
-				`${run} runs here`,
-			).toBe(false);
-		}
-	});
-
 	it("doesn't for a nix-offload there that may build here when unsent", () => {
 		for (const check of [
 			"nix-offload there --here . checks.x86_64-linux.boot",

@@ -32,10 +32,11 @@ itself clean.
 A machine a person works at, the Linux desktop and the Macs, checks,
 builds and tests nothing (Joel, 4 December). A typecheck or tests on
 paths as you go are a cloud room's, run by a session there, and
-nothing sends one from a person's machine without a push. Keep to a
-room for Linux too: on a Mac, every test that runs only on Linux, such
-as the fence's, the shell sandbox's and the host's, skips, so a pass
-there says nothing of them.
+nothing sends one from a person's machine without a push. A pass on
+a Mac would say less in any case: every test that runs only on Linux,
+such as the fence's, the shell sandbox's and the host's, skips there,
+so it says nothing of them. The same goes for a test that skips where
+a tool it needs is missing, such as verify's npm runs.
 
 The whole gate, for a pushed commit, goes by `bash scripts/lent-check.sh`:
 on a cloud machine it runs the merge gate (`scripts/merge-gate.sh`,

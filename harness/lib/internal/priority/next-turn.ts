@@ -394,9 +394,10 @@ function memoryWaitedMs(job: Job, now: number): number {
  * rules would take away the same (turned-away.ts). 33: a job's outcome
  * says the machine its sender said its run went to, which a keeper on
  * older rules would give up unread at each of its turns (sent-to.ts).
- * 34: 16 is taken back, since core.nix deleted `elsewhere` (f9813c8b):
- * a run of it is made here, so one a session on older code marks sent
- * waits on memory as other work does.
+ * 34: an `elsewhere run` is marked sent no longer, since core.nix
+ * deleted the program (f9813c8b) and a run of it is made here; one a
+ * session on older code still marks sent skips the CPU hold as every
+ * sent job does, and waits on memory as other work does.
  */
 export const RULES_VERSION = 34;
 
