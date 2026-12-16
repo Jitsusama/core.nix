@@ -4,15 +4,52 @@
 // orders nothing: the notices daemon serves which one is in front, the
 // first critical one and how many wait (modules/notices' front.rs), since
 // the daemons are the data layer (Joel, 2026-11-12), and the line only
-// picks between the two by what the shell alone knows.
+// picks between the two by what the shell alone knows, and in a call
+// takes the first in the daemon's own order that shows through one.
 .pragma library
+
+// Whether a call is on, by what the account's calls-heard file last said
+// (modules/calls' heard.rs writes "on" or "off" there, and again every
+// two seconds) and whether it's gone `stale`, unwritten for longer than
+// a few of those. Only an "on" written lately is a call: a file its
+// keeper stopped writing can't say one is still on, and read as one it
+// would hold his notices for good.
+function calling(said, stale) {
+    return !stale && said.trim() === "on";
+}
+
+// Whether a notice shows through a call rather than waiting for its end
+// (Joel, 2026-12-15: "silence the bell in calls for sure", and a card
+// drew over his call the day after), `made` being the notice as the
+// history has it and `hints` what its sender said of it: a critical one,
+// which needs him now; his safe word, someone stopping his agents; and
+// the calendar's telling that a meeting he's in with others has begun,
+// which held to the call's end would tell of a start already missed. The
+// daemon says which chime (modules/notices' judged.rs), and the
+// meeting's own hint tells its start from a message to him, which waits.
+function through(made, hints) {
+    if (!made) {
+        return false;
+    }
+    return made.urgency === "critical" || made.alarms === true
+        || (made.chimes === true && hints?.["x-meeting-begun"] === true);
+}
 
 // The notice the line shows, by id, or -1: the one in front, or while
 // notices are held (Quiet.qml) only the first critical one, as only a
 // critical card shows then. One read or withdrawn leaves the front at
 // once, since it no longer asks anything of him (Joel, 2026-11-12: what's
 // no longer applicable should disappear).
-function chosen(front, held) {
+//
+// In a call (`inCall`) that isn't held as well, it's the first in the
+// daemon's order that `shows` through one, given its id, whoever is in
+// front: the rest stay open and unshown, their time not running, and the
+// line takes them up in that order once the call is over.
+function chosen(front, held, inCall = false, shows = () => false) {
+    if (inCall && !held) {
+        const first = (front?.order ?? []).find(one => shows(one));
+        return typeof first === "number" ? first : -1;
+    }
     const id = held ? front?.critical : front?.id;
     return typeof id === "number" ? id : -1;
 }
