@@ -58,7 +58,12 @@
  * row to). The other kind of sealed cookie opens with a password
  * built into Chrome, so only the profile's hide keeps those. pi reads
  * both in its own process, outside the fence (`extract.ts` beside
- * it), and the browser a tool drives has a profile of its own. What
+ * it), and the browser a tool drives has a profile of its own, in a
+ * folder of pi's state hidden whole beside the copy of Chrome's
+ * cookie file pi queries (`../../core/web/sealed.ts`): pi sets the
+ * person's cookies into that profile at each address, and both lay
+ * in the temporary folder, a loaded hypha's scratch, where every
+ * fenced command read them. What
  * an honest fenced command loses: a program run there to read a
  * profile finds the folder empty and sealed, with no word why; and a
  * Chrome started there, with whatever profile, dies as it starts
@@ -83,11 +88,7 @@
  * environment, a copy of a profile kept beside it under another name
  * (as a machine moving the folder to a volume of its own keeps one
  * for some days), or a browser's cache, which holds pages fetched
- * while signed in. The profile of the browser a tool drives lies in
- * pi's temporary folder with the person's cookies for each address
- * it opened, and pi's reader copies Chrome's cookie file there for
- * the length of one query: both read by a fenced command until they
- * move under a hidden folder. A session whose own commands run
+ * while signed in. A session whose own commands run
  * strict lays no hide, so one reads no profile but learns each
  * file's name and size. What Firefox keeps beside its profiles
  * stays to read.

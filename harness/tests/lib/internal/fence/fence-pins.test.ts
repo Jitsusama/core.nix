@@ -357,6 +357,11 @@ describe.skipIf(bwrap === undefined)(
 				[".config/BraveSoftware", "Brave-Browser/Default/Cookies"],
 				[".mozilla/firefox", "one.default/cookies.sqlite"],
 				[".config/mozilla/firefox", "one.default/cookies.sqlite"],
+				// The browser a tool drives, with his cookies set into it.
+				[
+					".local/state/pi/agentic-harness.pi/web-sealed",
+					"chrome/1-ab/Default/Cookies",
+				],
 			].map(([profile, kept]) => ({
 				profile: join(home, profile ?? ""),
 				kept: join(home, profile ?? "", kept ?? ""),
@@ -373,6 +378,7 @@ describe.skipIf(bwrap === undefined)(
 					fenced(`test -z "$(ls -A '${profile}')"`),
 					`${profile} holds nothing`,
 				).toBe(true);
+				expect(fenced(`mkdir '${profile}/laid'`), "a folder laid").toBe(false);
 				expect(readFileSync(kept, "utf8"), "as it was outside").toBe(
 					"sealed\n",
 				);

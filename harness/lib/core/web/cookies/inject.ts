@@ -5,6 +5,8 @@
  */
 
 import type { Page } from "puppeteer-core";
+import { ownProfileDir } from "../browser/profile.ts";
+import { liesSealed } from "../sealed.ts";
 import { getCookiesForUrl } from "./extract.ts";
 import { KeyringSetupNeeded, StaleKeyError } from "./setup.ts";
 
@@ -13,9 +15,13 @@ import { KeyringSetupNeeded, StaleKeyError } from "./setup.ts";
  * puppeteer page. Best-effort: if cookies can't be read (no
  * Chrome profile, Keychain denied, etc.) we silently continue
  * without them. A key that is stale or not yet read from the keyring
- * is reported instead, since setup fixes it.
+ * is reported instead, since setup fixes it. None is set into a
+ * profile outside the folder the fence hides, which a fenced command
+ * would read them from: a pi whose state can't be written keeps its
+ * profile in the temporary folder (`../sealed.ts`).
  */
 export async function injectCookies(page: Page, url: string): Promise<void> {
+	if (!liesSealed(ownProfileDir())) return;
 	try {
 		const cookies = await getCookiesForUrl(url);
 		if (cookies.length) {
