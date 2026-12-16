@@ -6,8 +6,9 @@ renders them, their node a stand-in that says ready and pings the watchdog each 
 tells it to hang (deaf to the watchdog's abort or not), crash, refuse or run a command too big for
 it. A host left down starts the
 notice that says so, whose words the journal keeps too, which is what the tests read: the machine
-shows no notices. Each test starts the background host afresh, its start limit cleared, so any
-test runs alone with `-k`. The tests need no value from Nix.
+shows no notices. It also starts the unit that says its pain into the harness's count, a stand-in
+here that keeps the words it was given. Each test starts the background host afresh, its start
+limit cleared, so any test runs alone with `-k`. The tests need no value from Nix.
 """
 
 from __future__ import annotations
@@ -45,6 +46,17 @@ SCRIPTS = (
 ENTRY = f"{SCRIPTS}/pi-host.mjs"
 # The host program of a harness from before the .mjs, which the unit runs where the .mjs isn't.
 FORMER_ENTRY = f"{SCRIPTS}/pi-host.ts"
+# What says a failed unit's pain into the harness's count, on the unit's name without its suffix.
+PAIN = "pi-unit-pain@pi-host-test-background.service"
+# The harness's command a program says its own pain by, which the harness's install puts there.
+COUNT = f"{SCRIPTS}/own-pain.ts"
+# Where the stand-in for that command keeps the words each run gave it, outside the host's folder.
+SAID = "/home/alice/said-of-units"
+COUNT_STAND_IN = (
+    f'require("node:fs").appendFileSync("{SAID}", process.argv.slice(2).join("|") + "\\n");\n'
+)
+# What the count is given of a host that exited failing and wasn't started again.
+SAID_OF_HOST = "met|failed|pi-host-test-background|The unit failed: exit-code"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -123,6 +135,7 @@ def booted(machine: BaseMachine) -> Host:
     machine.wait_for_unit("user@1000.service")
     host = Host(machine)
     host.run(f"mkdir -p {shlex.quote(SCRIPTS)} && touch {shlex.quote(ENTRY)}")
+    host.run(f"printf %s {shlex.quote(COUNT_STAND_IN)} > {shlex.quote(COUNT)}")
     return host
 
 
@@ -279,3 +292,17 @@ def test_a_host_that_refuses_what_it_was_given_is_left_down_at_once(host: Host) 
     told = host.told(f"{DOWN} It refused what it was given to run, so it waits for a fix.")
     assert len(host.starts()) == REFUSING_STARTS, host.starts()
     assert f"journalctl --user -u {UNIT}" in told, told
+
+
+def test_a_host_left_down_says_its_own_pain_into_the_harness_s_count(host: Host) -> None:
+    """A failed unit starts the unit that says its pain, by the drop-in every service is given.
+
+    The saying unit is given no unit to start as it fails itself, or its own failing would say
+    itself without end.
+    """
+    host.run(f"rm -f {SAID}; touch {FOLDER}/refuse")
+    host.run(f"systemctl --user restart {UNIT} || true")
+    host.until(f"systemctl --user is-failed {UNIT}")
+    host.until(f"grep -qxF {shlex.quote(SAID_OF_HOST)} {SAID}")
+    assert host.run(f"systemctl --user show -p OnFailure --value {PAIN}").strip() == ""
+    assert PAIN in host.show("OnFailure").split(), host.show("OnFailure")

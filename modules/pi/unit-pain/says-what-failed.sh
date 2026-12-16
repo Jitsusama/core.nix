@@ -4,7 +4,8 @@
 # failed and nothing the unit wrote; the word read from the unit where
 # systemd handed none, and said as unknown where it is no word of
 # systemd's; a name the count takes, an instance's @ made a hyphen and
-# sixty letters at most; a run of the moment passed over, saying so; and
+# sixty letters at most; a unit still counted where the manager can't be
+# asked; a run of the moment passed over, saying so; and
 # 0 at its end even where the count failed, with 64 for a wrong asking.
 #
 # Usage: says-what-failed.sh PI-UNIT-PAIN
@@ -24,8 +25,10 @@ writeFileSync(process.env.SAID, `${process.argv.slice(2).join("|")}\n`);
 process.exit(Number(process.env.COUNT_ENDS ?? 0));
 EOF
 # A build's sandbox has no env to find bash by, so the line names it.
-printf '#!%s\n' "$(command -v bash)" > "$work/systemctl"
+bash=$(command -v bash)
+printf '#!%s\n' "$bash" > "$work/systemctl"
 cat >> "$work/systemctl" << 'EOF'
+[ -z "${MANAGER_GONE:-}" ] || exit 1
 case "$*" in
 *"-p Result --value "*) echo "${UNIT_RESULT:-}" ;;
 *"-p Transient --value "*) echo "${UNIT_TRANSIENT:-no}" ;;
@@ -43,11 +46,12 @@ fail() {
 # Runs it for `unit`, with the case's variables already set, and holds
 # what the count was given to `want`, or to nothing where `want` is empty.
 says_of() {
-  local unit=$1 want=$2 got
+  local unit=$1 want=$2 got ended=0
   rm -f "$said"
-  "$says" "$unit" "$work/own-pain.mjs" "$work/systemctl" > "$work/out" 2>&1 ||
-    fail "asked of $unit it ended $?, not 0: $(cat "$work/out")"
-  got=$(cat "$said" 2> /dev/null || true)
+  "$says" "$unit" "$work/own-pain.mjs" "$work/systemctl" > "$work/out" 2>&1 || ended=$?
+  [ "$ended" -eq 0 ] || fail "asked of $unit it ended $ended, not 0; what it said is in $work/out"
+  got=""
+  [ ! -e "$said" ] || got=$(< "$said")
   [ "$got" = "$want" ] || fail "of $unit the count was given [$got], not [$want]"
 }
 
@@ -60,6 +64,8 @@ UNIT_RESULT=timeout says_of quest-backup "met|failed|quest-backup|The unit faile
 MONITOR_SERVICE_RESULT='Exit; now do this' says_of quest-backup \
   "met|failed|quest-backup|The unit failed: unknown"
 says_of quest-backup "met|failed|quest-backup|The unit failed: unknown"
+# A manager that can't be asked leaves the unit counted, its word unknown.
+MANAGER_GONE=1 says_of quest-backup "met|failed|quest-backup|The unit failed: unknown"
 # A name is one the count takes.
 MONITOR_SERVICE_RESULT=signal says_of 'host-down@host-work' \
   "met|failed|host-down-host-work|The unit failed: signal"
