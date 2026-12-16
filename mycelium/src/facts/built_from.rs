@@ -168,6 +168,17 @@ impl BuiltFrom {
         Self::starts_under_by(&files.harness, within, Looked::at)
     }
 
+    /// [`Self::starts_under`] of the link `sources` name, waited
+    /// for as long as they say, and read by `look` where that is
+    /// another than the system's own way ([`Looked::at`]).
+    pub(super) fn read_by(
+        sources: &super::Sources,
+        look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
+    ) -> Option<Self> {
+        let _ = (sources, look);
+        todo!()
+    }
+
     /// [`Self::starts_under`] of `link`, read by `look` where that
     /// is another than the system's own way ([`Looked::at`]), and
     /// waited for `within`. What the reading found is told to the

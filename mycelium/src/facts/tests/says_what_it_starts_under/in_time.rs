@@ -17,7 +17,7 @@ use serde_json::Value;
 use super::super::super::built_from::Looked;
 use super::super::super::{BuiltFrom, Sources};
 use super::super::says_its_work_disk::gives_up::until_freed;
-use super::{COMMIT, measured, pointed_at, profile};
+use super::{COMMIT, a_machine_whose_profile_is, measured, pointed_at, profile};
 
 /// What the log knows the link a measure reads as.
 const HARNESS: &str = "the link of this machine's sessions' harness";
@@ -102,4 +102,40 @@ fn a_link_not_read_in_time_says_nothing_until_that_reading_ends_and_begins_no_ot
         told,
         "the log is told of the outage and of its end, once each"
     );
+}
+
+// The wait its sources say is the one a measure's reading of the
+// link is held to: a reading that answers nothing until its case
+// frees it is said as not done within that wait, so the wait
+// itself decides nothing here.
+#[test]
+fn a_measure_waits_for_its_harness_link_as_long_as_its_sources_say() {
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), COMMIT, None);
+    let link = profile(home.path());
+    let sources = Sources {
+        reads_within: Duration::from_millis(3),
+        ..a_machine_whose_profile_is(&link)
+    };
+    let (free, wait) = until_freed();
+    let held = move |link: &Path| {
+        wait();
+        Looked::at(link)
+    };
+
+    assert_eq!(
+        BuiltFrom::read_by(&sources, held).map(|read| read.commit),
+        None,
+        "a link whose reading answers nothing until it is freed is none said"
+    );
+    let at = link.display();
+    assert_eq!(
+        crate::lines::said_holding(HARNESS),
+        [format!(
+            "{HARNESS} at {at} wasn't read within 3 ms, so its measure says none of it and \
+             begins no other read until that one ends"
+        )],
+        "and the log is told the wait its sources said, never a machine's own second"
+    );
+    free.ended();
 }
