@@ -135,6 +135,9 @@ mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
+#[path = "main/forking.rs"]
+mod forking;
+use forking::{Forking, fork};
 #[path = "main/glimpsing.rs"]
 mod glimpsing;
 use glimpsing::{glimpse_said, glimpses_given};
@@ -2633,21 +2636,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Forking {
-    /// The session, by its id or address.
-    session: String,
-    /// Joins it from this terminal once it is present, rather than
-    /// leaving it running in no window.
-    #[arg(long)]
-    join: bool,
-    #[command(flatten)]
-    output: Output,
-    /// The new session's first prompt, after `--`.
-    #[arg(last = true)]
-    words: Vec<String>,
 }
 
 #[derive(clap::Args)]
@@ -8535,42 +8523,6 @@ fn places(socket: &Path, output: &Output) -> io::Result<()> {
         }
     }
     Ok(())
-}
-
-/// Asks the node to fork the session `asked` names, and says the new
-/// session and how to join it.
-fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
-    use std::io::IsTerminal as _;
-    let words = (!asked.words.is_empty()).then(|| asked.words.join(" "));
-    let forking = Request::Fork(mycelium::wire::Fork {
-        session: asked.session,
-        words,
-    });
-    let answer = Client::connect(socket)?.answer(&forking)?;
-    if asked.output.json() {
-        return print_line(&answer);
-    }
-    let forked = match answer {
-        Answer::Ok(Response::Forked(forked)) => forked,
-        Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Answer::Err(why) | Answer::Refused(mycelium::flow::Refusal { why, .. }) => {
-            return Err(io::Error::other(why));
-        }
-    };
-    tell!(
-        "mycelium fork: {} forked {} as {} in {}; join it with: {}",
-        forked.started.machine,
-        forked.from,
-        forked.address,
-        forked.started.folder.display(),
-        forked.started.attach.join(" ")
-    );
-    if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
-        join_started(&forked.started.attach)
-            .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
-    } else {
-        Ok(())
-    }
 }
 
 /// Becomes the words that join a session just started, so this terminal

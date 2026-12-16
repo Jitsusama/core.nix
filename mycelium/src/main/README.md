@@ -13,6 +13,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
+
+- `forking.rs`: what `mycelium fork` takes, and the fork it asks
+  the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
