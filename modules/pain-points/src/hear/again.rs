@@ -22,6 +22,9 @@
 //! A pain its owner said was none counts in none, itself or as a
 //! closing: that word is how one counted wrongly is taken back, and it
 //! is no fix that didn't hold.
+//!
+//! The cell whose closing didn't hold is told so as the pain goes to its
+//! owner (closer.rs).
 
 use super::heard::Heard;
 use super::{DAY_MS, stalled};
@@ -85,6 +88,20 @@ fn told_closed<'a>(pain: &Heard, kept: &'a [Heard], told: Told<'_>) -> Option<&'
         .max_by_key(|earlier| earlier.at)
 }
 
+/// Whether a pain can be one he had to say again: one the keeper may
+/// hear of, said out of the void, that its owner hasn't said was none.
+fn counts(pain: &Heard, told: Told<'_>) -> bool {
+    sayable(pain, told) && !pain.void && pain.none.is_none()
+}
+
+/// The pain told mended whose closing `pain` shows didn't hold, where
+/// `pain` is one that counts as said again.
+pub(super) fn fell<'a>(pain: &Heard, kept: &'a [Heard], told: Told<'_>) -> Option<&'a Heard> {
+    counts(pain, told)
+        .then(|| told_closed(pain, kept, told))
+        .flatten()
+}
+
 /// The pains of `kept` he had to say again in the week to `at`. One said
 /// to the void counts in none, as in the hour's other counts: no cell was
 /// asked of it. Nor does one `told` keeps from the keeper, or one its
@@ -92,10 +109,9 @@ fn told_closed<'a>(pain: &Heard, kept: &'a [Heard], told: Told<'_>) -> Option<&'
 pub(super) fn again(kept: &[Heard], at: i64, told: Told<'_>) -> Again {
     let mut again = Again::default();
     let mut latest: Option<&Heard> = None;
-    let counts = |pain: &&Heard| sayable(pain, told) && !pain.void && pain.none.is_none();
     let week = kept
         .iter()
-        .filter(|pain| counts(pain) && pain.at >= at - WEEK_MS);
+        .filter(|pain| counts(pain, told) && pain.at >= at - WEEK_MS);
     for pain in week {
         let closed = told_closed(pain, kept, told);
         if closed.is_none() && !said_before(&pain.words) {
