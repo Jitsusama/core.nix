@@ -13,7 +13,7 @@ import {
 	spend,
 	withinBudget,
 } from "./cloud-shell.ts";
-import { NONE, startsAt } from "./cloud-shell-hands.ts";
+import { NONE, ranByFind, startsAt } from "./cloud-shell-hands.ts";
 import {
 	callReadings,
 	mainReadings,
@@ -233,16 +233,22 @@ function stepsIn(
 	});
 }
 
-/** The steps of one command, by its `words`. */
+/**
+ * The steps of one command, by its `words`. A `cd` moves the shell
+ * only where the shell runs it: one that `xargs`, `find` or another
+ * program past the first wrappers runs moves that program alone.
+ */
 function stepsFor(words: readonly ShellWord[]): Step[] {
-	const at = startsAt(words);
+	const passed: number[] = [];
+	const at = startsAt(words, passed);
 	const first = words[at]?.text ?? "";
-	if (first === "popd") return [{ to: undefined }];
-	if (first !== "cd" && first !== "pushd")
-		return scriptOf(words).map((run) => ({ run }));
+	const runs = scriptOf(words).map((run) => ({ run }));
+	const own = passed.every((nth) => words[nth]?.text === "builtin");
+	if (!own || !/^(cd|pushd|popd)$/.test(first)) return runs;
+	if (first === "popd") return [...runs, { to: undefined }];
 	const to = words[at + 1]?.text;
 	const plain = to !== undefined && !/[$`*?]|^-/.test(to);
-	return [{ to: plain ? to : undefined }];
+	return [...runs, { to: plain ? to : undefined }];
 }
 
 /**
@@ -618,8 +624,34 @@ function kept(rest: string, rooted: boolean): string[] {
 	return left;
 }
 
-/** The script one simple command runs, where it runs one. */
+/**
+ * The scripts one simple command runs: its own program's, or each
+ * that a `find` runs for it, and before them the file a wrapper may
+ * be where it is written by a path and isn't one known by any, as
+ * `scripts/watch` is a file before it is the program `watch`.
+ */
 function scriptOf(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
+	const passed: number[] = [];
+	startsAt(words, passed);
+	const files = passed
+		.filter((nth) => words[nth]?.text.includes("/"))
+		.map((nth) => byPath(words, nth));
+	const ran = ranByFind(words);
+	const runs = ran.length > 0 ? ran.flatMap(scriptOf) : ownScript(words);
+	return [...files, ...runs];
+}
+
+/** The file the word at `at` runs by its path, with the words after it. */
+function byPath(
+	words: readonly ShellWord[],
+	at: number,
+): Omit<ScriptRun, "folder"> {
+	const [path = "", ...args] = words.slice(at).map((word) => word.text);
+	return { path, kind: "named", args };
+}
+
+/** The script a command's own program runs, where it runs one. */
+function ownScript(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
 	const at = startsAt(words);
 	const first = words[at];
 	if (first === undefined) return [];
@@ -639,9 +671,7 @@ function scriptOf(words: readonly ShellWord[]): Omit<ScriptRun, "folder">[] {
 	}
 	// A file run by its own path; a bare name is looked up on PATH,
 	// which this doesn't follow.
-	if (first.text.includes("/"))
-		return [{ path: first.text, kind: "named", args: rest }];
-	return [];
+	return first.text.includes("/") ? [byPath(words, at)] : [];
 }
 
 /** Which program's flags a name's are read as, where it runs a file. */
