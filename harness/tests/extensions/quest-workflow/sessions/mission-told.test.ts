@@ -105,6 +105,33 @@ describe("what a session is told of its quest's mission", () => {
 		);
 	});
 
+	it("asks a cell whose mission holds a name it coined to say it again cold", async () => {
+		const { run, id, told } = await loadedQuest();
+		const purpose = "Land PLAN-20261201-AAAAA1 from src/gate/run.ts";
+		succeeded(await run({ action: "mission", note: purpose, until: UNTIL }));
+
+		expect(told()).toBe(
+			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated it holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
+		);
+	});
+
+	it("asks the same of one its starter stated", async () => {
+		const { id, told } = await loadedQuest();
+		const starter = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		succeeded(
+			await handle(starter, fakePi(), fakeCtx(tmpRoot, "sess-2"), {
+				action: "mission",
+				id,
+				note: "Mend what 0f6b5d3c8a1e broke",
+				role: "keeper",
+			}),
+		);
+
+		expect(told()).toMatch(
+			/and where it is not state it anew with `hypha mission`\. As stated it holds an id, which nobody outside this cell can read: /u,
+		);
+	});
+
 	it("is said anew once the mission is stated, having said there was none", async () => {
 		const { run, told } = await loadedQuest();
 		const before = told();

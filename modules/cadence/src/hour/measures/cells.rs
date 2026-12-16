@@ -117,8 +117,13 @@ struct Cell<'a> {
     /// successor keeps the seat's beside its own.
     also: Vec<&'a str>,
     /// Every group its presence hears, as the node lists them: a helper
-    /// hears the orchestration of the cell it helps.
+    /// hears the orchestration of the cell it helps, where its harness
+    /// lists orchestrations at all.
     heard: Vec<&'a str>,
+    /// The orchestration its presence says it heads, by its address:
+    /// said by the one session that signs with its quest's address, and
+    /// so what tells a helper on that quest where no group does.
+    heads: Option<&'a str>,
     /// Its session's id, as a quest it is attached to names it.
     id: Option<&'a str>,
     quest: Option<&'a str>,
@@ -241,6 +246,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
     Some(Cell {
         address,
         heard: listed("groups").collect(),
+        heads: presence["orchestrates"].as_str(),
         id: session["id"].as_str(),
         quest,
         state,
@@ -653,19 +659,27 @@ impl Owners<'_> {
     /// that of the cell beside it on the quest of that name that ran
     /// last. Such a cell names that quest, is there, isn't one `about`
     /// knows, and hears no orchestration of `seat`'s, as a helper of its
-    /// does, which answers to it and not for it. One that runs outranks
+    /// does, which answers to it and not for it; where a cell says it
+    /// heads `seat`'s, each beside it on that quest is its helper,
+    /// heard or not, as a harness that lists no orchestration leaves a
+    /// helper hearing none. One that runs outranks
     /// one parked, since an ask moves a parked cell's time as it wakes
     /// it; then the later turn wins, and `seat` where they are level. At
     /// 01:11 on 8 December J3PQ4N, parked, was asked of its quest's one
     /// child with no cell while 81FBF942, a fork of it, worked that
     /// quest: the ask woke a parked process only to say who held the work.
     fn ran_last<'b>(&'b self, seat: &'b Cell<'b>, about: &dyn Fn(&Cell) -> bool) -> &'b str {
+        let headed = self.all.iter().any(|c| {
+            c.heads
+                .is_some_and(|own| own.eq_ignore_ascii_case(seat.address))
+        });
         let beside = |c: &&Cell| {
             c.quest
                 .is_some_and(|q| short_id(q).eq_ignore_ascii_case(seat.address))
                 && c.there(self.now)
                 && !about(c)
                 && !c.hears(seat.address)
+                && !headed
         };
         let rank = |c: &Cell| (c.runs(self.now), c.at);
         self.all
@@ -3217,6 +3231,12 @@ pub(super) mod tests {
         // Hears the orchestration of the cell whose quest it sits on.
         let mut helper = cell("HELPE1", "busy", "SEATE1");
         helper["presence"]["groups"] = json!(["#orchestration/seate1"]);
+        // A harness that lists no orchestration among a session's groups:
+        // the head says it heads its own, and the helper beside it on
+        // its quest hears nothing.
+        let mut head = parked("SEATH1");
+        head["presence"]["orchestrates"] = json!("seath1");
+        let unheard = cell("HELPH1", "busy", "SEATH1");
         let answers = [answer(&[
             // Parked and woken by an ask this minute, beside a fork that
             // listens, its last turn half an hour ago.
@@ -3238,6 +3258,8 @@ pub(super) mod tests {
             cell("LOSTF1", "unreachable", "SEATF1"),
             parked("SEATG1"),
             cell("GONEG1", "ended", "SEATG1"),
+            head,
+            unheard,
         ])];
         let quests = [
             under("CHLDA1", "SEATA1", false),
@@ -3247,6 +3269,7 @@ pub(super) mod tests {
             under("CHLDE1", "SEATE1", false),
             under("CHLDF1", "SEATF1", false),
             under("CHLDG1", "SEATG1", false),
+            under("CHLDH1", "SEATH1", false),
         ];
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
         assert_eq!(
@@ -3259,11 +3282,13 @@ pub(super) mod tests {
                 "1 child of SEATE1 active with no cell: CHLDE1 · SEATE1",
                 "1 child of SEATF1 active with no cell: CHLDF1 · SEATF1",
                 "1 child of SEATG1 active with no cell: CHLDG1 · SEATG1",
+                "1 child of SEATH1 active with no cell: CHLDH1 · SEATH1",
             ],
             "a line laid to a name woke its parked cell though a cell beside it on its \
              quest runs, or went to the earlier of two that run, or left the named \
-             cell where the two are level; or it went to that cell's helper, to a \
-             cell on a machine the node lost, or to one that ended"
+             cell where the two are level; or it went to that cell's helper, heard or \
+             told by the head's own word that it heads, to a cell on a machine the \
+             node lost, or to one that ended"
         );
     }
 

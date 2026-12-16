@@ -101,6 +101,17 @@ export const FORMER_JOURNEY_FILE_NAME = "journey.md";
 export const JOURNEY_DAY_FILE_NAME =
 	/^(\d{4}-\d{2}-\d{2})-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
 
+/**
+ * One machine's file, for one day, of the lines the person typed that a
+ * quest holds whole, by its name in the Journey's folder:
+ * `lines-2026-12-16-from-osprey.md`
+ * (`lib/internal/quest/documents/person-lines.ts`). The harness writes
+ * it as a line is read, and a state beside a line through the quest
+ * tool; nothing else writes it.
+ */
+export const PERSON_LINES_FILE_NAME =
+	/^lines-(\d{4}-\d{2}-\d{2})-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
+
 /** The harness's bookkeeping for a quest, beside its README. */
 export const HARNESS_LOG_FILE_NAME = "harness.log";
 
@@ -112,6 +123,8 @@ export const HARNESS_LOG_FILE_NAME = "harness.log";
  * - `journey`: its Journey: the file beside the README, or a machine's
  *   file of one day in the Journey's folder under the attachments.
  * - `log`: its harness log, beside the README.
+ * - `lines`: a machine's file of the person's lines, in the Journey's
+ *   folder.
  * - `document`: an ID-named markdown file directly in a kind folder.
  * - `folder`: a kind folder or the attachments folder itself.
  * - `attachment`: anything beneath the attachments folder.
@@ -122,6 +135,7 @@ export type RecordPlace =
 	| "readme"
 	| "journey"
 	| "log"
+	| "lines"
 	| "document"
 	| "folder"
 	| "attachment"
@@ -182,7 +196,13 @@ function placeOf(segments: string[]): RecordPlace {
 			file !== undefined &&
 			below.length === 0 &&
 			JOURNEY_DAY_FILE_NAME.test(file);
-		return dayFile ? "journey" : "attachment";
+		if (dayFile) return "journey";
+		const linesFile =
+			name === JOURNEY_FOLDER_NAME &&
+			file !== undefined &&
+			below.length === 0 &&
+			PERSON_LINES_FILE_NAME.test(file);
+		return linesFile ? "lines" : "attachment";
 	}
 	if (top === "README.md" && name === undefined) return "readme";
 	if (top === JOURNEY_FILE_NAME && name === undefined) return "journey";

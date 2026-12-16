@@ -633,6 +633,8 @@ The harness mesh's messages and presence, carried between machines:
   realm's node serves it as the kind `vita`, one small record at any
   number of cells, and each count a line of its day (UTC) beside it,
   with how long it took to count and what the node served before it.
+  Fourteen days' lines stay: an older day's file goes as the first
+  count of a new day is kept.
   A minute the node gave it no count, as one too busy to answer in
   four seconds, is kept as a count of no numbers that says why, so
   the latest never says an older minute as now.
