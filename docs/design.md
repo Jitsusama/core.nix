@@ -3874,6 +3874,28 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **The knock's line says what it's for, and what knocks is held by
+  a check** (2026-12-16, mending what the reviews of the meeting's
+  knock and of the ask for quiet channels left for the shell). The
+  journal said every knock was "for a message to Joel", a meeting's
+  too, so a knock at a meeting's start read as a message that never
+  came. It now names each notice the knock was for by its number,
+  "notice 812, which needs Joel", and no word of the notice, so a
+  knock is counted by what it was for against the notice's own
+  record.
+  What a notice just heard asks of the knock, one that came while
+  the shell was hearing, or one raised since it was last heard where
+  it chimes, moved out of the notices' taking (`Notices.qml`) into
+  `Knock.js`, where the arrival line's check holds it by rows. And
+  the notices daemon's case for a quiet channel's post now holds
+  both other orders of an answer and held notices: one that came
+  held and is answered held is raised with no sound, off the
+  screen, and one let through before its answer knocks, its card
+  up. Known wrong: one heard inside another's burst is named by no
+  line, as its knock makes no sound; his safe word's line names no
+  notice; that the taking hands what it heard to the knock is still
+  read, not run; and one held at both ends is told to the shell as
+  raised though nothing shows or sounds for it.
 - **Slack's bots are learned from Slack, and a thread's reply that
   names him knocks** (2026-12-16, Joel having asked why channel
   names were typed into a list at all, under the same word of his
@@ -4002,7 +4024,8 @@ What each studio round settled, newest first, with the reason.
   one is on it knocks; the journal's line for the knock still says
   it was for a message to him; and that the shell knocks for a
   raise is read, not run by a check, as it was for Slack's, though
-  here a reminder still open makes that the usual way.
+  here a reminder still open makes that the usual way; both until
+  the entry at the top.
 - **A meeting's notice says which of his four kinds it is**
   (2026-12-16, under the same word of Joel's as the entries below:
   "let's build it and iterate as we go along"). The entry below on
