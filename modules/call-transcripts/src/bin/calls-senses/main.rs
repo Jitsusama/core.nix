@@ -32,7 +32,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use terminal_kit::{Exit, Failure, Help};
+use terminal_kit::{Exit, Failure, Help, flags};
 
 use sense::{Call, lines};
 
@@ -51,33 +51,44 @@ fn help() -> Help {
         "calls-senses",
         "what cells sense of the calls, for its reader",
     )
-    .command(
-        "read WORD SOCKET",
-        "says what each unit on stdin of the calls WORD holds, from call-transcripts' daemon",
+    .group()
+    .subcommand(
+        Help::new(
+            "read",
+            "says what each unit on its input of the calls holds",
+        )
+        .argument("<word>", "what the machine calls its calls")
+        .argument("<socket>", "where call-transcripts' daemon answers")
+        .example(
+            "calls-senses read desk daemons/calls.sock",
+            "a line a unit, the socket in the runtime folder",
+        )
+        .exit(Exit::Done, "every unit read here was said")
+        .exit(Exit::Unavailable, "call-transcripts' daemon didn't answer"),
     )
     .example(
         "calls-senses read desk daemons/calls.sock",
         "a line a unit, the socket in the runtime folder",
     )
-    .exit(Exit::Done, "every unit read here was said")
-    .exit(Exit::Unavailable, "call-transcripts' daemon didn't answer")
 }
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        let [read, word, socket] = context.args.as_slice() else {
-            return Err(usage());
-        };
-        if read != "read" {
-            return Err(usage());
+        match context.args.split_first() {
+            Some((command, [word, socket])) if command == "read" => {
+                said(word, &rooted(Path::new(socket))?)
+            }
+            Some((command, _)) if command == "read" => Err(Failure::new(
+                Exit::Usage,
+                "calls-senses read takes WORD and SOCKET",
+            )
+            .try_this("calls-senses read --help")),
+            Some((command, _)) => Err(flags::unknown("command", command, &["read"])),
+            // Typed bare it is a group, which the kit answers with its
+            // help before this runs.
+            None => Ok(()),
         }
-        said(word, &rooted(Path::new(socket))?)
     })
-}
-
-fn usage() -> Failure {
-    Failure::new(Exit::Usage, "calls-senses takes read, WORD and SOCKET")
-        .try_this("calls-senses --help")
 }
 
 /// `socket` from the runtime folder where it is named from there, as a

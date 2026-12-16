@@ -247,6 +247,11 @@ fn it_takes_read_a_word_and_a_socket_and_a_unit_a_line() {
         let output = run(args, &[], None);
         assert_eq!(output.status.code(), Some(64), "{args:?}");
     }
+    // Typed bare it reads nothing and says how it is run.
+    let bare = run(&[], &[], None);
+    assert_eq!(bare.status.code(), Some(0), "{}", erred(&bare));
+    let help = String::from_utf8_lossy(&bare.stdout).into_owned();
+    assert!(help.contains("calls-senses read"), "{help}");
 
     let _asked = daemon(&folder.socket(), json!({"records": []}));
     let socket = folder.socket();

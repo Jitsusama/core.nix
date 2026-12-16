@@ -152,12 +152,32 @@ fn a_transcript_stands_once_written_whole_and_a_summary_once_it_says_something()
         .expect("a call")
     };
     let path = json!("/calls/one/transcript.md");
-    assert!(!record(Value::Null, false, Value::Null).written);
-    assert!(!record(path.clone(), true, Value::Null).written);
-    assert!(record(path.clone(), false, Value::Null).written);
-    assert!(!record(path.clone(), false, Value::Null).summed);
-    assert!(!record(path.clone(), false, json!("  ")).summed);
-    assert!(record(path, false, json!("- a quote")).summed);
+    let written = |call: Call| (call.written, call.summed);
+    assert_eq!(
+        written(record(Value::Null, false, Value::Null)),
+        (false, false),
+        "no transcript named"
+    );
+    assert_eq!(
+        written(record(path.clone(), true, Value::Null)),
+        (false, false),
+        "a transcript still being written"
+    );
+    assert_eq!(
+        written(record(path.clone(), false, Value::Null)),
+        (true, false),
+        "a transcript that stands, with no summary"
+    );
+    assert_eq!(
+        written(record(path.clone(), false, json!("  "))),
+        (true, false),
+        "a summary of nothing but space"
+    );
+    assert_eq!(
+        written(record(path, false, json!("- a quote"))),
+        (true, true),
+        "a summary that says something"
+    );
 }
 
 #[test]
