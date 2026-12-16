@@ -218,6 +218,48 @@ async function walk(
 	return { table: plan.table, ...told, whole: true };
 }
 
+/** The moments a shedding at `options.now` keeps calls and turns from. */
+function keptFrom(
+	options: Pick<ShedOptions, "now" | "callsKeptMs" | "turnsKeptMs">,
+): { calls: string; turns: string } {
+	return {
+		calls: new Date(
+			options.now - (options.callsKeptMs ?? CALLS_KEPT_MS),
+		).toISOString(),
+		turns: new Date(
+			options.now - (options.turnsKeptMs ?? TURNS_KEPT_MS),
+		).toISOString(),
+	};
+}
+
+/**
+ * How many rows of each table a shedding at `now` would find old enough
+ * to take, a rolled row never among them: read before a shedding and
+ * after it, the difference is what it took and the rest what it left.
+ */
+export async function oldRows(
+	dbPath: string,
+	now: number,
+): Promise<Record<ShedTableName, number>> {
+	const before = keptFrom({ now });
+	const old = { tool_calls: 0, inner_calls: 0, dropped_calls: 0, turns: 0 };
+	const db = await openDb(dbPath, { readOnly: true });
+	try {
+		for (const plan of WALKS) {
+			const [row] = await db.all<{ n: number }>(
+				`SELECT COUNT(*) AS n FROM ${plan.table} WHERE ${plan.stamp} < ?${
+					plan.rolls ? " AND rolled IS NULL" : ""
+				}`,
+				[before[plan.mark]],
+			);
+			old[plan.table] = row?.n ?? 0;
+		}
+		return old;
+	} finally {
+		await db.close().catch(() => undefined);
+	}
+}
+
 /**
  * Shed the ledger at `dbPath` of what is older than it keeps. The file
  * must have been opened by `openTurnStore` at this version, which is
@@ -229,14 +271,7 @@ export async function shedLedger(
 	dbPath: string,
 	options: ShedOptions,
 ): Promise<Shed> {
-	const before = {
-		calls: new Date(
-			options.now - (options.callsKeptMs ?? CALLS_KEPT_MS),
-		).toISOString(),
-		turns: new Date(
-			options.now - (options.turnsKeptMs ?? TURNS_KEPT_MS),
-		).toISOString(),
-	};
+	const before = keptFrom(options);
 	const db = await openDb(dbPath);
 	try {
 		await db.exec(`PRAGMA busy_timeout = ${options.waitsMs ?? WAITS_MS}`);

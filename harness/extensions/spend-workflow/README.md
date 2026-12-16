@@ -422,6 +422,11 @@ call past thirty days or a turn past sixty (asked of each reader on
   the most, the rest left to the next morning. It takes nothing by
   itself until a first run by hand has left `ledger-shed.json`:
   `node scripts/shed-ledger.ts [--shrink] [--minutes N]`.
+- **A copy first**: `--dir FOLDER --agree` sheds a ledger copied to
+  another folder and reads its sums on either side: the whole, and
+  spend by model, day, session, kind, repo and hypha, with the rows
+  old enough to take. It ends 1 where a sum came apart by a cent or a
+  turn, so a real ledger is shed only after its copy agreed.
 - **It refuses** without room beside the ledger for three times what
   the ledger keeps and 256 MiB, saying the figure, and leaves the
   ledger to a pass that holds the keepers' lease.

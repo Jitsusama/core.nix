@@ -23,6 +23,7 @@ export {
 	type LedgerPages,
 	type LedgerReader,
 	type LedgerTotal,
+	oldRows,
 	openLedgerReader,
 	openTurnStore,
 	SHRINK_STOPPED,
