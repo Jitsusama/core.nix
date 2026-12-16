@@ -98,13 +98,21 @@ export function mirrorOf(root: string): string | undefined {
  */
 const BUILT_FROM = join("share", "agentic-harness", "commit");
 
+/** A commit as a build says it: forty letters, which is all the node takes. */
+const BUILT_COMMIT = /^[0-9a-f]{40}$/;
+
 /**
  * The commit the build at `root` says it was made from, held as the
- * node holds it: a commit whole with no more than a line's end after
- * it, in a file that lies in the build itself once every link on its
- * way is followed, since what another may lay at the end of a link is
- * not the build's own word. Nothing where the build holds no such
- * file, or one that says less or more.
+ * node holds it: a commit of forty letters with no more than a line's
+ * end after it, in a file that lies in the build itself once every
+ * link on its way is followed, since what another may lay at the end
+ * of a link is not the build's own word. Nothing where the build holds
+ * no such file, or one that says less or more.
+ *
+ * Not as the node in one thing: a file that stands and says no commit
+ * is passed over here like no file, and the folder's name speaks
+ * ({@link runsOf}), where the node says none. A session must say some
+ * version, and the node's log says why the file was refused.
  */
 function builtFrom(root: string): string | undefined {
 	let build: string;
@@ -121,7 +129,7 @@ function builtFrom(root: string): string | undefined {
 	const said = readPlain(file);
 	if (said === undefined) return undefined;
 	const commit = said.endsWith("\n") ? said.slice(0, -1) : said;
-	return COMMIT.test(commit) ? commit : undefined;
+	return BUILT_COMMIT.test(commit) ? commit : undefined;
 }
 
 /**
@@ -191,11 +199,14 @@ function git(
 	});
 }
 
-/** What a checkout says of itself: its commit and how many files differ from it. */
-type Checkout = Pick<Loaded, "head" | "uncommitted">;
+/**
+ * What a root says of itself: a checkout its commit and how many files
+ * differ from it, a build the commit it was made from.
+ */
+type Reading = Pick<Loaded, "head" | "uncommitted" | "built">;
 
-/** Each checkout's reading, by its root, once per load of this code. */
-const checkouts = new Map<string, Promise<Checkout>>();
+/** Each root's reading, by its root, once per load of this code. */
+const readings = new Map<string, Promise<Reading>>();
 
 /**
  * Read what `root` is, from git, beside where the settings install it.
@@ -209,23 +220,30 @@ const checkouts = new Map<string, Promise<Checkout>>();
  * count of what differs asks git, that once.
  *
  * What is no checkout is asked what its build says it was made from,
- * at each ask: two looks at the disk where it holds no such file, as
- * a version of an install holds none, and no git.
+ * and a commit it says is kept for the load likewise: a build's folder
+ * may go under a running session, as a store's trim takes one, and the
+ * session would then be counted as another code than it said. A build
+ * that says none is asked again at each ask, since a read that failed
+ * as many sessions started at once would else leave the folder's name
+ * for good: two looks at the disk where it holds no such file, as a
+ * version of an install holds none, and no git.
  */
 export async function readLoaded(
 	root: string,
 	install: string | undefined,
 ): Promise<Loaded> {
 	const base = install === undefined ? { root } : { root, install };
-	const kept = repositoryOf(root);
-	if (kept === undefined) {
-		const built = builtFrom(root);
-		return built === undefined ? base : { ...base, built };
-	}
-	let reading = checkouts.get(root);
+	let reading = readings.get(root);
 	if (reading === undefined) {
-		reading = readCheckout(root, kept.within !== "");
-		checkouts.set(root, reading);
+		const kept = repositoryOf(root);
+		if (kept === undefined) {
+			const built = builtFrom(root);
+			if (built === undefined) return base;
+			reading = Promise.resolve({ built });
+		} else {
+			reading = readCheckout(root, kept.within !== "");
+		}
+		readings.set(root, reading);
 	}
 	return { ...base, ...(await reading) };
 }
@@ -234,7 +252,7 @@ export async function readLoaded(
  * A checkout's reading; of a package that is one folder of a larger
  * repository, only what differs in that folder is counted.
  */
-async function readCheckout(root: string, folder: boolean): Promise<Checkout> {
+async function readCheckout(root: string, folder: boolean): Promise<Reading> {
 	const [head, status] = await Promise.all([
 		headFromFiles(root) ?? git(root, ["rev-parse", "HEAD"]),
 		git(root, ["status", "--porcelain", ...(folder ? ["--", "."] : [])]),

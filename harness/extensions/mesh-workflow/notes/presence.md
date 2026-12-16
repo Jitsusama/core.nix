@@ -110,7 +110,8 @@ them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
 version: a commit, as its checkout, the file its build says
 it in (`share/agentic-harness/commit`) or its version
 folder's name says it, a rebuild's seconds cut away; else
-the name of the folder it was loaded from; `follow`, one of `following`, `waiting` and `cannot`,
+the name of the folder it was loaded from, as a build says
+whose file is absent or refused; `follow`, one of `following`, `waiting` and `cannot`,
 missing from a session that follows nothing and from a room's
 seat, whose room follows for it; `why` it waits
 or cannot; `since` when it has stood so; and `loaded`, when
