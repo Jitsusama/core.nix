@@ -40,6 +40,17 @@
  * out the pis Joel sits at: a terminal's and the attended host's. One
  * left out as neither is a pi the stage should have taken, so it fails
  * that census rather than hide in its count (ISXEG8, 27 November).
+ *
+ * On a machine whose image lets a fenced session's sudo out of the fence
+ * (`fence-sudo.ts`), a lone sudo call is counted on a road of its own
+ * rather than as unfenced: an end of a command at or under a sudo that
+ * root runs, in a session that asks the fence. A fenced command can't
+ * make such a process, since no-new-privileges keeps it from becoming
+ * root and a user namespace's root is its own account here, so a name
+ * alone never passes for it. A session seen only there holds, though it
+ * is neither proven nor kept as seen fenced; a strict session, one that
+ * asks no fence and every machine without the image's word are judged as
+ * before, where root's program under a command is a command unfenced.
  */
 
 import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
@@ -85,10 +96,20 @@ export interface CensusPlace {
 	 * read here, so a census judges by the list its caller read once.
 	 */
 	readonly hidden: readonly string[];
+	/**
+	 * Whether the machine's image lets a fenced session's sudo out of the
+	 * fence (`sudoAllowed`). Handed, never read here, and taken as no
+	 * where it isn't said.
+	 */
+	readonly sudoAllowed?: boolean;
 }
 
-/** How a session's commands are fenced, as the census can show it. */
-export type Judged = "proven" | "claimed" | "unfenced";
+/**
+ * How a session's commands are fenced, as the census can show it; `sudo`
+ * is one whose only commands are sudo calls the machine's image lets
+ * out of the fence.
+ */
+export type Judged = "proven" | "claimed" | "unfenced" | "sudo";
 
 /** One live session, as the census judged it. */
 export interface CensusRow {
@@ -108,6 +129,11 @@ export interface CensusRow {
 	 * census of the stage judges one too many rather than one too few.
 	 */
 	readonly outside?: LeftOut;
+	/**
+	 * The first end of a command of its seen on sudo's road out of the
+	 * fence, by name and pid, whatever its other commands show.
+	 */
+	readonly sudo?: string;
 	/** The pid of the process holding it: its pi, or its host's. */
 	readonly pid: number;
 	/** What that process runs, by the name /proc gives it. */
@@ -138,6 +164,8 @@ export interface Census {
 	readonly sightings: Readonly<Record<string, number>>;
 	/** When it ran, in ms. */
 	readonly now: number;
+	/** Whether the machine's image lets a fenced session's sudo out. */
+	readonly sudoAllowed?: boolean;
 	/**
 	 * Once narrowed to the stage (`stageCensus`), the live sessions it
 	 * leaves out, unjudged, each saying why.
@@ -153,6 +181,8 @@ interface Process {
 	readonly startTicks?: number;
 	/** Its controlling terminal's device, 0 where it has none. */
 	readonly tty?: number;
+	/** The account it acts as, 0 for root, or nothing where its status can't be read. */
+	readonly uid?: number;
 	/** Its NoNewPrivs flag, or nothing where its status can't be read. */
 	readonly noNewPrivs?: boolean;
 	/** Its mount namespace, or nothing where the link can't be read. */
@@ -261,7 +291,15 @@ export function fenceCensus(place: CensusPlace): Census {
 		if (row.judged === "proven") sightings[presence.session] = place.now;
 		rows.push(row);
 	}
-	return { rows, ownerless, elsewhere, read: true, sightings, now: place.now };
+	return {
+		rows,
+		ownerless,
+		elsewhere,
+		read: true,
+		sightings,
+		now: place.now,
+		...(place.sudoAllowed === true ? { sudoAllowed: true } : {}),
+	};
 }
 
 /** The sightings an earlier census kept that still hold. */
@@ -309,17 +347,36 @@ function judged(
 		pid: owner.pid,
 		command: owner.name,
 	};
-	const ends = commands
+	const running = commands
 		.flatMap((command) => endsOf(command, children, place))
 		.filter((end) => oldEnough(end, startingTicks));
+	// Only a session that asks the fence, on a machine whose image says
+	// so, has a road for sudo: anywhere else root's program is unfenced.
+	const road =
+		place.sudoAllowed === true && asks?.kind === "fence"
+			? new Set(commands.flatMap((command) => underSudo(command, children)))
+			: new Set<number>();
+	const ends = running.filter((end) => !road.has(end.pid));
+	const out = running.find((end) => road.has(end.pid));
+	// Named whatever its other commands show, so each session seen on
+	// the road is said.
+	const seen =
+		out === undefined ? said : { ...said, sudo: `${out.name}, pid ${out.pid}` };
 	for (const end of ends) {
 		const unproven = notProven(end, owner, place);
 		if (unproven !== undefined) {
-			return { ...said, judged: "unfenced", why: unproven };
+			return { ...seen, judged: "unfenced", why: unproven };
 		}
 	}
 	if (ends.length > 0) {
-		return { ...said, judged: "proven", why: "its commands run fenced" };
+		return { ...seen, judged: "proven", why: "its commands run fenced" };
+	}
+	if (out !== undefined) {
+		return {
+			...seen,
+			judged: "sudo",
+			why: "its only commands are sudo calls outside the fence",
+		};
 	}
 	const claim = presence.fence ?? "none";
 	if (asks === undefined) {
@@ -470,6 +527,33 @@ function endsOf(
 		(end) =>
 			keep === undefined || (end !== command && !teeOf(end, command, keep)),
 	);
+}
+
+/** Root, as a process's status names the account it acts as. */
+const ROOT = 0;
+
+/** What a sudo call's first process is named, the program root runs it as. */
+const SUDO = "sudo";
+
+/**
+ * The pids of a command's tree that sit at or under a sudo root runs:
+ * the first process on each way down that acts as root, when it is
+ * sudo, and everything it started. Root's program under anything else
+ * is none of them, and neither is a program that only names itself sudo.
+ */
+function underSudo(
+	command: Process,
+	children: ReadonlyMap<number, readonly Process[]>,
+): number[] {
+	const all = (each: Process): number[] => [
+		each.pid,
+		...(children.get(each.pid) ?? []).flatMap(all),
+	];
+	const below = (each: Process): number[] => {
+		if (each.uid === ROOT) return each.name === SUDO ? all(each) : [];
+		return (children.get(each.pid) ?? []).flatMap(below);
+	};
+	return below(command);
 }
 
 /**
@@ -640,9 +724,10 @@ function processAt(folder: string, pid: number): Process | undefined {
 	const parent = Number(fields[1]);
 	// stat's seventh field, after the state, parent, group and session.
 	const tty = Number(fields[4]);
-	const flag = /^NoNewPrivs:\s*(\d)/m.exec(
-		readText(join(folder, "status")) ?? "",
-	)?.[1];
+	const status = readText(join(folder, "status")) ?? "";
+	const flag = /^NoNewPrivs:\s*(\d)/m.exec(status)?.[1];
+	// The second of its four ids: the account it acts as now.
+	const uid = /^Uid:\s*\d+\s+(\d+)/m.exec(status)?.[1];
 	const mounts = readLink(join(folder, "ns/mnt"));
 	const exe = readLink(join(folder, "exe"));
 	const startTicks = ticksOfStat(stat);
@@ -652,6 +737,7 @@ function processAt(folder: string, pid: number): Process | undefined {
 		name: stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
 		...(startTicks === undefined ? {} : { startTicks }),
 		...(Number.isInteger(tty) ? { tty } : {}),
+		...(uid === undefined ? {} : { uid: Number(uid) }),
 		...(flag === undefined ? {} : { noNewPrivs: flag === "1" }),
 		...(mounts === undefined ? {} : { mounts }),
 		...(exe === undefined ? {} : { exe }),
@@ -725,7 +811,8 @@ export function stageCensus(census: Census): Census {
  * Whether the census shows the fence on every live session: at least one
  * was found, none runs unfenced, each claimed one was seen fenced in the
  * last day, and, narrowed to the stage, it left none out as neither a
- * terminal's nor the attended host's.
+ * terminal's nor the attended host's. One whose only commands are sudo
+ * calls the machine's image lets out of the fence holds too.
  */
 export function censusHolds(census: Census): boolean {
 	return (
@@ -735,6 +822,7 @@ export function censusHolds(census: Census): boolean {
 		census.rows.every(
 			(row) =>
 				row.judged === "proven" ||
+				row.judged === "sudo" ||
 				(row.judged === "claimed" &&
 					census.sightings[row.session] !== undefined),
 		)

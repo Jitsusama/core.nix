@@ -5,7 +5,8 @@ copies it binds over files inside, its doors to GitHub, the clipboard
 and the builders, the routes a refused command is told, its profile on
 a Mac, the census of who runs fenced, the pre-flight checks that prove
 it still lets the work through, which pis it takes, the line each
-refusal leaves in the system's log, and its one exemption.
+refusal leaves in the system's log, its one exemption, and the road a
+lone sudo call takes out of it where a machine's image says so.
 
 Many entries because each is one piece of the fence that every other
 reads against: split into folders, a path's way from hidden to let
@@ -208,7 +209,10 @@ would miss what another binds over it.
   claims: proven fenced (NoNewPrivs, mounts of its own, and nothing
   the fence hides in sight), claimed by its environment while it runs
   nothing and seen fenced in the last day, or unfenced
-  (`pi-fence census`). Each says whether the fence's first stage
+  (`pi-fence census`). Where the machine's image lets sudo out
+  (`fence-sudo.ts`), a session that asks the fence and runs only sudo
+  calls, each under a sudo root runs, is counted on that road instead,
+  and holds. Each says whether the fence's first stage
   takes it, and why not, so `pi-fence census --stage` judges and
   exits on those alone and counts the rest unjudged by why: the
   stage takes no terminal's pi or the attended host's, nor a subagent
@@ -333,6 +337,15 @@ would miss what another binds over it.
   code pi would run outside the fence, as against words it reads:
   the one list a host pins by and a plain pi asks of a tree an
   agent cut before it trusts it.
+- **`fence-sudo.ts`**: sudo's road out of the fence, on a machine
+  whose image lays `/etc/pi-fence/sudo-allowed`, a regular file root
+  owns: a fenced session's lone sudo call, `sudo` and its plain or
+  quoted words, runs outside as the system's own setuid sudo with the
+  words quoted again, and a call that begins with sudo and holds more
+  is refused, saying how to say it as one. Only a session's own bash
+  takes it: never a strict session, a language server's fence or a
+  command fenced for a caller outside pi. Where the file isn't,
+  nothing changes. The census counts the sessions it sees there.
 - **`offload-exemption.ts`**: the fence's one exemption, a
   `nix-offload there` call let out to run as the person: what may go
   out, and the environment and git it is given there, through

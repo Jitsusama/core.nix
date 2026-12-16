@@ -25,6 +25,7 @@ import {
 	machineHidden,
 } from "./fence-hidden.ts";
 import { stageFolder } from "./fence-stage.ts";
+import { sudoAllowed } from "./fence-sudo.ts";
 
 /** The status a census finding a session unfenced exits with. */
 const UNFENCED = 1;
@@ -131,6 +132,8 @@ export function censusHere(
 		sightings: keptSightings(),
 		now: Date.now(),
 		hidden: hiddenHome(machine),
+		// Read once, as the fence reads it at each command (fence-sudo.ts).
+		sudoAllowed: sudoAllowed(),
 	});
 	if (whole.read) keepSightings(whole.sightings);
 	const census = stage ? stageCensus(whole) : whole;
