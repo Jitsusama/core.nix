@@ -7786,6 +7786,34 @@ ShellRoot {
             [served, place.letter().led],
             ["Eleven name two trips.", "Eleven name two trips.\nI'd choose: the first trip.\n"
                 + "Options:\nThe first trip\nBoth trips"]);
+        // One that lists no answer, takes his own words and says the one it would
+        // choose has that choice to agree to, first under what it is.
+        agents.wants = { WANTG: { parts: listed,
+            answers: { want: "question@1", choices: [], own: true } } };
+        const agreeing = place.verbs();
+        const sent = agents.answered.length;
+        theLauncher.said = [];
+        agreeing[1].run();
+        same("an ask that lists no answer, takes his words and says the one it would choose "
+            + "has that to agree to, first under what it is, the choice said after its "
+            + "name and so not over the options too; Return on it sends his yes with that "
+            + "choice as his own words, and the foot says so; its other acts may go below "
+            + "the fold, and For You's row says it takes his words, never a count of none",
+            [place.letter().led, agreeing.map(row => [row.name, row.below === true]),
+                [agreeing[1].note, agreeing[1].noteStands, agreeing[1].side ?? ""],
+                agents.answered.slice(sent).map(one => [one.address, one.fields, one.label]),
+                theLauncher.said, pile.own(pile.current()).side],
+            ["Eleven name two trips.\nOptions:\nThe first trip\nBoth trips",
+                [["Which trip does one count in?", false], ["Go With Its Choice", false],
+                ["Deal With It", true], ["In Your Own Words", true], ["Put It Off", true]],
+                ["the first trip", true, ""],
+                [["WANTG", { want: "question@1",
+                    other: "Yes, go with your choice: the first trip." },
+                    "Go With Its Choice"]],
+                [["answered Go With Its Choice", ""]],
+                "needs your answer \u00b7 in your own words"]);
+        agents.answered = agents.answered.slice(0, sent);
+        theLauncher.said = [];
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
