@@ -257,7 +257,10 @@ fn only_a_tv_whose_page_says_its_on_is_waited_on() {
 fn a_list_stops_asking_at_its_own_time_the_wait_s_end_or_the_first_list_s() {
     let now = Instant::now();
     let (first, by) = (now + LISTED, now + WARMS);
-    let (mid, late) = (now + Duration::from_secs(20), by - Duration::from_secs(1));
+    let late = by
+        .checked_sub(Duration::from_secs(1))
+        .expect("the wait outlasts a second");
+    let mid = now + Duration::from_secs(20);
     let cases = [
         (now, now, first, "a list unwaited had less than its time"),
         (mid, by, mid + LISTED, "a mid-wait list ran long or short"),
