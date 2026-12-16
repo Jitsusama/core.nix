@@ -15,7 +15,8 @@
 //!
 //! Read with them, from each worker's node's log: how many of its
 //! links ended or failed, so a link between two workers that went
-//! while the realm was held is counted on the part it went on.
+//! while the realm was held is counted on the part it went on, one a
+//! newer link with the same machine took over counted apart.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -219,8 +220,9 @@ pub struct Crossed {
     /// a link standing with.
     beside: Option<usize>,
     /// How many links the workers' nodes' logs say ended or failed
-    /// since each began.
-    gone: usize,
+    /// since each began with none taking their place, and how many
+    /// they say a newer link with the same machine took over.
+    gone: (usize, usize),
     /// How many workers' nodes were asked: those that run here.
     asked: usize,
 }
@@ -230,11 +232,21 @@ pub fn link_gone(line: &str) -> bool {
     line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
 }
 
-/// How many links the node's log at `log` says ended or failed.
-pub fn gone_in(log: &Path) -> usize {
+/// Whether `line` of a node's log says a newer link with a machine
+/// took over the one it held with it.
+pub fn taken_over(line: &str) -> bool {
+    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
+}
+
+/// How many links the node's log at `log` says ended or failed with
+/// none taking their place, and how many it says a newer link took
+/// over.
+pub fn gone_in(log: &Path) -> (usize, usize) {
     // A node that wrote no log said no link ended.
     let log = fs::read_to_string(log).unwrap_or_default();
-    log.lines().filter(|line| link_gone(line)).count()
+    let gone = log.lines().filter(|line| link_gone(line));
+    let (taken, lost): (Vec<&str>, Vec<&str>) = gone.partition(|line| taken_over(line));
+    (lost.len(), taken.len())
 }
 
 impl Crossed {
@@ -287,9 +299,41 @@ pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crosse
         workers: summed,
         unread,
         beside,
-        gone: workers.iter().map(|home| gone_in(&home.log())).sum(),
+        gone: (workers.iter().map(|home| gone_in(&home.log())))
+            .fold((0, 0), |(lost, taken), (more, over)| {
+                (lost + more, taken + over)
+            }),
         asked: workers.len(),
     }
+}
+
+/// How many of the workers' links here went between the read
+/// `before` and the read `after`: those that ended or failed with
+/// none taking their place, which should be none, and those a newer
+/// link with the same machine took over.
+fn gone(before: &Crossed, after: &Crossed) -> [Measure; 2] {
+    let lost = Measure::said(
+        "links",
+        "workers' links here that ended or failed while held",
+        to_f64(after.gone.0.saturating_sub(before.gone.0)),
+        "",
+    )
+    .within(
+        0.0,
+        "a link between two workers that ends leaves their cells to the person's \
+         own line until another is dialled",
+    );
+    let taken = Measure::said(
+        "links",
+        "workers' links here a newer link took over while held",
+        to_f64(after.gone.1.saturating_sub(before.gone.1)),
+        "",
+    )
+    .noted(
+        "two workers that dialled each other, the later dial taking the earlier's \
+         place: the pair is linked throughout",
+    );
+    [lost, taken]
 }
 
 /// What crossed the links between the read `before` and the read
@@ -349,19 +393,7 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
     );
     let whole = after.asked >= machines;
     measures.extend(own_line(down.as_ref(), whole, &up, seconds));
-    measures.push(
-        Measure::said(
-            "links",
-            "workers' links here that ended or failed while held",
-            to_f64(after.gone.saturating_sub(before.gone)),
-            "",
-        )
-        .within(
-            0.0,
-            "a link between two workers that ends leaves their cells to the person's \
-             own line until another is dialled",
-        ),
-    );
+    measures.extend(gone(before, after));
     let between = up.whole.saturating_sub(up.home);
     if between > 0 {
         measures.push(

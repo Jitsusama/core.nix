@@ -332,8 +332,9 @@ fn measured(run: &Run, part: Part, cells: usize) -> Result<Step, Box<dyn Error>>
     )?;
     measures.extend(started);
     let over = over_links(run, part, &spread, cells);
-    // A realm that could not be held, or lost a link, is gone with
-    // its homes once this returns: what its nodes said is kept first.
+    // A realm that could not be held, lost a link or runs as parts
+    // is gone with its homes once this returns: what its nodes said
+    // is kept first.
     if let Some(out) = &asked.out
         && (over.is_err() || spread.any_ended() || asked.keep)
     {

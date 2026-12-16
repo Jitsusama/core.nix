@@ -38,7 +38,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::bounds::Measure;
-use crate::crossed::{self, Crossed, link_gone};
+use crate::crossed::{self, Crossed, link_gone, taken_over};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
 use crate::parts::{self, Parts};
 
@@ -448,46 +448,51 @@ impl Spread {
         (count, why)
     }
 
+    /// Whether some worker's node runs on another part's machine.
+    fn apart(&self) -> bool {
+        self.sockets.iter().any(Option::is_none)
+    }
+
     /// Whether the person's node's log says any link ended or failed,
-    /// or it runs on another part's machine, where the workers' logs
-    /// alone say what a link between two machines did.
+    /// or the realm runs as parts, where the workers' logs alone say
+    /// what a link between two machines did.
     pub fn any_ended(&self) -> bool {
-        self.person.is_none() || self.links_ended().0 > 0
+        self.apart() || self.links_ended().0 > 0
     }
 
     /// Keeps in `folder` the end of the person's node's log, and of
     /// the log of each of the first few workers whose links it says
     /// ended or failed: a run on a machine nobody reads afterwards
     /// has its homes gone with it, and its table says only the one
-    /// line before the first link went. Where the person's node runs
-    /// on another part's machine, the few workers' here whose logs
-    /// say the most links ended or failed.
+    /// line before the first link went. Of a realm run as parts, the
+    /// few workers' here too whose logs say the most links ended or
+    /// failed, which the person's node's log knows nothing of.
     pub fn logs_kept(&self, folder: &Path) -> io::Result<()> {
         fs::create_dir_all(folder)?;
-        if self.person.is_none() {
-            let mut most: Vec<(Reverse<usize>, usize, &Home)> = (self.numbered())
-                .map(|(worker, home)| (Reverse(crossed::gone_in(&home.log())), worker, home))
-                .collect();
-            most.sort_by_key(|&(gone, worker, _)| (gone, worker));
-            for (_, worker, home) in most.into_iter().take(WORKERS_KEPT) {
-                end_copied(&home.log(), &folder.join(format!("tern-{worker:04}.log")))?;
-            }
-            return Ok(());
-        }
-        end_copied(&self.home.log(), &folder.join("person.log"))?;
-        // A node that wrote no log named no worker whose link went.
-        let log = fs::read_to_string(self.home.log()).unwrap_or_default();
         let mut went: Vec<usize> = Vec::new();
-        for worker in log
-            .lines()
-            .filter(|line| link_gone(line))
-            .filter_map(worker_in)
-        {
-            if !went.contains(&worker) {
-                went.push(worker);
+        if self.person.is_some() {
+            end_copied(&self.home.log(), &folder.join("person.log"))?;
+            // A node that wrote no log named no worker whose link went.
+            let log = fs::read_to_string(self.home.log()).unwrap_or_default();
+            let named = log.lines().filter(|line| link_gone(line));
+            for worker in named.filter_map(worker_in) {
+                if !went.contains(&worker) {
+                    went.push(worker);
+                }
             }
+            went.truncate(WORKERS_KEPT);
         }
-        for worker in went.into_iter().take(WORKERS_KEPT) {
+        if self.apart() {
+            let mut most: Vec<(Reverse<(usize, usize)>, usize)> = (self.numbered())
+                .map(|(worker, home)| (Reverse(crossed::gone_in(&home.log())), worker))
+                .collect();
+            most.sort();
+            let most = most.into_iter().take(WORKERS_KEPT);
+            went.extend(most.map(|(_, worker)| worker));
+            went.sort_unstable();
+            went.dedup();
+        }
+        for worker in went {
             if let Some(home) = self.worker(worker) {
                 end_copied(&home.log(), &folder.join(format!("tern-{worker:04}.log")))?;
             }
@@ -528,12 +533,6 @@ impl Spread {
         }
         Ok(stopped)
     }
-}
-
-/// Whether `line` of a node's log says a newer link with a machine
-/// took over the one it held with it.
-fn taken_over(line: &str) -> bool {
-    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
 }
 
 /// Which worker `line` names, by the number its machine is named
