@@ -20,6 +20,9 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `stands-alone-waits.{nix,sh}`               | no file names more of what builds on core    |
 | `stands-alone-waits-test.sh`                | that check refuses more, new and fewer       |
 | `stands-alone-waiting/`                     | the files that still do, each with its count |
+| `stands-alone-holds.{nix,sh}`               | no top folder says more names than its row   |
+| `stands-alone-holds-test.sh`                | that check refuses more, and passes fewer    |
+| `stands-alone-holds-waiting/`               | the folders that say them, each with its row |
 | `stands-alone.{nix,sh}`                     | no file names what builds on core, but those |
 | `stands-alone-refuses.sh`                   | a planted tree's every line was refused      |
 | `stands-alone-dated.sh`                     | each file taken in naming it keeps to a row  |
