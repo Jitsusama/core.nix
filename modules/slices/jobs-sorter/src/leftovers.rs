@@ -13,8 +13,9 @@
 //!
 //! Reclaim at the ceiling doesn't take the oldest cache first across the
 //! slice: mm/vmscan.c's `shrink_node_memcgs` walks every cgroup under it
-//! and scans each by its size (`get_nr_to_scan`), the multi-generation
-//! LRU's ages being kept per cgroup. So cache nothing will read again is
+//! and scans each by its size (`get_nr_to_scan` under the multi-generation
+//! LRU, `get_scan_count` under the kernel's older two lists), a page's age
+//! being kept per cgroup under either. So cache nothing will read again is
 //! taken only as fast as the live jobs' working sets beside it, and a slice
 //! full of it pushes live work into reclaim. A cgroup that's removed is
 //! scraped first, whole, but a slice left loaded, as a quest's work slice
@@ -39,7 +40,8 @@
 //! asked through its `memory.reclaim` for file pages alone
 //! (`swappiness=0`), as many as its inactive cache or its file pages
 //! nothing maps, whichever is fewer, the largest first, until the slice
-//! is short of that again. A quest between two of its
+//! is short of that again; one with no more than [`WORTH`] to ask for
+//! isn't asked. A quest between two of its
 //! commands is idle seconds or minutes, so it keeps its cache for its next
 //! command. Acting a step before the ceiling would rise means the giver
 //! has its look before the ceiling, which looks every second, hands jobs
@@ -84,6 +86,15 @@
 //! `invalid_folio_referenced_vma` skips references from other cgroups);
 //! the kernel still chooses which pages go.
 //!
+//! A cgroup's inactive cache, above and below, is what its `memory.stat`
+//! counts on the inactive list where the kernel ranks pages by the
+//! multi-generation LRU, and on the active list as well where it ranks
+//! them by its older two lists, under which cache read twice stays on the
+//! active list however long ago. `src/lists.rs` says why; which the kernel
+//! ranks by is read once, as the sorter starts, and said then; and a line
+//! that names the figure calls it «inactive cache» under the one and
+//! «cache on either list» under the other.
+//!
 //! It runs wherever the sorter is given `--ceiling`. It writes no state, so
 //! to turn it off alone its one call, `leftovers::watch` in main.rs's
 //! `run`, is taken out, and a sorter started again waits its ten minutes
@@ -123,8 +134,8 @@ const _: () = assert!(
     "IDLE_FOR is shorter than AGAIN, so what's under an asked cgroup can wait unsaid"
 );
 
-/// The least inactive cache an ended cgroup must hold to be asked: less
-/// isn't worth a reclaim's walk.
+/// The least an ended cgroup must have to ask for to be asked: less isn't
+/// worth a reclaim's walk.
 pub const WORTH: u64 = 64 * MIB;
 
 /// How often the slice is looked at.
@@ -167,8 +178,8 @@ pub fn used(stat: &str) -> Option<u64> {
         .and_then(|micros| micros.trim().parse().ok())
 }
 
-/// `due`, cgroups and their inactive cache, largest first, by path where
-/// two hold the same.
+/// `due`, cgroups and what each is to be asked for, largest first, by path
+/// where two are asked the same.
 pub fn largest_first(mut due: Vec<(PathBuf, u64)>) -> Vec<(PathBuf, u64)> {
     due.sort_by(|one, other| other.1.cmp(&one.1).then_with(|| one.0.cmp(&other.0)));
     due
@@ -182,8 +193,9 @@ fn figure(path: &Path) -> Result<u64, String> {
         .map_err(|_| format!("it says {:?}", text.trim()))
 }
 
-/// What a cgroup holds that may be asked for: its inactive cache, and its
-/// file pages nothing maps.
+/// What a cgroup holds that may be asked for: its inactive cache, which
+/// under the kernel's older lists is its cache on either list
+/// (`src/lists.rs`), and its file pages nothing maps.
 #[derive(Clone, Copy, Default)]
 struct Cold {
     inactive: u64,
