@@ -43,6 +43,15 @@ mod watch;
 use super::*;
 use crate::store::memory::Memory;
 
+/// A worker's message as the node writes it again, or what its
+/// session is told where it isn't kept ([`message::rebuilt`]): for the
+/// cases here that read only those words. Which difference from a
+/// machine made for the person a refusal is counted as is read in
+/// `tests/unlike.rs`.
+fn rebuilt(said: &Value, holding: &Holding, pid: i32, now: i64) -> Result<(String, Value), String> {
+    message::rebuilt(said, holding, pid, now).map_err(|unsaid| unsaid.why)
+}
+
 /// A worker's session present as `01b2`, answering to `7WRKR1`, of the
 /// quest `kp0l6a`.
 fn holding() -> Holding {

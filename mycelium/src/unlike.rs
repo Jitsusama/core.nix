@@ -23,6 +23,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use rustix::fs::FlockOperation;
@@ -153,13 +154,49 @@ impl Kind {
     /// digits and `:._-` alone and 64 bytes at the most, since a need
     /// is keyed by it.
     pub const fn name(self) -> &'static str {
-        todo!()
+        match self {
+            Self::SayIntent => "socket:say-intent",
+            Self::EndHold => "socket:end-hold",
+            Self::SayToMachine => "socket:say-to-machine",
+            Self::SayToKind => "socket:say-to-kind",
+            Self::SayToReceptors => "socket:say-to-receptors",
+            Self::Steer => "socket:steer",
+            Self::LinkStart => "link:start",
+            Self::LinkSteer => "link:steer",
+            Self::LinkUpdate => "link:update",
+            Self::LinkBrake => "link:brake",
+            Self::LinkStop => "link:stop",
+            Self::LinkStartsOf => "link:starts-of",
+            Self::LinkEntries => "link:entries",
+            Self::LinkTake => "link:take",
+            Self::LinkCarry => "link:carry",
+            Self::LinkEnd => "link:end",
+            Self::LinkRun => "link:run",
+        }
     }
 
     /// What the refused act is of, in eight plain words at the most: a
     /// need is put about these, so a session of that area takes it.
     pub const fn about(self) -> &'static [&'static str] {
-        todo!()
+        match self {
+            Self::SayIntent => &["message", "intent", "hold", "pivot"],
+            Self::EndHold => &["message", "hold", "end"],
+            Self::SayToMachine => &["message", "machine", "group"],
+            Self::SayToKind => &["message", "group", "kind"],
+            Self::SayToReceptors => &["message", "receptors", "group"],
+            Self::Steer => &["message", "steer", "machine", "answer"],
+            Self::LinkStart => &["link", "start", "session", "machine"],
+            Self::LinkSteer => &["link", "steer", "session"],
+            Self::LinkUpdate => &["link", "update", "machine", "build"],
+            Self::LinkBrake => &["link", "brake", "starts", "mark"],
+            Self::LinkStop => &["link", "stop", "record"],
+            Self::LinkStartsOf => &["link", "starts", "agents", "list"],
+            Self::LinkEntries => &["link", "entries", "session", "log"],
+            Self::LinkTake => &["link", "take", "build", "node"],
+            Self::LinkCarry => &["link", "carry", "quest", "session"],
+            Self::LinkEnd => &["link", "end", "session"],
+            Self::LinkRun => &["link", "run", "command", "machine"],
+        }
     }
 }
 
@@ -215,21 +252,146 @@ pub struct Unlike {
     pub before: Option<Before>,
 }
 
+/// The UTC day `at`, in seconds since the epoch, falls in, as
+/// `2026-12-16`; nothing for a time no calendar holds.
+fn day_of(at: i64) -> Option<String> {
+    let stamp = jiff::Timestamp::from_second(at).ok()?.to_string();
+    stamp.get(..10).map(str::to_owned)
+}
+
+impl Unlike {
+    /// A count of `day` in which nothing was refused.
+    fn none_on(day: String) -> Self {
+        Self {
+            day,
+            since: None,
+            bar: BAR,
+            kinds: BTreeMap::new(),
+            before: None,
+        }
+    }
+
+    /// This count as it reads at `now`, in seconds since the epoch:
+    /// itself on its own day; and on a later one that day's count,
+    /// with nothing refused yet, kept since its first second, and
+    /// before it what was counted the day before, which is this count
+    /// where it is that day's and nothing where it is older, since a
+    /// machine that counts writes only as it refuses.
+    fn rolled_to(self, now: i64) -> Self {
+        let Some(today) = day_of(now) else {
+            return self;
+        };
+        if self.day.as_str() >= today.as_str() {
+            return self;
+        }
+        let yesterday = day_of(now - DAY).unwrap_or_default();
+        let kinds = if self.day == yesterday {
+            self.kinds
+        } else {
+            BTreeMap::new()
+        };
+        Self {
+            day: today,
+            since: self.since.map(|_| now - now.rem_euclid(DAY)),
+            bar: BAR,
+            kinds: BTreeMap::new(),
+            before: Some(Before {
+                day: yesterday,
+                kinds,
+            }),
+        }
+    }
+}
+
 /// What the machine whose folder of mycelium's own is `state` counted
 /// as of `now`, in seconds since the epoch: the day `now` falls in and
-/// the day before. A machine that never refused so
+/// the day before ([`Unlike::rolled_to`]). A machine that never refused so
 /// says the day with nothing in it, and so does one whose file can't
 /// be read or holds another shape, which the next refusal writes over.
 #[must_use]
 pub fn read(state: &Path, now: i64) -> Unlike {
-    todo!()
+    let kept = crate::plain_file::read(&state.join(RECORD))
+        .ok()
+        .and_then(|text| serde_json::from_slice::<Unlike>(&text).ok());
+    match kept {
+        Some(kept) => kept.rolled_to(now),
+        None => Unlike::none_on(day_of(now).unwrap_or_default()),
+    }
+}
+
+/// `by` as it is kept: a name of ASCII letters and digits, [`BY_MOST`]
+/// bytes at the most, as an address or a session's id without its
+/// dashes is; anything else is a word the refused session chose, and
+/// is left out.
+fn kept_by(by: Option<&str>) -> Option<String> {
+    by.filter(|by| {
+        !by.is_empty() && by.len() <= BY_MOST && by.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
+    .map(str::to_owned)
 }
 
 /// Adds one refusal of `kind`, made at `now` to the session `by`, to
 /// the count kept in `state`, under its lock.
 fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
-    todo!()
+    let lock = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(state.join(LOCK))?;
+    locked(&lock)?;
+    let mut kept = read(state, now);
+    kept.since.get_or_insert(now);
+    let counted = kept
+        .kinds
+        .entry(kind.name().to_owned())
+        .or_insert_with(|| Counted {
+            count: 0,
+            first: now,
+            last: now,
+            about: Vec::new(),
+            by: None,
+        });
+    counted.count = counted.count.saturating_add(1);
+    counted.last = now;
+    counted.about = (kind.about().iter())
+        .map(|word| (*word).to_owned())
+        .collect();
+    counted.by = kept_by(by);
+    let written = write(state, &kept);
+    // Let go through every copy of the open file at once, where
+    // closing it would leave the lock held by a process started
+    // meanwhile until that one closed its copy.
+    let _ = rustix::fs::flock(&lock, FlockOperation::Unlock);
+    written
 }
+
+/// Takes `lock`'s lock for this process alone, trying [`LOCK_TRIES`]
+/// times [`LOCK_EVERY`] apart, and fails where another holds it
+/// throughout.
+fn locked(lock: &fs::File) -> io::Result<()> {
+    for _ in 0..LOCK_TRIES {
+        match rustix::fs::flock(lock, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => return Ok(()),
+            Err(rustix::io::Errno::WOULDBLOCK) => std::thread::sleep(LOCK_EVERY),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "another process held its lock throughout",
+    ))
+}
+
+/// Writes `kept` as `state`'s count, whole, by a rename, so a reader
+/// never sees half of one.
+fn write(state: &Path, kept: &Unlike) -> io::Result<()> {
+    let staged = state.join(format!(".{RECORD}.{}", std::process::id()));
+    fs::write(&staged, serde_json::to_vec(kept)?)?;
+    fs::rename(&staged, state.join(RECORD))
+}
+
+/// Whether this process has said that a count couldn't be kept.
+static UNKEPT_SAID: AtomicBool = AtomicBool::new(false);
 
 /// Counts one refusal of `kind`, made now to the session `by` where
 /// the refusal knows its name, on the machine whose folder of
@@ -241,7 +403,20 @@ fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
 /// node keeps its realm there before it serves anything, so only one
 /// started on no machine's folders, as a test's is, has none.
 pub fn count_in(state: &Path, kind: Kind, by: Option<&str>) {
-    todo!()
+    if !state.is_dir() {
+        return;
+    }
+    let now = jiff::Timestamp::now().as_second();
+    if let Err(error) = add(state, kind, by, now)
+        && !UNKEPT_SAID.swap(true, Ordering::Relaxed)
+    {
+        said!(
+            "a refusal made because its asker is a worker's, {}, wasn't counted in {}, and \
+             no other this process fails to count is said: {error}",
+            kind.name(),
+            state.display()
+        );
+    }
 }
 
 #[cfg(test)]
