@@ -270,18 +270,24 @@ that decide which files a lane runs, which lanes there are and
 whether a failure counts: `vitest.config.ts`,
 `vitest.browser.config.ts` and `tests/setup/scripts-as-text.ts`, the
 plugin both load. Each is held whole, by a digest of its text, since
-a line that matters can be undone from anywhere in its file. So a
-head can name one more test for the process lane or one more file
-whose change reruns every test, which change no digest, and can't
-have a name run something else, leave tests out of a lane, have a
-failed case asked again, take a whole-host suite out of the process
-lane, or add a config vitest would find by itself. A held file
+a line that matters can be undone from anywhere in its file. The
+rule also holds the package's name, each name in the process lane's
+list to a file of that path, and every whole-host suite to that list.
+So a head can name one more test at the end of the process lane's
+list, or one more file at the end of those whose change reruns every
+test, which change no digest. By a change to those scripts or those
+three files it can't have a name run something else, take a test the
+list held out of the process lane, or have a failed case asked again;
+nor can it add a config vitest would find by itself. A held file
 changes in two changes: the first adds its new digest to the rule,
-which the refusal names, and the second changes the file, a comment
-in it too. Its header says what it leaves free: a test newly named
-for the process lane, a retry a test asks for itself, a test moved to
-the browser lane, which no gate runs, the files the held scripts
-start, knip's own config, and the script that runs vitest, of which
+which the refusal names, and says what the file is to become, and the
+second changes the file, a comment in it too. Its header says what
+it leaves free: a test newly named for the process lane, or named
+since the digest was taken and taken out again; a retry or a skip a
+test or a setup file asks for itself, and the setup files whole; a
+test moved to the browser lane, which no gate runs; the files the
+held scripts start and the tools the lock file resolves; knip's own
+config and pnpm's settings; and the script that runs vitest, of which
 the gate runs the head's own copy.
 Biome's config is held the same way, since Biome judges a head by the
 head's own `biome.jsonc`
@@ -309,8 +315,8 @@ no count holds is a reader's and a council's to catch: a case that
 skips itself as it runs, a `skipIf` or `runIf` with any condition but
 those two words, a skip kept under another name and then given more
 cases, a case deleted from a file that stays, an assertion made to ask
-less, and a test file that `vitest.config.ts` is made to leave out of
-its lanes.
+less, and a test file left out of the lanes by a road the header of
+`the-checks-stay-whole.test.ts` lists as free.
 The merge is made in a repository of the gate's own, so no config or
 attributes of the checkout's or the person's shape it. The tree is each
 file's blob, as code-health reads it: no attributes apply, a link is a

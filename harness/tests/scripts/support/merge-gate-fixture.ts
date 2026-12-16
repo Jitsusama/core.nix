@@ -141,6 +141,8 @@ export const STRICT = '"strict": true';
 const HELD_CHECKS = ["typecheck", "lint", "knip", "load-check", "test:host"];
 /** The checks the rules hold by name, as this harness's scripts run them. */
 const CHECKS = checksOf(readFileSync(join(ROOT, "package.json"), "utf8"));
+/** The name this harness's package goes by, which the checks' rule holds. */
+const NAME = nameOf(readFileSync(join(ROOT, "package.json"), "utf8"));
 /** vitest's config as this harness holds it, whole. */
 const VITEST_CONFIG = readFileSync(join(ROOT, "vitest.config.ts"), "utf8");
 /** The other files the checks' rule holds whole, as this harness has them. */
@@ -148,6 +150,12 @@ const HELD_WHOLE = [
 	"vitest.browser.config.ts",
 	"tests/setup/scripts-as-text.ts",
 ];
+/** The tests the config names, each of which the checks' rule asks to be a file. */
+const NAMED_TESTS = [
+	...VITEST_CONFIG.matchAll(/^\t"(tests\/[\w./-]+\.test\.ts)",$/gm),
+].map((found) => found[1] ?? "");
+/** Why a folder of them holds as many as it does, as the long-file rule asks. */
+const CROWDED = "Many entries because the process lane names each one.\n";
 /** The line of the config that says how often a failed case is asked again. */
 export const RETRY = "retry: HOST_CASE_RETRIES,";
 /** A line of it that names a test of the process lane. */
@@ -170,6 +178,12 @@ function biomePin(text: string): string {
 	if (!isRecord(parsed) || !isRecord(parsed.devDependencies)) return "";
 	const pin = parsed.devDependencies["@biomejs/biome"];
 	return typeof pin === "string" ? pin : "";
+}
+
+/** The name a package.json gives its package. */
+function nameOf(text: string): string {
+	const parsed: unknown = JSON.parse(text);
+	return isRecord(parsed) && typeof parsed.name === "string" ? parsed.name : "";
 }
 
 /** What a package.json has each held check run, by its name. */
@@ -195,7 +209,7 @@ export function packageJson(
 ): string {
 	return `${JSON.stringify(
 		{
-			name: "h",
+			name: NAME,
 			scripts: { ...CHECKS, ...runs },
 			devDependencies: { "@biomejs/biome": version },
 		},
@@ -207,8 +221,9 @@ export function packageJson(
 /**
  * The files of a package's top on main, each with its text: a Biome
  * config and pin, the type check's settings, the scripts the gates
- * run by name, vitest's two configs, and the count rules with nothing
- * waiting but OLD's suppression.
+ * run by name, vitest's two configs, an empty file for each test they
+ * name, and the count rules with nothing waiting but OLD's
+ * suppression.
  */
 export function judgedOnMain(): Record<string, string> {
 	const files: Record<string, string> = {
@@ -219,6 +234,12 @@ export function judgedOnMain(): Record<string, string> {
 		"vitest.config.ts": VITEST_CONFIG,
 		...Object.fromEntries(
 			HELD_WHOLE.map((file) => [file, readFileSync(join(ROOT, file), "utf8")]),
+		),
+		...Object.fromEntries(
+			NAMED_TESTS.flatMap((file) => [
+				[file, ""],
+				[`${dirname(file)}/README.md`, CROWDED],
+			]),
 		),
 		".gitignore": "node_modules\n",
 		[LONG_LIST]: "# Nothing waits.\n",

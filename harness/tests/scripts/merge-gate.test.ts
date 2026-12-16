@@ -2672,8 +2672,10 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// since it is the one the settings will never drop.
 	// A check the gates run by name passes whatever the name runs, and
 	// vitest whatever its lanes take in, so the rule beside it holds
-	// those: the last three show the gate runs that one too, and runs
-	// main's copy of it, whatever the head made of its own.
+	// those: the last four show the gate runs that one too, and runs
+	// main's copy of it, whatever the head made of its own. A row that
+	// changes the config says its files only as it runs, so a config
+	// that has lost the line it changes fails that row alone.
 	it.each([
 		[
 			"turns a flag of the type check off",
@@ -2692,12 +2694,17 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		],
 		[
 			"has a failed test asked again",
-			{
+			() => ({
 				"vitest.config.ts": vitestConfig(
 					RETRY,
 					"retry: HOST_CASE_RETRIES + 2,",
 				),
-			},
+			}),
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"takes a test out of the process lane",
+			() => ({ "vitest.config.ts": vitestConfig(PROCESS_TEST, "") }),
 			"vitest.config.ts is not as this rule holds it",
 		],
 		[
@@ -2711,7 +2718,10 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		],
 	])("refuses a change that %s", async (_, files, named) => {
 		const checkout = await harness();
-		const sha = await change(checkout, files);
+		const sha = await change(
+			checkout,
+			typeof files === "function" ? files() : files,
+		);
 
 		const answered = await gate(checkout, sha);
 
@@ -2762,13 +2772,15 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// The config is a file the hosts' tests are owed for, so the gates
 	// after this one take the change up: what is shown is that this
 	// gate's rules let it by.
-	it("lets a change by its rules that names one more test for the process lane", async () => {
+	it("lets a change by its rules that names one more test at the process lane's end", async () => {
 		const checkout = await harness();
 		const sha = await change(checkout, {
 			"vitest.config.ts": vitestConfig(
-				PROCESS_TEST,
-				`${PROCESS_TEST}\t"tests/host/fenced/one-more.test.ts",\n`,
+				`${PROCESS_TEST}];`,
+				`${PROCESS_TEST}\t"tests/host/fenced/one-more.test.ts",\n];`,
 			),
+			"tests/host/fenced/one-more.test.ts":
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
 		});
 
 		const answered = await gate(checkout, sha);
