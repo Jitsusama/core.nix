@@ -236,6 +236,23 @@ describe("a hidden name below a scratch's top, for a machine that lays it", () =
 	});
 });
 
+/** What a landing lays of an archive holding `first`, then `file`. */
+const laidAfter = (first: string, file: string) => {
+	const there = places("there");
+	const archive = archiveOf(join(there.into, NAME), [
+		{ path: first, holds: "a tree's own\n" },
+		{ path: file, holds: "what signs in\n" },
+	]);
+	return layScratch({ archive, scratch: there.scratch, now: NOW });
+};
+
+/** A laying that took the first file and refused the sign-in after it. */
+const SIGN_IN_REFUSED = {
+	laid: false,
+	files: 1,
+	stayed: [{ why: expect.stringMatching(/named for a secret/) }],
+};
+
 describe("a hidden name that stays wherever it lies", () => {
 	it.each([
 		["lab/.env", "lab/.env"],
@@ -274,19 +291,7 @@ describe("a hidden name that stays wherever it lies", () => {
 			expect(pathsIn(at).filter((path) => /(^|\/)\./.test(path))).toEqual([
 				"lab/.gitignore",
 			]);
-
-			const there = places("there");
-			const archive = archiveOf(join(there.into, NAME), [
-				{ path: "first.md", holds: "1\n" },
-				{ path: file, holds: "what signs in\n" },
-			]);
-			expect(
-				layScratch({ archive, scratch: there.scratch, now: NOW }),
-			).toMatchObject({
-				laid: false,
-				files: 1,
-				stayed: [{ why: expect.stringMatching(/named for a secret/) }],
-			});
+			expect(laidAfter("first.md", file)).toMatchObject(SIGN_IN_REFUSED);
 		},
 	);
 
@@ -315,19 +320,7 @@ describe("a hidden name that stays wherever it lies", () => {
 				plain,
 			]);
 			expect(pathsIn(at)).not.toContain(file);
-
-			const there = places("there");
-			const archive = archiveOf(join(there.into, NAME), [
-				{ path: plain, holds: "a tree's own\n" },
-				{ path: file, holds: "what signs in\n" },
-			]);
-			expect(
-				layScratch({ archive, scratch: there.scratch, now: NOW }),
-			).toMatchObject({
-				laid: false,
-				files: 1,
-				stayed: [{ why: expect.stringMatching(/named for a secret/) }],
-			});
+			expect(laidAfter(plain, file)).toMatchObject(SIGN_IN_REFUSED);
 		},
 	);
 
