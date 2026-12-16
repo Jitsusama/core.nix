@@ -376,11 +376,19 @@ fn run(args: &Args) -> io::Result<()> {
     {
         eprintln!("cadence: telling of reverts: {err}");
     }
+    // Core's clone is swept and fetched before anything in the tick reads
+    // it. The tell of the prebuild read main there ahead of the sweep, in
+    // the clone's own folder, so whatever a session had laid in the clone
+    // since the last tick was obeyed by that read. A clone that can't be
+    // kept ends the tick below as it did, once the tell has gone with no
+    // main known.
+    let core = Core::fetched(&folder);
     if let Some(watcher) = &args.watcher
         && let Err(err) = tell_prebuild(
             &mesh,
             &state_home,
             &folder,
+            core.as_ref().ok(),
             switcher(args).as_deref(),
             watcher,
             now,
@@ -388,7 +396,7 @@ fn run(args: &Args) -> io::Result<()> {
     {
         eprintln!("cadence: telling of the prebuild: {err}");
     }
-    let mut snapshot = gather(&folder, &state_home, &mesh, args, &machines, &journals, now)?;
+    let mut snapshot = gather(&core?, &state_home, &mesh, args, &machines, &journals, now)?;
     let card = card::card(&snapshot, clock);
     write_whole(&folder.join("card.txt"), &card)?;
 
@@ -490,11 +498,15 @@ fn tell_reverted(
 /// Tells whoever switches the machine, as a finding, of a spell of
 /// prebuilds failing, or asks the watcher to pass it on when no one is
 /// named, remembering in [`prebuild::TOLD`] which spells were told. No record
-/// written is no prebuild loop, so nothing to tell.
+/// written is no prebuild loop, so nothing to tell. Main is read from
+/// `core`, the clone as this tick kept it; with none, as where the clone
+/// couldn't be kept, main isn't known, and the clone standing in `folder`
+/// is left unread, as nothing swept it.
 fn tell_prebuild(
     mesh: &Mesh,
     state_home: &Path,
     folder: &Path,
+    core: Option<&Core>,
     switcher: Option<&str>,
     watcher: &str,
     now: i64,
@@ -525,7 +537,7 @@ fn tell_prebuild(
     let main = written
         .ok()
         .and_then(prebuild::built)
-        .and_then(|built| core_main(folder, &built));
+        .and_then(|built| core_main(core?, &built));
     let Some(tell) = prebuild::due(written, main.as_ref(), &mut told, now) else {
         return Ok(());
     };
@@ -548,78 +560,54 @@ fn tell_prebuild(
     sent
 }
 
-/// Core's main as cadence's own clone in `folder` last fetched it, a
-/// tick ago at most, once it stands past `built`, the tip the newest
-/// build was of: none while main is that tip, or the clone doesn't hold
-/// it as main's ancestor, as when it lags the loop, can't fetch, or is
-/// given a tip it doesn't know. Its time is when main first moved past
-/// the build, the oldest commit on main's first-parent line the build
-/// lacks, so merges landing after it don't put the clock back.
-fn core_main(folder: &Path, built: &str) -> Option<prebuild::Main> {
-    let dir = folder.join("core.git");
-    let dir = dir.to_string_lossy();
-    // Before the first tick has cloned core, with a clone git can't read,
-    // or a tip the clone doesn't hold, main isn't known to stand past the
-    // build, and the prebuild's staleness waits for it.
+/// Core's main as `core`, cadence's own clone, holds it, fetched this
+/// tick or kept as it was where the fetch failed, once it stands past
+/// `built`, the tip the newest build was of: none while main is that tip,
+/// or the clone doesn't hold it as main's ancestor, as when it lags the
+/// loop, can't fetch, or is given a tip it doesn't know. Its time is when
+/// main first moved past the build, the oldest commit on main's
+/// first-parent line the build lacks, so merges landing after it don't
+/// put the clock back.
+///
+/// The clone is named as the repository itself ([`Core::git`]), never
+/// entered: git run in its folder took whatever stood there or above it
+/// for the repository, and read the account's config besides.
+fn core_main(core: &Core, built: &str) -> Option<prebuild::Main> {
+    // With a clone git can't read, or a tip the clone doesn't hold, main
+    // isn't known to stand past the build, and the prebuild's staleness
+    // waits for it.
     let commit = format!("{built}^{{commit}}");
-    let built = command(
-        "git",
-        &[
-            "-C",
-            &dir,
+    let built = core
+        .git(&[
             "rev-parse",
             "--verify",
             "--quiet",
             "--end-of-options",
             &commit,
-        ],
-    )
-    .ok()?;
+        ])
+        .ok()?;
     let built = built.trim();
-    let out = command(
-        "git",
-        &[
-            "-C",
-            &dir,
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            "refs/heads/main",
-        ],
-    )
-    .ok()?;
+    let out = core
+        .git(&["rev-parse", "--verify", "--quiet", "refs/heads/main"])
+        .ok()?;
     let tip = out.trim();
     if tip == built {
         return None;
     }
     // Exit 1 says the build's tip isn't main's ancestor, as on a branch
     // main never took; either way main isn't past it.
-    command(
-        "git",
-        &[
-            "-C",
-            &dir,
-            "merge-base",
-            "--is-ancestor",
-            built,
-            "refs/heads/main",
-        ],
-    )
-    .ok()?;
+    core.git(&["merge-base", "--is-ancestor", built, "refs/heads/main"])
+        .ok()?;
     let lacked = format!("{built}..refs/heads/main");
-    let times = command(
-        "git",
-        &[
-            "-C",
-            &dir,
+    let times = core
+        .git(&[
             "log",
             "--first-parent",
             "--reverse",
             "--format=%ct",
             &lacked,
-        ],
-    )
-    .ok()?;
+        ])
+        .ok()?;
     Some(prebuild::Main {
         tip: tip.to_owned(),
         at: times.lines().next()?.parse().ok()?,
@@ -785,7 +773,7 @@ impl Core {
 }
 
 fn gather(
-    folder: &Path,
+    core: &Core,
     state_home: &Path,
     mesh: &Mesh,
     args: &Args,
@@ -793,7 +781,6 @@ fn gather(
     journals: &units::journal::Journals,
     now: i64,
 ) -> io::Result<Snapshot> {
-    let core = Core::fetched(folder)?;
     let mut follower = records::parse_follower(&journals.follows);
     let service = &journals.updates;
     follower.saw(records::parse_looks(service));
@@ -1188,15 +1175,15 @@ mod tests {
             root: root.path().join("pi"),
         };
         fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
+        tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 1_900).expect("told");
         assert_eq!(
             mesh.sent_by(FROM).len(),
             1,
             "the tick that set a torn record aside didn't tell the spell"
         );
         fs::write(folder.join(prebuild::TOLD), torn_again).expect("torn again");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000).expect("told");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_100)
+        tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 2_000).expect("told");
+        tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 2_100)
             .expect("not told a third time");
         assert_eq!(
             mesh.sent_by(FROM).len(),
@@ -1228,11 +1215,11 @@ mod tests {
             root: root.path().join("pi"),
         };
         // The messages folder isn't there, so the send fails.
-        let unsent = tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_800);
+        let unsent = tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 1_800);
         assert!(unsent.is_err(), "a send that failed was taken as sent");
         fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 1_900).expect("told");
-        tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", 2_000)
+        tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 1_900).expect("told");
+        tell_prebuild(&mesh, &state, &folder, None, Some("SWITCHER"), "W", 2_000)
             .expect("not told twice");
         let sent = mesh.sent_by(FROM);
         assert_eq!(
@@ -1243,7 +1230,7 @@ mod tests {
             "the spell unsent wasn't told again once, to who switches: {sent:?}"
         );
         fs::remove_file(folder.join(prebuild::TOLD)).expect("forget it");
-        tell_prebuild(&mesh, &state, &folder, None, "W", 2_100).expect("told");
+        tell_prebuild(&mesh, &state, &folder, None, None, "W", 2_100).expect("told");
         let to_watcher = mesh
             .sent_by(FROM)
             .into_iter()
@@ -1255,7 +1242,7 @@ mod tests {
         );
         fs::remove_file(state.join(prebuild::FILE)).expect("no loop");
         fs::remove_file(folder.join(prebuild::TOLD)).expect("forget it");
-        tell_prebuild(&mesh, &state, &folder, None, "W", 2_200).expect("no record");
+        tell_prebuild(&mesh, &state, &folder, None, None, "W", 2_200).expect("no record");
         assert_eq!(
             mesh.sent_by(FROM).len(),
             2,
@@ -1448,18 +1435,16 @@ mod tests {
         );
     }
 
-    #[test]
-    fn core_s_main_is_known_from_cadence_s_clone_only_once_it_stands_past_the_build() {
-        let root = tempfile::tempdir().expect("a scratch folder");
-        let folder = root.path().join("cadence");
-        let unknown = "ffffffffffffffffffffffffffffffffffffffff";
-        assert_eq!(
-            core_main(&folder, unknown),
-            None,
-            "a main was made up with no clone"
-        );
-        let dir = folder.join("core.git");
-        fs::create_dir_all(&dir).expect("the clone's folder");
+    /// A tip no clone holds.
+    const UNKNOWN: &str = "ffffffffffffffffffffffffffffffffffffffff";
+
+    /// Cadence's clone in `folder`, bare as its own is, made from an
+    /// origin laid beside it under `root`, with the three tips a case
+    /// asks of: the one built, at 0, which main moved past at 600 and
+    /// again at 1200; a side branch's, which main never took; and main's.
+    fn core_past_a_build(root: &Path, folder: &Path) -> (Core, [String; 3]) {
+        let dir = root.join("origin");
+        fs::create_dir_all(&dir).expect("the origin's folder");
         git_at(&dir, "@1700000000 +0000", &["init", "-q", "-b", "main"]);
         let commit = ["commit", "-q", "--allow-empty", "-m", "merge"];
         git_at(&dir, "@1700000000 +0000", &commit);
@@ -1484,36 +1469,63 @@ mod tests {
         );
         git_at(&dir, "@1700001200 +0000", &commit);
         let tip = git_at(&dir, "@1700001200 +0000", &["rev-parse", "HEAD"]);
+        fs::create_dir_all(folder).expect("cadence's folder");
+        git_at(
+            folder,
+            "@1700001200 +0000",
+            &["clone", "-q", "--bare", &dir.to_string_lossy(), "core.git"],
+        );
+        let core = Core {
+            dir: folder.join("core.git"),
+        };
+        (core, [built, side, tip])
+    }
+
+    #[test]
+    fn core_s_main_is_known_from_cadence_s_clone_only_once_it_stands_past_the_build() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let none = Core {
+            dir: folder.join("core.git"),
+        };
+        assert_eq!(
+            core_main(&none, UNKNOWN),
+            None,
+            "a main was made up with no clone"
+        );
+        let (core, [built, side, tip]) = core_past_a_build(root.path(), &folder);
         let past = Some(prebuild::Main {
             tip: tip.clone(),
             at: 1_700_000_600,
         });
         assert_eq!(
-            core_main(&folder, &built),
+            core_main(&core, &built),
             past,
             "main's tip, and when it first moved past the build, weren't read from the clone"
         );
         assert_eq!(
-            core_main(&folder, &built[..12]),
+            core_main(&core, &built[..12]),
             past,
             "a short tip of an older build wasn't known"
         );
         for (given, why) in [
             (tip.as_str(), "main built"),
             (&tip[..12], "main built, its tip short"),
-            (unknown, "a build newer than the clone has fetched"),
+            (UNKNOWN, "a build newer than the clone has fetched"),
             (side.as_str(), "a build of a branch main never took"),
         ] {
-            assert_eq!(
-                core_main(&folder, given),
-                None,
-                "{why} read as main past it"
-            );
+            assert_eq!(core_main(&core, given), None, "{why} read as main past it");
         }
+    }
 
-        // Through the tick: a build the clone lags is no news, and one main
-        // has stood past for 90 minutes is told to who switches, though a
-        // merge landed since.
+    // Through the tick: a build the clone lags is no news, and one main
+    // has stood past for 90 minutes is told to who switches, though a
+    // merge landed since.
+    #[test]
+    fn the_prebuild_s_tell_reads_main_from_the_clone_the_tick_kept_and_no_other() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let (core, [built, ..]) = core_past_a_build(root.path(), &folder);
         let state = root.path().join("state");
         fs::create_dir_all(state.join("integration")).expect("the loop's folder");
         let mesh = Mesh {
@@ -1521,14 +1533,32 @@ mod tests {
         };
         fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
         let now = 1_700_000_600 + 90 * 60;
-        for (at, of) in [
-            ("2023-11-14T22:00:00Z", unknown),
-            ("2023-11-14T22:13:20Z", &built),
+        // A tick that couldn't keep the clone swept nothing in it, so the
+        // clone standing in cadence's folder is left unread and main isn't
+        // known: the tell once read it there whatever the sweep had done.
+        for (at, of, kept) in [
+            ("2023-11-14T22:00:00Z", UNKNOWN, Some(&core)),
+            ("2023-11-14T22:13:20Z", built.as_str(), None),
         ] {
             let record = serde_json::json!({"tip": of, "rc": 0, "at": at, "failingSince": null});
             fs::write(state.join(prebuild::FILE), record.to_string()).expect("a build");
-            tell_prebuild(&mesh, &state, &folder, Some("SWITCHER"), "W", now).expect("read");
+            tell_prebuild(&mesh, &state, &folder, kept, Some("SWITCHER"), "W", now).expect("read");
         }
+        let early = mesh.sent_by(FROM);
+        assert!(
+            early.is_empty(),
+            "a build the clone lags was news, or a clone the tick didn't keep was read: {early:?}"
+        );
+        tell_prebuild(
+            &mesh,
+            &state,
+            &folder,
+            Some(&core),
+            Some("SWITCHER"),
+            "W",
+            now,
+        )
+        .expect("read");
         let sent = mesh.sent_by(FROM);
         assert!(
             sent.len() == 1
@@ -1537,6 +1567,29 @@ mod tests {
                     .text
                     .contains(&format!("is of core {}", &built[..12])),
             "the build main stood past wasn't told alone: {sent:?}"
+        );
+    }
+
+    // NILMP2's finding of 16 December: an agent fence makes the clone's
+    // place first as an empty folder, and cadence's folder above it stays
+    // writable inside the fence. The prebuild's tell ran git in the
+    // clone's folder, and git in a folder that holds no repository takes
+    // the first one above: a `.git` laid in cadence's folder was core.
+    #[test]
+    fn core_s_main_is_never_read_from_a_repository_above_where_its_clone_goes() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let dir = folder.join("core.git");
+        fs::create_dir_all(&dir).expect("the clone's empty folder");
+        git_at(&folder, "@1700000000 +0000", &["init", "-q", "-b", "main"]);
+        let commit = ["commit", "-q", "--allow-empty", "-m", "laid"];
+        git_at(&folder, "@1700000000 +0000", &commit);
+        let built = git_at(&folder, "@1700000000 +0000", &["rev-parse", "HEAD"]);
+        git_at(&folder, "@1700000600 +0000", &commit);
+        assert_eq!(
+            core_main(&Core { dir }, &built),
+            None,
+            "a repository laid above the clone's empty folder was read as core's history"
         );
     }
 
