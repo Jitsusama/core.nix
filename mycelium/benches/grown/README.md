@@ -1,0 +1,79 @@
+# Grown
+
+One bench in several files: a whole node held at thousands of live
+cells, to find by a run what gives way first as a realm grows. It starts
+the real `mycelium node` as its own process over a home of its own,
+holds stand-in cells that are real to it and call no model, plays a
+recorded day's traffic to them scaled to their number, and says each
+part's time and memory beside the bound a person or a cell would feel.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500,2000,15000 --hold 3600 --out grown.json
+```
+
+With `--a-machine` the realm is spread as thousands of cells would
+be: a worker's node for each machine of that many cells, every one
+linked to the person's node by a way, as a cloud machine is. The cells
+then speak on their worker's socket, every word between two workers
+crosses the person's node, and that node holds every session. A
+change of presence is then given the ten seconds a link paces one
+session's by, on top of what it has on one machine. Each way puts the
+build under test first on its far end's search path, since a far end
+ends its link a minute in where that path names another build; the
+table counts the links that ended, which should be none.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
+```
+
+It prints a raw table, one line a measure, with `PAST` on each measure
+past its bound, and then the count: the most cells it held with every
+measure inside its bound, and the measure that failed first above it.
+`--out` writes the same as JSON. A measure with no bound is a figure to
+read, never a pass.
+
+It needs a large machine: a realm of 15,000 cells sends each of them
+every other's presence as it opens, so run it on a cloud machine,
+never a laptop. The
+home is laid under `--folder`, which must be a folder no other account
+may write, since a node refuses a mesh that one may.
+
+- `main.rs`: what is asked, and one size run from the home laid to the
+  node stopped.
+- `home.rs`: the home a node runs over, the node as a process, and what
+  it holds read from `/proc`.
+- `spread.rs`: a realm spread over machines: a worker's node for
+  each, the way from the person's node to it, and what they took
+  between them.
+- `cells.rs`: the realm's cells: their presences, quests and the
+  messages a node of that size finds as it starts.
+- `workers.rs`: a cell on a worker: its connection on the worker's
+  socket, and what its node answered its words with.
+- `day.rs`: a recorded day of the mesh as counts, and the traffic and
+  presence changes played from it. `--day` takes another day's counts.
+- `hearing.rs`: every cell's watch, and what each heard: how long a
+  message took to reach the cells it was for, and how much the node
+  sent. With `--hosted` a cell on a person's machine keeps a feed
+  of sessions beside its watch, as a conversation a host holds does,
+  counted apart. With `--watches messages` a cell on a person's
+  machine asks its watch for messages alone, as a session by itself
+  asks once its harness says the word; with none it asks for every
+  session too, so one build measures both.
+- `views.rs`: the views a person reads and the asks a routed need, the
+  launcher and the terminal make, asked each minute and timed.
+- `bounds.rs`: a measure, its bound and where the bound is from, the
+  table, the count and the result file.
+
+## What It Leaves Out
+
+Every run prints its own list, since a count is only true of what was
+run. Whichever shape: the harness's own work on each message, need
+routing itself, receptors, shared quests, the programs that draw the
+launcher, the map and the terminal, and parks, wakes and starts. Alone
+on a person's machine: links and the worker socket. Spread: a network
+between the machines, since every node runs on the one machine, cells
+beside the person, and a worker's own hold of each session. The words
+each of those asks of the node are timed where they have any; the rest
+is still to add.

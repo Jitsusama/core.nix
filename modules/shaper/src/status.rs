@@ -13,7 +13,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure, Pen};
 
 use crate::rate::{float, whole};
-use crate::{LinkStatus, Uncapped, cpu, lanes, mbit, qdisc, realtime, sh, words};
+use crate::{HeldFor, LinkStatus, Uncapped, cpu, lanes, mbit, qdisc, realtime, sh, words};
 
 /// CAKE's four tins, in the order `tc` gives them.
 const TINS: [&str; 4] = ["bulk", "best effort", "video", "voice"];
@@ -120,11 +120,24 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
             )
         });
     }
+    // Why the cap holds is said beside it, so a cap held only because
+    // calls-heard can't answer isn't read as a call (agents' cap round
+    // 2's F25).
+    let held = format!(
+        "agents' downloads here are held to {}",
+        mbit(qdisc::AGENTS_DOWN)
+    );
     match (link.capped, link.uncapped) {
-        (Some(true), _) => say(format!(
-            "agents' downloads here are held to {}, a cap shared with any link holding it",
-            mbit(qdisc::AGENTS_DOWN)
-        )),
+        (Some(true), _) => say(match link.held_for {
+            Some(HeldFor::Call) => format!("{held} while a call is on"),
+            Some(HeldFor::Silent) => {
+                format!("{held}: calls-heard went silent in a call, so one may still be on")
+            }
+            Some(HeldFor::Unanswered) => {
+                format!("{held}: calls-heard can't answer, so a call may be on")
+            }
+            None => format!("{held}, a cap shared with any link holding it"),
+        }),
         (Some(false), Some(Uncapped::SwitchedOff)) => {
             say("agents' downloads go uncapped: the cap is switched off".to_owned());
         }

@@ -44,7 +44,7 @@
 //!   session no more: its holder keeps a command named in its record
 //!   before it takes the naming away, and the look reads the naming
 //!   before the record, so none finds neither;
-//! - as a look finds that [`UNSAID_AFTER`] has passed since the end
+//! - as a look finds that [`END_HELD`] has passed since the end
 //!   was first said, the wait after which whoever leads a session
 //!   that hung up is told so;
 //! - as another session presents in the hold where it stands.
@@ -67,7 +67,7 @@ use tokio::time::Instant;
 
 use super::super::Shared;
 use super::stands::wakes;
-use super::unsaid::UNSAID_AFTER;
+use super::unsaid::END_HELD;
 use super::{Holdings, Present, reads};
 use crate::carry::through;
 use crate::hold::named::starts_with;
@@ -264,13 +264,13 @@ impl<S: Store> Present<'_, S> {
     /// Settles the end held on this connection, if any, as a look
     /// is made: it is written where its hold lives no more, where
     /// that hold starts the session no more ([`starts`]), and where
-    /// [`UNSAID_AFTER`] has passed since the end was first said;
+    /// [`END_HELD`] has passed since the end was first said;
     /// and stays held otherwise.
     fn settles_end(&self) {
         let held = {
             let held = self.holdings.lock();
             (held.connections.get(&self.id)).and_then(|connection| {
-                let waited = connection.ended.as_ref()?.since.elapsed() >= UNSAID_AFTER;
+                let waited = connection.ended.as_ref()?.since.elapsed() >= END_HELD;
                 let session = connection.holding.as_ref()?.session.clone();
                 Some((session, connection.wake.clone(), waited))
             })
@@ -284,7 +284,7 @@ impl<S: Store> Present<'_, S> {
         } else if !wake.is_some_and(|wake| starts(dir, &wake, &session)) {
             self.ends_as_said("the hold it ran in starts that session no more");
         } else if waited {
-            let minutes = UNSAID_AFTER.as_secs() / 60;
+            let minutes = END_HELD.as_secs() / 60;
             self.ends_as_said(&format!(
                 "{minutes} min have passed since it was first said"
             ));

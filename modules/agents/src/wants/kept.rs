@@ -200,6 +200,17 @@ pub struct Kept {
     unwritten: bool,
 }
 
+/// When what a record asks was first asked: where its session asks
+/// the same thing again the record says so (`firstSince`, served only
+/// where it is earlier than its start), else its start. What is
+/// served comes in this order, so an ask he left an hour isn't put
+/// under one made since for being said again.
+fn first_asked(record: &Value) -> Option<&str> {
+    record["firstSince"]
+        .as_str()
+        .or_else(|| record["since"].as_str())
+}
+
 /// The id a record's want is known to its session by, its kind and
 /// its start as the record says them.
 fn id(record: &Value) -> String {
@@ -698,7 +709,7 @@ impl Kept {
                 all.push(record);
             }
         }
-        all.sort_by(|a, b| a["since"].as_str().cmp(&b["since"].as_str()));
+        all.sort_by(|a, b| first_asked(a).cmp(&first_asked(b)));
         all
     }
 
@@ -1049,6 +1060,34 @@ mod tests {
             "the answer wasn't kept"
         );
         kept
+    }
+
+    /// An ask kept of an unheard session keeps when it was first asked
+    /// as its record said it, and what is served comes by that: sorted
+    /// by its new start, an ask he had left fifty minutes stood under
+    /// one made ten minutes before it was said again.
+    #[test]
+    fn an_ask_kept_stands_by_when_it_was_first_asked() {
+        let mut kept = Kept::default();
+        let first = json!("2026-12-15T11:20:00.000Z");
+        let mut again = asks("SKIFF", "2026-12-15T12:10:00.000Z", "aa");
+        again["firstSince"] = first.clone();
+        let _ = served(&mut kept, &[again], Heard::Unheard, NOON);
+        let other = [asks("KELP", AT, "bb")];
+        let stood = served(&mut kept, &other, Heard::Unheard, NOON + 1_000);
+        let said: Vec<_> = stood
+            .iter()
+            .map(|one| (&one["address"], &one["unheard"], &one["firstSince"]))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                (&json!("SKIFF"), &json!(true), &first),
+                (&json!("KELP"), &Value::Null, &Value::Null),
+            ],
+            "an ask kept of an unheard session, first asked before another was made, \
+             isn't served ahead of it saying when it was first asked"
+        );
     }
 
     #[test]
