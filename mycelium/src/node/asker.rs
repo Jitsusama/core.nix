@@ -3029,6 +3029,8 @@ pub struct Spawners {
     /// digits aside, and when it was last said, kept apart from the runs'
     /// reasons so that no flood of these forgets those.
     refused: Mutex<HashMap<String, Instant>>,
+    /// The machine whose node keeps them, as a refusal names it.
+    here: String,
 }
 
 impl Default for Spawners {
@@ -3044,6 +3046,7 @@ impl Spawners {
             kept: Mutex::default(),
             room,
             refused: Mutex::default(),
+            here: "this machine".to_owned(),
         }
     }
 
@@ -3104,15 +3107,7 @@ impl Spawners {
         owners: &[(String, i32)],
         claims: &[Claim],
     ) -> Result<(), String> {
-        let procs = host::heard(processes).map_err(host::Unproved::of_a_spawner)?;
-        let pid = host
-            .0
-            .ok_or("nothing names the process that says it, so no spawner is told")?;
-        let ticks = host.1.ok_or_else(|| {
-            format!("process {pid}'s start couldn't be read, so its spawner isn't told")
-        })?;
-        host::holds(procs, (pid, ticks), session, owners, claims)
-            .map_err(host::Unproved::of_a_spawner)?;
+        let (procs, (pid, ticks)) = self.host_of(host, session, processes, owners, claims)?;
         let status =
             status_of(&procs.join(spawner.0.to_string())).map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => format!("process {} has gone", spawner.0),
