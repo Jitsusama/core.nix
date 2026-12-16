@@ -110,6 +110,8 @@ reader finds the file before reading any.
 - `sense/`: what a cell asks to be told of an outside source.
 - `receptor.rs`, `stimuli.rs`, `feed.rs`: the cells that bring a
   source in, what they say, and the one cell each change is fed to.
+- `receptor/`: what a node counts of the cells each receptor reads
+  for, which no receptor's file says.
 
 ## The Builds a Machine Runs
 
