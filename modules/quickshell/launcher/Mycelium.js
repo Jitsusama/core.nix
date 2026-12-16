@@ -94,6 +94,9 @@ function ofPage(parts) {
 // day's carries, which Health's check of them steps to.
 const ALONE = ["mycelium", "cells", "carried"];
 
+// Agents' own row at home, which the first step into Agents from there holds.
+const OWN_ROW = "collection:agents";
+
 // Whether the agents daemon serves `place`, so a step to it is a watch of
 // its rows: the top, the lists, a thing's page, a lens and what a fold
 // holds. A name the daemon would read as two places, one with an empty
@@ -358,6 +361,67 @@ function opened(rows) {
         }
     }
     return places;
+}
+
+// Which of the places held lately is let go once they're too many, "" for
+// none: never one watched `now`, and one only ever watched ahead before one
+// he stepped into (`stepped`, by place), the longest since held first. So a
+// run of rows rested on costs him no place he was in while one he never
+// entered is still kept.
+function letGo(lately, now, stepped) {
+    const free = lately.filter(place => !now.includes(place));
+    return free.find(place => stepped[place] !== true) ?? free[0] ?? "";
+}
+
+// The place a row's step leads to, which is watched ahead of that step
+// while the selection rests on the row (MyceliumPlaces.qml's `ahead`): what
+// the row `watches`, and "" for one that steps nowhere. By Return or by l
+// and Tab alike: a cell's Return is an act of its own and its page is the
+// step l takes, which filled as late as any (B3QV1X, d22b478b).
+function rested(row) {
+    return String(row?.watches ?? "");
+}
+
+// Which place is watched ahead as the selection rests on a row that steps
+// to `rests`, "" for none. One whose rows are `held` from before, kept among
+// the places held lately, needs none: a step into it draws them at once and
+// its own watch brings them up to now. The one watched `ahead` already stays
+// so though its rows have come, since the launcher says the rest again as
+// the row under it is made again, and a watch let go then would be asked
+// anew at the step (B3QV1X, c228b58e).
+function aheadOf(rests, ahead, held) {
+    return rests === ahead || !held ? rests : "";
+}
+
+// What the journal is told as a step first holds `place`, so the steps
+// whose rows stood in their first frame can be counted at home: `held`,
+// whether any record of it was held as the step was taken, and `ahead`,
+// whether it was the place watched ahead then. Asked at the step, its rows
+// come a round trip after the step's own frame.
+function stepSaid(place, held, ahead) {
+    const stood = ahead ? "held ahead" : "kept from before";
+    const how = held ? stood : "asked at the step";
+    return `launcher: a step into ${place} of agents: its rows were ${how}`;
+}
+
+// Whether a step holds Agents, from the rows the steps hold: its own row
+// from home, a row of `maker`, its provider, as the step of Agents opened
+// straight into is, with no key (Launcher.qml's placeStep), or a row that
+// leads to a place of its. Only then is a place watched ahead. Read by the
+// key alone, Agents opened by its chord watched nothing ahead, and every
+// step from its top filled late. At home each letter he types is answered
+// between the daemon's servings, and a rest on a cell found there would
+// begin a page's watch and end the last one's ahead of the next letter's
+// finds, where typing is his commonest path by far (B3QV1X, 029167ce).
+function within(rows, maker) {
+    const own = row => row?.key === OWN_ROW || (maker !== null && row?.from === maker);
+    return (rows ?? []).some(row => own(row) || rested(row) !== "");
+}
+
+// The places watched: those the steps hold, in the order held, then the one
+// rested on where no step holds it.
+function watchedWith(wanted, ahead) {
+    return ahead === "" || wanted.includes(ahead) ? wanted : wanted.concat([ahead]);
 }
 
 // What a `mycelium:` link asks Agents to open, from what follows its

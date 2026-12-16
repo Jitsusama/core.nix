@@ -222,6 +222,62 @@ QtObject {
             ["cells", "lens/standing/moving", "lens/network/repo.kelp", "networks",
                 "cell/TIDE01", "health"].map(place => Mycelium.catalogued(place)),
             ["whole", "list", "list", "", "", ""]);
+        // The place watched ahead of a row's step, while the selection rests on it.
+        Expect.same("a row rested on names the place its step leads to, by Return or by l"
+            + " where Return is an act of its own, and none where it steps nowhere or no row"
+            + " is selected",
+            [{ watches: "machines" }, { watches: "cell/TIDE01", returnsFirst: false },
+                { watches: "cell/TIDE01", returnsFirst: true }, { name: "Landed" }, null,
+                undefined].map(row => Mycelium.rested(row)),
+            ["machines", "cell/TIDE01", "cell/TIDE01", "", "", ""]);
+        // A place whose rows are held from before needs no watch ahead, and the one
+        // watched ahead already stays so once its rows have come.
+        Expect.same("a rest begins a watch ahead of a place none of whose rows is held, none"
+            + " of one kept from before, and keeps the one it began though its rows came",
+            [["machines", "", false], ["machines", "", true], ["machines", "machines", true],
+                ["health", "machines", true], ["health", "machines", false],
+                ["", "machines", false]].map(one => Mycelium.aheadOf(one[0], one[1], one[2])),
+            ["machines", "", "machines", "", "health", ""]);
+        Expect.same("a step says where its rows stood as it was taken",
+            [[true, true], [true, false], [false, false], [false, true]]
+                .map(one => Mycelium.stepSaid("machines", one[0], one[1])),
+            ["launcher: a step into machines of agents: its rows were held ahead",
+                "launcher: a step into machines of agents: its rows were kept from before",
+                "launcher: a step into machines of agents: its rows were asked at the step",
+                "launcher: a step into machines of agents: its rows were asked at the step"]);
+        const ours = { name: "agents" };
+        const theirs = { name: "sessions" };
+        Expect.same("a place is watched ahead only while a step holds Agents, by its own row"
+            + " from home, the keyless row of Agents opened straight into, or a row leading"
+            + " to a place of its, never at home nor in another collection, where a rest on"
+            + " a row his typing found would begin a watch",
+            [[{ key: "collection:agents" }], [{ key: "", from: ours }],
+                [{ key: "cell", watches: "cell/TIDE01" }],
+                [{ key: "collection:agents" }, { key: "machines", watches: "machines" }], [],
+                [{ key: "collection:sessions", from: theirs }], [{ key: "", from: theirs }],
+                [null], undefined].map(rows => Mycelium.within(rows, ours)),
+            [true, true, true, true, false, false, false, false, false]);
+        Expect.same("with no provider said, a keyless row holds Agents for nobody",
+            Mycelium.within([{ key: "" }], null), false);
+        Expect.same("the places watched are the steps', then the one rested on, once",
+            [[""], ["networks"], ["machines"], ["mycelium"]]
+                .map(([ahead]) => Mycelium.watchedWith(["mycelium", "networks"], ahead)),
+            [["mycelium", "networks"], ["mycelium", "networks"],
+                ["mycelium", "networks", "machines"], ["mycelium", "networks"]]);
+
+        // Which place held lately is let go: never one watched now, one only watched ahead
+        // before one stepped into, the longest since held first.
+        const lately = ["networks", "machines", "cell/TIDE01", "health"];
+        const stepped = { networks: true, machines: true, health: true };
+        Expect.same("one only watched ahead goes before any stepped into; with none, the"
+            + " longest since held; never one watched now; and none where all are",
+            [Mycelium.letGo(lately, [], stepped),
+                Mycelium.letGo(lately, ["cell/TIDE01"], stepped),
+                Mycelium.letGo(lately, ["networks", "cell/TIDE01"], stepped),
+                Mycelium.letGo(lately, ["cell/TIDE01"], {}),
+                Mycelium.letGo(lately, lately, stepped)],
+            ["cell/TIDE01", "networks", "machines", "networks", ""]);
+
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });
         Expect.same("Footprint by its", Mycelium.linked("footprint"), { place: "footprint" });

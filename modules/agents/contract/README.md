@@ -1704,8 +1704,17 @@ finds itself doing one of those asks for the row instead.
 
 - **One place watched a step.** `mycelium` is watched while Agents is in
   reach; each place stepped in to is watched as it opens and let go as it
-  is left. A drawer is read from the thing's own record, never from a
-  second watch.
+  is left. One more is watched ahead of its step: the place the selected
+  row steps to, by Return or by l where its Return is an act, once the
+  launcher says the selection has rested on that row (its one rest, kept
+  for every place), so the step finds its rows held. It is the watch the
+  step would ask, made sooner, of its rows and head and no drawer's key;
+  nothing is drawn or told of it until the step is taken, and the one
+  rested on before is let go as the next rests. Only while a step holds
+  Agents, so a row found by typing at home begins none, and only of a
+  place none of whose records the shell holds: one kept from a step
+  before is drawn from what is kept and watched as it is stepped into. A drawer is read from
+  the thing's own record, never from a second watch.
 - **A step follows `to`.** A `to` this page lists under The Places opens
   under the row. Where the row is another thing's own (a cell in a
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,

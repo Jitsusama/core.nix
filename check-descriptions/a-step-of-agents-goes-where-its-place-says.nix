@@ -8,7 +8,15 @@
   Landed, Start New Work, the Queue, Receptors, Carried, Spec, Asked For, a quest, a repository
   and a budget are the launcher's own; a place nothing serves is no step; a place's parts are
   written with their colon, slash and percent escaped and read back whole; a mycelium: link
-  names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; the
+  names the top, Health, Footprint, a cell's page, a quest or a budget and nothing else; a row
+  rested on names the place its step leads to, to be watched ahead of the step, by Return or
+  by l where its Return is an act of its own, and that place is watched beside the steps', once,
+  and only while a step holds Agents, by its own row from home, the keyless one of Agents
+  opened straight into, or one leading to a place of its; a rest begins a watch ahead of
+  no place whose rows are held from before and keeps the one it began though its rows came;
+  a step says in one line where its rows stood as it was taken; of
+  the places held lately the one let go is never one watched now, and one only watched ahead
+  before one stepped into; the
   collections that hold a place of the launcher's are named once each, and the rows whose
   making no longer says whether they hold anything, of those kept as a line or a step, are
   named by place, with those their place serves no more; a cell's answer is made of whether

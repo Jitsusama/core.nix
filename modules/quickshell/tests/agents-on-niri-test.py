@@ -2972,13 +2972,36 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
 
     A heading is never selected: the selection lands on the first row, j and k step over
     headings, and the gutter numbers only the rows (VKCF3Z, e1eb0ebe; Y2YBTS, fc1b8044).
+
+    Its rows come with the Return that steps in: the place a row steps to is watched while
+    the selection rests on the row, where watched only once stepped into its rows came a
+    round trip after the step's own frame, drawn as a second change for the key, 72 to 83
+    ms from it on his laptop (his journal, 2026-12-15).
     """
     opened(shell)
     shell.down_to("Networks")
+    # Room for Networks, watched ahead once the selection has rested on its row, to answer
+    # before the Return.
+    time.sleep(PAST_A_ROUND_TRIP)
+    since = shell.mark()
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Networks was presented %s ms on", took)
     shell.launcher_until(lambda shown: shown["rows"] == NETWORKS)
     shell.launcher_until(on_key(at_rest("repository")))
+    # Room for a change told after the step to be drawn and reported, were there one.
+    time.sleep(PAST_A_ROUND_TRIP)
+    reports, _ = shell.said_since(since)
+    # The shell names the place as its provider does, in lower case. Watched only once
+    # stepped into, the step says "act moved in agents: the rows it holds as it stepped"
+    # here, and with its rows held as it steps it says no act moved at all.
+    late = [said for said in reports if said.startswith("act moved in agents")]
+    assert not late, f"Networks' rows came as a change after the step, not with it: {late}"
+    # The step says where its rows stood as it was taken: held ahead of it, or kept from a
+    # step before, and never asked only then, which is the fill a round trip late.
+    steps = [said for said in reports if "a step into networks of agents" in said]
+    assert steps and "asked at the step" not in steps[0], (
+        f"the step into Networks didn't say its rows stood for its first frame: {steps}"
+    )
     shoot("agents-networks")
     # The gutter numbers the rows in view and no heading, one to the last: all of them while
     # they fit, as at 1, and fewer on a screen at 2, where the card holds three rows' room.
