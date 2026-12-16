@@ -4768,7 +4768,15 @@ Three seams shape a link:
   proven, since this node's own dial reached that worker under the
   name held to the dial; the node books it so, and takes that
   worker's end of it for its starter (frame 18,
-  `{"Starter": address}`). The machine that keeps copies, a worker
+  `{"Starter": address}`). A node where a person works begins such
+  a lane only while fewer than four of that worker's lanes go on
+  its machine: the holds that still run whose newest start the
+  worker relayed, and its starts still beginning, an arrival
+  counted as neither. The bound is each worker's own, with none
+  for all workers together, and one past it is refused as
+  `<machine> begins no more lanes for <worker>, which it dialled: 4
+  of them run there now, the most at once, so sprout again once one
+  ends, or on another machine`. The machine that keeps copies, a worker
   by its way in too, is let neither. Each other of a worker's
   starts, and its steers, updates, carries, ends and takes are
   refused (what it asks: a carry to a worker is Carrying a Quest's
