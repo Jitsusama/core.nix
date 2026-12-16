@@ -17,10 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
-use crate::group::{Group, Pattern};
+use crate::group::Pattern;
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
+use crate::record::{Begins, Cause, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -36,6 +36,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod draft;
+pub use draft::Draft;
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -1943,32 +1945,6 @@ pub struct Shares {
     pub scratch: PathBuf,
     /// The account's home folder.
     pub home: PathBuf,
-}
-
-/// A message as a client writes it; the node gives it its id and time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Draft {
-    /// Who sends it: an address, or a person's name.
-    pub from: String,
-    /// The groups it goes to.
-    pub groups: Vec<Group>,
-    /// What it asks of those who hear it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<Intent>,
-    /// What is said.
-    pub text: String,
-    /// The message it answers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub re: Option<String>,
-    /// The realm it is for, by a flow, if not this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub realm: Option<String>,
-    /// That it only proposes an answer to what `re` names, for the
-    /// person behind those asked to confirm, so it answers no question
-    /// itself, as the unanswered index reads it. A crossing doesn't carry
-    /// it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proposes: bool,
 }
 
 /// How lines fared on a link with `machine`, as its end on this
