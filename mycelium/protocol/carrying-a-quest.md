@@ -629,6 +629,28 @@ parked hold, a refusal, a node too old for the ask, no link or no
 answer, leaves the step to fail as it does, and so does the four
 hours' end. A node that has stopped asks none, and a command's own
 carry, which has no link to ask by, asks none.
+Where that machine is one asked each start first, which takes the
+quest's handover only once it let an arrival of the carry, an arrival
+that still runs so may have nothing whole to begin from: the machine
+has not said it holds the session's done file, and nothing of the
+quest crossed for those 5 minutes. The carry then looks once more at
+what runs there and, where that look reads and shows the session
+neither running nor parked under its start's hold, asks that
+machine's node to end the hold, as a start this node relayed
+(`"End"`, A Link). Ended, the step fails, its line saying `NAME
+started on THERE, but THERE never said it holds its done file and
+nothing of QUEST crossed to it for the length of this wait, so its
+arrival there had nothing whole to begin from and was ended at HERE's
+asking; HERE's node starts it on HERE again once THERE's node says
+that arrival began no session`, and the node asks after it as after
+any carry failed at this step (below). Not ended, the 5 minutes begin
+again as for any arrival that still runs, and the `doing` line ends
+`; THERE hasn't said it holds the done file of NAME, but its arrival
+there wasn't ended: WHY`. An arrival whose done file that machine
+holds, or of which what it holds can't be told, is ended by no carry:
+it is fetching its trees. A session that begins in the hold between
+that last look and the end is ended with it, and rests closed on both
+machines until a person opens it.
 A `doing` line of `answer` says what has yet to cross, at most, at
 first sight and no more than every half minute it moves, while a
 start may still come up; the step fails after 5 minutes of nothing
