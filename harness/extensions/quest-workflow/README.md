@@ -973,8 +973,14 @@ while it waits its turn leaves without running.
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
-  else the address of the quest that session is on, else
-  nothing. A quest is theirs where it says `person`, or says
+  else the address of the quest that session is on, else the
+  cell its node says asked the session's start with nobody behind
+  it (`sessions/asked-alone-at-birth.ts`), else nothing. The cell
+  is named by its hypha's address, or by its session's own where
+  it has no hypha: that one ends with its session, and reads as
+  an asker that ended once the session's presence names its end
+  (`lib/mesh/own-flow.ts`).
+  A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open,

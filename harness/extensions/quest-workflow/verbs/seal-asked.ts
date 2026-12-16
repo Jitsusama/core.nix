@@ -83,6 +83,7 @@ import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
+import { askedAloneAtBirth } from "../sessions/asked-alone-at-birth.ts";
 import type { QuestState } from "../state.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
@@ -100,15 +101,20 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
  * says of who asked for it: the person, where a line of theirs
  * stands in its log; else the quest the session is on, by its
  * address, since a session at work on one makes another for that
- * work. Nothing where neither says, which is read as the person's:
- * unsure is theirs.
+ * work; else the cell its node says asked the session's start, with
+ * nobody behind it, since the first hypha such a session makes is
+ * that start's work (../sessions/asked-alone-at-birth.ts). Nothing
+ * where none of them says, which is read as the person's: unsure is
+ * theirs.
  */
-export function askerAtBirth(
+export async function askerAtBirth(
 	session: ExtensionContext,
 	loaded: string | null | undefined,
-): Readonly<Record<string, string>> {
+): Promise<Readonly<Record<string, string>>> {
 	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
-	return loaded ? { [ASKER]: questAddress(loaded) } : {};
+	if (loaded) return { [ASKER]: questAddress(loaded) };
+	const cell = await askedAloneAtBirth();
+	return cell === undefined ? {} : { [ASKER]: cell };
 }
 
 /**

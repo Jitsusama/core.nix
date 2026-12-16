@@ -102,7 +102,10 @@ describe("a quest made by a session a cell started", () => {
 		const readme = await made(buildState(), "Calm Water");
 
 		expect(splitFromIn(readme)).toBe("CELL42");
+		// Asked twice, each on a connection of its own: of the cell it
+		// split from, and of who asked for it (asked-alone-at-birth.ts).
 		expect(heard.connections.map((on) => on.said)).toEqual([
+			[{ StartedOwn: {} }],
 			[{ StartedOwn: {} }],
 		]);
 	});
@@ -115,11 +118,12 @@ describe("a quest made by a session a cell started", () => {
 		const heard = await node(() => [countedToward({ cell: "CELL42" })]);
 		const state = buildState();
 		await made(state, "Calm Water");
+		const asked = heard.connections.length;
 
 		const second = await made(state, "Still Water");
 
 		expect(splitFromIn(second)).toBeUndefined();
-		expect(heard.connections.length, "asked for the first alone").toBe(1);
+		expect(heard.connections.length, "asked for the first alone").toBe(asked);
 	});
 
 	it.each([
