@@ -80,7 +80,7 @@ import { tendLeftFolders } from "./tree-taken.ts";
 import {
 	agedParks,
 	type ParkedPassed,
-	parkedSaid,
+	signsSaid,
 	useSigns,
 } from "./use-signs.ts";
 
@@ -516,7 +516,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 						signs.busyAmong,
 					)
 				: {};
-		line = { ...said(outcome), ...parkedSaid(parkedPassed), ...left };
+		line = { ...said(outcome), ...signsSaid(parkedPassed), ...left };
 		const aside = await setAsideCounted(outcome);
 		line = { ...line, ...aside.line };
 		setAsideTold = aside.told;

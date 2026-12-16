@@ -1,6 +1,8 @@
 /**
  * A token a read sends to be let in: asking a command for one, and
- * sending it to the page's own origin and nowhere else.
+ * sending it to the page's own origin and nowhere else. A browser
+ * that is sent somewhere is lent one the same way, for its stay
+ * there (`session/lending.ts`).
  *
  * The token is the machine's to lend and a secret while it lasts, so
  * it is held to four things. It is never written or said: a command
@@ -148,16 +150,19 @@ function sendsOff(page: Page, request: HTTPRequest, origin: string): boolean {
  * the tab back, to the origin or to an empty page it can still write
  * in, and what is asked from there is no longer the read's own
  * asking.
+ *
+ * Answers with what ends the sending, for a tab that outlasts what
+ * it was lent for: the token is spent, and the page's requests are
+ * held no longer.
  */
 export async function sendToken(
 	page: Page,
 	url: string,
 	sent: Sent,
-): Promise<void> {
+): Promise<() => Promise<void>> {
 	const origin = new URL(url).origin;
 	let spent = false;
-	await page.setRequestInterception(true);
-	page.on("request", (request) => {
+	const held = (request: HTTPRequest): void => {
 		if (request.isInterceptResolutionHandled()) return;
 		if (sendsOff(page, request, origin)) spent = true;
 		const headers = request.headers();
@@ -168,7 +173,14 @@ export async function sendToken(
 		// A request the page gave up on can't be let go, which is no
 		// fault of the read.
 		request.continue(going).catch(() => undefined);
-	});
+	};
+	await page.setRequestInterception(true);
+	page.on("request", held);
+	return async () => {
+		spent = true;
+		page.off("request", held);
+		await page.setRequestInterception(false);
+	};
 }
 
 /**
