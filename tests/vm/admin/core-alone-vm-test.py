@@ -201,9 +201,11 @@ def test_the_portal_opens_that_cell_lists_it_and_offers_the_nodes_places(
 ) -> None:
     """The portal opens the cell by its address, offers the node's places and lists the cell."""
     said = "journalctl -t portal --no-pager | grep -F"
-    portal.wait_until_succeeds(
-        f"{said} 'opened on' | grep -F {shlex.quote(NAMED)}", timeout=FOLLOWING
-    )
+    # It opens on the address the sprout said, which the session leaves for its quest's a
+    # moment after it is present: the portal follows it there and shows it by its name, which
+    # it says as it opens or as it follows, whichever came first.
+    portal.wait_until_succeeds(f"{said} 'opened on'", timeout=FOLLOWING)
+    portal.wait_until_succeeds(f"{said} {shlex.quote(f'({NAMED})')}", timeout=FOLLOWING)
     # New work asked with its place to be named: the line asks where, and Tab writes on it
     # the first place the node lists.
     typed(portal, ":Sprout! count the kelp", "Enter")

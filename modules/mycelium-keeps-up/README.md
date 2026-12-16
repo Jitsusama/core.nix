@@ -49,7 +49,7 @@ next look, at whatever the green then is, and two reds running are kept,
 with the failed tests' names, and told. What passed is asked for at a
 later look whatever the green then is, with nothing built again. One the
 green is behind is the ref taken back from under it: that pass is given
-up, kept in the record and told once, and never asked for, the green
+up, kept in the record and told once, and asked for no more, the green
 being weighed as any other inside the pace that pass began; a ref two
 builders set out of order reads the same, and costs the Mac a build six
 hours on. An ask
@@ -109,19 +109,26 @@ this ask as it does any.
 
 The look can't tell a refusal that is the machine's, as that hold or a
 call that is on, from one that is the commit's. So while such a hold
-stands, each green is built, put off for six hours, given up and told
-with the refusal's own words, and the green after it is built: one
-build in six hours, as with no hold, and a telling for each. The file
-above stops the builds too. Nor does the count fall: refusals that were
-the machine's and days apart, as seven calls that each met an ask, give
-a good commit up as one refused for good is, and the green after it is
-built and asked for in its place.
+stands, each green is built, put off until its refusals have counted
+six hours, given up and told with the refusal's own words, and the
+green after it is built: no more than one build in six hours, as with
+no hold, and a telling for each. The file above stops the builds too.
+Nor does the count fall: refusals that were the machine's and days
+apart, as seven calls that each met an ask, give a good commit up as
+one refused for good is, and the green after it is built and asked for
+in its place. A person takes a giving up back by removing `refused`
+from the state, while no newer green has passed here: the commit is
+asked for again at the next look. The file keeps an ask that failed
+twice as well, so removing it has that commit asked for again too.
 
 Two earlier builds of this, core a101f9b2 and 82437958, which no
 machine ran, kept a time in `put-off` where this keeps a count. A Mac
 taken back to either reads the count as a time and gives that commit up
-at its next refusal: remove `put-off` from the state first. The builds
-before those keep no such file.
+at its next refusal. So lay `held` first, which stops every look that
+opens after it, and wait until the last look in the log has ended,
+since one already asking writes the file as its ask ends. Then remove
+`put-off` from the state, and remove `held` once the Mac runs the
+earlier build. The builds before those keep no such file.
 
 ## What It Keeps
 
@@ -184,8 +191,8 @@ each line under the time it was said.
 
 It tells nobody that it waits: a Mac on battery for a week, one a
 fenced command holds by laying a lock or naming a process cargo, or one
-whose ask update-to-main refuses, for its first six hours, says so only
-in its record. It
+whose ask update-to-main refuses, until its refusals have counted six
+hours, says so only in its record and its log. It
 judges no signature: it builds any commit the remote's main holds, and
 whoever can put a commit there can as well have the host sign a merge of
 it, so the signature is left to update-to-main, before anything is

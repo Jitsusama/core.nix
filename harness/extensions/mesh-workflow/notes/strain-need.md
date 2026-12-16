@@ -32,6 +32,13 @@ one need, with no turn of its model and nobody's word
   name only the cells that turned it away, never its asker. Where no
   other cell works on a word of it and the session may start one, a
   cell is started beside it ([A Need Nobody Holds](need-starts.md)).
+  A cell found that shares fewer than two words of it, or was itself
+  put 30 in the hour, is offered nothing and sent nothing: on 16
+  December a need went by the one word «work» to the two busiest
+  cells, which each spent a turn saying it was none of theirs. Such a
+  need is as one no cell holds: a cell is asked for beside the
+  strained one where the session may start one, and elsewhere it is
+  kept as `unneeded` with why, a try.
   The cell it reached may turn it away, and it goes on as any need
   does ([A Need Sent On](need-sent-on.md)), past two cells and not
   three: the asker's pass over itself takes one of the three places
@@ -58,6 +65,11 @@ one need, with no turn of its model and nobody's word
 
 ## What It Does Not Yet Hold
 
+- **Two shared words may still say nothing.** Words most cells' work
+  holds (the workflow's own, the repository's) count as any other, and
+  a need sent on after a «not mine» goes by routing's own rule, one
+  word or more. The needs record keeps the cell found though it was
+  sent nothing; the record of strains says what came of it.
 - **The session hears a taker's «not mine».** A cell that turns the
   need away answers its asker, as it must for the need to go on, so
   the overloaded cell is put one more message, about a need its

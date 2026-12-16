@@ -261,13 +261,13 @@ impl Doubled {
 /// hears no room beside it says fewer doubles than home, and two nodes
 /// may name different holders.
 #[must_use]
-pub fn doubles(
-    sessions: &[Session],
+pub fn doubles<'a>(
+    sessions: impl IntoIterator<Item = &'a Session>,
     booked: impl Fn(&Session) -> bool,
 ) -> HashMap<String, Doubled> {
     let mut living: HashMap<&str, Vec<&Session>> = HashMap::new();
     for session in sessions
-        .iter()
+        .into_iter()
         .filter(|session| crate::state::lives(session))
     {
         if let Some(quest) = session.quest.as_deref() {

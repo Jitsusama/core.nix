@@ -434,7 +434,10 @@ ask() {
       waits "ask ${rc}" "${why}" "${said}"
     fi
     bad=2
-    how="ended ${rc} with no switch begun, and its asks that ended so have counted ${pace} s,"
+    # The count is of every ask put off, refused or unanswered, and
+    # of no other: one that failed with no switch begun is a failure.
+    # So it is said of those and not of this one's ending.
+    how="ended ${rc} with no switch begun, and its asks put off so far have counted ${pace} s,"
     how+=" the time from one to the next for ${most} s at most, asked for ${input} at ${target}"
   else
     # A switch that fails goes back to the system it left, and each of
@@ -488,7 +491,7 @@ export GIT_NO_LAZY_FETCH=1
 # for first, with nothing built, whatever the green now is: its ask
 # waited for someone to leave the Mac, or for update-to-main, and the
 # ref moved meanwhile. One whose ask failed twice, or was given up, is
-# left. And one the green is behind is never asked for: the ref was
+# left. And one the green is behind is asked for no more: the ref was
 # taken back from under it since it passed, so the pass is given up,
 # kept in the record once, and isn't asked for when the green is past
 # it again; the green is weighed below as any other, inside the pace
@@ -507,7 +510,7 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
       exit 0
     fi
     subject=${passed}
-    say "the green is behind what passed here, so that pass is given up and never asked for"
+    say "the green is behind what passed here, so that pass is given up and asked for no more"
     once "set back" "the green is behind what passed here, so that pass is given up"
     subject=${green}
     echo "none ${passed_at}" >"${state}/passed"
@@ -518,7 +521,7 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
     # be one already asked for or kept red, so it promises neither.
     said="the green, ${green}, is behind ${passed}, which passed here and whose ask hadn't gone"
     said+=" through: the ref was taken back or set out of order, so that pass is given up and"
-    said+=" never asked for, and the green is weighed here as any other"
+    said+=" asked for no more, and the green is weighed here as any other"
     tell "${passed}" "${said}"
     passed=""
   fi
