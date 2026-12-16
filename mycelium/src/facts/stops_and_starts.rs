@@ -172,6 +172,33 @@ impl Looks {
             .map(|(name, met)| (name.clone(), met.seen(now)))
             .collect()
     }
+
+    /// What the node on `own` reads at `now` of whether it is the
+    /// one to act.
+    #[must_use]
+    pub fn judged(&self, own: &str, now: Instant) -> Judged {
+        todo!("what {own} reads at {now:?} of {} machines", self.0.len())
+    }
+}
+
+/// What a node that stops and starts machines reads, at one look,
+/// of whether it is the one to act ([`Looks::judged`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Judged {
+    /// Whether it began to look less than [`HEARD_WITHIN`] ago, or
+    /// never: a link may not yet have spoken of a machine that
+    /// looks, so it is the one to act on nothing whatever it has
+    /// seen.
+    pub listens: bool,
+    /// Whether it is the one to act ([`acts`]), which it never is
+    /// while it listens.
+    pub acts: bool,
+    /// Each other machine met and not yet seen to change, in the
+    /// order of their names: any one keeps it from acting.
+    pub unknown: Vec<String>,
+    /// The machine it stands down to: the first by name that it
+    /// hears and that is before its own.
+    pub yields_to: Option<String>,
 }
 
 /// Whether the node on `own`, which stops and starts machines, is
