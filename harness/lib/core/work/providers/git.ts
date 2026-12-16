@@ -40,6 +40,7 @@ import {
 	namedIn,
 	namingCount,
 } from "../tree-entries.ts";
+import { clearLeft, leftAt } from "../tree-taken-file.ts";
 
 /**
  * The exit code the fence's guard answers a git it won't run with, as a
@@ -480,6 +481,12 @@ export function createGitTreeProvider(deps: {
 	 * filesystem unless told.
 	 */
 	subvolumes?: (stateDir: string) => Promise<boolean>;
+	/**
+	 * Whether anything stands in one of `folders`: asked of the folders
+	 * a sweep left below a tree's path for a parked session, which a cut
+	 * there removes. Nothing is asked, and they go, where none is given.
+	 */
+	standsIn?: (folders: readonly string[]) => Promise<boolean>;
 }): TreeProvider {
 	const subvolumes = deps.subvolumes ?? onBtrfs;
 	const root = rootKeeper(deps.stateDir);
@@ -598,6 +605,17 @@ export function createGitTreeProvider(deps: {
 			// can only fail: on 20 November a snapshot cut from a clone the
 			// fence doesn't guard made every later one at its commit die on
 			// git's bare `already exists`, which says neither why nor what to do.
+			// What a sweep left there for a parked session is cleared first,
+			// unless a session stands in a folder of it that would go.
+			const left = leftAt(path);
+			if (left !== undefined) {
+				if (left.folders.length > 0 && (await deps.standsIn?.(left.folders))) {
+					throw new Error(
+						`${displayPath(path)} can't be cut now: a session stands in a folder below it that a sweep made again for a parked session, and a cut removes that folder. Ask once it has ended, or for a tree at a new branch.`,
+					);
+				}
+				clearLeft(left);
+			}
 			if (holdsAnything(path)) {
 				throw new Error(
 					unreadTree(

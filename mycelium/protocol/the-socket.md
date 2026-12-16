@@ -5675,6 +5675,50 @@ that are held so, and goes with them where those are over. By these
 the ask of a hold that reads as here finds a session ([A Hold That
 Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
 
+A cell that asks for a cell is answered as the holder holds, before
+any session stands in that hold, and a naming's line says neither
+when nor the address its session goes by. So the first session the
+book keeps as naming a start's hold is kept on that start as its
+`first_session`, `{"session", "address", "at"}`: the session's id,
+the address its presence goes by, and `at`, when the book was told
+of the naming, in milliseconds since the epoch, which is not when
+the session began. The address is that presence's own word, as is
+the quest the telling below names, and neither proves anything. It
+is kept once a start: of a start that kept no session before that
+judgement, by the first session the judgement tells the book of
+where more than one names the hold, and only where the node holds
+an address of that session that could be one, 1 to 32 letters and
+digits. A start that keeps a session already gains none, so no
+start a node from before this wrote that a session named says one.
+The file says it once, on a line of its own appended as a naming's
+is, `{"first": {"machine", "held", "session", "address", "at"}}`.
+Read back, such a line says the first session of the newest start
+of that machine and hold above it in the file, where that start
+says none, and one with no such start above it is passed over. A
+file written again says it as its start's `first_session` and holds
+no such line. A node from before this line passes it over as a line
+it can't read, and a file that node writes again says none of them.
+Where the line can't be appended the log says `the first session to
+name a hold isn't kept in FILE: ERROR. The start keeps it while
+this node runs, and the file says it when it is next written
+whole`. As its book keeps one, the node that was asked the start,
+and no node the start was relayed to, tells the cell that asked for
+it, where the start began new work and its line names a cell as its
+asker: once, as a finding, `ADDRESS stands on MACHINE as the cell
+you asked for, "TITLE": held there as HELD, in QUEST, N s after you
+asked at HH:MM:SSZ.` `, "TITLE"` is said where the start named
+one; `, in QUEST` where the session's presence says a quest that
+could be a quest's id; `under what is no id` in place of `as HELD`
+where the hold could be no hold's id; N is the whole seconds from
+the start's asking to `at`; and the time is when the start was
+asked, in UTC. A start the person asked, one that brings a session
+in or back, and one whose line names no cell as its asker tell
+nobody: the `start` kind's record says the same of each ([The
+Daemon Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
+Where the finding can't be sent the log says `ASKER isn't told that
+ADDRESS stands on MACHINE as the cell it asked for: ERROR. The
+start's record says it, and nothing sends this again`.
+
 A start is answered the moment its holder holds, so a program that
 leaves a moment later ends a hold no session ever named, and
 nothing else this node keeps says that it began or that it went.
@@ -10994,7 +11038,17 @@ changes nothing that runs. An act is never placed: it runs on the
 machine named or nowhere, counts for no cores, and no machine is
 made for it. One handed on to another machine counts as a run handed
 on to it does, from before that machine answers until the act says
-how it ended, so that machine isn't let go under it.
+how it ended, so that machine isn't let go under it. One the node
+itself asks for a session of a worker machine, through its worker
+socket ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), says
+the address of that session, which the node proved there. One that
+came over a link runs on this machine, where its link's end pinned
+it, whatever machine it names, but for one a worker this node
+dialled asks of one other machine: that is handed on to the machine
+named over this node's link, counted among the runs this node takes
+for that worker, and kept here `from` the worker, `on` the machine
+named ([A Link](a-link.md#a-link), a worker's run).
 
 The machine named runs the words it declares, as its node's own
 account, through no launcher, no fence and no shell, in `/`, with

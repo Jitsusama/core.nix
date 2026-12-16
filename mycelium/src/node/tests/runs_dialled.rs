@@ -16,7 +16,7 @@ use super::runs_made_alike::begun;
 use super::*;
 
 /// A worker skiff dialled.
-const WORKER: &str = "osprey";
+pub(super) const WORKER: &str = "osprey";
 
 /// A quest the worker's session works, which skiff doesn't share.
 const THEIRS: &str = "QEST-20261216-THEIRS";
@@ -28,7 +28,7 @@ const SAYS_WHERE: &str = "echo ${FENCED:-unfenced}; pwd -P; echo \"$TMPDIR\"";
 /// Skiff, a machine a person works on that keeps no maker, its
 /// asker a link's end, keeping a scratch under `dir` and [`WORKER`]
 /// as a worker it dialled.
-fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
+pub(super) fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
     let (mut link, _) = a_machine(dir, Keeps::None, true);
     link.scratch = Some(dir.join("scratch"));
     link.store.mark_worker(WORKER, true);
@@ -37,7 +37,7 @@ fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
 
 /// A run of `script` on skiff as its link's end hands on one that
 /// `machine` asked for [`THEIRS`], naming no folder.
-fn asked_from(machine: &str, script: &str) -> Run {
+pub(super) fn asked_from(machine: &str, script: &str) -> Run {
     Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
