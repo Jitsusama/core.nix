@@ -133,12 +133,8 @@ export function weighed(
 	own: readonly string[],
 	live: (address: string) => boolean,
 ): Weighed {
-	const counted = messages.filter(
-		(one) => one.fromRealm === undefined && !readsAsReceptor(one.from),
-	);
-	const mine = counted.filter(
-		(one) => isPutTo(one, own) && !own.includes(one.from),
-	);
+	const counted = messages.filter(countsForACell);
+	const mine = counted.filter((one) => isPutToCell(one, own));
 	const others = heardBy(counted);
 	for (const address of [...others.keys()]) {
 		if (own.includes(address) || !live(address)) others.delete(address);
@@ -149,6 +145,25 @@ export function weighed(
 		median: medianHeard(others),
 		cells: others.size,
 	};
+}
+
+/** Whether a message counts toward what any cell was put. */
+function countsForACell(message: Message): boolean {
+	return message.fromRealm === undefined && !readsAsReceptor(message.from);
+}
+
+/**
+ * Whether `message` counts toward what the cell answering to `own`
+ * was put: put to it by address, by another cell of its own realm.
+ * What a session counts as it hears and what a judging counts from the
+ * folder are this one reading, so the two never disagree.
+ */
+export function isPutToCell(message: Message, own: readonly string[]): boolean {
+	return (
+		countsForACell(message) &&
+		isPutTo(message, own) &&
+		!own.includes(message.from)
+	);
 }
 
 /** Whether a cell so weighed stands overloaded. */

@@ -1,8 +1,9 @@
 /**
  * A cell's own overload put as a need (lib/mesh/strain.ts says why):
- * what is put to this peer by address is counted as it is heard, and
- * once the count passes the bar the hour's messages are read once to
- * judge it against the median cell. A peer that stands overloaded
+ * what is put to this peer by address is counted as it is heard, from
+ * the hour before the session started on, and once the count passes
+ * the bar the hour's messages are read once to judge it against the
+ * median cell. A peer that stands overloaded
  * puts one need a day about what it works on, past itself, by the
  * road mesh_send's `need` takes (need.ts): to a cell that works on
  * some of it, found from this peer's own ties, or to a cell started
@@ -20,19 +21,15 @@
  */
 
 import { homeOf, NEED } from "../../../lib/mesh/group.ts";
-import {
-	isPutTo,
-	type Message,
-	senderIdentity,
-} from "../../../lib/mesh/message.ts";
+import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import { isUnread } from "../../../lib/mesh/message-file.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import { needId } from "../../../lib/mesh/need-route.ts";
 import { keptNeedStarts } from "../../../lib/mesh/need-start.ts";
-import { readsAsReceptor } from "../../../lib/mesh/receptor.ts";
 import {
 	easedFrom,
 	HEARD_WINDOW_MS,
+	isPutToCell,
 	keepStrain,
 	OVERLOADED_FROM,
 	overloadedKey,
@@ -103,8 +100,17 @@ export function strainHearer(
 	where: StrainAt,
 ): (heard: readonly Message[]) => void {
 	const now = where.now ?? Date.now;
-	// When each message put to this peer was stamped, within the window.
-	let stamps: number[] = [];
+	// When each message put to this peer was stamped, by its id, within
+	// the window.
+	const stamps = new Map<string, number>();
+	const count = (message: Message): void => {
+		stamps.set(message.id, Date.parse(message.at));
+	};
+	// Whether the hour before this session started has been counted. A
+	// new harness is laid several times an hour and each lay starts the
+	// session again, so a count that began at nothing each time would
+	// never reach the bar for the very cells put the most.
+	let seeded = false;
 	// When the next judging may come.
 	let next = Number.NEGATIVE_INFINITY;
 	let judging = false;
@@ -112,18 +118,38 @@ export function strainHearer(
 	let stands: boolean | undefined;
 	const weigh = (at: Local): void => {
 		const moment = now();
-		stamps = stamps.filter(
-			(stamp) => stamp > moment - HEARD_WINDOW_MS && stamp <= moment + AHEAD_MS,
-		);
+		for (const [id, stamp] of stamps) {
+			const within =
+				stamp > moment - HEARD_WINDOW_MS && stamp <= moment + AHEAD_MS;
+			if (!within) stamps.delete(id);
+		}
+		if (judging || moment < next) return;
+		if (!seeded) {
+			judging = true;
+			void hourRead(at, moment)
+				.then((messages) => {
+					const own = at.peer.addresses;
+					for (const one of messages) if (isPutToCell(one, own)) count(one);
+					seeded = true;
+				})
+				.catch(() => {
+					// Uncounted, and read again no sooner than a judging would be.
+					next = moment + JUDGED_AGAIN_MS;
+				})
+				.finally(() => {
+					judging = false;
+					if (seeded) weigh(at);
+				});
+			return;
+		}
 		// The record is read before the first judging, so a peer that stood
-		// before it started again is judged for easing though its count
-		// here begins at nothing.
+		// before it started again is judged for easing whatever its count.
 		const due =
-			stands === undefined || stands || stamps.length >= OVERLOADED_FROM;
-		if (!due || judging || moment < next) return;
+			stands === undefined || stands || stamps.size >= OVERLOADED_FROM;
+		if (!due) return;
 		judging = true;
 		let again = false;
-		void judge(at, where, moment, stamps.length)
+		void judge(at, where, moment, stamps.size)
 			.then((came) => {
 				stands = came.stands;
 				// A look at the record alone read no message, and the count may
@@ -148,13 +174,7 @@ export function strainHearer(
 		const at = local();
 		if (!at) return;
 		const own = at.peer.addresses;
-		for (const message of heard) {
-			if (!isPutTo(message, own) || own.includes(message.from)) continue;
-			// Counted as the judging counts (`weighed`): no other realm's.
-			if (message.fromRealm !== undefined) continue;
-			if (readsAsReceptor(message.from)) continue;
-			stamps.push(Date.parse(message.at));
-		}
+		for (const message of heard) if (isPutToCell(message, own)) count(message);
 		weigh(at);
 	};
 }
@@ -239,12 +259,22 @@ type Keep = (
 /**
  * What this peer was put by address in the hour before `now`, each
  * message once whichever of its addresses it names, and what the
- * median of the other live cells was put (`weighed`), read from the
- * messages the mesh still holds at its top. Throws where more of them
- * than {@link MOST_UNREAD_SHARE} could not be read now, so nothing is
- * judged by a partial count.
+ * median of the other live cells was put (`weighed`).
  */
 async function heardInTheHour(at: Local, now: number): Promise<Weighed> {
+	const messages = await hourRead(at, now);
+	const live = new Set(
+		(await peers(at)).present.flatMap((one) => one.addresses),
+	);
+	return weighed(messages, at.peer.addresses, (address) => live.has(address));
+}
+
+/**
+ * The messages of the hour before `now` that the mesh still holds at
+ * its top. Throws where more of them than {@link MOST_UNREAD_SHARE}
+ * could not be read now, so nothing is judged by a partial count.
+ */
+async function hourRead(at: Local, now: number): Promise<Message[]> {
 	const ids = (await at.transport.listIds()).filter((id) => {
 		const stamp = stampedAt(id);
 		return (
@@ -266,10 +296,7 @@ async function heardInTheHour(at: Local, now: number): Promise<Weighed> {
 			`${unread.length} of the hour's ${read.length} messages could not be read now`,
 		);
 	}
-	const live = new Set(
-		(await peers(at)).present.flatMap((one) => one.addresses),
-	);
-	return weighed(messages, at.peer.addresses, (address) => live.has(address));
+	return messages;
 }
 
 /**
