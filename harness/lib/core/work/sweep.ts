@@ -69,6 +69,7 @@ import {
 	treesInUseHere,
 	type UseSigns,
 } from "./in-use.ts";
+import { onlyWaits } from "./keep-waits.ts";
 import {
 	carriesMark,
 	type GoingEnd,
@@ -120,6 +121,7 @@ import {
 	eachIdleProvided,
 	type IdleProvided,
 	PROVIDED_KEPT,
+	restStanding,
 } from "./sweep-idle-provided.ts";
 import {
 	branchesKeptFor,
@@ -258,8 +260,8 @@ function savedWhileOurs(
 			if (stands) stood();
 			return stands;
 		},
-		kept: (path, stamp, why) => {
-			kept.kept(path, stamp, why);
+		kept: (path, stamp, why, lasts) => {
+			kept.kept(path, stamp, why, lasts);
 			if (awake() - savedAt >= VERDICTS_SAVED_EVERY_MS) save();
 		},
 		whyKept: (path) => kept.whyKept(path),
@@ -1912,9 +1914,10 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 						break;
 					}
 					if (!release.ours()) throw new Error(LOCK_LOST);
-					// A provider whose removal fails would fail the next the same
-					// way, and each failure leaves a session's snapshot part
-					// removed: the rest wait for a run it works in.
+					// A provider whose removal fails part way would fail the next
+					// the same way, and each failure leaves a session's snapshot
+					// part removed: the rest wait for a run it works in. One left
+					// standing whole rests, and the run goes on.
 					if (
 						!(await takeIdleProvided(
 							deps,
@@ -1923,6 +1926,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 							idle,
 							now,
 							outcome,
+							(why) => restStanding(providedKept, idle, why),
 						))
 					) {
 						break;
@@ -2437,6 +2441,7 @@ async function releaseThroughProvider(
 				ended = unended(resolved(tree.path)) === undefined;
 				return ended ? asks(asked, { ended: true }) : asks(asked);
 			},
+			(said) => onlyWaits(provider, said),
 		);
 	} catch (error) {
 		why = `${tree.providerId} couldn't judge it: ${messageOf(error)}`;
@@ -2554,6 +2559,8 @@ async function removeMarked(
  * finishes the removal and cuts it afresh, which a snapshot pinned at a
  * commit and judged to hold nothing of its own loses nothing by. Its
  * session is told nothing until it asks; its listing still names it.
+ * One its release left standing whole is kept, `rests` told why, and
+ * the run may take another.
  */
 async function takeIdleProvided(
 	deps: SweepDeps,
@@ -2562,6 +2569,7 @@ async function takeIdleProvided(
 	idle: IdleProvided,
 	now: number,
 	outcome: SweepOutcome,
+	rests: (why: string) => void,
 ): Promise<boolean> {
 	const { tree, commit, usedAt, provider } = idle;
 	// What the log says of it, made before the mark, so nothing between
@@ -2614,11 +2622,14 @@ async function takeIdleProvided(
 		});
 		return true;
 	}
-	// A provider whose removal fails would fail the next the same way,
-	// whether it left the tree part gone or standing.
-	const failedBefore = outcome.refused.length + outcome.kept.length;
+	// A provider whose removal left the tree part gone would fail the
+	// next the same way. One it left standing whole rests instead.
+	const refusedBefore = outcome.refused.length;
+	const stood = outcome.kept.length;
 	await releaseMarked(deps, lock, tree, provider, outcome, taken);
-	return outcome.refused.length + outcome.kept.length === failedBefore;
+	const standing = outcome.kept[stood];
+	if (standing !== undefined) rests(standing.why);
+	return outcome.refused.length === refusedBefore;
 }
 
 /**

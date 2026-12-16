@@ -41,7 +41,10 @@ left Landed naming the change before.
   keeps how each change a quest proposed stands on its host
   (`lib/mesh/looks/own-landed.ts`), and the strip reads that record
   each half minute on a clock of its own, so the row moves in a
-  window whose session is doing nothing. A change closed unmerged is
+  window whose session is doing nothing. The changes the quest's
+  sessions proposed on other machines are among them, where those
+  machines wrote them beside the quest's record
+  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -63,8 +66,9 @@ left Landed naming the change before.
   and that no landing is known to have reached him has what it needs
   not to. It says who the quest's record names as asker, how many
   things the quest holds open as the seal counts them (its plan's
-  unchecked items, the quests under it still live, its open changes
-  and what it has waiting on the person), how many of its own changes
+  unchecked items, the quests under it still live, its open changes,
+  its changes merged and not on a machine of the person's, and what
+  it has waiting on the person), how many of its own changes
   that record says are on trunk since its mission was stated, what
   the quest spent in seven days, the mission, and the questions put
   to the session and unanswered (`lib/mesh/own-record.ts` counts
@@ -134,6 +138,16 @@ left Landed naming the change before.
     pairs, which are cells started on this sign with nobody's word.
     The start's answer is read as it passes, so the tool that starts
     a cell knows nothing of this.
+  - That record stays on the machine that told it, and home reads no
+    other machine's. So each telling is also said once on pi's bus
+    (`lib/internal/session/outgrown-told.ts`), its time and its signs
+    and no count, and the mesh keeps the last in the session's
+    presence as `outgrown`, which crosses every link. The harness of
+    a cell the session starts reads it where that cell runs, and the
+    hypha the cell makes says it as `split-told`
+    (`extensions/quest-workflow/sessions/split-at-birth.ts`), in a
+    folder home already keeps. A presence lost, as by a carry to
+    another machine, says no telling until the next one.
   - A rollover leaves every compaction but the last in the parent
     log, so each is also kept as an `own-compaction` entry, which a
     rollover carries, and the count is of both, each once. A session
@@ -229,8 +243,8 @@ left Landed naming the change before.
     as a need. It tells no other cell and orders nothing.
   - It is given an hour on, then after twice the rest for each given
     in a row, three in a row at the most until something else is
-    written to the session, counted from its log and never from the
-    line's wording; six in a day for a cell by the record; none for a
+    written to the session (news said to a group at large is not),
+    counted from its log and never from the line's wording; six in a day for a cell by the record; none for a
     rest over a day old, which the flow reading tells.
   - A stop of the person's holds it, kept once, and the next look
     asks again; a paused session and one the mesh names no cell for
@@ -487,9 +501,26 @@ A landing is said as reached only against the machines the person
 works at, which are the ones whose node says what they are built
 from: once the build furthest behind holds the merge. Where no node
 answers within three tenths of the reading's two seconds, where no
-machine says its build, or where one of them has no kept point for
-the landing's trunk, it reads "not known as reached", never "not
-reached". The point a build holds is asked of the change's host
+machine says its build, or where the host has given no answer yet of
+one machine's build on the landing's trunk, it reads "not known as
+reached", never "not reached". A machine built from a commit the
+landing's repository doesn't hold can't be placed on that trunk: it
+is left out of the deciding, and the landings' line names it, as
+"Reach is read on kestrel; not known on tern.", so "reached" is
+never read as true of a machine that was left out. At most three
+machines are named a side, each held to a machine's shape and 32
+letters; the rest are counted. A change merged and not on a machine
+whose point could be read is also one of the open things, counted by
+the seal's own function from the points kept here, so the count can
+trail the seal, which asks the host, by one reading.
+
+The block holds to 800 letters, its header counted, cut from the
+bottom past that: the waits, then askers' addresses and machines'
+names to their counts. That bound is not raised again by adding: the
+next sentence wanted in the block takes the place of one that is
+there, or goes in a tool's answer of its own.
+
+The point a build holds is asked of the change's host
 after the reading, without the call waiting, and kept, so the first
 reading on a machine that keeps none says not known and the next one
 says what was found. A merge that a later merge undid still reads as

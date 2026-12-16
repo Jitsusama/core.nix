@@ -311,35 +311,55 @@ describe("a timer taken up where its session lands", () => {
 
 	it("waits again on a program the landing machine names, its limit what is left", () => {
 		const command = "bash /srv/runs/wait.sh skiff-build-1 3000; date -u";
-		const named = () => ["/srv/runs/wait.sh"];
+		const named = () => "sleep 5\n";
 		const work = timerWorkOf(command, STARTED, undefined, named);
 		const landed = runner(STARTED + 1000 * SECOND);
 		const taking = work
-			? takeUpTimer(work, { ...landed.runner, programs: named })
+			? takeUpTimer(work, { ...landed.runner, program: named })
 			: undefined;
 		taking?.start(jobOf().job);
 
 		expect(landed.ran).toEqual([
 			{
-				command: "bash /srv/runs/wait.sh skiff-build-1 2000; date -u",
+				command:
+					"bash -c 'sleep 5\n' /srv/runs/wait.sh skiff-build-1 2000; date -u",
 				timeout: undefined,
 			},
 		]);
+	});
+
+	// The text is read as it is taken up and again as it starts, each a
+	// reading that sums what it reads: what runs is the last one's text,
+	// and the path is not opened after it.
+	it("runs the text read as it starts, whatever is laid at its path after", () => {
+		const command = "bash /srv/runs/wait.sh skiff-build-1 3000";
+		const texts = ["sleep 5\n", "sleep 7\n", "rm -rf out\n"];
+		const landed = runner(STARTED + 1000 * SECOND);
+		const taking = takeUpTimer(timer(command), {
+			...landed.runner,
+			program: () => texts.shift(),
+		});
+		taking?.start(jobOf().job);
+
+		expect(landed.ran.map((one) => one.command)).toEqual([
+			"bash -c 'sleep 7\n' /srv/runs/wait.sh skiff-build-1 2000",
+		]);
+		expect(texts, "read twice, and no third time").toEqual(["rm -rf out\n"]);
 	});
 
 	// Judged as it is taken up and again as it starts, the setting read
 	// each time: what it wrote is never run on the first reading alone.
 	it("runs nothing where the landing machine names its program no longer as it starts", () => {
 		const command = "bash /srv/runs/wait.sh skiff-build-1 3000";
-		let named = ["/srv/runs/wait.sh"];
+		let named: string | undefined = "sleep 5\n";
 		const landed = runner(STARTED + 1000 * SECOND);
 		const taking = takeUpTimer(timer(command), {
 			...landed.runner,
-			programs: () => named,
+			program: () => named,
 		});
 		const { job, outcomes } = jobOf();
 
-		named = [];
+		named = undefined;
 		taking?.start(job);
 
 		expect(taking, "taken up while it was named").toBeDefined();
@@ -347,24 +367,47 @@ describe("a timer taken up where its session lands", () => {
 		expect(outcomes).toHaveLength(1);
 		expect(outcomes[0]).toMatchObject({ failed: true });
 		expect(outcomes[0]?.summary).toMatch(
-			/no longer reads as a wait here, so it was not run again/,
+			/names no program at that path whose text here has the sum it gives, so it was not run again/,
 		);
 		expect(taking?.carry?.anywhere?.(), "nothing to carry on").toBeUndefined();
 	});
 
-	it("takes up no wait on a program the landing machine does not name", () => {
+	// Said as what happened and what to do: the move stopped it where it
+	// left, and only its session knows whether its work still matters.
+	it("runs nothing where the landing machine does not name its program, and says which", () => {
 		const command = "bash /srv/runs/wait.sh skiff-build-1 3000";
 		const landed = runner(STARTED + 1000 * SECOND);
 		const taking = takeUpTimer(timer(command), {
 			...landed.runner,
-			programs: () => [],
+			program: () => undefined,
 		});
+		const { job, outcomes } = jobOf();
+		taking?.start(job);
 
 		expect(
-			timerWorkOf(command, STARTED, undefined, () => []),
+			timerWorkOf(command, STARTED, undefined, () => undefined),
 			"left as no work where it starts",
 		).toBeUndefined();
-		expect(taking).toBeUndefined();
+		expect(landed.ran).toEqual([]);
+		expect(outcomes).toEqual([
+			{
+				summary:
+					"`bash /srv/runs/wait.sh skiff-build-1 3000` was waiting on /srv/runs/wait.sh when this session moved here, and was stopped by the move. This machine's own setting names no program at that path whose text here has the sum it gives, so it was not run again: run it again yourself if what it waited on still matters.",
+				failed: true,
+			},
+		]);
+		expect(taking?.carry, "nothing to carry on").toBeUndefined();
+	});
+
+	it("takes up no record that is a wait on no machine, a program in it or not", () => {
+		const landed = runner(STARTED + 1000 * SECOND);
+
+		expect(
+			takeUpTimer(
+				timer("bash /srv/runs/wait.sh skiff-build-1; cut -c1-200 out"),
+				{ ...landed.runner, program: () => "sleep 5\n" },
+			),
+		).toBeUndefined();
 		expect(landed.ran).toEqual([]);
 	});
 

@@ -619,8 +619,7 @@ suppression_list=nix/suppressions-waiting.txt
 # What each rise was let through by, said ahead of the yes.
 let_rise=""
 if [[ -n ${rises} ]]; then
-  said_rises=$(awk -v list="${suppression_list}" '{ print list ": " $1 " " $3 ", main has " $2 }' \
-    <<< "${rises}")
+  said_rises=$(cut -d ' ' -f 4- <<< "${rises}")
   if [[ ${main_rule} == "${head_rule}" ]]; then
     echo "${said_rises}" >&2
     echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's," \

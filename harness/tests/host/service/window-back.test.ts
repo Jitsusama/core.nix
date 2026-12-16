@@ -14,6 +14,7 @@ import { listenControl } from "../../../host/service/server.ts";
 import { terminalBridge } from "../../../host/service/viewer.ts";
 import { windowsComeBack } from "../../../host/service/window-back.ts";
 import { ViewerTerminal } from "../../../lib/core/viewer/terminal.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { until } from "../../support/until.ts";
 
@@ -144,7 +145,7 @@ describe("a window coming back over the host's socket", () => {
 		});
 		/** Attach as `window`, answering once the host has said yes. */
 		async function join_(window: string) {
-			const socket = createConnection(path);
+			const socket = createConnection(socketName(path));
 			sockets.push(socket);
 			const messages = readMessages(socket);
 			socket.write(`${JSON.stringify({ ...attach, window })}\n`);
