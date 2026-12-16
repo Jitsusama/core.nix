@@ -10,16 +10,11 @@
  * as more than the folder its record names.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { standsBy } from "../../../lib/core/work/being-cut.ts";
 import {
 	createTreeBroker,
 	type HeldTree,
@@ -156,8 +151,7 @@ describe("a tree's record is written before its cut", () => {
 		const broker = createTreeBroker({
 			providers: [
 				saying((path) => {
-					mkdirSync(path, { recursive: true });
-					writeFileSync(join(path, "half"), "cut");
+					mkdirSync(join(path, "half-cut"), { recursive: true });
 					throw new Error("the disk filled");
 				}),
 			],
@@ -204,6 +198,106 @@ describe("a tree's record is written before its cut", () => {
 		expect(taken.cutting).toBeUndefined();
 		expect(memoryAt().recall()[0]?.cutting).toBeUndefined();
 	});
+
+	it("is written after the cut for a provider that can't say where", async () => {
+		let during = -1;
+		const { willStandAt: _, ...silent } = saying((path, read) => {
+			during = read.length;
+			mkdirSync(path, { recursive: true });
+		});
+		const broker = createTreeBroker({
+			providers: [silent],
+			memory: memoryAt(),
+		});
+
+		const cut = await broker.ensure(asked("fix-410"));
+
+		expect(during).toBe(0);
+		expect(memoryAt().recall()).toEqual([
+			expect.objectContaining({ path: cut.path }),
+		]);
+	});
+
+	it("leaves a twin's record when a failed cut clears its own", async () => {
+		// Two keys filed at one path, as a provider that hands one tree to
+		// two branches files it: the first's record is not the cut's to take.
+		const shared = join(root, "trees", "shared");
+		let fail = false;
+		const provider: TreeProvider = {
+			...saying(() => undefined),
+			willStandAt: () => shared,
+			async ensure() {
+				if (fail) throw new Error("refused");
+				mkdirSync(shared, { recursive: true });
+				return { path: shared };
+			},
+		};
+		const broker = createTreeBroker({
+			providers: [provider],
+			memory: memoryAt(),
+		});
+		const first = await broker.ensure(asked("one"));
+		fail = true;
+
+		await expect(broker.ensure(asked("two"))).rejects.toThrow("refused");
+
+		expect(memoryAt().recall()).toEqual([
+			expect.objectContaining({ identity: first.identity, path: shared }),
+		]);
+	});
+
+	it("keeps no mark a copy read before the cut ended carries", async () => {
+		let stale: HeldTree | undefined;
+		const broker = createTreeBroker({
+			providers: [
+				saying((path, read) => {
+					[stale] = read;
+					mkdirSync(path, { recursive: true });
+				}),
+			],
+			memory: memoryAt(),
+		});
+		await broker.ensure(asked("fix-410"));
+		if (stale === undefined) throw new Error("no record was read mid-cut");
+		expect(stale.cutting).toBeDefined();
+
+		await memoryAt().rememberHeldByUs(stale);
+
+		expect(memoryAt().recall()[0]?.cutting).toBeUndefined();
+	});
+
+	it("is released without its provider when the cut made nothing", async () => {
+		// What a cut killed before its folder was made leaves: a record alone.
+		const request = asked("fix-410");
+		await memoryAt().rememberHeldByUs(
+			{
+				identity: treeIdentity(request),
+				path: pathFor(request),
+				providerId: "git",
+			},
+			undefined,
+			{ cut: { at: 1 } },
+		);
+		let released = 0;
+		const broker = createTreeBroker({
+			providers: [
+				{
+					...saying(() => undefined),
+					async release() {
+						released += 1;
+						throw new Error("nothing is there to remove");
+					},
+				},
+			],
+			memory: memoryAt(),
+		});
+		const [left] = broker.held();
+		if (left === undefined) throw new Error("the record wasn't listed");
+
+		expect((await broker.release(left)).kind).toBe("released");
+		expect(released).toBe(0);
+		expect(filed()).toEqual([]);
+	});
 });
 
 describe("a record whose path doesn't read is its provider's to judge", () => {
@@ -241,6 +335,29 @@ describe("a record whose path doesn't read is its provider's to judge", () => {
 		expect(memory.recall()).toEqual([]);
 		expect(filed()).toHaveLength(1);
 	});
+
+	it("is dropped when its provider says the tree is gone", () => {
+		createTreeMemory(records()).remember(tree("removed"));
+		const memory = createTreeMemory(records(), { stands: () => false });
+
+		expect(memory.recall()).toEqual([]);
+		expect(filed()).toEqual([]);
+	});
+
+	it("asks the provider that cut it, and the folder where it can't say", () => {
+		const cut = saying(() => undefined);
+		const contained: TreeProvider = { ...cut, stands: () => true };
+		const gone = tree("gone");
+
+		expect(standsBy(() => [contained])(gone), "its provider's word").toBe(true);
+		expect(standsBy(() => [cut])(gone), "the folder's word").toBe(false);
+		expect(standsBy(() => [])(gone), "its provider not loaded").toBe(undefined);
+		const carried = { ...gone, providerId: "carried" };
+		expect(
+			standsBy(() => [], ["carried"])(carried),
+			"a carried tree's folder",
+		).toBe(false);
+	});
 });
 
 describe("the git provider answers for its trees", () => {
@@ -264,8 +381,8 @@ describe("the git provider answers for its trees", () => {
 			providerId: "git-worktree",
 		};
 
-		expect(provider().stands?.(held)).toBe(false);
+		expect(provider().stands?.(held), "its folder gone").toBe(false);
 		mkdirSync(held.path, { recursive: true });
-		expect(provider().stands?.(held)).toBe(true);
+		expect(provider().stands?.(held), "its folder made").toBe(true);
 	});
 });

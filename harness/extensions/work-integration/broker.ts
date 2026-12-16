@@ -28,6 +28,7 @@ import {
 	createAskCount,
 	emptyAskTally,
 } from "../../lib/core/work/asks.ts";
+import { standsBy } from "../../lib/core/work/being-cut.ts";
 import {
 	createTreeBroker,
 	type TreeBroker,
@@ -64,7 +65,11 @@ import {
 	stagedBack,
 } from "../../lib/internal/sandbox/tree-git.ts";
 import { UNATTENDED_LIMIT_MS } from "../../lib/internal/sandbox/unattended-exec.ts";
-import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
+import {
+	CARRIED,
+	cutTreeDir,
+	treeRecordDir,
+} from "../../lib/internal/work-records.ts";
 import { createFleetLedger } from "../../lib/subagent/fleet.ts";
 import { logSweep } from "./sweep.ts";
 import { useSigns } from "./use-signs.ts";
@@ -296,6 +301,9 @@ export function treeBroker(): TreeBroker {
 			// them, cannot push what is committed in them, and cannot release
 			// them either.
 			memory: createTreeMemory(treeRecordDir(), {
+				// A record whose path doesn't read is its provider's to judge,
+				// and a carried tree's, which none cut, its folder's.
+				stands: standsBy(() => listTreeProviders(), [CARRIED]),
 				sessions: () => ours.sessions,
 			}),
 			// Said where the sweep says what it took, so whoever reads why a
