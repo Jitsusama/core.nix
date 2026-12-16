@@ -9,6 +9,7 @@ use super::*;
 mod gone;
 mod since;
 mod torn;
+mod waits;
 
 const NOW: i64 = 100_000;
 
@@ -97,6 +98,7 @@ fn quiet(idle: i64) -> Quiet {
         spared: false,
         handed: None,
         starts: None,
+        waits: None,
     }
 }
 
