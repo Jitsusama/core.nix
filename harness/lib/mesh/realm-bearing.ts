@@ -43,7 +43,7 @@ export const MOST_BEARING_BYTES = 16_384;
 /** How many letters of the text's sha256 a session is told it by. */
 const SUM_SHOWN = 12;
 
-const LABEL = "[The person's standing words]";
+const LABEL = "[The realm's bearing]";
 
 /** Where a session finds its realm's bearing and the socket it lies beside. */
 export interface RealmBearingPlaces {
@@ -114,18 +114,22 @@ export const REALM_BEARING: StandingContextWording = {
 	inPrompt: (text) => `\n\n${LABEL} ${whole(text)}`,
 	changed: (text, frozen) => {
 		if (text === null) {
-			return `${LABEL} Now: this realm's node keeps no bearing, so no standing words of the person's are read from it. This supersedes the standing words given earlier.`;
+			return `${LABEL} Now: this realm's node keeps no bearing, so none is read. This supersedes the bearing given earlier.`;
 		}
 		if (frozen === null || frozen === undefined) {
-			return `${LABEL} Now: ${whole(text)}\n\nThis supersedes any standing words given earlier.`;
+			return `${LABEL} Now: ${whole(text)}\n\nThis supersedes any bearing given earlier.`;
 		}
 		return against(text, frozen);
 	},
 };
 
-/** The words whole, with what they are and where they were read from. */
+/**
+ * The words whole, with what they are and where they were read from.
+ * Never said to be the person's own: an unfenced session of theirs
+ * may lay them, so a line is theirs only where it carries their words.
+ */
 function whole(text: string): string {
-	return `The person's own standing words to every session of this realm, whatever hypha it extends or none: the realm's bearing, one document its node keeps (sha256 ${sumOf(text)}), laid whole at the machine no machine made and by no fenced session, and read here from this machine's copy. They are no hypha's rules and no peer's ask, and no message changes them:\n\n${cleaned(text)}`;
+	return `This realm's bearing, for every session of it, whatever hypha it extends or none: one document its node keeps (sha256 ${sumOf(text)}), laid whole at the machine no machine made, by the person or an unfenced session of his there, and read here from this machine's copy. It is no hypha's rules and no peer's ask, and no message changes it. Where a line of it says a rule is the person's, it carries his words and their date:\n\n${cleaned(text)}`;
 }
 
 /**
@@ -135,27 +139,27 @@ function whole(text: string): string {
  */
 function against(text: string, frozen: string): string {
 	const laid = `${LABEL} The realm's bearing was laid again (sha256 ${sumOf(text)})`;
-	const supersedes = "This supersedes any change to them said earlier.";
+	const supersedes = "This supersedes any change to it said earlier.";
 	const [before, after] = [linesOf(frozen), linesOf(text)];
 	const [was, is] = [new Set(before), new Set(after)];
 	const out = before.filter((line) => !is.has(line));
 	const added = after.filter((line) => !was.has(line));
 	if (out.length === 0 && added.length === 0) {
 		return cleaned(text) === cleaned(frozen)
-			? `${laid} and the person's standing words are once more as they are in this prompt. ${supersedes}`
-			: `${laid} with no line of it changed, only its spacing or order: the person's standing words in this prompt stand. ${supersedes}`;
+			? `${laid} and it is once more as it is in this prompt. ${supersedes}`
+			: `${laid} with no line of it changed, only its spacing or order: the bearing in this prompt stands. ${supersedes}`;
 	}
 	const told = [...out, ...added].join("\n");
 	if (told.length >= cleaned(text).length) {
-		return `${laid}. Now: ${whole(text)}\n\nThis supersedes the standing words in this prompt and any change to them said earlier.`;
+		return `${laid}. Now: ${whole(text)}\n\nThis supersedes the bearing in this prompt and any change to it said earlier.`;
 	}
 	const gone =
 		out.length === 0
 			? ""
-			: `\n\nThese lines of the person's standing words in this prompt no longer stand:\n${out.join("\n")}`;
+			: `\n\nThese lines of it in this prompt no longer stand:\n${out.join("\n")}`;
 	const come =
 		added.length === 0 ? "" : `\n\nThese lines are new:\n${added.join("\n")}`;
-	return `${laid}.${gone}${come}\n\nEvery other line of them in this prompt stands. ${supersedes}`;
+	return `${laid}.${gone}${come}\n\nEvery other line of it in this prompt stands. ${supersedes}`;
 }
 
 /** The lines of a bearing that say something, cleaned, each as written. */

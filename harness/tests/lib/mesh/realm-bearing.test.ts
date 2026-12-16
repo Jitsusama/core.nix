@@ -129,10 +129,14 @@ describe("what a session reads of its realm's bearing", () => {
 });
 
 describe("what a session is told of its realm's bearing", () => {
-	it("holds the words whole at its first turn, said to be the person's and no hypha's", () => {
+	it("holds the words whole at its first turn, said to be the realm's and no hypha's", () => {
 		const first = standingContextTurn(REALM_BEARING, {}, WORDS);
 		expect(first.message, "nothing is said beside the prompt").toBeUndefined();
-		expect(first.section).toContain("[The person's standing words]");
+		expect(first.section).toContain("[The realm's bearing]");
+		expect(
+			first.section?.split(WORDS)[0],
+			"an unfenced session may lay it, so it is never said to be his own",
+		).not.toContain("person's own");
 		expect(first.section).toContain(WORDS);
 		expect(first.section).toContain(`sha256 ${sum(WORDS)}`);
 		expect(first.section).toContain("no hypha");
@@ -167,7 +171,7 @@ describe("what a session is told of its realm's bearing", () => {
 			`${WORDS}\n- 16 Dec: one more.`,
 		);
 		const back = standingContextTurn(REALM_BEARING, second.ledger, WORDS);
-		expect(back.message?.content).toContain("as they are in this prompt");
+		expect(back.message?.content).toContain("as it is in this prompt");
 		expect(back.message?.content).not.toContain("one more");
 	});
 

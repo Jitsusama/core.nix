@@ -441,12 +441,16 @@ the person is shown before ending it carries its words bare.
 
 ## The Realm's Bearing
 
-The person's standing words to every session of a realm are no
-hypha's: the realm's node keeps them as one text, the realm's
-bearing, laid whole by `mycelium bearing lay FILE` at the machine
-no machine made and by no fenced asker, told to each machine that
-one makes, and written read-only beside the node's socket as
-`<realm>.bearing`. Every session on the mesh reads that file as a
+What every session of a realm is to hold, the person's standing
+words among it, is no hypha's: the realm's node keeps it as one
+text, the realm's bearing, laid whole by `mycelium bearing lay
+FILE` at the machine no machine made, by the person or an
+unfenced session of theirs there, told to each machine that one
+makes, and written read-only beside the node's socket as
+`<realm>.bearing`. A session is told it as the realm's bearing and
+never as the person's own words, since a session may lay it: a
+line is theirs where it carries their words and their date.
+Every session on the mesh reads that file as a
 standing context (`lib/mesh/realm-bearing.ts`): its words are
 frozen into the system prompt at the session's first turn, with
 the opening of their sha256, and after a laying the session is
