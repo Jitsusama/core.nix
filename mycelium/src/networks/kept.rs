@@ -11,7 +11,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::io;
 
-use serde::Deserialize as _;
 use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
@@ -329,7 +328,7 @@ impl<'de> DeserializeSeed<'de> for Pruned {
 
     fn deserialize<D: de::Deserializer<'de>>(self, deserializer: D) -> Result<Value, D::Error> {
         match self.0 {
-            Whole => Value::deserialize(deserializer),
+            Whole => crate::heard::word(deserializer),
             Only(fields) => Fields(fields).deserialize(deserializer),
         }
     }

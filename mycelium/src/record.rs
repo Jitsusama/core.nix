@@ -12,6 +12,7 @@ use crate::declared::Kind;
 use crate::group::Group;
 
 pub mod arrangement;
+mod as_said;
 pub mod bidding;
 mod landing;
 pub(crate) mod letters;
@@ -82,7 +83,7 @@ pub struct Message {
     /// through it, as the harness's hold windows (`starts`, `ends`) do.
     /// Only the unanswered index reads one, `proposes`, and none crosses
     /// a realm.
-    #[serde(flatten)]
+    #[serde(flatten, deserialize_with = "as_said::rest")]
     pub rest: serde_json::Map<String, Value>,
 }
 
@@ -116,8 +117,8 @@ fn maker_or_none<'de, D: serde::Deserializer<'de>>(
 fn returning_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<Box<Returning>>, D::Error> {
-    let said = Option::<Value>::deserialize(said)?;
-    Ok(said.and_then(|said| serde_json::from_value(said).ok()))
+    let said = crate::heard::word(said)?;
+    Ok(serde_json::from_value(said).ok())
 }
 
 /// How the return of a session a boot ended stands, as its own
@@ -181,8 +182,11 @@ where
     D: serde::Deserializer<'de>,
     T: serde::de::DeserializeOwned,
 {
-    let said = Option::<Value>::deserialize(said)?;
-    Ok(said.and_then(|said| serde_json::from_value(said).ok()))
+    let said = crate::heard::word(said)?;
+    if said.is_null() {
+        return Ok(None);
+    }
+    Ok(serde_json::from_value(said).ok())
 }
 
 /// What a session's own machine's node says of bringing it back
@@ -431,7 +435,11 @@ pub struct Session {
     /// this.
     /// Shared with the store's reading of it, as every copy of the
     /// sessions taken would otherwise copy each presence whole.
-    #[serde(default, skip_serializing_if = "is_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_null",
+        deserialize_with = "as_said::presence"
+    )]
     pub presence: Arc<Value>,
 }
 
