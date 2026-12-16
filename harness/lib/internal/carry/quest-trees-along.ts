@@ -77,7 +77,6 @@ import {
 	parseSessionRecord,
 	type SessionRecord,
 } from "../quest/sessions/session-registry.ts";
-import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import {
 	type RostersRead,
 	rostersRead,
@@ -88,6 +87,7 @@ import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { messageOf } from "./message.ts";
 import { treesListedHere } from "./quest-here.ts";
+import type { StartStays } from "./start-placed.ts";
 import { type StartTaken, startTakenBy } from "./start-taken.ts";
 
 /** How long the reading of the tree records may take by default. */
@@ -119,7 +119,7 @@ export interface Along {
 export interface Taken {
 	readonly own: readonly string[];
 	readonly along: Along;
-	readonly start?: StartTaken | undefined;
+	readonly start?: StartTaken | StartStays | undefined;
 }
 
 /** Where a session was started, and the folder the work tool cuts trees in. */
@@ -188,7 +188,7 @@ export async function treesTakenBy(
 		session,
 		started.cwd,
 		[...own, ...along.go],
-		{ home, trees: started.trees, scratches: questWorkspacesRoot() },
+		{ home, trees: started.trees },
 	);
 	return { own, along, start };
 }
@@ -205,10 +205,7 @@ export async function startGoesFor(
 	cwd: string,
 	from: { readonly home: string; readonly trees: string },
 ): Promise<void> {
-	await startTakenBy(session, cwd, await treesHeldByNow(session), {
-		...from,
-		scratches: questWorkspacesRoot(),
-	});
+	await startTakenBy(session, cwd, await treesHeldByNow(session), from);
 }
 
 /**

@@ -12,7 +12,11 @@
  * what an asking that is wrong gets, and {@link BRINGS_UNREAD} where
  * it couldn't be read; one line on stdout says which and why, and for
  * a folder that couldn't be read the why goes to stderr. Any exit but
- * 0 means the session stays. What it reads, and what it never starts
+ * 0 means the session stays. A checkout whose git settings a fenced
+ * command can write is asked nothing here, since this runs as the
+ * person with no session's fence to read it in: it answers 0, saying
+ * that the session's own carry reads it inside its fence and brings
+ * it or is refused for it then. What it reads, and what it never starts
  * or writes, is start-folder.ts's.
  *
  * It is asked of a folder alone, with no session named, so it can't
@@ -29,10 +33,10 @@ import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { codesShown, oneLine } from "../../mesh/one-line.ts";
-import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../work-records.ts";
 import { ASKED_WRONGLY, BRINGS_UNREAD } from "./help.ts";
 import {
+	addedSaid,
 	linkedSaid,
 	type StartFolder,
 	type StartPlaces,
@@ -57,7 +61,12 @@ export function bringsSaid(folder: string, read: StartFolder): string {
 	const own = `The carry of a session a pi runs, started in ${shown},`;
 	if (read.kind === "brought") {
 		return oneLine(
-			`${own} brings its checkout, ${codesShown(read.folder)}, whole: its branch, its commits no remote has and its changes go as a tree of that session's own, and the checkout stays here as it is${linkedSaid(read.linked)}.`,
+			`${own} brings its checkout, ${codesShown(read.folder)}, whole: its branch, its commits no remote has and its changes${addedSaid(read.added)} go as a tree of that session's own, and the checkout stays here as it is${linkedSaid(read.linked)}.`,
+		);
+	}
+	if (read.kind === "fenced") {
+		return oneLine(
+			`${own} reads its checkout, ${codesShown(read.folder)}, inside that session's fence, since a sandboxed command can write its git settings, and brings it whole or is refused for it by what that read says: no git was started in it here, so this says neither. A session whose commands run in no fence goes without it, and is told so.`,
 		);
 	}
 	if (read.kind === "clean") {
@@ -81,7 +90,6 @@ export async function bringsAnswered(
 	places: StartPlaces = {
 		home: homedir(),
 		trees: cutTreeDir(),
-		scratches: questWorkspacesRoot(),
 	},
 	exec: Exec = startReads(),
 ): Promise<number> {
@@ -104,7 +112,7 @@ export async function bringsAnswered(
 		return BRINGS_UNREAD;
 	}
 	await printed(bringsSaid(folder, read));
-	return read.kind === "brought" || read.kind === "clean" ? 0 : 1;
+	return read.kind === "apart" || read.kind === "refused" ? 1 : 0;
 }
 
 /** Answers `pi-carry brings` as it was asked ({@link bringsAnswered}), and exits with what that gives. */

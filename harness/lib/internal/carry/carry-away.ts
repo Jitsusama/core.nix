@@ -86,7 +86,15 @@ import {
 } from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
-import { handedAs, ranIn, type StartPlaced, startAt } from "./start-placed.ts";
+import { packedAway } from "./start-fenced.ts";
+import {
+	handedAs,
+	ranIn,
+	type StartPlaced,
+	type StartStays,
+	startAt,
+	startGoing,
+} from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
@@ -121,8 +129,9 @@ export interface Carrying extends StandingCarried {
 	 * The checkout the session was started in, where it is one of
 	 * `trees` on no record: its tree, and the session's folder with it,
 	 * are named at its place in the work tool's trees (start-placed.ts).
+	 * One that stays is no tree of this carry's.
 	 */
-	readonly start?: StartPlaced | undefined;
+	readonly start?: StartPlaced | StartStays | undefined;
 	/**
 	 * The cloud room this machine is, where a fenced command writes a
 	 * tree's own settings: each tree's git runs with them put aside
@@ -270,7 +279,7 @@ async function carryAll(
 		pins,
 		carrying.room?.store,
 		false,
-		carrying.start,
+		startGoing(carrying.start),
 	);
 	const optional = new Set(
 		(carrying.optional ?? []).map((path) => folderNamed(path, home)),
@@ -285,7 +294,7 @@ async function carryAll(
 		const untried = last.filter((one) => !trees.includes(one));
 		throw new CarryNotWhole([...trees, ...untried]);
 	}
-	const { start } = carrying;
+	const start = startGoing(carrying.start);
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
 	);
@@ -633,7 +642,7 @@ function heldBackWith(
  * of is refused, saying which and what ends it, since this carry would
  * take that done file out and its bundle with it.
  */
-async function carryTreeAway(
+export async function carryTreeAway(
 	exec: Exec,
 	path: string,
 	into: string,
@@ -648,6 +657,10 @@ async function carryTreeAway(
 		return said.code === 0 ? said.stdout.trim() : undefined;
 	};
 	const no = (why: string): TreeCarried => ({ kind: "refused", path, why });
+	// One a fenced command can write the settings of: no git is started here.
+	if (own?.fenced !== undefined) {
+		return packedAway(own.fenced, path, into, nameFor(own.place, owner), home);
+	}
 	// A record outlives a tree removed by hand: 16 of 18 refused at once.
 	// Only a path that isn't there is gone; one that can't be told is refused.
 	const stood = standing(path);

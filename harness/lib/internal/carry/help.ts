@@ -37,6 +37,7 @@ reads what there is. Its answer is taken only when it exits 0 and
 prints one line that is a whole path.
 Left prints a JSON line for each session: left is carrying, flight,
 yes or no, and why says which no. Brings prints one line of words.
+Reads and packs answer the carry that runs them, as their forms say.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -49,6 +50,8 @@ Usage:
   pi-carry takes
   pi-carry left [--session ID]
   pi-carry brings FOLDER
+  pi-carry reads FOLDER
+  pi-carry packs FOLDER
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -82,7 +85,19 @@ Forms:
            its own to leave behind, 1 where it would not, one line
            saying why, and ${BRINGS_UNREAD} where the folder couldn't be read,
            why said on stderr. It writes nothing, and reads no
-           worktree linked to the checkout
+           worktree linked to the checkout. Of a checkout whose
+           git settings a sandboxed command can write, outside
+           the folders the fence keeps them in, it starts no git
+           and exits 0: that session's carry reads it inside the
+           session's fence, and brings it or is refused for it
+           by that read
+  reads    for a session's own carry to run inside that session's
+           fence, and nobody else: print as one JSON line what
+           the carry would do with the checkout whose top is
+           FOLDER, read with git
+  packs    for the same carry, run the same way: print one JSON
+           line, then the bytes of the checkout's bundle and of
+           its patch, each as long as the line says
 
 A value starting with a dash goes in one word, as --why=-h.
 

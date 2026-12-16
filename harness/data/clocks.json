@@ -23,6 +23,20 @@
 			"why": "How long sysctl may take to name the boot on a Mac, and so the longest one read of the boot's token holds its caller."
 		},
 		{
+			"name": "FENCED_PACK_MS",
+			"where": "lib/internal/carry/start-fenced.ts",
+			"number": 10,
+			"unit": "min",
+			"why": "How long the making of a checkout's bundle and patch may take where pi-carry makes them inside its session's fence, for a checkout whose git settings a fenced command can write. Git hashes every changed file and packs every commit no remote has, up to what the share carries of each, and a filter the checkout names runs on each file; ten minutes is past any seen, and a carry that waits longer holds its session shut. A pack still going then is stopped and the carry refused, so the session stays where it is."
+		},
+		{
+			"name": "FENCED_READ_MS",
+			"where": "lib/internal/carry/start-fenced.ts",
+			"number": 90,
+			"unit": "s",
+			"why": "How long the read of a checkout may take where pi-carry reads it inside its session's fence: the minute the read allows itself in all (START_READ_WHOLE_MS) and half a minute for a node to start inside a fence on a busy machine. A read still going then is stopped and the checkout said not to have been read, which keeps its session where it is."
+		},
+		{
 			"name": "START_READ_MS",
 			"where": "lib/internal/carry/start-folder.ts",
 			"number": 10,

@@ -284,7 +284,8 @@ function isHandover(value: unknown): value is Handover {
 	);
 }
 
-function isHandedTree(value: unknown): value is HandedTree {
+/** Whether `value` holds up as one tree of a done file: each name in the shape it may have, climbing nowhere. */
+export function isHandedTree(value: unknown): value is HandedTree {
 	if (typeof value !== "object" || value === null) return false;
 	const tree = value as Record<string, unknown>;
 	return (
