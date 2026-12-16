@@ -157,9 +157,7 @@ def said(machine: BaseMachine) -> str:
     )
 
 
-def held_to(
-    machine: BaseMachine, cpu_max: dict[str, str], within: dt.timedelta = BRAKING
-) -> None:
+def held_to(machine: BaseMachine, cpu_max: dict[str, str], within: dt.timedelta = BRAKING) -> None:
     """Wait until each slice's cpu.max reads its own of cpu_max, saying what the sorter heard."""
     try:
         for folder, wanted in cpu_max.items():
