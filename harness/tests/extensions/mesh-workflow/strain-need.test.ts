@@ -26,6 +26,7 @@ import {
 import {
 	HOUR_READ_FROM,
 	keepStrain,
+	MOST_FROM_ONE,
 	OVERLOADED_FROM,
 	overloadedKey,
 	type StrainLine,
@@ -264,6 +265,30 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		expect(keptStrains()).toEqual([]);
 	}, 30_000);
 
+	it("puts none where one sender alone put it past the bar", async () => {
+		await started();
+
+		await putTo(OVERLOADED_FROM + 10, ["HARBOR"]);
+		await quietFor(60);
+
+		expect(ownSent()).toEqual([]);
+		expect(keptStrains()).toEqual([]);
+	}, 30_000);
+
+	it("puts none where one of five senders put most of it", async () => {
+		await started();
+
+		// Twenty in each twenty-four from one sender, as a program saying
+		// the ends of runs the cell laid itself, and one from each other.
+		const loud = Array.from({ length: 20 }, () => "HARBOR");
+		const others = FIVE.filter((sender) => sender !== "HARBOR");
+		await putTo(OVERLOADED_FROM * 2, [...loud, ...others]);
+		await quietFor(60);
+
+		expect(ownSent()).toEqual([]);
+		expect(keptStrains()).toEqual([]);
+	}, 30_000);
+
 	it("puts none while a stop of the person's stands, and keeps why once", async () => {
 		await started();
 		writeFileSync(
@@ -384,9 +409,9 @@ describe("a session that stood overloaded before it started again", () => {
 	it.each([
 		{ how: "put less than the floor though not yet eased", count: 40 },
 		{
-			how: "put the floor by one sender alone",
+			how: "put the floor by one sender too few",
 			count: OVERLOADED_FROM,
-			senders: ["WCJQSG"],
+			senders: FIVE.slice(0, 4),
 		},
 	])(
 		"puts no need while it is $how",
@@ -416,6 +441,21 @@ describe("a session that stood overloaded before it started again", () => {
 			moved: "eased",
 			heard: 10,
 			why: "fell",
+		});
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("says it eased once one sender alone puts it the floor", async () => {
+		await seeded(2 * HOUR, "stands", { heard: 70, median: 2 });
+		await started();
+
+		await putTo(OVERLOADED_FROM, ["WCJQSG"]);
+
+		await until("it is said to have eased", () => puts().includes("eased"));
+		expect(keptStrains().at(-1)).toMatchObject({
+			moved: "eased",
+			heard: OVERLOADED_FROM,
+			spread: MOST_FROM_ONE,
 		});
 		expect(ownSent()).toEqual([]);
 	}, 30_000);

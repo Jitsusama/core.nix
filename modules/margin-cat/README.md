@@ -134,7 +134,10 @@ The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
 "the mailbag is smaller than the letters"). Worn, it hides none of the
 puppy; it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. The puppy stands over the bag's
+pile, so no layer changes as it goes by. A letter in its jaws is drawn
+over the puppy, whole: under it the end at its chest was hidden, up to
+a fifth of its ink, and it read as a smaller letter than the laid ones
+(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
@@ -329,6 +332,26 @@ since its hail in passing is a fifth of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.
+
+She tells it where she's going, too. The puppy followed her only once
+she sat, so on a long way of hers (a window's side climbed whole is
+seven seconds) the ledge lay empty for her walk and its own after
+(Joel, 15 December: "follow after the kitty when I move windows"). Her
+way is planned whole before her first step, so in the turn she sets off
+for another window the ledge is handed her seat to be and the
+milliseconds till she sits on it (`doing.bound`, from
+`MarginCatShown.js`'s `bound()`), and again each time the way is
+planned anew. It's null while she sits or plays, and on a workspace's
+slide until niri has said her new column. Under the launcher's card her
+clock is held and the time isn't said again, so she sits later than
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. They're as her plan
+had them, the tiles where niri will bring them to rest. What the puppy
+makes of them is the ledge's.
 
 ## Her Yarn
 

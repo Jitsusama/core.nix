@@ -208,6 +208,10 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`counts-folder.ts`**: the one folder of pi's state the day's
+  counts are written in for a strictly fenced run to read, named
+  once for the measure that writes it and the strict profile that
+  reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.

@@ -109,6 +109,22 @@ export function scopesOf(work: Work): string[] {
 }
 
 /**
+ * The names among what a peer `owns` that are repositories its work is
+ * in, by the groups in its `scopes`: each is owned alike by every peer
+ * working there, so news naming only it is no more one peer's than
+ * another's (see attention.ts).
+ */
+export function sharedRepositories(
+	owns: readonly string[],
+	scopes: readonly string[],
+): string[] {
+	return owns.filter((name) => {
+		const group = repositoryGroup(name);
+		return group !== undefined && scopes.includes(group);
+	});
+}
+
+/**
  * The group of the orchestration an orchestrator's address heads:
  * `#orchestration/wcjqsg`. Named by address rather than short name,
  * since an address stays put while a short name changes and holds
