@@ -1160,7 +1160,9 @@ def letter_opened(desktop: Desktop, name: str, says: str, shot: str = "") -> Jso
     return shown
 
 
-def answer_reached(desktop: Desktop, says: Json) -> None:
+def answer_reached(
+    desktop: Desktop, says: Json, shot: str = "letter-session-asks-on-an-answer"
+) -> None:
     """Wait for the cursor on an answer saying this, its name and what follows it; shoot it."""
 
     def reached(shown: Json) -> bool:
@@ -1169,7 +1171,6 @@ def answer_reached(desktop: Desktop, says: Json) -> None:
 
     desktop.launcher_until(reached)
     if desktop.values["shots"]:
-        shot = "letter-session-asks-on-an-answer"
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
 
 
@@ -1497,6 +1498,55 @@ def test_super_n_keeps_a_letters_words_and_answers_on_the_glass(desktop: Desktop
         assert all_on_the_glass(desktop, four) > stood, (four["card"], three["card"])
         listed = asked_anew(desktop, {"parts": LISTED}, "letter-options-listed")
         options_said(listed)
+        desktop.close_launcher()
+    finally:
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+
+
+# The parts of an ask whose options are few enough for its card to hold them whole.
+FEWER = {**LISTED, "options": "file it under the first trip it names; file it under both trips"}
+
+
+def test_super_n_goes_with_an_asks_choice_by_one_return(desktop: Desktop) -> None:
+    """An ask that lists no answer and says the one it would choose is agreed to in its card.
+
+    Its session says it takes his own words, as its harness writes that in its presence. The
+    first row under its question is Go With Its Choice, saying that choice after its name,
+    over Deal With It, In Your Own Words and Put It Off. One Return on it, once he's moved
+    there, sends the session his yes with the choice as it wrote it, as his own words and
+    nothing else of his; and as its session stops asking, its letter is gone. Asked anew with
+    600 letters of options, that row is on the glass still, under its question.
+    """
+    machine, session = desktop.machine, "A quest of its own & whole"
+    desktop.pi_session()
+    desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")
+    worded = {"choices": [], "allowOther": True}
+    try:
+        shown = asked_anew(desktop, {"parts": FEWER, "ask": worded}, "letter-goes-with")
+        acts = ["Deal With It", "In Your Own Words", "Put It Off"]
+        assert shown["rows"] == [ASKED, "Go With Its Choice", *acts], shown
+        assert not shown["letter"]["cut"], shown["letter"]
+        choice = str(LISTED["recommended"])
+        assert choice.startswith(
+            shown["notesStanding"]["Go With Its Choice"].removesuffix("\u2026")
+        ), shown["notesStanding"]
+        machine.send_chars("j")
+        answer_reached(desktop, {"name": "Go With Its Choice"}, "letter-goes-with-on-it")
+        machine.send_key("ret")
+        yes = f'"other":"Yes, go with your choice: {choice}."'
+        machine.wait_until_succeeds(
+            desktop.in_session(f"cat {INBOX}/*.json | grep -qF '{yes}'"),
+            timeout=dt.timedelta(seconds=10),
+        )
+        sent = desktop.as_account(f"cat {INBOX}/*.json")
+        assert sent.count('"from":"joel"') == 1, sent
+        if desktop.values["shots"]:
+            shot_at_joels_scales(desktop, "letter-goes-with-sent")
+        desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
+        desktop.launcher_until(lambda now: now["held"][-1:] != [session])
+        desktop.close_launcher()
+        long = asked_anew(desktop, {"parts": LISTED, "ask": worded}, "letter-goes-with-many")
+        assert long["inView"]["bottom"] >= 1, (long["inView"], long["letterLaid"])
         desktop.close_launcher()
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})

@@ -3047,7 +3047,14 @@ launcher's own.
   alone, and each option on a line of its own where its session parts
   them with a semicolon: begun with a capital, without the semicolon, a
   wrapped one hung by a rung so it doesn't blur into the next, with no
-  mark.
+  mark. Where such an ask takes his own words and says the one it
+  would choose, its first row under what it is agrees to that, Go With
+  Its Choice, the choice said after its name as what follows an answer
+  is, and one Return on it sends his yes with the choice as its
+  session wrote it (E6N55C, 2026-12-16: "an ask he can only answer by
+  leaving the card is the very thing the card is for"). It's an answer,
+  so it never goes below the fold; In Your Own Words, after Deal With
+  It, may.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,

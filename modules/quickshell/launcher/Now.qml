@@ -34,6 +34,7 @@ import "ForYouAsks.js" as ForYouAsks
 import "ForYouGone.js" as ForYouGone
 import "ForYouKeys.js" as ForYouKeys
 import "Lately.js" as Lately
+import "Letters.js" as Letters
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "LookCopies.js" as LookCopies
@@ -3569,10 +3570,13 @@ Provider {
         // Its answers as the agents daemon serves them (wants.rs), the one
         // it recommends first, or none; with them what the want says as the row is made
         // (TalkAnswers.asksOf), so a Return on a row made for one ask never answers the
-        // session's next, said under the same id (Agents.qml's answerKept).
+        // session's next, said under the same id (Agents.qml's answerKept). Where it
+        // lists none and takes his words, the one it would choose goes with them
+        // (Letters.goesWith), so the row is made anew when that moves.
         const want = source("agents")?.wantOf(session.address) ?? null;
         const answers = (want?.answers ?? null) === null ? null
-            : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want) });
+            : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want),
+                goes: Letters.goesWith(want, Words.of("verb:on:waiting:goWith").tells?.yes) });
         // When he answered this very raising before, where the daemon that held his answer
         // stopped with it (wants/kept.rs's `answeredAt`), said as For You says every
         // moment, or "" where the want says none or no time. Nearly every want says
@@ -3821,12 +3825,16 @@ Provider {
                     Sprouting.fromJoel(provider.launcher ?? null));
         };
         const named = waitingVerb;
-        const choice = (one, at) => answerChoice(one, at, key,
-            { title: madeFrom.title, body: () => whole() || asked, answer: answer });
-        const inside = () => answers.choices.map(choice).concat([
+        const of = { title: madeFrom.title, body: () => whole() || asked, answer: answer };
+        const choice = (one, at) => answerChoice(one, at, key, of);
+        // Its first answer where it lists none and says the one it would choose.
+        const agreed = answers.goes ? [goWith(answers.goes, key, of)] : [];
+        const count = answers.choices.length;
+        const inside = () => agreed.concat(answers.choices.map(choice), [
             thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
-                gap: true,
+                // Set apart from the answers over it, where it has any.
+                gap: count + agreed.length > 0,
                 later: true,
                 run: () => {
                     // The node wakes one parked once its words are in.
@@ -3853,12 +3861,14 @@ Provider {
             later: true,
             run: () => Sessions.wakeToGo(resting, session())
         })), putOffWant(address, key, known)].filter(row => row !== null));
-        const count = answers.choices.length;
         const row = member(Object.assign({}, made, SessionRow.unwaited(made), {
             key: key,
             forYou: { kind: "agent", source: "sessions" },
             operands: () => provider.wantOperands(made, address, key, known),
-            side: lost(said.answerLost) || (count === 1 ? said.answerOne ?? ""
+            // One listing no choice says it takes his words, never a count of none
+            // (0AC8C136, 2026-12-16: "it wants a line of its own for none").
+            side: lost(said.answerLost) || (count === 0 ? said.answerOwn ?? ""
+                : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
             // which it then doesn't say again as a fact.
@@ -3928,6 +3938,34 @@ Provider {
                     ? [fact("recommended", said.recommended ?? "")] : [])
             }),
             run: () => of.answer({ value: one.value }, one.label)
+        }));
+    }
+
+    // The row that agrees to the choice of an ask listing no answers (`goes`,
+    // Letters.goesWith), first inside that ask's row as a recommended answer
+    // is, under `key`, that row's: one Return on it sends his yes, the choice
+    // in it as its session wrote it, as his own words (E6N55C, 2026-12-16:
+    // "an ask he can only answer by leaving the card is the very thing the
+    // card is for"). `of` is answerChoice's. What follows it is that choice,
+    // which a letter says after its name (LetterPile.qml's rows).
+    function goWith(goes, key, of) {
+        const name = Words.name("verb:on:waiting:goWith");
+        return thing(Object.assign(waitingVerb("answer"), {
+            key: `verb:on:waiting:goWith:${key}`,
+            name,
+            copies: goes.words,
+            goesWith: goes.choice,
+            stays: true,
+            // As any answer, stepping in was the asking, and it refuses a walk
+            // itself (answerChoice).
+            sure: true,
+            refusesWalks: true,
+            drawer: () => ({
+                title: name,
+                body: goes.choice,
+                facts: [fact("answers", of.title)]
+            }),
+            run: () => of.answer({ other: goes.words }, name)
         }));
     }
 

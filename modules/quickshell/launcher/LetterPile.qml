@@ -226,7 +226,9 @@ QtObject {
     // he must compare"; `noteStands`). One too long for its row is cut
     // there at a whole word, and is whole at the row's side once he's on
     // it: its drawer is that note, which the launcher shows only where
-    // the row cut it (Launcher.qml's drawerOf). An ask's other acts, to
+    // the row cut it (Launcher.qml's drawerOf). The row that agrees to the
+    // choice of an ask serving no answers is one of them, what follows it
+    // being that choice (Now.qml's goWith). An ask's other acts, to
     // deal with it or put it off, may stand `below` the fold where its
     // card, as tall as its screen lets it be, can't hold them with what
     // led to it, its question and its answers (E6N55C, 2026-12-16: "«Deal
@@ -245,8 +247,8 @@ QtObject {
             : typeof stood.verbs === "function" ? stood.verbs() : [];
         const acts = inside.filter(row => row !== null).map(row => {
             const answer = follows.find(one => one.label === row.copies);
-            const leads = Letters.oneLine(answer?.description);
-            if (thing.from === "session" && answer === undefined)
+            const leads = Letters.oneLine(answer?.description ?? row.goesWith);
+            if (thing.from === "session" && answer === undefined && leads === "")
                 return Object.assign({}, row, { below: true });
             return leads === "" ? row : Object.assign({}, row, {
                 note: leads,
