@@ -2675,6 +2675,18 @@ mod tests {
             "what the journal is told of a question put off that offers seen alone, which \
              is no look, since a look is raised as an approval"
         );
+        let shown = json!({"kind": "approval", "id": format!("approval@{since}"),
+            "said": "Look: the chart", "since": since, "ask": {"choices": [seen]}});
+        let made = served(&[asking("SKIFF", "running", &shown)]);
+        assert_eq!(
+            Wants::default().hold(made.iter(), began + 9_512),
+            [
+                "agents: a look of SKIFF reached here 9512 ms after it began, \
+                 having begun before this daemon did"
+            ],
+            "what a daemon's first making tells of a look begun before it, whose line \
+             ends as a want's does"
+        );
     }
 
     /// A want's kind is its session's own word, and it went into the
