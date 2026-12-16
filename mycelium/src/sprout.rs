@@ -5419,6 +5419,7 @@ pub(crate) mod tests {
     // what it tolerates and the cell it says asks it, in files of
     // their own for this one's length.
     mod asker;
+    mod made_as;
     mod named;
     mod quest;
     mod tolerated;
