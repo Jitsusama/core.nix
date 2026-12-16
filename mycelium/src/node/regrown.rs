@@ -63,14 +63,15 @@
 //! old hold, its senses and its jobs, is its harness's to say and
 //! lay again, which reads them from its own log.
 //!
-//! KNOWN. A line stands only while its hold lies: once the hold
-//! ends it goes at the next look where the end was asked, and two
-//! minutes on otherwise ([`super::comes_back`]), and the book of
-//! starts keeps no tree and no fence. So a session whose hold ended
-//! longer ago than that is regrown by nothing here, and where a
-//! regrow ended a hold and the begin after it was refused, the line
-//! goes at the next look. What was regrown within the hour, and
-//! which holds a regrow ended, are kept in this process alone.
+//! KNOWN. A line stands while its hold lies: once the hold ends it
+//! goes at the next look where the end was asked, and is laid aside
+//! two minutes on otherwise, for a day, where a regrow alone finds
+//! it ([`super::comes_back`]); the book of starts keeps no tree and
+//! no fence. So a session whose hold ended as asked, or longer ago
+//! than that day, is regrown by nothing here, as is one whose hold
+//! a regrow ended where the begin after it was refused. What was
+//! regrown within the hour, and which holds a regrow ended, are
+//! kept in this process alone.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -347,7 +348,7 @@ impl<S: Store> Shared<S> {
         if !(1..=Regrow::SESSION_MOST).contains(&named.len()) {
             return Err(format!(
                 "a regrow names one session, by its id or its address, in 1 to {} bytes, and \
-                 this one names {}: nothing was looked for",
+                 this one is {} bytes long: nothing was looked for",
                 Regrow::SESSION_MOST,
                 named.len()
             ));
@@ -454,7 +455,7 @@ impl<S: Store> Shared<S> {
     /// begins by neither.
     fn line_named(&self, kept: &Kept, named: &str) -> Result<Line, String> {
         let shown = named.escape_debug();
-        let lines = kept.lines().map_err(|error| {
+        let lines = self.lines_for(kept, named).map_err(|error| {
             format!("the lines this node keeps of its holds can't be listed: {error}")
         })?;
         let its = |line: &&Line| line.session == named || line.address.eq_ignore_ascii_case(named);
@@ -472,8 +473,8 @@ impl<S: Store> Shared<S> {
                 ),
                 None => format!(
                     "{} keeps no line of a hold that held {shown}, so nothing here says \
-                     where it began: a line stands while its hold lies and for two minutes \
-                     past an end nobody asked. `mycelium sessions` lists what is here",
+                     where it began: a line stands while its hold lies and for a day past \
+                     an end nobody asked. `mycelium sessions` lists what is here",
                     self.machine
                 ),
             });
