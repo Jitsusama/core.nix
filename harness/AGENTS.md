@@ -35,7 +35,7 @@ a rule covers.
   service or by the machine: the load check, the sensors, the
   launcher's restore file, `pi-carry`, which mycelium runs to
   carry a quest to another machine, `pi-machine-ask`, which it
-  runs to file a secret ask a session on another machine sent,
+  runs to file a secret ask another machine's session sent,
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote,
   `pi-record`, which says a session's record as data, a line
