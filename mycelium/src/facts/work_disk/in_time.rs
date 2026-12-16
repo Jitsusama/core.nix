@@ -15,6 +15,20 @@ use std::time::{Duration, Instant};
 /// meanwhile is counted for the next line, and its end goes untold.
 pub(in crate::facts) const BETWEEN: Duration = Duration::from_secs(600);
 
+/// `wait` as a line of the log says it: whole, in the largest of
+/// seconds, milliseconds, microseconds and nanoseconds that says
+/// all of it, so a wait under a second is never said as none.
+pub(in crate::facts) fn said_wait(wait: Duration) -> String {
+    let nanos = wait.as_nanos();
+    [(1_000_000_000, "s"), (1_000_000, "ms"), (1_000, "µs")]
+        .into_iter()
+        .find(|(unit, _)| nanos.is_multiple_of(*unit))
+        .map_or_else(
+            || format!("{nanos} ns"),
+            |(unit, name)| format!("{} {name}", nanos / unit),
+        )
+}
+
 /// What is kept of a folder one of whose reads wasn't done in time.
 struct Kept<Read> {
     /// The read of it that is out still, where one is: where its
@@ -71,11 +85,11 @@ impl<Read: Send + 'static> Reads<Read> {
             if matches!(late.try_recv(), Err(TryRecvError::Empty)) {
                 return None;
             }
-            let (waited, told) = (waited.as_secs(), *told);
+            let (waited, told) = (said_wait(*waited), *told);
             of.out = None;
             if told {
                 said!(
-                    "the read of {what} at {at} that wasn't done within {waited} s has ended, \
+                    "the read of {what} at {at} that wasn't done within {waited} has ended, \
                      so it is read anew"
                 );
             }
@@ -95,7 +109,7 @@ impl<Read: Send + 'static> Reads<Read> {
                     Some(of) => Some(std::mem::take(&mut of.unsaid)),
                 };
                 if let Some(unsaid) = unsaid {
-                    let waited = within.as_secs();
+                    let waited = said_wait(within);
                     let untold = match unsaid {
                         0 => String::new(),
                         unsaid => format!(
@@ -104,7 +118,7 @@ impl<Read: Send + 'static> Reads<Read> {
                         ),
                     };
                     said!(
-                        "{what} at {at} wasn't read within {waited} s, so its measure says none \
+                        "{what} at {at} wasn't read within {waited}, so its measure says none \
                          of it and begins no other read until that one ends{untold}"
                     );
                 }

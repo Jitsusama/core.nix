@@ -951,8 +951,7 @@ before she walks along it (`lands()`).
   behind the edge"
 - Held by `margin-cat-games.qml`: "a click's play takes it up as it lay, its thread held
   where it was"
-- Held by `margin-cat-chases.qml`: "drawn as a butterfly, its wings beating as it flies and
-  spread as it rests"
+- Held by `margin-cat-chases.qml`: "drawn as a butterfly, its wings beating as it flies"
 - Held by `margin-cat-chases.qml`: "it flies six cells off the ground, up from where it rested
   and down to rest"
 - Held by `margin-cat-chases.qml`: "it flies in over the edge six cells up and off over it
@@ -1051,9 +1050,8 @@ none belongs. She shakes on her feet now, in profile as she landed (`MarginCatFa
 her eyes shut, her head and ears tossed one way and her tail the other, the fur along her
 back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
 
-The butterfly at rest was seen from behind with its wings laid flat, a wide low oval with
-two feelers: a beetle. It rests seen from above with four wings open, the upper pair wide
-and the lower small, the notch between them the shape a butterfly is known by.
+The butterfly at rest was a wide low oval with two feelers: a beetle. It perches side on,
+its wings shut upright over its back; flying, it shows four wings and their notch.
 
 Her leap over a gap was a dart: over in 160 ms at most whatever it rose, a third of it in
 each of three drawings, across ground she walks at a fifth of that pace. It is a thrown
@@ -1137,8 +1135,10 @@ after the yarn, and again after she's pinned it (`MarginCatGames.js`'s `stares()
   middle, out low, and back up"
 - Held by `margin-cat-chases.qml`: "a play in place keeps one pace: each lick, wipe and
   stroke as long as the last"
-- Held by `margin-cat-chases.qml`: "resting, each side of its body shows two wings, an upper
+- Held by `margin-cat-chases.qml`: "flying, each side of its body shows two wings, an upper
   and a lower"
+- Held by `margin-cat-chases.qml`: "perched, its wing stands taller over its back than it's
+  long"
 - Held by `margin-cat-chases.qml`: "and a paw raised, fore and hind, a wash's top, a bat's
   middle and a swat to her tail"
 - Held by `margin-cat.qml`: "in the air as long as falling the 8 it rises takes, twice over:

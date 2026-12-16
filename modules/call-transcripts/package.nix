@@ -4,7 +4,10 @@
 # and takes its shape from the terminal kit (../terminal-kit), so the
 # source is cut from the modules folder holding them all, and built from
 # this one. Its rows are said in the launcher's words.json, which its
-# tests read as the people daemon hands it over.
+# tests read as the people daemon hands it over. Beside it is built
+# calls-senses (src/bin/calls-senses), the program the calls' reader runs
+# for the cells that sense a call (senses.nix), tested the same way over a
+# stand-in of the same socket.
 {
   lib,
   rustPlatform,
@@ -18,6 +21,7 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      ./tests/senses.rs
       ./tests/source.rs
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src

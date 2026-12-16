@@ -448,7 +448,8 @@ function wound(playing, upTo) {
 // yarn's where it names none. A thing that `turns`, as the yarn does, is in the drawing it's
 // turned to (wound), never mirrored, since its light stays where the lamp is, and says how
 // far it's `turn`ed and where its `thread` is held. Any other is in its `still` drawing
-// lying, facing the way it last went, and in its `moving` ones by turns going, a drawing a
+// lying, or its `fanned` one through each stretch of the play its `fans` name, facing the
+// way it last went, and in its `moving` ones by turns going, a drawing a
 // stretch, or each about `beats` ms where it says so, a flight a whole number of times
 // through them, so its first is never the one it rested in; one that `flies` is lifted so
 // many cells off the ground between where it sets off and where it comes down, quickly up
@@ -465,13 +466,15 @@ function frame(playing, t) {
         return Object.assign(now, { yarn: null });
     }
     const drawn = yarn.drawn ?? DRAWN;
+    const fanned = (yarn.fans ?? []).some(([from, to]) => t >= from && t < to);
+    const still = fanned ? drawn.fanned : drawn.still;
     const c = playing.cell;
     const many = drawn.turns?.length ?? 0;
     const turned = turn => ({ pose: drawn.turns[((turn % many) + many) % many], facing: -1,
         turn: ((turn % many) + many) % many, thread: yarn.thread });
     if (rests) {
         const looks = many ? turned(wound(playing, playing.beats.length))
-            : { pose: drawn.still, facing: rests.facing };
+            : { pose: still, facing: rests.facing };
         return Object.assign(now, { yarn: Object.assign(
             { x: rests.x, y: playing.from.y, within: yarn.within }, looks) });
     }
@@ -489,7 +492,7 @@ function frame(playing, t) {
     const shown = each ? Math.floor(Math.min(p, 1 - 1e-9) * through * drawn.moving.length)
         : turns;
     const looks = many ? turned(wound(playing, at) - way * turns)
-        : { pose: way !== 0 ? drawn.moving[shown % drawn.moving.length] : drawn.still,
+        : { pose: way !== 0 ? drawn.moving[shown % drawn.moving.length] : still,
             facing: way !== 0 ? way : track.facing };
     return Object.assign(now, { yarn: Object.assign(
         { x, y: playing.from.y - lift, within: yarn.within }, looks) });

@@ -196,8 +196,14 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     let rest = stood.map(|line| Row::Said(Tone::Text, inset, line));
     side.rows.extend(rest);
     side.part();
+    // An empty line is the break its writer left between two
+    // parts, as a panel's body has them.
     for told in &look.offers.told {
-        side.say(Tone::Text, 0, told);
+        if told.is_empty() {
+            side.part();
+        } else {
+            side.say(Tone::Text, 0, told);
+        }
     }
     side.part();
     if let Some(does) = returns(look, on) {
@@ -371,6 +377,17 @@ mod tests {
         // One whose instant can't be read says no age.
         let undated = read(&said(&look(&json!({"at": "then"})), On::Listed, 60));
         assert_eq!(undated[1], "W page");
+    }
+
+    #[test]
+    fn an_empty_line_of_what_a_look_tells_is_a_gap_between_two_parts() {
+        let mut asked = look(&json!({}));
+        asked.offers.told = ["The tree is clean.", "", "", "It takes ten minutes."]
+            .map(str::to_owned)
+            .to_vec();
+        let side = read(&said(&asked, On::Listed, 60));
+        let told = ["", "The tree is clean.", "", "It takes ten minutes.", ""];
+        assert_eq!(side[2..7], told, "two parts, one gap between: {side:?}");
     }
 
     #[test]

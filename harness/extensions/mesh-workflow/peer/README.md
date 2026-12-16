@@ -45,6 +45,8 @@ another in a circle.
 - `commands.ts`: how the peer draws on screen, and its `/host` and
   `/mesh` commands.
 - `local.ts`: what the mesh tools see of the peer.
+- `need-cell.ts`: the spend bound of a session a need started,
+  held at its own tool calls and the start of its runs.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left

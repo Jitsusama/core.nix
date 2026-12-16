@@ -538,6 +538,7 @@ mod ends_with;
 mod hosted;
 mod kept;
 mod made_there;
+mod maker;
 pub(in crate::node::worker) mod named;
 mod no_repository;
 mod nobody_attends;
