@@ -545,9 +545,10 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
     })
     .await
     .expect("skiff answers each ask");
-    let refused: Vec<Reply> = ["starts", "updates", "starts"]
+    let updates = "skiff updates nothing for a worker";
+    let refused: Vec<Reply> = [makers::ONLY_A_SPROUT, updates, makers::ONLY_A_SPROUT]
         .iter()
-        .map(|does| Err(format!("skiff {does} nothing for a worker")))
+        .map(|said| Err((*said).to_owned()))
         .collect();
     assert_eq!(
         answers.into_values().collect::<Vec<_>>(),

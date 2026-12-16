@@ -35,6 +35,11 @@ pub(in crate::link) fn bare_start() -> Start {
     }
 }
 
+/// What skiff answers a worker its node dialled that asks a start
+/// it takes none of, which names the one start of a worker's it takes.
+pub(in crate::link) const ONLY_A_SPROUT: &str =
+    "skiff starts only a sprout with no repository for a worker";
+
 /// The start of a lane a session on tern sprouts on skiff with no
 /// repository, as tern's node sends it: a sprout's own command,
 /// declaring the strict fence, begun strictly in a folder of the
