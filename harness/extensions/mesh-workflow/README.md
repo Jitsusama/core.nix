@@ -277,16 +277,18 @@ Pieces, so a change to one piece touches that piece's note.
     say), a file a UTC day under the state folder's `fallow/`,
     beside the readings that told it. A session on no quest holds
     nothing a record names and closes at once.
-  - A session that ends for good by its own choice, by this, by
-    its hypha's end or by a quit asked at its window, takes back
-    what it asks its person (`peer/asks-end.ts`,
-    `lib/mesh/asks-ended.ts`): each ask is settled while its peer
-    still stands, so the presence before its end and the one that
-    says it ended both say no want, and its hypha's Journey keeps
-    one line of what was asked. A park, a restart in place, a
-    reload and a rollover keep every ask, and so does a quit a
-    signal made, which the session's record says
-    (`signalled`), or one whose record can't be read: that session
+  - A session that ends for good by a choice, by this, by a
+    Close, by its hypha's end or by a quit asked at its window,
+    takes back the acts it holds for its person's word
+    (`peer/asks-end.ts`, `lib/mesh/asks-ended.ts`): each is
+    settled while its peer still stands, so the presence before
+    its end and the one that says it ended both say no such want,
+    and its hypha's Journey keeps one line of what was held. A
+    question, an answer left to read and a blocked line stand as
+    they did, for the next session of its hypha. A park, a restart
+    in place, a reload and a rollover keep every ask, and so does
+    a quit a signal made, a host's stop, a quit nobody asked, a
+    carry's close and one whose record can't be read: that session
     may be started again and take the answer. A reader lets an ask
     go once it hears the session without it; one that only sees
     the session vanish, as when its process is killed, still keeps

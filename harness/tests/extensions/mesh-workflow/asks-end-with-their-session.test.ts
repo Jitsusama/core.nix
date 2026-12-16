@@ -89,18 +89,17 @@ describe("a session that asks its person something as it ends", () => {
 		takeBackQuit(CARRY);
 	});
 
-	it("says no want in the presence it leaves, once it quits for good", async () => {
+	it("says no held act in the presence it leaves, once it quits for good", async () => {
 		recorded();
 		const { emit, fire } = await startSession();
 		emit(SESSION_WANTS, HELD);
-		emit(SESSION_WANTS, ASKED);
-		expect(ownPresence()?.wants?.said, "asked while it runs").toBe(HELD.said);
+		expect(ownPresence()?.wants?.said, "held while it runs").toBe(HELD.said);
 
 		await fire("session_shutdown", { reason: "quit" });
 
 		const left = ownPresence();
 		expect(left?.ended, "it says it ended").toBeDefined();
-		expect(left?.wants, "an ended session waits on nobody").toBeUndefined();
+		expect(left?.wants, "an ended session holds no act").toBeUndefined();
 		expect(left?.wanting, "and lists no ask").toBeUndefined();
 		expect(left?.state, "nor reads as waiting").not.toBe("waiting");
 	});

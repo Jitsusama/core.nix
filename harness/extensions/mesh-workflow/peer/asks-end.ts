@@ -8,7 +8,9 @@
  */
 
 import { join } from "node:path";
+import { hosted } from "../../../lib/core/session/index.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { quitAsker } from "../../../lib/internal/session/quit-asker.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { asksEndedLine, endWasChosen } from "../../../lib/mesh/asks-ended.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
@@ -16,16 +18,25 @@ import type { MeshState } from "./mesh.ts";
 
 /**
  * Take back what `peer` asks its person, as its session ends for
- * good, where its record says it chose that end. The emptied presence is written before anything says the
- * session ended, so a reader that only lists presences sees it once
+ * good, where who asked its quit and its record say it chose that
+ * end; `carried` says a carry held the session as its close landed.
+ * Only the acts it holds for their word go (`peer.asks`). The emptied
+ * presence is written before anything says the session ended, so a reader that only lists presences sees it once
  * without its asks. A session on no hypha, or one whose Journey can't
  * be written, still takes them back: an ask nothing can answer is
  * worse kept than unrecorded, and its log holds what it asked.
  */
-export function endAsks(m: MeshState, peer: Peer): void {
+export function endAsks(m: MeshState, peer: Peer, carried: boolean): void {
 	const asks = peer.asks;
 	if (asks.length === 0) return;
-	if (!endWasChosen(peer.session, m.paths.sessions)) return;
+	const chosen = endWasChosen({
+		session: peer.session,
+		sessions: m.paths.sessions,
+		asker: quitAsker(),
+		hosted: hosted() !== undefined,
+		carried,
+	});
+	if (!chosen) return;
 	for (const { kind } of asks) {
 		m.wanting.delete(kind);
 		peer.settle(kind);

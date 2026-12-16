@@ -4,7 +4,10 @@
  */
 
 import { hosted } from "../../../lib/core/session/index.ts";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
+import {
+	carryUnderWay,
+	closeLanded,
+} from "../../../lib/internal/carry/under-way.ts";
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
@@ -291,6 +294,10 @@ export function onRuns(
 		// microtask queue ends that dispatch, before anything here is put
 		// down, so the record read below says which end this is.
 		if (quitting(event)) await Promise.resolve();
+		// A carry holds the session until its close lands, which is here:
+		// read first, so what it asks its person is left to where it went.
+		const carried =
+			m.peer !== undefined && carryUnderWay(m.peer.session) !== undefined;
 		// Its close has landed, so a carry that carried lets the session go:
 		// a host's process outlives the conversation and may open it again.
 		// A reload keeps the conversation, so its close is still to come.
@@ -324,8 +331,8 @@ export function onRuns(
 			markOwnerRunning(m.waiting, false);
 		}
 		// Ending for good moves on from its replies and, where the session
-		// chose the end, takes back what it asks its person, since nothing
-		// is left to take the answer; a reload, a park, a restart in place
+		// chose the end, takes back the acts it holds for its person's
+		// word, since nothing is left to do them; a reload, a park, a restart in place
 		// or a rollover carries on with both (85PKB2).
 		if (
 			m.peer &&
@@ -335,7 +342,7 @@ export function onRuns(
 			})
 		) {
 			m.talks.ended();
-			endAsks(m, m.peer);
+			endAsks(m, m.peer, carried);
 		}
 		m.resumes?.stop();
 		clearInterval(m.waitClock);

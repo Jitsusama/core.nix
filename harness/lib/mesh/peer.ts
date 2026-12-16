@@ -209,7 +209,11 @@ export interface Peer {
 	readonly keepsHome: boolean;
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
-	/** Everything it waits on its person for, longest standing first. */
+	/**
+	 * The acts it holds for its person's word, longest standing first:
+	 * what an end for good takes back, since nobody is left to do them
+	 * (asks-ended.ts). A question or a blocked line is no such act.
+	 */
 	readonly asks: readonly Want[];
 	/**
 	 * The live peer it left its quest's address to, since that peer
@@ -1268,9 +1272,9 @@ export function localPeer(at: Surroundings): Peer {
 			return shownFirst(personal());
 		},
 		get asks() {
-			return personal().sort(
-				(one, other) => Date.parse(one.since) - Date.parse(other.since),
-			);
+			return personal()
+				.filter((one) => one.kind === "approval")
+				.sort((one, other) => Date.parse(one.since) - Date.parse(other.since));
 		},
 		get senses() {
 			return [...senses.values()];

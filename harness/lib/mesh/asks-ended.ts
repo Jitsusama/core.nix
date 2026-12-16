@@ -24,9 +24,16 @@
  * under it or a hold its node ends, is no choice of anyone's to close
  * what the person was asked (Joel, 14 December: «i just don't like
  * undelivered things being closed without me having a say»), and that
- * session may be started again and take the answer. Its record says
- * which it was ({@link endWasChosen}), and where the record can't say,
- * the asks stand as they did.
+ * session may be started again and take the answer. So may one its
+ * host stopped, a held pi that quit at nobody's ask, and one that
+ * carried to another machine. Who asked the quit and the session's
+ * record say which it was ({@link endWasChosen}), and where they
+ * can't say, the asks stand as they did.
+ *
+ * Only an act held for the person's word is taken back, since nobody
+ * is left to do it. A question, an answer left to read and a blocked
+ * line truly want their word, so they stand and pass to the next
+ * session of the hypha (VV0WMB's rulings, 16 December 2026).
  *
  * Only what the presence said is named: one ask of each kind, the one
  * a list showed. A row held beneath another of its kind stays in its
@@ -37,28 +44,77 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSessionRecord } from "../internal/quest/sessions/session-registry.ts";
+import { KEY_QUITS } from "../internal/session/quit-asker.ts";
 import type { Want } from "./want.ts";
 
+/** A session's quit, as far as the session itself can tell of it. */
+export interface SessionEnd {
+	readonly session: string;
+	/** The folder of session records. */
+	readonly sessions: string;
+	/** Who named a plain pi's quit (quit-asker.ts), or nobody. */
+	readonly asker: string | undefined;
+	/** Whether a host holds the conversation, which names no asker. */
+	readonly hosted: boolean;
+	/** Whether a carry held the session as its close landed. */
+	readonly carried: boolean;
+}
+
 /**
- * Whether the session `session` chose the end it is making, as its
- * record in the folder `sessions` says: the record stands open, or
- * says it quit. pi reports a signal as a quit, and the record is
- * stamped signalled in the same dispatch the signal arrives in
- * (quest-workflow's signal-stamp.ts), so this is read once that
- * dispatch is over. A session with no record, or one that can't be
- * read, can't be told from one a signal took, and chose nothing.
+ * How the askers that end a session for good by a choice open: its
+ * own mesh_end, a Close steered to it, and its hypha's end (end-self.ts,
+ * pausing.ts and quest-workflow's ends-with-quest.ts). An asker that
+ * opens otherwise chose nothing here, so a new one keeps the asks
+ * until it is named.
  */
-export function endWasChosen(session: string, sessions: string): boolean {
+const CHOSEN = [
+	"mesh_end from ",
+	"Close ",
+	"itself, having ",
+	"quest-workflow, its quest ",
+];
+
+/** Whether who asked a plain pi's quit chose its end for good. */
+function askerChose(asker: string | undefined): boolean {
+	if (asker === undefined) return false;
+	if (Object.values<string>(KEY_QUITS).includes(asker)) return true;
+	return CHOSEN.some((opening) => asker.startsWith(opening));
+}
+
+/**
+ * How the record of `session` in the folder `sessions` says it ended:
+ * `open` where it still stands, or nothing where none can be read.
+ */
+function endRecorded(session: string, sessions: string): string | undefined {
 	try {
 		const record = parseSessionRecord(
 			JSON.parse(readFileSync(join(sessions, `${session}.json`), "utf8")),
 		);
-		if (record === undefined) return false;
-		return record.endReason === undefined || record.endReason === "quit";
+		return record === undefined ? undefined : (record.endReason ?? "open");
 	} catch {
-		// No record to read: nothing says the end was chosen.
-		return false;
+		// No record to read: nothing says how it ended.
+		return undefined;
 	}
+}
+
+/**
+ * Whether the session chose the quit it is making. One that carried
+ * asks on where it went. A plain pi chose where the person's keys, a
+ * mesh_end, a Close or its hypha's end asked the quit and its record
+ * stands open or says it quit: pi reports a signal as a quit, and the
+ * record is stamped signalled in the dispatch the signal arrives in
+ * (quest-workflow's signal-stamp.ts), so this is read once that
+ * dispatch is over. A host names no asker, so there only a record
+ * that says it quit, which a close stamps and a stop never does, is
+ * a choice. Anything else can't be told from an end that carries the
+ * session on, and chose nothing.
+ */
+export function endWasChosen(end: SessionEnd): boolean {
+	if (end.carried) return false;
+	const recorded = endRecorded(end.session, end.sessions);
+	if (end.hosted) return recorded === "quit";
+	if (recorded !== "open" && recorded !== "quit") return false;
+	return askerChose(end.asker);
 }
 
 /**
