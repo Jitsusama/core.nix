@@ -112,6 +112,7 @@ import {
 	wentOn,
 	workedTurn,
 } from "./ended.ts";
+import { flowWatch } from "./flow.ts";
 import { tellOutgrown } from "./outgrown.ts";
 import {
 	countedFrom,
@@ -254,6 +255,7 @@ export default function standingWidget(
 	 * was said one; before that, its log says (`lastReadingIn`).
 	 */
 	let readBefore: ReadingLine | undefined;
+	flowWatch(pi, reading, () => standing.waitingOn !== undefined);
 
 	/**
 	 * The session's own reading at a landing said at `now`, kept in its

@@ -177,6 +177,7 @@ interface Nameable {
   readonly machine?: string | null | undefined;
   readonly plan?: unknown;
   readonly subjects?: unknown;
+  readonly hypha?: unknown;
   readonly quest?: unknown;
   readonly repo?: unknown;
   readonly trees?: unknown;
@@ -307,7 +308,9 @@ const RUNGS: readonly (readonly [NamedFrom, (cell: Nameable) => string | null])[
     (cell) =>
       (Array.isArray(cell.subjects) ? cell.subjects.map(saying).find(Boolean) : null) ?? null,
   ],
-  ["quest", (cell) => saying(cell.quest)],
+  // A quest is a hypha in the mycelium's words, and a record says it by either name while
+  // its writers change over: the new one first, the old where the new says nothing.
+  ["quest", (cell) => saying(cell.hypha) ?? saying(cell.quest)],
   ["repository", repositoryWords],
   ["starter", (cell) => (saying(cell.starter) ? `started by ${saying(cell.starter)}` : null)],
 ];
