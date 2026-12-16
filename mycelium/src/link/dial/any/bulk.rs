@@ -47,7 +47,24 @@ impl Way {
     /// When the way is no line of a file of SSH links, or is the
     /// dial of the machine that keeps copies ([`Unborne`]).
     pub fn bulk(&self, realm: &str) -> Result<Asked, Unborne> {
-        todo!("the bulk stream into {realm} that {self:?} carries")
+        let ssh = match self {
+            Self::Program(_) => return Err(Unborne::ByProgram),
+            Self::Ssh(ssh) if ssh.held.is_some() => return Err(Unborne::KeepsCopies),
+            Self::Ssh(ssh) if ssh.named.is_none() => return Err(Unborne::Unproved),
+            Self::Ssh(ssh) => ssh,
+        };
+        // A link's own words, so the options that prove its far end
+        // and find a dead connection are a stream's too, with the
+        // one word that names the ask said otherwise: it is the
+        // third from the end, before `--realm` and the realm.
+        let mut words = ssh.dialled(realm);
+        if let Some(ask) = words.iter_mut().rev().nth(2) {
+            "bulk".clone_into(ask);
+        }
+        Ok(Asked {
+            words,
+            destination: ssh.destination.clone(),
+        })
     }
 }
 

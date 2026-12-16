@@ -8,14 +8,17 @@
 //!
 //! A pinned key asks it as it asks a link (`mycelium bulk --realm
 //! REALM`, [`crate::ssh::Asked::Bulk`]). The end that asked sends
-//! ([`lines::Sent`]); the end the key reached lands
-//! ([`landing::land`]), answering each line ([`lines::Answered`]).
+//! ([`sending::Sending`], in [`lines::Sent`]), over one stream after
+//! another where one ends ([`resumed::sent`]); the end the key
+//! reached lands ([`landing::land`]), answering each line
+//! ([`lines::Answered`]).
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
 //! so. `protocol/the-bulk-road.md` says the whole.
 
 pub mod dialled;
+pub mod done;
 pub mod ground;
 pub mod landing;
 pub mod lines;
