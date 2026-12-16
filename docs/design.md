@@ -3093,7 +3093,15 @@ launcher's own.
   answer and that the ask is written to reach the launcher by two
   roads, so an ask stays out for twenty seconds after the first is
   heard: a letter never comes back between the two to leave again.
-  Where the
+  The card that returns so says it, on one line last under what led to
+  it and before its question: "You answered The First Trip, 17:58 ·
+  it asks again.", the time as the launcher says a moment, with its
+  day where that wasn't today, an answer by its label and his own words in quotes,
+  cut at a whole word; where what led to it is cut, that line never is
+  (E6N55C, the same day: "A card that comes back after he answered it,
+  saying nothing of that, will read to him as a card that ignored
+  him"). With no answer kept, as after the shell started again, it says
+  nothing of one. Where the
   last letter left so, For You opens and the foot keeps what he did,
   "answered …"; it says nothing more needs him only once For You
   lists that ask no more, never over a row that says one does.

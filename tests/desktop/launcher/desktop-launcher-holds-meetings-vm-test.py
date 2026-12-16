@@ -1513,7 +1513,8 @@ def asked_again_its_letter_is_back(desktop: Desktop, talk: str) -> None:
     Its session says it took his answer, by a receipt under the answer's name, and asks
     what it asked still. The letter stays out for the hold after that's heard, so an ask
     that ends a moment after its receipt never flashes back between the two, and then
-    opens again, the same ask asked again and never kept out by the answer it took. While
+    opens again, the same ask asked again and never kept out by the answer it took, its
+    card saying last under what led to it that he answered it, what and when. While
     its want says a line of his reached its session it's out once more, and back as the
     want says so no more.
     """
@@ -1529,6 +1530,11 @@ def asked_again_its_letter_is_back(desktop: Desktop, talk: str) -> None:
     waited = int(machine.succeed("date +%s")) - since
     assert waited >= HELD_OUT, f"its letter was back {waited} s after its answer was taken"
     assert back["rows"][:2] == [ASKED, "Go With Its Choice"], back
+    again = back["letter"]["led"].split("\n")[-1]
+    assert re.fullmatch(r"You answered Go With Its Choice, \d\d:\d\d · it asks again\.", again), (
+        back["letter"]
+    )
+    assert not back["letter"]["cut"], back["letter"]
     if desktop.values["shots"]:
         shot_at_joels_scales(desktop, "letter-asked-again")
     desktop.close_launcher()

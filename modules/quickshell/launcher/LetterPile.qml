@@ -169,6 +169,24 @@ QtObject {
                 writtenTo: asked?.writtenTo }, Date.now());
     }
 
+    // His answer to the ask `thing` is that its session took and asks again past
+    // (Letters.answeredBefore): what he answered, when, and whether in his `own`
+    // words, which it is unless it names an answer the ask lists or the row that
+    // agrees to its choice. Null with none kept, as for one whose session is unheard.
+    function answeredBefore(thing) {
+        if (thing.from !== "session" || (thing.item.unheard ?? null) !== null)
+            return null;
+        const asked = wantOf(thing).want;
+        const to = String(thing.item.cell().address).toUpperCase();
+        const one = Letters.answeredBefore({ list: now.source("agents")?.answeredTo?.[to],
+            took }, { want: asked?.answers?.want, says: TalkAnswers.asksOf(asked) });
+        const named = (asked?.answers?.choices ?? [])
+            .map(each => String(each.label ?? each.value))
+            .concat(Words.name("on:waiting:goWith"));
+        return one === null ? null : { words: one.words, at: Letters.when(one.at),
+            own: !named.includes(one.words) };
+    }
+
     // The same of a session's first ask, which For You's row and count read
     // (Now.qml's askAnswered), so the pile and they can't part.
     function answered(address) {
@@ -253,7 +271,9 @@ QtObject {
             const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led, labelled: Letters.labelled(served ? null : listed, tells),
+                led, labelled: Letters.labelled(served ? null : listed, tells)
+                    .concat(Letters.againSaid(answeredBefore(thing), tells,
+                        now.forYouSaid(Date.now()).clock)),
                 since: thing.since };
         }
         if (thing.from === "todo") {

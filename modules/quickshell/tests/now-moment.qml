@@ -7937,7 +7937,7 @@ ShellRoot {
             [place.name, machine.map(row => row.name), machine[0].note, place.letter()],
             ["Battery", ["5% left", "Save Power"], "plug in to keep going",
                 { led: unplugged, left: "", stands: "", when: "", hung: [false],
-                    apart: [false] }]);
+                    apart: [false], keeps: 0 }]);
         same("Return on it held still, saying what he can do is below",
             [machine[0].still, machine[0].stillWhy],
             [true, "nowhere to go for this \u00b7 what you can do is below"]);
@@ -8112,6 +8112,21 @@ ShellRoot {
             + "is never kept out by the answer it took",
             [put, heard, pile.things().length, pile.answered("WANTH")],
             [[1, true, false], [1, "number"], 2, false]);
+        const againSays = () => (pile.saysOf(pile.things()
+            .filter(thing => thing.from === "session")
+            .find(thing => thing.item.cell().address === "WANTH")).labelled ?? [])
+            .map(line => line.said);
+        const again = againSays();
+        const keptThen = agents.answeredTo;
+        agents.answeredTo = {};
+        const unsaid = againSays();
+        agents.answeredTo = keptThen;
+        same("the letter that returns so says under what led to it that he answered it, "
+            + "what and when, and that it asks again (E6N55C, 2026-12-16: a card saying "
+            + "nothing of that \"will read to him as a card that ignored him\"); with no "
+            + "answer kept, as after the shell started again, it says nothing of one",
+            [again.length, /^You answered Yes, .*\d\d:\d\d \u00b7 it asks again\.$/
+                .test(again[0] ?? ""), unsaid], [1, true, []]);
         agents.wants = Object.assign({}, agents.wants, { WANTG: Object.assign(
             yes("question@1"), { writtenTo: "2026-11-12T07:21:00Z" }) });
         const written = [pile.things().length, pile.answered("WANTG")];
@@ -8235,6 +8250,16 @@ ShellRoot {
             [[listed, false, true, 4 * apart + (lines + 1) * pitch, 4 * apart, lines], 1, true,
                 2 * apart + 2 * pitch]);
         letterHead.most = 3;
+        const asksAgain = "You answered The First Trip, 11:50 \u00b7 it asks again.";
+        letterHead.says = Object.assign(says(`${long}\n${asksAgain}`),
+            { hung: [false, false], apart: [false, true], keeps: 1 });
+        const over = letterHead.drawn.led.split("\n");
+        same("the last lines its source says it keeps are never cut: what led to it is cut "
+            + "over them, and the kept line stands under what's left, half a line apart",
+            [letterHead.drawn.lines, letterHead.drawn.cut, over.length,
+                over[0].endsWith("\u2026") && long.startsWith(`${over[0].slice(0, -1)} `),
+                over[1], letterHead.tall],
+            [3, true, 2, true, asksAgain, 3 * apart + 4 * pitch]);
         letterHead.says = null;
         same("and with no letter it takes no room", letterHead.tall, 0);
     }

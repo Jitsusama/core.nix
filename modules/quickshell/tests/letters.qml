@@ -138,6 +138,36 @@ QtObject {
             [written({ writtenTo: "2026-12-16T16:20:00Z" }), written({ writtenTo: "" }),
                 written({ writtenTo: null }), written({})],
             [true, false, false, false]);
+        const before = (took, list) => Letters.answeredBefore({ list: list ?? [put], took },
+            { want: "question@1", says: "asks this" });
+        check(failures, "the answer an ask is asked again past is his newest to it that its "
+            + "session took, and none where it took none, none is kept, or it took nothing "
+            + "of the one that is",
+            [before({ t1: 30000 }), before({}), before({ t1: 30000 }, []),
+                before({ t1: 30000 }, [Object.assign({}, put, { untaken: true })]),
+                before({ t1: 1, t2: 2 }, [Object.assign({}, put, { talk: "t2" }), put])?.talk],
+            [put, null, null, null, "t2"]);
+        const tells = { answered: "You answered {part}, {clock} \u00b7 it asks again.",
+            answeredOwn: "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again." };
+        const again = fields => Letters.againSaid(Object.assign({ at: 7 }, fields), tells,
+            at => `11:5${at}`).map(line => line.said);
+        const own = "split it by the days each trip covers, but only where the receipt names "
+            + "a day at all";
+        check(failures, "a letter asked again says what he answered and when: an answer by "
+            + "its label, his own words in quotes and cut at a whole word, on one line; "
+            + "and nothing where no answer is kept",
+            [again({ words: "The First Trip" }), again({ words: "file it\nby day", own: true }),
+                again({ words: own, own: true }), Letters.againSaid(null, tells, String)],
+            [["You answered The First Trip, 11:57 \u00b7 it asks again."],
+                ["You answered \u201cfile it by day\u201d, 11:57 \u00b7 it asks again."],
+                ["You answered \u201csplit it by the days each trip covers, but only where "
+                    + "the\u2026\u201d, 11:57 \u00b7 it asks again."], []]);
+        const under = Letters.headSaid({ led: "Eleven name two trips.", labelled:
+            Letters.againSaid({ words: "The First Trip", at: 7 }, tells, String) }, said, "");
+        check(failures, "that line stands last under what led to it, half a line apart, "
+            + "and is the one line the head keeps where it cuts",
+            [under.led.split("\n").length, under.apart, under.hung, under.keeps],
+            [2, [false, true], [false, false], 1]);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");
@@ -251,7 +281,7 @@ QtObject {
             Letters.headSaid(asked, said, since),
             { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
                 left: "", stands: "holds up March's other 140 receipts", when: since,
-                hung: [false], apart: [false] });
+                hung: [false], apart: [false], keeps: 0 });
         check(failures, "one holding up only the thing its path names says its own work "
             + "waits, never that name again",
             Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
@@ -261,22 +291,22 @@ QtObject {
             Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
                 said, ""),
             { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
-                when: "", hung: [], apart: [] });
+                when: "", hung: [], apart: [], keeps: 0 });
         check(failures, "what began says who is in it and when it began, never what it "
             + "holds up",
             [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
                 Letters.headSaid({ began: true }, said, since)],
             [{ led: "", left: "", stands: "with Ana Lima and 2 others",
-                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: [] },
+                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: [], keeps: 0 },
                 { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago", hung: [],
-                    apart: [] }]);
+                    apart: [], keeps: 0 }]);
         check(failures, "what says what he's to do leaves that to its row, and says here "
             + "only what happens otherwise",
             Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
                 does: "plug in to keep going", led: "left unplugged, the machine stops" },
                 said, ""),
             { led: "left unplugged, the machine stops", left: "", stands: "", when: "",
-                hung: [false], apart: [false] });
+                hung: [false], apart: [false], keeps: 0 });
         check(failures, "a head saying nothing takes no room, and one saying any part does",
             [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
                 Letters.headSays(null),
