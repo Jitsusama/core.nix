@@ -23,6 +23,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, onTestFinished } from "vitest";
 import type { SessionIdentity } from "../../../host/service/protocol.ts";
+import { TENDED_NOW } from "../../../host/service/tended.ts";
 import { SCREEN_VARIABLE } from "../../../lib/internal/session/screen-variable.ts";
 import { folders } from "./support/folders.ts";
 import { type HostProcess, startPiHost } from "./support/host-process.ts";
@@ -110,6 +111,13 @@ async function started(pi: string): Promise<Started> {
 		"the hosted conversation is told the first words and answers them",
 		async () => textOf(file).includes(words) && answeredLast(file),
 		ROUND_TRIP_MS,
+	);
+	// A conversation can answer before its tender has started, and until
+	// its tender tends it nothing ties the two: neither ends the other.
+	await untilAnswered(
+		"the host says the session's tender tends it",
+		async () => host.errors().includes(TENDED_NOW),
+		HAND_MS,
 	);
 	return { host, listed, ended, hangUp };
 }

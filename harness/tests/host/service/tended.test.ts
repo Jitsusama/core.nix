@@ -13,6 +13,7 @@ import type { HostRoster } from "../../../host/service/roster.ts";
 import { listenControl } from "../../../host/service/server.ts";
 import {
 	NOT_HELD_CODE,
+	TENDED_NOW,
 	type TendLine,
 	tenders,
 } from "../../../host/service/tended.ts";
@@ -134,7 +135,10 @@ describe("a host's tenders", () => {
 		tended.bridge.tend(a, connection()).left();
 
 		expect(closed).toEqual([a]);
-		expect(journal.join("\n")).toContain("its tender's connection closed");
+		expect(journal, "first that it is tended, then why it is closed").toEqual([
+			expect.stringContaining(TENDED_NOW),
+			expect.stringContaining("its tender's connection closed"),
+		]);
 	});
 
 	it("ends nothing for a connection a stopping host closed", () => {

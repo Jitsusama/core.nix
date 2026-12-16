@@ -26,6 +26,13 @@ import type { HostRoster } from "./roster.ts";
 /** The code `tend` is refused with for a conversation the host doesn't hold. */
 export const NOT_HELD_CODE = "not-held";
 
+/**
+ * What the host's journal says, after which conversation, once a
+ * tender tends it. Until then a conversation opened to be tended is
+ * held like any other, and a tender killed that early closes nothing.
+ */
+export const TENDED_NOW = "a tender in its hold tends it from now";
+
 /** What a tender is told after its answer, a line each. */
 export type TendLine =
 	| { readonly type: "ended" }
@@ -128,6 +135,7 @@ export function tenders(options: {
 					earlier.send({ type: "replaced" });
 					earlier.end();
 				}
+				options.say?.(`${who(sessionId)}: ${TENDED_NOW}`);
 				return {
 					result: { sessionId },
 					left() {
