@@ -28,6 +28,8 @@ describe("a cloud program named in quotes where a command's program stands", () 
 		[`sudo -u deploy env TZ=UTC "gcloud" ${DELETE}`, "past two wrappers"],
 		[`timeout 30 "gcloud" ${DELETE}`, "past a wrapper's number"],
 		[`if true; then ./tools/gcloud ${DELETE}; fi`, "by a path, unquoted"],
+		[`coproc "gcloud" ${DELETE}`, "past coproc"],
+		[`coproc gen { "gcloud" ${DELETE}; }`, "in a named coproc's group"],
 	])("is read as the call it is: `%s`, %s", (command) => {
 		expect(judge(command)?.grave).toHaveLength(1);
 	});
@@ -49,7 +51,6 @@ describe("a cloud program named in quotes where a command's program stands", () 
 		[`xargs "gcloud" ${DELETE}`, "past a program that is no wrapper"],
 		[`strace "gcloud" ${DELETE}`, "past another such program"],
 		[`find . -exec "gcloud" ${DELETE} \\;`, "past find's -exec"],
-		[`coproc "gcloud" ${DELETE}`, "past coproc"],
 		[`time { "gcloud" ${DELETE}; }`, "past a keyword after a wrapper"],
 		[`sudo --chdir /tmp "gcloud" ${DELETE}`, "past a flag not listed"],
 		[`$UNSET "gcloud" ${DELETE}`, "past a word that may be nothing"],

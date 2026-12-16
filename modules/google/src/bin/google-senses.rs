@@ -21,7 +21,11 @@
 //! work realm's cells. With another signed in, or none, or before the
 //! daemon has heard Google since it started, nothing is said and it
 //! ends 75, which the reader takes as none read and says of the source;
-//! a round later reads again. The calendar's marks, what moved since
+//! a round later reads again. The one round that still speaks then is
+//! one asked only whether a meeting is near: it says that is unknown
+//! and ends 0, since the cell it is said to is on another machine and
+//! would else go on reading the last `no` (src/sense.rs). The
+//! calendar's marks, what moved since
 //! the round before, are kept in `$STATE_DIRECTORY`, the folder the
 //! reader hands it, written whole or not at all. A socket named from
 //! the runtime folder with no runtime folder said ends 69: it is never
@@ -41,7 +45,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use google::sense::mail::Letter;
-use google::sense::{Event, Marks, lines, mail};
+use google::sense::{Event, Marks, lines, mail, untold};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help, flags};
 
@@ -74,7 +78,10 @@ fn help() -> Help {
             "google-senses read work daemons/google.sock",
             "a line a unit, the socket in the runtime folder",
         )
-        .exit(Exit::Done, "every unit read here was said")
+        .exit(
+            Exit::Done,
+            "every unit read here was said, or only whether one is near, unknown",
+        )
         .exit(Exit::Unavailable, "google's daemon didn't answer")
         .exit(
             Exit::TryAgain,
@@ -201,13 +208,12 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
                 .because("STATE_DIRECTORY is unset")
         })?;
     let units = units()?;
-    let answer = answered(socket, &["meeting", "held"])?;
-    let (records, heard) = held(&answer, &declared)?;
-    let events: Vec<Event> = records
-        .iter()
-        .filter_map(|record| record.get("meeting").or_else(|| record.get("held")))
-        .filter_map(|meeting| serde_json::from_value(meeting.clone()).ok())
-        .collect();
+    let (events, heard) = match calendar(socket, &declared) {
+        Ok(read) => read,
+        // Asked only whether a meeting is near, a round that can't read
+        // says so rather than nothing: no mark is kept of it.
+        Err(unread) => return untold(&units, word).map_or(Err(unread), |lines| wrote(&lines)),
+    };
     let file = folder.join(MARKS);
     // Marks not there are a first round's, which has said nothing yet,
     // and marks torn are begun anew rather than end every round after:
@@ -222,6 +228,19 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
     keep(&file, &marks).map_err(|error| {
         Failure::new(Exit::Failed, "the marks couldn't be kept").because(error.to_string())
     })
+}
+
+/// The meetings the daemon at `socket` holds, to come and held lately,
+/// and when it last heard Google, where the account is `declared`.
+fn calendar(socket: &Path, declared: &str) -> Result<(Vec<Event>, i64), Failure> {
+    let answer = answered(socket, &["meeting", "held"])?;
+    let (records, heard) = held(&answer, declared)?;
+    let events = records
+        .iter()
+        .filter_map(|record| record.get("meeting").or_else(|| record.get("held")))
+        .filter_map(|meeting| serde_json::from_value(meeting.clone()).ok())
+        .collect();
+    Ok((events, heard))
 }
 
 /// The units wanted, a line each on the input.

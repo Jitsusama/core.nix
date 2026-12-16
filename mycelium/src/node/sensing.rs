@@ -599,10 +599,10 @@ pub(super) struct Sensing {
     held: Mutex<Held>,
     /// Told as the cover changes.
     told: watch::Sender<u64>,
-    /// The fence each process began in and what was said of each
-    /// session raised, kept between the looks of this gathering and of
-    /// the node's own every two seconds (`asker::shown_fences`), so the
-    /// two say a raised session once between them.
+    /// What a look keeps for the next (`asker::looked`): the fence
+    /// each process began in, what each session showed, and what was
+    /// said of each raised. This gathering's looks and the node's own
+    /// every two seconds share it, so they say a raised session once.
     pub(super) began: Arc<asker::Began>,
     /// How much senses may say.
     pace: Pace,
@@ -1749,13 +1749,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if open.opens_nothing() {
             return shut(&sessions, &self.machine);
         }
-        let claims: Vec<asker::Claim> = standing
-            .iter()
-            .filter_map(|presence| asker::Claim::of(&presence.session, &presence.body))
-            .collect();
-        let began = &self.sensing.began;
-        let mut shown =
-            asker::shown_fences(&claims, &self.processes, &self.hosts, &self.logs, began);
+        let said = standing.iter().map(|one| (&*one.session, &one.body));
+        let (procs, began) = (&self.processes, &self.sensing.began);
+        let mut shown = asker::looked::shown_since(said, procs, &self.hosts, &self.logs, began);
         if self.fences.raise(&shown) {
             self.said.sessions_said();
         }
@@ -1794,6 +1790,8 @@ mod tests {
     use crate::store::memory::Memory;
 
     mod left_out;
+    mod looked_anew;
+    mod looked_once;
     mod marked;
     mod parked;
     mod sensed_by;

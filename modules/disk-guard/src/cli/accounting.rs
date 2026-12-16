@@ -229,7 +229,7 @@ fn counted(
                     UNREACHED,
                 ));
             }
-            crate::walked::disk(&real, classes, "the machine's guard", &|| false)
+            crate::walked::disk(&real, classes, &swaps, "the machine's guard", &|| false)
         }
         counted => counted,
     }
@@ -243,7 +243,7 @@ fn counted(
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    crate::walked::disk(path, classes, "the machine's guard", &|| false)
+    crate::walked::disk(path, classes, &[], "the machine's guard", &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and

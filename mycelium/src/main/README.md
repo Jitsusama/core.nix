@@ -13,6 +13,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
+- `forking.rs`: what `mycelium fork` takes, and the fork it asks
+  the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
@@ -23,6 +25,11 @@ its path, since the crate's own modules sit beside `../main.rs`.
   and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
+- `hyphae_asked.rs`: what is asked of the quests a node holds by the
+  words after `hyphae`, and how each is read and printed: the list a
+  table at a terminal, of the quests that haven't ended, the one
+  changed last at its end and the rest counted under it, and every
+  row into a pipe, as it always was.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
@@ -31,11 +38,23 @@ its path, since the crate's own modules sit beside `../main.rs`.
   what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `own_node.rs`: this machine's own node as `mycelium follow` asks
+  it: which machine this is, how each machine's last take ended,
+  and to take a build.
+- `reader.rs`: whether what read a command's output has gone, as
+  `| head` goes once it has read all it wanted, so the command ends
+  quietly.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
+- `receptors_listed.rs`: what is asked of the receptors by the words
+  after `receptors`, and the list of them that the group alone and
+  `mycelium receptors list` print: the rows `mycelium cells` draws
+  under its receptors, and at a terminal a table.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
+- `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
+  asks its node's own socket or the worker socket it was told.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
@@ -54,7 +73,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
   `mycelium health` draw for a person at a terminal, a table, a list
   and a table, in place of the line of JSON a pipe still gets, and the
-  writing of that line.
+  writing of that line; the table any other list draws for a
+  person; and the person a list of several parts is set for, read
+  once, who draws each table and says each line beside them.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

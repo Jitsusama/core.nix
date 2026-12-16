@@ -10,7 +10,7 @@ fn a_line_that_says_nothing_to_try_yet_and_names_what_an_update_brings_gave_him_
     let of = |words: &str| gave(&format!("ABC123 landed core.nix#1, A Title. {words}"));
     let later = [
         "Nothing to try yet: after the next update and a :restart, :3b opens buffer 3",
-        "Nothing to try until an update carries it: finishing a quest then removes its trees",
+        "Nothing to try until an update carries it: finishing a hypha then removes its trees",
         "Nothing to try yet: :2bn goes two buffers round; on main and in no update",
         "nothing to TRY YET: a row says who merged it",
         // Words alone can't tell groundwork from what he will see.

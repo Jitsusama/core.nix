@@ -320,7 +320,7 @@ ShellRoot {
         expect("a period's drawer", week?.eyebrow === "Mon 2 Nov to Sat 7 Nov \u00b7 week"
             && week.title === "This week" && factsOf(week) === "Read From=the bill~; "
             + "Rebuilding Context=$310 \u00b7 6%; "
-            + "Most by Quest=Build the shell \u00b7 31%~; "
+            + "Most by Hypha=Build the shell \u00b7 31%~; "
             + "Most by Model=claude-opus-5-5 \u00b7 all", week ? factsOf(week) : "none");
     }
 

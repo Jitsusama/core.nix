@@ -63,7 +63,7 @@ impl Mycelium {
     pub fn of_records(
         realm: &str,
         teams: &[Value],
-        sessions: impl IntoIterator<Item = Value>,
+        sessions: impl IntoIterator<Item = impl std::borrow::Borrow<Value>>,
         machines: &[Value],
         receptors: &[Value],
         builders: &[Value],
@@ -76,7 +76,7 @@ impl Mycelium {
         let mut read = Sessions::room_for(room);
         read.formed.clone_from(formed);
         for session in sessions {
-            read.add(&session);
+            read.add(std::borrow::Borrow::borrow(&session));
         }
         Self::whole(realm, teams, read, machines, receptors, builders)
     }

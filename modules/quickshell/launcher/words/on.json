@@ -822,7 +822,9 @@
       },
       "tells": {
         "options": "Options: {part}.",
-        "chooses": "I'd choose: {part}."
+        "chooses": "I'd choose: {part}.",
+        "answered": "You answered {part}, {clock} \u00b7 it asks again.",
+        "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again."
       },
       "empty": "Nothing needs you."
     },
@@ -1079,7 +1081,8 @@
       "id": "verb:on:waiting:quest",
       "command": "open",
       "in": "on",
-      "name": "Open Its Quest",
+      "name": "Open Its Hypha",
+      "also": "quest",
       "verb": "open",
       "glyph": "agent"
     },
