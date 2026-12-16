@@ -1,6 +1,6 @@
 //! Routine work and the power it waits for: upkeep and the night's
 //! count wait for the charger, which the status says from the first
-//! step off it, and go on a battery over half once the machine has
+//! step taken as off it, and go on a battery over half once the machine has
 //! been three days without a spare moment on one.
 
 use super::{Guard, Senses};

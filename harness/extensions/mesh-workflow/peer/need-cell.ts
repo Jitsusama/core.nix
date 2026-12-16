@@ -19,6 +19,11 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import {
+	HYPHA_TOOL,
+	isHyphaTool,
+	keptAction,
+} from "../../../lib/core/quest/said.ts";
 import { refusalUnder } from "../../../lib/guardian/apply.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
@@ -32,14 +37,20 @@ import {
 	needCellOf,
 } from "../../../lib/mesh/need-start.ts";
 
-/** The tools a cell close to its bound says its last words with. */
-const LAST_WORDS: ReadonlySet<string> = new Set(["mesh_send", "quest"]);
+/**
+ * Whether `tool` is one a cell close to its bound says its last words
+ * with: mesh_send, and the hypha tool under its name or the one it had.
+ */
+const saysLastWords = (tool: string) =>
+	tool === "mesh_send" || isHyphaTool(tool);
 
 /**
- * The quest tool's actions that start a session, which are no last
- * words: a session so started carries no bound of this cell's.
+ * The hypha tool's actions that start a session, in the words the
+ * workflow keeps, which are no last words: a session so started
+ * carries no bound of this cell's. The tool rewords a call before this
+ * reads it, so the action is read by the word kept for it.
  */
-const QUEST_STARTS = /^(?:spawn|reopen-sessions)/u;
+const HYPHA_STARTS = /^(?:spawn|reopen-sessions)/u;
 
 /** A tool call refused for what its cell has spent. */
 export interface SpendRefusal {
@@ -54,7 +65,7 @@ const dollars = (amount: number) => `$${amount.toFixed(2)}`;
  * Whether a call of `tool` is refused in the session of `cell`, which
  * has `spent` so many dollars: nothing for a session no need started,
  * or one still under its bound's last share; every tool but its last
- * words' close to the bound, and of those the quest tool's `action`
+ * words' close to the bound, and of those the hypha tool's `action`
  * that starts a session; every tool at it.
  */
 export function spendRefusal(
@@ -69,15 +80,16 @@ export function spendRefusal(
 	if (spent >= most) {
 		return {
 			block: true,
-			reason: `${whose} Nothing more runs here. If the need still stands, ${cell.asker} or the person takes it from this cell's last message and its quest.`,
+			reason: `${whose} Nothing more runs here. If the need still stands, ${cell.asker} or the person takes it from this cell's last message and its hypha.`,
 		};
 	}
 	if (spent < most * NEED_CELL_LAST_WORDS_SHARE) return undefined;
-	const starts = tool === "quest" && QUEST_STARTS.test(action ?? "");
-	if (LAST_WORDS.has(tool) && !starts) return undefined;
+	const starts =
+		isHyphaTool(tool) && HYPHA_STARTS.test(keptAction(action ?? ""));
+	if (saysLastWords(tool) && !starts) return undefined;
 	return {
 		block: true,
-		reason: `${whose} Only mesh_send and quest still run: say where the work stands to ${cell.asker} in one message, write it in the quest's Journey, and stop.`,
+		reason: `${whose} Only mesh_send and ${HYPHA_TOOL} still run, and ${HYPHA_TOOL} starts no session: say where the work stands to ${cell.asker} in one message, write it in the hypha's Journey, and stop.`,
 	};
 }
 

@@ -236,8 +236,10 @@ fn sessions_in(dir: &Path) -> Config {
 
 // An import that couldn't list this machine's own sessions read none of
 // them: it fails, and says the logs weren't read rather than that the
-// history couldn't be. One that passed over a folder among them ends
-// well and says how many, where it said its turns as if all were read.
+// history couldn't be, with how many turns the history holds, since
+// every other log was read first. One that passed over a folder among
+// them ends well and says how many, to a person and to a program,
+// where it said its turns as if all were read.
 // The words are read from the function that makes them, since a
 // command's own answer goes to the process's output and not the kit's.
 #[test]
@@ -251,6 +253,7 @@ fn an_import_says_what_it_couldnt_list() {
     assert!(
         barred.stderr.contains("pi's logs couldn't all be read")
             && barred.stderr.contains("this machine's own sessions")
+            && barred.stderr.contains("; the history holds 0 turns")
             && !barred.stderr.contains("the history couldn't be read"),
         "an import over sessions it couldn't list didn't say so: {}",
         barred.stderr
@@ -284,6 +287,11 @@ fn an_import_says_what_it_couldnt_list() {
              over.\n",
         ],
         "an import didn't say how many logs or folders its read passed over"
+    );
+    assert_eq!(
+        import_facts(3, 1.25, 2),
+        json!({"turns": 3, "read_seconds": 1.25, "passed_over": 2}),
+        "an import didn't answer a program how many logs or folders its read passed over"
     );
 }
 
