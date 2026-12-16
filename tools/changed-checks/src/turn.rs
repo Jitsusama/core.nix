@@ -32,18 +32,28 @@ pub fn evaluated() {
 }
 
 /// Writes the letter that says a run has evaluated to the pipe at
-/// `pipe`, which is opened as it is found and never made: its reader
-/// made it and holds it open, so the opening waits on nobody. What is
-/// there and is no pipe is left unwritten, since the name comes from
-/// this run's starter and a file it names is not this run's to change.
-/// A pipe that can't be written costs the run nothing but its turn held
-/// to its end, which is said.
+/// `pipe`, which is opened as it is found and never made. Its reader
+/// made it and holds it open while it lives, yet the name comes from
+/// this run's starter, which may be gone or may be no nix-offload at
+/// all. So it is opened without waiting and without following a link,
+/// as nix-offload opens a turn's file (`open_turn`), and only what was
+/// opened is asked whether it is a pipe: a pipe nobody reads is refused
+/// at once where a plain open would wait for a reader for good, with
+/// the lock every run here shares still held, and a name swapped
+/// between a look and an open has no file written (council 000004 of
+/// #12668, F40 and F46). What is there and is no pipe is left
+/// unwritten, since a file its starter names is not this run's to
+/// change. A pipe that can't be written costs the run nothing but its
+/// turn held to its end, which is said.
 fn told(pipe: &Path) {
-    use std::os::unix::fs::FileTypeExt;
-    let said = std::fs::metadata(pipe)
-        .and_then(|found| {
-            if found.file_type().is_fifo() {
-                OpenOptions::new().write(true).open(pipe)
+    use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+    let said = OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(pipe)
+        .and_then(|opened| {
+            if opened.metadata()?.file_type().is_fifo() {
+                Ok(opened)
             } else {
                 Err(std::io::Error::other("it is no pipe"))
             }
@@ -143,5 +153,21 @@ mod tests {
         let mut letter = [0_u8; 1];
         std::io::Read::read_exact(&mut reader, &mut letter).unwrap();
         assert_eq!(&letter, b"e", "the letter its reader takes");
+        // A pipe whose reader has gone: the opening returns, where a
+        // plain open would wait for a reader that never comes, and the
+        // case with it.
+        drop(reader);
+        told(&pipe);
+        // A link by that name to a plain file isn't followed.
+        std::fs::remove_file(&pipe).unwrap();
+        let file = scratch.join("a-file");
+        std::fs::write(&file, "").unwrap();
+        std::os::unix::fs::symlink(&file, &pipe).unwrap();
+        told(&pipe);
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            b"",
+            "it wrote through a link"
+        );
     }
 }

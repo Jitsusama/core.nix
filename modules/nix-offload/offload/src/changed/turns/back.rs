@@ -9,18 +9,25 @@
 //! door bounds the cores. Held for the whole run, a turn kept a fifth
 //! gate off a machine that was a fifth busy: of the time 183 gates on
 //! one machine held their turns, 41% came after their last evaluation.
-//! Not bounded once the turn is back: a check whose derivation the store
-//! no longer holds is built from the flake, by an evaluator of the checks
-//! it names alone, 1.4 to 4 GiB through a VM test.
+//! Not bounded once the turn is back: checks whose derivations the
+//! store no longer holds are built from the flake, by one evaluator
+//! over all of them and one more for each check built alone, six at
+//! once, 1.4 to 4 GiB through a VM test and unmeasured for a gate's
+//! whole list; a store that collects beside the builds takes those of
+//! every gate building then (council 000004 of #12668, F29 and F44).
 //!
 //! The run is told where to say it has evaluated, as [`NAMED`]: a pipe
 //! in the run's own folder, which changed-checks writes a letter to. This
 //! process holds the pipe open both ways, so a writer never waits for a
 //! reader and the reading never ends by itself; it ends when the run
 //! does ([`Back`] dropped), which writes a letter of its own. Only the
-//! one letter gives the turn back early: any other is read past, and a
-//! pipe that can't be read holds the turn to the run's end, as a
-//! changed-checks that knows nothing of the pipe does by saying nothing.
+//! one letter gives the turn back early. Any other is read past, but
+//! for the letter this writes at the run's end: a run that wrote that
+//! one itself ends the watch, and holds its turn to its end. A pipe
+//! that can't be read holds the turn so too, as a changed-checks that
+//! knows nothing of the pipe does by saying nothing. How long into the
+//! run the word came is said with it, so a word said before a run
+//! could have evaluated shows in its own log (F41).
 //! The variable reaches whatever the run starts, and only a
 //! changed-checks reads it. Opening a pipe both ways is Linux's and the
 //! Mac's to allow, which POSIX leaves unsaid: where it is refused the
@@ -34,7 +41,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The variable naming the pipe a run here says it has evaluated on.
 pub const NAMED: &str = "CHANGED_CHECKS_EVALUATED";
@@ -56,6 +63,8 @@ type Turn = Arc<Mutex<Vec<fs::File>>>;
 pub struct Back {
     turn: Turn,
     watched: Option<Watched>,
+    /// Whether the run began, so its end is said of a run there was.
+    began: bool,
 }
 
 /// The pipe a run says it has evaluated on, held open both ways, the
@@ -76,25 +85,33 @@ impl Back {
     pub fn watched(folder: &Path, turn: Vec<fs::File>) -> Self {
         let none = turn.is_empty();
         let turn = Arc::new(Mutex::new(turn));
+        let began = false;
         if none {
             return Self {
                 turn,
                 watched: None,
+                began,
             };
         }
         let pipe = folder.join(PIPE);
         let watched = piped(&pipe)
             .and_then(|(both, done, reading)| {
                 let held = Arc::clone(&turn);
-                let watch = thread::Builder::new()
+                thread::Builder::new()
                     .name("turn-back".to_owned())
-                    .spawn(move || watch(reading, &held))?;
-                Ok(Watched {
-                    pipe: pipe.clone(),
-                    _both: both,
-                    done,
-                    watch,
-                })
+                    .spawn(move || watch(reading, &held))
+                    .map(|watch| Watched {
+                        pipe: pipe.clone(),
+                        _both: both,
+                        done,
+                        watch,
+                    })
+                    // Made here, so taken away here where nothing reads
+                    // it. A name that was taken already is another's,
+                    // and is left (F42).
+                    .inspect_err(|_| {
+                        let _ = fs::remove_file(&pipe);
+                    })
             })
             .map_err(|error| {
                 eprintln!(
@@ -102,10 +119,21 @@ impl Back {
                      on, {}, so its turn is held until it ends: {error}",
                     pipe.display()
                 );
-                let _ = fs::remove_file(&pipe);
             })
             .ok();
-        Self { turn, watched }
+        Self {
+            turn,
+            watched,
+            began,
+        }
+    }
+
+    /// Says the run began, so that a turn held to its end is said of
+    /// it. One that never began held no turn through anything, and the
+    /// words would be the first an asker read of a shell that couldn't
+    /// start (F32 and F47).
+    pub fn began(&mut self) {
+        self.began = true;
     }
 
     /// The pipe the run is to say it has evaluated on, for [`NAMED`], or
@@ -119,35 +147,35 @@ impl Back {
 /// evaluated, when `turn` is given back, or its holder says the run is
 /// done. A pipe that can't be read gives nothing back.
 fn watch(mut reading: fs::File, turn: &Mutex<Vec<fs::File>>) {
+    let began = Instant::now();
     let mut letter = [0_u8; 1];
     while reading.read_exact(&mut letter).is_ok() {
         match letter[0] {
             EVALUATED => {
                 given(turn);
                 eprintln!(
-                    "nix-offload: this run has evaluated, so its changed-checks turn here \
-                     is given back while it builds"
+                    "nix-offload: this run has evaluated, {} s after it was started, so \
+                     its changed-checks turn here is given back while it builds",
+                    began.elapsed().as_secs()
                 );
                 return;
             }
-            DONE => {
-                eprintln!(
-                    "nix-offload: this run never said it had evaluated, so it held its \
-                     changed-checks turn here until it ended"
-                );
-                return;
-            }
+            DONE => return,
             _ => {}
         }
     }
 }
 
-/// Gives `turn` back, whoever held it last.
-fn given(turn: &Mutex<Vec<fs::File>>) {
-    match turn.lock() {
-        Ok(mut held) => held.clear(),
-        Err(poisoned) => poisoned.into_inner().clear(),
-    }
+/// Gives `turn` back, whoever held it last, and whether it was still
+/// held until now.
+fn given(turn: &Mutex<Vec<fs::File>>) -> bool {
+    let mut held = match turn.lock() {
+        Ok(held) => held,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    let was = !held.is_empty();
+    held.clear();
+    was
 }
 
 impl Drop for Back {
@@ -155,11 +183,20 @@ impl Drop for Back {
     /// watch is told on an end of the pipe that never waits: a run may
     /// have filled the pipe once the watch had its letter and went, and
     /// a letter written to wait for room there would never be written.
+    /// A turn held to here is said, as a fact of the turn: the run may
+    /// be one from before it could say it had evaluated, one that keeps
+    /// a base and compares nothing, or one that failed first.
     fn drop(&mut self) {
-        given(&self.turn);
+        let held = given(&self.turn);
         let Some(mut watched) = self.watched.take() else {
             return;
         };
+        if held && self.began {
+            eprintln!(
+                "nix-offload: this run's changed-checks turn here was held to its end: \
+                 no word came that it had evaluated"
+            );
+        }
         loop {
             if watched.watch.is_finished() {
                 break;
@@ -258,7 +295,10 @@ mod tests {
             given_back(&asked),
             "still held once the run said it had evaluated"
         );
-        assert!(back.named().is_some(), "the run's pipe went before the run");
+        assert!(
+            back.named().is_some_and(Path::exists),
+            "the run's pipe went before the run"
+        );
     }
 
     #[test]
@@ -282,6 +322,36 @@ mod tests {
         assert!(stays_held(&asked), "given back for a letter that isn't it");
         says(&back, &[EVALUATED]);
         assert!(given_back(&asked), "still held once the letter came");
+    }
+
+    #[test]
+    fn a_run_that_writes_the_watchs_own_letter_holds_its_turn_to_its_end() {
+        let folder = tempfile::tempdir().unwrap();
+        let (held, asked) = turn(folder.path());
+        let back = Back::watched(folder.path(), held);
+        // The one letter that isn't read past: the watch ends on it as
+        // on its holder's, so the word after it reaches nobody.
+        says(&back, &[DONE, EVALUATED]);
+        assert!(stays_held(&asked), "given back by a watch that had ended");
+        drop(back);
+        assert!(given_back(&asked), "held past its run");
+    }
+
+    #[test]
+    fn a_pipe_that_cant_be_made_where_a_name_stands_leaves_that_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let (held, asked) = turn(folder.path());
+        let theirs = folder.path().join(PIPE);
+        fs::write(&theirs, "another's").unwrap();
+        let back = Back::watched(folder.path(), held);
+        assert_eq!(back.named(), None, "a pipe where a file stood");
+        assert!(stays_held(&asked), "let go with nothing to watch");
+        drop(back);
+        assert_eq!(
+            fs::read(&theirs).unwrap(),
+            b"another's",
+            "a name this never made was taken away or written"
+        );
     }
 
     #[test]
