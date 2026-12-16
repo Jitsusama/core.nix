@@ -50,6 +50,57 @@ fn routes_that_cant_be_read_take_no_apart_mark_away() {
     }
 }
 
+/// Routes that are there and send nothing may have lost the cells they
+/// keep apart, so a run under them can't tell which pains the keeper
+/// may hear: a pain first heard then, in a cell the routes kept apart
+/// until they tore, bears no mark and is withheld by nothing. The
+/// ledger is safe, since such a run writes none; the hour was not, and
+/// quoted the pain as the worst and as the latest said again. Such an
+/// hour quotes his words nowhere and names no cell, and keeps its
+/// counts. A listener nobody set up, whose routes aren't there, keeps
+/// nothing apart and quotes as before (round 000587).
+#[test]
+fn an_hour_under_routes_that_are_there_and_send_nothing_quotes_and_names_nothing() {
+    let words = "no, i keep saying the budget sheet is broken";
+    for (broken, why) in UNSENDING {
+        let place = apart_place(
+            "routes-unread-quoted",
+            &[user("e1", "2026-11-16T19:50:00.000Z", words)],
+        );
+        let routes = place.root.join("state/routes.json");
+        match broken {
+            Some(text) => fs::write(&routes, text).expect("routes broken"),
+            None => fs::remove_file(&routes).expect("routes gone"),
+        }
+        let (hour, _) = run(&place, CELLS, true);
+        let heard = place.heard();
+        assert!(
+            heard.len() == 1 && heard[0].apart_at.is_none(),
+            "the pain wasn't heard once and unmarked, so this case proves nothing: {heard:?}"
+        );
+        let quoted = (hour.worst.as_deref(), hour.again_latest.as_deref());
+        let card = fs::read_to_string(place.root.join("state/hour.json")).expect("the hour");
+        if broken.is_none() {
+            assert_eq!(
+                quoted,
+                (Some(words), Some(words)),
+                "a listener nobody set up, whose routes {why}, quoted nothing of its hour"
+            );
+            continue;
+        }
+        assert_eq!(
+            (quoted, hour.again, hour.again_of.len(), hour.open),
+            ((None, None), 0, 0, 1),
+            "an hour whose routes {why} quoted a pain no route could say the keeper may \
+             hear, or lost its count of it: {hour:?}"
+        );
+        assert!(
+            !card.contains("budget sheet"),
+            "the hour's file held his words under routes that {why}: {card}"
+        );
+    }
+}
+
 /// Nor, while they send nothing, do they give up on a pain whose cell
 /// was kept apart, failing a listener nobody set up for a pain no send
 /// could reach (#6842's round, F159).

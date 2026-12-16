@@ -47,10 +47,11 @@ pub(super) fn at_addresses_now(mut hour: Hour, renamed: &BTreeMap<String, String
 /// marked as said in a cell kept apart, since the card goes to the keeper
 /// and the keeper never hears of one, its cell's address included. His
 /// words go on the card twice, as the worst open and as the latest said
-/// again, and neither is taken from a pain so marked or from one the
-/// run's `tellable` keeps from the keeper: the mark lags a pain said
-/// while the node didn't name its session, which the run withholds from
-/// the ledger for the same reason (round 000574).
+/// again. Neither those nor the two counts by cell take a pain so marked
+/// or one the run's `tellable` keeps from the keeper: the mark lags a
+/// pain said while the node didn't name its session, and never comes to
+/// a void one sent to a cell since kept apart, each of which the run
+/// withholds from the ledger (rounds 000574 and 000587).
 pub(super) fn hour_of(kept: &[Heard], at: i64, tellable: again::Told<'_>) -> Hour {
     let in_hour = |t: i64| t >= at - HOUR_MS;
     let said: Vec<&Heard> = kept.iter().filter(|h| !stalled::is(h)).collect();
@@ -71,16 +72,16 @@ pub(super) fn hour_of(kept: &[Heard], at: i64, tellable: again::Told<'_>) -> Hou
         h.closed() && h.closed_at.unwrap_or(h.at) >= at - DAY_MS && !h.carried && !h.void
     };
     let open = |h: &&&Heard| !h.closed() && h.taken_by.is_none() && !lost(h);
-    let told = |h: &&&Heard| h.apart_at.is_none();
+    let unmarked = |h: &&&Heard| h.apart_at.is_none();
+    let quotable = |h: &&&Heard| unmarked(h) && tellable(h);
     let unanswered = |h: &&&Heard| {
         !h.carried
-            && told(h)
+            && quotable(h)
             && !h.closed()
             && h.taken_by.is_none()
             && (h.void || !lost(h))
             && h.routed_at.is_some_and(|sent| sent < at - HOUR_MS)
     };
-    let quotable = |h: &&&Heard| told(h) && tellable(h);
     let worst = standing
         .iter()
         .filter(open)
@@ -113,7 +114,7 @@ pub(super) fn hour_of(kept: &[Heard], at: i64, tellable: again::Told<'_>) -> Hou
         closed: said.iter().filter(closed_today).count(),
         sent_to: by_cell(
             said.iter()
-                .filter(told)
+                .filter(quotable)
                 .copied()
                 .filter(|h| h.routed_at.is_some_and(in_hour)),
         ),
