@@ -536,6 +536,7 @@ impl Inputs {
             .into_iter()
             .filter_map(|address| {
                 let said = saying.remove(&address)?;
+                self.kept_wants.said_by(&address, &said);
                 Some((address, said))
             })
             .collect();
@@ -1010,8 +1011,21 @@ fn ended_at(one: Session) -> Option<i64> {
     clock::ms_of(one.presence()?.get("ended")?)
 }
 
-/// The newest last word under each address no session heard now goes
-/// by (`heard_now`), by that address: when its session said it ended,
+/// Whether the session of a record says its end was chosen
+/// (`endChosen`): by his keys, a close or its own end of its work,
+/// which the harness says at no other end. One beginning again,
+/// carried or signalled says it ended too, and asks on once it is
+/// back, so its word takes nothing back.
+fn end_chosen(one: Session) -> bool {
+    let chose = one
+        .presence()
+        .and_then(|presence| presence.get("endChosen"));
+    chose == Some(&Value::Bool(true))
+}
+
+/// The newest last word of a chosen end (`end_chosen`) under each
+/// address no session heard now goes by (`heard_now`), by that
+/// address: which session said it, when it said it ended,
 /// and each thing it asks him still by then, its kind and its start:
 /// its presence's `wants`, everything in `wanting`, whoever that is
 /// for, and each ask it names as held for a wake (`heldAsks`, by the
@@ -1022,12 +1036,15 @@ fn last_words(
     heard_now: &dyn Fn(&str) -> bool,
 ) -> HashMap<String, wants::kept::LastWord> {
     let mut words: HashMap<String, wants::kept::LastWord> = HashMap::new();
-    for (_, one) in sessions.records() {
+    for (key, one) in sessions.records() {
         let one = Session(one);
         let address = capitals(one.address());
         let (Some(ended), Some(presence)) = (ended_at(one), one.presence()) else {
             continue;
         };
+        if !end_chosen(one) {
+            continue;
+        }
         let older = words
             .get(&address)
             .is_some_and(|word| word.ended_ms >= ended);
@@ -1048,6 +1065,7 @@ fn last_words(
             Some((kind.to_owned(), clock::ms_of(&Value::from(since))?))
         });
         let word = wants::kept::LastWord {
+            session: key.to_owned(),
             ended_ms: ended,
             still: asked.chain(held).collect(),
         };
