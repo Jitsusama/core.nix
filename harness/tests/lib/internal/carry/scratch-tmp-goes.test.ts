@@ -9,7 +9,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { keepIn } from "../../../../lib/internal/carry/scratch-keep.ts";
@@ -17,8 +17,8 @@ import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
-	heldIn,
 	linked,
+	pathsHeldIn,
 	type Places,
 	placesIn,
 	wrote,
@@ -33,6 +33,9 @@ const LEFT = { why: "its session's list leaves it", needed: false };
 
 /** Why the folder stays whole for a machine that doesn't lay it. */
 const TMP = "the quest's temporary folder";
+
+/** Why what a run kept from every other account stays, in that folder. */
+const OWN = { why: "its owner's alone to read", needed: false };
 
 /** Why a pipe stays, wherever it lies. */
 const NO_FILE = "neither a plain file nor a folder";
@@ -65,7 +68,7 @@ const packed = (
 		...(bounds ? { bounds } : {}),
 	});
 
-const pathsIn = (at: Places) => Object.keys(heldIn(join(at.into, NAME)));
+const pathsIn = (at: Places) => pathsHeldIn(join(at.into, NAME));
 
 /** The landing machine's clock, in milliseconds. */
 const NOW = 1_797_450_000_000;
@@ -260,6 +263,48 @@ describe("the quest's temporary folder, for a machine that lays it", () => {
 		});
 	});
 
+	it("leaves what a run kept to its own account in it as not needed, and takes what a list names of that", async () => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "tmp/asked.txt\ntmp/run-b2/out.log\n");
+		const alone = [
+			wrote(at.scratch, "labs/alone.txt", "a lab's own\n"),
+			wrote(at.scratch, "tmp/tmp.Ab12Cd", "a sign-in for one run\n"),
+			wrote(at.scratch, "tmp/asked.txt", "asked for\n"),
+		];
+		wrote(at.scratch, "tmp/run-a1/out.log", "one run's\n");
+		wrote(at.scratch, "tmp/run-b2/out.log", "asked for\n");
+		wrote(at.scratch, "tmp/open.log", "measured\n");
+		for (const file of alone) chmodSync(file, 0o600);
+		for (const run of ["run-a1", "run-b2"]) {
+			chmodSync(join(at.scratch, "tmp", run), 0o700);
+		}
+
+		const said = await packed(at);
+
+		expect(said).toMatchObject({ files: 5, stayedNeeded: 0 });
+		const stayed = said?.stayed.map(({ path, why, needed }) => ({
+			path,
+			why,
+			needed,
+		}));
+		expect(stayed).toHaveLength(3);
+		expect(stayed).toEqual(
+			expect.arrayContaining([
+				{ path: "tmp/tmp.Ab12Cd", ...OWN },
+				{ path: "tmp/run-a1/", ...OWN },
+				{ path: "tmp/run-b2/", ...OWN },
+			]),
+		);
+		expect(pathsIn(at).filter((path) => !path.endsWith("tmp"))).toEqual([
+			"KEEP",
+			"labs",
+			"labs/alone.txt",
+			"tmp/asked.txt",
+			"tmp/run-b2/out.log",
+			"tmp/open.log",
+		]);
+	});
+
 	it.each([true, false])(
 		"names a link in it that a list keeps as needed (lays it: %s)",
 		async (lays) => {
@@ -359,6 +404,18 @@ describe("the quest's temporary folder, for a machine that doesn't lay it", () =
 		wrote(at.scratch, "tmp/target/debug/app");
 		linked(at.scratch, "tmp/latest", "target");
 		execFileSync("mkfifo", [join(at.scratch, "tmp", "pipe")]);
+
+		expect(await packed(at, undefined, false)).toMatchObject({
+			stayed: [{ path: "tmp/", why: TMP, needed: false }],
+			stayedNeeded: 0,
+		});
+	});
+
+	it("is not needed where all a session wrote in it was kept to its own account", async () => {
+		const at = places();
+		chmodSync(wrote(at.scratch, "tmp/tmp.Ab12Cd", "for one run\n"), 0o600);
+		wrote(at.scratch, "tmp/run-a1/out.log", "one run's\n");
+		chmodSync(join(at.scratch, "tmp", "run-a1"), 0o700);
 
 		expect(await packed(at, undefined, false)).toMatchObject({
 			stayed: [{ path: "tmp/", why: TMP, needed: false }],

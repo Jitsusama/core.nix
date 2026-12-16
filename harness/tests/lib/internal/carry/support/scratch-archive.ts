@@ -93,6 +93,11 @@ export function heldIn(file: string): Record<string, string> {
 	return held;
 }
 
+/** The paths the archive at `file` holds, in the order it holds them. */
+export function pathsHeldIn(file: string): string[] {
+	return Object.keys(heldIn(file));
+}
+
 function textAt(header: Buffer, at: number, bytes: number): string {
 	const field = header.subarray(at, at + bytes);
 	const end = field.indexOf(0);
