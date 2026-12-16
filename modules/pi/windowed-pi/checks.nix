@@ -12,10 +12,13 @@ let
 in
 {
   # A windowed pi begun where its launcher says nobody watches asks its
-  # terminal nothing as it opens a session: one made in another folder opens
-  # there as the same session, one whose folder can't be entered ends the
-  # start with 65 and a line, neither forks, and without the word pi asks
-  # as before. The test starts pi itself, its terminal a pipe held open.
+  # terminal neither whether to fork a session named to it nor where to go
+  # on with one: one made in another folder opens there as the same session,
+  # which an extension it loads is asked to say, one whose folder can't be
+  # entered ends the start with 65 and a line before any extension loads,
+  # neither forks, a fork asked for by name is still made, nothing pi starts
+  # inherits the word, and without the word pi asks as before. The test
+  # starts pi itself, its terminal a pipe held open.
   pi-windowed-forks-nothing-unattended =
     pkgs.runCommandLocal "pi-windowed-forks-nothing-unattended" { }
       ''
