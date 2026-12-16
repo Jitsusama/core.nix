@@ -422,6 +422,16 @@ fn this_system() -> String {
     format!("{}-{os}", std::env::consts::ARCH)
 }
 
+/// What the build beside the evaluation came to, waited for to its end;
+/// one that panicked failed.
+fn beside_ended<T, E: From<String>>(
+    build: thread::ScopedJoinHandle<'_, Result<T, E>>,
+) -> Result<T, E> {
+    build
+        .join()
+        .unwrap_or_else(|_| Err(BESIDE_PANICKED.to_owned().into()))
+}
+
 /// Compare the working tree's checks with the base's, noting in the run
 /// what each step took, and build what changed if asked.
 fn compare(
@@ -534,13 +544,7 @@ fn compare(
         // one for each built alone, six at once (`building::build`).
         let _ = before.had();
         turn::evaluated();
-        let building = building.map(|began| {
-            began.map(|build| {
-                build
-                    .join()
-                    .unwrap_or_else(|_| Err(BESIDE_PANICKED.to_owned().into()))
-            })
-        });
+        let building = building.map(|began| began.map(beside_ended));
         (before.ended(noted), after, building, took)
     });
     let (before, after) = (before?, after?);

@@ -383,9 +383,7 @@ fn ahead(began: u64, now: u64) -> Option<u64> {
 /// away (`checks::read_kept`), which a look every 200 ms mustn't.
 fn reads_whole(path: &Path) -> bool {
     // A record not there yet is the wait itself.
-    std::fs::read(path)
-        .ok()
-        .is_some_and(|text| serde_json::from_slice::<Derivations>(&text).is_ok())
+    std::fs::read(path).is_ok_and(|text| serde_json::from_slice::<Derivations>(&text).is_ok())
 }
 
 /// When a keep began, in seconds since 1970: what its mark `said`, or
