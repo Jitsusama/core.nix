@@ -86,6 +86,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
 	"scripts/recalls-elsewhere.ts": () =>
 		import("../../../scripts/recalls-elsewhere.ts"),
+	"scripts/receptors-fed.ts": () => import("../../../scripts/receptors-fed.ts"),
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
 	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),

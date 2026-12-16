@@ -61,13 +61,6 @@ fives() {
 	((waits == $1)) || fail "$2: it waited five seconds $waits times, not $1"
 }
 
-# It said these words this many times.
-said_times() {
-	local said
-	said=$(grep -cF -- "$1" "$WORK/out") || said=0
-	((said == $2)) || fail "$3: it said «$1» $said times, not $2"
-}
-
 # The carries asked, counted.
 carries() {
 	local asked
