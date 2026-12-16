@@ -157,6 +157,54 @@ fn a_cell_kept_apart_holds_no_others_pain_though_a_hub_names_it() {
     );
 }
 
+/// The void's pain bears no mark of a cell kept apart, so only the run's
+/// own test of what it withholds keeps the holder it went to off the
+/// card once that cell is kept apart: by the address it was sent to, or
+/// by one the cell has taken since, which the hour named it by. The
+/// first row, nothing kept apart, shows the card names the holder, so
+/// the other two prove something (round 20261216T035852, F6, F14).
+#[test]
+fn a_void_pain_sent_to_a_cell_since_kept_apart_names_no_cell_on_the_card() {
+    let moved = HELD.replace(
+        r#"{"id":"s-fit","address":"FIT002","state":"idle"}"#,
+        r#"{"id":"s-fit","address":"SEC002","state":"idle",
+            "presence":{"addresses":["SEC002","FIT002"]}}"#,
+    );
+    assert_ne!(
+        moved, HELD,
+        "the holder wasn't moved, so its row proves nothing"
+    );
+    for (apart, cells, cell, named) in [
+        ("", HELD, "FIT002", true),
+        (r#""fit002""#, HELD, "FIT002", false),
+        (r#""sec002""#, moved.as_str(), "SEC002", false),
+    ] {
+        let place = Place::new("hub-void-apart");
+        place.routes();
+        a_day(&place);
+        let hubs = || vec![Hub::new("launcher", "HUB001", &["FIT002"])];
+        let asked = asked_in(&ears_with(&place, hubs()), HELD, |_| Sent::Went);
+        assert_eq!(
+            owners_of(&asked, VOIDS),
+            ["FIT002"],
+            "the void's pain didn't go to FIT002, so this case proves nothing: {asked:?}"
+        );
+        routed(&place, &format!(r#""apart":[{apart}]"#));
+        let later = Ears {
+            at: AT + 2 * HOUR_MS,
+            ..ears_with(&place, hubs())
+        };
+        let hour = hear_putting(&later, cells, &mut |_, _| Sent::Went).expect("a run");
+        let card = fs::read_to_string(place.root.join("state/hour.json")).expect("the hour");
+        assert_eq!(
+            (hour.unanswered.contains_key(cell), card.contains(cell)),
+            (named, named),
+            "two hours on, with {apart} kept apart, the card named {cell} against what the \
+             routes keep apart, or left it out with nothing kept apart: {hour:?}"
+        );
+    }
+}
+
 /// A question starts a turn where it lands, so none goes into a window
 /// the person opened himself on this machine: not his own pain, typed
 /// there, nor another's a hub names that window for.
