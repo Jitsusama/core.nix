@@ -329,8 +329,8 @@ impl Guard {
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
         let parks = self.parks(&boot, tick);
         let (uses, (short, calm)) = (self.uses_now(), self.short_and_calm(part.is_none()));
-        let predicates = &self.predicates;
-        let answers = std::cell::RefCell::new(&mut self.answers);
+        let (predicates, answers) = (&self.predicates, &mut self.answers);
+        let installs = std::cell::RefCell::new(finished::Tracked::default());
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
         // any more, its builds having been its holders'. A pid holds its
@@ -355,11 +355,11 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            spending.spends(dir) || answers.borrow_mut().done(dir, predicates, tick.wall)
+            spending.spends(dir) || answers.done(dir, predicates, tick.wall)
         };
         let tracked = |dir: &Path, folder: &Path| {
             let ask = || finished::tracked_installs(dir);
-            answers.borrow_mut().tracks((dir, folder), tick.wall, ask)
+            installs.borrow_mut().tracks(dir, folder, ask)
         };
         self.sizes.began(tick.wall);
         let mut world = World {

@@ -106,32 +106,97 @@ pub fn changed(dir: &Path) -> bool {
     .is_none_or(|out| !out.is_empty())
 }
 
-/// The folders an install is named as, wherever one lies in a checkout.
-const INSTALLS: [&str; 2] = [":(glob)**/node_modules/**", ":(glob)**/.venv/**"];
+/// The names a folder is found as an install by, as `discover` finds
+/// one. A folder of any other name is never asked of git, and so counts
+/// as tracked: a name taught to the walk alone keeps what it finds.
+const INSTALLS: [&str; 2] = ["node_modules", ".venv"];
 
-/// The files git tracks in a folder named as an install is, anywhere in
-/// the checkout at `dir`: such a folder is the checkout's own, as a
-/// test's fixture named `node_modules` is, and emptied it reads as work
-/// not committed for ever. None where git reads no repository there, and
-/// no answer where git can't say in time or says more than is kept, so
-/// every such folder of the checkout is kept.
+/// Whether `folder` is named as an install is.
+fn named_an_install(folder: &Path) -> bool {
+    let named = |name| INSTALLS.iter().any(|install| name == *install);
+    folder.file_name().is_some_and(named)
+}
+
+/// What git says of a folder with no repository in it or above it. A
+/// checkout whose repository lies elsewhere and can't be reached is
+/// told another way, and gets no answer.
+const NO_REPOSITORY: &[u8] = b"fatal: not a git repository (or any";
+
+/// The folders named as an install is that git tracks a file in, or
+/// tracks as a repository of their own, anywhere in the checkout at
+/// `dir`, each the innermost such folder of what git names: such a
+/// folder is the checkout's own, as a test's fixture named
+/// `node_modules` is, and emptied it reads as work not committed for
+/// ever. None where git reads no repository there, which says nothing
+/// of what another tool tracks, and no answer where git fails, can't
+/// say in time or says more than is kept, so every such folder of the
+/// checkout is kept. Git is told to run no file-watching command the
+/// checkout's own configuration names, since the guard asks of folders
+/// nobody has run git in.
 #[must_use]
 pub fn tracked_installs(dir: &Path) -> Option<Vec<PathBuf>> {
     use std::os::unix::ffi::OsStrExt;
-    let mut args = vec!["ls-files", "-z", "--"];
-    args.extend(INSTALLS);
+    let globs = |name: &&str| [format!(":(glob)**/{name}/**"), format!(":(glob)**/{name}")];
+    let globs: Vec<String> = INSTALLS.iter().flat_map(globs).collect();
+    let mut args = vec!["-c", "core.fsmonitor=false", "ls-files", "-z", "--"];
+    args.extend(globs.iter().map(String::as_str));
     match commands::run(&git_job(dir, &args, 1 << 20)).ok()? {
-        Ran::Finished(said) if said.status == Some(0) && !said.truncated => Some(
-            said.stdout
+        Ran::Finished(said) if said.status == Some(0) && !said.truncated => {
+            let innermost = |file: &[u8]| {
+                let file = Path::new(std::ffi::OsStr::from_bytes(file));
+                let install = file.ancestors().find(|folder| named_an_install(folder))?;
+                Some(dir.join(install))
+            };
+            let mut folders: Vec<PathBuf> = said
+                .stdout
                 .split(|byte| *byte == 0)
-                .filter(|file| !file.is_empty())
-                .map(|file| dir.join(std::ffi::OsStr::from_bytes(file)))
-                .collect(),
-        ),
-        Ran::Finished(said) => String::from_utf8_lossy(&said.stderr)
-            .contains("not a git repository")
-            .then(Vec::new),
+                .filter_map(innermost)
+                .collect();
+            folders.sort();
+            folders.dedup();
+            Some(folders)
+        }
+        Ran::Finished(said) => said.stderr.starts_with(NO_REPOSITORY).then(Vec::new),
         _ => None,
+    }
+}
+
+/// Whether `inner` is `outer` or lies in it, their letters compared
+/// whatever their case: a disk that folds case and git's index can
+/// spell one folder two ways, and a wrong match only keeps an install.
+fn within(inner: &Path, outer: &Path) -> bool {
+    let inner = inner.as_os_str().as_encoded_bytes();
+    let outer = outer.as_os_str().as_encoded_bytes();
+    inner.len() >= outer.len()
+        && inner[..outer.len()].eq_ignore_ascii_case(outer)
+        && inner.get(outer.len()).is_none_or(|byte| *byte == b'/')
+}
+
+/// What git tracks in the installs of the checkouts one survey asks of.
+/// Git is asked once a checkout, and nothing is believed past the
+/// survey: a pull, a switch or a checkout cut anew at the same path
+/// brings in what the last answer never named.
+#[derive(Default)]
+pub struct Tracked(HashMap<PathBuf, Option<Vec<PathBuf>>>);
+
+impl Tracked {
+    /// Whether `folder` of the checkout at `dir` is one git tracks a
+    /// file in, as `ask` gives the checkout's tracked installs where
+    /// this survey hasn't asked. A folder not named as an install is,
+    /// one holding a repository of its own, and any folder of a checkout
+    /// with no answer count as tracked, and so are kept.
+    pub fn tracks(
+        &mut self,
+        dir: &Path,
+        folder: &Path,
+        ask: impl FnOnce() -> Option<Vec<PathBuf>>,
+    ) -> bool {
+        if !named_an_install(folder) || folder.join(".git").symlink_metadata().is_ok() {
+            return true;
+        }
+        let tracked = self.0.entry(dir.to_owned()).or_insert_with(ask);
+        let holds = |tracked: &Vec<PathBuf>| tracked.iter().any(|kept| within(kept, folder));
+        tracked.as_ref().is_none_or(holds)
     }
 }
 
@@ -182,18 +247,12 @@ pub fn ask(predicate: &Predicate, dir: &Path, checkout: &Checkout) -> bool {
 pub struct Answers {
     #[serde(with = "crate::state::paths::keys")]
     known: HashMap<PathBuf, (String, bool, f64)>,
-    /// The files git tracks in each checkout's installs, where it could
-    /// say, and when it was asked: asked again after an hour, and by a
-    /// guard that starts.
-    #[serde(skip)]
-    tracked: HashMap<PathBuf, (Option<Vec<PathBuf>>, f64)>,
 }
 
 impl Answers {
     /// Drops the answers for checkouts that are gone.
     pub fn forget_gone(&mut self) {
         self.known.retain(|dir, _| dir.symlink_metadata().is_ok());
-        self.tracked.retain(|dir, _| dir.symlink_metadata().is_ok());
     }
 
     /// Whether the work of the checkout at `dir` is finished at `now`, as
@@ -212,25 +271,6 @@ impl Answers {
             return false;
         }
         self.finished(dir, &checkout.head, now, || ask(predicate, dir, &checkout))
-    }
-
-    /// Whether git tracks a file in `folder` of the checkout at `dir`, as
-    /// `ask` gives the tracked files of its installs where it wasn't
-    /// asked within the hour. With no answer the folder counts as
-    /// tracked, and so is kept.
-    pub fn tracks(
-        &mut self,
-        (dir, folder): (&Path, &Path),
-        now: f64,
-        ask: impl FnOnce() -> Option<Vec<PathBuf>>,
-    ) -> bool {
-        let fresh = |(_, at): &(_, f64)| now - at < RECHECK;
-        if !self.tracked.get(dir).is_some_and(fresh) {
-            self.tracked.insert(dir.to_owned(), (ask(), now));
-        }
-        let (files, _) = &self.tracked[dir];
-        let within = |files: &Vec<PathBuf>| files.iter().any(|file| file.starts_with(folder));
-        files.as_ref().is_none_or(within)
     }
 
     pub fn finished(
