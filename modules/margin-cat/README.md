@@ -111,8 +111,8 @@ when it isn't.
   beside its end or no further than two of its widths from where the bag
   goes. It gathers speed all the way, 150 ms for a fall of its own
   height and by the root of the height past that, never over 0.6 s, so a
-  long fall is a fast one; it lands in a squash, settles with one wag
-  and trots to her.
+  long fall is a fast one; it lands in a squash, is up out of it onto
+  its feet and trots to her, its wag kept for its hail beside her.
 
 It goes out the same ways: a gather and a push off into the bound, or a
 gather and a spring up until it's whole over the screen's top. Only the

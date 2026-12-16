@@ -34,6 +34,7 @@ import "MarginCatLeaps.js" as Leaps
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRests.js" as Rests
 import "MarginCatTrots.js" as Trots
 import "../Pixels.js" as Pixels
 
@@ -134,6 +135,9 @@ Item {
     // Its way to her seat to be where her way climbed, as last found
     // (Hops.heads), and that seat.
     property var leapt: null
+    // Whether the last thing it did of its own at rest was a larger one,
+    // after which its next is small and its rest long (Rests.eases).
+    property bool calm: false
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -214,10 +218,24 @@ Item {
 
     // What the theme's motion gives a showing, and how far out her top
     // ends where it's drawn, on the pile's side and on her other, which
-    // of those is no end to go by, and how far off the screen's edges are.
+    // of those is no end to go by, and how far off the screen's edges are;
+    // with a roll, which its fixed times are spread by (Rests.spread).
     function paced(): var {
         return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
-            closed: lies?.closed, screen: lies?.screen };
+            closed: lies?.closed, screen: lies?.screen, roll: Math.random() };
+    }
+
+    // Sat at ease with nothing to do, its head goes after her as she
+    // plays in sight of it, up at her hop and about on its seat where
+    // she's gone past it (Rests.heeds): only as she moves, so it costs
+    // a still desk nothing.
+    function heeds(now: var): void {
+        if (showing !== null || carded || unwatched || !now.place || drawnAt === null)
+            return;
+        const turned = Rests.heeds(stands.puppy,
+            { out: ahead(now.place), up: (drawnAt.y - now.place.y) / lies.pixel });
+        if (turned !== null && turned !== (stands.puppy.minds ?? ""))
+            shows(Rests.turns(stands, turned, paced()));
     }
 
     // Her seat to be where the puppy can run after her to it in sight,
@@ -382,8 +400,17 @@ Item {
             stands: Letters.grounded(now),
             left: wentBy, came, off, along }, { held: lies, free });
         const wants = JSON.stringify(wanted);
-        if (wants === wantedFor)
+        if (wants === wantedFor) {
+            if (set.here)
+                heeds(now);
             return;
+        }
+        // Turned after her, it turns back to the pile first, and what's
+        // wanted is planned from there once it has.
+        if (showing === null && stands.puppy?.minds && !(carded || wanted.gone)) {
+            shows(Rests.turns(stands, "", paced()));
+            return;
+        }
         if (showing !== null && !(carded || wanted.gone)) {
             showing = Posts.cut(showing, played());
             wantedFor = "";
@@ -506,13 +533,16 @@ Item {
     // while it's at play with her, while the ground slides under it, or
     // while nobody's there to see one.
     Timer {
-        interval: Posts.rests(Math.random(), Theme.motion.slowdown)
+        interval: Rests.rests(Math.random(), Theme.motion.slowdown)
         repeat: true
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
             && !ledge.unwatched && !ledge.rode.on
         onTriggered: {
-            const idle = Posts.idles(ledge.stands, Math.random(), ledge.paced());
-            interval = Posts.rests(Math.random(), Theme.motion.slowdown);
+            const idle = Posts.idles(ledge.stands, Math.random(),
+                Object.assign(ledge.paced(), { calm: ledge.calm }));
+            ledge.calm = idle !== null && Rests.large(idle);
+            interval = Rests.rests(Math.random(), Theme.motion.slowdown,
+                idle?.done ?? ledge.stands, ledge.calm);
             if (idle === null)
                 return;
             ledge.shows(idle);
