@@ -69,32 +69,76 @@ const NAMED_UP_TO: usize = 32;
 /// row, and it isn't read as an option; otherwise its id. A name two
 /// devices share in any case, one spelling another device's id or
 /// address, one opening with a hyphen, holding a control, a character of
-/// no width or a blank but the space, each falls back, so a line handed
-/// on reaches this device and no other. The id rather than an address,
-/// since `find_at` takes an id first and an id never moves, where a
-/// leased address can be another device's by the time a kept line runs.
+/// no width, a private one each font draws its own way, or a blank but
+/// the space, each falls back, so a line handed on reaches this device
+/// and no other. The id rather than an address, since `find_at` takes an
+/// id first and an id never moves, where a leased address can be another
+/// device's by the time a kept line runs; an address only where the id
+/// is another device's too, as two eero nodes eero gave no id share one.
 #[must_use]
 pub fn naming(network: &Network, device: &Device) -> String {
     let name = device.name.as_str();
     let finds = find(network, name).is_ok_and(|found| found.id == device.id);
-    let quoted = terminal_kit::failure::shell_word(name);
-    let draws = terminal_kit::layout::typed(&quoted).is_some() && name.chars().all(drawn);
-    let fits = terminal_kit::layout::width(&quoted) <= NAMED_UP_TO;
-    if finds && draws && fits && !name.starts_with('-') {
+    if finds && typable(name) {
         name.to_owned()
     } else {
-        device.id.clone()
+        identifying(network, device)
     }
+}
+
+/// The word that names `device` whatever it's called: its id, or where
+/// another device bears that id too, the word that picks it out of them.
+/// Apart from `naming`, since the refusal of a shared name names the
+/// first one by it, and `naming` reaches that refusal through `find`.
+fn identifying(network: &Network, device: &Device) -> String {
+    let alone = network
+        .devices
+        .iter()
+        .filter(|each| each.id == device.id)
+        .count()
+        == 1;
+    if alone {
+        device.id.clone()
+    } else {
+        picking(network, device)
+    }
+}
+
+/// Whether a name can stand in a line to type as itself: every character
+/// of it draws as itself, it's short enough to sit on one row, and it
+/// isn't read as an option.
+fn typable(name: &str) -> bool {
+    let quoted = terminal_kit::failure::shell_word(name);
+    terminal_kit::layout::typed(&quoted).is_some()
+        && name.chars().all(drawn)
+        && terminal_kit::layout::width(&quoted) <= NAMED_UP_TO
+        && !name.starts_with('-')
 }
 
 /// Whether a character of a name draws as itself, a cell wide or more:
 /// no control, no joiner, mark or selector of no width, no soft hyphen a
-/// terminal may draw or not, and no blank but the space, so the word a
-/// reader copies off the page is the one the device is called.
+/// terminal may draw or not, no private character, and no blank but the
+/// space, so the word a reader copies off the page is the one the device
+/// is called. The blank letters are braille's empty pattern and the
+/// Hangul and Mongolian fillers, which Unicode counts as no space but
+/// draw as one, as `television::apps` hides them in an app's name.
 fn drawn(c: char) -> bool {
     let mut buf = [0; 4];
     let cells = terminal_kit::layout::width(c.encode_utf8(&mut buf));
-    !c.is_control() && c != '\u{ad}' && (c == ' ' || !c.is_whitespace()) && cells >= 1
+    let blank_letter = matches!(
+        c,
+        '\u{115f}' | '\u{1160}' | '\u{180e}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
+    );
+    let private = matches!(
+        c,
+        '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{ffffd}' | '\u{100000}'..='\u{10fffd}'
+    );
+    !c.is_control()
+        && c != '\u{ad}'
+        && !blank_letter
+        && !private
+        && (c == ' ' || !c.is_whitespace())
+        && cells >= 1
 }
 
 /// `find_at` as of the record's own read: a line's word as a reader
@@ -107,11 +151,12 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
 /// by its id reaches it, then any of its addresses or a hardware one in
 /// any case, then its name in any case. Two devices can share a name, as
 /// eero gives two phones the same one, and then the word is refused with
-/// where each one is and its id, offering the first one's address to
-/// choose by. One off the network is refused as off, since when as of
-/// `now`: by its id or a hardware address before any name of a device
-/// on, as eero's finder does, so a device on whose name spells an off
-/// one's address isn't taken for it, and by its own name only after.
+/// where each one is and its id, offering the first one's id to choose
+/// by, as `naming` names a device whose name another shares. One off
+/// the network is refused as off, since when as of `now`: by its id or
+/// a hardware address before any name of a device on, as eero's finder
+/// does, so a device on whose name spells an off one's address isn't
+/// taken for it, and by its own name only after.
 pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
     /// The start of the id net gives a device by its hardware address.
     const MAC: &str = "mac:";
@@ -163,7 +208,7 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
             .because(each.join(ITEMS))
             .try_this(format!(
                 "net devices {}",
-                terminal_kit::failure::shell_word(&picking(network, first))
+                terminal_kit::failure::shell_word(&identifying(network, first))
             )));
         }
         [] => {}
@@ -183,8 +228,25 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
             .find(|device| device.name.to_lowercase() == near)
     });
     // The nearest is named as every line names a device, so a name that
-    // spells another device's address or draws otherwise isn't offered.
+    // spells another device's address or draws otherwise isn't offered;
+    // but a name several share, where it draws as itself and reaches the
+    // refusal that tells them apart, is offered as itself, rather than
+    // the first one's id choosing for the reader, and else none is.
+    let shared = |device: &Device| {
+        devices
+            .iter()
+            .filter(|each| each.name.eq_ignore_ascii_case(&device.name))
+            .count()
+            > 1
+    };
+    let refused =
+        |device: &Device| typable(&device.name) && find_at(network, &device.name, now).is_err();
     Err(match near {
+        Some(device) if shared(device) && !refused(device) => failure.try_this("net devices"),
+        Some(device) if shared(device) => failure.try_this(format!(
+            "net devices {}",
+            terminal_kit::failure::shell_word(&device.name)
+        )),
         Some(device) => failure.try_this(format!(
             "net devices {}",
             terminal_kit::failure::shell_word(&naming(network, device))

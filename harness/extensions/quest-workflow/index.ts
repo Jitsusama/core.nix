@@ -23,6 +23,7 @@ import { BUDGET_ENTRY } from "../../lib/budget/record.ts";
 import { registerBuiltinTreeProviders } from "../../lib/core/tree/register.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { registerBuiltinUrlFetchers } from "../../lib/internal/quest/creation/url-fetchers.ts";
+import { cacheWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { offerShellEnvironment } from "../../lib/internal/shell/environment.ts";
 import { registerBuiltinHandleTypes } from "../../lib/people/register.ts";
 import { registerBuiltinPersonResolvers } from "../../lib/people/resolve.ts";
@@ -106,7 +107,12 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// quest reaps them. Asked as each command starts, so loading another
 	// quest moves both.
 	offerShellEnvironment("quest-workflow", () =>
-		questCommandEnvironment(defaultWorkspaceRoot(), state.questId),
+		questCommandEnvironment(
+			defaultWorkspaceRoot(),
+			state.questId,
+			undefined,
+			cacheWorkspacesRoot(),
+		),
 	);
 
 	registerQuestTool(pi, state);

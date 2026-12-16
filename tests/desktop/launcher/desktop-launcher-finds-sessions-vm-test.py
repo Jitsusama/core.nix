@@ -230,9 +230,9 @@ def holds_what_its_row_did(rows: list[str]) -> None:
     """Hold that a working cell's page has the acts and the parts its session's row had."""
     assert rows[-1] == "Close", rows
     assert {"Go To", "Talk", "Pause", "Stop"} <= set(rows), rows
-    # The groups it hears and its quest are parts of its page, its address and its folder
-    # too, which its drawer's eyebrow said.
-    assert {"Work", "Networks", "AI Spend", "Address", "Quest", "Folder"} <= set(rows), rows
+    # The groups it hears and its quest are parts of its page, its address, its quest's id
+    # and its folder too, which its drawer's eyebrow said.
+    assert {"Work", "Networks", "AI Spend", "Address", "Quest Id", "Folder"} <= set(rows), rows
 
 
 def an_orchestrator(desktop: Desktop) -> None:

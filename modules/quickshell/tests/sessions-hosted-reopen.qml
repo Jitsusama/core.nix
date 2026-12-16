@@ -142,7 +142,8 @@ ShellRoot {
         root.paced = Sessions.relistTimer.interval === Sessions.reopenPace
             && Sessions.askTimer.interval === Sessions.askSpan
             && Sessions.lateTimer.interval === Sessions.reopenPace
-            && Sessions.lateTimer.repeat;
+            && Sessions.lateTimer.repeat
+            && Sessions.endsTimer.interval === Sessions.endsPace && Sessions.endsTimer.repeat;
         Sessions.askTimer.interval = 3600000;
         Sessions.relistTimer.interval = 3600000;
         Sessions.lateTimer.interval = 3600000;

@@ -26,6 +26,7 @@ import {
 	arrivalLeftOf,
 	leaveArrival,
 } from "../../../../lib/internal/carry/arrival-record.ts";
+import { saidOf, WHY } from "../../../../lib/internal/carry/scratch-goes.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
@@ -308,6 +309,40 @@ describe("what a worker said home of an arrival", () => {
 	it("reads one that came whole as whole, and nothing more of it", () => {
 		const workspaces = folder(made, "workspaces");
 		taken(carried(workspaces), { ...WORD, whole: true });
+
+		expect(ask(workspaces)).toEqual({ whole: true });
+	});
+
+	// An arrival's word of a scratch holds two lists of what stayed: what
+	// its laying left and what its packing did, sixty-four names at most
+	// in each, and a name of control characters is written as codes.
+	it("reads one that came whole whose scratch's names, here and where it was packed, are the most a worker says", () => {
+		const workspaces = folder(made, "workspaces");
+		const scratch = carried(workspaces);
+		const stayed = saidOf(
+			Array.from({ length: 64 }, (_, at) => ({
+				path: `${"\u0001".repeat(198)}${String(at).padStart(2, "0")}`,
+				why: WHY.hidden,
+			})),
+		);
+		const laid = {
+			laid: true,
+			files: 0,
+			bytes: 0,
+			...stayed,
+			packed: {
+				stayed: stayed.stayed,
+				...(stayed.more === undefined ? {} : { more: stayed.more }),
+			},
+		};
+
+		sayArrivalHome(
+			scratch,
+			SESSION,
+			{ at: AT, whole: true, said: [], scratch: laid },
+			[],
+		);
+		taken(scratch, readFileSync(arrivalHomeOf(scratch, SESSION), "utf8"));
 
 		expect(ask(workspaces)).toEqual({ whole: true });
 	});

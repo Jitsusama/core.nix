@@ -208,8 +208,9 @@ field it doesn't know: a machine's node takes this before its table
 names a desk. A node from before the desk for the rest refuses
 `rest`, `starts`, `lanes` and `on` the same way, as fields no desk
 has. Until an item says how its review was asked, a review asked of
-a team the person is in reads as one asked of the person, so a table
-says `rest` only once every node that reads it says that.
+a team the person is in reads as one asked of the person and reaches
+a desk, so a table says `rest` only once every node that reads it
+says that; one said asked through a team reaches none.
 A node whose table names a desk says so once in its log as it starts:
 `mycelium: desks the person's table names: N, fed from what this
 node's receptors say`, or in that place `and none is fed, since` with
@@ -356,7 +357,8 @@ to say, and nothing that keeps an author need keep which said it.
 GitHub's receptor may say how a change came to ask the person's
 review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
-OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in,
+OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
+and not of the login, since it says `directly` where both are asked,
 repeated for each change it says it of. It is kept as the item's own
 `asked`, `"directly"` or `{"through": "ORG/SLUG"}`, and an item that
 leaves it out says nothing of how its review was asked. The cell fed
@@ -534,8 +536,12 @@ change no such desk holds is the desk for the rest's, where the table
 names one for its `reason` and its repository is among that desk's
 `in` where it says `in`: a desk naming the author for other
 repositories holds it back from none. A change whose receptor said
-no author is no desk's, the rest's included, so Slack's are none,
-and a change no desk holds is fed to nobody. The desk's cells are
+no author is no desk's, the rest's included, so Slack's are none.
+Nor is one GitHub's receptor says was asked through a team, its
+`asked` a `through`: a desk acts on what is asked of the person by
+name, so a team's ask reaches no desk, the rest's included, while a
+cell whose quest claims the change is fed it whichever way it was
+asked. A change no desk holds is fed to nobody. The desk's cells are
 fed as a claimant is: each session of this machine, running and not
 ended or out of reach, that says it works on the desk's quest and
 that the quest's README lists as `active`, the README's `realm` the

@@ -2,7 +2,8 @@
 
 Enforces the `github-cli-convention` skill's formatting
 rules. Blocks gh pr/issue commands whose inline body the
-shell would mangle, and says the form to use instead.
+shell would mangle, and says the form to use instead. It also
+sends a merge typed in the shell to `review_offer merge`.
 
 These refusals belong to the `github-cli` guard, a redirect that
 blocks by default. See
@@ -17,6 +18,15 @@ blocks by default. See
 - `gh pr/issue create/edit` with an unquoted heredoc
   delimiter (`<<EOF` instead of `<<'EOF'`), which allows
   shell variable expansion to corrupt the body
+- `gh pr merge`, auto-merge included, and `gh api` on a pull
+  request's merge path or with a mutation that merges, on
+  github.com: a session merges its own change without asking and
+  the person is told after by the landing `review_offer merge`
+  says, with what changed for them and what undoes it. A merge
+  typed here says none, and passes the head guard and the
+  repository's merge gate besides
+- `gh pr merge --delete-branch` on any host, which permanently
+  closes every open pull request based on the branch
 
 ## What It Allows
 
@@ -30,3 +40,8 @@ blocks by default. See
   guard's to turn down)
 - `gh pr/issue create` with structural flags (`--base`,
   `--head`, `--draft`, `--repo`)
+- a merge on a host other than github.com, which `review_offer`
+  doesn't reach, where the command names the host itself:
+  `GH_HOST=HOST` before `gh`, `--hostname`, a `--repo` written
+  `HOST/OWNER/REPO` or the pull request's URL; and
+  `gh pr merge --disable-auto`, which merges nothing

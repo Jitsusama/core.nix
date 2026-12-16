@@ -272,4 +272,4 @@ function heldBy(device: Other, id: string): boolean {
 }
 
 export type { App, Console, House, Other, Place, Sensor, Television, Thermostat };
-export { houseOf };
+export { heldBy, houseOf };

@@ -64,7 +64,9 @@
 //! the processors, or the share `--brake` gives one, as `src/brake.rs`
 //! says why and how; through a call on another of the person's machines,
 //! which `--calls-elsewhere`' mycelium hears, build.slice and jobs.slice
-//! are, as `src/elsewhere.rs` says.
+//! are, as `src/elsewhere.rs` says. While the machine runs on its
+//! battery, jobs-work.slice, agents' work, is held to one processor, as
+//! `src/battery.rs` says why and how.
 //!
 //! With `--ceiling` and `--spare`, a slice's memory ceiling rises from the
 //! share it declares while the spared slices don't wait on memory, and comes
@@ -111,6 +113,7 @@
 //! --help` names every flag (src/cli.rs): asked wrongly ends 64, and a
 //! sorter that can't read or sort the cgroups 1.
 
+mod battery;
 mod brake;
 mod budget;
 mod calls;
@@ -129,6 +132,7 @@ mod leftovers;
 mod low;
 mod oom;
 mod own;
+mod power;
 mod probe;
 mod quests;
 mod quick;
@@ -4016,6 +4020,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         }
         watch_door(&mut doorway, &root, settings.door.as_deref(), now);
         brake_for_calls(&mut doorway, &root);
+        hold_on_battery(&mut doorway, &root);
         follow_room(&mut doorway, &root, settings);
         pass = pass.wrapping_add(1);
         sorter.finish(&alive, now);
@@ -4033,6 +4038,7 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
     let processors = thread::available_parallelism().map_or(1, usize::from);
     doorway.shares = settings.brake;
+    doorway.power = Some(power::Power::follow(Path::new(power::SUPPLIES)));
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
         brake::quotas(processors, settings.brake),
@@ -4053,6 +4059,11 @@ struct Doorway {
     /// The share of the processors a call holds each of them to, as a
     /// percentage.
     shares: [u64; brake::BRAKED.len()],
+    /// Whether the machine runs on its battery, as a thread follows it
+    /// (src/power.rs), and none in a door that follows nothing.
+    power: Option<power::Power>,
+    /// Where agents' work stands held for the battery (src/battery.rs).
+    battery: battery::Hold,
     /// Where jobs' memory ceiling stands (src/ceiling.rs).
     ceiling: ceiling::Ceiling,
     /// Whether memory's pressure couldn't be read when last looked at, so
@@ -4090,6 +4101,8 @@ impl Doorway {
             elsewhere: None,
             brake: brake::Brake::default(),
             shares: brake::SHARES,
+            power: None,
+            battery: battery::Hold::default(),
             ceiling: ceiling::Ceiling::default(),
             unstalled: false,
             unspared: false,
@@ -4173,6 +4186,42 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     }
     if doorway.brake.stands(wanted) {
         eprintln!("{}.", braked_for(wanted, here, there));
+    }
+}
+
+/// Holds agents' work, jobs-work.slice, to one processor while the
+/// machine runs on its battery, and at the charger gives it back the
+/// quota another laid on it, or none, as src/battery.rs says; `account`
+/// is the account's manager's cgroup. A set that failed, and a hold
+/// found let go, wait before the next.
+fn hold_on_battery(doorway: &mut Doorway, account: &Path) {
+    let on_battery = doorway.power.as_ref().is_some_and(power::Power::on_battery);
+    let (manager, slice) = battery::HELD;
+    // A slice not made yet has no cpu.max, and is held once it has.
+    let cpu_max = fs::read_to_string(account.join("jobs.slice").join(slice).join("cpu.max")).ok();
+    let now = std::time::Instant::now();
+    let Some(quota) = doorway.battery.step(on_battery, cpu_max.as_deref(), now) else {
+        return;
+    };
+    let set = Command::new("busctl")
+        .args(brake::quota_call(manager, slice, quota))
+        .stdout(Stdio::null())
+        .output();
+    // Counted from when busctl gave up, as the brake's sets are.
+    let now = std::time::Instant::now();
+    match set {
+        Ok(output) if output.status.success() => eprintln!("{}.", doorway.battery.set(now)),
+        Ok(output) => {
+            doorway.battery.failed(now);
+            eprintln!(
+                "Couldn't set {slice}'s quota for the battery: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        Err(error) => {
+            doorway.battery.failed(now);
+            eprintln!("Couldn't run busctl to set {slice}'s quota for the battery: {error}");
+        }
     }
 }
 

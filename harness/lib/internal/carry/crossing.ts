@@ -23,6 +23,7 @@ import {
 	readHandover,
 	sizeIn,
 } from "./handover.ts";
+import { archiveNamedIn } from "./scratch-laid.ts";
 
 const MIB = 1024 * 1024;
 
@@ -61,15 +62,33 @@ export function crossingTakes(bytes: number): number {
 	return Math.min(bytes, MOST_SHARED_BYTES) * SLOWEST_MS_A_BYTE;
 }
 
-/** Each file `handover` names beside it: its session's and its trees'. */
+/**
+ * Each file `handover` names beside it: its session's, its trees',
+ * and the archive of its quest's scratch.
+ */
 export function namedIn(handover: Handover): string[] {
+	const archive = archiveNamedIn(handover);
 	return [
 		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
 		...handover.trees.flatMap((tree) => [
 			...(tree.bundle === undefined ? [] : [tree.bundle]),
 			...(tree.patch === undefined ? [] : [tree.patch]),
 		]),
+		...(archive === undefined ? [] : [archive]),
 	];
+}
+
+/**
+ * Whether the archive of its quest's scratch is all an arrival by
+ * `handover` still lacks, of the files `lacking`. Its wait is the
+ * same as any file's, but a session comes whole without its scratch,
+ * told so, where its log and trees would stop it.
+ */
+export function lacksScratchAlone(
+	handover: Handover,
+	lacking: readonly string[],
+): boolean {
+	return lacking.length === 1 && lacking[0] === archiveNamedIn(handover);
 }
 
 /**

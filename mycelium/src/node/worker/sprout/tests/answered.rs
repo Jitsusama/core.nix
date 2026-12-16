@@ -15,6 +15,7 @@
 
 use super::beside::{a_machine, sprouts};
 use super::*;
+use crate::stand_in::HOLDS;
 
 /// How long a case waits on the node before failing, of the paused
 /// clock: each wait ends the moment what it waits for happens, so
@@ -43,7 +44,7 @@ fn holds_as_one_that_lives(dir: &Path, ended: bool) {
         &format!(
             "#!/bin/sh\nprintf '%s\\n' \"$@\" > {given}\nid=\n\
              while [ $# -gt 1 ]; do [ \"$1\" = --id ] && id=$2; shift; done\n\
-             printf '{record}' \"$id\" > {held}/$id.json\n: > {held}/$id.sock\n{ended}echo held\n",
+             printf '{record}' \"$id\" > {held}/$id.json\n: > {held}/$id.sock\n{ended}{HOLDS}",
             given = dir.join("given").display(),
             held = held.display(),
         ),

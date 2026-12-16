@@ -1,9 +1,9 @@
 // The page's own parts, each acted on with only what it is given: an
 // element the markup holds found, the outline written only where a drawing
-// differs, its ages told again in place, and the reader's own act heard.
-// Where the reader is and what is open are the kit's walk's, and a press
-// and the pointer on a row the kit's outline's; what the page watches and
-// what its keys do are site.ts's.
+// differs and its ages told again in place. Where the reader is and what
+// is open are the kit's walk's, and a press, the pointer on a row and the
+// reader's own act the kit's pressed.ts's; what the page watches and what
+// its keys do are site.ts's.
 
 import { ageless, ageSaid, momentsOf } from "./words.ts";
 
@@ -79,28 +79,4 @@ function write(tree: HTMLElement, html: string): void {
   }
 }
 
-/** The keys that are held and not pressed: alone they say nothing of the reader's. */
-const HELD: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta"]);
-
-/**
- * Whether `event` is the reader's own act on the page: a press, or a key that isn't one held
- * and isn't pressed with one the desktop or the browser takes, as the key that switches
- * windows is. The kit's keys leave those alone too.
- */
-function own(event: Event): boolean {
-  return !(
-    event instanceof KeyboardEvent &&
-    (HELD.has(event.key) || event.altKey || event.ctrlKey || event.metaKey)
-  );
-}
-
-/** Hears the reader's own key or press, before anything else does, and tells `heard`. */
-function acted(heard: () => void): void {
-  for (const act of ["keydown", "pointerdown"]) {
-    document.addEventListener(act, (event) => event.isTrusted && own(event) && heard(), {
-      capture: true,
-    });
-  }
-}
-
-export { acted, agesAgain, element, write };
+export { agesAgain, element, write };

@@ -65,7 +65,8 @@ onLinux {
   # that kept one or a daemon whose starter stayed is refused its show
   # on a builder as under a session, and a show its own process asks is
   # held to be refused. Twenty more shows follow, each let draw its
-  # whole screen. Its output is how long each step took in milliseconds
+  # whole screen, and then a line to say, which the daemon passes to
+  # the window and the window draws on its row. Its output is how long each step took in milliseconds
   # on the builder that ran it and how busy that was, for a person to
   # read as a baseline, and one time is held: the quickest show's
   # screen is drawn within fifty milliseconds of its ask, stretched by

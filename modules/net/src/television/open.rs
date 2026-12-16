@@ -12,6 +12,7 @@
 //! once closed.
 
 use std::io::ErrorKind;
+use std::net::IpAddr;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,11 +20,12 @@ use serde_json::{Value, json};
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
+use super::super::power::{Stands, mine, standing};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, found, known, plain_id, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
 };
 use crate::model::{Device, Network};
 use crate::sources::samsung;
@@ -105,7 +107,7 @@ enum Ended {
 
 /// What the box at the TV's address said when asked its page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Paged {
+pub(crate) enum Paged {
     /// Its page, as its text.
     Page(String),
     /// It didn't answer: why.
@@ -113,6 +115,8 @@ enum Paged {
     /// It answered with what isn't a page: a status, or more than a TV's
     /// page says.
     Otherwise(String),
+    /// This machine couldn't ask, which says nothing of the TV: why.
+    Unsent(String),
 }
 
 /// Why the TV didn't take an act.
@@ -235,7 +239,7 @@ const LATER: [u16; 3] = [408, 425, 429];
 
 /// Whether `why`, a sweep's reason for an id unsaid, may be an answer
 /// the TV gives at each ask: a page no app's, or a 4xx not meaning later.
-fn said_for_good(why: &str) -> bool {
+pub(super) fn said_for_good(why: &str) -> bool {
     let status = why
         .strip_prefix(REFUSED)
         .and_then(|rest| rest.strip_prefix(": "))
@@ -275,26 +279,24 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     })
 }
 
-/// Whether the box at the TV's address is the TV, on: its page, asked
-/// again once where it went unanswered, gives the hardware address `mac`
-/// and says it's on.
+/// Whether the box at `address` is the TV by `mac` and says on its own
+/// page that it's on, asked as an act asks it: the one case in which a TV
+/// saying nothing of its apps may be one just woken, worth listing again.
+pub(super) fn says_on(mac: &str, address: IpAddr) -> bool {
+    let (paging, at) = (paging(PAGED), samsung::url(&address.to_string()));
+    standing(mac, &mut || page(&paging, &at)) == Stands::On
+}
+
+/// Whether the box at the TV's address is the TV, on, as `standing`
+/// reads its page: asked again once where it went unanswered, and giving
+/// the hardware address `mac`.
 fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
-    let paged = match ask() {
-        Paged::Silent(_) => ask(),
-        paged => paged,
-    };
-    let text = match paged {
-        Paged::Page(text) => text,
-        Paged::Silent(why) => return Err(Unacted::Silent(why)),
-        Paged::Otherwise(what) => return Err(Unacted::Stranger(Some(what))),
-    };
-    if !samsung::answered_by(&text, mac) {
-        return Err(Unacted::Stranger(None));
-    }
-    match samsung::power(&text).as_deref() {
-        Some("on") => Ok(()),
-        Some("standby") => Err(Unacted::Standby),
-        _ => Err(Unacted::Unpowered),
+    match standing(mac, ask) {
+        Stands::On => Ok(()),
+        Stands::Standby => Err(Unacted::Standby),
+        Stands::Silent(why) | Stands::Unsent(why) => Err(Unacted::Silent(why)),
+        Stands::Stranger(what) => Err(Unacted::Stranger(what)),
+        Stands::Unpowered => Err(Unacted::Unpowered),
     }
 }
 
@@ -362,7 +364,7 @@ fn acted(
 /// the daemon asks it, following no redirect, and keeping no connection,
 /// as the TV closes each once it has answered, so each ask, the second
 /// proof's too, is a fresh one to whatever holds the address then.
-fn paging(within: Duration) -> ureq::Agent {
+pub(crate) fn paging(within: Duration) -> ureq::Agent {
     crate::sources::unproxied()
         .timeout_global(Some(within))
         .max_redirects(0)
@@ -373,7 +375,7 @@ fn paging(within: Duration) -> ureq::Agent {
 }
 
 /// What the box at `url` says when asked the TV's own page.
-fn page(agent: &ureq::Agent, url: &str) -> Paged {
+pub(crate) fn page(agent: &ureq::Agent, url: &str) -> Paged {
     paged(agent.get(url).call().and_then(|mut answer| {
         let status = answer.status().as_u16();
         let text = answer
@@ -398,6 +400,7 @@ fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
         Err(ureq::Error::BodyExceedsLimit(_)) => {
             Paged::Otherwise("it said more than a TV's page does".to_owned())
         }
+        Err(error) if mine(&error) => Paged::Unsent(error.to_string()),
         Err(error) => Paged::Silent(error.to_string()),
     }
 }
@@ -429,15 +432,12 @@ fn unsent(error: &ureq::Error) -> bool {
         ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)
         | ureq::Error::HostNotFound
         | ureq::Error::ConnectionFailed => true,
-        ureq::Error::Io(io) => matches!(
-            io.kind(),
-            ErrorKind::ConnectionRefused
-                | ErrorKind::HostUnreachable
-                | ErrorKind::NetworkUnreachable
-                | ErrorKind::NetworkDown
-                | ErrorKind::AddrNotAvailable
-                | ErrorKind::PermissionDenied
-        ),
+        ureq::Error::Io(io) => {
+            matches!(
+                io.kind(),
+                ErrorKind::ConnectionRefused | ErrorKind::HostUnreachable
+            ) || mine(error)
+        }
         _ => false,
     }
 }
@@ -524,13 +524,7 @@ pub fn act(
     let acted = acted(
         &asking,
         || page(&paging, &at),
-        || {
-            let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-            // About a second on the home network, so no wait is shown for it.
-            found(&ids, Instant::now() + LISTED, |id| {
-                asked(&agent, address, id)
-            })
-        },
+        || listed(context, device, &agent, address, WARMS),
         |app, sending_act| {
             let doing = match sending_act {
                 Act::Open => "opening",

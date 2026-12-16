@@ -470,9 +470,12 @@ impl<Out: Write> Window<Out> {
         self.forgets();
         if cell.address == self.cell.address {
             // The cell he is on is chosen with nothing to open: the
-            // list goes, and he stands where he stood before it.
-            self.modes.stand(&[]);
-            self.modes.note = None;
+            // list goes, and he stands where he stood before it,
+            // or one whose session ended is asked for again.
+            if !self.asks_for_it_again(&cell) {
+                self.modes.stand(&[]);
+                self.modes.note = None;
+            }
             return;
         }
         self.ask_to_open(cell, By::Return);

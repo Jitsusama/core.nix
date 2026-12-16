@@ -105,6 +105,18 @@ QtObject {
                     LiveNotice.same({ 7: slack }, { 8: slack }),
                     LiveNotice.same({ 7: true }, { 8: true })],
                 [true, false, false, false, true, false, true, false, false]);
+            // The history's record reads what sounds and what lies for Joel
+            // by the names the daemon's record says them under (notice.rs).
+            const told = Object.assign({}, record, { chimes: true, followed: true,
+                alarms: true, standsFor: 1794505228000 });
+            const kept = LiveNotice.past(told, card);
+            Expect.same("the history keeps what sounds and what lies for him, and its words plain",
+                [kept.chimes, kept.followed, kept.alarms, kept.standsFor, kept.body],
+                [true, true, true, 1794505228000, "hi"]);
+            const unsaid = LiveNotice.past(record, card);
+            Expect.same("one from a daemon that says none of them neither sounds nor lies",
+                [unsaid.chimes, unsaid.followed, unsaid.alarms, unsaid.standsFor],
+                [false, false, false, 0]);
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message);

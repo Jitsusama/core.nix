@@ -272,7 +272,7 @@ fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
         for shell in shells() {
             let read = Command::new(&shell)
                 .arg("-c")
-                .arg(format!("printf %s {quoted}"))
+                .arg(format!("printf '[%s]' {quoted}"))
                 .output()
                 .expect("the shell runs");
             assert_eq!(
@@ -280,8 +280,9 @@ fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
                     String::from_utf8_lossy(&read.stdout).as_ref(),
                     read.status.code()
                 ),
-                (shown, Some(0)),
-                "{} reads {quoted} back as the one word it was made from, and runs \
+                (format!("[{shown}]").as_str(), Some(0)),
+                "{} reads {quoted} back as the one word it was made from, in one pair of \
+                 brackets where two words would each stand in their own, and runs \
                  nothing of it",
                 shell.display()
             );

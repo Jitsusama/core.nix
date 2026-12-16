@@ -307,22 +307,47 @@ describe("telling agents not to add nice", () => {
 	});
 });
 
+/** What the tool tells an agent, as the session's settings stand. */
+function guidelines(): string[] {
+	let registered: Tool | undefined;
+	shellWorkflow({
+		events: createEventBus(),
+		on: () => {},
+		registerTool: (definition: Tool) => {
+			registered = definition;
+		},
+	} as unknown as ExtensionAPI);
+	return registered?.promptGuidelines ?? [];
+}
+
+// The line once forbade the pipe on every command, and a count of
+// session logs on 15 Dec found a third of shell calls piping so all
+// the same: the interceptor drops the pipe from a build or a test run
+// alone, and elsewhere it only keeps a result short.
+describe("telling agents which output a pipe into tail or head holds back", () => {
+	it("says the pipe is dropped from a build or a test run, and what it hides on a long command", () => {
+		const said = guidelines().filter((line) => line.includes("tail or head"));
+
+		expect(said, "one line speaks of the pipe").toHaveLength(1);
+		expect(said[0]).toMatch(
+			/^Let a build's or a test run's output through: a trailing pipe into tail or head is dropped from one/,
+		);
+		expect(said[0]).toMatch(
+			/On any other command that may run long, such a pipe hides all progress until it ends\.$/,
+		);
+	});
+
+	it("forbids the pipe on no command", () => {
+		const said = guidelines().filter((line) => line.includes("tail or head"));
+
+		expect(said.join(" ")).not.toMatch(/do not pipe/);
+	});
+});
+
 // On 18 Nov two test:host runs started as `systemd-run --user --scope`,
 // as the rule then said would spare them, died with the host that ran
 // them: a scope in the jobs slice still carries the command's marks.
 describe("telling agents what outlives a command", () => {
-	const guidelines = (): string[] => {
-		let registered: Tool | undefined;
-		shellWorkflow({
-			events: createEventBus(),
-			on: () => {},
-			registerTool: (definition: Tool) => {
-				registered = definition;
-			},
-		} as unknown as ExtensionAPI);
-		return registered?.promptGuidelines ?? [];
-	};
-
 	it.runIf(process.platform === "linux")(
 		"names the scopes that still die, then a service, where nothing is sandboxed",
 		() => {

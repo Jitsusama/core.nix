@@ -34,6 +34,8 @@ mod bid;
 pub use bid::{Bid, Bidden};
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
+mod event;
+pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -2698,38 +2700,6 @@ pub struct Offers {
     pub needs: Vec<Need>,
 }
 
-/// A change, as a watch sends it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Event {
-    /// Every session, replacing what the client held.
-    SessionsChanged {
-        /// All of them.
-        sessions: Vec<Session>,
-    },
-    /// One session, new or changed.
-    SessionChanged {
-        /// As it now stands, boxed since a session is far larger than
-        /// any other event.
-        session: Box<Session>,
-    },
-    /// A session is gone from the mesh.
-    SessionForgotten {
-        /// Its id.
-        id: String,
-    },
-    /// The latest messages, replacing what the client held.
-    MessagesChanged {
-        /// Oldest first.
-        messages: Vec<Message>,
-    },
-    /// A message went to a group the watch hears.
-    Message {
-        /// The message, boxed so each event a watcher's backlog holds is
-        /// no larger than a session's.
-        message: Box<Message>,
-    },
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2739,6 +2709,7 @@ mod tests {
     mod behind;
     mod bid;
     mod entries_as;
+    mod event;
     mod folders;
     mod made_said;
     mod senses;

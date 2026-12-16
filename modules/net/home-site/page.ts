@@ -5,7 +5,7 @@
 // kit's outline's; what the page watches and what its keys do are
 // site.ts's.
 
-import { ageless, ageSaid, momentsOf } from "./words.ts";
+import { ageless, ageSaid, formOf, momentsOf } from "./words.ts";
 
 const MILLISECONDS = 1000;
 
@@ -37,8 +37,7 @@ function agesAgain(tree: HTMLElement, moments: readonly string[] = []): void {
     if (moment !== undefined && each.dataset["at"] !== moment) {
       each.dataset["at"] = moment;
     }
-    const form = each.dataset["for"] === undefined ? "ago" : "for";
-    const said = ageSaid(Number(each.dataset["at"]), now, form);
+    const said = ageSaid(Number(each.dataset["at"]), now, formOf({ aged: each.dataset["aged"] }));
     if (each.textContent !== said) {
       each.textContent = said;
     }

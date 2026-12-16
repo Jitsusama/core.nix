@@ -17,21 +17,34 @@
  * it needs on that line, on the lines under it or in the paragraph
  * after it. A mark that says "nothing" asks nothing, with or without
  * its reason after it, as does one that says "nothing yet" or "nothing
- * more" so, and a quoted one is somebody else's. Unmarked,
- * it asks
- * when it ends on a question: its last line, or the line its closing
- * list of choices stands under ("Which do you want?", then the two).
- * A question with anything else after it is taken as answered or
- * rhetorical ("Is it live? Yes."), and so are a quoted line, a line
- * that only ends by quoting a question, and a heading over a list.
- * That misses "Do you want A or B? I'd pick A.", choices that each
- * run past a line, and a reply that asks in plain statements: no
- * phrase is matched and
- * no model is asked, since either would guess, and a list of what
- * needs someone that cries wolf is read by nobody. Such a reply is
- * reached by the mark, and by what its session knows without reading
- * it (`answered.ts`). A `Done:` or `Waiting:` line still says nothing
- * is left for the person, whatever came before it.
+ * more" so, and a quoted one is somebody else's.
+ *
+ * Unmarked, it asks nothing. Until 15 December 2026 a reply that
+ * ended on a question asked too, by its last line or the line its
+ * closing list of choices stood under, and each rang for its person
+ * whether or not anything was stuck until they answered: a session
+ * closes on "Shall I go on?" by habit, with work it can reverse still
+ * in reach. Joel, 8 December, to a session holding a merge for his
+ * word: "fuck, stop blocking on me". So a closing question is read
+ * where it is said, in the reply, when he comes to the session, and
+ * lists nothing; a question some work of the session's can't go on
+ * without goes on the mark, which it is taught to say whole. No
+ * phrase is matched and no model is asked for a reply that asks in
+ * plain statements either, since both would guess, and a list of
+ * what needs someone that cries wolf is read by nobody. Such a reply
+ * is reached by the mark, and by what its session knows without
+ * reading it (`answered.ts`). A
+ * `Done:` or `Waiting:` line still says nothing is left for the
+ * person, whatever came before it.
+ *
+ * What a closing question is stays read here for one thing: to know
+ * a question kept on disk from before that day for one a closing
+ * question alone raised, which a start then drops (kept-wants.ts).
+ * Its last line, or the line its closing list of choices stands
+ * under ("Which do you want?", then the two); a question with
+ * anything else after it was taken as answered or rhetorical ("Is it
+ * live? Yes."), and so were a quoted line, a line that only ends by
+ * quoting a question, and a heading over a list.
  */
 
 import { endingOf, lastLineOf } from "../../lib/internal/session/ending.ts";
@@ -54,11 +67,29 @@ const FLAT =
 	/^(?:nothing|none)(?:\s+(?:at all|now|right now|here|needed|from you))*/i;
 
 /**
- * A nothing for now: the word, with how far it reaches. It asks
- * nothing in this reply and leaves an earlier ask standing.
+ * A nothing for now: the word, with how far it reaches or whose it
+ * is. It asks nothing in this reply and leaves an earlier ask
+ * standing.
  */
 const FOR_NOW =
-	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you))*/i;
+	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
+
+/**
+ * A nothing that says whose it is: its session's own. On 15 December
+ * 2026 "nothing from me; the model choice is on your list from its
+ * own session." was listed as a question, and rang. It is a nothing
+ * for now and never a flat one, since what follows it may be what is
+ * wanted of the person all the same.
+ */
+const ITS_OWN = /\sfrom (?:me|this session)(?:\s|$)/i;
+
+/**
+ * What makes the reason after a nothing of its own an ask after all:
+ * it opens, or a sentence of it does, by bidding the person ("nothing
+ * from me, say go and I'll start").
+ */
+const BIDS =
+	/(?:^|[.;:!?]\s+)(?:say|tell|pick|choose|confirm|approve|decide|answer|reply|let me know)\b/i;
 
 /**
  * What sets a nothing's reason off from it, or ends the line: a mark,
@@ -183,12 +214,18 @@ function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	if (off === undefined) return false;
 	const reason = rest.slice(off.length).trim();
 	if (HOLDS_BACK.test(reason)) return false;
+	if (ITS_OWN.test(opening) && asksAllTheSame(reason)) return false;
 	const spaced = BY_A_SPACE.test(off);
 	const putsOff = (spaced ? PUTS_OFF_SPACED : PUTS_OFF).test(reason);
 	const theirs = NAMES_THE_PERSON.test(reason) || WANTS_A_YES.test(reason);
 	if (putsOff && theirs) return false;
 	if ((spaced || putsOff) && GOES_ON.test(reason)) return false;
 	return forNow || !(spaced || putsOff);
+}
+
+/** Whether the reason after a nothing of its own wants the person. */
+function asksAllTheSame(reason: string): boolean {
+	return WANTS_A_YES.test(reason) || BIDS.test(reason);
 }
 
 /**
@@ -268,12 +305,22 @@ function endsOn(text: string): string | undefined {
 
 /**
  * The line of a reply that asks its person something: what its
- * `Needs you:` mark says, else the question it ends on. Nothing where
- * it asks nothing, or ends `Done:` or `Waiting:`, which say nothing is
- * left for them. A `Blocked:` line is no ask here: it says its own
- * want.
+ * `Needs you:` mark says. Nothing where it is unmarked, whatever
+ * question it ends on, or ends `Done:` or `Waiting:`, which say
+ * nothing is left for them. A `Blocked:` line is no ask here: it says
+ * its own want.
  */
 export function askIn(text: string): string | undefined {
 	if (endingOf(text) !== undefined) return undefined;
-	return needsYouLine(text) ?? endsOn(text);
+	return needsYouLine(text);
+}
+
+/**
+ * Whether a reply asked only by the question it ends on: no mark says
+ * what it needs, and it says no ending. Such a reply listed its
+ * session until 15 December 2026, and lists nothing since.
+ */
+export function askedOnlyByClosing(text: string): boolean {
+	if (endingOf(text) !== undefined) return false;
+	return needsYouLine(text) === undefined && endsOn(text) !== undefined;
 }

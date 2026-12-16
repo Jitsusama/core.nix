@@ -137,7 +137,22 @@ ShellRoot {
         }
     }
 
-    Component.onCompleted: Qt.callLater(check)
+    // The calls program, stood in (Sessions.asksCalls): it says no call is
+    // on, at once, but while a case keeps its asks here to answer each as
+    // it chooses (bellIsHeldOnACall).
+    property var callAsks: null
+    function callsStoodIn(command, then) {
+        if (root.callAsks === null)
+            then(1);
+        else
+            root.callAsks.push({ command: command.join(" "), then: then });
+        return null;
+    }
+
+    Component.onCompleted: {
+        Sessions.asksCalls = root.callsStoodIn;
+        Qt.callLater(check);
+    }
 
     // A window as the windows daemon serves it (modules/windows), with only
     // what Sessions reads of it, and the title a row would say.
@@ -539,11 +554,13 @@ ShellRoot {
         Sessions.lockLetGo = true;
         expect("the want bell is held while his screen is locked", lockedHeard === 6,
             `${lockedHeard} rung`);
+        bellIsHeldOnACall(bells, heardAnew);
         bellAsksTheFocus(live, bells, heardAnew);
         answerSoundsSofter(live, bells, marked);
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLetsGoOfTheGone(bells);
+        unheardAsksAreHis(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -1484,6 +1501,60 @@ ShellRoot {
                     { first: 3, newest: 3, belled: 3 }, [8, 2], 0, [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
+    }
+
+    // Marked here, his keys in use and his screen unlocked, a bell free to
+    // ring is held while a call is on (Joel, 2026-12-15: "silence the bell
+    // in calls for sure"). The calls program is asked once as the bell
+    // comes due and nothing sounds until it ends: 0 holds the bell, and 1,
+    // an end that couldn't tell and a program that couldn't be run each
+    // ring it. One that never ends is ended at the second look of its
+    // patience and rings, and its answer come after rings no second time.
+    // A screen locked while the program is asked holds the bell as the
+    // lock does. What is said of each is read from the journal
+    // (sessions-heard.sh).
+    function bellIsHeldOnACall(bells, heardAnew) {
+        root.callAsks = [];
+        const answered = ended => root.callAsks.splice(0).map(ask => {
+            ask.then(ended);
+            return ask.command;
+        }).join(" | ");
+        const rows = [
+            ["a call is on", 0, 0],
+            ["no call is on", 1, 1],
+            ["the calls program couldn't tell", 69, 1],
+            ["the calls program couldn't be run", null, 1]
+        ];
+        const got = rows.map(([, ended]) => {
+            const before = bells();
+            const unanswered = heardAnew() - before;
+            return [unanswered, answered(ended), bells() - before];
+        });
+        rows.forEach(([what, , wanted], at) => expect(`the want bell, where ${what}`,
+            JSON.stringify(got[at]) === JSON.stringify([0, "on-a-call", wanted]),
+            `${JSON.stringify(got[at])}, wanted ${wanted} more once on-a-call ended`));
+        const before = bells();
+        heardAnew();
+        Sessions.callTimer.triggered();
+        const oneLook = [bells() - before, Sessions.callAsking.length];
+        Sessions.callTimer.triggered();
+        const twoLooks = [bells() - before, Sessions.callAsking.length,
+            Sessions.callTimer.running];
+        answered(0);
+        expect("a calls program that never ends is ended at its second look, and the bell "
+            + "rings once, its answer come after ringing no more",
+            JSON.stringify([oneLook, twoLooks, bells() - before])
+                === "[[0,1],[1,0,false],1]",
+            JSON.stringify([oneLook, twoLooks, bells() - before]));
+        const unlocked = bells();
+        heardAnew();
+        Sessions.behindTheLock = true;
+        answered(1);
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        expect("a screen locked while the calls program is asked holds the bell",
+            bells() === unlocked, `${bells() - unlocked} rung`);
+        root.callAsks = null;
     }
 
     function bellAsksTheFocus(live, bells, heardAnew) {
@@ -2816,6 +2887,14 @@ ShellRoot {
                     "outrch OUTRCH approval-1"]),
                 JSON.stringify(notNowAsked));
             notNowHeard = notNowAsked.length;
+            // And his answer to what an unheard session asked, asked of
+            // the daemon once and answered as kept (unheardAsksAreHis).
+            expect("his answer to what an unheard session asked is asked kept of the daemon, "
+                + "and what it answers is given back",
+                JSON.stringify(answersAsked.map(one => [one.ask, one.address, one.want,
+                    one.value])) === '[["answer","MOVED1","question@2026-12-15T12:00:00.000Z",'
+                    + '"north"]]' && JSON.stringify(unheardKept) === '["MOVED1"]',
+                JSON.stringify([answersAsked, unheardKept]));
             // Had the daemon not been there to hear that, as it isn't
             // while it starts again, the ask is held as asked no longer
             // and nothing asks until the daemon says something: here its
@@ -2829,6 +2908,42 @@ ShellRoot {
             stage = "unheard";
             Sessions.wantsAsk("nobody", "NOBODY ask");
         }
+    }
+
+    // What a session asked while nothing hears that session is his by the
+    // daemon's record alone: listed while he hasn't put it off, ringing
+    // nothing, and his answer asked kept of the daemon by the session's
+    // address and the want it answers. What the daemon heard of it, and
+    // what it answered, is read where the last boot is put off, asked
+    // after this on the same socket.
+    property var unheardKept: []
+    function unheardAsksAreHis(bells) {
+        const since = "2026-12-15T12:00:00.000Z";
+        const moved = { key: "want:agents:MOVED1", kind: "want", address: "MOVED1",
+            title: "Moved", asked: "Which way?", wants: "question", said: "Which way?",
+            whole: "", withheld: false, since: since, known: "MOVED1 question-1", sum: "aa",
+            rings: false, putOff: false, unheard: true, also: [],
+            answers: { want: `question@${since}`, own: true, choices: [
+                { value: "north", label: "North", description: "", recommended: true }] } };
+        const told = one => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [one] }));
+        const listed = () => Sessions.unheardAsks.map(one => one.address).join(" ");
+        const before = bells();
+        const wantingWas = Sessions.wanting.length;
+        told(moved);
+        expect("what an unheard session asked is listed by its record, among no session's "
+            + "and ringing nothing",
+            listed() === "MOVED1" && Sessions.wanting.length === wantingWas
+                && bells() === before,
+            JSON.stringify([listed(), Sessions.wanting.length - wantingWas, bells() - before]));
+        told(Object.assign({}, moved, { putOff: true }));
+        expect("one the daemon says he put off is listed no more", listed() === "", listed());
+        told(moved);
+        Sessions.answerUnheard("MOVED1", { want: moved.answers.want, value: "north" },
+            answer => root.unheardKept = root.unheardKept.concat([answer?.kept ?? null]));
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [], gone: [moved.key] }));
+        expect("and one the daemon serves no longer is gone from the list", listed() === "",
+            listed());
     }
 
     // The daemon's next words have the ask it didn't hear asked again.
@@ -5350,6 +5465,8 @@ ShellRoot {
     // the ask's name.
     property var notNowAsked: []
     onNotNowAskedChanged: Qt.callLater(check)
+    // Each answer the shell asked it to keep for a session nothing hears.
+    property var answersAsked: []
     // How many of those the daemon had heard as the forgetting stage read
     // them, so the stages after read only what came since: counted from
     // the file's start, each moved with every put-off a case above added.
@@ -5496,6 +5613,13 @@ ShellRoot {
                         root.notNowAsked = root.notNowAsked
                             .concat([`${ask.address} ${ask.known}`]);
                         said([{ id: ask.id, "not-now": ask.known }]);
+                        return;
+                    }
+                    // His answer to what an unheard session asked, kept as
+                    // the daemon answers one it keeps.
+                    if (ask.ask === "answer") {
+                        root.answersAsked = root.answersAsked.concat([ask]);
+                        said([{ id: ask.id, kept: ask.address }]);
                         return;
                     }
                     root.agentsAsked = root.agentsAsked.concat([ask]);

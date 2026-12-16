@@ -1,6 +1,8 @@
 //! Which disks the guard watches: every one a source's folder, or the
 //! store, lies on, and each for as long as that folder is there.
 
+mod first;
+
 use super::outage::{Told, lasted};
 use super::status::{Asking, held_as_out};
 use super::{Guard, Watched};
@@ -116,53 +118,48 @@ impl Watched {
     }
 }
 
-/// Where the filesystem holding the folder `real`, the pool
-/// `device`, is mounted: the highest directory above it still on
-/// that pool as `lookup` says each, which is how a person knows the
-/// disk, so a Btrfs pool is named by its topmost mount rather than
-/// by whichever subvolume a source lies in. `real` names the folder
-/// with every link in its path followed.
-fn mounted(real: &Path, device: u64, lookup: impl Fn(&Path) -> io::Result<u64>) -> PathBuf {
-    let mut top = real.to_owned();
-    while let Some(above) = top.parent()
-        && lookup(above).is_ok_and(|above| above == device)
-    {
-        top = above.to_owned();
-    }
-    top
-}
-
 impl Guard {
     /// The pool `path` lies on, as the step's thread looks it up
-    /// beside its first look of a folder: held as out for as long
-    /// as the look is, as that one and the step's measures are. A
-    /// look that won't answer holds the step where it is made, and
-    /// held as out by nothing, the heartbeat's thread stamped the
-    /// status of a guard that did nothing.
-    fn lies(&self, path: &Path) -> io::Result<u64> {
+    /// at each look the guide lists as held beside a folder's
+    /// first: held as out for as long as the look is, as that one
+    /// and the step's measures are. The looks it lists as held by
+    /// nothing ask the machine themselves. A look that won't answer holds the
+    /// step where it is made, and held as out by nothing, the
+    /// heartbeat's thread stamped the status of a guard that did
+    /// nothing.
+    pub(super) fn lies(&self, path: &Path) -> io::Result<u64> {
         held_as_out(&self.beaten, (path, Asking::Place), || (self.lookup)(path))
     }
 
     /// Where the disk `device` a folder at `path` is first watched
     /// on is mounted, and the pool that backs it, each look held
-    /// as out as the folder's first is. What backs it and where
-    /// its links lead are one asking of the folder, read through
-    /// it; each look above is an asking of the directory asked,
-    /// as the last of them is of another disk: held as one asking
-    /// of the folder, a directory above that didn't answer was
-    /// said as a folder that had, and one that then failed as
-    /// having answered. A folder whose links can't be followed is
-    /// its own disk's name.
+    /// as out as the folder's first is. Which image it lives in
+    /// and where its links lead are one asking of the folder,
+    /// read through it. Every look after is an asking of what it
+    /// asks, since each may be of another disk: the image, the
+    /// folder its links lead to, and each directory above that.
+    /// Held as one asking of the folder, one that didn't answer
+    /// was said as a folder that had, and one that then failed
+    /// as having answered. What names the disk, and what is said
+    /// of a name that may lie below its mount or of an image
+    /// that can't be looked up, is `first`'s to work out.
     fn first_watched(&self, path: &Path, device: u64) -> (PathBuf, Option<u64>) {
-        let mut backing = None;
+        let mut image = None;
         let real = held_as_out(&self.beaten, (path, Asking::Place), || {
-            backing = crate::pool::backed_by(path);
+            image = (self.image)(path);
             fs::canonicalize(path)
         });
-        let at = real.map_or_else(
-            |_| path.to_owned(),
-            |real| mounted(&real, device, |above| self.lies(above)),
-        );
+        let backing = image.and_then(|file| {
+            let backing = first::backed_by((path, &file), device, |file| self.lies(file));
+            backing.unwrap_or_else(|unread| {
+                say!("{unread}");
+                None
+            })
+        });
+        let (at, below) = first::named(path, real, device, |asked| self.lies(asked));
+        if let Some(below) = below {
+            say!("{below}");
+        }
         (at, backing)
     }
 
@@ -279,9 +276,12 @@ mod tests {
     use super::{lies_on, still_at};
     use crate::band::{Band, Space};
     use crate::clock::Tick;
-    use crate::daemon::tests::watched_at;
+    use crate::config::{Dedupe, Garbage, System};
+    use crate::daemon::tests::{looks_answered, looks_of, watched_at};
     use crate::daemon::unmeasured::Missing;
     use crate::pool::pool;
+    use crate::socket::Reply;
+    use std::collections::BTreeSet;
     use std::fs;
     use std::io;
     use std::os::unix::fs::symlink;
@@ -372,13 +372,7 @@ mod tests {
         let scratch = home.path().join("scratch");
         let mut guard = crate::daemon::tests::watching(home.path());
         let real = fs::canonicalize(&scratch).unwrap();
-        let looks = Arc::new(Mutex::new(Vec::new()));
-        let (looked, beaten) = (Arc::clone(&looks), Arc::clone(&guard.beaten));
-        guard.lookup_with(Arc::new(move |path| {
-            let held = beaten.lock().unwrap().waits();
-            looked.lock().unwrap().push((path.to_owned(), held));
-            pool(path)
-        }));
+        let looks = looks_of(&mut guard);
         let tick = Tick {
             wall: 0.0,
             monotonic: 0.0,
@@ -395,6 +389,9 @@ mod tests {
         fs::remove_dir(&scratch).unwrap();
         symlink(&scratch, &scratch).unwrap();
         guard.watch(&tick);
+        // A hold left standing would hide a look held by nothing:
+        // what the seam reads is whether any asking of the step's
+        // is out, so every look after it would read as held.
         let let_go = !guard.beaten.lock().unwrap().waits();
         let again = std::mem::take(&mut *looks.lock().unwrap());
         let of_it = |path: &PathBuf| *path == scratch || real.starts_with(path);
@@ -417,6 +414,154 @@ mod tests {
             "a disk whose folder failed its lookup wasn't asked where it was mounted, \
              and that alone, or was asked with the step held as out by nothing, or \
              wasn't held; or the step was held as out still, its looks made"
+        );
+    }
+
+    // The looks a disk first watched adds to its folder's own go
+    // through the one door, each held as out: the image it lives
+    // in, asked of the image, and the place its folder's links
+    // lead to, asked once before the walk above it. Asked past
+    // the door, one that didn't answer left the heartbeat's
+    // thread stamping the status of a guard held there; and a
+    // folder with no link, asked again as the place it leads to,
+    // was looked up twice at every first watch.
+    #[test]
+    fn a_disk_first_watched_asks_its_image_and_where_its_links_lead_through_the_door() {
+        let watched = |linked: bool| {
+            let home = tempfile::tempdir().unwrap();
+            // A temp folder may itself be reached through a link.
+            let root = fs::canonicalize(home.path()).unwrap();
+            let (scratch, led) = (root.join("scratch"), root.join("led"));
+            let mut guard = crate::daemon::tests::watching(&root);
+            if linked {
+                fs::create_dir(&led).unwrap();
+                fs::remove_dir(&scratch).unwrap();
+                symlink(&led, &scratch).unwrap();
+            }
+            let real = fs::canonicalize(&scratch).unwrap();
+            let image = PathBuf::from("/images/builds.img");
+            let (file, lies) = (image.clone(), image.clone());
+            let (imaged, beaten) = (Arc::new(Mutex::new(Vec::new())), Arc::clone(&guard.beaten));
+            let of = Arc::clone(&imaged);
+            guard.image_with(Arc::new(move |folder| {
+                let held = beaten.lock().unwrap().waits();
+                of.lock().unwrap().push((folder.to_owned(), held));
+                Some(file.clone())
+            }));
+            let looks =
+                looks_answered(&mut guard, move |path| Ok(if path == lies { 8 } else { 7 }));
+            guard.watch(&crate::daemon::put_off::tests::at(0.0));
+            let looks = std::mem::take(&mut *looks.lock().unwrap());
+            let times = |path: &Path| looks.iter().filter(|(asked, _)| asked == path).count();
+            let unheld = looks.iter().filter(|(_, held)| !held).count();
+            let disk = guard
+                .watched
+                .get(&7)
+                .map(|disk| (disk.path.clone(), disk.backing));
+            let asked = (times(&scratch), times(&image), times(&real));
+            let imaged = *imaged.lock().unwrap() == [(scratch.clone(), true)];
+            (disk, unheld, asked, (imaged, scratch == real))
+        };
+        let root = Some((PathBuf::from("/"), Some(8)));
+        assert_eq!(
+            [watched(true), watched(false)],
+            [
+                (root.clone(), 0, (1, 1, 1), (true, false)),
+                (root, 0, (1, 1, 1), (true, true))
+            ],
+            "a disk first watched through a linked folder, every look answered as on \
+             it but its image's, wasn't named by the root and backed by the image's \
+             disk; or a look was made with the step held as out by nothing; or its \
+             folder, its image and the place its links lead to weren't each asked \
+             once; or which image it lives in wasn't asked once, of the folder, with \
+             the step held as out; or through a folder with no link, the folder was \
+             asked twice"
+        );
+    }
+
+    // The looks a step makes for a disk beside those of its watch
+    // go through the one door, each held as out: the store's disk
+    // as its generations, its garbage, its floor and its dedupe
+    // are judged, the disk an account's collecting pass is asked
+    // for, the disks of the guard's state and of a resting pass's
+    // folder, and the disk of each path the machine's guard says
+    // it collects on. Held as out by nothing, one that didn't
+    // answer left the heartbeat's thread stamping the status of a
+    // guard held there.
+    #[test]
+    fn the_looks_a_step_makes_beside_its_watch_are_held_as_out_as_those_are() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = crate::daemon::tests::watching(home.path());
+        let looks = looks_of(&mut guard);
+        let took = || std::mem::take(&mut *looks.lock().unwrap());
+        let tick = Tick {
+            wall: 0.0,
+            monotonic: 0.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let (store, state) = (guard.config.nix.store.clone(), guard.state().to_owned());
+        fs::create_dir_all(&state).unwrap();
+        guard.config.nix.profiles = Some(home.path().join("profiles"));
+        drop(guard.generation_offers(&tick));
+        drop(guard.garbage_offers(&tick));
+        drop(guard.collect(&tick, home.path(), Band::Filling));
+        guard.min_free = Some((0.0, Some(1), 0));
+        guard.nix_floor();
+        let alone = took();
+        drop(guard.probe(home.path()));
+        let probed = took();
+        guard.config.system = Some(System {
+            garbage: Garbage::default(),
+            dedupe: Dedupe::default(),
+            boot: home.path().join("boot"),
+        });
+        guard.store();
+        guard.dedupe(&tick, false, false).unwrap();
+        let systems = took();
+        // What the machine's guard answers a heartbeat it collects
+        // on, handed over with no socket between: asked through
+        // one, the answer had to come inside the heartbeat's wait.
+        // A path whose lookup fails is on no disk, and left out.
+        let gone = home.path().join("gone");
+        guard.heard(Ok(Reply::Collects(vec![
+            home.path().to_owned(),
+            gone.clone(),
+        ])));
+        let collected = (guard.system_heard, guard.collected_on.clone());
+        let answered = took();
+        guard.heard(Err(io::Error::other("nobody answers")));
+        let silent = (guard.system_heard, guard.collected_on.clone());
+        let held = |folders: &[&Path]| -> Vec<(PathBuf, bool)> {
+            let held = |folder: &&Path| (folder.to_path_buf(), true);
+            folders.iter().map(held).collect()
+        };
+        let home = home.path();
+        let resting = [state.as_path(), home];
+        let resting = &resting[..if cfg!(target_os = "linux") { 2 } else { 0 }];
+        assert_eq!(
+            (alone, probed, systems, answered, took()),
+            (
+                held(&[&store, &store, home, &store]),
+                held(resting),
+                held(&[&store, &store]),
+                held(&[home, &gone]),
+                Vec::new()
+            ),
+            "a look for the store's disk, for the disk a collecting pass is asked \
+             for, for a resting pass's disks or for one the machine's guard \
+             collects on wasn't made, or was made with the step held as out by \
+             nothing; or an answer that failed was looked up"
+        );
+        assert_eq!(
+            (collected, silent),
+            (
+                (true, BTreeSet::from([pool(home).unwrap()])),
+                (false, BTreeSet::new())
+            ),
+            "the machine's guard wasn't read as heard, or as collecting on the \
+             home's disk and on that alone, a path that can't be looked up being \
+             on none; or one that didn't answer was read as heard or as collecting"
         );
     }
 

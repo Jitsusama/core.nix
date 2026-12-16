@@ -68,6 +68,21 @@ export async function commit(
 }
 
 /**
+ * A clone of `origin` at `path` on the branch `topic-<name>`, a branch
+ * of its own, with a commit no remote has.
+ */
+export async function cloneAhead(
+	origin: string,
+	path: string,
+	name: string,
+): Promise<string> {
+	const tree = await cloneAt(origin, path);
+	await git(tree, "checkout", "-q", "-b", `topic-${name}`);
+	await commit(tree, "work.txt", `made in ${name}\n`);
+	return tree;
+}
+
+/**
  * Whether the repository of `tree` holds `file`'s bytes as an object,
  * as it does once a git of its own has hashed that file.
  */

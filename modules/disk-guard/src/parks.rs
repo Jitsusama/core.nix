@@ -7,7 +7,7 @@ use crate::config::{Config, Source};
 use crate::workspaces::QUEST_ID;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
-use std::io::Read;
+use std::io::{Error, ErrorKind, Read};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -154,26 +154,31 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
 }
 
 /// What the marker at `path` says, where it's a file of no more than
-/// `READ` bytes holding JSON: opened once, never through a link and
-/// never waited on, and read no further than that, so one swapped for a
-/// link or a pipe, or grown, since it was listed is read as neither.
+/// `READ` bytes holding JSON, so one swapped for a link or a pipe, or
+/// grown, since it was listed is read as neither.
 fn says(path: &Path) -> Option<serde_json::Value> {
     // One that can't be opened or read says nothing, which its caller
     // counts: it holds by its name alone.
+    serde_json::from_slice(&small(path, READ).ok()?).ok()
+}
+
+/// What the file at `path` holds, where it's a file of no more than
+/// `most` bytes: opened once, never through a link and never waited
+/// on, and read no further than that.
+pub(crate) fn small(path: &Path, most: u64) -> Result<Vec<u8>, Error> {
     let file = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)
-        .ok()?;
-    if !file.metadata().ok()?.is_file() {
-        return None;
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(ErrorKind::InvalidData.into());
     }
     let mut text = Vec::new();
-    file.take(READ + 1).read_to_end(&mut text).ok()?;
-    if u64::try_from(text.len()).is_ok_and(|read| read > READ) {
-        return None;
+    file.take(most + 1).read_to_end(&mut text)?;
+    if u64::try_from(text.len()).is_ok_and(|read| read > most) {
+        return Err(ErrorKind::InvalidData.into());
     }
-    serde_json::from_slice(&text).ok()
+    Ok(text)
 }
 
 /// What each workspaces source of `config` that names markers reads of

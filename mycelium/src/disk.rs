@@ -40,10 +40,14 @@ pub enum Band {
 /// Fails only where the reader that hands the word does, as on text
 /// that is no JSON.
 pub fn band_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Band>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(said.as_str().and_then(|word| {
+    let said = crate::heard::misread::word("disk_band", said)?;
+    let band = said.as_str().and_then(|word| {
         Band::deserialize(IntoDeserializer::<serde::de::value::Error>::into_deserializer(word)).ok()
-    }))
+    });
+    if band.is_none() {
+        crate::heard::misread::lost("disk_band", &said);
+    }
+    Ok(band)
 }
 
 /// How long the guard's status goes unwritten before nobody keeps it: the

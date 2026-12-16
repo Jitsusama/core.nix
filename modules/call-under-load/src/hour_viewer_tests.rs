@@ -93,7 +93,7 @@ fn a_viewers_line_that_didnt_read_leaves_no_hang_unread_and_one_counted() {
     );
     let one = figure_of(
         &Opened {
-            viewer: vec![1000.0],
+            viewer: vec![1200.0],
             ..unread
         },
         VIEWER_HANGS,

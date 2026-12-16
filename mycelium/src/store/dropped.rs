@@ -1,11 +1,12 @@
 //! A link's drop, marked no earlier than the link was let in where
 //! that is less than a keep ahead of it, and marked for a link that
 //! did not mark its own; and since when a sweep marks out of reach
-//! a machine whose link marked none.
+//! a machine whose link marked none, by when the store last stood
+//! linked with it.
 
 use std::io;
 
-use super::{Store, last_linked, out_of_reach};
+use super::{Store, out_of_reach};
 use crate::facts::Readiness;
 use crate::link::{KEEP_EVERY, millis};
 
@@ -33,6 +34,18 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
         Ok(None) => {}
         Err(error) => said!("couldn't claim {machine} to mark it out of reach: {error}"),
     }
+}
+
+/// When this store last stood linked with `machine`, if it ever did: the
+/// link's mark ([`Store::linked_until`]), or when a link was last let in
+/// where that is later. A new link keeps the mark where the last left
+/// it, maybe days back, until its catch-up has stood, so the next link
+/// reaches as far; a node stopped or killed before then would otherwise
+/// read the machine as out of reach since those days.
+pub fn last_linked(store: &impl Store, machine: &str) -> Option<i64> {
+    let until = store.linked_until(machine);
+    let admitted = store.admitted_at(machine);
+    until.max(admitted)
 }
 
 /// Since when a sweep at the clock `now` marks out of reach the

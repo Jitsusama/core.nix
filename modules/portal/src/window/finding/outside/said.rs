@@ -9,6 +9,11 @@
 //! whose they were, and so do the cell shown, its buffers and the
 //! cursor.
 //!
+//! It takes the row from the note before it, as each note does,
+//! but for the line of a cell that opens: that line names the one
+//! key the window hears until the cell is up, so the caller's line
+//! is said after it, in place of one a caller said there before.
+//!
 //! Its caller is told the line was said once the window has it on
 //! its row. One heard only after its caller was told the window
 //! didn't answer is said nowhere.
@@ -29,7 +34,14 @@ impl<Out: Write> Window<Out> {
             self.journal.say_unanswered(line.by, &words);
             Err(door::Refusal { code, words })
         } else {
-            self.notes(&[door::MARK, &line.words]);
+            self.modes.counted();
+            let opens = self.opening.is_some();
+            let stands = self.modes.note.take().filter(|_| opens);
+            let mut note = stands.unwrap_or_default();
+            let said = note.iter().position(|part| part == door::MARK);
+            note.truncate(said.unwrap_or(note.len()));
+            note.extend([door::MARK.to_owned(), line.words.clone()]);
+            self.modes.note = Some(note);
             self.journal.said(line.by);
             Ok(())
         };

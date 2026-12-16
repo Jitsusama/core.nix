@@ -11,10 +11,17 @@ What `../declared.rs` keeps apart from itself for its length:
   wait on a disk, and its cases.
 - `kept_sealed.rs`: what the file declares to a reader that takes its
   word only where the file is sealed, and its cases.
+- `lends.rs`: the share of its cores a machine lends to runs while
+  it holds sessions, read by itself and left out alone where it is no
+  number from none to one.
 - `raw.rs`: one reading of a machine's file in two steps, what its
   disk gave and what that declares.
 - `seal.rs`: whether a file is sealed, its path's walk and the
   judging of each entry the walk passes.
+- `rules_told.rs`: how the log is told of a rule declared in a shape
+  this build doesn't read: in the words written where the machine's
+  own file says it, and by its shape alone, a few lines an hour,
+  where another machine's node said it.
 - `standing.rs`: whether a machine is a worker by what it declares,
   as the two questions a judge that may hold no answer asks and the
   one a judge in a node's own process asks.

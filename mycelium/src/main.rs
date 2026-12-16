@@ -119,6 +119,14 @@ mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
+#[path = "main/glimpsing.rs"]
+mod glimpsing;
+use glimpsing::{glimpse_said, glimpses_given};
+use mycelium::node::glimpse::Daemon;
+#[path = "main/keeper.rs"]
+mod keeper;
+use keeper::{Copies, Keeper, keeper_said};
+
 #[path = "main/hosted.rs"]
 mod hosted;
 use hosted::attach_hosted;
@@ -130,6 +138,9 @@ use receptor_saying::{ReceptorSaid, receptor_said};
 #[path = "main/unit_said.rs"]
 mod unit_said;
 use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
+#[path = "main/harness_flags.rs"]
+mod harness_flags;
+use harness_flags::HarnessFlags;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -1720,23 +1731,8 @@ struct Node {
         )
     )]
     holds_kept: Option<PathBuf>,
-    /// The harness's own folder of this machine's sessions, the one
-    /// that holds its `work` and its `quest-workflow`, named whole
-    /// from the root. It is for a machine whose node's own account
-    /// holds no work tree of a session, as a worker machine's, whose
-    /// node runs as one account and its sessions as another: told
-    /// it, the node seeks the harness's work trees, its records of
-    /// the sessions holding each and pi's records of their quests
-    /// under it and not under its own state home, and judges by them a run
-    /// another machine's agent asks in one: such a run is refused
-    /// where a quest of the tree isn't shared with that machine, and
-    /// none is spared its fence on their word, nor is a run asked at
-    /// the node's own socket named a quest by them. A unit says it
-    /// as `MYCELIUM_HARNESS_STATE` in the node's environment, which a
-    /// build from before this flag reads past. Told of none, the
-    /// node reads its own state home.
-    #[arg(long, value_name = "DIR")]
-    harness_state: Option<PathBuf>,
+    #[command(flatten)]
+    harness: HarnessFlags,
     #[command(flatten)]
     after_boot: AfterBootAsked,
     /// The socket this machine's own health daemon answers on in the
@@ -1871,6 +1867,12 @@ struct Node {
     /// the entries of a session this machine runs is refused.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     entries_with: Option<Words>,
+    /// A daemon on this machine its sessions may glimpse, as
+    /// `NAME:KIND,KIND=PATH`: the name a glimpse asks it by, the kinds
+    /// of record the node reads of it and its socket. Given again for
+    /// each daemon; ungiven, every glimpse is refused.
+    #[arg(long = "glimpse", value_name = "NAME:KIND,KIND=PATH", value_parser = glimpse_said)]
+    glimpses: Vec<Daemon>,
     /// The file this machine's desktop keeps one word in, `here` or
     /// `away`, as the person is at the machine or not. The node says
     /// the word, and when the file was last written, with its machine
@@ -1911,82 +1913,6 @@ fn words_of(said: &str) -> Result<Words, String> {
         return Err("a command names its program first".to_owned());
     }
     Ok(words)
-}
-
-/// What `--ssh-keeps-copies` names: the machine that keeps copies of
-/// the quests this node shares.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Keeper {
-    /// The name that machine says in its hello.
-    name: String,
-    /// The `--ssh` destination it is reached at.
-    destination: String,
-    /// The one file the key it answers SSH with is read from.
-    known: PathBuf,
-}
-
-/// What a node's start line says of the machine that keeps copies.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct Copies {
-    /// The name it says where this node dials it
-    /// (`--ssh-keeps-copies`).
-    named: Option<String>,
-    /// The name it says where it dials this node
-    /// (`--copies-link-in`).
-    dials_in: Option<String>,
-}
-
-/// What `--ssh-keeps-copies` says, as `NAME=DEST=KNOWN_HOSTS`: the
-/// machine's name, the destination and the file its key is read from.
-///
-/// # Errors
-///
-/// When it names no machine, or one whose name holds a space, no
-/// destination or no file, a file not whole from the root, since SSH
-/// would read it from wherever it runs, or one whose name SSH would
-/// read as more than a name: an SSH from before 8.7 cuts an option at
-/// every `=`.
-fn keeper_said(said: &str) -> Result<Keeper, String> {
-    let shape = "NAME=DEST=KNOWN_HOSTS, the name the machine says in its hello, one of the \
-                 node's --ssh destinations and the one file its key is read from";
-    let mut parts = said.splitn(3, '=');
-    let (Some(name), Some(keeper), known) = (parts.next(), parts.next(), parts.next()) else {
-        return Err(format!("{shape}: it says no `=`"));
-    };
-    let Some(known) = known else {
-        return Err(format!(
-            "{shape}: it says one `=`, so it names no machine ahead of its destination"
-        ));
-    };
-    if name.is_empty() {
-        return Err(format!("{shape}: it names no machine"));
-    }
-    if name.contains(char::is_whitespace) {
-        return Err(format!(
-            "{shape}: {name:?} holds a space, which no machine's name does"
-        ));
-    }
-    if keeper.is_empty() || known.is_empty() {
-        return Err(format!("{shape}: it names no destination, or no file"));
-    }
-    if !Path::new(known).is_absolute() {
-        return Err(format!(
-            "{shape}: {known} is not whole from the root, so SSH would read it from \
-             wherever it runs"
-        ));
-    }
-    let odd = |letter: char| letter.is_whitespace() || "%$=\"'\\".contains(letter);
-    if known.contains(odd) {
-        return Err(format!(
-            "{shape}: {known} holds a space, `%`, `$`, `=`, a quote or a backslash, which \
-             SSH reads as more than a file's name"
-        ));
-    }
-    Ok(Keeper {
-        name: name.to_owned(),
-        destination: keeper.to_owned(),
-        known: PathBuf::from(known),
-    })
 }
 
 /// Readies this process to run `node`: it may hold as many open files as
@@ -5096,7 +5022,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // the one written from them: its names are weighed by the ways.
     let discovery = discovery.weighed_by(node.ways.as_deref(), &shares);
     builds.linked = linked_by(&store, &membership.machine);
-    let trees = place::trees(node.harness_state.as_deref(), &machine);
+    let trees = place::trees(node.harness.harness_state.as_deref(), &machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
         scratch: Some(shares.scratch.clone()),
@@ -5150,6 +5076,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         secret_asks: node.secret_asks_with.unwrap_or_default(),
         recalls: node.recalls_with.unwrap_or_default(),
         entries: node.entries_with.unwrap_or_default(),
+        glimpses: glimpses_given(node.glimpses).map_err(asked_wrongly_by)?,
         here_mark: node.here_mark,
         holds_kept,
         after_boot: node::AfterBoot::of(node.after_boot.boot_begins_none),
@@ -5192,6 +5119,7 @@ fn builds_given(node: &Node, state: &Path, realm: &str, machine: &str) -> myceli
     builds.keys = keys_given(&node.take_key);
     builds.counted = node.start_counted;
     builds.own.clone_from(&node.own_build);
+    builds.starts_under = node.harness.link(machine);
     builds
 }
 
@@ -11420,9 +11348,9 @@ const HOLD_UNREAD: &str = "mycelium: the hold this runs in wasn't read of its no
 /// of the hold it runs in, asked of its node at `worker`
 /// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
 /// alone, and after it each hold the session's own account holds in
-/// `realm`, as [`hold::listed::told`] lists them; or `only` that id's. A node that
-/// doesn't answer the ask, as one from before it, is said, and what
-/// the account holds itself is listed as it was. An id the account
+/// `realm`, as [`hold::listed::told_after`] lists them; or `only` that id's. A node that
+/// doesn't answer the ask, as one from before it, is said, and what the
+/// account holds itself is listed, or refused where it holds none. An id the account
 /// held that has ended says how it ended, as anywhere ([`not_held`]):
 /// only one of which nothing is kept here is said to be another's to
 /// read.
@@ -11433,7 +11361,7 @@ fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<
         .ok();
     let Some(id) = only else {
         own.iter().try_for_each(print_line)?;
-        return hold::listed::told(realm, &dir, Exit::Refused.code());
+        return hold::listed::told_after(realm, &dir, Exit::Refused.code(), own.is_some());
     };
     if let Some(own) = own.as_ref().filter(|own| own.id == id) {
         return print_line(own).map(|()| ExitCode::SUCCESS);

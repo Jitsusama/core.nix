@@ -27,6 +27,17 @@
 //! on to the pages programs map, their own code among them, before it
 //! says so. Each step is no more than that figure as it reads then.
 //!
+//! That count is the multi-gen LRU's, whose inactive is every page but
+//! the newest two generations'. Where the kernel ranks pages by its
+//! older two lists, as the memory module now sets it, a file read once
+//! counts about half inactive, and cache read twice stays on the active
+//! list however long ago, until reclaim moves it over as an ask goes.
+//! On 15 December 2026 the count said 2088 MiB idle there and the asks
+//! then gave 8133, a quarter of a step at a time, so a room of 15650
+//! MiB was half made when its asks ran out, and the load took the rest
+//! from every program. So under the older lists both lists are
+//! counted, still less the mapped and the being written (`Lists`).
+//!
 //! And only cache above the floors (modules/slices), so that the
 //! asking takes nothing a floor keeps from the load's own reclaim,
 //! which is the whole machine's and honours every floor. Floors sit at
@@ -326,6 +337,59 @@ pub struct Kernel {
     /// The groups under the user's that are asked for none of their
     /// cache, each said in the journal once with why.
     uncounted: BTreeSet<String>,
+    /// The lists the kernel ranks pages by, which say what is idle.
+    lists: Lists,
+}
+
+/// The lists a kernel ranks a group's pages by, which decide what its
+/// `memory.stat` counts as inactive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lists {
+    /// The multi-gen LRU's generations: inactive is all but the newest.
+    Generations,
+    /// The older active and inactive lists: idle cache sits on both.
+    Older,
+}
+
+/// Where the kernel says whether its multi-gen LRU is on.
+const GENERATIONS: &str = "/sys/kernel/mm/lru_gen/enabled";
+
+impl Lists {
+    /// The lists this kernel ranks by: the older ones where it says its
+    /// multi-gen LRU is off or has none, and the generations where it
+    /// says it's on. Where what it says can't be read, the generations
+    /// too, and the journal says so: theirs is the smaller count of
+    /// idle cache, and an ask past what is idle goes on to what
+    /// programs use.
+    pub fn here() -> Self {
+        match fs::read_to_string(GENERATIONS) {
+            Ok(enabled) => Self::said_by(Some(&enabled)),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => Self::said_by(None),
+            Err(why) => {
+                eprintln!(
+                    "call-transcripts: {GENERATIONS} isn't read ({why}), so idle cache is \
+                     counted as under the generations, the smaller count"
+                );
+                Self::Generations
+            }
+        }
+    }
+
+    /// The lists a kernel ranks by whose `lru_gen/enabled` reads
+    /// `enabled`, a mask in hexadecimal whose first bit is the switch;
+    /// none where the kernel has no such file, having been built
+    /// without the multi-gen LRU. A mask that reads as no number is
+    /// taken for the generations, whose count is the smaller.
+    fn said_by(enabled: Option<&str>) -> Self {
+        let Some(enabled) = enabled else {
+            return Self::Older;
+        };
+        let mask = enabled.trim().trim_start_matches("0x");
+        match u32::from_str_radix(mask, 16) {
+            Ok(mask) if mask & 1 == 0 => Self::Older,
+            _ => Self::Generations,
+        }
+    }
 }
 
 /// What the kernel's counters say reclaim has cost every program since
@@ -368,6 +432,7 @@ impl Kernel {
             own,
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
+            lists: Lists::here(),
         }
     }
 
@@ -386,15 +451,11 @@ impl Kernel {
         // taken from has none of its cache asked for, since the asking
         // couldn't tell when it took from under one.
         floor_taken_from(folder)?;
-        above_its_floors(folder)
+        above_its_floors(folder, self.lists)
     }
 
     fn group(&self) -> Result<&Path, String> {
         self.group.as_deref().map_err(Clone::clone)
-    }
-
-    fn said_in(&self, file: &str) -> Result<String, String> {
-        said_by(&self.proc.join(file))
     }
 
     /// The groups directly under the user's, slices or not, by name.
@@ -417,19 +478,17 @@ fn name(file: &std::ffi::OsStr) -> String {
     file.to_string_lossy().into_owned()
 }
 
-fn said_by(path: &Path) -> Result<String, String> {
+pub(crate) fn said_by(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|why| format!("reading {}: {why}", path.display()))
 }
 
 impl Memory for Kernel {
     fn free(&mut self) -> Result<u64, String> {
-        said(&self.said_in("meminfo")?, "MemFree:")
-            .ok_or_else(|| "/proc/meminfo says no MemFree".to_owned())
+        free_by(&self.proc)
     }
 
-    /// None, where the kernel doesn't say it, so a load waits.
     fn available(&mut self) -> Result<u64, String> {
-        Ok(said(&self.said_in("meminfo")?, "MemAvailable:").unwrap_or(0))
+        available_by(&self.proc)
     }
 
     fn idle(&mut self) -> Result<Vec<(String, u64)>, String> {
@@ -471,17 +530,7 @@ impl Memory for Kernel {
     }
 
     fn ask(&mut self, group: &str, bytes: u64) -> io::Result<()> {
-        let file = self
-            .group()
-            .map_err(io::Error::other)?
-            .join(group)
-            .join("memory.reclaim");
-        // Opened as it is and never made, so a group with no such file
-        // says that, not that it may not be written.
-        fs::OpenOptions::new()
-            .write(true)
-            .open(file)?
-            .write_all(format!("{bytes} swappiness=0").as_bytes())
+        asked_in(&self.group().map_err(io::Error::other)?.join(group), bytes)
     }
 
     fn pause(&mut self, time: Duration) {
@@ -489,9 +538,38 @@ impl Memory for Kernel {
     }
 
     fn reclaimed(&mut self) -> Result<Reclaimed, String> {
-        reclaimed_in(&self.said_in("vmstat")?)
-            .ok_or_else(|| "/proc/vmstat counts no stalls or pages scanned".to_owned())
+        reclaimed_by(&self.proc)
     }
+}
+
+/// Asks the group in `folder` to give `bytes` of its file cache back,
+/// and none of what its programs hold.
+pub(crate) fn asked_in(folder: &Path, bytes: u64) -> io::Result<()> {
+    // Opened as it is and never made, so a group with no such file
+    // says that, not that it may not be written.
+    fs::OpenOptions::new()
+        .write(true)
+        .open(folder.join("memory.reclaim"))?
+        .write_all(format!("{bytes} swappiness=0").as_bytes())
+}
+
+/// The memory no program or cache holds, as `proc`'s meminfo says it.
+pub(crate) fn free_by(proc: &Path) -> Result<u64, String> {
+    said(&said_by(&proc.join("meminfo"))?, "MemFree:")
+        .ok_or_else(|| "/proc/meminfo says no MemFree".to_owned())
+}
+
+/// The memory a new program could have, as `proc`'s meminfo says it:
+/// none, where the kernel doesn't say it, so a load waits.
+pub(crate) fn available_by(proc: &Path) -> Result<u64, String> {
+    Ok(said(&said_by(&proc.join("meminfo"))?, "MemAvailable:").unwrap_or(0))
+}
+
+/// What reclaim has cost every program so far, as `proc`'s vmstat
+/// counts it.
+pub(crate) fn reclaimed_by(proc: &Path) -> Result<Reclaimed, String> {
+    reclaimed_in(&said_by(&proc.join("vmstat"))?)
+        .ok_or_else(|| "/proc/vmstat counts no stalls or pages scanned".to_owned())
 }
 
 /// The bytes `/proc/meminfo` gives for `field`, named with its colon.
@@ -521,8 +599,8 @@ fn over(group: &Path, root: &Path) -> Vec<PathBuf> {
 
 /// The idle cache of the group in `folder` that an ask of it takes
 /// without touching a floor, in bytes.
-fn above_its_floors(folder: &Path) -> Result<u64, String> {
-    weighed_in(folder).map(|(_, above)| above)
+pub(crate) fn above_its_floors(folder: &Path, lists: Lists) -> Result<u64, String> {
+    weighed_in(folder, lists).map(|(_, above)| above)
 }
 
 /// The idle cache of the group in `folder`, and how much of it is above
@@ -530,21 +608,27 @@ fn above_its_floors(folder: &Path) -> Result<u64, String> {
 /// it keep, each worked out the same way, and no more than the group
 /// holds above its own. A group's counts take in those of the groups
 /// inside it and of groups since ended, which keep no floor.
-fn weighed_in(folder: &Path) -> Result<(u64, u64), String> {
+fn weighed_in(folder: &Path, lists: Lists) -> Result<(u64, u64), String> {
     let spare = spare_in(folder)?;
-    let stat = folder.join("memory.stat");
-    let idle = idle_in(&said_by(&stat)?)
-        .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))?;
-    let kept = kept_by(&inside(folder)?)?;
+    let idle = idle_of(folder, lists)?;
+    let kept = kept_by(&inside(folder)?, lists)?;
     Ok((idle, idle.saturating_sub(kept).min(spare)))
+}
+
+/// The idle cache the group in `folder` says it holds, in bytes, floors
+/// or none.
+pub(crate) fn idle_of(folder: &Path, lists: Lists) -> Result<u64, String> {
+    let stat = folder.join("memory.stat");
+    idle_in(&said_by(&stat)?, lists)
+        .ok_or_else(|| format!("{} doesn't say its idle cache", stat.display()))
 }
 
 /// The idle cache that the floors of `groups`, each listed inside
 /// another, keep from an ask of that other.
-fn kept_by(groups: &[PathBuf]) -> Result<u64, String> {
+pub(crate) fn kept_by(groups: &[PathBuf], lists: Lists) -> Result<u64, String> {
     let mut kept = 0_u64;
     for group in groups {
-        kept = kept.saturating_add(match weighed_in(group) {
+        kept = kept.saturating_add(match weighed_in(group, lists) {
             Ok((idle, above)) => idle.saturating_sub(above),
             // A group that ended since it was listed keeps none: its
             // files went with it, which is why they weren't read, and
@@ -561,7 +645,7 @@ fn kept_by(groups: &[PathBuf]) -> Result<u64, String> {
 /// The groups inside the group in `folder` that count their own
 /// memory. One whose groups inside don't is the last to count it, and
 /// is read as having none inside.
-fn inside(folder: &Path) -> Result<Vec<PathBuf>, String> {
+pub(crate) fn inside(folder: &Path) -> Result<Vec<PathBuf>, String> {
     let read = |why: io::Error| format!("reading {}: {why}", folder.display());
     let mut inside = Vec::new();
     for entry in fs::read_dir(folder).map_err(read)? {
@@ -600,7 +684,7 @@ fn spare_in(folder: &Path) -> Result<u64, String> {
 
 /// How often the soft floor of the group in `folder` has been taken
 /// from, by its `memory.events`.
-fn floor_taken_from(folder: &Path) -> Result<u64, String> {
+pub(crate) fn floor_taken_from(folder: &Path) -> Result<u64, String> {
     let events = folder.join("memory.events");
     counted(&said_by(&events)?, "low ")
         .ok_or_else(|| format!("{} doesn't count its floor taken from", events.display()))
@@ -610,10 +694,17 @@ fn floor_taken_from(folder: &Path) -> Result<u64, String> {
 /// no write holds, in bytes: its inactive cache less all that is
 /// mapped, dirty or being written back, as jobs-sorter's revive.rs
 /// counts it. Those may be the same pages or others, so it's a floor
-/// under what is idle, never more than it.
-fn idle_in(stat: &str) -> Option<u64> {
+/// under what is idle, never more than it. Under the older lists the
+/// active cache is counted with the inactive, as the module's comment
+/// says why.
+fn idle_in(stat: &str, lists: Lists) -> Option<u64> {
+    let active = match lists {
+        Lists::Generations => 0,
+        Lists::Older => counted(stat, "active_file ")?,
+    };
     Some(
         counted(stat, "inactive_file ")?
+            .saturating_add(active)
             .saturating_sub(counted(stat, "file_mapped ")?)
             .saturating_sub(counted(stat, "file_dirty ")?)
             .saturating_sub(counted(stat, "file_writeback ")?),
@@ -1297,6 +1388,7 @@ mod tests {
             own: None,
             proc: dir.to_owned(),
             uncounted: BTreeSet::new(),
+            lists: Lists::Generations,
         }
     }
 
@@ -1459,7 +1551,10 @@ mod tests {
             "a group the journal said is asked for none was asked once it said its floor"
         );
         assert_eq!(
-            above_its_floors(&dir.path().join("group").join("odd.slice")),
+            above_its_floors(
+                &dir.path().join("group").join("odd.slice"),
+                Lists::Generations
+            ),
             Err(format!(
                 "{}/group/odd.slice/memory.current says many, no count of bytes",
                 dir.path().display()
@@ -1535,14 +1630,14 @@ mod tests {
         // and the floors of those beside it are kept all the same.
         let ended = unit.join("ended.scope");
         assert_eq!(
-            kept_by(&[ended.clone(), inner.clone(), ended]),
+            kept_by(&[ended.clone(), inner.clone(), ended], Lists::Generations),
             Ok(3000),
             "a unit that ended as its group was weighed kept the whole group from the \
              asking, or hid what the floors beside it keep"
         );
         // One that can't be looked at isn't known to be gone.
         let hidden = unit.join("memory.stat").join("hidden.scope");
-        let why = kept_by(std::slice::from_ref(&hidden))
+        let why = kept_by(std::slice::from_ref(&hidden), Lists::Generations)
             .expect_err("a group that can't be looked at was read as one that ended");
         assert!(
             why.starts_with(&format!("reading {}/", hidden.display())),
@@ -1550,7 +1645,7 @@ mod tests {
         );
         // A floor inside it that can't be read may keep anything.
         fs::remove_file(inner.join("memory.min")).unwrap();
-        let why = kept_by(std::slice::from_ref(&inner))
+        let why = kept_by(std::slice::from_ref(&inner), Lists::Generations)
             .expect_err("a floor that can't be read was read as none");
         assert!(
             why.starts_with(&format!("reading {}/memory.min: ", inner.display())),
@@ -1712,6 +1807,7 @@ mod tests {
             own: None,
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
+            lists: Lists::Generations,
         };
         assert_eq!(
             kernel.idle(),
@@ -1801,15 +1897,82 @@ mod tests {
                     file_writeback 2097152\nshmem 108380160\ninactive_anon 5\n\
                     inactive_file 9771675648\nactive_file 2155573248\n";
         assert_eq!(
-            idle_in(stat),
+            idle_in(stat, Lists::Generations),
             Some(9_771_675_648 - 1_810_448_384 - 1_048_576 - 2_097_152)
         );
         assert_eq!(
-            idle_in("inactive_file 5\nfile_mapped 9\nfile_dirty 0\nfile_writeback 0\n"),
+            idle_in(
+                "inactive_file 5\nfile_mapped 9\nfile_dirty 0\nfile_writeback 0\n",
+                Lists::Generations
+            ),
             Some(0),
             "more mapped than inactive is none idle, not a count below nothing"
         );
-        assert_eq!(idle_in("file 12\ninactive_file 4\n"), None);
+        assert_eq!(
+            idle_in("file 12\ninactive_file 4\n", Lists::Generations),
+            None
+        );
+    }
+
+    #[test]
+    fn under_the_older_lists_a_groups_active_cache_is_counted_idle_with_its_inactive() {
+        // jobs.slice at home on 15 December 2026, in MiB as bytes here:
+        // the generations' count would say 2920 where 6423 is unmapped.
+        let stat = "file 6750\nfile_mapped 327\nfile_dirty 0\nfile_writeback 0\n\
+                    inactive_file 3247\nactive_file 3503\n";
+        assert_eq!(idle_in(stat, Lists::Generations), Some(2920));
+        assert_eq!(idle_in(stat, Lists::Older), Some(6423));
+        assert_eq!(
+            idle_in(
+                "inactive_file 4\nfile_mapped 0\nfile_dirty 0\nfile_writeback 0\n",
+                Lists::Older
+            ),
+            None,
+            "a group that doesn't say its active cache was counted by its inactive alone"
+        );
+        assert_eq!(
+            idle_in(
+                "inactive_file 5\nactive_file 3\nfile_mapped 9\nfile_dirty 0\nfile_writeback 0\n",
+                Lists::Older
+            ),
+            Some(0),
+            "more mapped than both lists hold is none idle, not a count below nothing"
+        );
+    }
+
+    #[test]
+    fn the_kernel_ranks_by_generations_only_where_it_says_they_are_on() {
+        assert_eq!(Lists::said_by(Some("0x0007\n")), Lists::Generations);
+        assert_eq!(Lists::said_by(Some("0x0001\n")), Lists::Generations);
+        // The memory module's setting, as the kernel reads it back.
+        assert_eq!(Lists::said_by(Some("0x0000\n")), Lists::Older);
+        // The first bit is the switch: the others only say how it ages.
+        assert_eq!(Lists::said_by(Some("0x0006\n")), Lists::Older);
+        // What reads as no mask is counted the smaller way.
+        assert_eq!(Lists::said_by(Some("")), Lists::Generations);
+        assert_eq!(Lists::said_by(Some("yes")), Lists::Generations);
+        // A kernel built without the multi-gen LRU has no such file.
+        assert_eq!(Lists::said_by(None), Lists::Older);
+    }
+
+    #[test]
+    fn the_accounts_asks_weigh_a_group_by_the_lists_its_kernel_ranks_by() {
+        let dir = tempfile::tempdir().unwrap();
+        let group = group_in(dir.path(), "jobs.slice", "100000", "0", "0");
+        fs::write(
+            group.join("memory.stat"),
+            "inactive_file 3000\nactive_file 4000\nfile_mapped 500\nfile_dirty 0\n\
+             file_writeback 0\n",
+        )
+        .unwrap();
+        let mut kernel = kernel_in(dir.path());
+        assert_eq!(kernel.idle(), Ok(figures(&[("jobs.slice", 2500)])));
+        kernel.lists = Lists::Older;
+        assert_eq!(
+            kernel.idle(),
+            Ok(figures(&[("jobs.slice", 6500)])),
+            "under the older lists a group's active cache wasn't weighed as idle"
+        );
     }
 
     #[test]

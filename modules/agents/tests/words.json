@@ -841,10 +841,18 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "earlier": "what a cell spent before its session began isn't counted",
+        "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
+        "noReading": "the spend watch has no reading now",
         "overUsual": "{share}% over the usual",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "thisHour": "{spent} this hour",
         "underUsual": "{share}% under the usual",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "unvouched": "nothing says it still runs",
         "week": "week {share}%"
       },
       "term": "Agents/AI spend",
@@ -970,6 +978,11 @@
       "term": "Network/traffic"
     },
     {
+      "id": "agents:footprint:up-since",
+      "in": "agents:footprint",
+      "name": "Up Since"
+    },
+    {
       "id": "agents:footprint:processes",
       "in": "agents:footprint",
       "name": "Processes"
@@ -1058,6 +1071,11 @@
       "id": "agents:folder",
       "in": "agents",
       "name": "Folder"
+    },
+    {
+      "id": "agents:quest-id",
+      "in": "agents",
+      "name": "Quest Id"
     },
     {
       "id": "agents:starts-in",
@@ -1209,7 +1227,9 @@
       "name": "Links",
       "said": {
         "down": "{count} down",
-        "good": "all up"
+        "dropped": "{count} dropped today",
+        "good": "all up",
+        "refused": "{count} refused"
       },
       "term": "Agents/link"
     },
@@ -1386,6 +1406,8 @@
         "machines:step",
         "machines:reboot",
         "machines:measured",
+        "machines:link-drops",
+        "machines:link-refused",
         "machines:processor",
         "machines:accelerators",
         "machines:system",
@@ -1505,6 +1527,16 @@
       "id": "machines:measured",
       "in": "machines",
       "name": "Measured"
+    },
+    {
+      "id": "machines:link-drops",
+      "in": "machines",
+      "name": "Link Drops"
+    },
+    {
+      "id": "machines:link-refused",
+      "in": "machines",
+      "name": "Link Refused"
     },
     {
       "id": "machines:processor",

@@ -10,8 +10,11 @@
 //! row says before one, and goes on waiting. No window is there to
 //! journal it as a note, so what it tells holds what it said.
 
+use std::sync::mpsc::Receiver;
+
 use super::{Said, Wait};
 use crate::door::{Code, MARK, Outside, PATIENCE, Refusal, TOO_LATE};
+use crate::window::Told;
 
 impl Wait {
     /// Does with a show what [`Wait::hears`] does, and hands on
@@ -54,6 +57,17 @@ pub(super) fn heard(asked: Outside, says: &mut impl FnMut(&str), tells: &impl Fn
     tells(Said::Line { by: line.by, said });
 }
 
+/// Does what callers asked from outside so far, while the wait
+/// has no watch to hear: its node isn't answering, so nothing
+/// else is told to its thread yet, and anything else is let go.
+pub(super) fn so_far(told: &Receiver<Told>, says: &mut impl FnMut(&str), tells: &impl Fn(Said)) {
+    while let Ok(heard) = told.try_recv() {
+        if let Told::Outside(asked) = heard {
+            self::heard(asked, says, tells);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
@@ -62,6 +76,7 @@ mod tests {
 
     use daemon_serve::watch::Held;
     use serde_json::json;
+    use terminal_kit::{Exit, Failure};
 
     use super::super::tests::{cell, untold};
     use super::super::{Said, Wait, held};
@@ -226,6 +241,56 @@ mod tests {
             said: None,
         };
         assert_eq!(told, [unsaid], "what it told of the line");
+    }
+
+    /// A node that isn't answering is no reason to keep a caller
+    /// waiting: each line is said while the node is asked again,
+    /// those asked before a pause and one asked in it.
+    #[test]
+    fn a_line_asked_while_its_node_is_silent_is_said_before_the_node_answers() {
+        let (tell, told) = mpsc::channel();
+        let now = Instant::now();
+        let (asked, answered) = line("the session you reopened ended at once", now);
+        let (next, then) = line("and so did the next", now);
+        let (later, after) = line("one asked in the pause", now);
+        for asked in [asked, next] {
+            tell.send(Told::Outside(asked)).expect("it's heard");
+        }
+        let said = RefCell::new(Vec::new());
+        let says = |words: &str| said.borrow_mut().push(words.to_owned());
+        let (later, by_then) = (RefCell::new(Some(later)), RefCell::new(Vec::new()));
+        let pause = || {
+            by_then.borrow_mut().push(said.borrow().len());
+            if let Some(later) = later.borrow_mut().take() {
+                tell.send(Told::Outside(later)).expect("it's heard");
+            }
+        };
+        let watched = || {
+            if later.borrow().is_some() {
+                return Err(Failure::new(Exit::Unavailable, "the node isn't answering"));
+            }
+            by_then.borrow_mut().push(said.borrow().len());
+            let mut node = Held::default();
+            let gate = cell("GATE01", "π - Gate on a Room - core.nix");
+            drop(node.took(&json!({"records": [gate]})));
+            Ok(node)
+        };
+        let named = (true, Some("GATE01"));
+        let ended = held(named, watched, &told, says, pause, untold(), |_| {});
+        assert!(ended.is_ok(), "its cell came and the wait went on");
+        let silent = "the node isn't answering yet: waiting for it · Ctrl+C leaves";
+        let lines = [
+            "said from outside · the session you reopened ended at once",
+            "said from outside · and so did the next",
+            "said from outside · one asked in the pause",
+        ];
+        let whole = [silent, lines[0], lines[1], lines[2]];
+        assert_eq!(*said.borrow(), whole, "what the wait said");
+        // Two were said by the pause, and the third by the next ask.
+        assert_eq!(*by_then.borrow(), [3, 4], "how much was said by then");
+        for told in [answered, then, after] {
+            assert_eq!(told.try_recv(), Ok(Ok(())), "what a caller was told");
+        }
     }
 
     /// A line is the wait's own thread's while the wait lasts and

@@ -6,6 +6,9 @@
   "spend": {
     "today": "$612 today · usual",
     "agentsToday": "$214",
+    "sessionsOverNames": "month",
+    "machinesRead": ["harbour"],
+    "logsReadAt": "2026-12-14T11:58:30Z",
     "now": [
       {
         "key": "today",
@@ -244,7 +247,7 @@
       },
       "loose": 0.8,
       "seen": "2026-12-14T11:48:10Z",
-      "uncounted": { "today": 0.0, "month": 0.0 },
+      "uncounted": { "today": 0, "month": 0 },
       "from": "2026-12-01T00:00:00Z",
       "said": {
         "rate": "about $4.94 an hour",
@@ -1126,6 +1129,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 2, "refused": { "at": "2026-12-14T09:15:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1168,6 +1172,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1210,6 +1215,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1252,6 +1258,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1294,6 +1301,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 1, "refused": { "at": "2026-12-14T11:40:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1335,6 +1343,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true

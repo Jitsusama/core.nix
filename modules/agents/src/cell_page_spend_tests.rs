@@ -13,7 +13,7 @@ use crate::inputs::Inputs;
 const FIGURES: [&str; 4] = ["spend:today", "spend:week", "spend:month", "spend:runs"];
 
 /// The rows of `cell`'s page by the id of each.
-fn page(inputs: &Inputs, cell: &str) -> impl Fn(&str) -> Value {
+pub(super) fn page(inputs: &Inputs, cell: &str) -> impl Fn(&str) -> Value {
     let place = format!("cell/{cell}");
     let page = contract::made_of(inputs, &place, &[]);
     move |id: &str| page[&format!("row:{place}:{id}")]["row"].clone()
@@ -21,7 +21,7 @@ fn page(inputs: &Inputs, cell: &str) -> impl Fn(&str) -> Value {
 
 /// What AI Spend's row says on `cell`'s page, then each of `FIGURES`,
 /// each as the words at its right.
-fn spend(inputs: &Inputs, cell: &str) -> Vec<Value> {
+pub(super) fn spend(inputs: &Inputs, cell: &str) -> Vec<Value> {
     let row = page(inputs, cell);
     let said = |id: &str| {
         let side = row(id)["side"].clone();
@@ -53,7 +53,7 @@ fn fact(inputs: &Inputs, cell: &str, name: &str) -> Option<String> {
 /// What `cell`'s row in `lens` ends with where that is money, what its
 /// drawer's Spent Today says, whole, and the amount its page's Today
 /// says, each nothing where it says none.
-fn amounts(inputs: &Inputs, lens: &str, cell: &str) -> [Option<String>; 3] {
+pub(super) fn amounts(inputs: &Inputs, lens: &str, cell: &str) -> [Option<String>; 3] {
     let money = |said: &&str| said.starts_with('$');
     let rows = contract::made_of(inputs, lens, &[]);
     let side = rows[&format!("row:{lens}:cell:{cell}")]["row"]["side"].clone();
@@ -130,9 +130,9 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
     let (none, unread) = (every(&json!(["none"])), every(&json!(["\u{2026}"])));
     assert_eq!(
         (month(&inputs, "harbour"), spend(&inputs, "SKIF01")),
-        (json!("\u{2026}"), unread.clone()),
-        "with no heartbeat to vouch for the watch the machine's month is unread, and \
-         so is each span of a cell its book leaves out"
+        (json!("$95+"), unread.clone()),
+        "with no heartbeat to vouch for the watch the machine's month is a floor, \
+         LAMP01's alone, and each span of a cell its book leaves out is unread"
     );
     contract::vouching(&mut inputs);
     assert_eq!(
@@ -175,9 +175,17 @@ fn a_cell_its_machines_month_counts_as_nothing_says_none_on_its_own_page() {
     let mut today = contract::inputs_but(|realm| {
         realm["spend"]["sessionsOverNames"] = json!("month");
         realm["spend"]["sessions"]["s-skif01"] = json!("$3.00");
-        realm["session"]["s-skif01"]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
+            realm["session"][id]["presence"]["owner"]["startedAt"] = json!(now - 3_600_000);
+        }
     });
     contract::vouching(&mut today);
+    assert_eq!(
+        month(&today, "harbour"),
+        json!("$95+"),
+        "and its machine's month is short of it, a floor, though every other cell there \
+         is read"
+    );
     let day = [json!(["$3.00 today"]), json!(["$3.00"])];
     assert_eq!(
         spend(&today, "SKIF01"),
@@ -306,6 +314,229 @@ fn a_cells_row_its_drawer_and_its_pages_today_say_one_amount_or_none_of_them_doe
         [None, Some("$7.88".to_owned()), Some("$7.88".to_owned())],
         "an ended cell's row says no money, and its drawer says the amount its page's \
          Today does"
+    );
+}
+
+// A cell is its address, and the watch keeps its books by pi's id: a
+// cell alive since October whose id began today said that id's day as
+// its week and its month (home's read of 15 December).
+#[test]
+fn a_span_an_id_began_inside_after_an_earlier_one_held_its_address_is_a_floor() {
+    const COSTLIEST: &str = "lens/costliest";
+    const WHY: &str = "what a cell spent before its session began isn't counted";
+    let began = |ago: i64| {
+        contract::inputs_but(|realm| {
+            contract::resumed(realm, "s-reef02", contract::now_ms() - ago);
+        })
+    };
+    let (half_hour, four_days) = (30 * 60 * 1000, 4 * 24 * 60 * 60 * 1000);
+    let said = |inputs: &Inputs| spend(inputs, "REEF02");
+    assert_eq!(
+        (said(&began(half_hour)), said(&began(four_days))),
+        (
+            vec![
+                json!(["$12+ today"]),
+                json!(["$12+"]),
+                json!(["$96+"]),
+                json!(["$310+"]),
+                json!(["\u{2026}"])
+            ],
+            vec![
+                json!(["$12 today"]),
+                json!(["$12"]),
+                json!(["$96"]),
+                json!(["$310+"]),
+                json!(["none"])
+            ],
+        ),
+        "an id begun today, in a week begun today, on a quest of the 4th says each span a \
+         floor, and its runs unread beside them; one begun last week says its month alone so"
+    );
+    let now = u128::try_from(contract::now_ms()).unwrap_or(0);
+    for (ago, amount) in [(half_hour, "$12+"), (four_days, "$12")] {
+        let inputs = began(ago);
+        let id = contract::id_begun(contract::now_ms() - ago);
+        let known = inputs.knowing(now, |known| (known.spent)(&id));
+        let said = || Some(amount.to_owned());
+        assert_eq!(
+            (amounts(&inputs, COSTLIEST, "REEF02"), known),
+            ([said(), said(), said()], said()),
+            "its row, its drawer, its page's Today and what every row is made knowing it \
+             spent say the one amount, a floor only of an id begun today"
+        );
+    }
+    let today = began(half_hour);
+    let row = page(&today, "REEF02");
+    let drawn = |id: &str| {
+        let row = row(id);
+        let acts = row["acts"].as_array().expect("its acts").iter();
+        let acts = acts.map(|act| act["key"].clone()).collect::<Vec<_>>();
+        (row["drawer"]["facts"][0]["said"].clone(), json!(acts))
+    };
+    assert_eq!(
+        (
+            drawn("spend:month"),
+            drawn("spend:hour"),
+            row("spend:week")["drawer"]["title"].clone()
+        ),
+        (
+            (json!(WHY), json!(["verb:copy", "verb:details"])),
+            (json!(WHY), json!(["verb:copy", "verb:details"])),
+            json!("Week")
+        ),
+        "a floor's drawer says why under the figure's own name, with Peek after Copy"
+    );
+}
+
+// A floor of nothing said "+" alone, and an id begun the day its quest
+// was read as one an earlier id came before.
+#[test]
+fn a_floor_of_nothing_is_unread_and_an_id_of_its_quests_own_day_says_each_whole() {
+    const COSTLIEST: &str = "lens/costliest";
+    const WHY: &str = "what a cell spent before its session began isn't counted";
+    let half_hour = 30 * 60 * 1000;
+    let under = contract::inputs_but(|realm| {
+        let id = contract::resumed(realm, "s-reef02", contract::now_ms() - half_hour);
+        realm["spend"]["sessionsOver"][&id]["hour"] = json!({"dollars": 0.0, "said": ""});
+        realm["spend"]["sessionsOver"][&id]["today"] = json!({"dollars": 0.0, "said": ""});
+    });
+    assert_eq!(
+        (
+            spend(&under, "REEF02")[..2].to_vec(),
+            amounts(&under, COSTLIEST, "REEF02")
+        ),
+        (
+            vec![json!(["\u{2026}"]), json!(["\u{2026}"])],
+            [None, None, None]
+        ),
+        "a Today that is a floor of nothing is unread on the row and the figure, and no \
+         amount on its row in a list or in its drawer"
+    );
+    let hour = page(&under, "REEF02")("spend:hour");
+    assert_eq!(
+        (
+            &hour["side"][0]["said"],
+            &hour["acts"],
+            &hour["drawer"]["facts"][0]["said"]
+        ),
+        (
+            &json!("\u{2026}"),
+            &json!([{"key": "verb:details", "step": "drawer"}]),
+            &json!(WHY)
+        ),
+        "a floor of nothing is no figure: the mark of one unread, with why and nothing to copy"
+    );
+    let unmoved = contract::inputs_but(|realm| {
+        contract::resumed(realm, "s-reef02", contract::now_ms() - half_hour);
+        realm["session"]["s-reef02"]["presence"]["questInfo"]["id"] = json!("QEST-20261214-REEF02");
+    });
+    assert_eq!(
+        (
+            spend(&unmoved, "REEF02"),
+            page(&unmoved, "REEF02")("spend:month")["drawer"].clone()
+        ),
+        (spend(&contract::inputs(), "REEF02"), Value::Null),
+        "an id begun the day its quest was is taken as its address's first, and says each whole"
+    );
+}
+
+// Its runs said none, or a whole, beside a Today that was a floor, and
+// the costliest cells under a machine's sum said the cell's day whole.
+#[test]
+fn a_floored_todays_runs_and_its_figure_on_its_machines_page_are_floors_too() {
+    let inputs = contract::inputs_but(|realm| {
+        let id = contract::resumed(realm, "s-tide01", contract::now_ms() - 30 * 60 * 1000);
+        realm["spend"]["helpers"][&id] = realm["spend"]["helpers"]["s-tide01"].clone();
+    });
+    let floor = |said: &str| Some(said.to_owned());
+    assert_eq!(
+        (
+            spend(&inputs, "TIDE01")[4].clone(),
+            amounts(&inputs, "lens/costliest", "TIDE01")
+        ),
+        (
+            json!(["councils $1.86+"]),
+            [
+                floor("$7.88+"),
+                floor("$7.88+ \u{b7} councils $1.86+"),
+                floor("$7.88+")
+            ]
+        ),
+        "what went on its runs is a floor on its page and in its drawer, as its Today is"
+    );
+    let made = contract::made_of(&inputs, "machine/heron", &[]);
+    let side =
+        |cell: &str| made[&format!("row:machine/heron:spend:cell:{cell}")]["row"]["side"].clone();
+    assert_eq!(
+        (side("TIDE01"), side("REEF02")),
+        (json!([{"said": "$7.88+"}]), json!([{"said": "$12"}])),
+        "and its figure among its machine's costliest is the floor, beside a cell's whole"
+    );
+}
+
+// A sum counted each cell by its current id, so a cell whose address
+// an earlier id held left its sum short of that id, said as whole.
+#[test]
+fn a_sum_over_a_cell_an_earlier_id_held_the_address_of_is_a_floor_that_says_so() {
+    const WHY: &str = "what a cell spent before its session began isn't counted";
+    const HALF_HOUR: i64 = 30 * 60 * 1000;
+    const DAY: i64 = 48 * HALF_HOUR;
+    let began = |cell: &'static str, ago: i64| {
+        contract::inputs_but(|realm| {
+            contract::resumed(realm, cell, contract::now_ms() - ago);
+        })
+    };
+    // What Month says on a machine's page, its drawer's fact and how
+    // many acts it has.
+    let month = |inputs: &Inputs, machine: &str| {
+        let place = format!("machine/{machine}");
+        let made = contract::made_of(inputs, &place, &[]);
+        let row = &made[&format!("row:{place}:spend:month")]["row"];
+        let acts = row["acts"].as_array().map_or(0, Vec::len);
+        let fact = row["drawer"]["facts"][0]["said"].clone();
+        (row["side"][0]["said"].clone(), fact, acts)
+    };
+    assert_eq!(
+        [HALF_HOUR, 4 * DAY, 20 * DAY].map(|ago| month(&began("s-tide01", ago), "heron")),
+        [
+            (json!("$1,590+"), json!(WHY), 2),
+            (json!("$1,590+"), json!(WHY), 2),
+            (json!("$1,590"), Value::Null, 1)
+        ],
+        "an id begun today or last week began inside the month, and one begun last month \
+         didn't: where every cell is read the drawer says the one cause"
+    );
+    assert_eq!(
+        month(&began("s-lamp01", HALF_HOUR), "harbour"),
+        (
+            json!("$95+"),
+            json!(format!(
+                "of the cells here, the spend watch has read 1 of 5 \u{b7} nothing says it \
+                 still runs \u{b7} {WHY}"
+            )),
+            2
+        ),
+        "beside cells the watch hasn't read, it is said last"
+    );
+    let made = contract::made_of(&began("s-tide01", HALF_HOUR), "machine/heron", &[]);
+    let said = |id: &str| made[&format!("row:machine/heron:{id}")]["row"]["side"].clone();
+    assert_eq!(
+        [said("spend:hour"), said("spend:week")],
+        [json!([{"said": "$6.15+"}]), json!([{"said": "$380+"}])],
+        "each sum over a cell whose id began inside the span is a floor"
+    );
+    let week = contract::made_of(&began("s-tide01", 4 * DAY), "machine/heron", &[]);
+    assert_eq!(
+        week["row:machine/heron:spend:week"]["row"]["side"],
+        json!([{"said": "$380"}]),
+        "and one over a span that began after the id did is whole"
+    );
+    let spend = said("spend");
+    let last = spend.as_array().and_then(|side| side.last()).cloned();
+    assert_eq!(
+        last.map(|item| item["said"].clone()),
+        Some(json!("its cells $31+")),
+        "and so is what its cells spent today"
     );
 }
 

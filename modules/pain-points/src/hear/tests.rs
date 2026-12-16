@@ -9,11 +9,13 @@ use super::*;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod answered;
 mod apart;
 mod aside;
 mod hubs;
+mod said_again;
 mod sends;
 mod standing;
 mod troubles;
@@ -25,13 +27,22 @@ const CELLS: &str = r#"{"Ok":{"Sessions":[
     {"id":"s-live","address":"ABC123","state":"busy"},
     {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
 
+/// How many places this program has made, which each place's folder is
+/// named by: cases run as threads of one program, so its number alone
+/// tells no two of them apart.
+static PLACES: AtomicUsize = AtomicUsize::new(0);
+
 struct Place {
     root: PathBuf,
 }
 
 impl Place {
+    /// A place in a folder of its own, whatever another case named its:
+    /// the folder bears the program's number and the place's count in it.
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("pain-hear-{name}-{}", std::process::id()));
+        let made = PLACES.fetch_add(1, Ordering::Relaxed);
+        let program = std::process::id();
+        let root = std::env::temp_dir().join(format!("pain-hear-{name}-{program}-{made}"));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("sessions")).expect("a folder");
         fs::create_dir_all(root.join("state")).expect("a folder");
@@ -217,6 +228,25 @@ fn a_day(place: &Place) -> PathBuf {
         &[user("l1", "2026-11-16T19:50:00.000Z", "no, wrong")],
     );
     path
+}
+
+/// Two cases that named their place alike shared its folder, and the
+/// later emptied the earlier's under it: on 15 December two such ran as
+/// threads of one program and one of them failed in each of two runs.
+#[test]
+fn two_places_of_one_name_each_keep_a_folder_of_their_own() {
+    let first = Place::new("one-name");
+    let kept = first.root.join("state/kept");
+    fs::write(&kept, "the first's").expect("a file");
+    let second = Place::new("one-name");
+    assert_ne!(
+        first.root, second.root,
+        "two places of one name were given one folder"
+    );
+    assert!(
+        kept.exists(),
+        "a second place of the name emptied the first's folder"
+    );
 }
 
 #[test]

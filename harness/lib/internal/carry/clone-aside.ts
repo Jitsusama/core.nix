@@ -12,6 +12,7 @@ import { removeNamedIn, removeTree } from "../files/remove-tree.ts";
 import { type HeldFolder, saidOfHeld } from "./held-folder.ts";
 import { checkoutSaid } from "./last-copy.ts";
 import { messageOf } from "./message.ts";
+import { cloningAt } from "./twin.ts";
 
 /** What a clone left beside a tree's place asks of whoever reads it. */
 const BESIDE =
@@ -28,6 +29,38 @@ export function claimed(cloning: string): string | undefined {
 		return undefined;
 	} catch (error) {
 		return `Its clone couldn't be made at ${cloning}: ${messageOf(error)}`;
+	}
+}
+
+/** How many names after the first are tried for a clone's folder. */
+const LATER_NAMES = 64;
+
+/**
+ * Makes the empty folder an arrival clones into for the tree `path`
+ * names, under the name this process gives a clone at the time `at`
+ * (twin.ts). Trees made together may ask in one millisecond, and in a
+ * worker machine's shared trees each one's last name is the same, so
+ * where that name is taken the next millisecond's is tried,
+ * {@link LATER_NAMES} at most. Answers the folder made, or why none was.
+ */
+export function claimedFor(
+	path: string,
+	at: number,
+): { readonly at: string } | { readonly refused: string } {
+	for (let later = 0; ; later += 1) {
+		const cloning = cloningAt(path, at + later);
+		try {
+			mkdirSync(dirname(cloning), { recursive: true });
+			mkdirSync(cloning);
+			return { at: cloning };
+		} catch (error) {
+			const taken = (error as NodeJS.ErrnoException).code === "EEXIST";
+			if (!taken || later >= LATER_NAMES) {
+				return {
+					refused: `Its clone couldn't be made at ${cloning}: ${messageOf(error)}`,
+				};
+			}
+		}
 	}
 }
 

@@ -40,10 +40,22 @@ or launchd, and [`home.nix`][2] the account's.
   newer one of their crate or unit replaced, and last what is occupied. Waste,
   which costs nothing to lose, goes largest first; the rest of a group
   goes longest idle first. While
-  healthy, routine upkeep takes what's due every six hours: on the charger or a
-  battery over half, ten minutes after boot or resume, however busy the
+  healthy, routine upkeep takes what's due every six hours: on the charger,
+  ten minutes after boot or resume, however busy the
   machine, since a workstation that's always busy would otherwise never
-  be tidied. Only an overloaded one, its tasks stalled on the disk, memory
+  be tidied. A battery is the person's, whatever its charge, so upkeep,
+  the store's routine listing, deduplicating and the nightly count all
+  wait for the charger and go at the first step on it; only a disk
+  whose healthy band lets it past 70% used, where no band answers yet,
+  is still upkept on a battery over half once it's at 68% used or
+  more. Under the bands a guard has unless told, healthy to 75% used,
+  that is every disk from 68% to 75% used; a band that ends at 70% used
+  or before never takes it. One such disk brings upkeep to every disk
+  watched, since when upkeep last ran is kept once for the guard and
+  its survey walks every source. What makes upkeep due at once, a new
+  boot, a guard with new rules, a builds disk past its budget or a
+  snapshot's builds an hour unused, waits for the charger with it.
+  Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
   same. Short of nearly full, the store's listing runs at idle priority,
@@ -56,7 +68,8 @@ or launchd, and [`home.nix`][2] the account's.
   at once, too, on a new boot, a guard with new rules or a path a
   producer watches saying something new since it last ran. A tree newly
   spent, its last holder or quest ended, is noted in memory instead, and
-  at the next spare moment a pass surveys only the sources that reach
+  at the next spare moment, which a battery over half is to this pass
+  alone, a pass surveys only the sources that reach
   into it, walking each root only there, so what an owner leaves never
   waits hours for the routine. On 2 December each session's end brought
   a survey of every source, 12 GB read to free nothing, six in three
@@ -91,7 +104,7 @@ or launchd, and [`home.nix`][2] the account's.
   nor one forecast to be within a pass, whose pass starts early so it's
   done before the band arrives, nor the store's garbage, which needs no
   survey, nor upkeep for builds that went an hour unused in a snapshot,
-  which go within a minute. Those mark every disk
+  which go within a minute on the charger. Those mark every disk
   watched, and each disk's mark goes only with an upkeep or a reach there
   after a survey of every source, since a pass is offered only what lies
   on its own disk: a producers' or a clear's pass, which walks only its
@@ -458,6 +471,52 @@ or launchd, and [`home.nix`][2] the account's.
   windows of a quest nobody works on, whichever machine's sessions
   might yet take the quest up; `disk-guard keeps` spares a folder
   until then.
+  A quest a carry took a session of to another machine keeps all it
+  left beside `tmp/`, for as long as a mark of the carry stands in
+  its scratch: a file whose name ends .going or .done.json, after
+  the session's name or the quest's, in this machine's folder of
+  its `handover/`. The handover is shared between the machines
+  holding a quest, so a carry's marks stand on each, and only the
+  machine a carry left has its quest worked elsewhere: the folder
+  read is the one named for this machine, by the name its mycelium
+  node recorded, as a session names it, or by its hostname, as the
+  node does, each by its first label in either case. The source's
+  `machine` names that record; with none named, one that can't be
+  read as a small file or names no machine, or a hostname that
+  names none, a mark in any machine's folder holds, which keeps
+  more and never less. Its `tmp/` goes as a quest's nobody works on does:
+  held as a live quest's, the build roots in it would never go and
+  each survey would read its old entries whole, for as long as a
+  mark stands. A carried session writes its mark before it ends,
+  and a survey reads the marks after the sessions, never before,
+  so no survey finds a quest between the two with neither; a pass
+  asks the marks again of what a survey offered beside `tmp/`,
+  just before it goes, by the names its survey read and by those
+  the machine goes by then, since a node records a name at each
+  start. A mark holds
+  whatever its age and through any boot, since only whoever
+  carried the session knows it came back or ended. A
+  link or a folder by a mark's name is none, nor is a mark reached
+  through a link where `handover/` or a machine's folder goes, and
+  what can't be read holds: a folder of handovers or this
+  machine's in it that won't list, and a mark listed that can't be
+  looked at.
+  `src/carried.rs` holds the reading, and repeats the two endings
+  mycelium's carry gives its marks, which no check ties together.
+  Known and left: nothing takes a mark away when its session comes
+  home or ends elsewhere,
+  so a quest once carried is held until its mark goes, and one is
+  never removed by hand, since the share carries a removal to the
+  machine that may yet read it; no line counts what the marks hold
+  or says at a survey that one holds; a quest that is over gives up
+  its whole workspace, marks and all, unless its ledgers share it;
+  a machine given a new name reads the marks of its earlier carries
+  as another machine's once its node has started under it, so what
+  those quests left goes by age, and no line says a survey couldn't
+  tell the machine's name and read every folder as its own; what a
+  carry lays on the machine it arrives at is held by nothing until
+  its session lives there;
+  and the trees of a carried quest are held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -1959,11 +2018,12 @@ or launchd, and [`home.nix`][2] the account's.
   saying that rather than reading a disk it can't place.
   The guard counts once a night within `account.hours` (01:30 to 07:00
   unless told, null for any hour), at idle priority on a thread of its
-  own. A count begins only while the machine is on the charger or well
-  charged and not saving power, no writers' hold stands and no disk is
+  own. A count begins only while the machine is on the charger and
+  not saving power, no writers' hold stands and no disk is
   nearly full, since it keeps its runs on one, a few bytes a run. Under
-  way, it stands down as a writers' hold begins, the hours end, power
-  runs low or a disk comes to be nearly full, through the tally too,
+  way, it stands down as a writers' hold begins, the hours end, the
+  charger goes, power comes to be saved or a disk comes to be nearly
+  full, through the tally too,
   and goes on from the subvolumes it finished. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
@@ -2394,7 +2454,7 @@ or launchd, and [`home.nix`][2] the account's.
   derivation keeps what it built. The dump names one derivation a path
   where more may build it, so there what no root keeps is said as the
   most a collection takes. What stands a count down (a writers' hold,
-  its hours' end, low power, a nearly full disk) stands the read down
+  its hours' end, no power to spare, a nearly full disk) stands the read down
   at whichever step it is in, the dump, the roots or the sums: said
   once, journalled as a `walk` of step `store` cut short, and read
   again once the guard may. That is owed in memory alone, so a guard
@@ -2730,7 +2790,9 @@ or launchd, and [`home.nix`][2] the account's.
   held at only where that is the first it asked of its kind,
   beside the silent disk or of it: a step held at a later
   folder or disk, or at one it asked again, leaves a last line
-  that names one that answered. A disk both threads reach
+  that names one that answered; the store's folder, whose disk
+  a step asks several times, is often that first one. A disk
+  both threads reach
   within that second,
   and that never answers, is so left on a plain line: no thread
   is left to warn of it, and the desktop's two minutes are what
@@ -2843,18 +2905,68 @@ or launchd, and [`home.nix`][2] the account's.
   whether the disk of a folder that failed its lookup is
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
-  an asking of its own, the last of them on another disk; and
-  which image backs it and where its links lead, one asking
-  of the folder, which no case sees made. A look above that
-  fails is said as failed. Other looks the step's thread
-  makes are held by nothing: the store's disk asked again for
-  its garbage, the disk of each path the machine's guard says
-  it collects on, the disk of a path a user's guard asks a
-  pass on, the disk of each path asked before its survey, the
-  disk of each root the hourly marks walk, a survey's own
-  looks of the folders it sizes, the disks of a pass's own
-  folder and of the guard's state as its pacer is made, and
-  the disk of each file a writer has open.
+  an asking of its own, up to the first on another disk, the
+  first that fails, or the root; which image it lives in and
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the
+  image, which a case hands a guard (`Guard::image_with`)
+  since none mounts a disk in a file; and the place its
+  links lead to, where that isn't the folder itself, asked
+  before the walk above it. A folder names its own disk
+  where its links can't be followed, where the place they
+  lead to can't be looked up or lies off that disk, and
+  where the walk ends at a name no line says as it is
+  though the folder's own can be said; each is said once,
+  since the name stays for as long as the disk is watched
+  and what the guard remembers of the disk is kept under
+  it. A look above that fails ends the walk there: it
+  is said as failed where it had been said out, and the
+  disk is said as named below its mount whichever. An image
+  that can't be looked up is said, and backs nothing the
+  guard counts for as long as its disk is watched. Held as
+  out the same way are the looks it makes beside its watch,
+  each through the one door (`Guard::lies`): the
+  store's disk as its generations, its garbage, its floor and
+  its dedupe are judged, the disk an account's collecting pass
+  is asked for, the disk of each folder a pass is told at work
+  on before its survey until one lies on a watched disk, on
+  Linux the disk of the guard's state and then of a resting
+  pass's folder as its probe is made, and the disk of each
+  path the machine's guard says it collects on. Some are named
+  by another process: the folder a collect is asked for, one an
+  account asks cleared, a tree a session left, a file a writer
+  has open. So a line names
+  the folder it asks of as it is only where a line can say it
+  so, and quoted otherwise (`said`): one that isn't UTF-8, or
+  of which more than a quote or a backslash would be escaped.
+  A collect's path, and each path a heartbeat asks of, is
+  first looked up on the thread that answers the socket, held
+  as out by nothing: one that never answers there holds every
+  asker's answer and no step. Each
+  file a writer has open is looked up where it lies, held as
+  out as a lookup of the file its link names
+  (`Running::open_until`), so a line names the file the step
+  waits on, and one that fails is said as failed. It is said
+  as a writer's open file, before its name, and as under no
+  disk: the name is the writer's to give, of a file that may
+  be gone or another namespace's. So behind a heartbeat's
+  silent measure every writer's file asked while it is out
+  shares a plain line and a warning, and the last names the
+  first file asked then, which may be neither the one the
+  step is held at nor that writer's. Its files are walked as a
+  writer is frozen, no
+  further than the first on the full disk, though one before
+  it on a disk that won't answer holds the freeze off still;
+  and where it was taken with no record, as it is taken,
+  thawed, or waited on by a pass, no further than a file on
+  each watched disk, and not at all with none watched. A link
+  whose name is no absolute path, a
+  socket's or a pipe's, is looked up held by nothing, and one
+  whose name won't read is held as the link.
+  Held by nothing still, among them: the disk of each root
+  the hourly marks walk, the disks a survey looks up as it
+  walks, and those a walk of builds asks of a gone checkout's
+  surviving folder and of the home.
   The lines that name a disk out and its answer are said with
   the status held, so that neither is said after the other's
   news; on a Mac the guard's standard error is a file on a disk
@@ -3615,7 +3727,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/pace.rs`             | resting between batches, by the disk's own feel          |
 | `src/giving_way.rs`       | what a pass ends its rests and itself for                |
 | `src/survey.rs`           | each source's candidates                                 |
-| `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
+| `src/survey/`             | what builds and every other kind of source offer, what a workspaces source reads of its sessions and its machine's names, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
 | `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
@@ -3636,6 +3748,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
+| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
@@ -3646,7 +3759,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
 | `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
-| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
+| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list, and of a frontmatter's fields |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
@@ -3700,11 +3813,13 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
+| `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
 | `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
+| `src/daemon/status/beaten/seen.rs` | what a case reads of who is out, compiled for tests alone |
 | `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
 | `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
 | `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
@@ -3718,6 +3833,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
 | `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
+| `src/daemon/watching/first.rs` | what a disk first watched is named by, what backs it, and what is said of either |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

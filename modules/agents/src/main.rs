@@ -47,6 +47,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, RwLock, mpsc};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
@@ -72,6 +73,7 @@ use agents::sources::{self, Heard, Paths};
 use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
+use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
 use daemon_serve::asks::Domain;
@@ -348,6 +350,18 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
+        // His answer to what a session asks while it is unheard is kept
+        // for when it says the ask again, never steered at it now.
+        if let Some(kept) = wants.kept_answer(said, now) {
+            return Some(match kept {
+                Ok((address, answer)) => {
+                    let at = i64::try_from(now).unwrap_or(0);
+                    let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
+                    json!({"kept": address})
+                }
+                Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
+            });
+        }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
@@ -375,6 +389,51 @@ fn node_took(answer: &Value) -> bool {
     answer
         .get("error")
         .is_none_or(|error| error["code"] == "unanswered")
+}
+
+/// Hands the node each answer of Joel's kept for a session that was
+/// unheard as he gave it and says its ask again at `ms` (wants/kept.rs),
+/// on a thread of its own, since the node is given five seconds to
+/// answer; the loop hears how each went (`Heard::WantGiven`). One the
+/// node may have taken is held taken (`node_took`), so no session is
+/// handed his answer twice. With no node none is handed, and each
+/// stays kept.
+///
+/// One for a session that is heard and asks it no more goes as a talk
+/// of words (kept.rs's `settled`), by [`kept_steer`].
+fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms: i64) {
+    let Some(node) = node else {
+        return;
+    };
+    for give in inputs.kept_wants.to_give(ms) {
+        let (node, to) = (node.to_owned(), to.clone());
+        thread::spawn(move || {
+            let now = u128::try_from(ms).unwrap_or(0);
+            let gave = match kept_steer(&give, now) {
+                Err(why) => Gave::Refused(why),
+                Ok(steer) => {
+                    let answer = acts::done_by(Ok(steer), &node, None);
+                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
+                    if node_took(&answer) {
+                        Gave::Took
+                    } else {
+                        Gave::Missed(why())
+                    }
+                }
+            };
+            let _ = to.send(Heard::WantGiven(give.address, gave));
+        });
+    }
+}
+
+/// The node's ask for an answer kept, as it is handed at `now`: a talk
+/// where what is kept says his answer in words, which answers no ask
+/// of its session's, and else his answer to the ask kept, held to what
+/// that ask says (wants.rs's `answer_of`).
+fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
+    acts::steer_of(&give.ask, now)
+        .or_else(|| wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now))
+        .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
@@ -429,6 +488,7 @@ fn wait((still, floor, owed): Waits, inputs: &Inputs, at: Instant) -> Duration {
         &[
             owed,
             inputs.put_off.wait(now),
+            inputs.kept_wants.wait(ms),
             inputs.landed_due(ms),
             inputs.rides_end(ms),
             clock::day_ends_in(ms),
@@ -474,6 +534,12 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
     for line in left_out {
         eprintln!("{line}");
     }
+    // As is what the reading of the asks kept left out, or why none is.
+    let kept_wants = paths.kept.with_file_name(wants::kept::FILE);
+    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
+    for line in unread {
+        eprintln!("{line}");
+    }
     Inputs {
         words,
         boot: std::fs::read_to_string(BOOT_ID)
@@ -495,6 +561,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
         seen: Seen::read(&Seen::beside(&paths.landed)),
         put_off,
+        kept_wants,
         starts,
         ..Inputs::default()
     }
@@ -610,8 +677,10 @@ fn serve(args: Args) -> Result<(), Failure> {
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
-    if let Some(node) = args.node {
-        agents::node::follow(&node, &to);
+    // Borrowed, and the loop's ear kept below, for handing the node his
+    // kept answers as the rows are made (`give_kept`).
+    if let Some(node) = &args.node {
+        agents::node::follow(node, &to);
         starts_stopped::follow(node.clone(), starts_told);
     }
     sources::follow(args.to_do, "to-do", Heard::ToDos, to.clone());
@@ -634,7 +703,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         steer: args.steer,
         shells: args.shells,
     };
-    follow_files(&paths, to)?;
+    follow_files(&paths, to.clone())?;
     let mut inputs = started(words, &paths, keeping);
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
@@ -661,6 +730,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         // one time a search waits on the loop: it makes none of the rows.
         // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
+        give_kept(&inputs, args.node.as_deref(), &to, ms);
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
             mycelium.serve_moved(&shared, &inputs);

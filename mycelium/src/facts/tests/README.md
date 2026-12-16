@@ -53,19 +53,47 @@ The tests of what a machine says of itself past those in
   reading costs a record read from text only itself; one shaped as
   the private name's map costs no reader its record and is read as
   none said, a kept word that is or holds one being passed on to no
-  reader; and one in another
-  shape under a typed key is none said. A word this build knows is
+  reader, nor one whose lists and objects lie more than 64 deep,
+  whatever the innermost holds; and one in another
+  shape under a typed key is none said. Of what a machine reaches,
+  a network under the private name or with no yes or no is left out
+  alone, no more than 64 networks of 64 bytes are kept, and one
+  past reading costs all of it; what is no map is told to the log
+  by its shape alone, and what is left out by which it was. A word
+  told by its shape spends no line a state unknown here is told
+  by, and accelerators read as none said tell of no kind left out
+  of them. What a machine declares is none declared
+  where it holds the private name or lies more than 64 deep, so the
+  record said again is read. A word this build knows is
   kept under each key, and a key kept as said that says null is not
   said again. A record read from a value keeps a machine
   that says such a map. Asked of text, the one reader hands a plain
   word as the value it is and such a map as the object itself; a
   state past reading is told to the log by itself; and a shape JSON
   has none of is refused.
+- `notes_what_it_reads_as_none.rs`: which keys of a record are
+  noted as said and read as none said. Each key the one reader
+  reads is noted where its word is one no reader of it takes or is
+  past reading, and under no word this build knows nor under null;
+  a word of named parts said in another map or as a list is noted,
+  and so is a key read without a part of it. What was noted before
+  a record is none of its keys, and a record says them to no
+  reader. The end of a machine's link takes them out and tells one
+  line of the machine: one in ten minutes, naming each key since
+  its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from. A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
-  build says that build's. A file that names no commit whole is no
+  build says that build's. A build that writes no file is read by
+  the commit it is named by, where it stands, is reached by a link
+  and is named by forty of 0-9 and a-f alone, and a file that stands
+  is read before the name. The name is the link's own target's,
+  never the end of a chain, and a folder in the link's place says
+  nothing. A file is read only where its way ends at a file in its
+  build: one that ends outside it, or at a link to nowhere, says
+  nothing and the log is told which, with where it ends or which
+  link. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured. A record keeps such a word another
   node said and reads any other as none said, through a plain read
@@ -91,6 +119,9 @@ The tests of what a machine says of itself past those in
   told once of each, heard on a thread of its own. That what is
   free leaves out what only root may write is held only where the
   disk the tests run on keeps some for root.
+  How long a measure waits for that disk, and how often the log is
+  told that it didn't answer in time, are in the folder beside it
+  (`says_its_work_disk/README.md`).
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,
@@ -114,6 +145,8 @@ The tests of what a machine says of itself past those in
   node and the heard acts, names held byte against byte. A word
   that stands three minutes after it changed, or after it was met,
   is silent and passed over, a second short of that not yet. A word
-  that steps back has changed. One that says the word no more, or
-  whose record left the store, is judged no longer and is met anew
-  when it says it again. Two that don't hear each other both act.
+  that steps back has changed. One that says the word no more is
+  judged no longer and is met still: said again unchanged it is
+  silent three minutes from its first sight, and said again changed
+  it is heard. One whose record left the store is forgotten and
+  met anew. Two that don't hear each other both act.

@@ -48,7 +48,7 @@ echo 'pub fn lent() {}' > src/lib.rs
 echo '#[test] fn holds() {}' > tests/held.rs
 git add scripts src tests Cargo.toml
 main=$(commit "a main")
-git checkout -q -b head "${main}"
+git checkout -q -b topic "${main}"
 echo 'pub fn more() {}' >> src/lib.rs
 git add src
 head=$(commit "a head that changes the library")

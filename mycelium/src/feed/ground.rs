@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use super::{Claimant, Fed, Reason};
+use super::{Asked, Claimant, Fed, Item, Named};
 use crate::stimuli::Desk;
 
 /// Why a cell was fed an item, as its feeding's first line says.
@@ -63,17 +63,22 @@ impl fmt::Display for Ground {
     }
 }
 
-/// The desks of `desks` that hold a change asked for `reason` in
-/// `repo`, its author said to be `by`, each with the ground it is held
-/// on: each that names that author, with the author as it names them,
-/// or, where none does, the desk for the rest.
-pub(super) fn holding<'a>(
-    desks: &'a [Desk],
-    reason: Reason,
-    by: &str,
-    repo: &str,
-) -> Vec<(&'a Desk, Ground)> {
-    let its = |desk: &&Desk| desk.reason() == reason && desk.within(repo);
+/// The desks of `desks` that hold `item`, each with the ground it is
+/// held on: a change its receptor said an author of is held by each
+/// desk for its reason and repository that names that author, with
+/// the author as it names them, or, where none does, by the desk for
+/// the rest. Any other item is held by none, and so is a change asked
+/// of the person through a team alone, since a desk acts on what is
+/// asked of the person by name, and a team's ask is the team's.
+pub(super) fn holding<'a>(desks: &'a [Desk], item: &Item) -> Vec<(&'a Desk, Ground)> {
+    let (Some(by), Named::Change(repo, _)) = (item.by(), item.named()) else {
+        return Vec::new();
+    };
+    if matches!(item.asked(), Some(Asked::Through(_))) {
+        return Vec::new();
+    }
+    let reason = item.reason();
+    let its = |desk: &&Desk| desk.reason() == reason && desk.within(&repo);
     let arranged: Vec<_> = (desks.iter().filter(its))
         .filter_map(|desk| {
             let author = desk.named(by)?.to_owned();

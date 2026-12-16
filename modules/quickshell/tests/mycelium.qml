@@ -69,17 +69,30 @@ QtObject {
         Expect.same("every collection a place of the launcher's is held by, each once",
             Mycelium.lenders().slice().sort(),
             ["asked", "code", "jobs", "quests", "receptors", "spend"]);
-        // Rows made lines for want of the launcher's own, by place and key: those it now
-        // holds a row for are named by place, and a place with none is left out.
-        const wanting = {
-            health: { budgets: { ours: "plan" }, spec: { ours: "spec" } },
-            "cell/TIDE01": { quest: { ours: "quest" } },
+        // Rows whose step holds only what the launcher has for them, each kept with
+        // whether it was made a line, as one served no act that holds what Agents lists
+        // under it and one that stands on the launcher's own row: those whose making no
+        // longer says what they hold are named by place, one still said rightly left as it
+        // is, and one its place serves no more named with them, to be forgotten.
+        const bare = {
+            "networks/rest": { moorings: { line: true, under: 0 }, pilings: { line: true,
+                    under: 2 }, slipway: { line: false, under: 0 }, jetty: { line: false,
+                    under: 1 } },
+            health: { quay: { line: true, under: 0 } },
             mycelium: {}
         };
-        Expect.same("the rows whose own has come since, by place, and no place with none",
-            [Mycelium.came(wanting, one => one.ours === "spec" ? null : one.ours),
-                Mycelium.came(wanting, () => null), Mycelium.came({}, () => true)],
-            [[["health", ["budgets"]], ["cell/TIDE01", ["quest"]]], [], []]);
+        const asked = [];
+        Expect.same("the rows whose making no longer says what is under them, by place",
+            [Mycelium.turned(bare, (one, place, key) => {
+                    asked.push(`${place} ${key}`);
+                    return one.under === 0;
+                }), asked.length, asked[0], asked[asked.length - 1],
+                Mycelium.turned(bare, one => one.line), Mycelium.turned({}, () => true)],
+            [[["networks/rest", ["pilings", "slipway"]]], 5, "networks/rest moorings",
+                "health quay", [], []]);
+        Expect.same("and one its place serves no more is named with them",
+            Mycelium.turned(bare, (one, place) => place === "health" ? null : one.line),
+            [["health", ["quay"]]]);
         // A kind a newer daemon serves is no place this shell knows, whatever it is called:
         // by a name every object has, as these, one read as a page, a list and a place of
         // the launcher's, and a watch was looked for where a function stood.

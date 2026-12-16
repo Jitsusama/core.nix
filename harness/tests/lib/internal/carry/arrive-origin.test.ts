@@ -39,7 +39,7 @@ afterEach(() => {
 	removeAll(made);
 });
 
-/** Whether git's `args` fetch a needed commit's branch, past its `--`. */
+/** Whether git's `args` ask a remote for a needed commit, past its `--`. */
 const fetchesNeed = (args: readonly string[]) =>
 	args.includes("fetch") && args.at(-3) === "--";
 
@@ -55,7 +55,57 @@ function arriveThrough(
 	return arriveAt(home, from, clock, [], {}, through);
 }
 
-/** What is in `folder`, or nothing where it was never made. */
+/** What `update-ref` is told of origin's `topic`: moved on, or gone. */
+const MOVED_ON = ["refs/heads/topic", "HEAD"];
+const GONE = ["-d", "refs/heads/topic"];
+
+/**
+ * A tree carried needing a commit of origin's `topic`, which origin has
+ * since kept under another name only, as a host keeps the head of a
+ * change it closed, its branch set as `branchSet` tells `update-ref`.
+ */
+async function keptUnderAnotherName(home: string, branchSet: string[]) {
+	const sent = await needingOrigin(home);
+	const { topic = "" } = sent.pushed;
+	await git(sent.origin, "update-ref", "refs/changes/1/head", topic);
+	await git(sent.origin, "update-ref", ...branchSet);
+	return { ...sent, topic };
+}
+
+/** Real git, but for an asking for `commit` itself, which is refused. */
+function notOurs(commit: string): Exec {
+	return (command, args) =>
+		fetchesNeed(args) && args.at(-1) === commit
+			? Promise.resolve({
+					code: 128,
+					stdout: "",
+					stderr: `fatal: remote error: upload-pack: not our ref ${commit}\n`,
+				})
+			: exec(command, args);
+}
+
+/**
+ * A tree whose branch origin has moved on without the commit it needs,
+ * and an `exec` whose first asking for it takes `ms` as the clock
+ * reads it.
+ */
+async function movedOnAndSlow(ms: number) {
+	const home = folder(made, "arriving");
+	const sent = await keptUnderAnotherName(home, MOVED_ON);
+	const { through, fetches } = boundedFetches();
+	const clock = fakeClock();
+	let first = true;
+	const slow: Exec = async (command, args) => {
+		const done = await through(command, args);
+		if (fetchesNeed(args) && first) {
+			first = false;
+			await clock.sleep(ms);
+		}
+		return done;
+	};
+	return { from: { ...sent, home }, clock, slow, fetches };
+}
+
 const leftIn = (folder: string) =>
 	existsSync(folder) ? readdirSync(folder) : [];
 
@@ -488,6 +538,87 @@ describe("arriving beside a twin that lacks what a tree needs", () => {
 		expect(said[0]).toMatchObject({
 			did: "refused",
 			why: `It needs ${pushed.topic} from origin/topic, which no remote here gave.`,
+		});
+	});
+
+	it("asks the remote for a needed commit itself where its branch has moved on without it", async () => {
+		const home = folder(made, "arriving");
+		const { from, topic, head } = await keptUnderAnotherName(home, MOVED_ON);
+		const { through, fetches } = boundedFetches();
+
+		const { whole } = await arriveThrough(home, from, through);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
+		expect(
+			fetches
+				.filter(({ args }) => fetchesNeed(args))
+				.map(({ args }) => args.at(-1)),
+			"its branch first, then the commit itself",
+		).toEqual(["topic", topic]);
+		expect(
+			await git(join(home, "src", "app"), "rev-parse", "origin/topic"),
+			"its view of origin's branch is still origin's",
+		).not.toBe(topic);
+	});
+
+	it("asks for the commit itself within what is left of the hour", async () => {
+		const { from, clock, slow, fetches } = await movedOnAndSlow(1_000_000);
+
+		const { whole } = await arriveThrough(from.home, from.from, slow, clock);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			fetches
+				.filter(({ args }) => fetchesNeed(args))
+				.map(({ seconds }) => seconds),
+		).toEqual([3600, 2600]);
+	});
+
+	it("never asks for the commit itself once the hour is spent, saying no remote gave it", async () => {
+		const { from, clock, slow, fetches } = await movedOnAndSlow(3_600_000);
+
+		const { said } = await arriveThrough(from.home, from.from, slow, clock);
+
+		expect(fetches.filter(({ args }) => fetchesNeed(args))).toHaveLength(1);
+		expect(said[0]).toMatchObject({
+			did: "refused",
+			why: `It needs ${from.topic} from origin/topic, which no remote here gave.`,
+		});
+	});
+
+	it("asks the remote for a needed commit itself where origin no longer has its branch", async () => {
+		const home = folder(made, "arriving");
+		const { from, head } = await keptUnderAnotherName(home, GONE);
+
+		const { whole } = await arriveThrough(home, from, exec);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
+	});
+
+	it("says git's own reason where the commit itself is asked for and that fetch fails", async () => {
+		const home = folder(made, "arriving");
+		const { from, topic } = await keptUnderAnotherName(home, MOVED_ON);
+
+		const { whole, said } = await arriveThrough(home, from, notOurs(topic));
+
+		expect(whole, "a refused tree leaves the arrival not whole").toBe(false);
+		expect(said[0]).toMatchObject({
+			did: "refused",
+			why: `It needs ${topic} from origin/topic, but git couldn't fetch it: fatal: remote error: upload-pack: not our ref ${topic}`,
+		});
+	});
+
+	it("says why its branch's fetch failed where the asking for the commit itself fails too", async () => {
+		const home = folder(made, "arriving");
+		const { from, topic } = await keptUnderAnotherName(home, GONE);
+
+		const { said } = await arriveThrough(home, from, notOurs(topic));
+
+		expect(said[0]).toMatchObject({
+			did: "refused",
+			why: expect.stringContaining("couldn't find remote ref topic"),
 		});
 	});
 

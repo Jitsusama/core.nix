@@ -4,7 +4,8 @@ How the code is laid out: a domain owns its seams, a helper lives once, a
 relative import names its `.ts` file, a program lives in its own file,
 a long file says why it is long, an empty catch says why its error can
 go, each catch in the cloud guard is counted for its file, a linter is turned off no more often
-than before, a test imports each shell script it runs, a host case
+than before, a test is skipped where it is written no more often than
+before, a test imports each shell script it runs, a host case
 marked as one platform's alone names Linux, one script alone runs ssh
 itself, and googleapis' types come from each API's own module, so a
 typecheck reads six APIs rather than 328, and the model providers'
@@ -13,15 +14,32 @@ machine, an employer, a machine repository or the work's own) is
 core.nix's to hold, by its `stands-alone` and `stands-alone-waits`
 checks over this folder.
 
-Three lists wait here and only shrink: `long-files-waiting.txt`, the long
+Five lists wait here and only shrink: `long-files-waiting.txt`, the long
 files not yet split, `suppressions-waiting.txt`, each file's suppression
-comments not yet fixed away, and `embedded-programs.txt`, the programs
-still written inside another file. Nothing imports the first two rules
-for `pnpm check` to reach, so `scripts/merge-gate.sh` runs main's copy of
-them at every merge, with main's `package-files.ts`, which lists the
+comments not yet fixed away, `skips-waiting.txt`, each test file's skips
+not yet taken off (`tests-stay-on.test.ts`), `lint-rules-off.txt`, each
+lint rule Biome's config turns off or lowers beneath its preset's level
+(`lint-rules-stay-on.test.ts`), and `embedded-programs.txt`,
+the programs still written inside another file. Nothing imports the first
+four's rules for `pnpm check` to reach, so `scripts/merge-gate.sh` runs
+main's copy of them at every merge, with main's `package-files.ts`, which lists the
 package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays
 off.
+
+`the-type-check-stays-strict.test.ts` has no list, since nothing waits:
+it writes down every setting `pnpm typecheck` runs with, and the gate
+runs main's copy of it beside the four, so a change that loosens one,
+or sets one the rule doesn't know, is refused by a rule it can't have
+changed. A setting changes in two changes: one that has the rule allow
+the new value beside the old, then the one that sets it.
+`lint-rules-stay-on.test.ts` does the same for Biome's config, which
+judges a head by the head's own copy: every setting but the rules'
+levels is written in it, and a rule turned off, or lowered beneath the
+level the preset gives it, is a line of its list. That list never
+gains a line: one that must come takes a change to the gate first.
+Its header says what it leaves free, the preset's own levels, a
+rule's options and the plugin's own file among them.
 
 `package-files.test.ts` holds that list to what git keeps of the package
 whether it is a repository's top or a folder of one, and the package's

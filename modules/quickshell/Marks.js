@@ -241,12 +241,18 @@ function laid(things, at) {
     return { pixel: dots / at.ratio, placed, reaches };
 }
 
-// Whether a notice to Joel from `app` (in lower case) waits, which lights a
-// hushed program's mark: one the notices daemon says chimes, unread, that
-// came since he was last in its window (`visited`, in milliseconds), since
-// a thread's reply in Slack is never said read.
-function toHim(history, app, visited) {
-    return history.some(notice => notice.chimes && !notice.read && notice.at > visited
+// Whether a notice for Joel from `app` (in lower case) waits, which lights
+// a hushed program's mark and so lays its letter: one the notices daemon
+// says chimes, to him, or is a reply in a thread he follows (`followed`),
+// which makes no sound; unread, that came since he was last in its window
+// (`visited`, in milliseconds), since a thread's reply in Slack is never
+// said read. One that took the place of such a one unread stands for it
+// from when that one came (`standsFor`), so a conversation's next notice
+// neither takes its letter nor lays one anew once he's been there.
+function forHim(history, app, visited) {
+    const since = notice => Math.max(notice.standsFor ?? 0,
+        notice.chimes || notice.followed ? notice.at : 0);
+    return history.some(notice => !notice.read && since(notice) > visited
         && String(notice.app ?? "").toLowerCase() === app);
 }
 

@@ -1106,7 +1106,7 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     the agents to be top level"). Its Return steps in to the session, selected under its
     cell's heading, which says where it stands in the agents daemon's own words, and the
     session's Return steps into what it asks, whose first goes to its window. With the
-    launcher shut it lies as a letter beside the cat, the puppy sitting by it while it waits.
+    launcher shut the puppy holds it out as a letter by the cat, after her walk and its round.
     """
     machine = desktop.machine
     desktop.pi_session()
@@ -1122,11 +1122,11 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
     asked = desktop.mark()
     desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": question})
     try:
-        puppy_stands = ledge_holds(1, "puppyWaiting")
-        desktop.reported("sits cat ", puppy_stands, asked)
+        puppy_stands = ledge_holds(1, offers=True)
+        desktop.reported("sits cat ", puppy_stands, asked, timeout=dt.timedelta(seconds=60))
         if desktop.values["shots"]:
-            # The cat goes to its seat anew at each scale and the row comes up beside it
-            # again, so each shot waits for the puppy to stand, then for all of it to rest.
+            # The cat goes to its seat anew at each scale and the puppy brings the mail to it
+            # again, so each shot waits for it to hold the letter out, then for all to rest.
             shot_at_joels_scales(
                 desktop,
                 "ledge-puppy-on-duty",
@@ -1185,8 +1185,8 @@ def test_a_session_wanting_joel_waits_on_him_as_the_session(desktop: Desktop) ->
         answered_in_place(desktop, since)
     finally:
         desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-    # Nobody waits any more, so the puppy bows and goes, and its letter with it.
-    desktop.reported("sits cat ", ledge_holds(0, None), stood)
+    # Nobody waits any more, so the puppy bags its letter and goes: her walk, then its round.
+    desktop.reported("sits cat ", ledge_holds(0, offers=None), stood, dt.timedelta(seconds=60))
 
 
 def answered_in_place(desktop: Desktop, since: str) -> None:

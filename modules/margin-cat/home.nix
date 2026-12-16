@@ -90,7 +90,7 @@
     # the option's own.
     jitsusama.quickshell.notices.reach = lib.mkOverride 1100 "count";
     # Each screen's cat, beside it rather than a surface of its own, and
-    # the ledge beside each: its letters and the puppy on duty.
+    # the ledge beside each: its letters and the puppy that brings them.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;
     xdg.configFile."quickshell/surfaces/MarginCatLedge.qml".source = ./MarginCatLedge.qml;
     # Quickshell makes a folder's types known only for folders it found
@@ -107,15 +107,18 @@
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
     xdg.configFile."quickshell/surfaces/MarginCatLedges.js".source = ./MarginCatLedges.js;
     xdg.configFile."quickshell/surfaces/MarginCatLetters.js".source = ./MarginCatLetters.js;
+    xdg.configFile."quickshell/surfaces/MarginCatMail.js".source = ./MarginCatMail.js;
     xdg.configFile."quickshell/surfaces/MarginCatPaths.js".source = ./MarginCatPaths.js;
     xdg.configFile."quickshell/surfaces/MarginCatPlays.js".source = ./MarginCatPlays.js;
     xdg.configFile."quickshell/surfaces/MarginCatPosed.js".source = ./MarginCatPosed.js;
+    xdg.configFile."quickshell/surfaces/MarginCatPosts.js".source = ./MarginCatPosts.js;
     xdg.configFile."quickshell/surfaces/MarginCatPuppy.js".source = ./MarginCatPuppy.js;
     xdg.configFile."quickshell/surfaces/MarginCatRoutes.js".source = ./MarginCatRoutes.js;
     xdg.configFile."quickshell/surfaces/MarginCatRuns.js".source = ./MarginCatRuns.js;
     xdg.configFile."quickshell/surfaces/MarginCatShown.js".source = ./MarginCatShown.js;
     xdg.configFile."quickshell/surfaces/MarginCatStacked.js".source = ./MarginCatStacked.js;
     xdg.configFile."quickshell/surfaces/MarginCatTiles.js".source = ./MarginCatTiles.js;
+    xdg.configFile."quickshell/surfaces/MarginCatTrots.js".source = ./MarginCatTrots.js;
     xdg.configFile."quickshell/surfaces/MarginCatWays.js".source = ./MarginCatWays.js;
     xdg.configFile."quickshell/surfaces/MarginCatFalls.js".source = ./MarginCatFalls.js;
     xdg.configFile."quickshell/surfaces/MarginCatFloats.js".source = ./MarginCatFloats.js;

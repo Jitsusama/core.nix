@@ -11,6 +11,7 @@ use crate::link::{
 use crate::mesh;
 use crate::store::Store;
 use crate::wire::Fare;
+use serde_json::Value;
 use std::collections::HashSet;
 use std::io;
 use tokio::io::AsyncWrite;
@@ -227,9 +228,13 @@ impl<S: Store> End<S> {
             // Noted as sent before it is written, since a far end slow
             // to read it is no reason to tell its sender it went
             // nowhere; a write that fails ends the link, and the next
-            // sends it again.
-            self.store.note_far_has(&self.other, &id, true);
-            self.fared(&id, Fare::Sent);
+            // sends it again. One that only follows its sender is
+            // noted as held there: it reached nobody it was for. An
+            // end that follows is one its node keeps, which says to no
+            // node how a line fared: of such a line the note stands.
+            let sent = !self.only_follows(lives.as_ref(), &body);
+            self.store.note_far_has(&self.other, &id, sent);
+            self.fared(&id, if sent { Fare::Sent } else { Fare::There });
             let path = self.path_of(own, &body, &mut linked);
             send(writing, &Frame::Message { id, body, path }).await?;
         }
@@ -237,11 +242,24 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
+    /// Whether `body`, a message this end sends, goes only after its
+    /// own sender ([`usable::Lives::for_its_sender_alone`]), as
+    /// `lives` says where its batch judged any: such a one is noted
+    /// as held at the far end and not as sent there, so the node
+    /// still tells its sender where it reached nobody it was for.
+    fn only_follows(&self, lives: Option<&usable::Lives>, body: &Value) -> bool {
+        lives.is_some_and(|lives| {
+            lives.for_its_sender_alone(body, |earlier| self.store.message(earlier))
+        })
+    }
+
     /// Where the sessions the other end sent and every machine known
     /// live now, as a message is judged by ([`usable::Lives`]), the
     /// other end a worker or not as this end sends to it
     /// ([`Self::sends_to_a_worker`]), and a machine a reach holds as
-    /// one ([`Self::holds_lines_for_a_hold`]). The reading is asked of the store
+    /// one ([`Self::holds_lines_for_a_hold`]); an answer follows its
+    /// sender there where this end reached the other as a worker
+    /// ([`usable::Lives::following`]). The reading is asked of the store
     /// at each use and never kept across a wait, so what was built of
     /// it is the one every link on this thread shares
     /// ([`usable::known`]). What comes of it is kept across waits: a
@@ -266,6 +284,8 @@ impl<S: Store> End<S> {
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker() || self.holds_lines_for_a_hold();
         let known = usable::known(&self.store.reading(), now());
-        usable::Lives::among(known, &self.other, worker).hearing(self.spoken.values())
+        usable::Lives::among(known, &self.other, worker)
+            .hearing(self.spoken.values())
+            .following(self.worker)
     }
 }

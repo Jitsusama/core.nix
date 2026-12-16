@@ -63,6 +63,30 @@ function of(notice, ask, token, card) {
     };
 }
 
+// A notice as the history has it, made of the daemon's record (`notice`)
+// and what the daemon made of it for its card (`card`): its words plain,
+// as the shell's own readers of it find and withdraw notices by what they
+// said; its rows and their drawers are the daemon's. Only what's named
+// here reaches a reader of the history, so what sounds and what lies for
+// Joel are read here by the daemon's own names for them.
+function past(notice, card) {
+    return {
+        id: notice.id, at: notice.at, app: notice.app, entry: notice.entry,
+        summary: notice.summary, body: card.words.plain,
+        urgency: notice.urgency, category: notice.category, low: notice.low,
+        urgent: notice.urgent, held: notice.held, missed: notice.missed, level: notice.level,
+        read: notice.read, readHow: notice.readHow, readAt: notice.readAt,
+        withdrawn: notice.withdrawn, waits: notice.waits, transient: notice.transient,
+        chimes: notice.chimes ?? false, alarms: notice.alarms ?? false,
+        followed: notice.followed ?? false, standsFor: notice.standsFor ?? 0,
+        left: notice.left ?? undefined, leftAt: notice.leftAt ?? undefined,
+        raisedAt: notice.raisedAt,
+        // The session that raised it, so it stands under that session in
+        // What Needs Me (ForYouCells.js's raisedBy).
+        cell: notice.cell ?? null
+    };
+}
+
 // The notice a change leaves open: the one held, `was`, while the one made
 // of the daemon's new record, `now`, says the same, so a change no card
 // reads, as its being seen is, hands every reader the object it holds.

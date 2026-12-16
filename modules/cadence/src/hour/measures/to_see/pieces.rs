@@ -153,16 +153,38 @@ impl Opened {
         self.state == "opened" && self.field == "resolvedAt"
     }
 
-    /// How the look's opening is said, `when` being the words for
-    /// when: as marked as opened in the launcher where its time is
-    /// the launcher's, and else as stamped by a session's clock that
-    /// can run late, so the time isn't taken for when it was opened.
-    /// The hour's journal and `cadence landed` both say it with
-    /// these words, so the two can't come to say one fact two ways.
+    /// Whether its time is when a session resolved it as seen, and no
+    /// time of its opening: a look that only shows, which a session
+    /// resolves once it has been opened, at its clock's tick or as an
+    /// answer of his reaches it, writing its own time over the
+    /// launcher's. Its file holds no stamp of its opening that reads,
+    /// so it isn't said as stamped. It is told by the state and the
+    /// field alone, which rests on what `known`'s `shown_at` reads: a
+    /// resolved look's `resolvedAt` only where it left as seen, and an
+    /// answered one's never. A case of `known`'s holds the two
+    /// together, from a look's file to the words.
+    fn resolved_seen(&self) -> bool {
+        self.state == "resolved" && self.field == "resolvedAt"
+    }
+
+    /// How the look's time is said, `when` being the words for when,
+    /// by what its file holds: as marked as opened in the launcher
+    /// where the time is the launcher's; as resolved as seen by a
+    /// session where it is that and no time of an opening
+    /// (`resolved_seen`); and else as stamped as opened by a session's
+    /// clock. Either session's time is said as one that can run late,
+    /// so it isn't taken for when the look was opened. The hour's journal
+    /// and `cadence landed` both say it with these words, so the two
+    /// can't come to date a look two ways.
     #[must_use]
     pub fn opened_said(&self, when: &str) -> String {
         if self.in_launcher() {
             format!("was marked as opened in the launcher {when}")
+        } else if self.resolved_seen() {
+            format!(
+                "was resolved as seen {when} by a session, a time that follows its \
+                 opening and can run late"
+            )
         } else {
             format!("was stamped as opened {when}, by a session's clock, which can run late")
         }
@@ -417,7 +439,17 @@ pub fn rows(landings: &[Landing], known: &Known) -> Vec<Row> {
     rows
 }
 
-/// A landing that ended its session's run by his having seen it.
+/// What is said of a landing read as seen, to a person and in the
+/// hour's journal, after its change and its session: what it does to
+/// that session's run. It is the point the run is counted from and
+/// isn't said to end one, since the session can have landed after it
+/// and have a row still. Both say it with these words, so neither
+/// says of a row the other shows that it ended.
+pub const SEEN_SAID: &str = "is read as seen, so that session's run is counted from after it";
+
+/// A landing read as seen, which its session's run is counted from
+/// after: the one the run read back from the session's newest stops
+/// at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub change: String,
@@ -434,12 +466,14 @@ impl Seen {
     /// as the journals it was read from give them, and the look by its
     /// id as one short word ([`Opened::named`]), with its state and the
     /// field its time is from, so a wrong read can be traced to the
-    /// file. The run it ends is the one read back from the session's
-    /// newest landing: what that session landed after it still counts.
-    /// How the opening is dated is said in the words `cadence landed`
-    /// gives a person ([`Opened::opened_said`]): marked as opened in
-    /// the launcher, which is the file's word and no more, or stamped
-    /// by a session's clock, and never that he opened it or that the
+    /// file. What it does to the run is said in the words `cadence
+    /// landed` gives a person ([`SEEN_SAID`]): the run is the one read
+    /// back from the session's newest landing, so what that session
+    /// landed after this one still counts, and the landing isn't said
+    /// to end anything. How the look is dated is said in that
+    /// command's words too ([`Opened::opened_said`]): marked as opened
+    /// in the launcher, which is the file's word and no more, or by a
+    /// session's clock, and never that he opened it or that the
     /// launcher wrote the time, since neither is proof of a key of
     /// his and a session can write either ([`Opened::in_launcher`]).
     #[must_use]
@@ -450,7 +484,7 @@ impl Seen {
         let look = self.look.named();
         let opened = self.look.opened_said(&format!("after, at {at}"));
         format!(
-            "{} by {} is read as seen and ends that session's run: it reached his \
+            "{} by {} {SEEN_SAID}: it reached his \
              machine at {} and the look {look} ({state}, by its {field}) {opened}, \
              each in seconds",
             self.change, self.by, self.reached
@@ -458,10 +492,11 @@ impl Seen {
     }
 }
 
-/// Each landing among `landings` that ended its session's run by his
-/// having seen it: the one landing a run stopped at, not every one he
-/// has seen, with when it reached his machine and the look that saw
-/// it. A run ended so leaves the card without a word, so a wrong one
+/// Each landing among `landings` that its session's run is counted
+/// from after by his having seen it: the one landing the run, read
+/// back from the session's newest, stopped at, not every one he has
+/// seen, with when it reached his machine and the look that saw it.
+/// A run cut short so leaves the card without a word, so a wrong one
 /// could otherwise not be found.
 #[must_use]
 pub fn ended_seen(landings: &[Landing], known: &Known) -> Vec<Seen> {

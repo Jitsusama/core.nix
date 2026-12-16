@@ -871,7 +871,7 @@ fn colon_restart_starts_the_portal_installed_in_its_place_on_the_cell_it_showed(
         .set_read_timeout(Some(Duration::from_secs(2)))
         .expect("a wait that ends");
     let socket = node.socket.display().to_string();
-    let line = ["--wait", "--socket", &socket, "gate"];
+    let line = ["--wait", "--socket", &socket, "gate01"];
     let running = started("xterm-kitty", &line, node, home);
     let joined = |rows: &[String]| rows[0].starts_with("joined as ");
     let first = running.until("the cell over the line", joined)[0].clone();

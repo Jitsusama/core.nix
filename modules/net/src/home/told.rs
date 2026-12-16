@@ -15,6 +15,7 @@
 //! nothing.
 
 use std::env;
+use std::fmt::Write as _;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 
@@ -35,7 +36,9 @@ const MOST: usize = 256;
 
 /// The words after a device's name that change it rather than read it;
 /// `apps` changes it only with an app's act after it.
-const ACTS: [&str; 7] = ["mode", "heat", "cool", "press", "wake", "pair", "forget"];
+const ACTS: [&str; 8] = [
+    "mode", "heat", "cool", "press", "wake", "power", "pair", "forget",
+];
 
 /// Who started this `home`: the process above it, its program where it can
 /// be read, and the mark a pi session's command carries, where it does.
@@ -96,6 +99,30 @@ pub fn asked(ask: &Value, asker: &Asker, answer: &Value) -> String {
         "net: home: {act} asked of {} by {by}{whose}: {ended}",
         field("device")
     )
+}
+
+/// The daemon's line for what a TV's power step came to on `device`, by
+/// its id, `line` as the command says it at a terminal, ending in a
+/// newline or not.
+#[must_use]
+pub fn came(device: &str, line: &str) -> String {
+    format!("net: home: {device}: {}", line.trim_end())
+}
+
+/// The daemon's block for an act of `device` that failed, the kit's
+/// whole `text`, its try line with it: each line that says anything
+/// opening as Home's and the device's, so a reader finds every line of
+/// one failure under the device it was of, each ending in a newline, so
+/// the block is written whole in one call; none where nothing is said.
+#[must_use]
+pub fn failed(device: &str, text: &str) -> String {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .fold(String::new(), |mut block, line| {
+            // Writing to a String can't fail.
+            let _ = writeln!(block, "net: home: {device}: {line}");
+            block
+        })
 }
 
 /// Tells the journal of an act typed to `home`, as `words` name it, and

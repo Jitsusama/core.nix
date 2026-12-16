@@ -48,6 +48,7 @@ use crate::link::tally::Tally;
 mod gone;
 mod held;
 mod laid;
+pub(super) mod links;
 mod listed;
 mod rows;
 
@@ -308,6 +309,9 @@ pub struct Folders {
     /// The machine rows last read of the claims folder, which every
     /// clone of this store reads and keeps between asks.
     rows: Arc<rows::Rows>,
+    /// The sessions gone last read of the claims folder, kept between
+    /// asks as the rows are ([`gone`]).
+    gone: Arc<gone::Kept>,
     /// What each worker's links left to be watched once they ended,
     /// until the machine's one watch takes it up.
     watched: super::left::Watched,
@@ -781,6 +785,7 @@ impl Folders {
             listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
+            gone: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
             scan_gate: Arc::default(),
@@ -873,15 +878,6 @@ impl Folders {
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
             Err(error) => Err(error.into()),
         }
-    }
-
-    /// When each link with `machine` kept here ended, oldest first; none
-    /// for a machine whose name isn't safe as a file's, or never ended.
-    fn ended_at(&self, machine: &str) -> Vec<i64> {
-        safe(machine)
-            .ok()
-            .and_then(|name| read(&self.claims.join(format!("{name}.ended"))))
-            .unwrap_or_default()
     }
 
     /// Each presence in the folder, as [`Self::presence_records`] reads it.
@@ -2420,6 +2416,10 @@ impl Store for Folders {
         read(&self.claims.join(format!("{}.refused", safe(machine).ok()?)))
     }
 
+    fn link_refused_at(&self, machine: &str) -> Option<i64> {
+        self.refused_at(machine)
+    }
+
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
         let file = self.claims.join(format!("{}.refused", safe(machine)?));
         match fs::remove_file(file) {
@@ -3859,15 +3859,6 @@ struct Saying {
     before: Option<(String, Value)>,
     now: Option<(String, Value)>,
     later: bool,
-}
-
-/// A session another machine ran, as kept once let go here.
-#[derive(Deserialize, serde::Serialize)]
-struct Gone {
-    /// When it was let go, in milliseconds since the epoch.
-    at: i64,
-    /// Its presence, as its machine last wrote it.
-    presence: Value,
 }
 
 /// Now, in milliseconds since the epoch.

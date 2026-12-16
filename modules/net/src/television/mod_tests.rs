@@ -346,6 +346,30 @@ fn a_tv_never_heard_is_sent_its_wake_before_every_ask_but_the_first() {
     );
 }
 
+// A wake is heard by the TV's own page alone: another Samsung TV on at
+// the address eero last gave it, or a stranger's there while this machine
+// is away, would otherwise serve a TV in standby as answering.
+#[test]
+fn a_tv_is_heard_awake_only_by_its_own_page_saying_on() {
+    use crate::sources::samsung::tests as tv;
+    let own = tv::answer();
+    let pages = [
+        (own.clone(), true),
+        (own.replace(tv::MAC, "02:00:00:00:00:91"), false),
+        (own.replace("wifiMac", "wiredMac"), false),
+        (
+            own.replace("\"PowerState\": \"on\"", "\"PowerState\": \"standby\""),
+            false,
+        ),
+    ];
+    let judged: Vec<bool> = pages.iter().map(|(page, _)| on_as(page, tv::MAC)).collect();
+    let wanted: Vec<bool> = pages.iter().map(|(_, awake)| *awake).collect();
+    assert_eq!(
+        judged, wanted,
+        "a page was heard awake that wasn't the TV's own saying on, or the TV's wasn't"
+    );
+}
+
 #[test]
 fn the_answers_say_the_device_the_key_and_what_was_heard() {
     let tv = device("Living", &["television"], &[]);

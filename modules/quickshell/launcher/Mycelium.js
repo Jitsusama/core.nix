@@ -163,13 +163,18 @@ function lenders() {
     return names.filter((name, at) => names.indexOf(name) === at);
 }
 
-// Of the rows made lines for want of the launcher's own, `none` by place
-// and then key, those `lends` now answers a row for: each place with any,
+// Of the rows whose step holds only what the launcher itself has for them,
+// `bare` by place and then key, each saying whether it was made a `line`:
+// those served no act that hold what Agents lists under them, and those
+// that stand on a row of the launcher's own. Those whose making no longer
+// says what they hold are named, `nothing` answering of one, its place and
+// its key whether nothing is there now, or null where its place serves it
+// no more, which is named with them to be forgotten. Each place with any,
 // beside their keys.
-function came(none, lends) {
-    return Object.keys(none)
-        .map(place => [place, Object.keys(none[place])
-            .filter(key => lends(none[place][key]) !== null)])
+function turned(bare, nothing) {
+    return Object.keys(bare)
+        .map(place => [place, Object.keys(bare[place]).filter(
+            key => nothing(bare[place][key], place, key) !== bare[place][key].line)])
         .filter(one => one[1].length > 0);
 }
 

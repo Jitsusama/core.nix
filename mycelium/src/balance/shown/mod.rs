@@ -431,6 +431,9 @@ fn packs(pack: &Pack) -> Option<String> {
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
     }
+    if let Some(would) = &pack.would {
+        said.push_str(&would.said(named));
+    }
     let lacking = lacking(&pack.unsaid);
     if !lacking.is_empty() {
         let _ = write!(said, "; {lacking}");

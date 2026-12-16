@@ -354,6 +354,12 @@ LISTED_AT_MOST = 5_000
 ABOUT_AT_MOST = 8
 # The most of a machine's own words said on one line here.
 SAID_AT_MOST = 400
+# The most of a run's last complaint said: the node's longest refusal of a run is said
+# whole, what it rests on and its cause, and is about 800 letters. Of one longer the end is
+# said, from where a clause of it begins, and said to be the end.
+LAST_AT_MOST = 1200
+CLAUSE = re.compile(r"[.;:,)] ")
+ITS_END = "the end of what it said: "
 # What the node's command says last of a machine that takes only work tolerating what it
 # minds, as one being emptied does, each by its key; and the most keys a machine is taken
 # to mind. The gatherer only reads there, so it asks again saying it tolerates them.
@@ -463,14 +469,22 @@ def words(value: object) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def plain(said: str) -> str:
+def plain(said: str, most: int = SAID_AT_MOST) -> str:
     """Give words a machine chose as one line's worth, with nothing a terminal acts on."""
-    return "".join(mark if mark.isprintable() else "?" for mark in said[:SAID_AT_MOST])
+    return "".join(mark if mark.isprintable() else "?" for mark in said[:most])
 
 
 def ending(said: str) -> str:
-    """Give the end of a run's last complaint as one line's worth: its cause is said last."""
-    return plain(said[-SAID_AT_MOST:])
+    """Give a run's last complaint whole, or of one too long its end from where a clause begins.
+
+    Its cause is said last, and a sentence that begins mid-word reads as a fault of whoever
+    said it.
+    """
+    if len(said) <= LAST_AT_MOST:
+        return plain(said, LAST_AT_MOST)
+    kept = said[-LAST_AT_MOST:]
+    begins = CLAUSE.search(kept) or re.search(r"\s", kept)
+    return ITS_END + plain(kept[begins.end() :] if begins else kept, LAST_AT_MOST)
 
 
 def minded(said: str, tolerated: tuple[str, ...]) -> tuple[str, ...] | None:
@@ -857,7 +871,7 @@ def unanswered(
     Or the watch's end, where the last the run complained of is the node's word of a run
     refused; or one that minds work, where it is the node's word of what the machine takes
     only work tolerating. `late` is the seconds it was stopped here after, where it was.
-    Of a long complaint the end is kept, where the node says the cause.
+    Its last complaint is said whole, and of one too long the end, where the cause is.
     """
     # Stopped here for its time, which is no word of the machine's.
     if late is not None:
@@ -1814,7 +1828,9 @@ class Watch:
             if why and end.tries + 1 < TRIES:
                 more.append(replace(end, due=self.settles(), stood=False, tries=end.tries + 1))
             elif why:
-                said = f"{end.what} is left to the daily pass: {end.whose}, {plain(why)}"
+                # Why holds a machine's last complaint, said whole already.
+                reason = plain(why, LAST_AT_MOST + SAID_AT_MOST)
+                said = f"{end.what} is left to the daily pass: {end.whose}, {reason}"
                 print(said, file=sys.stderr, flush=True)
             elif end.session and self.let_go(end.machine, machines):
                 said = f"{end.what} found its machine let go: {end.whose}"

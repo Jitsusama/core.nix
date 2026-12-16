@@ -91,6 +91,7 @@ mod held_before;
 mod held_here;
 mod kept_told;
 mod line_kept;
+mod link_fared;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
@@ -139,6 +140,9 @@ mod formed;
 pub use formed::Formed;
 pub(crate) mod document;
 mod given;
+mod given_to_run;
+pub mod glimpse;
+pub use given_to_run::Given;
 mod glyph;
 mod holds_kept_in;
 pub use holds_kept_in::holds_kept_in;
@@ -202,6 +206,7 @@ use start_refused::{
 mod starts;
 mod starts_of;
 mod stops;
+mod stops_starts;
 mod stuck;
 mod team;
 pub(crate) mod tie;
@@ -617,18 +622,6 @@ fn ticking(period: Duration) -> tokio::time::Interval {
     every
 }
 
-/// Says how the read of the messages the store held at start `ended`
-/// where it failed, and that each ask from then on reads the part of
-/// them the node held by then, as the asks that waited for it do.
-fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
-    if let Err(error) = ended {
-        said!(
-            "the messages the store holds couldn't all be read, so what asks of them from \
-             here on reads the part that was: {error}"
-        );
-    }
-}
-
 /// Takes each client of the node's socket, and each worker of its worker
 /// socket where it serves one, serving each in a task of its own, apart
 /// from the node's loop, so a step of the loop that waits keeps none in
@@ -656,7 +649,7 @@ async fn take_clients<S: Store>(
     let read = shared.at_start.begin();
     let node = shared.clone();
     tokio::spawn(async move {
-        read_ended(&reading.await);
+        before_read::read_ended(&reading.await);
         // Let go here, however the read ended, so no ask waits on.
         drop(read);
         node.builds.taking.notify_one();
@@ -2163,11 +2156,11 @@ fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
         format!("{machine}{DECLINED_NOW}"),
         format!("{machine}{LAUNCHER_REFUSED}"),
         format!("{machine}{}", enters::CANT_BEGIN_IN),
+        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let whole = [
         format!("{machine}{STARTS_NO_SESSIONS}"),
         format!("{machine}{NO_HOME_TO_START}"),
-        format!("{machine}{}", start::AT_HOME_STRICTLY),
     ];
     let unended = format!(" ended on {machine}{NOTHING_REOPENED}");
     opens.iter().any(|said| why.starts_with(said.as_str()))
@@ -2643,178 +2636,6 @@ fn grouped(sessions: &[Session], machine: &str) -> BTreeMap<String, Vec<String>>
         .collect()
 }
 
-/// What a node is given to run with besides its seams.
-pub struct Given {
-    /// The quests this machine shares, whose files its links carry.
-    pub sharing: Option<Places>,
-    /// How it starts the sessions it is asked to, if it starts any.
-    pub starter: Option<Starter>,
-    /// Whether it starts an agent's held session through the launcher
-    /// its fence declares, as a node on a Mac must ([`facts::FENCES_HELD`]).
-    /// It says this to its realm as [`facts::Machine::fences_held`], so
-    /// what it says and what it does are one value.
-    pub fences_held: bool,
-    /// Whether it counts how busy its machine's processors are, as a
-    /// node measuring the machine it runs on does. The count moves with
-    /// whatever else runs there, so a node standing in for another
-    /// machine, as a test's does on its builder, leaves it unsaid.
-    pub counts_busy: bool,
-    /// The queue's record another account than its own keeps, as a
-    /// room's worker does, read for what its machine's queue would start
-    /// now ([`facts::Sources::told_queue`]); none where its own account
-    /// keeps the queue.
-    pub queue_record: Option<PathBuf>,
-    /// The folder it keeps the records of the person's stops in, which
-    /// its machine's sessions read ([`crate::stop_kept`]): the one its
-    /// start told it of, never one an ask names; none where it keeps
-    /// none.
-    pub stops: Option<PathBuf>,
-    /// How it keeps the refusals of links whose way in turned it away.
-    pub refusals: Refusals,
-    /// This machine's sessions' steer inboxes.
-    pub steers: PathBuf,
-    /// The quests' waiting files, which its cells' forages say.
-    pub waiting: PathBuf,
-    /// How it keeps its machine awake while it holds sessions.
-    pub awake: Awake,
-    /// The socket its machine's updater takes asks on.
-    pub updater: PathBuf,
-    /// The files it serves in the daemon interface, as kinds of their own.
-    pub serves: BTreeMap<String, served::Source>,
-    /// The providers' programs asked what machines they could make.
-    pub providers: Vec<String>,
-    /// Where it keeps each machine it makes and lets go.
-    pub book: Book,
-    /// The marks of the machines it was given by `--via`, and the budget
-    /// its makes are held to.
-    pub demand: demand::Given,
-    /// The realms its messages may go to and come from, and where it
-    /// keeps each crossing.
-    pub flows: Flows,
-    /// Where the harness marks each session it parks here.
-    pub parked: PathBuf,
-    /// The realm's folder of held sessions on this machine.
-    pub held: PathBuf,
-    /// The folder of the mesh's own store on this machine, where the
-    /// realm's messages and presences are kept, as the node's store was
-    /// opened on it.
-    pub mesh: PathBuf,
-    /// Mycelium's own folder on this machine, where its realm, its
-    /// claims and its ledgers are kept: the very folder its shares keep
-    /// their ledgers in, where it shares, or it says no folder at all
-    /// ([`folders_said`]).
-    pub state: PathBuf,
-    /// Where its membership reads which machines it holds off, if it
-    /// reads any, which it says with its folders ([`folders_said`])
-    /// for the word that holds one off to know it is read.
-    pub holds: Option<PathBuf>,
-    /// Where the machine tells who runs its processes, which says whether
-    /// a client asking to steer as the person is an agent's.
-    pub processes: Processes,
-    /// Where it keeps each carry an orchestrator ordered, a line each.
-    pub carries: PathBuf,
-    /// Where it keeps each command it runs, and who may say how a fenced
-    /// one runs.
-    pub runs: run::Given,
-    /// Where pi's hosts each keep their record of the sessions they hold,
-    /// which proves who owns a session a host holds.
-    pub hosts: PathBuf,
-    /// Where it keeps who orchestrates which quests, as each orchestrator
-    /// told it (`carry::chain`).
-    pub orchestrations: PathBuf,
-    /// Where pi keeps each session's log, whose first line says which
-    /// session it continues.
-    pub logs: PathBuf,
-    /// Where it keeps what the person says to sessions through it.
-    pub words: words::Book,
-    /// Where this machine's configuration declares it, whose fences say
-    /// what ground a carry ordered from here may land on.
-    pub declared: PathBuf,
-    /// The networks it guards, as it was started with them.
-    pub guards: Guards,
-    /// The folder its receptors each say how they stand in, if it serves
-    /// any (`receptor`).
-    pub receptors: Option<PathBuf>,
-    /// The person's table of which receptors' climbs are said, as a
-    /// sealed file (`stimuli`); unnamed, every source is silent.
-    pub stimuli: Option<PathBuf>,
-    /// The person's table of which units of outside sources its cells
-    /// may sense, as a sealed file (`sense::Open`); unnamed, none is.
-    pub senses: Option<PathBuf>,
-    /// The machines files naming the builders this machine sends Nix
-    /// builds to, and how each is heard.
-    pub builders: builders::Given,
-    /// Where it keeps each placement it makes, if it keeps them
-    /// (`placements`).
-    pub placements: Option<placements::Log>,
-    /// The socket its machine's own health daemon answers on, if it asks
-    /// one (`own_health`).
-    pub health: Option<PathBuf>,
-    /// The quests' scratch folders, whose webs its cells murmur in, if it
-    /// serves their murmurs (`murmur`).
-    pub scratch: Option<PathBuf>,
-    /// Where it keeps what it would do to ease its machine, and how
-    /// often it looks, if it looks (`carry::easing`).
-    pub eases: Option<Eases>,
-    /// How it lets the links of machines nothing keeps rest, if it
-    /// does (`rested`): said as it starts and read never after, so a
-    /// node that starts dials every way it is given.
-    pub rests: Option<link::at_rest::Pace>,
-    /// The file of the machines its looks may carry onto, a name a
-    /// line, if it is held to one ([`EasesOnto`]).
-    pub eases_onto: Option<PathBuf>,
-    /// The file its machine's desktop keeps one word in, `here` or
-    /// `away`, as the person is at the machine or not, if it is told
-    /// of one: read each time it says its machine
-    /// ([`facts::Machine::here_mark`]).
-    pub here_mark: Option<PathBuf>,
-    /// The folder it keeps the lines of its holds in, if it is told
-    /// of one; told of none, it keeps them beside its record of
-    /// carries ([`holds_kept_in`]).
-    pub holds_kept: Option<PathBuf>,
-    /// Whether it begins sessions again after a boot, or was told
-    /// to begin none (`--boot-begins-none`).
-    pub after_boot: AfterBoot,
-    /// How it lets go of the trees a carry it ordered left here, once the
-    /// carry has arrived, if it does (`carry::settle`).
-    pub settles: Option<Settles>,
-    /// The machine this one borrows model calls from, if it borrows any
-    /// (`lend`): a worker's maker, through the link it was accepted by.
-    /// Named on the node's own command line; with none, a lend asked
-    /// here is refused, so a lender's own node hands on no lend.
-    pub lends_from: Option<String>,
-    /// The folders this machine writes the tokens the machine it borrows
-    /// from feeds it into, if it takes any (`lend::lender::feeds`): each
-    /// one's set-group bit gives each file the folder's group, whose
-    /// members alone read them.
-    pub feeds_to: Option<crate::lend::lender::feeds::Folders>,
-    /// What this machine lends the machines it made, as its sealed file
-    /// says, if it lends any (`lend::lender`): their links' ends answer
-    /// each lend they ask by it, and refuse every one without it. Made
-    /// by whoever runs the node, so its stop can wait on its lends.
-    pub lend: Option<Arc<crate::lend::lender::Lender>>,
-    /// Where this machine's sessions, running as another account, are
-    /// present and speak on the mesh through the node, if they do, as a
-    /// worker machine's do (`worker`).
-    pub worker: Option<Worker>,
-    /// The gates this machine answers for the workers it names, the one
-    /// start a worker may ask of it, if it answers any (`gate`).
-    pub gates: Option<Arc<crate::gate::Gates>>,
-    /// What it takes a signed build with when asked (`take`).
-    pub builds: crate::take::Given,
-    /// The command it runs, its words whole, for each secret a session on
-    /// another machine asks for (`secret_asks`); empty, it runs none.
-    pub secret_asks: Vec<String>,
-    /// The command it runs, its words whole, for a search of what
-    /// sessions on this machine wrote (`recall`); empty, it runs none
-    /// and answers each session asked of this machine as unread.
-    pub recalls: Vec<String>,
-    /// The command it runs, its words whole, to say the entries of a
-    /// session's log on this machine (`entries`); empty, it runs none
-    /// and refuses each ask for them.
-    pub entries: Vec<String>,
-}
-
 /// How long a machine made has to link: a provider's machine is ready in
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
@@ -3162,6 +2983,7 @@ where
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
     let eases = given.eases.clone();
     let eases_onto = given.eases_onto.clone();
+    let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
     // changes leaves nothing running.
@@ -3183,6 +3005,7 @@ where
     let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
+    let looking = tokio::spawn(shared.clone().looks_to_stop_and_start(looking));
     // Before a link takes a room's asks, so one that links while the
     // person's stop of agents' starts stands is stopped as it links.
     shared.machines_watched();
@@ -3357,6 +3180,7 @@ where
     saying_unread.abort();
     indexing.abort();
     judging_twice.abort();
+    looking.abort();
     shared.machines_stopped.unwatched();
     // Neither the easing, the resting of links, the keeping of
     // receptors nor the tidying of messages outlives the node.
@@ -7218,6 +7042,9 @@ struct Shared<S> {
     /// This machine's own health, as its health daemon last said it, which
     /// each measure and each link it keeps carries (`own_health`).
     health: own_health::Slot,
+    /// When it last looked at what it would stop or start, where it
+    /// looks, which each measure says (`stops_starts`).
+    stops_starts: stops_starts::Slot,
     /// The records its watches read, built once for each change and shared
     /// by every connection's.
     built: Arc<daemon::Built>,
@@ -7271,6 +7098,8 @@ struct Shared<S> {
     /// The words this machine's reader is run by to say a session's
     /// entries, none where it is given none (`entries`).
     entries: Arc<[String]>,
+    /// The daemons its sessions may glimpse, and those read now.
+    glimpses: Arc<glimpse::Glimpses>,
     /// The turns of the asks for entries this node answers at once,
     /// each kind's its own.
     entering: entries::Turns,
@@ -7569,98 +7398,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .served
             .kinds()
             .map(|kind| (kind.to_owned(), Vec::new()));
-        let [
-            sessions,
-            machines,
-            messages,
-            teams,
-            networks,
-            cells,
-            open,
-            words,
-            events,
-            receptors,
-            builders,
-            carries,
-            forages,
-            murmurs,
-            ties,
-            formed,
-            biddings,
-            arrangements,
-            ended,
-            fed,
-            hubs,
-            woven,
-            wanted,
-            hyphae,
-            ends,
-            gone,
-        ] = HOLDS.map(str::to_owned);
-        BTreeMap::from([
-            (
-                sessions,
-                // A session's busy, worksOn and paused are its presence's.
-                SESSION_LIVE.to_vec(),
-            ),
-            (
-                machines,
-                vec![
-                    "state",
-                    "measured_at",
-                    "power",
-                    "room",
-                    "reached",
-                    "disk_band",
-                ],
-            ),
-            // A message is said once and never changes, nor does an event.
-            (messages, Vec::new()),
-            (events, Vec::new()),
-            (teams, vec!["title", "worst", "counts", "members", "landed"]),
-            (networks, crate::networks::LIVE.to_vec()),
-            (cells, cell::LIVE.to_vec()),
-            // A hold says nothing more until it ends, when it is gone.
-            (open, vec!["waiting_on"]),
-            (words, vec!["taken_up", "answered", "failed"]),
-            (receptors, vec!["state", "read_at", "counts", "wanted"]),
-            (builders, vec!["state", "said", "heard_at"]),
-            // What was kept of a carry never changes; how it stands does.
-            (carries, vec!["state", "refused", "stuck", "failed"]),
-            (
-                forages,
-                vec![
-                    "purpose",
-                    "status",
-                    "documents",
-                    "waits",
-                    "lineage",
-                    "serves",
-                    "relies",
-                    "doubles",
-                    "borrows",
-                ],
-            ),
-            (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
-            (ties, tie::LIVE.to_vec()),
-            (formed, vec!["left"]),
-            (biddings, vec!["mode", "by", "surface", "at"]),
-            (arrangements, arrangements::LIVE.to_vec()),
-            (ended, ended::LIVE.to_vec()),
-            // A cell fed again is fed later, and of another kind maybe.
-            (fed, vec!["at", "kind"]),
-            (hubs, hub::LIVE.to_vec()),
-            (woven, woven::LIVE.to_vec()),
-            // A unit wanted says nothing more until it isn't, when it is
-            // gone.
-            (wanted, Vec::new()),
-            (hyphae, hyphae::LIVE.to_vec()),
-            (ends, ended::every::LIVE.to_vec()),
-            (gone, ended::gone::LIVE.to_vec()),
-        ])
-        .into_iter()
-        .chain(served)
-        .collect()
+        kinds::live().into_iter().chain(served).collect()
     }
 
     // A session's presence is most of its record, and its time moves at
@@ -7733,7 +7471,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             arrangements::KIND => return Some(self.arrangements.records()),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
-            "machine" => Some(self.machine_records()),
+            "machine" => Some(self.machines_served()),
             "message" => return Some(self.message_records()),
             team::KIND => Some(self.teams_told(&self.telling()).as_ref().clone()),
             unanswered::KIND => Some(self.unanswered_records()),
@@ -7753,6 +7491,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             woven::KIND => return Some(self.woven_records()),
             hyphae::KIND => return Some(self.hyphae.records()),
             sensing::KIND => Some(self.sensing.records()),
+            starts::KIND => Some(self.starts.records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
             _ => self.served.shown(kind),
@@ -7831,6 +7570,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A quest comes, goes or changes in the store, as a look at it
             // finds.
             hyphae::KIND => Some(self.hyphae.told()),
+            // A start that began a hold is kept, says how its hold ended
+            // or is let go, as the book is told.
+            starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
     }
@@ -10522,6 +10264,7 @@ impl<S: Store> Shared<S> {
             secret_asks,
             recalls,
             entries,
+            glimpses,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let relays = if worker.is_none() {
@@ -10584,7 +10327,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
-            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
+            biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
             arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
@@ -10695,6 +10438,7 @@ impl<S: Store> Shared<S> {
             measured: Arc::default(),
             saturation: Arc::default(),
             health: keep_own_health(health),
+            stops_starts: stops_starts::Slot::default(),
             built: Arc::default(),
             receptors: held,
             stimuli,
@@ -10717,6 +10461,7 @@ impl<S: Store> Shared<S> {
             recalls: recalls.into(),
             recalls_afar: Arc::new(tokio::sync::Semaphore::new(recall::AFAR_AT_ONCE)),
             entries: entries.into(),
+            glimpses: Arc::new(glimpse::Glimpses::new(glimpses)),
             entering: entries::Turns::default(),
             launches_as,
             launches_home: launches_as.and_then(enters::home_of),
@@ -13264,27 +13009,22 @@ impl<S: Store> Shared<S> {
             .records(jiff::Timestamp::now().as_second(), &purposes)
     }
 
-    /// Every machine of the realm as the daemon interface holds it, each
-    /// saying whether it is this one, and this one whether its boot's
-    /// first look is over ([`Self::first_look_over`]).
+    /// Every machine of the realm as the node holds it, each saying
+    /// whether it is this one, and this one whether its boot's first
+    /// look is over ([`Self::lays_own_word`]). The `machine` kind is
+    /// served with more laid on each ([`Self::machines_served`]).
     fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
         let kind = "machine";
         self.known_machines()
             .into_iter()
             .map(|machine| {
                 let heard = millis_at(&machine.measured_at);
-                let name = machine.name.clone();
                 let mut fields = json_of(&machine);
                 if let Some(fields) = fields.as_object_mut() {
-                    let here = name == self.machine;
-                    fields.insert("here".to_owned(), here.into());
-                    if here {
-                        let over = self.first_look_over();
-                        fields.insert("first_look_over".to_owned(), over.into());
-                    }
+                    self.lays_own_word(&machine.name, fields);
                 }
-                let record = daemon::record(kind, &name, heard, fields);
-                (daemon::key(kind, &name), record)
+                let record = daemon::record(kind, &machine.name, heard, fields);
+                (daemon::key(kind, &machine.name), record)
             })
             .collect()
     }
@@ -13975,11 +13715,10 @@ impl<S: Store> Shared<S> {
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
-            taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             found_queue: self.found_queue.file.clone(),
-            ..facts::Sources::here()
+            ..facts::Sources::taking(&self.builds)
         };
         // Its room's minute is read from the kernel easing reads, so the
         // two judge this machine by the same pressure.
@@ -14033,6 +13772,7 @@ impl<S: Store> Shared<S> {
         // Whether the person is at it, where the node is told the
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
+        here.stops_and_starts = self.stops_starts.said();
         here
     }
 
@@ -15310,7 +15050,7 @@ impl<S: Store> Shared<S> {
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
-            Request::Bidden(heard) => self.bidden_asked(heard),
+            Request::Bidden(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -24157,7 +23897,7 @@ impl<S: Store> Shared<S> {
             no_echo: resumes,
         };
         let (processes, kept) = (self.processes.clone(), self.kept_holds());
-        let command = self.as_declared(&command);
+        let (command, ends) = (self.as_declared(&command), self.tells_end());
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (unkept, begun) = tokio::task::spawn_blocking(move || {
@@ -24167,7 +23907,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let id = hold::new_id();
+            let (id, told) = (hold::new_id(), (within.as_slice(), command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -24177,8 +23917,8 @@ impl<S: Store> Shared<S> {
                     tree.name.escape_debug()
                 ))
             });
-            let told = (within.as_slice(), command.as_slice());
-            let held = starter.start_named(id.clone(), &realm, &begins, told, (true, how), reads);
+            let ends = (reads, Some(ends));
+            let held = starter.start_ending(id.clone(), &realm, &begins, told, (true, how), ends);
             if held.is_err() {
                 kept.unsay_tree(&id);
             }
@@ -25800,8 +25540,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
-        Ok(Request::Arrange(asked)) => shared.arrange_asked(asked).await.into(),
+        Ok(of @ (Request::Bid(_) | Request::Arrange(_))) => shared.of_a_surface(of).await.into(),
+        Ok(Request::Bidden(heard)) => shared.bidden_asked(heard).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -27212,6 +26952,7 @@ mod tests {
     use crate::record;
     use crate::record::Intent;
     use crate::share::exchange::Say;
+    use crate::stand_in::HOLDS;
     use crate::store::memory::Memory;
     use crate::wire::Taking;
 
@@ -27568,6 +27309,8 @@ mod tests {
     mod kept_twice;
     // And when a boot's first look at them is over.
     mod first_look;
+    // And how its link with each other machine fared, by its record.
+    mod link_fared;
     // And the holds it stood in before, said there once it is back.
     mod held_before;
     // And its row where no presence of it outlasted the boot.
@@ -27787,7 +27530,7 @@ mod tests {
         crate::stand_in::program(
             &holder,
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\necho held\n",
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
                 given.display()
             ),
         );
@@ -27964,6 +27707,7 @@ mod tests {
             secret_asks: Vec::new(),
             recalls: Vec::new(),
             entries: Vec::new(),
+            glimpses: Vec::new(),
         }
     }
 
@@ -28429,6 +28173,7 @@ mod tests {
             secret_asks: asks_secrets_with(socket),
             recalls: recalls_with(socket),
             entries: entries_with(socket),
+            glimpses: Vec::new(),
         }
     }
 
@@ -28474,6 +28219,7 @@ mod tests {
             linked: Arc::new(|_| false),
             own: None,
             counted: false,
+            starts_under: None,
             harness: crate::take::harness::Places {
                 profile: &crate::take::harness::HARNESS,
                 asks: beside("asks"),
@@ -57860,7 +57606,7 @@ esac
         crate::stand_in::program(
             &holder,
             &format!(
-                "#!/bin/sh\nprintf %s \"${{{}-unset}}\" > {}\necho held\n",
+                "#!/bin/sh\nprintf %s \"${{{}-unset}}\" > {}\n{HOLDS}",
                 start::WORKER_SOCKET_SAID,
                 told.display()
             ),
@@ -57998,7 +57744,7 @@ esac
             &holder,
             &format!(
                 "#!/bin/sh\necho began >> {began}\n\
-                 while [ ! -e {gate} ]; do sleep 0.01; done\necho held\n",
+                 while [ ! -e {gate} ]; do sleep 0.01; done\n{HOLDS}",
                 began = began.display(),
                 gate = gate.display(),
             ),
@@ -65665,7 +65411,7 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.path().join("holder"),
             &format!(
-                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\necho held\n",
+                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n{HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -65903,7 +65649,7 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.path().join("holder"),
             &format!(
-                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\necho held\n",
+                "#!/bin/sh\n: > '{}'\nwhile [ ! -e '{}' ]; do sleep 0.01; done\n{HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -65958,7 +65704,7 @@ exec sleep 30 >/dev/null 2>&1
             &dir.path().join("holder"),
             &format!(
                 "#!/bin/sh\n: > '{0}'\nwhile [ ! -e '{1}' ] && [ -e '{0}' ]; do sleep 0.01; done\n\
-                 echo held\n",
+                 {HOLDS}",
                 began_at.display(),
                 release.display()
             ),
@@ -66330,10 +66076,9 @@ exec sleep 30 >/dev/null 2>&1
             &format!(
                 "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\n\
-                 until [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
-                 done\necho held\n",
+                 done\n{HOLDS}",
                 dir.join("given").display(),
                 dir.join("held").display()
             ),

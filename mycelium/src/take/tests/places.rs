@@ -183,6 +183,7 @@ pub(super) fn stood() -> Stood {
         realm: Some("work".to_owned()),
         linked: Arc::new(|_| false),
         own: None,
+        starts_under: None,
         counted: false,
         harness: harness::Places {
             profile: &harness::HARNESS,

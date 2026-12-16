@@ -28,7 +28,9 @@ mod basin;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod lends;
 mod raw;
+mod rules_told;
 mod seal;
 mod surfaces;
 mod trees;
@@ -38,6 +40,7 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
@@ -219,6 +222,10 @@ pub struct Declared {
     /// number where it says none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sessions_at_most: Option<u32>,
+    /// The share of its cores it lends to runs while it holds sessions
+    /// ([`Lends`]); all of them where it says none.
+    #[serde(default, skip_serializing_if = "Lends::is_none")]
+    pub lends_with_sessions: Lends,
     /// The command an agent session starts with there, by realm, such as
     /// `pi` in one and `pi-claude` in another, for whatever starts one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1049,26 +1056,26 @@ fn without_a_runs_needs(mut rule: serde_json::Value, key: &str, at: usize) -> se
         let all = named.len();
         named.retain(|need| need.get("cores").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names cores, and cores are a run's need, never a start's, \
                  so they're left out of it and the rest of it stands"
-            );
+            ));
         }
         let all = named.len();
         named.retain(|need| need.get("memory").is_none());
         if named.len() < all {
-            said!(
+            rules_told::of_own(format_args!(
                 "{key} rule {at} names memory, and memory is a run's need, never a start's, \
                  so it's left out of it and the rest of it stands"
-            );
+            ));
         }
     }
     rule
 }
 
 /// The rules declared as `key`, each one not in the shape this build
-/// reads left out with why on the node's log, and each read without the
-/// cores and the memory it names ([`without_a_runs_needs`]).
+/// reads left out, the log told ([`rules_told`]), and each read without
+/// the cores and the memory it names ([`without_a_runs_needs`]).
 fn listed<'de, D, R>(said: D, key: &str) -> Result<Vec<R>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -1078,7 +1085,7 @@ where
         serde_json::Value::Array(rules) => rules,
         serde_json::Value::Null => Vec::new(),
         other => {
-            said!("what's declared of {key} isn't a list, so it's left out: {other}");
+            rules_told::no_list(key, &other);
             Vec::new()
         }
     };
@@ -1086,11 +1093,9 @@ where
         .into_iter()
         .enumerate()
         .filter_map(|(at, rule)| {
-            serde_json::from_value(without_a_runs_needs(rule, key, at))
-                .inspect_err(|error| {
-                    said!("{key} rule {at} isn't read, so it's left out: {error}");
-                })
-                .ok()
+            let rule = without_a_runs_needs(rule, key, at);
+            let told = |error: &_| rules_told::unread(key, at, &rule, error);
+            R::deserialize(&rule).inspect_err(told).ok()
         })
         .collect())
 }
@@ -1709,9 +1714,12 @@ mod standing;
 
 #[cfg(test)]
 mod tests {
+    mod basin;
     mod fells;
     mod for_a_person;
+    mod lends;
     mod on_no_pipe;
+    mod rules_heard;
     mod surfaces;
     use std::os::unix::fs::PermissionsExt;
 
@@ -3953,100 +3961,6 @@ mod tests {
             told(guest),
             1,
             "a guest's word keeps nothing, and its node's log says to say it of its host"
-        );
-    }
-
-    #[test]
-    fn a_cell_names_the_basin_it_is_one_of() {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let file = folder.path().join("declared.json");
-        fs::write(
-            &file,
-            r#"{"reach": ["internet", "moorage"], "outlives": [],
-                "costs_money": true, "taints": [], "basin": "shoal"}"#,
-        )
-        .expect("the configuration is written");
-        let declared = read(&file).expect("it reads");
-        assert_eq!(
-            declared.basin.as_deref(),
-            Some("shoal"),
-            "the basin reads as declared"
-        );
-        let longest = format!("b{}", "-1".repeat(31));
-        for named in ["basin-1", "9", longest.as_str()] {
-            fs::write(
-                &file,
-                format!(
-                    r#"{{"reach": [], "outlives": [], "costs_money": false, "taints": [],
-                        "basin": "{named}"}}"#
-                ),
-            )
-            .expect("written");
-            assert_eq!(
-                read(&file).expect("it reads").basin.as_deref(),
-                Some(named),
-                "{named} is a basin's name"
-            );
-        }
-        let said = serde_json::to_value(&declared).expect("it says itself");
-        assert_eq!(
-            said["basin"], "shoal",
-            "and is said again when the declaration is written out"
-        );
-        for misshapen in [
-            "7",
-            r#"{"name": "shoal"}"#,
-            r#""""#,
-            r#""Shoal Basin""#,
-            r#""Shoal""#,
-            r#""shoal<script>""#,
-            r#""-""#,
-            r#""-shoal""#,
-            r#""shoal-""#,
-        ] {
-            fs::write(
-                &file,
-                format!(
-                    r#"{{"reach": ["internet"], "outlives": [], "costs_money": true,
-                        "taints": [], "basin": {misshapen}}}"#
-                ),
-            )
-            .expect("written");
-            let spoiled = read(&file).expect("a misshapen basin spoils only itself");
-            assert_eq!(spoiled.basin, None, "{misshapen} names no basin");
-            assert!(
-                spoiled.costs_money,
-                "{misshapen} leaves the rest of the declaration standing"
-            );
-        }
-        fs::write(
-            &file,
-            format!(
-                r#"{{"reach": [], "outlives": [], "costs_money": false, "taints": [],
-                    "basin": "{}"}}"#,
-                "b".repeat(64)
-            ),
-        )
-        .expect("written");
-        assert_eq!(
-            read(&file).expect("it reads").basin,
-            None,
-            "a basin's name past 63 characters names none"
-        );
-        fs::write(
-            &file,
-            r#"{"reach": [], "outlives": [], "costs_money": false, "taints": []}"#,
-        )
-        .expect("written");
-        let lasting = read(&file).expect("it reads");
-        assert_eq!(lasting.basin, None, "a machine of no basin names none");
-        assert_eq!(lasting.kept_lively, None, "nor is it kept lively");
-        assert!(
-            serde_json::to_value(&lasting)
-                .expect("it says itself")
-                .get("basin")
-                .is_none(),
-            "and says nothing of one"
         );
     }
 }

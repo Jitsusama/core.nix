@@ -36,9 +36,12 @@ impl Attended {
     /// Fails only where the reader that hands the word does, as on
     /// text that is no JSON.
     pub fn or_untold<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Ok(match crate::heard::word(said)? {
+        Ok(match crate::heard::misread::word("attended", said)? {
             serde_json::Value::Bool(by_a_person) => by_a_person.into(),
-            _ => Self::Untold,
+            other => {
+                crate::heard::misread::lost("attended", &other);
+                Self::Untold
+            }
         })
     }
 }

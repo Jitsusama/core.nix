@@ -18,7 +18,9 @@
 # from that notice, chosen on the stand-in as a click would, and joined
 # again, which mustn't be recorded. Last, a process that only waits is
 # run as the service runs the model's and the daemon started again,
-# which must end it. The voices are
+# which must end it. Which model sums a call up, and the calls the
+# daemon finds it still owes a summary, are call-summaries.nix's. The
+# voices are
 # espeak-ng's, made as the test builds. The tests are
 # call-transcripts-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:

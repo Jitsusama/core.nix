@@ -139,6 +139,10 @@ pub(super) enum Asked {
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// A short reading of what a daemon this node was given serves,
+    /// as the first and only ask of a connection of its own
+    /// ([`crate::node::glimpse`]).
+    Glimpse(crate::node::glimpse::Asked),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -243,6 +247,8 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// What a glimpse read of a daemon, as it wrote it.
+    Glimpsed(crate::node::glimpse::Glimpsed),
 }
 
 /// A worker socket, as a line of the node's log names it.

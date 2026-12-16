@@ -204,8 +204,8 @@ The lines are:
    `biddings` says it takes a bidding the other end's node keeps
    (`Bidding`, frame 37) for its own node; an end older than it
    skips the frame, as one it can't read, so none is sent to an end
-   that doesn't say it. Each end says `"biddings": true`, and no
-   end sends one yet.
+   that doesn't say it. Each end says `"biddings": true`, and an
+   end its node keeps sends them.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -427,9 +427,54 @@ The lines are:
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
-   answers (`re`) a message from a peer there; or where its addressing
-   can't be judged, as when it names no target or a target that is
-   neither. One for a peer no presence this end holds names goes over
+   answers (`re`) a message from a peer there; where it answers any,
+   this end reached the other as a worker and a message sent to the
+   address that signed the answer would go there; or where its
+   addressing can't be judged, as when it names no target or a target
+   that is neither. An answer
+   follows its sender so that a session moved to a worker is not
+   counted there as owing an answer it gave before it moved: what was
+   said to it is sent where it lives, and that machine's node counts
+   each no answer of its stands against. It follows over no other
+   link. Over a link that stands it follows only where the session's
+   presence comes within the hour after the answer was sent, as below;
+   as a link opens it follows from as far back as that link reaches,
+   ten minutes before the worker was last heard and a week at the
+   most. It is noted as held at the far end and not as sent there, so
+   its sender is still told where it reached nobody it was sent to.
+   It follows no address a session on another machine holds, as a
+   name is held against a worker's word: a session that stands, on
+   this machine or on one this node has not seen out of reach ten
+   minutes, holds each address its presence is judged by. One
+   parked here stands, and one whose word says it ended does not.
+   A worker's presence is kept with an address no session holds as
+   it is heard, as one another gave up or one whose holder's
+   machine has been out of reach ten minutes, and lists it still
+   once a session comes to hold it; what that session answers is
+   its own and stays where it is. While a reading of presence came
+   up short no answer follows its sender, as no name is given back
+   by one: a session it left out may hold the address. A file read
+   as no presence leaves a reading whole, and its session holds
+   nothing.
+   This leaves four things. A session moved to a machine that no
+   machine holding its answers reached as a worker is sent none of
+   them. One carried to a worker is sent its answers only once the
+   row it left holds its address no longer: as the machine it left
+   says it ended there, or ten minutes after this node saw that
+   machine go out of reach; and one a link held longer than its
+   hour meanwhile is judged no more, and is not sent. A worker is
+   sent the answers signed with an address a presence of its own is
+   kept with, or one a session of its own says that no presence
+   names, an hour's or a link's reach of them, as it is what was
+   said to that address: so one that comes to an address whose
+   holder ended, or whose holder's machine has been out of reach
+   ten minutes, is sent what that holder answered in that reach.
+   And sessions on two machines that sign with one address, as the
+   lanes of a quest do, are sent none of each other's answers by
+   it: each holds it on a machine other than the other's, or is a
+   worker's kept without it, whose word signed with it this end
+   does not take.
+   One for a peer no presence this end holds names goes over
    every link but a worker's, since that end may pass it on; a worker
    passes no message on, so there it is held back until a session of
    the worker's own says it is reached by that address, as one its
@@ -3695,32 +3740,50 @@ The lines are:
     change (`Bid`, The Socket), told so the other end's node keeps
     it beside its own. `bidding` is the bidding as that node's file
     lays one out, and the end that hears it reads none of it. It is
-    owed only an end whose hello says `biddings`; each end's does,
-    and no end sends it yet. The end that hears one gives it to its
+    owed only an end whose hello says `biddings`; each end's does.
+    An end its node keeps in its own process sends them: its node
+    hands it every bidding bid at it that stands, as the node starts
+    and each time those change, and the end sends each one it hasn't
+    sent as it stands now, all of them as the link opens, at once and
+    ahead of the shares that wait. It sends them only to an end that
+    would take one of it: one it tells its carries with, or a
+    machine it made (its way in says `releases` and the other
+    end's hello doesn't). One that stands no more is sent to
+    nobody, and so is one another machine told its node: a bidding
+    goes one link from the node it was bid at. An end the other
+    machine dialled sends none. The
+    end that hears one gives it to its
     own node as `Bidden` (The Socket), saying the machine that told
     it as `from`, only where a key proved that machine and either
     the two ends tell each other their carries (both hellos say
     `shows`, neither says `releases` and the other end is no
-    worker) or that machine made this one. So a worker's is
+    worker) or that machine made this one; and over a link that
+    machine dialled, only where it made this one. So a worker's is
     dropped, and so is one a machine this one made tells: where
-    both hellos say `shows`, this end's says `releases` and the
-    other's doesn't, it is dropped by that alone, whatever else is
-    so of the link. One longer than 4096 bytes, written as JSON, is
-    dropped unread by its node. It gives the rest from its node's
-    own process, one at a time in the order told, 64 waiting at the
+    this end's way in says `releases` and the other end's hello
+    doesn't, it is dropped by that alone, whatever either hello
+    says it shows. One longer than 4096 bytes, written as JSON, is
+    dropped unread by its node. It gives the rest at its node's
+    socket, one at a time in the order told, 64 waiting at the
     most and one told past them dropped, so 262,144 bytes wait at
-    the most; so only a link its node dialled gives its node any,
-    and one the other machine dialled drops each. The log says one
+    the most: from its node's own process where its node dialled
+    the link, and from its own where the other machine did, which
+    its node takes only as the end of its link with the machine
+    that made it. So an end the other machine dialled gives its
+    node what its maker tells and drops any other machine's. The
+    log says one
     dropped once a link for each reason: `OTHER told a bidding over
     a link its key didn't prove, which is dropped`, `OTHER told a
     bidding, which is taken from no machine this one made, so it is
     dropped`, `OTHER told a bidding, which is taken only over a
     link whose two ends tell each other their carries or from the
     machine that made this one, so it is dropped`, `OTHER told a
+    bidding over a link it dialled, which is taken only from the
+    machine that made this one, so it is dropped`, `OTHER told a
     bidding, which no node here takes`, `OTHER told a bidding
     longer than 4096 bytes, which is dropped`, `OTHER told a
-    bidding over a link this machine's node doesn't keep, which
-    hands it none, so it is dropped` and `OTHER told a bidding
+    bidding over a link that hands this machine's node nothing, so
+    it is dropped` and `OTHER told a bidding
     while 64 wait on this machine's node, so it is dropped`. One
     its node keeps none of is counted a link by why: its node
     refused it (`Bidden`, The Socket), answered otherwise, gave no

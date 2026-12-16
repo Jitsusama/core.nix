@@ -2,6 +2,13 @@
 
 What `../facts.rs` keeps apart from itself for its length:
 
+- `kept_as_said.rs`: the words a machine's record keeps as its node
+  said them, how its last update and its last take ended, each read
+  under its own key.
+- `misread.rs`: which keys of a machine's record its node said and
+  this build read as none said: how they are kept with the record
+  as it is read, and the one line in ten minutes the end of the
+  machine's link tells its log of them.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
@@ -13,14 +20,18 @@ What `../facts.rs` keeps apart from itself for its length:
   since when, as the system's two files say them, the same of the
   harness its sessions start under, as the build its profile names
   says it, and how another machine's node reads either.
+- `declares.rs`: what a machine declares of itself, as another
+  machine's node reads it off the machine's record, and which such
+  word is passed on to no reader.
 - `hardware.rs`: what a machine is made of beyond its processor: its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
-- `known_here.rs`: a machine's state, whom it is held for and its
-  accelerators, each read as the nearest this build can act on where
-  it is said in a word this build doesn't know, one past reading or
-  one in another shape; and how such a word is shown to the log.
+- `known_here.rs`: a machine's state, whom it is held for, its
+  accelerators and whether the person is at it, each read as the
+  nearest this build can act on where it is said in a word this
+  build doesn't know, one past reading or one in another shape; and
+  how such a word is shown to the log.
 - `made_by.rs`: which machine made one, as another machine's node
   said it, and what reads as a machine's name.
 - `reached.rs`: the networks a machine reaches, as its record says
@@ -38,3 +49,5 @@ What `../facts.rs` keeps apart from itself for its length:
   with another account, said where it is another than its home's;
   how the size of a disk and what is free of it are read, its home's
   too; and how such a disk another machine's node said is read.
+  The bound its read is held to is in the folder beside it
+  (`work_disk/README.md`).

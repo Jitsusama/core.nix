@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::letters::within;
+use super::letters::spelled;
 
 /// The most letters of the change a bidding is on. A longer one is no
 /// bidding: it is half of the key, and one cut would stand for another
@@ -26,7 +26,8 @@ const WORD_MOST: usize = 64;
 /// did it has gone.
 ///
 /// One that can't be read whole is none, and so is one that says more
-/// than this node reads. A reader that took what it could would post
+/// than this node reads, or a word a reader couldn't spell again: one
+/// that holds a letter that doesn't show, or a blank at either end. A reader that took what it could would post
 /// where the person bid a thing this node doesn't know, where a newer
 /// writer narrowed the bidding, or by one no surface was proved for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,22 +89,24 @@ impl Bidding {
     }
 }
 
-/// The change a bidding is on, where it is 1 to [`CHANGE_MOST`] letters.
+/// The change a bidding is on, where it is 1 to [`CHANGE_MOST`] letters
+/// a reader spells again ([`spelled`]).
 fn change<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, CHANGE_MOST, "change")
+    spelled(String::deserialize(said)?, CHANGE_MOST, "change")
 }
 
-/// Who bids, where it is 1 to [`PERSON_MOST`] letters.
+/// Who bids, where it is 1 to [`PERSON_MOST`] letters, spelled so.
 fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, PERSON_MOST, "person")
+    spelled(String::deserialize(said)?, PERSON_MOST, "person")
 }
 
-/// How it was bid, where it is 1 to [`WORD_MOST`] letters.
+/// How it was bid, where it is 1 to [`WORD_MOST`] letters, spelled so.
 fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "by")
+    spelled(String::deserialize(said)?, WORD_MOST, "by")
 }
 
-/// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters.
+/// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters,
+/// spelled so.
 fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
-    within(String::deserialize(said)?, WORD_MOST, "surface")
+    spelled(String::deserialize(said)?, WORD_MOST, "surface")
 }

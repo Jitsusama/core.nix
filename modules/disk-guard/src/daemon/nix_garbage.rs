@@ -14,7 +14,6 @@ use crate::generations::Boot;
 use crate::journal::DEDUPE;
 use crate::pass::Outcome;
 use crate::plan::{Candidate, Class};
-use crate::pool::pool;
 use crate::survey::{Action, Offer, named};
 use crate::{dedupe, garbage, generations, state};
 use std::collections::BTreeSet;
@@ -381,7 +380,8 @@ impl Guard {
             return Ok(());
         };
         let store = self.config.nix.store.clone();
-        let Some(watched) = pool(&store)
+        let Some(watched) = self
+            .lies(&store)
             .ok()
             .and_then(|device| self.watched.get(&device))
         else {
@@ -482,7 +482,7 @@ impl Guard {
             return None;
         }
         let garbage = &self.config.system.as_ref()?.garbage;
-        Some((garbage, pool(&self.config.nix.store).ok()?))
+        Some((garbage, self.lies(&self.config.nix.store).ok()?))
     }
 
     /// The band the store's filesystem was last measured in, healthy while
@@ -559,7 +559,7 @@ impl Guard {
             // liveness. Not where processes can't be read, either: the
             // guard can't then hold back what they use for Nix to check.
             let alone = self.config.system.is_none() && !self.system_heard && self.sees_processes();
-            return match pool(&self.config.nix.store) {
+            return match self.lies(&self.config.nix.store) {
                 Ok(device) if alone => vec![self.gc_offer(tick, device)],
                 _ => Vec::new(),
             };
@@ -665,7 +665,7 @@ impl Guard {
     /// its own `min-free`, when Nix collects by itself.
     pub(super) fn nix_floor(&self) -> Option<(u64, u64)> {
         let min_free = self.min_free?.1.filter(|&min| min > 0)?;
-        Some((pool(&self.config.nix.store).ok()?, min_free))
+        Some((self.lies(&self.config.nix.store).ok()?, min_free))
     }
 
     /// Whether the store's free space is short of `ABOVE_MIN_FREE` over
@@ -735,7 +735,7 @@ impl Guard {
         let Some(dir) = &nix.profiles else {
             return Vec::new();
         };
-        let (Ok(device), Ok(profiles)) = (pool(&nix.store), generations::profiles(dir)) else {
+        let (Ok(device), Ok(profiles)) = (self.lies(&nix.store), generations::profiles(dir)) else {
             return Vec::new();
         };
         let in_use: Vec<PathBuf> = self

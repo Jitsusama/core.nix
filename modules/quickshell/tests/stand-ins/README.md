@@ -13,6 +13,7 @@ the portal's, running, the Ostiole's own program asked to turn a window to a
 cell, the machine's node holding the sessions Go To is pressed on, the one
 address every ostiole answers at listing those open, and what
 the shell keeps of Joel's keys for the Marked Away piece, with a weighing a case
-can say finds the machine slept.
+can say finds the machine slept, and what the account sets for the shell where
+the kept trials' cases name the bar a key is said past.
 Each script opens saying what it stands in for, and the checks that take them
 are in `../../checks/`, in the file of the place each serves.

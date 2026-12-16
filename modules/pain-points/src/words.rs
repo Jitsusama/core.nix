@@ -154,6 +154,94 @@ pub fn same(a: &str, b: &str) -> bool {
     agree > 0.5
 }
 
+/// How many words that carry meaning two pains share, which says how
+/// much `same` had to go on: "where are we at?" and a curse are the same
+/// as dozens of pains by one word or two.
+pub fn shared(a: &str, b: &str) -> usize {
+    meaning(a).intersection(&meaning(b)).count()
+}
+
+/// His own words that he has said a thing before. Each is of his saying
+/// it, not of a fault happening again: "broken again" and "every time"
+/// are said of a fault he may be naming for the first time. One counts
+/// only where it is said of himself ([`his`]): "you keep asking" and
+/// "the linter is shouting about" hold a mark and are another's saying.
+const SAID_BEFORE: [&str; 12] = [
+    "keep saying",
+    "keep on saying",
+    "keep telling",
+    "keep on telling",
+    "keep asking",
+    "keep on asking",
+    "said multiple times",
+    "said many times",
+    "how many times",
+    "already said",
+    "said this before",
+    "shouting about",
+];
+
+/// The mark said as often of a count as of his saying, which his «i»
+/// may follow: "how many times do i have to ask".
+const HOW_MANY: &str = "how many times";
+
+/// How he names himself as the one saying.
+const HIS: [&str; 6] = ["i", "i've", "ive", "i'd", "i'm", "im"];
+
+/// Who else a mark may be said of: the nearest of these or of [`HIS`]
+/// to a mark is whose saying it is.
+const ANOTHERS: [&str; 6] = ["you", "they", "we", "he", "she", "it"];
+
+/// How many words from a mark the one saying may stand.
+const NEAR: usize = 3;
+
+/// A word without what stands around it: a comma, a quote, a stop.
+fn bare(word: &str) -> &str {
+    word.trim_matches(|c: char| !(c.is_ascii_alphanumeric() || c == '\''))
+}
+
+/// Whether the nearest of `words` to name who is saying names him: the
+/// first, as given, that is one of [`HIS`] or of [`ANOTHERS`]. A word
+/// that ends a sentence ends the look, so an «i» of the sentence before
+/// a mark says nothing of it; `backwards` says the words run back from
+/// the mark, where such a word stands before any of its sentence.
+fn his<'a>(words: impl Iterator<Item = &'a str>, backwards: bool) -> bool {
+    for word in words.take(NEAR) {
+        let ends = word.ends_with(['.', '!', '?', ';', ':']);
+        if backwards && ends {
+            return false;
+        }
+        if HIS.contains(&bare(word)) {
+            return true;
+        }
+        if ANOTHERS.contains(&bare(word)) || ends {
+            return false;
+        }
+    }
+    false
+}
+
+/// Whether a message says, in his own words, that he has said it before,
+/// as on 14 December: "why do we keep running into this. i keep saying
+/// we need to have cloud machines able to". A mark is read word by
+/// word, so one broken over a line's end is still one, and it counts
+/// only where the nearest word naming who says it, within [`NEAR`]
+/// before it, is his own; [`HOW_MANY`] may have it after too. It is a
+/// floor: "as i said before" and "i told you already" hold no mark.
+pub fn said_before(text: &str) -> bool {
+    let low = lowered(text);
+    let words: Vec<&str> = low.split_whitespace().collect();
+    SAID_BEFORE.iter().any(|whole| {
+        let mark: Vec<&str> = whole.split(' ').collect();
+        (0..words.len()).any(|at| {
+            let said = words[at..].iter().map(|word| bare(word));
+            said.take(mark.len()).eq(mark.iter().copied())
+                && (his(words[..at].iter().rev().copied(), true)
+                    || (*whole == HOW_MANY && his(words[at + mark.len()..].iter().copied(), false)))
+        })
+    })
+}
+
 /// Words too common to say what a pain is about, his frustration's among
 /// them: "broken again" is said of anything, so it can't make two pains
 /// one.
@@ -407,6 +495,85 @@ mod tests {
             "his words"
         );
         assert_eq!(heard("Mesh message [a] (fyi)"), None, "a peer's");
+    }
+
+    #[test]
+    fn his_word_that_he_said_it_before_is_told_from_a_fault_come_again() {
+        for text in [
+            "why do we keep running into this. i keep saying we need cloud machines",
+            "I Keep On Saying this",
+            "i have said multiple times that the gate runs first",
+            "how many times do i have to ask for this",
+            "i\u{2019}ve already said no dates",
+            "I have been shouting about this for weeks.",
+            // Each mark the others don't try, and one over a line's end.
+            "i keep telling you the gate runs first",
+            "I keep on telling them",
+            "i keep asking for this",
+            "i keep on asking for the same thing",
+            "i've said many times that it runs first",
+            "i said this before, no dates",
+            "i keep\nsaying it",
+            "how many times must i say it",
+            // His «i» ends the mark's own sentence and is still his.
+            "how many times must i? this is the third",
+        ] {
+            assert!(said_before(text), "his word he said it before: {text}");
+        }
+        // A mark said of another's saying, or of a tool's, is no word
+        // of his that he said it before, nor is one whose «i» ended
+        // the sentence before it (round 000574).
+        for text in [
+            "why do you keep asking me to confirm",
+            "you keep telling me it's merged",
+            "wtf, you keep saying it's fixed",
+            "no, you already said that",
+            "how many times did the gate run before it passed",
+            "the linter is shouting about unused imports",
+            "they keep telling me the page is down",
+            "that is not what i meant. you keep saying otherwise",
+            "i think you keep saying it wrong",
+            "how many times does it retry before i see it",
+            "do as i said. keep asking them until it lands",
+            // An «i» that ends the sentence before is not the mark's.
+            "they said the same as i. keep asking them",
+            "i was told to keep asking",
+        ] {
+            assert!(
+                !said_before(text),
+                "a mark said of another's saying was taken for his own: {text}"
+            );
+        }
+        for text in [
+            "it broke yet again",
+            "this fails every time",
+            "the build is still broken",
+            "this has been slow for weeks",
+            "keep the gate as it is, saying nothing new",
+        ] {
+            assert!(
+                !said_before(text),
+                "a fault come again, or no fault: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_counts_the_words_of_meaning_two_pains_agree_on() {
+        assert_eq!(
+            shared("where are we at?", "where are we at overall?"),
+            1,
+            "a status ask shares one word of meaning with another"
+        );
+        assert_eq!(
+            shared(
+                "the record page looks wrong on the wide screen",
+                "Record page still looks wrong, wide screen btw"
+            ),
+            6,
+            "each word of meaning both say, whatever its case, and none of frustration's"
+        );
+        assert_eq!(shared("", "the record page"), 0, "nothing shares nothing");
     }
 
     #[test]

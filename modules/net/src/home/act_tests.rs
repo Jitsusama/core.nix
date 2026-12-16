@@ -1,10 +1,14 @@
 //! The tests of the asks Home's rows send back: which are changes or
 //! presses, and what one is answered where nothing can be changed, over
-//! the golden house as the daemon serves it. None reaches a device: what's
-//! asked of a TV that would is refused first, and a thermostat's change
+//! the golden house as the daemon serves it. None reaches a device: a
+//! TV's power is set by a stand-in, or by its real step only where eero
+//! gives the TV no address, so nothing is sent; what else is asked of a
+//! TV that would reach it is refused first, and a thermostat's change
 //! out of its bounds is refused before its pairing is opened.
 
 use super::*;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use daemon_serve::serve::Shared;
 
@@ -255,20 +259,201 @@ fn a_set_point_out_of_its_bounds_or_a_mode_unknown_is_refused_with_why() {
     );
 }
 
-#[test]
-fn a_tv_in_standby_already_is_left_as_it_is() {
+/// Each power set a stand-in was asked: the device, the power, and what
+/// the house it was given said of the TV's power.
+type Sets = Arc<Mutex<Vec<(String, String, Option<String>)>>>;
+
+/// Acts whose TV's power a stand-in sets, reaching no TV: it keeps each
+/// set it's asked, and comes to `came`, as sent and heard.
+fn standing_in(came: Result<(bool, bool), Refusal>) -> (Acting, Sets) {
+    let sets = Sets::default();
+    let kept = Arc::clone(&sets);
+    let power = move |network: &Network, television: &Device, to: &str| {
+        let said = network
+            .devices
+            .iter()
+            .find(|device| device.id == television.id)
+            .and_then(|device| device.television.as_ref())
+            .and_then(|said| said.power.clone());
+        kept.lock()
+            .expect("the sets")
+            .push((television.id.clone(), to.to_owned(), said));
+        came.clone().map(|(sent, heard)| Set {
+            sent,
+            heard,
+            line: String::new(),
+        })
+    };
+    (Acting::powering(Box::new(power)), sets)
+}
+
+/// The golden record with its TV's power and answering as given.
+fn powered_as(power: Option<&str>, answering: bool) -> Network {
     let mut house = golden();
     for device in &mut house.devices {
-        if let Some(television) = device.television.as_mut() {
-            television.power = Some("standby".into());
+        if let Some(said) = device.television.as_mut() {
+            said.power = power.map(str::to_owned);
+            said.answering = answering;
+        }
+    }
+    house
+}
+
+/// The TV's power and answering as `served` serves them now.
+fn served_power(served: &Served) -> (Option<String>, bool) {
+    let said = served
+        .house()
+        .expect("a round was served")
+        .devices
+        .into_iter()
+        .find(|device| device.id == TELEVISION)
+        .and_then(|device| device.television)
+        .expect("the TV is served");
+    (said.power, said.answering)
+}
+
+#[test]
+fn a_rows_power_asks_the_tv_whatever_the_record_says() {
+    // What the record last said is a minute old at most, so it decides
+    // nothing: the step asks the TV now, a standby the act before left
+    // included, as the typed line does.
+    for record in [Some("on"), None, Some("standby")] {
+        for to in ["on", "standby"] {
+            let served = serving(Some(&powered_as(record, true)));
+            let (acting, sets) = standing_in(Ok((true, true)));
+            assert_eq!(
+                answered(&served, &acting, &set_power(to)),
+                json!({"done": true}),
+                "{to} on a TV the record says is {record:?} wasn't done"
+            );
+            assert_eq!(
+                *sets.lock().expect("the sets"),
+                [(
+                    TELEVISION.to_owned(),
+                    to.to_owned(),
+                    record.map(str::to_owned)
+                )],
+                "{to} on a TV the record says is {record:?} wasn't asked of it once"
+            );
+            assert_eq!(
+                served_power(&served),
+                (Some(to.to_owned()), true),
+                "{to} sent and heard wasn't served"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_the_step_came_to_decides_what_is_served() {
+    // From a TV the round read as on and answering, and from one it read
+    // as saying nothing and answering nothing, as one in standby that
+    // doesn't answer in it is read.
+    for (round, to, sent, heard, now) in [
+        ((None, false), "on", true, true, (Some("on"), true)),
+        // A wake nobody heard leaves the TV as the round read it.
+        ((None, false), "on", true, false, (None, false)),
+        ((Some("on"), true), "on", true, false, (Some("on"), true)),
+        // Nothing pressed, as the TV's own page said it's in standby.
+        (
+            (Some("on"), true),
+            "standby",
+            false,
+            true,
+            (Some("standby"), true),
+        ),
+        // Nothing pressed or heard: it may be out of reach, not standing,
+        // and it didn't answer, whatever the round read.
+        ((None, false), "standby", false, false, (None, false)),
+        ((Some("on"), true), "standby", false, false, (None, false)),
+    ] {
+        let served = serving(Some(&powered_as(round.0, round.1)));
+        let (acting, _) = standing_in(Ok((sent, heard)));
+        assert_eq!(
+            answered(&served, &acting, &set_power(to)),
+            json!({"done": true}),
+            "{to} sent {sent} and heard {heard} wasn't done"
+        );
+        assert_eq!(
+            served_power(&served),
+            (now.0.map(str::to_owned), now.1),
+            "{to} sent {sent} and heard {heard} from {round:?} was served wrong"
+        );
+    }
+}
+
+#[test]
+fn a_step_that_fails_is_refused_as_it_said_and_serves_nothing() {
+    let served = serving(Some(&golden()));
+    let (acting, sets) = standing_in(Err((
+        "unavailable",
+        "Living Room didn't answer: it's asleep or off".to_owned(),
+    )));
+    assert_eq!(
+        answered(&served, &acting, &set_power("standby")),
+        refusal(
+            "unavailable",
+            "Living Room didn't answer: it's asleep or off"
+        ),
+        "a failed step wasn't refused as it said"
+    );
+    assert_eq!(
+        served_power(&served),
+        (Some("on".to_owned()), true),
+        "a failed step served a power"
+    );
+    assert_eq!(
+        answered(&served, &acting, &set_power("off")),
+        refusal("bad-ask", "a TV's power is on or standby, not off"),
+        "a power no row offers wasn't refused"
+    );
+    assert_eq!(
+        sets.lock().expect("the sets").len(),
+        1,
+        "a power no row offers reached the step"
+    );
+}
+
+#[test]
+fn the_steps_own_answer_and_failure_reach_the_row_through_the_kit() {
+    // The real step, run as the daemon runs it, on a TV eero gives no
+    // address, which a standby refuses as every TV act does, sending
+    // nothing and asking nothing.
+    let mut house = powered_as(None, false);
+    for device in &mut house.devices {
+        if device.id == TELEVISION {
+            device.addresses.clear();
         }
     }
     let served = serving(Some(&house));
-    // Pressed, its power key would turn it on, which no case may do.
+    let answer = answered(&served, &Acting::default(), &set_power("standby"));
+    assert!(
+        answer["error"]["code"] == "unavailable"
+            && answer["error"]["message"]
+                == "eero gives Living Room no address now: a TV switched off at the wall leaves \
+                    the network",
+        "the step's refusal wasn't read back through the kit: {answer}"
+    );
     assert_eq!(
-        answered(&served, &Acting::default(), &set_power("standby")),
-        json!({"done": true}),
-        "a TV already in standby wasn't left as it is"
+        served_power(&served),
+        (None, false),
+        "a standby that sent nothing and heard nothing was served"
+    );
+    // Neither a TV by its role nor by a hardware address it allowed, it's
+    // refused by the step itself, before anything is asked of it.
+    for device in &mut house.devices {
+        if device.id == TELEVISION {
+            device.roles.clear();
+            device.macs.clear();
+        }
+    }
+    let served = serving(Some(&house));
+    let answer = answered(&served, &Acting::default(), &set_power("standby"));
+    let said = answer["error"]["said"].as_str().unwrap_or_default();
+    assert!(
+        answer["error"]["code"] == "bad-ask"
+            && said.starts_with("Living Room isn't a TV net has heard from: "),
+        "the step's failure didn't reach the row: {answer}"
     );
 }
 
@@ -281,7 +466,27 @@ fn set_power(to: &str) -> Value {
 
 #[test]
 fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
-    let rows = crate::home::rows::rows(&golden(), &Words::launchers());
+    // The TV holds every id the page's case reads too, those the act takes
+    // and those it refuses, and has apps.txt's browser on screen, the id
+    // with dots in it, so it closes too. Exactly the taken ones are offered.
+    let ids: std::collections::HashMap<String, Vec<String>> =
+        serde_json::from_str(include_str!("../../home-site/tests/app-ids.json")).expect("ids");
+    let mut house = golden();
+    for device in &mut house.devices {
+        if let Some(television) = device.television.as_mut() {
+            let every = ids["taken"].iter().chain(&ids["refused"]);
+            let apps = every.map(|id| ScreenApp {
+                id: id.clone(),
+                name: "Some App".to_owned(),
+            });
+            television.apps = apps.collect();
+            television.app = Some(ScreenApp {
+                id: "org.tizen.browser".to_owned(),
+                name: "Internet".to_owned(),
+            });
+        }
+    }
+    let rows = crate::home::rows::rows(&house, &Words::launchers());
     let asks: Vec<&Value> = rows
         .iter()
         .flat_map(|row| row["acts"].as_array().into_iter().flatten())
@@ -292,12 +497,130 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         asks.len() > 20,
         "too few of Home's asks were found to hold: {asks:#?}"
     );
+    let offered = |act: &str| -> Vec<&str> {
+        let asked = asks.iter().filter(|ask| ask["do"] == act);
+        asked.filter_map(|ask| ask["app"].as_str()).collect()
+    };
+    let taken: Vec<&str> = ids["taken"].iter().map(String::as_str).collect();
+    assert_eq!(
+        (offered("open"), offered("close")),
+        (taken, vec!["org.tizen.browser"]),
+        "the apps offered aren't exactly those the act takes"
+    );
     for ask in asks {
         assert!(
             parsed(ask).is_some(),
             "a row offers {ask}, which isn't read"
         );
     }
+}
+
+#[test]
+fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let (netflix, youtube) = (
+        app("3201907018807", "Netflix"),
+        app("111299001912", "YouTube"),
+    );
+    let mut television = golden()
+        .devices
+        .into_iter()
+        .find_map(|device| device.television)
+        .expect("the record has a TV");
+    television.apps = vec![netflix.clone(), youtube.clone()];
+    // A round that found the TV silent, as one served while it opened.
+    (television.power, television.answering) = (None, false);
+    // Each from the TV showing Netflix: an app it has is named as its
+    // apps name it, by its id or its name in any case, one it doesn't by
+    // the word, and a close of an app that isn't on screen leaves the one
+    // that is.
+    for (asked, open, now) in [
+        ("111299001912", true, Some(youtube.clone())),
+        ("youTUBE", true, Some(youtube)),
+        ("99", true, Some(app("99", "99"))),
+        ("3201907018807", false, None),
+        ("NETFLIX", false, None),
+        ("111299001912", false, Some(netflix.clone())),
+    ] {
+        let mut said = television.clone();
+        said.app = Some(netflix.clone());
+        shown(&mut said, asked, open);
+        assert_eq!(
+            (said.app, said.power.is_some(), said.answering),
+            (now, open, open),
+            "opening ({open}) {asked} left the wrong app on screen, or said wrongly whether \
+             the TV answers"
+        );
+    }
+}
+
+#[test]
+fn a_tv_put_in_standby_shows_no_app() {
+    let mut said = powered_as(Some("on"), true)
+        .devices
+        .into_iter()
+        .find_map(|device| device.television)
+        .expect("the record has a TV");
+    said.app = Some(ScreenApp {
+        id: "111299001912".to_owned(),
+        name: "YouTube".to_owned(),
+    });
+    let mut woken = said.clone();
+    set_to(&mut said, "standby", Heard::As);
+    set_to(&mut woken, "on", Heard::As);
+    assert_eq!(
+        (said.app.is_some(), woken.app.is_some()),
+        (false, true),
+        "a TV put in standby kept an app on screen, or one woken lost it"
+    );
+}
+
+// A round served while the act runs, as the minute's can be, read what
+// the TV had then: the act changes only what it set, on the TV as that
+// round served it, not as the act found it.
+#[test]
+fn a_round_served_while_a_tv_act_ran_keeps_what_it_read() {
+    let served = serving(Some(&powered_as(Some("on"), true)));
+    let mut round = powered_as(Some("on"), true);
+    let found = vec![ScreenApp {
+        id: "111299001912".to_owned(),
+        name: "YouTube".to_owned(),
+    }];
+    for device in &mut round.devices {
+        if let Some(said) = device.television.as_mut() {
+            said.apps.clone_from(&found);
+        }
+    }
+    let during = Arc::clone(&served);
+    let power = move |_: &Network, _: &Device, _: &str| {
+        during.network(&round);
+        Ok(Set {
+            sent: true,
+            heard: true,
+            line: String::new(),
+        })
+    };
+    let acting = Acting::powering(Box::new(power));
+    assert_eq!(
+        answered(&served, &acting, &set_power("standby")),
+        json!({"done": true}),
+        "the standby wasn't done"
+    );
+    let said = served
+        .house()
+        .expect("a round was served")
+        .devices
+        .into_iter()
+        .find_map(|device| device.television)
+        .expect("the TV is served");
+    assert_eq!(
+        (said.power.as_deref(), said.apps),
+        (Some("standby"), found),
+        "the act put back the TV it found over the round served since"
+    );
 }
 
 #[test]
@@ -316,35 +639,48 @@ fn a_devices_acts_take_turns_and_another_devices_dont_wait() {
 }
 
 #[test]
-fn a_waiting_act_decides_on_the_house_the_act_before_it_left() {
+fn a_waiting_act_sets_the_tvs_power_only_once_the_act_before_it_lets_go() {
+    // The step asks the TV now and turns it either way, so what a second
+    // standby must not do is ask while the first is still under way.
     let served = serving(Some(&golden()));
-    let acting = Acting::default();
+    let let_go = Arc::new(AtomicBool::new(false));
+    let ran: Arc<Mutex<Vec<bool>>> = Arc::default();
+    let (seen, kept) = (Arc::clone(&let_go), Arc::clone(&ran));
+    let acting = Acting::powering(Box::new(move |_: &Network, _: &Device, _: &str| {
+        kept.lock()
+            .expect("the steps run")
+            .push(seen.load(Ordering::SeqCst));
+        Ok(Set {
+            sent: true,
+            heard: true,
+            line: String::new(),
+        })
+    }));
     let television = acting.of(TELEVISION);
     let turn = television.lock().expect("the TV's turn");
     std::thread::scope(|scope| {
         let waiting = scope.spawn(|| answered(&served, &acting, &set_power("standby")));
-        // Long enough for the act to start and wait its turn.
+        // Long enough for an act that didn't wait its turn to have run its
+        // step; one slower than that only makes the case pass unproven.
         std::thread::sleep(std::time::Duration::from_millis(200));
-        let before = served.house().expect("a round was served");
-        let on = before
-            .devices
-            .iter()
-            .find(|device| device.id == TELEVISION)
-            .expect("the golden record holds its TV");
-        mended(&served, on, |said| set_to(said, "standby"));
+        let_go.store(true, Ordering::SeqCst);
         drop(turn);
-        // Decided on the house from before the mend, the act would press
-        // the power key, which turns the TV on and which no case may do.
         assert_eq!(
             waiting.join().expect("the waiting act ended"),
             json!({"done": true}),
-            "a waiting standby didn't find the TV as the act before it left it"
+            "the waiting standby wasn't done"
         );
     });
+    assert_eq!(
+        *ran.lock().expect("the steps run"),
+        [true],
+        "the waiting standby's step ran while the act before it held the TV, or not once"
+    );
 }
 
-#[test]
-fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+/// The golden record with its TV in a standby it doesn't answer in, as a
+/// round finds Joel's: no power, not answering and no app.
+fn asleep() -> Network {
     let mut asleep = golden();
     for device in &mut asleep.devices {
         if let Some(said) = device.television.as_mut() {
@@ -353,6 +689,12 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             said.app = None;
         }
     }
+    asleep
+}
+
+#[test]
+fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() {
+    let asleep = asleep();
     let served = serving(Some(&asleep));
     let words = Words::launchers();
     let keyed = |among: &[Value], wanted: &str| {
@@ -364,12 +706,7 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
     };
     let power = format!("row:home:{TELEVISION}:power");
     let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
-    let woken = asleep
-        .devices
-        .iter()
-        .find(|device| device.id == TELEVISION)
-        .expect("the golden record holds its TV");
-    mended(&served, woken, |said| set_to(said, "on"));
+    mended(&served, TELEVISION, |said| set_to(said, "on", Heard::As));
     let after = rows(&served.house().expect("a round was served"), &words);
     assert_eq!(
         keyed(&after, &power)["side"],
@@ -383,4 +720,23 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             .contains(&silent),
         "the woken TV was still said not to answer"
     );
+}
+
+// A wake nobody heard changes nothing the round said: not the TV's power,
+// which its own row would draw beside its silent mark, nor whether it
+// answers, whether the round found it silent or answering.
+#[test]
+fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
+    let words = Words::launchers();
+    for round in [asleep(), golden()] {
+        let served = serving(Some(&round));
+        mended(&served, TELEVISION, |said| {
+            set_to(said, "on", Heard::Unheard);
+        });
+        assert_eq!(
+            rows(&served.house().expect("a round was served"), &words),
+            rows(&round, &words),
+            "a wake nobody heard changed what Home serves of the TV"
+        );
+    }
 }

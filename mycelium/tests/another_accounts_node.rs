@@ -117,20 +117,21 @@ fn a_read_the_worker_socket_takes_is_asked_of_it_and_refused_nothing() {
 
 // What a session does through the worker socket, or with no node at
 // all, goes on as it did where the node is another account's: a read
-// of the machines, of its holds and of one hold, the end of its own
+// of the machines and of one hold, the end of its own
 // hold, a join of a hold by its id, its cells and their networks,
 // and a judgement of the placements and of the timings its machine
 // keeps, each read from that machine's own lines. None is told
-// whose the node is, and none ends as refused.
+// whose the node is, and none ends as refused. The list of its holds
+// is asked apart, below, by either word it goes by: named a worker
+// socket it runs in a hold, so a list of none can't end as one that
+// says nothing is held.
 #[test]
 fn what_a_session_does_without_a_nodes_socket_is_refused_nothing() {
     let home = home();
     let worker = anothers(home.path());
     for words in [
         &["machines"][..],
-        &["holds"][..],
         &["holds", "7bf12940"][..],
-        &["held"][..],
         &["holds", "self", "end"][..],
         &["attach", "7bf12940"][..],
         &["cells"][..],
@@ -148,6 +149,40 @@ fn what_a_session_does_without_a_nodes_socket_is_refused_nothing() {
             ran.status.code(),
             Some(REFUSED),
             "{words:?} doesn't end as refused: {stderr}"
+        );
+    }
+}
+
+// A process named a worker socket runs in a hold. Where nothing
+// answers at that socket and its own account holds none, a list of
+// nothing that ended well would say nothing is held, falsely: the
+// list ends as refused, saying that the hold it runs in wasn't
+// read, and still nothing of whose the node is.
+#[test]
+fn a_list_of_holds_where_no_node_answers_and_none_is_held_ends_refused() {
+    let home = home();
+    let worker = anothers(home.path());
+    for word in ["holds", "held"] {
+        let ran = asked(home.path(), &worker, &[word]);
+        let stderr = said(&ran);
+        assert_eq!(
+            ran.status.code(),
+            Some(REFUSED),
+            "`{word}` ends as refused where the hold it runs in wasn't read and none is \
+             held: {stderr}"
+        );
+        assert!(
+            stderr.starts_with("mycelium: the hold this runs in wasn't read of its node: "),
+            "`{word}` says the hold it runs in wasn't read, and why: {stderr}"
+        );
+        assert!(
+            !stderr.contains("another account's"),
+            "`{word}` is told nothing of whose the node is: {stderr}"
+        );
+        assert!(
+            ran.stdout.is_empty(),
+            "`{word}` lists nothing: {}",
+            String::from_utf8_lossy(&ran.stdout)
         );
     }
 }

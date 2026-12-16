@@ -46,6 +46,17 @@ to an area, each a module of `tests.rs` that shares its helpers:
   it started looser than strict, and strict where the node was
   started as any machine's is, reads no maker and its machine says
   no word of a room.
+- `emptied.rs`: a sprout asked on a cloud machine being emptied. A
+  lane with no repository that names no machine begins on a cloud
+  machine beside it that a sprout there may name, never the one
+  that made its asker's, and the log says why; one that names a
+  folder of its asker's tree or the machine itself, one from a hold
+  that sprouts nothing looser than strict, and one no machine beside
+  takes are refused in words that name no flag and end on what the
+  asker can do. A lane asked on a machine beside begins there as
+  asked; one that tolerates the mark, one on a machine that would
+  only rather not, and one on a worker that costs nothing are left
+  to the judge that places every start.
 - `behind.rs`: what a sprout's line keeps of its asker's word that
   the person is behind it. Kept beside the node's count of the
   asking hold's terminals, at a worker socket and at the node's own,

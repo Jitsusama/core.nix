@@ -32,13 +32,14 @@ Piece {
     kind: "wants"
     wants: true
     // Muted while what's unread is only the many: where the machine says
-    // who Joel is in Slack, its mark lights strong once a notice to him
-    // (one the notices daemon says chimes) comes, and goes muted again
+    // who Joel is in Slack, its mark lights strong once a notice for him
+    // (one the notices daemon says chimes, or is a reply in a thread he
+    // follows, which makes no sound) comes, and goes muted again
     // once it's read or he's been in Slack's window since (VKCF3Z's ruling
     // f94c382e), since a thread's reply is never said read. A QML
     // stopgap: Slack's daemon is to serve whether one waits.
     hushed: (Options.notices.addressed ?? []).includes("slack")
-        && !Marks.toHim(Notices.history, "slack", slack.visited)
+        && !Marks.forHim(Notices.history, "slack", slack.visited)
 
     // When Joel was last in Slack's window.
     property real visited: 0

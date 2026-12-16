@@ -46,10 +46,10 @@ function begun(at, home) {
         timed: { count: 0, searched: 0, searchedMost: 0, drawn: 0, drawnMost: 0, felt: [] } };
 }
 
-// Whether a key that took `drawn` milliseconds to its frame was one Joel
-// could feel.
-function felt(drawn) {
-    return drawn > FELT_MS;
+// Whether a key `drawn` milliseconds to its frame is one Joel could feel:
+// past a frame at 120 Hz, or the bar the account names (its feltPast).
+function felt(drawn, past = FELT_MS) {
+    return drawn > past;
 }
 
 // The trial with one more key timed: `key` its search, its press to its frame,

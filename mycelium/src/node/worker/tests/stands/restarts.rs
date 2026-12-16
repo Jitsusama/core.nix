@@ -70,16 +70,16 @@ pub(super) fn said_of(session: &str, why: &str) -> (usize, usize) {
     (says(&held), says(&written))
 }
 
-// A seat's program that quit unasked is started again at once by
-// its holder, as the session its hold's command names. As it quit,
-// its harness said the session ended and hung up, and the node
-// wrote that end: this machine's link read the session as ended,
-// and every peer refused what was said to it, until the program
-// presented again (the owner's ruling of 11 December 2026). So the
-// end is held and not written: while the connection is open, once
-// it closed, at a look thirty seconds on, and as the program comes
-// back as that session, which takes over what stood. An end taken
-// over is written nowhere, however long the session then lives.
+// A session's program that quit unasked is started again at once
+// by its holder, as the session its hold's command names. As it
+// quits, its harness says the session ended and hangs up. Were
+// that end written, this machine's link would read the session as
+// ended and every peer would refuse what is said to it until the
+// program presents again. So the end is held and not written:
+// while the connection is open, once it closed, at a look thirty
+// seconds on, and as the program comes back as that session, which
+// takes over what stood. An end taken over is written nowhere,
+// however long the session then lives.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_living() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -140,10 +140,10 @@ async fn a_session_that_says_its_end_in_a_hold_that_starts_it_again_reads_as_liv
     );
 }
 
-// The same through the worker socket of a node, as a room's harness
-// asks it: the end is answered as a presence kept, the store keeps
-// the presence as it was said before, and the program that comes
-// back as that session is held anew.
+// The same through the worker socket of a node, as the harness of
+// a worker machine asks it: the end is answered as a presence kept,
+// the store keeps the presence as it was said before, and the
+// program that comes back as that session is held anew.
 #[tokio::test]
 async fn an_end_said_at_a_worker_socket_in_a_hold_that_starts_its_session_again_is_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -471,8 +471,8 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
     );
 }
 
-/// A room in `dir` that shares a scratch, where its sessions hand
-/// over what a carry takes.
+/// A worker machine in `dir` that shares a scratch, where its
+/// sessions hand over what a carry takes.
 fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
     let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));

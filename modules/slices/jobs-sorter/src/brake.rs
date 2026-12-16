@@ -140,7 +140,7 @@ pub fn cgroup(place: usize, cgroups: &Path, manager: &Path) -> PathBuf {
 
 /// A slice's `cpu.max`, as read, in microseconds each second, as
 /// [`quota`] gives it, or none when it holds no quota.
-fn per_second(cpu_max: &str) -> Option<u64> {
+pub fn per_second(cpu_max: &str) -> Option<u64> {
     let mut words = cpu_max.split_whitespace().map(str::parse::<u64>);
     let (Some(Ok(most)), Some(Ok(period))) = (words.next(), words.next()) else {
         return None;

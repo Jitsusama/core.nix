@@ -26,18 +26,17 @@ import { basename, isAbsolute, join, relative, sep } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { reasonWords } from "../../core/exec/spawn.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
-import { isQuest } from "../quest/workspace/above.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
-import { aboveIn, layAbove } from "./above.ts";
 import { arrivalMemory, carryOf, holdArrived } from "./arrival-holds.ts";
+import { layBeside } from "./arrival-lays.ts";
 import {
 	arriveTree,
 	CATCHING_UP,
+	ownInRoom,
 	secondsLeft,
 	type TreeLine,
 } from "./arrive-tree.ts";
-import { keepArrivedWants } from "./arrived-wants.ts";
-import { namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -46,7 +45,6 @@ import {
 	readHandover,
 	underHome,
 } from "./handover.ts";
-import { keepArrivedLooks } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
 import type { CarriedNote } from "./notes.ts";
 import {
@@ -57,7 +55,14 @@ import {
 } from "./older-logs.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { Room } from "./room-tree.ts";
+import type { ScratchLaid } from "./scratch-laid.ts";
+import {
+	inTurnByName,
+	oneAfterAnother,
+	severalAtOnce,
+} from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import { keepArrivedStanding } from "./waiting-along.ts";
 
 /**
  * How long a done file is waited for: the share may land late. The
@@ -70,6 +75,21 @@ export const WAITING_SAID_MS = 30_000;
 
 /** How often the handover folder is looked at while waiting. */
 const LOOK_MS = 1000;
+
+/**
+ * How many of a session's trees are made together in a worker
+ * machine's shared trees. Each is one git checkout, which keeps about
+ * one core busy: twelve made together on a machine of 48 cores each
+ * took the 19 seconds one takes alone, and eight leave the machine's
+ * other sessions theirs.
+ */
+const TREES_AT_ONCE = 8;
+
+/** A tree the done file names, and the line arriving says of it. */
+interface Brought {
+	readonly tree: HandedTree;
+	readonly line: TreeLine;
+}
 
 /** Time, as arriving reads and spends it; a test gives a fake one. */
 export interface Clock {
@@ -164,12 +184,23 @@ export interface Arriving extends Placing {
 	 */
 	readonly aboveLeft?: (why: string) => void;
 	/**
+	 * Hears what of the quest's scratch was laid from the archive its
+	 * done file names, and what stayed (scratch-laid.ts), or that
+	 * there was none to lay; not asked where the done file says
+	 * nothing of a scratch. The arrival is whole either way.
+	 * `from` is the machine that carried it, as its handover folder is
+	 * named.
+	 */
+	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
+	/**
 	 * Where this machine keeps what each session waits on its person for
 	 * (arrived-wants.ts); its state's own folder unless a test names one.
 	 */
 	readonly wantsInto?: string;
 	/** This machine's looks folder (looks-along.ts); a test names one. */
 	readonly looksInto?: string;
+	/** Its folder of what waits (waiting-along.ts); a test names one. */
+	readonly waitingInto?: string;
 	/**
 	 * Hears why what the session waits on, or a look it has standing,
 	 * wasn't kept here. The arrival is whole without it, and says no
@@ -290,13 +321,19 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	for (const tree of handover.trees) {
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const here = { home, trees, room: arriving.room, inTurn: inTurnByName() };
+	// One record is written at a time, however many trees are made
+	// together: each writing opens the records the one before it wrote.
+	const written = oneAfterAnother();
+	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
+		// Timed since the step before it ended, as every step is: for
+		// trees made together that is the tree before, not its own start.
 		const line = await watch.step("tree", async () => {
 			const { stood, ...came } = await arriveTree(arriving.exec, tree, from, {
-				home,
-				trees,
+				...here,
 				left: secondsLeft(arriving.clock, CATCHING_UP),
-				room: arriving.room,
 				notOwn:
 					holding === undefined
 						? undefined
@@ -323,23 +360,30 @@ async function arriveTimed(
 						}
 					: came;
 			}
-			const unheld = await holdArrived(
-				holding,
-				came.path,
-				came.did !== "fetched",
-				stood,
+			const unheld = await written(() =>
+				holdArrived(holding, came.path, came.did !== "fetched", stood),
 			);
 			return unheld === undefined ? came : { ...came, unheld };
 		});
-		say(line);
-		if (line.did === "refused") watch.fail("tree");
-		else brought.push(tree);
-	}
+		return { tree, line };
+	};
+	await severalAtOnce(
+		handover.trees.map((tree) => ({
+			together: ownInRoom(tree, here),
+			work: bring(tree),
+		})),
+		TREES_AT_ONCE,
+		({ tree, line }) => {
+			say(line);
+			if (line.did === "refused") watch.fail("tree");
+			else brought.push(tree);
+		},
+	);
 	if (stoppedWhile(arriving, watch, "tree")) return false;
 	const noted = await watch.step("notes", () => notesTaken(arriving, handover));
 	if (!noted) watch.fail("notes");
 	if (stoppedWhile(arriving, watch, "notes")) return false;
-	aboveLaid(arriving, handover);
+	layBeside(arriving, handover, asked);
 	const whole = brought.length === handover.trees.length && noted;
 	const { sessionFile } = handover;
 	if (sessionFile === undefined) {
@@ -349,8 +393,7 @@ async function arriveTimed(
 	// Before its log is placed, so no start of it here finds them unkept;
 	// and only for the session asked to arrive, whose name the file takes.
 	if (asked) {
-		keepArrivedWants(handover, arriving.wantsInto, arriving.wantsLeft);
-		keepArrivedLooks(handover, arriving);
+		keepArrivedStanding(handover, arriving);
 	}
 	const placed = await watch.step("place", () =>
 		placeArrived(arriving, handover, sessionFile, brought, whole),
@@ -566,62 +609,6 @@ async function notesTaken(
 }
 
 /**
- * Lays the READMEs of the quests above the carried one, as the done
- * file names them, beside the scratches its own lies in (above.ts),
- * so the session wakes inside its lead's orchestration. None is laid
- * where the arrival names no place for them, as off a room, or where
- * the done file names another quest than the one whose scratch it
- * arrived in: one quest's handover never sets another's rules. A done
- * file that says none, as an older harness's, leaves what an earlier
- * carry laid, and is told as that: a pi runs the harness it was
- * started with, so one started before carries took these along still
- * writes such a file, and the session it carried arrives outside its
- * lead's orchestration. Trees no session held are asked to arrive
- * under their quest's own id, which no done file chooses: none is
- * laid, taken away or said for them, whatever their done file names.
- * A session's done file sets them for its quest whether or not the
- * session's own file came, since every session of the quest here
- * reads them, and why one wasn't laid is told either way: whoever
- * asked decides whom it reaches, a pi that starts or a record alone.
- * Each that isn't laid is then told to whoever
- * asked and fails nothing: a session without its lead's rules still
- * starts. What is told reaches the session as the machine's words, so
- * another quest a done file names is said only where it is a quest's
- * id: its parser holds the name to plain characters, at any length.
- */
-function aboveLaid(arriving: Arriving, handover: Handover): void {
-	const { aboveInto } = arriving;
-	const arrivedFor = basename(arriving.scratch);
-	if (aboveInto === undefined || arriving.session === arrivedFor) return;
-	const left = arriving.aboveLeft;
-	if (handover.above === undefined) {
-		// Every session's carry says which it took, none among them, since
-		// they were taken along: only a done file from before says nothing.
-		left?.(
-			`Its done file names no README of the quests above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
-		);
-		return;
-	}
-	if (handover.quest !== arrivedFor) {
-		const named = isQuest(handover.quest)
-			? handover.quest
-			: "another quest, by a name that is no quest's id and so isn't said here";
-		left?.(
-			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the quests above it weren't laid.`,
-		);
-		return;
-	}
-	try {
-		const above = aboveIn(handover.above);
-		if (above !== undefined) layAbove(aboveInto, arrivedFor, above);
-	} catch (error) {
-		left?.(
-			`The READMEs of the quests above ${arrivedFor} weren't laid: ${messageOf(error)}`,
-		);
-	}
-}
-
-/**
  * The folder a carried session arrives in: its own, where it lies
  * within a tree it brought; or its quest's scratch, so it never starts
  * in a folder of the person's own that no tree brought, such as their
@@ -670,11 +657,12 @@ function liesWithin(path: string, folder: string): boolean {
 
 /**
  * The done file, once it and every file it names are here, or nothing
- * once the wait for them has passed. The done file is given
- * {@link ARRIVAL_WAIT_MS}. The files it names are given that at the
- * least, and otherwise as long as {@link waitsUntil} gives the bytes
- * the done file says are still to come, counted from when the done
- * file was first read or one of them last came.
+ * once the wait for them has passed; where the archive of its quest's
+ * scratch is all it lacks by then, the done file still. The done file
+ * is given {@link ARRIVAL_WAIT_MS}. The files it names are given that
+ * at the least, and otherwise as long as {@link waitsUntil} gives the
+ * bytes the done file says are still to come, counted from when the
+ * done file was first read or one of them last came.
  */
 async function waitForHandover(
 	arriving: Arriving,
@@ -740,6 +728,9 @@ async function waitForHandover(
 				? { until: start + least, longest: false }
 				: waitsUntil({ start, came, least, owed: owed ?? 0, most });
 		if (now >= wait.until) {
+			if (read !== undefined && lacksScratchAlone(read, names ?? [])) {
+				return read;
+			}
 			const gaveUp =
 				owed === undefined
 					? `Nothing whole came to ${file} in ${minutes(now - start)} minutes`

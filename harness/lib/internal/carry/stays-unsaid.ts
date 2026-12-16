@@ -1,8 +1,8 @@
 /**
- * What a carry leaves on this machine and names in nothing that goes:
- * the files git ignores in each tree it takes, the facts remembered
- * in the session's folder while no quest was loaded, and what its
- * quest's scratch folder holds outside its handover
+ * What a carry leaves on this machine that its session isn't told of
+ * otherwise: the files git ignores in each tree it takes, the facts
+ * remembered in the session's folder while no quest was loaded, and
+ * what of its quest's scratch folder its archive leaves out
  * (stays-scratch.ts).
  *
  * A carry takes a tree's changes as git sees them, untracked files
@@ -17,12 +17,13 @@
  * So the session is told, in its own conversation and before that is
  * carried, so that it reads it where it arrives: each tree's ignored
  * paths by name, a folder holding nothing else as one name, how many
- * facts stay, the scratch folder's entries by name and how many its
- * `tmp` holds. Nothing is refused for them and none is carried:
+ * facts stay, the scratch folder's paths that stay by name and how
+ * many its `tmp` holds. Nothing is refused for them and none is carried:
  * an ignored file is as often a credential or a gigabyte of packages
  * as it is work, and which it is isn't the carry's to say. What that
  * costs is one listing a tree, which walks no folder git ignores
- * whole, and a listing of the scratch and of its `tmp`.
+ * whole, and a walk of the scratch, which a carry makes again as it
+ * packs it.
  *
  * The note is written before the carry is known to go, since it must
  * be in the log the carry takes. So where the carry then doesn't go,
@@ -110,7 +111,7 @@ export interface StaysUnsaid {
 	readonly loose?:
 		| { readonly folder: string; readonly facts: number }
 		| { readonly folder: string; readonly unread: string };
-	/** What its quest's scratch folder holds, or why that couldn't be listed. */
+	/** What of its quest's scratch folder stays, or why it couldn't be listed. */
 	readonly scratch?: ScratchThere | ScratchUnlisted | undefined;
 }
 
@@ -254,7 +255,7 @@ export async function whatStaysUnsaid(
 		scratch:
 			leaving.scratch === undefined
 				? undefined
-				: scratchIn(
+				: await scratchIn(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
@@ -354,7 +355,7 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	const to = oneLine(stays.to);
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, and the quest's facts. These stay on ${here}, named in nothing that goes:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
@@ -390,8 +391,8 @@ function reasonSaid(reason: string): string {
 
 /**
  * The line for the quest's scratch folder, where it holds what stays
- * or couldn't be listed: its entries outside the handover, then how
- * many its `tmp` holds. A quest's name and a folder's are written as
+ * or couldn't be listed: the paths its archive leaves out, then how
+ * many entries its `tmp` holds. A quest's name and a folder's are written as
  * a tree's is, so neither starts a line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {

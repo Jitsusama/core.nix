@@ -22,8 +22,8 @@ the line, shown whole, for you to copy and run.
   while it waits.
 - **A game console is a pad**, lit while it's on the network. It holds no
   control yet, and its row says only on or away, with how old eero's word
-  of one on is, as nothing else asks it; opened, one on gives its model
-  and address, and one away when it was last on.
+  of one on is, as nothing else asks it; opened, one on gives its model,
+  address and that eero read it, and one away when it was last on.
 - **A device drawn in dashes stopped answering**, or is a console away.
   What it says is what it last said, and its row says so first.
 - **A device opens in place** to its controls, each a mark, a name, where

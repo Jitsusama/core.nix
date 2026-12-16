@@ -62,7 +62,7 @@ The session says each want as it starts and ends, over the bus
 panel left unanswered (after five seconds where somebody may be
 at its window, at once where its window says nobody is), calls
 held while away,
-an away run ended blocked, or a run ending on a question. A
+a run ended blocked, or a reply marked `Needs you:`. A
 want is never read back from a presence file, only heard from
 the process that raised it, so a session restarted waits on
 nothing. The mesh listens from the moment it loads and holds

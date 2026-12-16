@@ -10,7 +10,7 @@
       "macs": ["02:00:00:00:00:0d"],
       "roles": ["thermostat"],
       "source": "eero",
-      "read_at": 1700000000,
+      "read_at": 1699999940,
       "thermostat": {
         "answering": true,
         "read_at": 1699999880,
@@ -57,7 +57,7 @@
       "macs": ["02:00:00:00:00:02"],
       "roles": ["eero"],
       "source": "eero",
-      "read_at": 1700000000
+      "read_at": 1699999940
     },
     {
       "key": "device:mac:02:00:00:00:00:41",
@@ -68,7 +68,7 @@
       "macs": ["02:00:00:00:00:41"],
       "roles": [],
       "source": "eero",
-      "read_at": 1700000000
+      "read_at": 1699999940
     }
   ],
   "consoles": [
@@ -83,7 +83,7 @@
       "source": "eero",
       "vendor": "Nintendo Co.,Ltd",
       "model": "Switch OLED",
-      "read_at": 1699999700
+      "read_at": 1699999940
     }
   ],
   "away": [

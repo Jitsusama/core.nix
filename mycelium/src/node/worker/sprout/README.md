@@ -17,6 +17,11 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or with no repository, or on a room beside this one, and the
   fence it declares there.
+- `emptied.rs`: where a sprout asked on a cloud machine being
+  emptied begins: a lane with no repository that names no machine
+  on a cloud machine beside it, the one placement would choose now;
+  and nowhere, said in a line that ends on what its asker can do,
+  where it names a folder of its asker's tree or the machine itself.
 - `ends_with.rs`: which sprouts end with the hold they came from.
   Only those of a hold whose end was asked for another than its own
   session, which the node keeps beside the held sessions as it is

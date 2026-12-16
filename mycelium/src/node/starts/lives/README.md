@@ -10,9 +10,21 @@ apart from it for its length:
   same of a hold, by the start that landed as it: which sessions a
   start keeps is what presences said, and which hold it landed as
   is the book's own word.
+- `ended.rs`: how the hold a start began ended, kept on the hold's
+  newest start where no session named that hold: how long after its
+  holder held it, and the code its program left with or the signal
+  that ended it; the line of its own the book's file says each end
+  by; and the ends held for starts still landing, sixty-four at the
+  most.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.
+- `listed.rs`: the starts that began a hold, as the daemon
+  interface's `start` kind lists them: the newest of each hold, a
+  record a machine's hold, saying the hold, when it was asked, the
+  session it reopens and how its hold ended, and no folder, program
+  or title, nor the name it was asked under; and what tells the
+  kind's watchers.
 - `names.rs`: the sessions that name a hold, kept on the hold's
   newest start, eight at the most; the line of its own the book's
   file says each naming by; and that a start that keeps a session

@@ -6,6 +6,20 @@
   its list, signed as the desktop knows its sender; and a notice read where it came from closes,
   saying where it was read, while one read here stays open; and one from a conversation with one
   open takes its place, folding it, read, and saying how many came in all; and a chat
-  program's notice from a channel Joel hears every message of is asked of its daemon, a
-  reply, an error, silence or no daemon judging it to him and raising it, unless read
+  program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
+  known, a reply in a thread he follows being kept and counted the same with no sound; and one
+  from a channel he hears every message of is asked of its daemon, a reply, an error, silence
+  or no daemon judging it such a reply and raising it, unless read; and one read as such a reply
+  from any other channel is asked of too, unless it holds no word to tell it by, a post there
+  being to him and chiming, though not once notices are held; and a
+  conversation's next notice stands for one for him it took the place of unread, from when that
+  one came, as it does for one whose answer came after; and each says which of Joel's four kinds
+  it is, by how it stands to him or by what its sender says of the machine, held or not, a
+  meeting's needing him only where the calendar's says he's in it with others and it has begun, the
+  heaviest of those a conversation's notice took the place of unread; and his names and the
+  channels that tell him every message are what the program's daemon read that he set there,
+  beside what the machine gives, a refusal, an answer with no name or silence being no reading
+  of them and leaving the last to stand, a group's direct message being to him whatever he set,
+  and the journal told what was read by its counts alone; and a post the program's daemon says
+  names him is to him in a channel he hears every message of too
 ''

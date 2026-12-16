@@ -261,8 +261,8 @@ function onto(from, to, cols, at) {
 // (VKCF3Z 4125043c: never over the floating window's own face). Its side
 // she climbs as she does a tiled window's: she rears to it in the drawings
 // that round a corner (Posed.rounds), out of her walk where `strides` says
-// she came to it in her stride (MarginCatPaths.js's), and comes over its top
-// nose first at her pace, facing along it, to land only where she stops.
+// she came to it in her stride (MarginCatPaths.js's), and comes up over its top
+// bent over its corner, planted (Posed.bends), at her pace, to land only where she stops.
 function lands(way, plan, strides) {
     const at = way.at;
     const it = plan.float;
@@ -301,18 +301,17 @@ function lands(way, plan, strides) {
                 Ways.leap(way, { x: way.x, y: way.y - at.tall / 2 }, 0, "rears");
                 Object.assign(last(), { stages: [level, level, sided], flows: strode });
             }
-            Ways.climb(way, { rows: [it] }, Math.max(top, Math.min(way.y, 0)), RISES);
-            way.y = Math.min(way.y, top);
+            const lean = y < 0 ? 0 : Posed.reaches(at.tall);
+            Ways.climb(way, { rows: [it] }, Math.max(top, Math.min(way.y, 0)) + lean, RISES);
+            way.y = Math.min(way.y, top + lean);
             if (y < 0) {
                 Ways.clings(way, plan.side, 1);
                 walks(way, edge, y);
             } else {
-                const hauls = strides(way);
-                const crossed = (Math.abs(edge - way.x) + Math.abs(y - way.y)) / at.cell;
+                const [hauls, side] = [strides(way), { x: way.x, y: top, side: plan.side }];
                 Object.assign(way, { facing: -plan.side, turn: 0 });
-                Ways.leap(way, { x: edge, y }, RISES / 2, "over");
-                Object.assign(last(), { stages: [sided, level] },
-                    hauls ? { flows: true, paced: true, crossed } : {});
+                Ways.leap(way, { x: edge, y }, 0, "over");
+                Posed.bends(way, side, false, hauls);
                 Ways.holds(way, "lands", MarginCat.LANDS);
             }
         }

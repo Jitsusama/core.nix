@@ -623,6 +623,7 @@ impl Carrier {
             let by_hand = failed
                 .as_ref()
                 .and_then(|failed| node::by_hand(failed, gift, &target, name));
+            let landed = Landed::of_give(failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             note.machines
                 .retain(|(reached, _)| reached.place() != target.place());
@@ -635,7 +636,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: Landed::No,
+                landed,
             });
         }
         if waiting || !carried.is_empty() || self.unwritten.contains_key(name) {
@@ -719,6 +720,7 @@ impl Carrier {
             let by_hand = failed
                 .as_ref()
                 .and_then(|failed| node::by_hand(failed, Gift::Removal, &target, name));
+            let landed = Landed::of_give(failed.as_ref());
             let failed = failed.map(|failed| failed.why);
             carried.push(Carried {
                 name: name.to_owned(),
@@ -728,7 +730,7 @@ impl Carrier {
                 failed,
                 by_hand,
                 of_note: None,
-                landed: Landed::No,
+                landed,
             });
         }
         if carried.is_empty() && !unsaid && !self.unwritten.contains_key(name) {

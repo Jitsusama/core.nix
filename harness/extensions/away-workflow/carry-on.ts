@@ -8,8 +8,10 @@
  * person came back and said "keep going", which they did about 150
  * times between 12 and 21 October 2026. Now, after a quiet stretch, the session takes the
  * plan's next item. When its run ended by asking the person something,
- * the question stands, the person is reached at the desktop once, and
- * the session carries on with what does not need the answer.
+ * on a `Needs you:` line, the question stands, the person is reached
+ * at the desktop once, and the session carries on with what does not
+ * need the answer. A reply that merely ended on a question asked
+ * nothing (asking.ts): it is carried on as any other.
  *
  * The gate is a plan in build, since that is the person's agreement to
  * implement, and a run that was working (it made tool calls) when it
@@ -59,8 +61,9 @@ export function lastLine(text: string): string | undefined {
 }
 
 /**
- * Whether a reply ends by asking the person something (asking.ts): not
- * one ending on a `Done:` or `Waiting:` line, which say nothing is
+ * Whether a reply ends by asking the person something (asking.ts), as
+ * its `Needs you:` line does: not one that merely ends on a question,
+ * nor one ending on a `Done:` or `Waiting:` line, which say nothing is
  * left for the person. On 2 December a room session's
  * "Waiting: Thu 09:00 ... or wait behind A, B and C?" sat on Joel's Needs
  * You as a question to him, from a session he had no window on.

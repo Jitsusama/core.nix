@@ -16,7 +16,6 @@ use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe, SyncedWrite};
 use crate::pass::{End, Goal, Learned, pass};
-use crate::pool::pool;
 use crate::state::Memory;
 use crate::survey::Offer;
 use std::cell::RefCell;
@@ -748,7 +747,7 @@ impl Guard {
             return None;
         }
         let state = self.memory_path.parent()?;
-        if pool(state).ok()? != pool(path).ok()? {
+        if self.lies(state).ok()? != self.lies(path).ok()? {
             return None;
         }
         let asked = (state, Asking::Write);

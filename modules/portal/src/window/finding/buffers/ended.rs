@@ -8,14 +8,38 @@
 //! left them for another, and nothing after said that they ended
 //! or which buffers came and went (Joel, 2026-12-14: "i had a
 //! number of cells that left ostiole … and i have no clue why").
+//!
+//! A session said to have ended that the node holds again is said
+//! the same way, to the row and to the journal: one ends and
+//! begins again each time its harness is loaded anew, and the word
+//! of its end stood on the row over a session that ran, the
+//! journal reading as a buffer lost (read in his portal's journal,
+//! 2026-12-15).
 
 use std::io::Write;
 
 use crate::buffers::Became;
+use crate::cells;
 use crate::window::Window;
 
 /// What the journal is told of a buffer whose session ended.
 const ENDED: &str = "its session ended";
+
+/// What it is told of one said so that the node holds again.
+const BEGAN: &str = "its session began again";
+
+/// What a note of one buffer's end closes with, after its number.
+const WAS: &str = " says what it was";
+
+/// What a note of several buffers' ends closes with.
+const LISTS: &str = ":ls lists them";
+
+/// Whether a `note` on the row is one of a buffer's end, or of
+/// several, as [`Window::says_ended`] words it.
+fn says_an_end(note: &[String]) -> bool {
+    let [ended, more] = note else { return false };
+    ended.ends_with(" ended") && (more == LISTS || more.ends_with(WAS))
+}
 
 /// What the journal is told of a buffer taken off the list.
 const UNLISTED: &str = "taken off the list";
@@ -89,12 +113,36 @@ impl<Out: Write> Window<Out> {
             [address] => {
                 let ended = format!("{} ended", self.called(address));
                 let number = self.buffers.number(address).unwrap_or_default();
-                self.notes(&[&ended, &format!(":b {number} says what it was")]);
+                self.notes(&[&ended, &format!(":b {number}{WAS}")]);
             }
             several => {
                 let ended = format!("{} buffers ended", several.len());
-                self.notes(&[&ended, ":ls lists them"]);
+                self.notes(&[&ended, LISTS]);
             }
+        }
+    }
+
+    /// Says which of the buffers that had `ended` the node holds
+    /// again: each to the journal, and those he isn't on to the
+    /// row, one by its name and more by how many, where no note
+    /// stands there or the one that does says an end, which is
+    /// old by now. The cell shown says its own (rejoined.rs).
+    pub(in crate::window::finding) fn says_began_again(&mut self, ended: &[String]) {
+        let held = |address: &&String| cells::at(&self.held, address).is_some();
+        let back: Vec<&String> = ended.iter().filter(held).collect();
+        for address in &back {
+            self.tells_of_buffer(address, BEGAN);
+        }
+        let shown = &self.cell.address;
+        let behind: Vec<&String> = back.into_iter().filter(|back| *back != shown).collect();
+        let his = |note: &[String]| !says_an_end(note);
+        if self.modes.note.as_deref().is_some_and(his) {
+            return;
+        }
+        match behind.as_slice() {
+            [] => {}
+            [address] => self.notes(&[&format!("{} began again", self.called(address))]),
+            several => self.notes(&[&format!("{} buffers began again", several.len())]),
         }
     }
 

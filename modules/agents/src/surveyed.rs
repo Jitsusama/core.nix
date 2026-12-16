@@ -40,24 +40,6 @@ fn named(realm: &Realm, session: Session) -> String {
     short.unwrap_or_else(|| session.named().0)
 }
 
-/// What spend-watch says a session spent today, and whether that is an
-/// estimate: its cut by session, which a cell's own page reads too, so a
-/// cell's spend is one figure wherever it is said.
-fn spent(spend: Option<&Value>, session: &str) -> Option<(f64, bool)> {
-    spent_over(spend, session, "today")
-}
-
-/// The same over any `span` its cut by session names: `hour`, `today`,
-/// `week` or `month`. One reader, so a sum of a span is summed as
-/// today's is.
-pub(crate) fn spent_over(spend: Option<&Value>, session: &str, span: &str) -> Option<(f64, bool)> {
-    let said = spend?.get("sessionsOver")?.get(session)?.get(span)?;
-    Some((
-        said.get("dollars")?.as_f64()?,
-        said.get("estimated")?.as_bool()?,
-    ))
-}
-
 /// How spend-watch's collection stands for a thing it says no figure
 /// of. Shared, nothing is said whatever was read. A collection that
 /// isn't there read no day, and neither did the one a watch on hold
@@ -261,7 +243,6 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spans: spend_spans::Book::of(realm, spend),
-        spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
         closed,
@@ -974,6 +955,54 @@ mod tests {
         );
     }
 
+    // A watch let go took both headlines with it, so the first answer
+    // after a rest said Health unread until cadence answered again.
+    #[test]
+    fn a_headline_read_by_cadences_span_is_said_through_it_with_the_watch_let_go() {
+        let unread = (["\u{2026}"; 3].map(str::to_owned), json!("muted"));
+        let now = u64::try_from(contract::now_ms() / 1000).expect("a clock past 1970");
+        let hears = |inputs: &mut crate::inputs::Inputs, stands: Option<Stands>| {
+            for (place, count) in [("spec", "out"), ("asked", "off")] {
+                let head = json!({"key": format!("head:{place}"), "unread": false, count: 3});
+                let head = stands.map(|stands| Headline { head, stands });
+                let told = Told::Cadence(Said::Head(place, head));
+                inputs.measured.hear(told, Instant::now());
+            }
+        };
+        let (made, until) = (now - 60, now + 320);
+        let mut inputs = well_but_for_cadence();
+        open_work(&mut inputs, Some(2));
+        hears(&mut inputs, Some(Stands::Span { made, until }));
+        let watched = healths_lines(&inputs);
+        assert_ne!(watched, unread, "both headlines read, Health says them");
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            watched,
+            "the watch let go, the next ask's first answer says what the last watch's did"
+        );
+        let (made, until) = (now - 400, now - 20);
+        hears(&mut inputs, Some(Stands::Span { made, until }));
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "past the second cadence let its reading stand until, it is no reading"
+        );
+        hears(&mut inputs, Some(Stands::Watched));
+        assert_ne!(
+            healths_lines(&inputs),
+            unread,
+            "one with no span is read while watched"
+        );
+        hears(&mut inputs, None);
+        assert_eq!(
+            healths_lines(&inputs),
+            unread,
+            "and is no reading once its watch is let go, having stood only by it"
+        );
+    }
+
     #[test]
     fn past_the_wait_a_cadence_unread_leaves_open_works_count_a_floor() {
         let mut inputs = well_but_for_cadence();
@@ -1585,9 +1614,20 @@ mod tests {
             PARTS.map(|key| keyed(&records, key)["row"]["side"].clone())
         };
         // The collection as spend-watch writes it with nothing spent
-        // and no machine rented, and a file that parses and holds no
-        // cut by session.
-        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": {}});
+        // and no machine rented, each cell named at nought; one that
+        // names none of them, with nothing to vouch that it left them
+        // out for having spent nothing; and a file that parses and
+        // holds no cut by session.
+        let nought = json!({"dollars": 0.0, "said": "$0.00", "estimated": false});
+        let spans = json!({"hour": nought, "today": nought, "week": nought, "month": nought});
+        let sessions = contract::realm()["session"].as_object().cloned();
+        let named: serde_json::Map<String, Value> = sessions
+            .into_iter()
+            .flatten()
+            .map(|(id, _)| (id, spans.clone()))
+            .collect();
+        let quiet = json!({"today": "$0", "findings": [], "sessionsOver": named});
+        let unnamed = json!({"today": "$0", "findings": [], "sessionsOver": {}});
         // One on hold: as spend-watch's own examples write it whole, as
         // a build from before the key wrote it, and by the key alone.
         let older = json!({
@@ -1616,6 +1656,11 @@ mod tests {
             "read and saying no figure of them, they spent none"
         );
         let unseen = [
+            (
+                Some(unnamed),
+                "nor is none said of cells the cut doesn't name, with nothing to vouch \
+                 that it left them out",
+            ),
             (
                 Some(shapeless),
                 "nor did a file with no cut by session, where a figure is read",

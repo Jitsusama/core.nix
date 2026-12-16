@@ -208,6 +208,27 @@ pub struct Collection {
     /// hold's, which read nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sessions_over_names: Option<&'static str>,
+    /// What each quest that spent this month, or in the last seven
+    /// days, spent over the same four spans, by its whole id: the sum
+    /// of what each session spent while on that quest, with the runs
+    /// it started then, whatever the sessions' ids or machines, and
+    /// none of a quest under it. A cell outlives its sessions, so a
+    /// reader can take a cell's spend here by its quest, where
+    /// `sessions_over` gives it its newest session's alone; on 16
+    /// December nothing reads it yet. Spend on no quest is no
+    /// quest's, so the quests' sum can be under the sessions', and
+    /// over by a run no session is recorded as starting.
+    pub quests_over: BTreeMap<String, report::Spans>,
+    /// How far back `quests_over` names: `month`, each quest that
+    /// spent this month in a log this watch reads. It vouches for
+    /// less than `sessions_over_names`: a quest is many sessions, so
+    /// one left out is not thereby one that spent nothing, and a
+    /// named one's figure is whole only where this watch reads each
+    /// session that served it, which the file doesn't say (round
+    /// 000581, F3, F11). A file without the key says nothing of it:
+    /// an older watch's, or a watch on hold's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quests_over_names: Option<&'static str>,
     /// The machines whose logs this watch reads, by the names its
     /// config gives them: this machine's, then each whose logs are
     /// brought here. It is the half of `sessions_over_names` a reader
@@ -1219,6 +1240,8 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         sessions_over_names: Some("month"),
+        quests_over: report::spans_by_quest(picture),
+        quests_over_names: Some("month"),
         machines_read: machines_read(config),
         rent: None,
         hold: false,
@@ -1347,6 +1370,8 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         sessions: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         sessions_over_names: None,
+        quests_over: BTreeMap::new(),
+        quests_over_names: None,
         machines_read: Vec::new(),
         rent: crate::rent_kept::held(renting),
         hold: true,
@@ -2273,6 +2298,10 @@ mod most_tests;
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]
 mod over_tests;
+
+#[cfg(test)]
+#[path = "collection_quests_over_tests.rs"]
+mod quests_over_tests;
 
 #[cfg(test)]
 #[path = "collection_row_of_tests.rs"]

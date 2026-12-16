@@ -237,25 +237,33 @@ pub struct Passed {
     pub opener: Value,
 }
 
-/// An `opener` as a line for a person or the hour's journal may say
-/// it: a name as one short word ([`pieces::short`]), since the file is
-/// any session's to write, and what is no name by its kind, so a
+/// Whether an `opener` is a name, and the opener as a line for a
+/// person or the hour's journal may say it: a name as one short word
+/// ([`pieces::short`]) after words of cadence's own, since the file
+/// is any session's to write and a name of digits would else read as
+/// one of the line's counts, and what is no name by its kind, so a
 /// harness that came to name openers by a record isn't said as one
-/// that named none.
-fn opener_said(opener: &Value) -> String {
+/// that named none. The openers cadence knows are names, so among
+/// openers as many looks give, a name is said ahead of a null or a
+/// number. The two are worked out in one place, and a name is said
+/// after `the name`, which the words of no kind begin with, so the
+/// looks that are counted together by their words are all a name or
+/// all none.
+fn opener_said(opener: &Value) -> (bool, String) {
+    let none = |said: &str| (false, said.to_owned());
     match opener {
-        Value::Null => "no name".to_owned(),
-        Value::String(name) if name.is_empty() => "an empty name".to_owned(),
-        Value::String(name) => pieces::short(name),
-        Value::Bool(_) => "a yes or no and no name".to_owned(),
-        Value::Number(_) => "a number and no name".to_owned(),
-        Value::Array(_) => "a list and no name".to_owned(),
-        Value::Object(_) => "a record and no name".to_owned(),
+        Value::Null => none("no name"),
+        Value::String(name) if name.is_empty() => none("an empty name"),
+        Value::String(name) => (true, format!("the name {}", pieces::short(name))),
+        Value::Bool(_) => none("a yes or no and no name"),
+        Value::Number(_) => none("a number and no name"),
+        Value::Array(_) => none("a list and no name"),
+        Value::Object(_) => none("a record and no name"),
     }
 }
 
-/// How many openers the line of looks passed over names where no one
-/// of them is given by the most, before it counts the rest.
+/// How many openers the line of looks passed over names, the most
+/// given first, before it counts the rest.
 const OPENERS_NAMED: usize = 3;
 
 /// What the line of looks passed over ends with, however it says
@@ -269,89 +277,182 @@ const OPENERS_NAMED: usize = 3;
 /// be any session's that landed something. The openers known are no
 /// guard against a written file: one that leaves the opener out is
 /// read as his opening it ([`opened_at`]). They tell a word from
-/// away from his screen, and learning a wrong one would miscount.
-const TO_DO: &str = "; an opener the harness's source writes is cadence's to learn, and a \
-    file that gives any other names the session to ask whether it wrote it";
+/// away from his screen, and learning a wrong one would miscount. It
+/// is a sentence of its own, since the openers before it are set
+/// apart by the mark that would else begin it.
+///
+/// Its last sentence says where every look is given, in every form
+/// of the line: the line names one look of each opener it names and
+/// none of an opener it only counts, each word of a file cut short,
+/// and the look to start from can be another. What the command
+/// gives is what it passes over as it is run, of every session, so a
+/// look that has left the days read since the hour isn't among them.
+const TO_DO: &str = ". An opener the harness's source writes is cadence's to learn, and a \
+    file that gives any other names the session to ask whether it wrote it. For each \
+    look it passes over when it is run, cadence landed --format json gives the id, the \
+    session and the opener as the file holds them";
 
-/// The first of `looks` by its id and then its session, as the line
-/// of looks passed over names it: each as one short word
-/// ([`pieces::short`]) after words of cadence's own, so an id that is
-/// a number isn't read as one of the line's counts.
-fn first_of(looks: &[&Passed]) -> Option<String> {
-    let first = looks.iter().min_by_key(|one| (&one.look, &one.by))?;
-    let (look, by) = (pieces::short(&first.look), pieces::short(&first.by));
-    Some(format!("the look {look} of {by}"))
+/// One opener the looks passed over give, as their line counts it.
+struct Given<'a> {
+    /// The opener as the line says it ([`opener_said`]).
+    said: String,
+    /// Whether it is a name, and not what is none.
+    name: bool,
+    /// How many of the looks give it.
+    looks: usize,
+    /// The first of those by its id and then its session.
+    first: &'a Passed,
+}
+
+impl Given<'_> {
+    /// What the openers are said in the order of: the most given
+    /// first, then a name ahead of what is none, then by their words.
+    /// The map that gathers them already hands them over by their
+    /// words; they are in the key so the order is said whole in one
+    /// place and holds whatever gathers them, with no two openers left
+    /// to the order the folder gave their files in.
+    fn order(&self) -> (std::cmp::Reverse<usize>, bool, &str) {
+        (std::cmp::Reverse(self.looks), !self.name, &self.said)
+    }
+
+    /// Its first look, as the line names it: the id and the session
+    /// each as one short word ([`pieces::short`]) after words of
+    /// cadence's own, so an id that is a number isn't read as one of
+    /// the line's counts.
+    fn first_said(&self) -> String {
+        let (look, by) = (
+            pieces::short(&self.first.look),
+            pieces::short(&self.first.by),
+        );
+        format!("the look {look} of {by}")
+    }
+
+    /// It among several, as the line says each: the opener, how many
+    /// of the looks give it, and the first of those, or the one look
+    /// where one gives it.
+    fn among_said(&self) -> String {
+        let (said, first) = (&self.said, self.first_said());
+        match self.looks {
+            1 => format!("{said}, given by 1 of the looks, {first}"),
+            many => format!("{said}, given by {many} of the looks, the first of those {first}"),
+        }
+    }
+}
+
+/// Each opener the looks `passed` over give, in the order the line
+/// says them ([`Given::order`]). The looks are counted by the opener
+/// as it is said, so the count is of the words beside it.
+fn given(passed: &[Passed]) -> Vec<Given<'_>> {
+    let mut giving: BTreeMap<String, Given> = BTreeMap::new();
+    for one in passed {
+        let (name, said) = opener_said(&one.opener);
+        let new = Given {
+            said: said.clone(),
+            name,
+            looks: 1,
+            first: one,
+        };
+        giving
+            .entry(said)
+            .and_modify(|given| {
+                given.looks += 1;
+                if (&one.look, &one.by) < (&given.first.look, &given.first.by) {
+                    given.first = one;
+                }
+            })
+            .or_insert(new);
+    }
+    let mut given: Vec<Given> = giving.into_values().collect();
+    given.sort_by(|one, other| one.order().cmp(&other.order()));
+    given
 }
 
 /// What is said of the looks `passed` over in the folder at `list`, to
 /// a person and in the hour's journal; nothing where there are none.
-/// The count alone wouldn't say what to do about it, so the opener
-/// the most of them give is said ([`opener_said`]) with how many give
-/// it and the first of those by its id and session, each as one short
-/// word ([`pieces::short`]), and then what to do of either kind
-/// ([`TO_DO`]): one odd file among many can then neither hide what
-/// the rest name nor be taken for them. The looks are counted by the
-/// opener as it is said, so the count is of the words beside it:
-/// records that each hold a time of their own, as a later harness may
-/// write, are one kind and not each an odd file. It is said as what
-/// the files give, never as who opened a look, which is what they
-/// aren't trusted for. One look alone is said as that look and what
-/// its file gives.
+/// The count alone wouldn't say what to do about it, so each opener
+/// they give is said ([`opener_said`]) with how many give it and the
+/// first of those by its id and session, each as one short word
+/// ([`pieces::short`]), and then what to do of either kind
+/// ([`TO_DO`]). The looks are counted by the opener as it is said, so
+/// the count is of the words beside it: records that each hold a time
+/// of their own, as a later harness may write, are one kind and not
+/// each an odd file. It is said as what the files give, never as who
+/// opened a look, which is what they aren't trusted for.
 ///
-/// Where no one opener is given by the most of them, none is said as
-/// if it were, and no look as the first of them all: the line says
-/// how many openers are each given by as many, and the first few of
-/// those by their words ([`OPENERS_NAMED`]), each with the first look
-/// that gives it ([`first_of`]). A file then picks only the look said
-/// beside its own opener, and a later harness that writes two openers
-/// is seen by both, with a file of each to start from: the journal is
-/// what is left of the hour once the looks have gone. That is as far
-/// as it holds. A look's id, its opener and the session it is said
-/// to be of are all its file's words, and whoever writes the folder
-/// can write as many files as it likes: it can outvote the rest,
-/// choose the look the line names first, or fill the few openers a
-/// tie names with words that sort ahead of a harness's. The line is
-/// a warning nothing is counted by, a look it names a place to
-/// start, and a script is given each look whole.
+/// The openers are said the most given first, among those as many
+/// give a name ahead of what is none and then by their words
+/// ([`Given::order`]), the first few of them ([`OPENERS_NAMED`]) and
+/// then how many more there are and how many looks give those. The
+/// line is one form whether an opener leads or several tie. Where
+/// the looks give no more openers than it names, each is said with
+/// its count, so none is said one hour and gone the next as a count
+/// moves, and one odd file neither hides what the rest give nor is
+/// taken for them: it is said after them, with its one. A later
+/// harness that writes two openers is seen by both, with a file of
+/// each to start from: the journal is what is left of the hour once
+/// the looks have gone. Where they give more openers than it names,
+/// which are named and which only counted moves as a count moves by
+/// one, up or down. One look more of an opener only counted can name
+/// it and leave the last named out. One look fewer of an opener
+/// named, as when a look leaves the days read, can leave that one
+/// out, the one said first among them. One that gives way is
+/// counted, with the looks that give it, and the line gives none of
+/// its looks to start from, which is why it ends by saying where
+/// every look is given ([`TO_DO`]).
+///
+/// That is as far as it holds, and no order of saying them holds
+/// further. A look's id, its opener and the session it is said to be
+/// of are all its file's words, and whoever writes the folder can
+/// write as many files as it likes. It can outvote the rest. It can
+/// give an opener that is said as a harness's is, with an id that
+/// sorts first, and be counted among the harness's looks and said
+/// beside them. It needn't know a harness's opener that is no name,
+/// since any record is said as every record is, nor copy a name to
+/// the letter, since names are said alike that differ only in what a
+/// short word doesn't keep. So one file is enough to have a session
+/// of its choosing named as one to ask, and, where the looks give no
+/// more openers than the line names, to have a word of its choosing
+/// said each hour. And among openers as many give, any name it gives
+/// is said ahead of a harness's opener that is no name, and a name
+/// that sorts ahead is said ahead of a harness's name, so a
+/// harness's is among those only counted. The line is a warning
+/// nothing is counted by, a look it names a place to start, and a
+/// script is given each look's id, session and opener as its file
+/// holds them.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
-    let mut giving: BTreeMap<String, Vec<&Passed>> = BTreeMap::new();
-    for one in passed {
-        let said = opener_said(&one.opener);
-        giving.entry(said).or_default().push(one);
-    }
-    let most = giving.values().map(Vec::len).max()?;
-    let given: Vec<(&String, &Vec<&Passed>)> = giving
-        .iter()
-        .filter(|(_, looks)| looks.len() == most)
-        .collect();
-    let which = if let [(opener, looks)] = given.as_slice() {
-        let first = first_of(looks)?;
-        if passed.len() == 1 {
-            format!("{first}, whose file gives {opener} as the opener")
-        } else {
+    let given = given(passed);
+    let which = match given.as_slice() {
+        [] => return None,
+        [only] if only.looks == 1 => {
+            let (first, said) = (only.first_said(), &only.said);
+            format!("{first}, whose file gives {said} as the opener")
+        }
+        [only] => format!(
+            "all of them giving {} as the opener, the first of them {}",
+            only.said,
+            only.first_said()
+        ),
+        several => {
+            // An opener that is no name is said in words with an
+            // `and` in them, so the openers are set apart by more
+            // than a comma.
+            let (said, rest) = several.split_at(several.len().min(OPENERS_NAMED));
+            let mut named: Vec<String> = said.iter().map(Given::among_said).collect();
+            let left: usize = rest.iter().map(|given| given.looks).sum();
+            match rest.len() {
+                0 => {}
+                1 => named.push(format!("and 1 more opener, given by {left} of the looks")),
+                more => named.push(format!(
+                    "and {more} more openers, given by {left} of the looks"
+                )),
+            }
             format!(
-                "{most} of them whose files give {opener} as the opener, the first of \
-                 those {first}"
+                "their files giving {} openers: {}",
+                several.len(),
+                named.join("; ")
             )
         }
-    } else {
-        // An opener that is no name is said in words with an `and`
-        // in them, so the openers are set apart by more than a comma.
-        let (said, rest) = given.split_at(given.len().min(OPENERS_NAMED));
-        let mut named = Vec::new();
-        for (opener, looks) in said {
-            named.push(format!("{opener}, first by {}", first_of(looks)?));
-        }
-        if !rest.is_empty() {
-            named.push(format!("and {} more", rest.len()));
-        }
-        format!(
-            "no one opener given by the most of them: {} openers are each given by \
-             {most} of them ({})",
-            given.len(),
-            named.join("; ")
-        )
     };
     Some(format!(
         "looks at {} that name an opener this cadence doesn't know, and so see no \

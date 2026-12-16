@@ -1,8 +1,10 @@
 """What the launcher's journal says of a lagging key while reports are off, on niri.
 
 modules/quickshell/checks/core.nix runs this through pytest inside tests/lib/nested-niri.sh, with
-the shell's reports off. A key slower to its frame than launcher/Trials.js's FELT_MS is said in the
-journal by what it was (Presented.timedShown): words typed by how many letters, a step by its
+the shell's reports off. On a desktop a key slower to its frame than launcher/Trials.js's FELT_MS is
+said in the journal; the check sets that bar below zero (jitsusama.quickshell.feltPast), so every
+key here is said however soon its frame came, and no case waits for a frame to come slowly. A key is
+said by what it was (Presented.timedShown): words typed by how many letters, a step by its
 arrow and the key of the launcher's own place or program it took, else the letters of the row it
 named, and a key the launcher names itself, an arrow or a jump, whole, since nobody wrote it. Each
 of Launcher.qml's callers of keyTimed says which its key is, which no case in Qt's engine reaches,
@@ -26,8 +28,10 @@ if TYPE_CHECKING:
 
     from launcher_on_niri import Json, Shell
 
-# How many times a kind of key is pressed for one of them to be slow enough to be said: the
-# nested niri's software frames take longer than FELT_MS for nearly every key.
+# How many times a kind of key is pressed, at most, for its line to be read. The check has every
+# key said, so the first is enough wherever its line reaches the log within WRITTEN_WITHIN, and
+# the rest are for a line written later than that. They once waited for a frame slower than
+# FELT_MS, which a fast builder never drew: a program's drawer went unsaid six times over.
 TRIES = 6
 # How many openings an arrow is pressed in for down and up to be said: six that end on each.
 ARROW_TRIES = 2 * TRIES
@@ -110,8 +114,10 @@ def where(shell: Shell) -> tuple[object, object, object]:
 def test_down_and_up_are_each_said_whole(shell: Shell) -> None:
     """Down and up are each said as themselves, since the launcher names them and nobody typed.
 
-    Only a key slower to its frame than FELT_MS is said, and a launcher done opening drew
-    every arrow sooner: pressed in one opening once its rows were in, twelve arrows each moved
+    The check has every key said now, so nothing here waits on a slow frame. The shape below is
+    from when only a key slower to its frame than FELT_MS was said, and is kept since it presses
+    the arrows where a desktop's are slowest. A launcher done opening drew every arrow sooner:
+    pressed in one opening once its rows were in, twelve arrows each moved
     the selection and none was said (2026-11-26). So each try opens the launcher, presses as
     soon as it's ready, while its opening still draws, and closes it, as the step cases do. A
     frame says only its newest key, so a try ends on the arrow it's for: down and up, then down,

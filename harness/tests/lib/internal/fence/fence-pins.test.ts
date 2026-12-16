@@ -41,6 +41,9 @@ const SHELL = ".local/state/quickshell";
 /** Where the person's portal keeps its state, in a home folder. */
 const PORTAL = ".local/state/portal";
 
+/** Where the agents daemon keeps its own records, in a home folder. */
+const AGENTS = ".local/state/agents";
+
 /** Where the desktop shell caches the code it compiled, in a home folder. */
 const SHELL_CACHE = ".cache/quickshell";
 
@@ -84,6 +87,8 @@ describe.skipIf(bwrap === undefined)(
 			writeFileSync(join(home, ROADS, "push-from-room"), "#!/bin/sh\n");
 			mkdirSync(join(home, SHELL));
 			writeFileSync(join(home, SHELL, "started-in-boot"), "one\n");
+			mkdirSync(join(home, AGENTS));
+			writeFileSync(join(home, AGENTS, "wants-kept.json"), "[]\n");
 			mkdirSync(join(home, PORTAL, "history"), { recursive: true });
 			writeFileSync(join(home, PORTAL, "last"), "one\n");
 			writeFileSync(join(home, PORTAL, "history/home"), "a line typed\n");
@@ -123,6 +128,31 @@ describe.skipIf(bwrap === undefined)(
 			);
 			expect(fenced(`cat ${mark}`), "the mark read").toBe(true);
 			expect(readFileSync(mark, "utf8")).toBe("one\n");
+		});
+
+		it("lays, removes and moves nothing of what the agents daemon keeps beside itself, and still reads it", () => {
+			const agents = join(home, AGENTS);
+			const asks = join(agents, "wants-kept.json");
+			const state = join(home, ".local/state");
+
+			expect(fenced(`echo '[{}]' > ${asks}`), "its file of asks written").toBe(
+				false,
+			);
+			expect(fenced(`rm ${asks}`), "its asks removed").toBe(false);
+			expect(fenced(`touch ${agents}/landed.json`), "a file made").toBe(false);
+			expect(fenced(`mv ${agents} ${state}/moved`), "the folder moved").toBe(
+				false,
+			);
+			// Its own name: a link there would have every write of the
+			// daemon's followed, and the home's whole state bound read-only.
+			expect(fenced(`rm -r ${agents}`), "the folder removed").toBe(false);
+			expect(
+				fenced(`ln -sfn ${home}/.ssh ${agents}`),
+				"a link laid in its place",
+			).toBe(false);
+			expect(lstatSync(agents).isDirectory(), "still a folder").toBe(true);
+			expect(fenced(`cat ${asks}`), "its asks read").toBe(true);
+			expect(readFileSync(asks, "utf8")).toBe("[]\n");
 		});
 
 		it("writes, links, removes and moves nothing of the person's portal's state, and still reads it", () => {

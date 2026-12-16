@@ -90,11 +90,12 @@ reader finds the file before reading any.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader, and no further than sixteen mebibytes, or
   than a shorter bound its reader gives.
-- `heard.rs`: a word another node said, read apart from its record
-  by a reader of its own: one past reading costs a record read from
-  text only itself, and one of any shape that reads costs no reader
-  its record. A record that keeps a word as it was said keeps it
-  through this too.
+- `heard.rs`, `heard/`: a word another node said, read apart from
+  its record by a reader of its own: one past reading costs a record
+  read from text only itself, and one of any shape that reads costs
+  no reader its record. A record that keeps a word as it was said
+  keeps it through this too, and each key said and read as none is
+  noted for whatever reads the record whole.
 
 ## Networks and What Waits
 

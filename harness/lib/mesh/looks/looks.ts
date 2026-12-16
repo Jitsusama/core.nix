@@ -67,6 +67,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { readSettledOff } from "../../internal/files/settled-read.ts";
 import type { Stamped } from "../../internal/files/stamped-read.ts";
+import type { SaidNoticeKind } from "../../internal/session/notice-kind.ts";
 import { type GivenAnswer, isRaising } from "../../internal/session/wants.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { sessionAddress } from "../address.ts";
@@ -258,6 +259,14 @@ export interface Look {
 	/** The thread its session set, folding its looks whatever they open. */
 	readonly thread?: string;
 	/**
+	 * Which of the person's kinds of notice its session says it is
+	 * (lib/internal/session/notice-kind.ts), named apart from `kind`,
+	 * which is what the look opens. Only on a look with no choices: one
+	 * with choices needs him by what it is. A look its session marked
+	 * nothing on has none, and a reader takes it as might interest him.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
+	/**
 	 * Which showing of the look this is: a count from one, one more each
 	 * time it is pointed at, since a look pointed at again keeps its id
 	 * and its place and nothing else tells the two apart. An answer may
@@ -320,6 +329,11 @@ export interface Pointing {
 	readonly follows?: readonly string[];
 	/** Whether he may answer in his own words. */
 	readonly words?: boolean;
+	/**
+	 * Which of his kinds of notice the session says it is, kept only on
+	 * a look with no choices.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 	/**
 	 * What he would notice or what can't be undone, in one sentence, for
 	 * a look whose choices say only when or whether to begin: read after
@@ -862,6 +876,11 @@ export function pointAt(
 					expiresAt: new Date(now.getTime() + SHOWING_LASTS_MS).toISOString(),
 				}),
 		...(thread ? { thread } : {}),
+		// A look with choices waits on him, which is his fourth kind and
+		// never a session's to say, so what it said is left off.
+		...(pointing.noticeKind && !pointing.choices?.length
+			? { noticeKind: pointing.noticeKind }
+			: {}),
 		raised: shown + 1,
 		state: "waiting",
 	};

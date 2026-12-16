@@ -26,14 +26,14 @@
 //! An item goes from the file once its change closes or its reason no
 //! longer holds, and never stays past [`KEPT_FOR_DAYS`].
 //!
-//! A change no live cell here claims reaches a desk, where the person's
-//! table names one for its author, or the desk for the rest where it
-//! names none ([`Feeder::feed_desks`]): a live cell
-//! of the desk's quest, or one parked here that its node can wake,
-//! listed by its README, once while the change stands, told in fixed
-//! words which quest claims it where one does and lists no live cell
-//! here. Of one source's feedings its turn is started at most once in
-//! ten minutes, and what is read between is held for the next start.
+//! A change no live cell here claims, unless asked through a team
+//! alone, reaches a desk where the person's table names one for its
+//! author, or else the desk for the rest ([`Feeder::feed_desks`]): a
+//! live cell of the desk's quest, or one parked here that its node can
+//! wake, listed by its README, once while the change stands, told in
+//! fixed words which quest claims it where one does and lists no live
+//! cell here. Of one source's feedings its turn is started at most once
+//! in ten minutes, and what is read between is held for the next start.
 //! What a node fed its desks it keeps beside the items, in
 //! `<state>/receptors/<source>.desked` ([`keep_desks`]), for the node
 //! started after it, which so feeds a desk only what is new. Every
@@ -1169,9 +1169,6 @@ impl Feeder {
     ) -> BTreeMap<String, Vec<Desked>> {
         let mut held: BTreeMap<String, Vec<Desked>> = BTreeMap::new();
         for item in items {
-            let (Some(by), Named::Change(repo, _)) = (item.by(), item.named()) else {
-                continue;
-            };
             if claimants.iter().any(|each| each.claims(item, realm)) {
                 continue;
             }
@@ -1181,12 +1178,10 @@ impl Feeder {
                 .map(|each| &each.quest)
                 .filter(|quest| crate::forage::is_quest_id(quest))
                 .min();
-            let cells = holding(desks, item.reason(), by, &repo)
-                .into_iter()
-                .flat_map(|(desk, ground)| {
-                    let cells = self.reach(claimants, desk.quest(), realm);
-                    cells.into_iter().map(move |cell| (cell, ground.clone()))
-                });
+            let cells = holding(desks, item).into_iter().flat_map(|(desk, ground)| {
+                let cells = self.reach(claimants, desk.quest(), realm);
+                cells.into_iter().map(move |cell| (cell, ground.clone()))
+            });
             for (cell, ground) in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
                 let owed = held.entry(cell.address.clone()).or_default();

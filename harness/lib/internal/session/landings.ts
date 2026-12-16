@@ -20,6 +20,7 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
 /** Said on the bus when something lands. */
@@ -44,6 +45,23 @@ export interface Landing {
 	readonly what: string;
 	/** What it means to the session's person, in one line, when said. */
 	readonly person?: string;
+	/**
+	 * Which of the person's kinds of notice its session says it is
+	 * (notice-kind.ts). None on a landing its session marked nothing
+	 * on, which a reader takes as no reaction, and on an approval or a
+	 * post, which no session marks. A landing is a fact and its mark is
+	 * not, so one whose mark this version doesn't know is still a
+	 * landing, heard as unmarked ({@link onLanded}).
+	 */
+	readonly noticeKind?: SaidNoticeKind;
+	/**
+	 * What undoes a merged change, in one line, when it could be told:
+	 * the command to type, or words where no one command is sure to be
+	 * right (landing-undo.ts), or the session's own words where a
+	 * revert is not the whole of it. A session merges what it can undo
+	 * without asking, so its person is told this after, with the rest.
+	 */
+	readonly undo?: string;
 	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
@@ -179,14 +197,31 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 /** Whether a payload is a landing, as this version says one. */
 export function isLanding(data: unknown): data is Landing {
 	if (typeof data !== "object" || data === null) return false;
-	const { at, ref, what, person, url, commit, onto, areas, approval, posted } =
-		data as Record<string, unknown>;
+	const {
+		at,
+		ref,
+		what,
+		person,
+		noticeKind,
+		undo,
+		url,
+		commit,
+		onto,
+		areas,
+		approval,
+		posted,
+	} = data as Record<string, unknown>;
 	return (
 		typeof at === "string" &&
 		typeof ref === "string" &&
 		ref !== "" &&
 		typeof what === "string" &&
 		(person === undefined || typeof person === "string") &&
+		// Whatever word it holds: a record a later harness wrote with a
+		// kind this one doesn't know would otherwise fall out of every
+		// count of what landed.
+		(noticeKind === undefined || typeof noticeKind === "string") &&
+		(undo === undefined || typeof undo === "string") &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -210,6 +245,8 @@ export function sayLanded(
 		ref: string;
 		what: string;
 		person?: string;
+		noticeKind?: SaidNoticeKind;
+		undo?: string | undefined;
 		url?: string;
 		commit?: string;
 		onto?: string;
@@ -220,6 +257,7 @@ export function sayLanded(
 	now: number = Date.now(),
 ): Landing {
 	const person = landed.person ? oneLine(landed.person) : "";
+	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
 	// Anything but a commit id is left out rather than sent on to a
@@ -231,6 +269,8 @@ export function sayLanded(
 		ref: landed.ref,
 		what: oneLine(landed.what),
 		...(person ? { person } : {}),
+		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
+		...(undo ? { undo } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),
@@ -344,8 +384,16 @@ export function onLanded(
 	listener: (landing: Landing) => void,
 ): () => void {
 	return bus.on(SESSION_LANDED, (data) => {
-		if (isLanding(data)) listener(data);
+		if (isLanding(data)) listener(unmarkedWhereUnknown(data));
 	});
+}
+
+/** `landing` as heard: without a kind of notice this version doesn't know. */
+function unmarkedWhereUnknown(landing: Landing): Landing {
+	if (landing.noticeKind === undefined || isSaidNoticeKind(landing.noticeKind))
+		return landing;
+	const { noticeKind: _unknown, ...unmarked } = landing;
+	return unmarked;
 }
 
 /**

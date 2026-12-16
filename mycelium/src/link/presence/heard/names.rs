@@ -79,7 +79,7 @@ pub(in crate::link) fn holds_name(presence: &store::Presence, name: &str, now: i
 /// against a worker's word, on a machine out of reach, will hold them
 /// no longer, by what this node has seen of that machine at `now`:
 /// none where no session stands so.
-fn names_lapse(presences: &[store::Presence], now: i64) -> Option<i64> {
+pub(in crate::link) fn names_lapse(presences: &[store::Presence], now: i64) -> Option<i64> {
     let most = millis(HOLDS_NAMES_OUT_OF_REACH);
     presences
         .iter()

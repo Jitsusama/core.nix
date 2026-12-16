@@ -319,13 +319,15 @@ fn power_comes_from_any_system_supply_and_the_systems_battery() {
             battery: Some(40)
         }
     );
-    supplies(root.path(), "0\n", "0\n", "40\n");
+    // A USB supply on a contract whose voltage is programmed reads 2.
+    let programmed = ["2\n", "0\n"].map(|usb| {
+        supplies(root.path(), "0\n", usb, "40\n");
+        power(root.path()).unwrap().on_charger
+    });
     assert_eq!(
-        power(root.path()).unwrap(),
-        Power {
-            on_charger: false,
-            battery: Some(40)
-        }
+        programmed,
+        [true, false],
+        "whether a USB supply that reads 2 and then 0, beside a charger that is out, is one"
     );
 }
 

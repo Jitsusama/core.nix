@@ -663,11 +663,24 @@ struct Core {
 
 impl Core {
     fn fetched(folder: &Path) -> io::Result<Self> {
+        Self::fetched_from(folder, CORE)
+    }
+
+    /// [`Self::fetched`], its clone made from `origin`. A folder holding
+    /// no `HEAD` is no clone, and the clone is made inside it: a fence
+    /// that names the place read-only leaves an empty folder there on a
+    /// machine with no clone yet. The folder is made first, as git then
+    /// leaves it standing when a clone fails, and nothing here renames
+    /// over it or removes it, which would take a fence's hold off it for
+    /// the sessions running. One holding files and no `HEAD` git refuses
+    /// to clone into, and the tick fails saying so.
+    fn fetched_from(folder: &Path, origin: &str) -> io::Result<Self> {
         let dir = folder.join("core.git");
-        if !dir.exists() {
+        if !dir.join("HEAD").exists() {
+            fs::create_dir_all(&dir)?;
             command(
                 "git",
-                &["clone", "--bare", "--quiet", CORE, &dir.to_string_lossy()],
+                &["clone", "--bare", "--quiet", origin, &dir.to_string_lossy()],
             )?;
         }
         let core = Self { dir };
@@ -1290,6 +1303,54 @@ mod tests {
             String::from_utf8_lossy(&out.stderr)
         );
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    }
+
+    // A fence that names the clone's place read-only makes it an empty
+    // folder on a machine with no clone yet. The tick clones into the
+    // folder as it stands: taken for a clone because it is there, every
+    // tick fetched into nothing and core's history was never read.
+    #[test]
+    fn core_is_cloned_into_a_folder_that_stands_empty_where_its_clone_goes() {
+        use std::os::unix::fs::MetadataExt;
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let when = "@1700000000 +0000";
+        let origin = root.path().join("origin");
+        fs::create_dir(&origin).expect("the origin's folder");
+        git_at(&origin, when, &["init", "-q", "-b", "main"]);
+        let commit = ["commit", "-q", "--allow-empty", "-m", "merge"];
+        git_at(&origin, when, &commit);
+        let tip = git_at(&origin, when, &["rev-parse", "HEAD"]);
+        let folder = root.path().join("cadence");
+        let dir = folder.join("core.git");
+        fs::create_dir_all(&dir).expect("the clone's empty folder");
+        let stood = fs::metadata(&dir).expect("the folder stands").ino();
+        let core =
+            Core::fetched_from(&folder, &origin.to_string_lossy()).expect("the tick reads core");
+        let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
+        assert_eq!(
+            main.as_deref().map(str::trim),
+            Some(tip.as_str()),
+            "an empty folder where the clone goes was taken for a clone, so core's main \
+             was never read"
+        );
+        assert_eq!(
+            fs::metadata(&dir).expect("the clone stands").ino(),
+            stood,
+            "the clone was put in place of the folder that stood, which takes a fence's \
+             hold off it for the sessions running"
+        );
+        // A clone that fails leaves its folder standing, empty, for the
+        // next tick to clone into: git takes away a folder it made.
+        let other = root.path().join("other");
+        let nowhere = root.path().join("nowhere");
+        assert!(
+            Core::fetched_from(&other, &nowhere.to_string_lossy()).is_err(),
+            "a clone of nothing was taken as made"
+        );
+        assert!(
+            other.join("core.git").is_dir() && !other.join("core.git").join("HEAD").exists(),
+            "a clone that failed took its folder away, or left what reads as a clone"
+        );
     }
 
     #[test]

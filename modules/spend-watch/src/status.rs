@@ -80,6 +80,17 @@ pub struct Status {
     /// its own notice and row (tokens.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tokens: Option<crate::tokens::Tokens>,
+    /// When the last read of pi's logs that passed over none began, as
+    /// an RFC 3339 instant; left out until one has. Said here and not
+    /// in the collection, since the status is written every pass and
+    /// the collection only when its text differs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logs_read_at: Option<String>,
+    /// How many logs the last read passed over, with the folders its
+    /// walk couldn't list; left out where no read has ended, or the
+    /// last couldn't list this machine's own sessions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logs_unread: Option<u64>,
 }
 
 fn figure_text(figure: &Figure) -> String {
@@ -193,6 +204,8 @@ pub fn status(picture: &Picture, findings: &[Finding]) -> Status {
         },
         actions,
         tokens: None,
+        logs_read_at: None,
+        logs_unread: None,
     }
 }
 
@@ -275,6 +288,8 @@ pub fn held(now: f64) -> Status {
         quiet: said,
         actions: Vec::new(),
         tokens: None,
+        logs_read_at: None,
+        logs_unread: None,
     }
 }
 

@@ -14,9 +14,10 @@ use crate::record::bidding::Mode;
 /// The socket reads any text in `change`, `by` and `surface`. The
 /// node refuses a change that isn't 1 to 300 letters or that holds a
 /// letter that doesn't show or a blank at either end, a `by` that
-/// isn't 1 to 64 letters, and a surface that isn't one word of
-/// lowercase letters, 32 at most, or that it can't prove asks it. A
-/// node that knows no such ask refuses it whole, as any it can't read.
+/// isn't 1 to 64 letters or that holds such a letter or blank, and a
+/// surface that isn't one word of lowercase letters, 32 at most, or
+/// that it can't prove asks it. A node that knows no such ask refuses
+/// it whole, as any it can't read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bid {
@@ -38,11 +39,14 @@ pub struct Bid {
 /// answered the bidding the node then holds for that change and person
 /// ([`super::Response::Bidding`]), which is this one where it was bid
 /// later than the one held. The node takes it only from its own
-/// process, where it keeps its links.
+/// process, where it keeps its links, and from the end of its link
+/// with the machine that made it.
 ///
-/// The socket reads anything in `bidding`. The node reads it as a
-/// bidding, so one a later node writes in a shape this one doesn't
-/// know is refused saying so, never as an ask that can't be read.
+/// The socket reads any text in `from`, and the node refuses one that
+/// is no machine's name. The socket reads anything in `bidding`. The
+/// node reads it as a bidding, so one a later node writes in a shape
+/// this one doesn't know is refused saying so, never as an ask that
+/// can't be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bidden {

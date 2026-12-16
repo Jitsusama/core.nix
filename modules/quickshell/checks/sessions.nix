@@ -388,10 +388,11 @@ in
       '';
       # A want bell with a sound, and an answer's with its own, as on
       # Joel's desktop, so a case hears each rung or held; the stand-ins
-      # the other checks share set none.
+      # the other checks share set none. A calls program is named as there
+      # too, which the case stands in and never runs.
       options = singleton "Options.qml" ''
         readonly property var sounds: ({
-          wants: "bell.oga", answered: "answer.oga", player: "ring"
+          wants: "bell.oga", answered: "answer.oga", player: "ring", calls: "on-a-call"
         })
       '';
       inherit (reopenStandIns)

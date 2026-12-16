@@ -1,8 +1,10 @@
 //! What a node says of its book of starts to whoever asks at its
 //! socket.
 
+use super::starts::Ended;
 use super::{First, Shared, claims};
 use crate::declared::Kind;
+use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
@@ -36,7 +38,7 @@ impl<S: Store> Shared<S> {
         &self,
         first: &[First<'_>],
         presences: &[Presence],
-        holds: &[crate::hold::Held],
+        holds: &[hold::Held],
     ) {
         let now = jiff::Timestamp::now().as_millisecond();
         let here = &self.machine;
@@ -67,6 +69,23 @@ impl<S: Store> Shared<S> {
                  whose start was among them is told as started and asked for by nobody"
             );
         }
+    }
+
+    /// What tells the book how a hold this node begins ended, handed
+    /// to the start that begins it ([`hold::start::Starter::start_ending`]):
+    /// told once, as the holder ends, the hold's id, how the holder
+    /// itself ended and how long after it held. How the program ended
+    /// is read of the outcome the holder kept, where it kept one and
+    /// it reads, and of the holder's own end otherwise
+    /// ([`Ended::read`]); the book decides whether it keeps the end
+    /// ([`super::starts::Starts::ended`]).
+    pub(super) fn tells_end(&self) -> Ends {
+        let (book, machine) = (self.starts.clone(), self.machine.clone());
+        let folder = self.held.clone();
+        Box::new(move |held, status, after| {
+            let kept = hold::outcome::read(&folder, held).ok().flatten();
+            book.ended(&machine, held, Ended::read(kept.as_ref(), status, after));
+        })
     }
 
     /// Whether a session in the hold `asked` names reads a quest here

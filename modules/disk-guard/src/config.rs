@@ -255,6 +255,11 @@ pub enum Source {
     /// the machine joins, each holding a JSON file per shared quest naming
     /// the folders of its scratch it shares: none of those is offered, nor
     /// a whole workspace sharing any.
+    /// `machine`, when given, is the file the home realm's mycelium node
+    /// records this machine's name in: a carry's mark then holds its
+    /// quest only in a folder of handovers named for this machine, by
+    /// that name or its hostname (`carried::Here`), where with none
+    /// given a mark in any machine's folder does.
     /// `session_keeps` is how long unused a build or a store root in a
     /// tree a live session works in is kept on a disk that fills, where
     /// a tree nobody works in keeps one two hours or six: a first
@@ -276,6 +281,8 @@ pub enum Source {
         parked: Option<PathBuf>,
         #[serde(default)]
         shared: Vec<PathBuf>,
+        #[serde(default)]
+        machine: Option<PathBuf>,
         #[serde(default = "a_day")]
         session_keeps: Span,
     },
@@ -448,6 +455,7 @@ impl Source {
                 rosters,
                 parked,
                 shared,
+                machine,
                 session_keeps: _,
             } => [path, quests]
                 .into_iter()
@@ -455,6 +463,7 @@ impl Source {
                 .chain(sessions)
                 .chain(rosters)
                 .chain(parked)
+                .chain(machine)
                 .chain(shared)
                 .map(PathBuf::as_path)
                 .collect(),

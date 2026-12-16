@@ -37,7 +37,7 @@ impl Guard {
             // Each as `beside` names them: in the record's order.
             let frozen = (self.memory.frozen.iter()).filter(|frozen| frozen.path == other.path);
             for (waiting, frozen) in other.frozen.iter_mut().zip(frozen) {
-                waiting.also = also_on(frozen, &self.processes, &self.watched, device);
+                waiting.also = also_on(frozen, &self.running(), &self.watched, device);
             }
         }
         others

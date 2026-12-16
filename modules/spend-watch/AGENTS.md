@@ -74,7 +74,65 @@ feed speaks.
   folder that is empty or stale is named all the same, and the names
   are the config's, which a reader must hold against its own name for
   a session's machine. A watch on hold, and an older one, leave the
-  key out. Spend is
+  key out. The status's `logsReadAt` says when the last read of the
+  logs began that passed over none, as an RFC 3339 instant by the
+  wall's clock, read before the walk it stamps (`read_stamped`,
+  `src/daemon.rs`):
+  a session begun before it on the watch's own machine, that
+  `sessionsOver` leaves unnamed, had spent nothing by then this
+  month, where `sessionsOverNames` says `month`. It vouches for no
+  session of a brought machine: a brought folder that is empty or
+  stale reads whole all the same. A read that passes over a log
+  leaves the last whole read's instant standing, so it can be old
+  and a reader weighs it against its own clock; an instant kept that
+  is later than a read's own clock, as after the clock is set back,
+  is let go by that read. A log made in a settled folder that held
+  none, which no watch follows, waits for the walk of every folder,
+  up to six hours (`SWEEP`, `src/ingest.rs`), and the instant vouches
+  for no session begun there since. A folder the walk can't list, a
+  folder's entry it can't read and a log it can't look at are each
+  passed over, said in the journal and counted, so such a read is not
+  whole; only where nothing is there, or what is there is no folder,
+  is there nothing to count. A read that can't list this machine's own
+  sessions is no read at all. The instant is at the status's top, and
+  beside it `logsUnread`, how many logs and folders the last read
+  passed over, left out where no read has ended or the last couldn't
+  list this machine's own sessions: the status is written every pass
+  and its beats carry both. The collection says neither: a stamp there
+  had it written again at every whole pass, the idle ones too, and its
+  reader takes the status's since 16 December. The key is left out
+  until a read has been whole, by a watch on hold and by an older
+  watch.
+  `questsOver` holds the same four spans for each quest that spent
+  this month, or in the last seven days, by its whole id: the sum of
+  what each session spent while on that quest, with the runs it
+  started then, whatever the sessions' ids and across every machine
+  `machinesRead` names. On 16 December nothing reads it yet: it is
+  there so a reader can take a cell's spend by its quest, since a
+  cell outlives its sessions and by its newest session's id reads
+  that session's alone. It is the quest's own spend and none of a
+  quest under it. The id is a log's word, held against no quest's
+  record. A turn is on the quest its log last named, and until it
+  names one on the quest whose workspace it began in, or on none. A
+  run's agent whose own log names a quest is on that one. One whose
+  log names none, what of the run's cost no log covers, and a
+  session's bill in an hour it has no turn in are on the quest their
+  session spent most on in the last hour it spent in, at or before
+  theirs: spend is kept by the clock hour, so a session that changed
+  quests inside the hour it started a run in can have the run on the
+  one it had left. Spend on no quest is no quest's, so the quests'
+  sum can be under the sessions'; it can be over too, by a run no
+  session is recorded as starting whose agent's log names a quest.
+  `questsOverNames` says `month`: each quest that spent a cent this
+  month in a log this watch reads is named. It vouches for less than
+  `sessionsOverNames` does, since a quest is many sessions. A quest
+  left out is not thereby one that spent nothing, and a named one's
+  figure is whole only where each session that served it this month
+  is one whose log this watch reads, which the file doesn't say: a
+  reader holds a cell's sessions to the session's rule before it
+  says a quest's figure as the cell's whole. A watch on hold holds
+  `questsOver` empty and leaves the names' key out.
+  Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach
   into, as though that hour were spent evenly, and is said as about. It
@@ -281,7 +339,13 @@ feed speaks.
   `month`, each from its start, lie in no span counted: before the
   first sample, between two over an hour apart, and, once the last
   sample is over an hour old, from it up to now, since a span over an
-  hour counts nothing whatever sample comes after. While the last
+  hour counts nothing whatever sample comes after. Each clock hour is
+  asked alone and counts no more seconds than it has, from the start
+  of the hour the span's figure begins in: an hour whose spans were
+  counted twice, as after the samples file is read again from its
+  start or a clock is put back, pays for no other hour's gap, though
+  within itself it can still hide one; the notes count such hours
+  («Hours kept that hold more seconds than an hour has»). While the last
   sample is within the hour the count stops at it, and the minutes
   since are the next sample's to count. It is written as noughts
   where every minute was counted, and left out where no last sample
@@ -367,7 +431,12 @@ feed speaks.
   over a config from before the account rented says `rents` false
   and writes none, which a reader takes as renting nothing all the
   same, as the agents daemon's does, for as long as the hold lasts,
-  since nothing in that collection says more; and
+  since nothing in that collection says more, though cadence's
+  measure of the machines' list
+  (`modules/cadence/src/hour/measures/listed.rs`) doesn't: it takes
+  «rents nothing» from a pass alone, under a heartbeat of now, and
+  leaves itself unjudged under any hold or a stopped watch, since
+  unmade it would tell a miss fixed for good; and
   `show collection` says none. A watch on hold says so by a key of
   its own, `hold: true`, left out of a pass's collection, so a
   reader needn't tell a hold by how its row is worded; and with it

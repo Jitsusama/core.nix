@@ -2,7 +2,7 @@
 //! begins, what it keeps and journals, and what it stands down for.
 //! Linux only, where a disk keeps trees to count.
 
-use crate::daemon::{CALM, Home, tick_at, walks};
+use crate::daemon::{CALM, Home, on_battery, tick_at, walks};
 use crate::waiting::Waited;
 use disk_guard::accounting::{Counted, kept};
 use disk_guard::clock::Tick;
@@ -390,7 +390,7 @@ fn begun(home: &Home, config: Config, senses: &Senses) -> bool {
 }
 
 #[test]
-fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk() {
+fn no_count_begins_for_an_accounts_guard_a_hold_no_spare_power_or_a_nearly_full_disk() {
     let home = Home::new();
     assert!(begun(&home, declaring(&home), &CALM), "it may");
     let again = Home::new();
@@ -413,6 +413,11 @@ fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk(
     };
     let saved = begun(&again, declaring(&again), &saving);
     assert!(!saved, "the machine is saving power");
+    let unplugged = begun(&again, declaring(&again), &on_battery(100));
+    assert!(
+        !unplugged,
+        "the machine is off its charger, its battery full"
+    );
     // Something of the guard's on the disk, so it reads its band.
     again.cold_scratch("old");
     let mut config = declaring(&again);
@@ -422,29 +427,37 @@ fn no_count_begins_for_an_accounts_guard_a_hold_low_power_or_a_nearly_full_disk(
     assert!(begun(&again, declaring(&again), &CALM), "then it may");
 }
 
+// A battery is the person's whatever its charge, so a count under way
+// stands down as the charger goes, with the battery full, as it does
+// when the machine comes to save power on the charger.
 #[test]
-fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
-    let home = Home::new();
-    let mut guard = home.guard(declaring(&home));
-    let asked = Arc::new(AtomicUsize::new(0));
-    counting(&mut guard, &asked, true);
-    let heard = hearing(&mut guard);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    reads_on(&mut guard, &heard, NIGHT, &CALM);
+fn a_count_under_way_stands_down_as_the_machine_saves_power_or_leaves_its_charger() {
     let saving = Senses {
         saver: true,
         ..CALM
     };
-    let ended = || !walks(&home, "account").is_empty();
-    let unmet = || "the count's walk journaled as it stands down".to_owned();
-    until_sensing(&mut guard, NIGHT, 0, &saving, &ended, &unmet);
-    heard_only(&heard, &["stands down for low power, keeping what it read"]);
-    let walk = &walks(&home, "account")[0];
-    assert_eq!(
-        walk["cut_short"], true,
-        "stood down, not run through: {walk}"
-    );
-    assert!(begins(&mut guard, NIGHT), "and goes on once power is back");
+    for unpowered in [saving, on_battery(100)] {
+        let home = Home::new();
+        let mut guard = home.guard(declaring(&home));
+        let asked = Arc::new(AtomicUsize::new(0));
+        counting(&mut guard, &asked, true);
+        let heard = hearing(&mut guard);
+        until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
+        reads_on(&mut guard, &heard, NIGHT, &CALM);
+        let ended = || !walks(&home, "account").is_empty();
+        let unmet = || "the count's walk journaled as it stands down".to_owned();
+        until_sensing(&mut guard, NIGHT, 0, &unpowered, &ended, &unmet);
+        heard_only(
+            &heard,
+            &["stands down for no power to spare, keeping what it read"],
+        );
+        let walk = &walks(&home, "account")[0];
+        assert_eq!(
+            walk["cut_short"], true,
+            "stood down, not run through: {walk}"
+        );
+        assert!(begins(&mut guard, NIGHT), "and goes on once power is back");
+    }
 }
 
 #[test]

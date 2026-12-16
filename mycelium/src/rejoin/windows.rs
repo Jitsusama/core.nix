@@ -398,7 +398,8 @@ pub(super) async fn listed_in(node: &Path, on: &str, target: &Target) -> Learnt 
             Event::SessionChanged { session } => runs(&session).then(|| session.id.clone()),
             Event::SessionForgotten { .. }
             | Event::MessagesChanged { .. }
-            | Event::Message { .. } => None,
+            | Event::Message { .. }
+            | Event::Otherwise => None,
         };
         if let Some(session) = seen {
             return Learnt::Session(session);

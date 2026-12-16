@@ -6,9 +6,9 @@
 // what landing on it opens are where.ts's, proven in node; this is the
 // part that touches the page.
 
+import { acted } from "../../local-sites/kit/pressed.ts";
 import type { Walk } from "../../local-sites/kit/walk.ts";
 import type { Network } from "./model.ts";
-import { acted } from "./page.ts";
 import type { House } from "./storeys.ts";
 import { addressed, type Landing, landingOn } from "./where.ts";
 

@@ -93,6 +93,8 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     for pressed in ["volume-down", "volume-up", "play", "pause"] {
         tail.push((format!("{TELEVISION}:{pressed}"), Some(TELEVISION), 1));
     }
+    // Then each console away from the network, which holds no row inside.
+    tail.push((AWAY.to_owned(), None, 0));
     let tail: Vec<(&str, Option<&str>, u64)> = tail
         .iter()
         .map(|(key, parent, depth)| (key.as_str(), *parent, *depth))
@@ -100,7 +102,62 @@ fn each_device_comes_first_then_each_control_then_its_values() {
     assert_eq!(
         laid[laid.len() - tail.len()..],
         tail[..],
-        "the TV's rows weren't laid last: it, its power and its words, its apps, then each key"
+        "the TV's rows weren't laid last but for the console away: it, its power and its \
+         words, its apps, then each key"
+    );
+}
+
+const CONSOLE: &str = "row:home:mac:02:00:00:00:00:0f";
+const AWAY: &str = "row:home:mac:02:00:00:00:00:18";
+
+#[test]
+fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
+    let rows = made();
+    let (on, away) = (row(&rows, CONSOLE), row(&rows, AWAY));
+    assert_eq!(
+        (side(&on), side(&away)),
+        (vec!["on"], vec!["away"]),
+        "a console isn't said on, or away, by one light word"
+    );
+    assert_eq!(
+        (&on["kind"], &on["glyph"]),
+        (&json!("game console"), &json!("gamepad")),
+        "a console isn't a game console drawn as a gamepad"
+    );
+    assert_eq!(
+        on["thing"],
+        json!("home:mac:02:00:00:00:00:0f"),
+        "a console isn't a thing of its own, by its device's id"
+    );
+    assert_eq!(
+        away["note"],
+        json!({"at": 1_794_087_507_000_u64, "as": "ago", "said": "last on {time} ago"}),
+        "the console away doesn't say when it was last on, for the shell to word"
+    );
+    for console in [&on, &away] {
+        assert_eq!(
+            console["acts"],
+            json!([{"key": "verb:details", "step": "drawer"}]),
+            "a console offers more than its details: {console:#}"
+        );
+    }
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["parent"] == CONSOLE || row["parent"] == AWAY),
+        "a console holds a row inside it"
+    );
+    let facts = |row: &Value| row["drawer"]["facts"].clone();
+    assert_eq!(
+        (facts(&on), facts(&away)),
+        (
+            json!([
+                {"name": "Model", "said": "Switch"},
+                {"name": "Address", "said": "10.0.0.47"},
+            ]),
+            json!([{"name": "Model", "said": "Steam Deck"}]),
+        ),
+        "a console's drawer isn't its model, then its address only while it's on"
     );
 }
 
@@ -137,28 +194,51 @@ fn a_tv_sets_its_power_and_presses_its_keys_each_saying_whose() {
         vec!["chosen"],
         "the TV, on, didn't say its power stands on"
     );
-    let louder = row(&rows, &format!("{TELEVISION}:volume-up"));
-    assert_eq!(
+    // Each key's row is named by one table and presses by another, so
+    // every key the daemon presses is held to its name, its verb and the
+    // words that find it, lest a row say one key and press another.
+    for (pressed, name, verb, keywords) in [
         (
-            &louder["name"],
-            &louder["kind"],
-            &louder["acts"],
-            &louder["note"],
+            "volume-up",
+            "Louder",
+            "verb:home-louder",
+            "volume volume up",
         ),
         (
-            &json!("Louder"),
-            &json!("press"),
-            &json!([{
-                "key": "verb:home-louder",
-                "ask": {
-                    "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
-                    "key": "volume-up",
-                },
-            }]),
-            &json!([{"said": "Living Room"}]),
+            "volume-down",
+            "Quieter",
+            "verb:home-quieter",
+            "volume volume down",
         ),
-        "Louder wasn't a press of its key, saying whose it is by its device alone"
-    );
+        ("play", "Play", "verb:home-resume", "remote play"),
+        ("pause", "Pause", "verb:home-pause", "remote pause"),
+    ] {
+        let press = row(&rows, &format!("{TELEVISION}:{pressed}"));
+        assert_eq!(
+            (
+                &press["name"],
+                &press["kind"],
+                &press["acts"],
+                &press["note"],
+                &press["held"],
+            ),
+            (
+                &json!(name),
+                &json!("press"),
+                &json!([{
+                    "key": verb,
+                    "ask": {
+                        "ask": "home", "do": "press", "device": "mac:02:00:00:00:00:90",
+                        "key": pressed,
+                    },
+                }]),
+                &json!([{"said": "Living Room"}]),
+                &json!({"keywords": keywords}),
+            ),
+            "{name} wasn't a press of {pressed}, found by its words, saying whose it is by its \
+             device alone"
+        );
+    }
     assert_eq!(
         row(&rows, &format!("{THERMOSTAT}:mode:cool"))["note"],
         json!([{"said": "thermostat 1"}, {"said": "Mode"}]),
@@ -407,8 +487,171 @@ fn a_tvs_apps_open_by_return_and_the_one_on_screen_closes_too() {
     );
 }
 
+/// A TV showing no app net knows, on an input or after a look that failed,
+/// keeps its apps' rows to open, says nothing beside its Apps row rather
+/// than that its apps aren't known, and offers no app as chosen or to
+/// close.
 #[test]
-fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
+fn a_tv_showing_no_known_app_offers_each_to_open_alone() {
+    let mut network = with_apps(true);
+    for device in &mut network.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.app = None;
+        }
+    }
+    let listed = rows_of(&network);
+    let apps = format!("{TELEVISION}:apps");
+    let each = |id: &str| {
+        let one = row(&listed, &format!("{apps}:{id}"));
+        let acts: Vec<Value> = (one["acts"].as_array().into_iter().flatten())
+            .map(|act| act["key"].clone())
+            .collect();
+        (side(&one).len(), acts)
+    };
+    let open = vec![json!("verb:home-open")];
+    assert_eq!(
+        (
+            side(&row(&listed, &apps)).len(),
+            each("3201907018807"),
+            each("111299001912")
+        ),
+        (0, (0, open.clone()), (0, open)),
+        "a TV showing no known app said its apps weren't known, lost a row, or offered one \
+         as chosen or to close"
+    );
+}
+
+/// A TV owning only to apps the act refuses offers none of them, so its
+/// Apps row says they aren't known, as for a TV owning to none, and
+/// still names the one on screen, by its name, with nothing to close.
+#[test]
+fn a_tv_owning_only_to_apps_the_act_refuses_says_so_and_names_the_one_on_screen() {
+    let odd = ScreenApp {
+        id: "a:b".to_owned(),
+        name: "Odd".to_owned(),
+    };
+    let apps = format!("{TELEVISION}:apps");
+    let mut said = Vec::new();
+    for on_screen in [None, Some(odd.clone())] {
+        let mut network = with_apps(true);
+        for device in &mut network.devices {
+            if let Some(television) = device.television.as_mut() {
+                television.apps = vec![odd.clone()];
+                television.app.clone_from(&on_screen);
+            }
+        }
+        let rows = rows_of(&network);
+        let offered = rows.iter().filter(|one| one["parent"] == apps.as_str());
+        said.push((side(&row(&rows, &apps)).join(" "), offered.count()));
+    }
+    assert_eq!(
+        said,
+        [("not known yet".to_owned(), 0), ("Odd".to_owned(), 0)],
+        "an app the act refuses was offered, or the Apps row left it unsaid"
+    );
+}
+
+/// The launcher keys each row it makes by its thing, so a house of two
+/// thermostats, its TV's apps and keys among it, holds no thing twice;
+/// what's done leads with its verb and what's read with the place.
+#[test]
+fn every_row_is_its_own_thing_two_thermostats_or_not() {
+    let mut network = with_apps(true);
+    for (holds, id, name) in [
+        (
+            (|device: &Device| device.thermostat.is_some()) as fn(&Device) -> bool,
+            "mac:02:00:00:00:00:e0",
+            "thermostat 2",
+        ),
+        (
+            |device| device.television.is_some(),
+            "mac:02:00:00:00:00:e1",
+            "TV 2",
+        ),
+    ] {
+        assert!(
+            network.devices.iter().all(|device| device.id != id),
+            "the record already holds {id}, so the second device wouldn't be its own"
+        );
+        let first = network
+            .devices
+            .iter()
+            .find(|device| holds(device))
+            .expect("the record holds a thermostat and a TV");
+        let mut second = first.clone();
+        id.clone_into(&mut second.id);
+        name.clone_into(&mut second.name);
+        network.devices.push(second);
+    }
+    // The things join their parts on bare colons, sound only while every
+    // device in the house is `mac:` and six octets.
+    for (place, _) in places(&network) {
+        let octets: Vec<&str> = place
+            .device
+            .strip_prefix("mac:")
+            .unwrap_or_default()
+            .split(':')
+            .collect();
+        assert!(
+            octets.len() == 6
+                && octets
+                    .iter()
+                    .all(|octet| octet.len() == 2 && octet.chars().all(|c| c.is_ascii_hexdigit())),
+            "{} isn't `mac:` and six octets, so its things could run into another's",
+            place.device
+        );
+    }
+    let rows = rows_of(&network);
+    let things: Vec<&str> = rows
+        .iter()
+        .map(|one| one["thing"].as_str().unwrap_or_default())
+        .collect();
+    let mut once = things.clone();
+    once.sort_unstable();
+    once.dedup();
+    assert_eq!(
+        once.len(),
+        things.len(),
+        "a thing was served twice: {things:#?}"
+    );
+    for one in &rows {
+        let acted = ["choice", "press", "app"].contains(&one["kind"].as_str().unwrap_or_default());
+        let thing = one["thing"].as_str().unwrap_or_default();
+        assert!(
+            thing.starts_with(if acted { "verb:" } else { "home:" }),
+            "{thing} doesn't lead as its row does: {one:#}"
+        );
+    }
+    let second = row(&rows, "row:home:mac:02:00:00:00:00:e0:heat:21.5");
+    assert_eq!(
+        (&second["thing"], &second["acts"][0]["key"]),
+        (
+            &json!("verb:home-set:mac:02:00:00:00:00:e0:heat:21.5"),
+            &json!("verb:home-set")
+        ),
+        "a level isn't its own thing, or its act isn't the verb the words read"
+    );
+    assert_eq!(
+        second["acts"][0]["becomes"]["thing"],
+        json!("home:mac:02:00:00:00:00:e0:heat"),
+        "a level doesn't draw its own device's control"
+    );
+    for tv in ["90", "e1"] {
+        let device = format!("mac:02:00:00:00:00:{tv}");
+        let thing = |key: &str| row(&rows, &format!("row:home:{device}:{key}"))["thing"].clone();
+        assert_eq!(
+            (thing("volume-up"), thing("apps:3201907018807")),
+            (
+                json!(format!("verb:home-louder:{device}")),
+                json!(format!("verb:home-open:{device}:3201907018807"))
+            ),
+            "a TV's key or app isn't a thing of its own device"
+        );
+    }
+}
+
+#[test]
+fn a_tv_not_answering_in_standby_or_owning_to_no_app_says_so_and_offers_none() {
     let silent = rows_of(&with_apps(false));
     let apps = format!("{TELEVISION}:apps");
     assert_eq!(
@@ -424,5 +667,16 @@ fn a_tv_not_answering_or_owning_to_no_app_says_so_and_offers_none() {
         side(&row(&made(), &apps)),
         vec!["not known yet"],
         "a TV owning to no app yet didn't say its apps aren't known"
+    );
+    let mut standby = network();
+    for device in &mut standby.devices {
+        if let Some(television) = device.television.as_mut() {
+            television.power = Some("standby".to_owned());
+        }
+    }
+    assert_eq!(
+        side(&row(&rows_of(&standby), &apps)),
+        vec!["known once it's on"],
+        "a TV in standby said its apps aren't known, as if net never learned them"
     );
 }

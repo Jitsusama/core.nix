@@ -33,7 +33,7 @@ pub mod stuck;
 pub(crate) mod tidy;
 mod waited;
 
-pub use dropped::{ended_unmarked, mark_dropped};
+pub use dropped::{ended_unmarked, last_linked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
 pub use presences::{LetGo, Presence, Reading};
@@ -720,6 +720,13 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Why a link with `machine` was last refused, if none was admitted
     /// since, as [`Store::refuse_link`] kept it.
     fn link_refused(&self, machine: &str) -> Option<String>;
+
+    /// When the refusal [`Store::link_refused`] answers was kept, in
+    /// whole seconds since the epoch by this machine's clock; none
+    /// where none stands or its time can't be told. A read apart from
+    /// the why's: a refusal or a link admitted may fall between the
+    /// two, so the two read together may be of two refusals.
+    fn link_refused_at(&self, machine: &str) -> Option<i64>;
 
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
@@ -1507,18 +1514,6 @@ pub fn out_of_reach_unwritten(
         }
     }
     unwritten
-}
-
-/// When this store last stood linked with `machine`, if it ever did: the
-/// link's mark ([`Store::linked_until`]), or when a link was last let in
-/// where that is later. A new link keeps the mark where the last left
-/// it, maybe days back, until its catch-up has stood, so the next link
-/// reaches as far; a node stopped or killed before then would otherwise
-/// read the machine as out of reach since those days.
-pub fn last_linked(store: &impl Store, machine: &str) -> Option<i64> {
-    let until = store.linked_until(machine);
-    let admitted = store.admitted_at(machine);
-    until.max(admitted)
 }
 
 /// Marks out of reach the sessions of every machine no link carries now,

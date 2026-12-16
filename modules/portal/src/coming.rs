@@ -152,15 +152,15 @@ impl Wait {
 }
 
 /// Whether what the line asks for is among the cells `held`: the
-/// cell it names, or any session's where it names none. A name that
-/// several cells answer to is there, and is refused as it always is
-/// once the line is read.
+/// cell it names, or any session's where it names none. A cell is
+/// waited for by its address alone, and none is it by its name: a
+/// name is cut from a title the cell's own program wrote, and one
+/// that held the address of a cell not there yet was opened in
+/// its place.
 #[must_use]
 pub fn there(held: &Held, named: Option<&str>) -> bool {
     match named {
-        Some(named) => {
-            cells::found(held, named).map_or_else(|why| why.exit != Exit::NotFound, |_| true)
-        }
+        Some(named) => cells::addressed(held, named).is_some(),
         None => !cells::sessions(held).is_empty(),
     }
 }
@@ -244,7 +244,8 @@ fn coming(
 /// says a session of the name may be refused. A show asked of it
 /// from outside in that wait is none of this thread's: [`Wait`]
 /// answers it where it is heard. Anything else asked of it from
-/// outside is, and `tells` hears what came of it (outside.rs).
+/// outside is, a node that isn't answering or no, and `tells`
+/// hears what came of it (outside.rs).
 ///
 /// # Errors
 ///
@@ -273,7 +274,12 @@ pub fn held(
                 if std::mem::take(&mut unsaid) {
                     says("the node isn't answering yet: waiting for it · Ctrl+C leaves");
                 }
+                // A caller's line waits on no node: it is said on
+                // either side of the pause, well inside the while
+                // its caller waits.
+                outside::so_far(told, &mut says, &tells);
                 pause();
+                outside::so_far(told, &mut says, &tells);
             }
             answered => break answered?,
         }
@@ -481,30 +487,30 @@ mod tests {
     }
 
     #[test]
-    fn a_cell_named_is_waited_for_by_its_address_and_by_its_name() {
+    fn a_cell_named_is_waited_for_by_its_address_and_by_no_name_that_holds_it() {
         let gate = cell("GATE01", "π - Gate on a Room - core.nix");
         let mirror = cell("MIRROR", "π - The Mirror of a Room - world");
-        let one = holding(&json!([mirror.clone()]));
+        let one = holding(&json!([mirror]));
         assert!(!there(&one, Some("gate01")), "a cell not held is there");
-        for named in ["mirror", "of a room"] {
-            assert!(there(&one, Some(named)), "{named} isn't there");
-        }
-        // A name two cells answer to is there: it's the line's to
-        // refuse, not to wait on.
-        let both = holding(&json!([gate.clone(), mirror]));
-        assert!(there(&both, Some("room")), "a name of two was waited on");
+        assert!(there(&one, Some("mirror")), "mirror isn't there");
+        // A name is cut from a title its cell's own program wrote,
+        // which can hold the address of a cell not there yet: a
+        // cell so named is not the one waited for, nor is any by
+        // words its name holds.
+        let answers = cell("MIRROR", "π - An Answer to GATE01 - world");
+        let named = holding(&json!([answers.clone()]));
+        let taken = "a name that holds it was taken for the cell";
+        assert!(!there(&named, Some("gate01")), "{taken}");
+        assert!(!there(&one, Some("of a room")), "a name was waited for");
+        // So the wait goes on over a cell so named, until the gate
+        // itself comes.
         let (tell, told) = mpsc::channel();
         let changed = json!({"changed": [gate]});
         tell.send(Told::Node(Heard::Answer(changed)))
             .expect("it's heard");
         let said = RefCell::new(Vec::new());
         let says = |words: &str| said.borrow_mut().push(words.to_owned());
-        let watched = || {
-            Ok(holding(&json!([cell(
-                "MIRROR",
-                "π - The Mirror Builds - world"
-            )])))
-        };
+        let watched = || Ok(holding(&json!([answers.clone()])));
         let ended = held(
             (true, Some("gate01")),
             watched,
@@ -514,8 +520,8 @@ mod tests {
             untold(),
         );
         assert!(
-            ended.is_ok_and(|held| there(&held, Some("gate01"))),
-            "the gate is held"
+            ended.is_ok_and(|held| cells::at(&held, "GATE01").is_some()),
+            "the wait ended with no gate held"
         );
         assert_eq!(
             *said.borrow(),

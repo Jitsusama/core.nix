@@ -68,9 +68,10 @@ What it adds:
   `lib/internal/shell/environment.ts`, read as each command starts.
   The quest workflow offers `TMPDIR`, pointing at the loaded quest's
   scratch. No offer can turn a prompt back on.
-- **Guidance.** The tool tells the agent not to pipe output through
-  `tail` or `head` (pi already keeps the end and saves the rest), and
-  not to sleep to wait for something. Where `JOBS_CGROUP` places its
+- **Guidance.** The tool tells the agent that a trailing pipe into
+  `tail` or `head` is dropped from a build or a test run (pi already
+  keeps the end and saves the rest) and hides the progress of any other
+  command that runs long, and not to sleep to wait for something. Where `JOBS_CGROUP` places its
   commands, it also says not to add `nice`: inside that cgroup `nice`
   only ranks a command against other agents' work, so a niced VM test
   loses to every build beside it.

@@ -79,7 +79,7 @@ fn a_looked_that_is_no_instant_is_none_said_and_the_log_is_told_once() {
         (r#"{"looked":"2026-12-15"}"#, "a map"),
         (r#"{"looked":"2026-12-15T15:00:00"}"#, "a map"),
         (r#"["2026-12-15T15:00:00Z"]"#, "a list"),
-        (r#""lately""#, "`lately`"),
+        (r#""lately""#, "text"),
         ("null", "null or past reading"),
         ("1e999", "null or past reading"),
     ] {

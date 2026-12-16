@@ -27,11 +27,14 @@
 //! It writes hour.json each run, for cadence's hourly card: the pains
 //! heard and routed in the last hour, those still open however old, the
 //! one he hit most, the turns that stalled him, how many each cell was
-//! sent in the hour, and how many each has left unanswered past an hour.
+//! sent in the hour, how many each has left unanswered past an hour, and
+//! the pains he had to say again in the day and the week, with the
+//! latest of them in his words and how many each cell answers for.
 //!
 //! Long because a run's sends, to owners and to the ledgers' keeper,
 //! each keep the heard state before the next, and they share it here.
 
+mod again;
 pub mod aside;
 mod counted;
 pub mod heard;
@@ -172,6 +175,22 @@ pub struct Hour {
     pub closed: usize,
     pub worst: Option<String>,
     pub worst_hits: usize,
+    /// Pains of the last day he had to say again: one saying the same
+    /// as a pain told closed before he said it, or one whose own words
+    /// say he has said it before (again.rs). A floor, as it says there.
+    #[serde(default)]
+    pub again: usize,
+    /// Those of the last week, the day's among them.
+    #[serde(default)]
+    pub again_week: usize,
+    /// The latest of the week's, in his words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again_latest: Option<String>,
+    /// How many of the week's each cell answers for, by its address in
+    /// capitals: the cell whose closing didn't hold, or with none
+    /// closed the cell the pain went to.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub again_of: BTreeMap<String, usize>,
     /// Turns that stalled him in the hour, heard though he said nothing.
     #[serde(default)]
     pub stalled: usize,
@@ -635,7 +654,11 @@ pub fn hear_putting(
     }
     let renamed = route::renamed(&cells, &idless, &routes);
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &renamed);
-    let mut hour = counted::at_addresses_now(hour_of(&kept, ears.at), &renamed);
+    // Routes there that send nothing withhold nothing they lost, so the
+    // hour under them quotes and names nothing (round 000587).
+    let mute = routes.mute(&ears.state);
+    let hour = hour_of(&kept, ears.at, &|h| !mute && !withheld(h));
+    let mut hour = counted::at_addresses_now(hour, &renamed);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
     hour.troubles = troubles(

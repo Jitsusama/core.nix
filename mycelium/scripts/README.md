@@ -467,7 +467,42 @@ Programs run beside the repository rather than built into the command:
   doesn't know, or the short form has no @ before its first colon
   and one past it. The short form's host runs on to the close of
   a bracket that opens it. A helper's address with no @ is
-  said as handed. Git's own words of a fetch reach the log once the
+  said as handed. Shape by shape, as git, curl and ssh each read one:
+
+  - `NAME::rest` is handed to git's helper NAME, which reads the
+    rest as it likes: said as handed where no `@` stands in the
+    rest, and not said where one does.
+  - `http`, `https`, `ftp` and `ftps`: the host is read where curl
+    reads it, after the last `@` before the first slash, question
+    mark or hash. Where an `@` stands past that and before the
+    first slash, git and curl read two hosts, and a key that holds
+    a question mark or a hash can't be told from none: not said.
+  - `ssh://`, `git+ssh://` and `ssh+git://`: git hands ssh what
+    stands before the first slash, and ssh reads its host after the
+    last `@` there, but for two things. Git reads a percent sign
+    and the two letters after it as one letter before it looks for
+    anything, so where one stands anywhere the host may be
+    another: not said. And git looks for the first `@` with a
+    bracket after it, or a bracket that opens the address, over
+    the whole of it, and asks the host in those brackets, whatever
+    follows their close: not said where a bracket stands before
+    an `@` in the host, where one opens there and closes past the
+    first slash, or where an `@` and then a bracket stand past it.
+  - any other `scheme://` names nobody before its host, or is a
+    helper's: not said where an `@` or a percent sign stands
+    before its first slash.
+  - `who@host:path`, ssh's short form, which git reads where a
+    colon stands and no slash before it: the host after the last
+    `@` before the first colon. Where no `@` stands before that
+    colon and one stands past it, git asks the host before the
+    colon, and what follows may be a key: not said. Brackets are
+    read as in ssh's schemes, but that the host runs on to the
+    close of a bracket that opens it, a colon in it or none, so
+    that an address of numbers in brackets is said from its host.
+  - anything else, a folder or a name, is said as handed.
+
+  A key in a path or after a question mark is still said as handed.
+  Git's own words of a fetch reach the log once the
   fetch has ended, with what was left out of the address left out
   of them too, and an address not said whole. Each line git, bash,
   grep, cargo, date, nproc or uptime says on its error stream is
@@ -603,6 +638,36 @@ Programs run beside the repository rather than built into the command:
   `nix/counts.sh` lets a script grow to: a line the gate comes to
   need is made room for there, or in a part read the same way.
 
+  THE HELD COUNT. Ahead of the pins and of any build, the head's
+  counts are held to the figures `tests/rules/held-counts.nix`
+  names, by a file of its own, `writers-gate-held.sh`, read from
+  origin's main and run within the gate as the rule and the watch
+  are. Two trees are counted, each from git's own archive, whole
+  from the repository's top, so tracked files alone are read and
+  nothing is checked out: the head alone, and the head merged with
+  origin's main, each against the figures its own copy of that
+  file names. The merged tree over ends the run, nothing built, in
+  a line that opens `HELD IS RED`: the head folds lines, or names
+  them in that file with why. Only the head alone over ends it so
+  too: the head takes main in. The program's own words, forty
+  lines at most, stand above that line, and whole in `held.out`
+  beside the log. Whatever keeps it from counting is one line that
+  opens `held: not` and the run goes on, the flake's check judging
+  as it did: main holds no `modules/code-health` or no
+  `flake.lock`, no program stands, the head moves the count's own
+  code, the two don't merge clean, or a tree couldn't be unpacked
+  or named no figure. The program is code-health as main's check
+  builds it, a link under `writers-gate/` in the account's state
+  folder (`XDG_STATE_HOME`, or `.local/state` at home) whose name
+  bears the ids git gives main's `modules/code-health` and
+  `flake.lock`, twelve letters of each, so one built of another
+  main is never asked. The gate builds and evaluates nothing for
+  it: the line that says none stands names the one command that
+  makes it, run once in a checkout of that main. Each tree's
+  figures are read by one `nix eval` of that file alone. A pass
+  here says only that the count would not turn the head away: the
+  check still judges it.
+
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
   Whatever builds that flake's checks for a head builds them, and
@@ -623,6 +688,9 @@ Programs run beside the repository rather than built into the command:
   tests, which runs one in a group of its own and ends it where it
   falls silent, read from origin's main and run within the gate as
   the rule is: it is no program of its own
+- `writers-gate-held.sh`: the writers' gate's held count, asked
+  ahead of all that is built, read from origin's main and run
+  within the gate as the rule is: it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
@@ -653,6 +721,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them
+- `writers-gate-held-test.sh`: its cases of the held count, with a
+  stand-in for the program that counts and a nix that says a
+  tree's figures as its file holds them, run beside them
 - `writers-gate-format-test.sh`: its cases of what it asks of Rust's
   layout ahead of a build, the head's own `rust-is-formatted.sh` a
   stand-in that says and ends as a case orders, run beside them

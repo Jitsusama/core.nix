@@ -343,33 +343,70 @@ fn passed(
     by: Instant,
     its: &dyn Fn(&UnixStream, u32) -> bool,
 ) -> Passed {
+    let ask = json!({"id": 1, "ask": SHOW, "address": address});
+    match put(socket, process, &ask, by, its) {
+        Put::Answered(answer) => Passed::Answered(answer),
+        Put::Gone => Passed::Gone,
+        Put::HungUp => match ended(socket, process, by, its) {
+            Ok(Some(how)) => Passed::Ended(how),
+            Ok(None) => Passed::HungUp(None),
+            Err(why) => Passed::HungUp(Some(why)),
+        },
+        Put::Silent => Passed::Silent,
+        Put::Untaken => Passed::Untaken,
+        Put::Unreached => Passed::Unreached,
+    }
+}
+
+/// What came of putting one ask to one window, whatever the ask: a
+/// show's, or a line's to say (say.rs).
+pub(crate) enum Put {
+    /// What it answered, its id taken off.
+    Answered(Value),
+    /// It can't be reached or is another process's socket, so it was
+    /// asked nothing.
+    Gone,
+    /// It was passed the ask and hung up with no answer.
+    HungUp,
+    /// It took the ask and said nothing that answers it in time.
+    Silent,
+    /// It took the connection and not the ask, in time.
+    Untaken,
+    /// It took no connection in time, so whose socket it is went
+    /// unasked.
+    Unreached,
+}
+
+/// Puts `ask`, which goes under the id 1, to the window of `process`
+/// at `socket` on a connection of its own, where `its` takes the
+/// socket as that window's, its answer to have come by `by`.
+pub(crate) fn put(
+    socket: &Path,
+    process: u32,
+    ask: &Value,
+    by: Instant,
+    its: &dyn Fn(&UnixStream, u32) -> bool,
+) -> Put {
     let left = by.saturating_duration_since(Instant::now());
     let stream = match socket::reached(socket, left) {
         Ok(stream) => stream,
-        Err(why) if ran_out(&why) => return Passed::Unreached,
-        Err(_) => return Passed::Gone,
+        Err(why) if ran_out(&why) => return Put::Unreached,
+        Err(_) => return Put::Gone,
     };
     if !its(&stream, process) {
-        return Passed::Gone;
+        return Put::Gone;
     }
-    let ask = json!({"id": 1, "ask": SHOW, "address": address});
     match socket::sent(&stream, format!("{ask}\n").as_bytes(), by) {
         Ok(()) => {}
-        Err(why) if ran_out(&why) => return Passed::Untaken,
-        Err(_) => return Passed::Gone,
+        Err(why) if ran_out(&why) => return Put::Untaken,
+        Err(_) => return Put::Gone,
     }
     let mut lines = BufReader::new(&stream);
     loop {
         let line = match socket::line(&mut lines, Some(by)) {
             Line::Said(line) => line,
-            Line::Ended => {
-                return match ended(socket, process, by, its) {
-                    Ok(Some(how)) => Passed::Ended(how),
-                    Ok(None) => Passed::HungUp(None),
-                    Err(why) => Passed::HungUp(Some(why)),
-                };
-            }
-            Line::Silent => return Passed::Silent,
+            Line::Ended => return Put::HungUp,
+            Line::Silent => return Put::Silent,
             // What is no answer is passed over for one: its window took
             // the ask all the same.
             Line::TooLong | Line::Unread => continue,
@@ -379,7 +416,7 @@ fn passed(
         if let Ok(Value::Object(mut answer)) = serde_json::from_str(&line)
             && answer.remove("id") == Some(json!(1))
         {
-            return Passed::Answered(Value::Object(answer));
+            return Put::Answered(Value::Object(answer));
         }
     }
 }
@@ -470,14 +507,14 @@ fn plain(address: &str) -> bool {
 /// A word of the ask as a refusal says it back, or none where it
 /// doesn't read as an address or a key: letters, digits and the marks
 /// a key is written with, and no more than [`SAID_BACK`] of them.
-fn said_back(word: &str) -> Option<&str> {
+pub(crate) fn said_back(word: &str) -> Option<&str> {
     let plain = |letter: char| letter.is_ascii_alphanumeric() || ":-_.".contains(letter);
     let reads = !word.is_empty() && word.len() <= SAID_BACK && word.chars().all(plain);
     reads.then_some(word)
 }
 
 /// The process a window's key names, which is the name of its socket.
-fn process_of(window: &Value) -> Option<u32> {
+pub(crate) fn process_of(window: &Value) -> Option<u32> {
     let named = window["key"]
         .as_str()?
         .strip_prefix(WINDOW)?
@@ -486,4 +523,4 @@ fn process_of(window: &Value) -> Option<u32> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

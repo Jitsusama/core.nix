@@ -43,10 +43,10 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// node the way its asks come: over the node's socket from the node's own
 /// process, for a link it keeps, and over the connection carrying its
 /// asks, for one `machine` dialled. The node takes it from nowhere else.
-/// Each bidding `machine` tells goes to the node from the node's own
-/// process too ([`biddings::to_node`]), for a link it keeps alone: one
-/// `machine` dialled has no such way, so what reads them is dropped
-/// here and its end lets each go.
+/// Each bidding `machine` tells goes to the node over its socket
+/// either way ([`biddings::to_node`]): from the node's own process
+/// for a link it keeps, and from this end's for one `machine`
+/// dialled, which the node takes where `machine` made this one.
 ///
 /// `copies` is whether this link's membership says `machine` keeps
 /// copies of the quests shared with it, which a link `machine`
@@ -90,6 +90,7 @@ pub(in crate::link) async fn asked_of(
             (Some(asked), Some(Box::new(held)), None)
         }
         Some(Asking::Dialled) => {
+            let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
             let handed = (handed.hands, twice);
             let (asked, carrying, taken) =
                 carried::from_node(starting.node.clone(), (machine, copies), handed);
@@ -108,7 +109,11 @@ pub(in crate::link) async fn asked_of(
             let again =
                 super::super::node_away::guards_again(starting.guarded.clone(), node.clone());
             let asking = (node, carrying.left());
-            (Some(asked), Some(Box::new((carrying, again))), Some(asking))
+            (
+                Some(asked),
+                Some(Box::new((carrying, again, bidding))),
+                Some(asking),
+            )
         }
         None => (None, None, None),
     }

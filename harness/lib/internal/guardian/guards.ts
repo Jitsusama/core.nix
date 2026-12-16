@@ -207,7 +207,8 @@ export const GUARDS = {
 	githubCli: declare({
 		name: "github-cli",
 		class: "form",
-		description: "Holds gh bodies to the shapes the guardians can read",
+		description:
+			"Holds gh bodies to the shapes the guardians can read, and a merge to review_offer",
 		defaultMode: "block",
 		groups: ["github"],
 	}),

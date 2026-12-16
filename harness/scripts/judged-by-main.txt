@@ -4,11 +4,11 @@
 # `**` across folders). A line opening with `#` is a comment and a
 # blank line is passed over.
 #
-# A gate's pass names the main it was made against. The list answers
-# for a later main only for a head that holds all that later main has
-# of this package, so that git's merge of the two leaves the package
-# as the head has it, and whose pass says on its third line that
-# nothing was held against the base. There the pass is a pass against
+# A gate's pass names the main it was made against. The list alone
+# answers for a later main only for a head that holds all that later
+# main has of this package, so that git's merge of the two leaves the
+# package as the head has it, and whose pass says on its third line
+# that nothing was held against the base. There the pass is a pass against
 # the later main too where nothing here moved between the two: these
 # are the judges, and one main changed since is a judge the pass
 # never met.
@@ -32,38 +32,55 @@
 # taught it. It is a guard against forgetting and no fence: a read of
 # main under a name it doesn't know passes it.
 #
-# For a head BESIDE a change main made to the package the list answers
-# nothing. Two reads take in main's whole tree, no path names them,
-# and each can turn on any file main changed:
+# For a head BESIDE a change main made to the package the list is
+# asked all the same, and isn't enough. Two reads take in main's
+# whole tree, no path names them, and each can turn on any file main
+# changed:
 #
 # - merge-gate.sh judges the counts over what git makes of main and
 #   the head (`merge-tree`), and gate-objects.sh refuses a head by
 #   that same merge, so a file main changed is counted beside the
-#   head's own. Biome is judged over the head's own files, and reads
-#   of main only the configs and plugins named below.
+#   head's own. The test files it finds taken out are read off that
+#   merge too, against main's whole tree. Biome is judged over the
+#   head's own files, and reads of main only the configs and plugins
+#   named below.
 # - host-gate.sh walks main's whole tree for what a host's program
 #   reaches, where no changed path matches its patterns, to tell
 #   whether test:host is owed. A head that changes a module no host
 #   loads at the older main passes without that run, and a landing
 #   since that makes a host load the module leaves it unrun.
 #
-# Such a head is made again on main and run whole. A run over what
-# git makes of the two, which a kept run makes when it is asked for a
-# merged run, weighs the first of these alone: it runs the rules that
-# read the package whole, and no test:host.
+# Such a head's pass stands, where nothing here moved and main moved
+# no path the head did, beside a run over what git makes of the two,
+# which a kept run makes when it is asked for a merged run, at each
+# landing after that moves the package. That run weighs the first of
+# these alone: it runs the rules that read the package whole, and no
+# test:host. The second the last gate asks of the main the whole gate
+# began on and of main as it is by then, so a landing between the two
+# leaves none unrun; after a landing later than that it stays unrun
+# until a later run owes test:host. A head made again on main and run
+# whole meets both. No merged run is weighed where both moved a path,
+# and that head is made again on main, nor where main holds the
+# package as the head left it, where none is owed.
 
 # The gate itself: a kept run lays main's copy of this folder and runs
 # the head by it (hgate-run.sh, `git archive "$laying" scripts`), and
 # the door's run reads which main holds a gate here (gate-there-run.sh).
 harness/scripts/**
 
-# The rules that count, their lists that only shrink, and the helper
-# the rules import: merge-gate.sh swaps the head's for main's copy of
-# each (its `rules` and `helpers`).
+# The rules that count, their lists that only shrink, the rule that
+# holds the type check's settings, and the helper the rules import:
+# merge-gate.sh swaps the head's for main's copy of each (its `rules`,
+# `settled` and `helpers`).
 harness/tests/package/code/every-long-file-says-why.test.ts
 harness/tests/package/code/long-files-waiting.txt
 harness/tests/package/code/linters-stay-on.test.ts
 harness/tests/package/code/suppressions-waiting.txt
+harness/tests/package/code/tests-stay-on.test.ts
+harness/tests/package/code/skips-waiting.txt
+harness/tests/package/code/lint-rules-stay-on.test.ts
+harness/tests/package/code/lint-rules-off.txt
+harness/tests/package/code/the-type-check-stays-strict.test.ts
 harness/tests/package/code/package-files.ts
 
 # Biome's configs at any depth and the plugins they load: merge-gate.sh

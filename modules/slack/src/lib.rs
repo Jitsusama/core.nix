@@ -31,6 +31,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,7 @@ pub mod receptor;
 pub mod rows;
 pub mod search;
 pub mod sense;
+pub mod settings;
 pub mod unreads;
 
 /// The harness's Slack sign-in, as its credentials file keeps it: the
@@ -549,6 +551,31 @@ pub fn retry_after(header: Option<&str>) -> Duration {
         })
 }
 
+/// Until when Slack asked, with a 429, to be asked nothing more. Each
+/// [`Slack`] has its own unless it's given one to share
+/// ([`Slack::resting`]), as those made for one ask each are: a wait one
+/// of them was asked for would else be gone with it, and the next would
+/// ask straight through it.
+#[derive(Clone, Debug, Default)]
+pub struct Rest(Arc<Mutex<Option<Instant>>>);
+
+impl Rest {
+    /// How long is left of it, or none once Slack may be asked again.
+    fn left(&self) -> Option<Duration> {
+        let mut until = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = (*until)?.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            *until = None;
+            return None;
+        }
+        Some(left)
+    }
+
+    fn until(&self, when: Instant) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(when);
+    }
+}
+
 /// Slack's API, at an origin given rather than fixed, so the tests can
 /// ask a stand-in on this machine.
 pub struct Slack {
@@ -562,7 +589,7 @@ pub struct Slack {
     /// grid allows only about 20 of a minute.
     searches: Cell<u32>,
     /// Until when Slack asked, with a 429, to be asked nothing more.
-    quiet_until: Cell<Option<Instant>>,
+    quiet_until: Rest,
 }
 
 impl Slack {
@@ -577,7 +604,16 @@ impl Slack {
             origin: origin.into(),
             through: None,
             searches: Cell::new(0),
-            quiet_until: Cell::new(None),
+            quiet_until: Rest::default(),
+        }
+    }
+
+    /// This, resting with whatever else was given `rest`.
+    #[must_use]
+    pub fn resting(self, rest: &Rest) -> Slack {
+        Slack {
+            quiet_until: rest.clone(),
+            ..self
         }
     }
 
@@ -594,15 +630,7 @@ impl Slack {
     /// How long is left of the wait Slack last asked for, or none once
     /// it may be asked again.
     pub fn quiet(&self) -> Option<Duration> {
-        let left = self
-            .quiet_until
-            .get()?
-            .saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            self.quiet_until.set(None);
-            return None;
-        }
-        Some(left)
+        self.quiet_until.left()
     }
 
     /// How many searches were asked since this was last asked.
@@ -763,8 +791,7 @@ impl Slack {
             .headers()
             .get("retry-after")
             .and_then(|value| value.to_str().ok());
-        self.quiet_until
-            .set(Some(Instant::now() + retry_after(asked)));
+        self.quiet_until.until(Instant::now() + retry_after(asked));
         Err(Refused::Unreachable(search::BUSY.to_owned()))
     }
 }

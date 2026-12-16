@@ -188,6 +188,12 @@ QtObject {
         expect("a felt key with no press time keeps -1", keyed.timed.felt[0].pressed === -1,
             JSON.stringify(keyed.timed.felt));
         expect("a frame's worth isn't felt", !Trials.felt(8) && Trials.felt(9), "felt");
+        // The bar is the account's to name: a check that reads every
+        // key's line sets it below zero, so none waits on a slow frame.
+        const barred = [Trials.felt(0, -1), Trials.felt(0, 0), Trials.felt(9, 9),
+            Trials.felt(10, 9), Trials.felt(9, undefined)];
+        expect("a key is felt past the bar it is given, and past a frame's worth given none",
+            JSON.stringify(barred) === "[true,false,false,true,true]", JSON.stringify(barred));
         let many = Trials.begun(0, "today");
         for (let key = 0; key < 30; key += 1)
             many = Trials.timed(many, { searched: 20, drawn: 30 }, null);

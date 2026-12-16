@@ -503,10 +503,9 @@ async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told(
                  in `MYCELIUM_WORKER_SOCKET`, as a room's session is, since a fence \
                  passes it no hold, reads it as the id of the record `mycelium holds` \
                  prints first; where that command says `the hold this runs in wasn't \
-                 read of its node`, which it says on its error output and still ends \
-                 well, any record it prints may be another hold's, and that reader can't \
-                 tell its own. One left neither was told of no hold and can't tell \
-                 its own either."
+                 read of its node`, which it says on its error output, any record it \
+                 prints may be another hold's, and that reader can't tell its own. One \
+                 left neither was told of no hold and can't tell its own either."
             ),
             "{to} reads whose word it is, and what it reads of: {text}"
         );

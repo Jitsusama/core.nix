@@ -142,8 +142,8 @@ impl<'a> Rent<'a> {
     /// Whether what a machine cost over `span`, `today` or `month`,
     /// is a floor: every figure but one spend-watch says is whole, by
     /// counting under a minute of the span up to its last sample that
-    /// lies in no span counted (`uncounted`, in minutes, which it
-    /// writes as a decimal). A key left out, as a build from before
+    /// lies in no span counted (`uncounted`, in whole minutes, which
+    /// a watch before 15 December wrote with a fraction). A key left out, as a build from before
     /// the key leaves it, and one that is no count, is a floor of
     /// unknown size, as the watch's own words say it.
     #[must_use]

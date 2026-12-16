@@ -524,11 +524,11 @@ async fn waited(
     Ok(answered.ok())
 }
 
-/// A move of what this machine says of itself, as each link the
-/// node keeps is told it ([`Asks::machine_moved`]): the word the
-/// file that marks whether the person is here held as it was said.
-/// Each is heard as another, the same word said again too.
-pub(super) type Moved = Option<Here>;
+/// What wakes each link the node keeps: a move of what this
+/// machine says of itself ([`Asks::machine_moved`]), each heard as
+/// another, the same word said again too, and the biddings its
+/// node keeps, for the link to tell ([`Asks::biddings_told`]).
+pub(super) type Moved = super::asks::biddings::Woke;
 
 /// What tells a link begun with `starting` that what its machine
 /// says of itself moved ([`Asks::machine_moved`]): none but for a
@@ -545,11 +545,11 @@ pub(super) fn moves_of(starting: Option<&Starting>) -> Option<watch::Receiver<Mo
 /// was said with, or waits forever where there is none or what said
 /// them is gone, which it then lets go, so one that is gone is
 /// never waited on again.
-pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Option<Here> {
+pub(super) async fn moved(moves: &mut Option<watch::Receiver<Moved>>) -> Moved {
     if let Some(told) = moves.as_mut()
         && told.changed().await.is_ok()
     {
-        return *told.borrow_and_update();
+        return told.borrow_and_update().clone();
     }
     *moves = None;
     std::future::pending().await
@@ -567,7 +567,7 @@ impl Asks {
     /// is no way to have a link say its machine for another reason:
     /// what moved is that word alone.
     pub fn machine_moved(&self, here: Option<Here>) {
-        self.moves_said().send_modify(|word| *word = here);
+        self.moves_said().send_modify(|woke| woke.moved(here));
     }
 
     /// What hears each [`Self::machine_moved`] said from here on.
@@ -576,9 +576,9 @@ impl Asks {
     }
 
     /// What says each move, made the first time it is asked for.
-    fn moves_said(&self) -> watch::Sender<Moved> {
+    pub(super) fn moves_said(&self) -> watch::Sender<Moved> {
         let mut links = self.lock();
-        let said = (links.moved).get_or_insert_with(|| watch::channel(None).0);
+        let said = (links.moved).get_or_insert_with(|| watch::channel(Moved::default()).0);
         said.clone()
     }
 

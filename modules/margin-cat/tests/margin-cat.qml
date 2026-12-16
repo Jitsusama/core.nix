@@ -11,6 +11,7 @@ import "MarginCatDrawings.js" as Drawings
 import "MarginCatPaths.js" as Paths
 import "MarginCatPosed.js" as Posed
 import "MarginCatWays.js" as Ways
+import "Seated.js" as Seated
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -551,7 +552,7 @@ QtObject {
             && Math.hypot(beat.to.x - beat.from.x, beat.to.y - beat.from.y) > 0);
         expect("over a face once it settles, out by its nearest edge first",
             [out.name, out.to.x, out.to.y], ["shoved", 1232, 399]);
-        const inFace = at => at.x < 1231.5 && at.x + 8 > 16.5 && at.y < 783.5 && at.y + 8 > 16.5;
+        const inFace = at => Seated.faced(at, { left: 16, top: 16, width: 1216, height: 768 }, 8);
         expect("and in no face from there to its seat, never a fall",
             [seen(faced).filter(at => at.t >= out.ends).some(inFace),
                 faced.beats.some(beat => beat.kind === "falls"), Paths.frame(faced, faced.ends).done],
@@ -623,7 +624,7 @@ QtObject {
         expect("reaching down all the way",
             posed(bare, "falls").map(one => one.pose), ["falling"]);
         const risen = Paths.walk({ x: 300, y: 792 }, seat(300), world({ pause: 0 }));
-        const onFace = at => at.x < 615.5 && at.x + 8 > 16.5 && at.y < 783.5 && at.y + 8 > 16.5;
+        const onFace = at => Seated.faced(at, { left: 16, top: 16, width: 600, height: 768 }, 8);
         expect("windows come, it climbs to its seat by an edge, never up a face",
             [risen.beats.some(beat => beat.name === "climbs"), seen(risen).some(onFace),
                 Paths.frame(risen, risen.ends).x, Paths.frame(risen, risen.ends).y],

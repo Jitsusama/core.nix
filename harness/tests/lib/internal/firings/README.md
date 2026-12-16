@@ -1,0 +1,19 @@
+# Firings Library Tests
+
+The tests of `lib/internal/firings`: the file a machine keeps of what
+held and what fired, and the rules read from it.
+
+- **`kept.test.ts`**: the file itself: a line for each holding, what
+  is read back since a time, the bound past which it moves aside,
+  what of a reason is kept, and that nothing is thrown where its
+  folder can't be made.
+- **`silence.test.ts`**: when a day's holdings with none fired are a
+  silence, and that one is raised once, ends at a firing and is
+  raised again where nobody could be told of it.
+- **`rest.test.ts`**: when a session's rest comes to hold for each
+  length of cache entry, whether the timer that says so ran on time,
+  and which entries of a session's log are warms.
+- **`selection.test.ts`**: what a compaction comes to for the
+  classifier's count, judged on the records the selection's own
+  contributor leaves: fired, not fired with the selection's reason
+  or none, or holding nothing.

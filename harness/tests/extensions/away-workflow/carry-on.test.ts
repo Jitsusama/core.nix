@@ -202,19 +202,19 @@ describe("what the session is told", () => {
 });
 
 describe("a question left unanswered", () => {
-	it("is read from what the reply ends on, or its mark", () => {
-		expect(
-			endsAsking("Built it.\n\nShall I merge it?\n"),
-			"a last line ending in a question mark",
-		).toBe(true);
+	it("is read from the reply's mark, never from a question it ends on", () => {
 		expect(
 			endsAsking("Plan ready.\n\nNeeds you: say go, and I'll deploy."),
 			"a marked line with no question mark",
 		).toBe(true);
 		expect(
+			endsAsking("Built it.\n\nShall I merge it?\n"),
+			"a last line ending in a question mark",
+		).toBe(false);
+		expect(
 			endsAsking("Which?\n\n1. Tonight\n2. The window"),
 			"a question over its choices",
-		).toBe(true);
+		).toBe(false);
 		expect(
 			endsAsking("Is it? Yes.\nMerged."),
 			"a question answered on its own line, further up",
@@ -238,13 +238,19 @@ describe("a question left unanswered", () => {
 
 	it("reaches the person once a stretch", () => {
 		const memory = freshCarryOn();
-		const notice = askedNotice("PLAN-9", "Built.\nShall I merge it?", memory);
+		const notice = askedNotice(
+			"PLAN-9",
+			"Built.\n\nNeeds you: say whether I merge it.",
+			memory,
+		);
 		expect(notice).toEqual({
 			title: "PLAN-9 asked you something",
-			body: "Shall I merge it? It carries on with the rest meanwhile.",
+			body: "say whether I merge it. It carries on with the rest meanwhile.",
 			urgency: "normal",
 		});
-		expect(askedNotice("PLAN-9", "Again?", memory)).toBeUndefined();
+		expect(
+			askedNotice("PLAN-9", "Needs you: say again.", memory),
+		).toBeUndefined();
 	});
 
 	it("reaches them with what the mark says, not the remark under it", () => {

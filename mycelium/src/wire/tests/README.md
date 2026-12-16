@@ -48,6 +48,14 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   id's shape, is no request; and that the ask a link's end makes
   for the person stands, an asking session left out of what is
   written back.
+- `event.rs`: a watch's events as this build reads them, from
+  their text and from a line held whole first. One of a kind this
+  build doesn't know, whatever it holds, is read as a kind of its
+  own and written on as that.
+  Each kind it knows is read as it was and written back the same;
+  one it knows whose body it can't read, or said as its name
+  alone, is no event, as is a line that names no kind, two, or one
+  beside a kind it doesn't know.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the

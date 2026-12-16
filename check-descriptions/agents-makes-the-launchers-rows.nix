@@ -173,9 +173,11 @@
   unread or it holds no hour, Rent said there as unread
   over those notes, or over none where a watch on hold writes no rent and doesn't
   say whether it rents, and nothing of it where spend-watch holds none on a pass
-  or on a hold that says it rents nothing, or the screen is shared, nine checks
+  or on a hold that says it rents nothing, or the screen is shared, ten checks
   in one order each judged as its own source judges, the machines as `system status`
-  does, the node's receptors by the state it says of each, the budgets as
+  does, the links by the node's own word of each, ill only where a machine out of
+  reach has refused it, with what dropped in the day said there and on a machine's
+  page, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
   headlines say, watched only while Health or Agents' top is on screen, Spec saying
   how many readings nothing counts yet under no tick with cadence's phrase in its
@@ -239,12 +241,22 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
-  a network's and a machine's cells' spend summed by the hour, the week and the month
-  and said as its today is, the month unread over a cell the watch's book doesn't
-  name unless that book says it names the month's spenders, a heartbeat vouches
-  for the watch, and the cell runs on the watch's own machine and began fifteen
-  minutes ago or longer by its host's opening of it where a host holds it, such
+  a machine's boot said as a moment where its node says one and reaches it,
+  a network's and a machine's cells' spend summed today, by the hour, the week and
+  the month, a sum over cells the watch has read only some of said as a floor, one
+  over none read or with no floor to say unread and never none, each such span's
+  drawer saying how many it read and why its book is trusted of none where that
+  leaves a cell on its own machine unread, a cell the watch's book doesn't
+  name read as having spent nothing only where that book says it names the month's
+  spenders, a heartbeat vouches
+  for the watch, and the cell runs on the watch's own machine and began, by its
+  host's opening of it where a host holds it, before the watch's last read that
+  passed over no log, a read begun within the last fifteen minutes, such
   a cell's own page saying none of each span where the sum counts it nothing, a
+  cell on its own quest read by that quest where spend-watch's book by quest names
+  it and by its session's id otherwise, on its page, its row, its drawer and each
+  sum over it, a cell read by its id whose address an earlier session id held saying
+  a floor of each span that id began inside, in each of those places, with why, a
   machine's rent today and this month said as a floor unless spend-watch says
   under a minute of that span went uncounted, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the

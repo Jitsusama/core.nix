@@ -1,0 +1,6 @@
+# The test files that still skip a test where it is written, and how
+# often each does, as tests-stay-on.test.ts counts them. The list only
+# shrinks: a file may not gain a skip, and a file that loses one has its
+# count lowered. They were listed on 15 December, when merge-gate.sh
+# began to hold the count.
+tests/package/ui/tool-rows-reuse-their-component.test.ts 1

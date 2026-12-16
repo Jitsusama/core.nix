@@ -165,14 +165,22 @@ done
 # export-ignore names. A walk that fails, or that names no host
 # program, counts every change as the host's, since nothing then says
 # one isn't.
+#
+# Where main moved the package after the whole gate began, the main
+# of before is walked too, and a module either host loads counts: the
+# pass may name that main (judged_from), and main may yet come back to
+# it, so a landing that had the host load one module fewer, undone
+# after, leaves no pass over a module no host case ran.
 unwalked=""
+walks=("$main_id")
+began_beside=$(gate_began_beside)
+if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi
 if [[ ${#touched[@]} == 0 && ${#changed[@]} != 0 ]]; then
   # What a gate killed outright left of its walk, three hours on.
   find "$gate_home" -maxdepth 1 -name 'walked.*' -mmin +180 \
     -exec rm -rf {} + 2> /dev/null || true
   walked=$(mktemp -d "$gate_home/walked.XXXXXX")
   trap 'gate_here_clear; rm -rf "$listed" "$walked"' EXIT
-  mkdir "$walked/tree"
   : > "$walked/said"
   walking() {
     clean GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
@@ -181,21 +189,30 @@ if [[ ${#touched[@]} == 0 && ${#changed[@]} != 0 ]]; then
       -c core.attributesFile=/dev/null -c core.commitGraph=false -c core.symlinks=false "$@"
   }
   declare -A reached=()
-  if walking read-tree "$main_id" 2>> "$walked/said" &&
-    walking checkout-index -a --prefix="$walked/tree/" 2>> "$walked/said" &&
-    node "$(dirname "${BASH_SOURCE[0]}")/host-reach.ts" "$walked/tree" > "$walked/reached" 2>> "$walked/said"; then
-    mapfile -d '' -t modules < "$walked/reached"
-    for path in ${modules[@]+"${modules[@]}"}; do reached[$path]=1; done
-    # The walk names the host's program first of all, so one that names
-    # none didn't run: a node from before 24.2 loads the script and runs
-    # nothing of it.
-    if [[ -z ${reached[scripts/pi-host.ts]+x} ]]; then
-      unwalked="the walk named no host program; it needs node 24.2 or later"
+  for walk in "${walks[@]}"; do
+    rm -rf "$walked/tree" "$walked/index"
+    mkdir "$walked/tree"
+    if walking read-tree "$walk" 2>> "$walked/said" &&
+      walking checkout-index -a --prefix="$walked/tree/" 2>> "$walked/said" &&
+      node "$(dirname "${BASH_SOURCE[0]}")/host-reach.ts" "$walked/tree" > "$walked/reached" 2>> "$walked/said"; then
+      mapfile -d '' -t modules < "$walked/reached"
+      program=""
+      for path in ${modules[@]+"${modules[@]}"}; do
+        reached[$path]=1
+        [[ $path != scripts/pi-host.ts ]] || program=$path
+      done
+      # The walk names the host's program first of all, so one that
+      # names none didn't run: a node from before 24.2 loads the script
+      # and runs nothing of it.
+      if [[ -z $program ]]; then
+        unwalked="the walk named no host program; it needs node 24.2 or later"
+      fi
+    else
+      unwalked=$(shown < "$walked/said" | tail -n 3)
+      [[ -n $unwalked ]] || unwalked="the walk failed and said nothing"
     fi
-  else
-    unwalked=$(shown < "$walked/said" | tail -n 3)
-    [[ -n $unwalked ]] || unwalked="the walk failed and said nothing"
-  fi
+    [[ -z $unwalked ]] || break
+  done
   if [[ -n $unwalked ]]; then
     touched=("${changed[@]}")
   else

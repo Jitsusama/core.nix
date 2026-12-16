@@ -586,15 +586,16 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
     fs::create_dir_all(&looks).expect("a folder of looks");
     let landed = [landing(0, "WRITER1", "core.nix#1", None)];
     // Whether the change, on his machine since it merged, reads as
-    // seen by a look that stands opened with `more` of its fields,
-    // and what the hour's journal is told of how the look that saw
-    // it was opened.
-    let how = [
+    // seen by a look in `state`, come to it `how`, with `more` of its
+    // fields, and what the hour's journal is told of how the look
+    // that saw it is dated.
+    let dated = [
         "was marked as opened in the launcher",
         "was stamped as opened",
+        "was resolved as seen",
     ];
-    let seen = |more: String| {
-        let more = format!(r#","state":"opened","how":"opened"{more}"#);
+    let seen_by = |state: &str, how: &str, more: String| {
+        let more = format!(r#","state":"{state}","how":"{how}"{more}"#);
         fs::write(looks.join("a.json"), a_look("WRITER1", &more)).expect("a look written");
         let read = read(
             root.path(),
@@ -604,13 +605,14 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
             updated(&built, merged),
         );
         let told = read.journal().join("\n");
-        let told = how.into_iter().find(|words| told.contains(words));
+        let told = dated.into_iter().find(|words| told.contains(words));
         (
             read.seen.len(),
             read.known.seen("WRITER1", "core.nix#1"),
             told,
         )
     };
+    let seen = |more: String| seen_by("opened", "opened", more);
     let time = |name: &str, at: i64| {
         let at = Timestamp::from_second(at).expect("a time");
         format!(r#","{name}":"{at}""#)
@@ -625,13 +627,35 @@ fn a_look_the_launcher_opened_before_a_change_reached_him_sees_nothing_of_it() {
         ],
         [
             (0, false, None),
-            (1, true, Some(how[0])),
-            (1, true, Some(how[1]))
+            (1, true, Some(dated[0])),
+            (1, true, Some(dated[1]))
         ],
         "a look opened in the launcher before a change reached him read as opened \
          after it by a session's later stamp, and ended its session's run, or one \
          opened as it reached him, or stamped after, didn't, or the hour's journal \
          wasn't told which of the launcher and a session's clock dated the look"
+    );
+    // A look that left his list, from its file to the journal's words.
+    // One that only shows, resolved as seen, is read by when it was
+    // resolved and said so; one he answered is read only by the stamp
+    // of its opening, and said as stamped. The words rest on that: a
+    // resolved look read by its `resolvedAt` is one resolved as seen.
+    let at_last = time("resolvedAt", now - 1);
+    let stamped = time("openedAt", now - 2);
+    assert_eq!(
+        [
+            seen_by("resolved", "seen", at_last.clone()),
+            seen_by("resolved", "answered: yes", at_last.clone()),
+            seen_by("resolved", "answered: yes", stamped + &at_last),
+        ],
+        [
+            (1, true, Some(dated[2])),
+            (0, false, None),
+            (1, true, Some(dated[1]))
+        ],
+        "a look resolved as seen wasn't read by when it was resolved and said in the \
+         hour's journal as resolved as seen, or one he answered was read by when it \
+         was resolved, which is no time of its opening, or said as resolved as seen"
     );
 }
 

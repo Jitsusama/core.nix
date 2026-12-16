@@ -92,6 +92,7 @@ pub(super) fn said_nothing() -> Declared {
         taints: Vec::new(),
         cores: None,
         sessions_at_most: None,
+        lends_with_sessions: crate::declared::Lends::default(),
         agents: BTreeMap::new(),
         leaves_at: None,
         within: None,

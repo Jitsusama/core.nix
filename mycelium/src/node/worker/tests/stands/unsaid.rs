@@ -127,6 +127,7 @@ async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and
         "titled \"Mend the 'gate'\"",
         "for the last 5 min",
         "its session is 05f6",
+        "and says this once.",
         "`mycelium attach 5e551011`",
     ] {
         assert!(text.contains(part), "it says {part:?}: {text}");
@@ -176,9 +177,10 @@ async fn one_nobody_leads_is_said_in_the_log_alone() {
     assert_eq!(says("nobody is told that 05f6"), 1, "the log says so once");
 }
 
-// A session is never told of itself: one whose presence names its own
-// address as its orchestrator, as a hub may, and whose hold the book
-// names no starter or owner of, leads to nobody, and the log says so.
+// A session's own address is no lead of it: one whose presence names
+// its own address as its orchestrator, as a hub may, and whose hold
+// the book names no starter or owner of, is told to nobody, and the
+// log says so.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_itself_with_no_book_is_told_to_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -232,41 +234,43 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
 
 // A start that finds no record of its session comes up as another:
 // the node lets go the one that stood, since its hold's program is
-// that other now. The log says so, and its lead is told at once, by
-// what the presence said before it went.
+// that other now. Its lead is told at once, by what the presence
+// said before it went, and the log says whom it told. The same
+// session presenting again is the start made again, and though it
+// names a lead and its hold's pace has run out, no word is said.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_hold_comes_up_as_another_session_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
-    let other = connects(&shared, &holdings, Some(500));
-    let answer = other.be(presence("06a7", "2WRKR6"));
-    assert!(answer.is_ok(), "another presents in its hold: {answer:?}");
+    let other = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
     let said = told(&shared);
     assert_eq!(said.len(), 1, "its lead is told with no wait: {said:?}");
     let (to, text) = &said[0];
-    assert_eq!(to, "peer.lead01");
+    assert_eq!(to, "peer.lead01", "by the address its presence named");
+    assert_eq!(says("told LEAD01 that 05f6"), 1, "and the log says so");
     assert!(
         text.contains("another session, 06a7, has presented in its hold"),
         "it names the session that came up: {text}"
     );
     assert!(!stands(&shared.store, "05f6"), "and it is let go");
 
-    // The same session presenting is the start made again: no word.
     other.leave();
-    let same = connects(&shared, &holdings, Some(500));
-    let answer = same.be(presence("06a7", "2WRKR6"));
-    assert!(answer.is_ok(), "it is said again: {answer:?}");
-    assert_eq!(told(&shared).len(), 1, "of which nothing is told");
+    later(6).await;
+    let _same = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
+    let said = told(&shared);
+    assert_eq!(said.len(), 1, "of which nothing is told: {said:?}");
+    assert_eq!(says("that 06a7"), 0, "nor said in the log");
 }
 
 // A holder parks a program that quit unasked too often, and the node
 // lets go a session whose hold parked though its last word was not
-// that it parked. The log says so, and its lead is told at once. One
-// whose last word was that it parked is kept parked, there to be
-// woken, and nothing is told of it; nor of one whose hold has ended,
-// which the record of lanes lost tells where it was no end asked.
+// that it parked. Its lead is told at once, and the log says whom it
+// told. One whose last word was that it parked is kept parked, there
+// to be woken, and nothing is told of it, though the book names who
+// would be told; nor of one whose hold has ended, which the record
+// of lanes lost tells where it was no end asked.
 #[tokio::test(start_paused = true)]
 async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -284,11 +288,13 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
         said[0].1
     );
     assert!(!stands(&shared.store, "05f6"), "and it is let go");
+    assert_eq!(says("told LEAD01 that 05f6"), 1, "and the log says so");
 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
+    booked(&shared);
     let parking = connects(&shared, &holdings, Some(500));
     said_as(&parking, "parked").expect("it is present, parked");
     parking.leave();
@@ -409,7 +415,8 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
         hangs_up(&shared, &holdings, Some("LEAD01"));
         later(5).await;
         holdings.let_go_ended(&shared);
-        assert_eq!(told(&shared).len(), 1, "it is told at five minutes");
+        let said = told_to(&shared);
+        assert_eq!(said, ["peer.lead01"], "told at five minutes, parks {parks}");
         // Past the pace of its hold, so once alone holds the next.
         later(6).await;
         if parks {
@@ -418,7 +425,8 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
         } else {
             presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
         }
-        assert!(!stands(&shared.store, "05f6"), "it is let go");
+        let stood = stands(&shared.store, "05f6");
+        assert!(!stood, "it is let go, parks {parks}");
         let said = told(&shared);
         assert_eq!(
             said.len(),
@@ -441,7 +449,11 @@ async fn of_one_hold_one_finding_is_told_in_five_minutes() {
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
-    assert_eq!(told(&shared).len(), 1, "the first session's lead is told");
+    assert_eq!(
+        told_to(&shared),
+        ["peer.lead01"],
+        "the first's lead is told"
+    );
     second.leave();
     let _third = presents(&shared, &holdings, ("07b8", "3WRKR7", "LEAD03"));
     let said = told(&shared);
@@ -464,7 +476,7 @@ pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
 
 // A session told at five minutes and then kept for its own park is
 // not waited on anew once woken, nor told a second time: each notice
-// says it is said once, and it is told once a close, which holds
+// says it is said once, and it is told once a close. That holds
 // through a park.
 #[tokio::test(start_paused = true)]
 async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken() {
@@ -537,10 +549,12 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
     assert_eq!(told_to(&shared).len(), 2, "and read again, of no more");
 }
 
-// A presence may list more addresses than one, and each is the
-// session's own: one that names the second of its own as its
-// orchestrator would be told of itself there. It falls to the book,
-// as one that names its first does.
+// A presence may list more addresses than one. The node holds as a
+// session's own its id and the first address its connection took,
+// and passes over a further one it names as its orchestrator only
+// where the reading is whole and no other session answers to it.
+// None does here, so it falls to the book, as one that names its
+// first does, and is not told of itself there.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -559,7 +573,7 @@ async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
     assert_eq!(
         told_to(&shared),
         ["peer.oar001", "peer.own001"],
-        "never to an address of its own"
+        "by the book, and not at its presence's second address"
     );
 }
 

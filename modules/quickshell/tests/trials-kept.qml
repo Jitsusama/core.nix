@@ -9,7 +9,8 @@
 // again; and a start with too many lines cuts them, the next close
 // adding to the file cut rather than the one it replaced. Last, a slow key
 // and a slow step are timed, whose lines the check reads with reports off,
-// the opening keeping how late each felt key was heard.
+// the opening keeping how late each felt key was heard; and a key and a
+// drawer are said past the bar the account names, never past another.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import Quickshell.Io
@@ -184,6 +185,19 @@ ShellRoot {
                     moved: " (a key before it in its frame moved in 153 ms: 0 placing its"
                         + " ground, 150 showing its row, 0 following it, 3 in what reads the"
                         + " selection; 0 rows built, 0 made; its frame drew 2 keys)" }, "");
+                // The bar a key is said past is the account's to name, 40 ms
+                // in this check (Options.feltPast): a key and a drawer under
+                // it write no line, each past it writes one, and the check
+                // reads which were written.
+                root.made.timed(2, 30, null, "end", null, "", true);
+                root.made.timed(2, 41, null, "home", null, "", true);
+                const drawer = { making: 1, waiting: 2, drawing: 3, came: "new" };
+                root.made.drawerTimed("under", 30, drawer);
+                root.made.drawerTimed("past", 41, drawer);
+                const barred = [root.made.felt(40), root.made.felt(41)];
+                if (JSON.stringify(barred) !== "[false,true]")
+                    return Expect.fail("a key at the account's bar and one past it are felt as "
+                        + JSON.stringify(barred));
                 root.stage = "done";
                 console.info("every case holds");
                 Qt.callLater(() => Qt.exit(0));

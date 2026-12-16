@@ -9,10 +9,9 @@ use super::super::leases::comes;
 use super::super::{Client, alone_with, own_uid, presence, worker_beside};
 use crate::store::memory::Memory;
 
-// KP0L6A's order of 8 December 2026 (f8e9a695): what purges the
-// trees cut for a room's sessions runs as the worker's account, in
-// no hold, and has no socket but this one to ask whether the
-// session a tree was cut for is over.
+// What purges the trees cut for a worker machine's sessions runs as
+// the worker's account, in no hold, and has no socket but this one
+// to ask whether the session a tree was cut for is over.
 #[tokio::test]
 async fn a_worker_asks_how_sessions_stand_by_the_line_the_nodes_own_socket_takes() {
     let dir = tempfile::tempdir().expect("a temporary folder");

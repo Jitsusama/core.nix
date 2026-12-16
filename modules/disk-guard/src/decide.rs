@@ -268,7 +268,8 @@ pub fn decide(situation: &Situation) -> Decision {
 /// How long after boot or resume routine work waits, so opening the lid is
 /// never met with a walk.
 const SETTLING: f64 = 600.0;
-/// The battery charge routine work needs off the charger, in percent.
+/// The battery charge the upkeep of a disk that can't wait for the
+/// charger needs, in percent.
 const BATTERY_FLOOR: u8 = 50;
 /// The share of time tasks may stall on the disk or on memory, in
 /// percent over ten seconds, before work that can be skipped holds off.
@@ -283,24 +284,36 @@ const STALL_CEILING: f64 = 10.0;
 /// that stayed usable read 37% on the processors and 7% on the disk.
 const OVERLOAD: f64 = 75.0;
 
-/// Whether the machine can spare routine work: on the charger or a battery over
-/// half charged, not saving power, and awake for ten minutes. How busy it
-/// is doesn't count, since a workstation that's always busy would never be
-/// tidied; routine passes pace their deletes instead (`pace.rs`). Only an
-/// overloaded machine holds them (`overloaded`).
+/// Whether the machine can spare routine work: on the charger, not saving
+/// power, and awake for ten minutes. How busy it is doesn't count, since a
+/// workstation that's always busy would never be tidied; routine passes
+/// pace their deletes instead (`pace.rs`). Only an overloaded machine
+/// holds them (`overloaded`).
 pub fn spare(power: Power, saver: bool, awake: &Awake, now: f64) -> bool {
-    let settled = awake
-        .spans()
-        .last()
-        .is_some_and(|(start, _)| now - start >= SETTLING);
-    powered(power, saver) && settled
+    powered(power, saver) && settled(awake, now)
 }
 
-/// Whether the power allows work that can wait: on the charger or a battery
-/// well charged, and not set to save it.
+/// Whether the machine has been awake long enough for routine work.
+fn settled(awake: &Awake, now: f64) -> bool {
+    let last = awake.spans().last();
+    last.is_some_and(|(start, _)| now - start >= SETTLING)
+}
+
+/// Whether the power allows work that can wait: on the charger, and not
+/// set to save it. A battery is the person's, whatever its charge: a
+/// healthy disk loses nothing by waiting for the charger, where its
+/// routine work runs at the first step, and a disk past healthy is
+/// answered on a battery all the same.
 pub fn powered(power: Power, saver: bool) -> bool {
-    let charged = power.on_charger || power.battery.is_some_and(|charge| charge > BATTERY_FLOOR);
-    charged && !saver
+    power.on_charger && !saver
+}
+
+/// Whether a battery can spare the upkeep of a disk that can't wait for
+/// the charger (`Thresholds::upkeep_cant_wait`): over half charged, not
+/// saving power, and awake for ten minutes.
+pub fn charged(power: Power, saver: bool, awake: &Awake, now: f64) -> bool {
+    let over = power.battery.is_some_and(|charge| charge > BATTERY_FLOOR);
+    over && !saver && settled(awake, now)
 }
 
 /// Whether tasks stall on anything most of the time, so routine work, a

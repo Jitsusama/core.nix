@@ -9,6 +9,10 @@ import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { loadOnce } from "../../../lib/internal/process/single-flight.ts";
+import {
+	NOTICE_KIND_WORDS,
+	SAID_NOTICE_KINDS,
+} from "../../../lib/internal/session/notice-kind.ts";
 import { sectionParameters, stackSections } from "./sections.ts";
 import type { Answer } from "./shared.ts";
 import { renderAnswer, renderInvocation } from "./view.ts";
@@ -122,7 +126,18 @@ const OFFER_PARAMETERS = Type.Object({
 	person: Type.Optional(
 		Type.String({
 			description:
-				"For merge: what the change means to the session's person, in one line, kept in the landing their launcher shows, e.g. what to try. Say it only where a check supports it.",
+				"For merge, which is refused without it: what the change means to the session's person, in one line, kept in the landing their launcher shows, e.g. what to try, or that there is nothing for them to see or try. Say only what a check supports.",
+		}),
+	),
+	noticeKind: Type.Optional(
+		StringEnum([...SAID_NOTICE_KINDS], {
+			description: `For merge: which of the person's kinds of notice the landing is: ${NOTICE_KIND_WORDS}. Left out, it reads as none.`,
+		}),
+	),
+	undo: Type.Optional(
+		Type.String({
+			description:
+				"For merge: what undoes it, in one line, only where a revert of the merge is not the whole of it, as a migration to run back or a setting to put back. Left out, the merge works out the revert itself and keeps it with the landing.",
 		}),
 	),
 	reviewers: Type.Optional(

@@ -18,8 +18,9 @@ the lines the node's log says of what it refuses:
   machine or falling back on it, and one weighed ahead. A refusal
   no flag asks past ends saying so and what is taken meanwhile, as
   one that may wait does on each road, though not after a start is
-  told to say it may cost; a battery too low and a disk critically
-  full end on what is taken meanwhile alone; a taint whose key
+  told to say it may cost; a battery too low, a disk critically
+  full and a machine being emptied end on what is taken meanwhile
+  alone; a taint whose key
   isn't one plain word, and what a machine says a session there
   would lack, end on who mends it; and a taint a machine declares
   under a key that opens as a lack's does is told as any taint is.

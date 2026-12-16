@@ -1255,7 +1255,7 @@ async fn run_paced<S: Store>(
         let said = keeps_copies_said(&other.machine, reached.as_deref(), held);
         said!("{said}");
     }
-    let (handed_on, handed) = asks::biddings::for_node();
+    let (handed_on, handed) = asks::biddings::for_end(&other, releases, starting.as_ref());
     let (twice_on, twice) = watch::channel(Vec::new());
     let runless = runs_asked_anew(starting.as_ref(), &other);
     // The word of the line that let this link in, held to the machine
@@ -1420,7 +1420,7 @@ async fn run_paced<S: Store>(
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
-        moved: starts::moves_of(starting.as_ref()),
+        moved: asks::biddings::wakes_of(starting.as_ref()),
         here_said: HereSaid::Unsaid,
         declared: declared_of(starting.as_ref()),
         guarded: node_away::guards_of(starting.as_ref()),
@@ -1634,7 +1634,7 @@ async fn run_paced<S: Store>(
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
                 }
-                here = starts::moved(&mut end.moved) => end.say_moved(here, &mut writing).await,
+                woke = starts::moved(&mut end.moved) => end.woken(woke, &mut writing).await,
                 next = end.outbox.next() => match next {
                     Ok(outbox::Next::Goes(frame)) => send(&mut writing, &frame).await,
                     Ok(outbox::Next::Read(wanted)) => end.read(wanted, &mut writing).await,
@@ -5591,8 +5591,7 @@ impl<S: Store> End<S> {
         // The stubs told it are chosen anew at once, rather than at
         // the next change in presence: one of a machine it links now
         // ends there, and a machine it links no longer starts its
-        // hold, its sessions told once that is spent
-        // ([`stubs::Spared`]).
+        // hold, its sessions told once that is spent ([`stubs::Spared`]).
         // So are the sessions of the machines this one links itself,
         // told to the end that made this machine: those it says it
         // links too it hears of itself.
@@ -5624,6 +5623,7 @@ impl<S: Store> End<S> {
             );
             return false;
         };
+        facts::misread::told(&self.other, &self.here, &mut said);
         // A node too slow to answer its end has it say its machine as
         // the end measures it, which reads no maker: only a frame the
         // node answered, one that declares or says it declares

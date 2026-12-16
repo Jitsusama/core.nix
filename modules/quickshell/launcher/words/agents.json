@@ -755,6 +755,14 @@
         "thisHour": "{spent} this hour",
         "anHour": "{rate} an hour",
         "itsCells": "its cells {spent}",
+        "readOf": "of the cells here, the spend watch has read {read} of {count}",
+        "noReading": "the spend watch has no reading now",
+        "elsewhere": "it vouches only for cells on its own machine",
+        "earlier": "what a cell spent before its session began isn't counted",
+        "unvouched": "nothing says it still runs",
+        "unnamed": "its book doesn't say it names the month's spenders",
+        "unstamped": "it says no read of every log yet",
+        "stale": "its last read of every log isn't of the last 15 minutes",
         "asUsual": "as usual",
         "overUsual": "{share}% over the usual",
         "underUsual": "{share}% under the usual",
@@ -812,6 +820,7 @@
     { "id": "agents:footprint:memory", "in": "agents:footprint", "name": "Memory", "term": "Machine/memory", "glyph": "memory" },
     { "id": "agents:footprint:disk", "in": "agents:footprint", "name": "Disk", "term": "Disk/disk", "glyph": "disk" },
     { "id": "agents:footprint:traffic", "in": "agents:footprint", "name": "Traffic", "term": "Network/traffic", "glyph": "traffic" },
+    { "id": "agents:footprint:up-since", "in": "agents:footprint", "name": "Up Since" },
     { "id": "agents:footprint:queue", "in": "agents:footprint", "name": "Queue", "term": "Machine/queue", "glyph": "timed" },
     { "id": "agents:footprint:idle", "in": "agents:footprint", "name": "Idle", "glyph": "computer" },
     { "id": "agents:footprint:by-machine", "in": "agents:footprint", "name": "By Machine", "glyph": "computer" },
@@ -858,7 +867,12 @@
       "in": "agents:health",
       "name": "Links",
       "term": "Agents/link",
-      "said": { "good": "all up", "down": "{count} down" }
+      "said": {
+        "good": "all up",
+        "down": "{count} down",
+        "refused": "{count} refused",
+        "dropped": "{count} dropped today"
+      }
     },
     { "id": "agents:health:queue", "in": "agents:health", "name": "Queue", "term": "Machine/queue" },
     {
@@ -927,6 +941,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
+    { "id": "agents:quest-id", "in": "agents", "name": "Quest Id" },
     { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },

@@ -280,6 +280,9 @@ pub struct Inputs {
     pub unsent: HashMap<String, Vec<Talk>>,
     /// The wants Joel put off, each for an hour (wants.rs).
     pub put_off: wants::PutOff,
+    /// What each session asks him, kept so it stands while its session
+    /// is unheard, with his answers to those (wants/kept.rs).
+    pub kept_wants: wants::kept::Kept,
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,
@@ -380,11 +383,30 @@ impl Inputs {
             .collect()
     }
 
-    /// What a session spent today, by pi's id for it, where its page's
-    /// Today says an amount (`cell_spend.rs`).
-    fn spent(&self, id: &str) -> Option<String> {
-        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, id)?;
-        Some(said.to_owned())
+    /// What a cell spent today, by its own quest or pi's id for its
+    /// session as the watch's books name it, where its page's
+    /// Today says an amount (`cell_spend.rs`), a floor where `short`.
+    fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
+        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
+        Some(said.into_owned())
+    }
+
+    /// Whom spend-watch's books name each session by, by pi's id for
+    /// it, with whether its today is short of what its address spent
+    /// (`cell_spend.rs`'s `Who` and `short_today`): none where no
+    /// amount is said at all.
+    fn named_today(&self, now_ms: u128) -> HashMap<&str, (cell_spend::Who<'_>, bool)> {
+        if self.sharing || self.spend.is_none() {
+            return HashMap::new();
+        }
+        let today = clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
+        let sessions = self.sessions.records().map(|(_, one)| Session(one));
+        sessions
+            .map(|session| {
+                let short = cell_spend::short_today(self.spend.as_ref(), session, &today);
+                (session.id(), (cell_spend::Who::of(session), short))
+            })
+            .collect()
     }
 
     /// Each quest's title as the node's quest records give it, by its id.
@@ -817,7 +839,9 @@ impl Inputs {
 
     /// Whether a time the rows wait for came due by `ms` on the wall's
     /// clock: the day they were made on ended, a landing left its day, a
-    /// want's hour put off ended, or a minute passed since they were made.
+    /// want's hour put off ended, an ask kept through its session's
+    /// silence is let go (wants/kept.rs), or a minute passed since they
+    /// were made.
     /// Reopen and Closed read whether a folder is still there, and a
     /// window its terminal's pid, from the disk, which no source says
     /// moved, so those are at most a minute old.
@@ -827,6 +851,7 @@ impl Inputs {
         clock::date_of(ms) != self.made_on
             || self.landed_due(ms) == Some(Duration::ZERO)
             || self.put_off.ended_between(wall(self.made_at), wall(ms))
+            || self.kept_wants.wait(ms) == Some(Duration::ZERO)
             || self.ride_ended(ms)
             || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
     }
@@ -1000,7 +1025,11 @@ impl Inputs {
             .joining(&self.joined)
             .reaching(&self.reached);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let spent = |id: &str| self.spent(id);
+        let named = self.named_today(now_ms);
+        let spent = |id: &str| {
+            let (who, short) = named.get(id)?;
+            self.spent(*who, *short)
+        };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
         let windowed = |session: Session| session.windowed();
@@ -1074,7 +1103,11 @@ impl Inputs {
                     .map(|(_, one)| Session(one))
                     .collect::<Vec<_>>(),
             ))
-            .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
+            .with_wants(self.kept_wants.standing(wants::records(
+                &sessions,
+                joel_can,
+                (&self.put_off, now_ms),
+            )))
             .with_talks(self.talks_served())
             .with_starts(self.starts.records())
     }

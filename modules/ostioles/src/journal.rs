@@ -9,14 +9,16 @@
 //! it went unsaid meanwhile. Kinds are paced apart, so one a program can
 //! cause at will never holds back another.
 //!
-//! Two lines are said each time. One is a show that was passed on,
+//! Three lines are said each time. One is a show that was passed on,
 //! which moved a window of his at his own press, and is what a person
-//! reads back to learn how it came to move. The other is a window that
+//! reads back to learn how it came to move. Another is a window that
 //! was passed a show and ended (told.rs), which is what a person finding
-//! two windows moved for one press has to go on. A program of the
-//! account that stands in as windows can cause either as often as it
-//! asks a show, the second once for each name it laid: that is let
-//! through, since a line dropped here is the one that would be wanted.
+//! two windows moved for one press has to go on. The third is a line
+//! to say that was passed on (say/told.rs), which put words on a row
+//! of his. A program of the account that stands in as windows can
+//! cause each as often as it asks, the second once for each name it
+//! laid: that is let through, since a line dropped here is the one
+//! that would be wanted.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,11 +27,14 @@ use std::time::{Duration, Instant};
 const EVERY: Duration = Duration::from_secs(60);
 
 /// How many kinds are paced apart at once. The daemon's own are fewer,
-/// and some are named by what a program caused; a kind past as many
-/// takes the place of one unsaid for [`EVERY`], and where each was
-/// said since shares the last one's pace, so however its kinds come to
-/// be named no more lines than this are said in [`EVERY`].
-const PACED_MOST: usize = 16;
+/// the ten a show is refused as and the nine a line to say is among
+/// them (told.rs, say/told.rs), so a program that causes every one of
+/// those holds back none of the rest. Some are named by what a program
+/// caused; a kind past as many takes the place of one unsaid for
+/// [`EVERY`], and where each was said since shares the last one's
+/// pace, so however its kinds come to be named no more lines than this
+/// are said in [`EVERY`].
+const PACED_MOST: usize = 32;
 
 /// One kind of line the journal was told: when, and how many more of it
 /// went unsaid since.
@@ -240,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn however_many_kinds_are_sent_no_more_than_sixteen_lines_are_said_in_a_minute() {
+    fn however_many_kinds_are_sent_no_more_lines_than_are_paced_apart_are_said_in_a_minute() {
         let mut pace = Pace::default();
         let began = Instant::now();
 

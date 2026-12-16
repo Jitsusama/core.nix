@@ -156,7 +156,7 @@ const LONGEST_WORD: usize = 32;
 /// The words Slack answers a fault of its own with, on any method, which
 /// say nothing of the unit asked of: each stops the round, as no answer
 /// does, rather than resting the unit as one the sign-in can't read.
-const PASSING_FAULTS: [&str; 5] = [
+pub(crate) const PASSING_FAULTS: [&str; 5] = [
     "ratelimited",
     "internal_error",
     "fatal_error",

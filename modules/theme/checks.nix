@@ -165,6 +165,9 @@ let
     "lookingOver"
     "pawRaised"
     "pouncing"
+    "roundingA"
+    "roundingB"
+    "roundingC"
     "runningA"
     "runningB"
     "runningC"
@@ -196,8 +199,18 @@ let
     "yawning"
   ];
   puppyPoses = [
-    "puppyBowing"
-    "puppyCarrying"
+    "puppyBearingA"
+    "puppyBearingAOn"
+    "puppyBearingB"
+    "puppyBearingBOn"
+    "puppyBearingC"
+    "puppyBearingCOn"
+    "puppyBearingD"
+    "puppyBearingDOn"
+    "puppyBoltingA"
+    "puppyBoltingB"
+    "puppyBoltingC"
+    "puppyBoltingD"
     "puppyCarryingA"
     "puppyCarryingAOn"
     "puppyCarryingB"
@@ -210,12 +223,31 @@ let
     "puppyCrouchingA"
     "puppyCrouchingB"
     "puppyCrouchingC"
+    "puppyLookingUp"
     "puppyLoweringA"
     "puppyLoweringB"
+    "puppyLying"
     "puppyNosingA"
     "puppyNosingB"
+    "puppyOffering"
+    "puppyOfferingWag"
     "puppyPlayBowing"
+    "puppyPlayBowingWag"
+    "puppyPostingA"
+    "puppyPostingAOn"
+    "puppyPostingAbout"
+    "puppyPostingB"
+    "puppyPostingBOn"
+    "puppyPostingC"
+    "puppyPostingCOn"
+    "puppyPostingD"
+    "puppyPostingDOn"
+    "puppyScratchingA"
+    "puppyScratchingB"
     "puppySettling"
+    "puppySettlingWag"
+    "puppyShoulderingA"
+    "puppyShoulderingB"
     "puppySitting"
     "puppyStanding"
     "puppyTrottingA"
@@ -226,6 +258,9 @@ let
     "puppyTrottingCOn"
     "puppyTrottingD"
     "puppyTrottingDOn"
+    "puppyTurning"
+    "puppyUnslingingA"
+    "puppyUnslingingB"
     "puppyWaiting"
     "puppyWaitingPerked"
     "puppyWaitingWag"
@@ -304,7 +339,8 @@ in
   # isn't made to touch the top or sit in the middle. The made things
   # beside them stand on that ground too. The three empty places' marks,
   # the margin's cat's and puppy's poses named below, the cat's yarn, the
-  # corner's things and the letter are drawn, so it can't pass on none.
+  # corner's things, the letter and the puppy's mailbag are drawn, so it can't
+  # pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
@@ -333,7 +369,10 @@ in
         ++ yarnDrawings
         ++ butterflyDrawings
         ++ cornerThings
-        ++ [ "letter" ]
+        ++ [
+          "letter"
+          "mailbag"
+        ]
       );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
@@ -441,16 +480,16 @@ in
     meant = "the margin's puppy, in one of its own poses";
     named = "puppy";
     also = [
-      "puppyBowing"
       "puppyPlayBowing"
     ];
     inherit (catShape) legs fore tail;
     whole = true;
     # Its sitting faces him, where its trot is the same puppy in profile
-    # with a letter's room under its chin, a fifth more lit, and the two
-    # drawings the ledge still bows and carries in are a quarter less,
-    # 24 square until the ledge takes up the carry drawn at its size.
-    within = 40;
+    # with a letter's room under its chin, a sixth more lit, and lying
+    # down it's a sixth less; the most is a third more, as it takes its
+    # bag up by the strap, the bag's body drawn with it
+    # (puppyShoulderingA).
+    within = 34;
   };
 
   # The pose rules refuse what they're for: the cat's own strides out of

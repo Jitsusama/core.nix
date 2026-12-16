@@ -264,7 +264,7 @@ it("gives no line for an app whose id net wouldn't take, however well it's named
 it("says a game console on or away in one word, eero's reading's age if on, no control", () => {
   const read = played();
   for (const [id, doing, readAt] of [
-    [SWITCH, "on", 1_699_999_700],
+    [SWITCH, "on", 1_699_999_940],
     [DECK, "away", undefined],
   ] as const) {
     const said = placeSaid(place(id, read));

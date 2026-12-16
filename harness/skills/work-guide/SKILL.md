@@ -171,8 +171,9 @@ never end on `Needs you:` or `Blocked:` for one, close on a
 question about one, or lay an ask, a `mesh_wait` row or a look
 for one. A push that a tool or the remote refuses is done as its
 refusal says. A push that replaces what the remote holds, and a
-push to trunk, are not this; nor is a merge, a post in the
-person's name or a go to production, which are as they were.
+push to trunk, are not this; nor is a post in the person's name
+or a go to production, which are as they were. A merge goes by
+the rule every session reads on a step it can undo.
 
 ## Carrying Work Home
 

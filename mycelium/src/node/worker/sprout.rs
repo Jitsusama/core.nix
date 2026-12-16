@@ -27,6 +27,7 @@ mod asked;
 mod below;
 mod beside;
 mod early;
+mod emptied;
 mod ends_with;
 mod lanes;
 mod within;
@@ -90,10 +91,11 @@ pub(super) async fn sprout<S: Store>(
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
+    let (begins, sent_on) = emptied::sent_on(shared, &hold, asked, begins)?;
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
     let fence = fenced_as(shared, &hold, there)?;
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
-    let (on, folder, zone) = named(shared, &hold, &session.address, begins);
+    let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
     let mut first = first_words(&session.address, from, quest, words);
     if own {
@@ -234,12 +236,14 @@ pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// here, from home, as the person's own sprout names it: its start
 /// makes that folder, or begins in its sessions' home where another
 /// account runs them. One asked for on a machine beside this one is
-/// named so too, and no zone, so that machine cuts no tree for it.
+/// named so too, and no zone, so that machine cuts no tree for it;
+/// where it was `sent_on` there from this machine being emptied
+/// ([`emptied::sent_on`]), the line says that too.
 fn named<S: Store>(
     shared: &Shared<S>,
-    hold: &str,
-    address: &str,
+    (hold, address): (&str, &str),
     begins: Begins,
+    sent_on: bool,
 ) -> (String, Option<PathBuf>, Option<PathBuf>) {
     match begins {
         Begins::Here(folder) => {
@@ -259,7 +263,12 @@ fn named<S: Store>(
             (machine, None, Some(zone))
         }
         Begins::OwnBeside(machine) => {
-            said!("{address} in {hold} sprouts a lane on {machine}, with no repository");
+            let since = if sent_on {
+                format!(", since {} is being emptied", shared.machine)
+            } else {
+                String::new()
+            };
+            said!("{address} in {hold} sprouts a lane on {machine}, with no repository{since}");
             let named = crate::sprout::own_folder(&crate::sprout::sprout_id());
             (machine, Some(named), None)
         }
