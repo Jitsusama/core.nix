@@ -135,7 +135,8 @@ fn heard_by(
     origin: Result<String, String>,
     watched: &str,
     head: &str,
-    (gh, rests): (&dyn Fn(&[&str]) -> Result<String, String>, &dyn Fn()),
+    gh: &dyn Fn(&[&str]) -> Result<String, String>,
+    rests: &dyn Fn(),
 ) -> Result<Option<String>, String> {
     let Ok(slug) = origin else {
         return Ok(None);
@@ -168,9 +169,8 @@ fn heard(head: &str) -> Result<Option<String>, String> {
         pulls::origin(),
         &watched,
         head,
-        (&|asked| pulls::gh_within(WITHIN, asked), &|| {
-            std::thread::sleep(RESTS);
-        }),
+        &|asked| pulls::gh_within(WITHIN, asked),
+        &|| std::thread::sleep(RESTS),
     )
 }
 
@@ -236,7 +236,8 @@ mod tests {
             origin.map(str::to_owned).map_err(str::to_owned),
             WATCHED,
             HEAD,
-            (&gh, &|| rested.set(rested.get() + 1)),
+            &gh,
+            &|| rested.set(rested.get() + 1),
         );
         let calls = calls.into_inner();
         assert!(

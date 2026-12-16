@@ -308,7 +308,7 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ready::handed::on(commit, main, &said));
     }
     ready::stands::forewarn(commit);
-    if let Some(crosses) = ready::meets::crossing(Path::new("."), commit, main)? {
+    if let Some(crosses) = ready::pull::crosses::crossing(Path::new("."), commit, main)? {
         eprintln!("merge-net: {crosses}");
         return Ok(ExitCode::FAILURE);
     }
@@ -399,7 +399,7 @@ fn may_merge_with(
         return ExitCode::FAILURE;
     }
     let merges = |marked| ready::stands::merges(commit, files, said, marked);
-    let yes = |marked| ready::meets::host::then(commit, || merges(marked));
+    let yes = |marked| ready::pull::host::then(commit, || merges(marked));
     ready::stands::yes(commit, &|| draft.then(&own, &yes))
 }
 

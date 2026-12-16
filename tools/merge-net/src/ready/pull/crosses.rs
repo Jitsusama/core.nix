@@ -23,9 +23,7 @@
 //! should one come there by another road.
 //!
 //! A head that meets main once may still be one GitHub won't merge,
-//! so GitHub is asked too, as the yes is said (`meets/host.rs`).
-
-pub mod host;
+//! so GitHub is asked too, as the yes is said (`host.rs`).
 
 use std::path::Path;
 
