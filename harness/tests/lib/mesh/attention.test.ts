@@ -662,8 +662,9 @@ describe("a classifier's concern", () => {
  */
 describe("a peer that hears only what is put to it", () => {
 	const ROUTER = ["8GYNJ6", "E9DE8111"];
-	// The group an orchestrator's address once headed, which a session
-	// on an older install is still in.
+	const ORCHESTRATOR = "WCJQSG";
+	// The group that address once headed, which a session on an older
+	// install is still in.
 	const ITS_GROUP = "#orchestration/wcjqsg";
 	const news = (over: Partial<Message> = {}): Message =>
 		message({
