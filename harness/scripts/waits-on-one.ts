@@ -292,6 +292,29 @@ export function count(where: {
 	};
 }
 
+/**
+ * The count over the `days` to `now` as one section of the daily
+ * measure, read from this machine's own mesh record and logs. A
+ * failure is said in the section's place rather than costing the
+ * morning its whole report.
+ */
+export function waitsSection(now: number, days: number): string {
+	try {
+		return renderWaits(
+			count({
+				mesh: stateDir("mesh-workflow"),
+				sessions: sessionsDir(),
+				index: backupIndexPath(),
+				now,
+				days,
+			}),
+		).replace(/^#/gm, "##");
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Waits on One Named Cell or Machine\n\nNot counted this time: ${why}\n`;
+	}
+}
+
 const USAGE =
 	"Usage: node scripts/waits-on-one.ts [--days N] [--json <file>] [--mesh <folder>] [--sessions <folder>]";
 const OPTIONS = ["--days", "--json", "--mesh", "--sessions"] as const;
