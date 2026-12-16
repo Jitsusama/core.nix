@@ -22,6 +22,10 @@
 //! it would be handed to a session as his with no press of his. So a
 //! daemon started again holds each ask and no answer, and one he had
 //! answered whose session is still unheard is his to answer again.
+//! That is no silent loss: the file says that he answered and when,
+//! never what, so the ask comes back saying when he answered it, and
+//! the journal says the loss once. A mark laid there by another hand
+//! makes a row say he answered before, and grants nothing.
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -97,6 +101,10 @@ struct Stood {
     tried_at: Option<i64>,
     /// Whether a line said the node missed it, so it is said once.
     missed: bool,
+    /// When he gave an answer that went with the daemon holding it,
+    /// before its session got it: the ask says so until he answers
+    /// again or it says otherwise.
+    lost_at: Option<i64>,
 }
 
 /// How handing the node an answer kept went.
@@ -199,20 +207,35 @@ impl Kept {
             }
         };
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
-        let asks: Vec<Stood> = entries.iter().filter_map(entry).collect();
-        let left = entries.len() - asks.len();
-        let lines = (left > 0).then(|| {
+        let read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
+        let left = entries.len() - read.len();
+        let mut lines: Vec<String> = (left > 0)
+            .then(|| {
+                format!(
+                    "agents: left out {left} of the {} entries in the asks kept, {file}, each \
+                     with no address or no record as this daemon writes one",
+                    entries.len()
+                )
+            })
+            .into_iter()
+            .collect();
+        // Each answer the daemon before this one held and gave no
+        // session is said once, so a reader of the journal counts it;
+        // written back as lost, it is said by no later start.
+        let lost = read.iter().filter(|(_, anew)| *anew);
+        lines.extend(lost.map(|(one, _)| {
             format!(
-                "agents: left out {left} of the {} entries in the asks kept, {file}, each \
-                 with no address or no record as this daemon writes one",
-                entries.len()
+                "agents: his answer to what {} asked at {} went with the daemon that held \
+                 it, before its session got it: it is asked of him again, saying so",
+                one.address,
+                one.record["since"].as_str().unwrap_or("")
             )
-        });
+        }));
         let kept = Self {
-            asks,
-            unwritten: false,
+            unwritten: read.iter().any(|(_, anew)| *anew),
+            asks: read.into_iter().map(|(one, _)| one).collect(),
         };
-        (kept, lines.into_iter().collect())
+        (kept, lines)
     }
 
     /// Writes the asks to `path` whole, renamed into place, where what
@@ -233,11 +256,17 @@ impl Kept {
             .asks
             .iter()
             .map(|one| {
+                // That he answered and when, never what: the time of
+                // an answer still owed, which a daemon started again
+                // reads as lost, and of one lost before.
+                let owed = one.answer.as_ref().filter(|_| one.owed());
                 json!({
                     "address": one.address,
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
+                    "answeredAt": owed.and_then(|answer| answer["at"].as_i64()),
+                    "lostAt": one.lost_at,
                 })
             })
             .collect();
@@ -307,17 +336,20 @@ impl Kept {
     ///
     /// Where his answer is owed it, the answer is marked to hand the
     /// node now (`to_give`), unless it was handed within
-    /// `GIVEN_AGAIN_MS`. It is let go instead, with a line, where the
+    /// `GIVEN_AGAIN_MS`. One whose answer was lost with a daemon is
+    /// found by what it says as well, and says so on, having no
+    /// answer to hand. It is let go instead, with a line, where the
     /// ask under that id says otherwise now, his words being to the
     /// other, and where it is a yes past `YES_STANDS_MS`. Where the
     /// node took his answer and this is another raising, or says
     /// otherwise, it is another ask and the answer is let go unsaid.
     fn asked(&mut self, record: &Value, now_ms: i64) -> Option<String> {
         let (address, id) = (address(record), id(record));
-        let owed = self
-            .asks
-            .iter()
-            .find(|one| one.address == address && one.owed() && one.record["sum"] == record["sum"]);
+        let owed = self.asks.iter().find(|one| {
+            one.address == address
+                && (one.owed() || one.lost_at.is_some())
+                && one.record["sum"] == record["sum"]
+        });
         let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
         self.asks
             .retain(|one| one.address != address || self::id(&one.record) == kept || one.owed());
@@ -335,10 +367,14 @@ impl Kept {
                 taken: false,
                 tried_at: None,
                 missed: false,
+                lost_at: None,
             });
             return None;
         };
         let reworded = one.record["sum"] != record["sum"];
+        if reworded {
+            one.lost_at = None;
+        }
         let another = reworded || raised(&one.record) != raised(record);
         one.record = record.clone();
         one.unheard = false;
@@ -418,7 +454,9 @@ impl Kept {
     /// (`asked` makes what is kept say the raising made); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
     /// for nothing, as what stands beside it does (`also`), the oldest
-    /// ask first as the records come.
+    /// ask first as the records come. One of either whose answer went
+    /// with a daemon says when he gave it (`answeredBefore`), so its
+    /// row tells him he answered and is asked again.
     #[must_use]
     pub fn standing(&self, made: Vec<Value>) -> Vec<Value> {
         let asking: Vec<String> = made.iter().map(address).collect();
@@ -427,14 +465,31 @@ impl Kept {
                 one.answer.is_some() && one.address == address(record) && same(&one.record, record)
             })
         };
+        // When he gave an answer to that very raising which went with
+        // the daemon holding it, so its row says he answered before.
+        let lost = |record: &Value| {
+            let kept = self.asks.iter().find(|one| {
+                one.answer.is_none() && one.address == address(record) && same(&one.record, record)
+            });
+            kept.and_then(|one| one.lost_at)
+        };
         let mut all: Vec<Value> = made
             .into_iter()
             .filter(|record| !answered(record))
+            .map(|mut record| {
+                if let Some(at) = lost(&record) {
+                    record["answeredBefore"] = json!(at);
+                }
+                record
+            })
             .collect();
         for one in &self.asks {
             if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
+                if let Some(at) = one.lost_at {
+                    record["answeredBefore"] = json!(at);
+                }
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
                     beside["rings"] = json!(false);
@@ -462,6 +517,7 @@ impl Kept {
         kept["at"] = json!(now_ms);
         one.answer = Some(kept);
         one.taken = false;
+        one.lost_at = None;
         self.unwritten = true;
         true
     }
@@ -569,10 +625,15 @@ impl Kept {
 /// One entry of the file as an ask kept, or none where it says no
 /// address or no record. It is read with no answer of his, whatever
 /// the entry says of one: the file is no word of what he pressed.
-fn entry(said: &Value) -> Option<Stood> {
+/// What it says is when he answered, so that the ask says an answer
+/// was lost, and with it whether that loss is new: of an answer the
+/// daemon that wrote the file still held, rather than one said lost
+/// already. A time that is no number is none.
+fn entry(said: &Value) -> Option<(Stood, bool)> {
     let address = said["address"].as_str().filter(|one| !one.is_empty())?;
     let record = said["record"].as_object()?;
-    Some(Stood {
+    let held = said["answeredAt"].as_i64();
+    let stood = Stood {
         address: capitals(address),
         record: Value::Object(record.clone()),
         unheard: said["unheard"] == true,
@@ -581,7 +642,9 @@ fn entry(said: &Value) -> Option<Stood> {
         taken: false,
         tried_at: None,
         missed: false,
-    })
+        lost_at: held.or_else(|| said["lostAt"].as_i64()),
+    };
+    Some((stood, held.is_some()))
 }
 
 #[cfg(test)]
