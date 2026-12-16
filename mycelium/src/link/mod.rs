@@ -4141,7 +4141,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if let Some(refused) = self.refused_as_a_worker(&frame).await {
-            let refused = self.told_unread(refused);
+            let refused = self.told_unread(self.counted_unlike(&frame, refused));
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {

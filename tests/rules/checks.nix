@@ -544,6 +544,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         inherit google;
         google-people = google;
         google-rows = google;
+        google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
