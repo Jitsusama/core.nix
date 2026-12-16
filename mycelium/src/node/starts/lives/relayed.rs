@@ -16,12 +16,23 @@
 //! ([`MOST`]), with how many more stand unsaid: the book keeps no
 //! word of what it said before, and a book told an end it keeps
 //! already changes nothing.
+//!
+//! It counts too how many lanes one machine sprouted here still go
+//! ([`Starts::lanes_beside`]). A start a worker this node dialled
+//! relays here is the lane it sprouts or the arrival of a carry,
+//! since its link's end lets a worker ask no other. Where a person
+//! works such a lane is booked as the person's and counts toward no
+//! cell, so nothing in the book's own limits holds one worker's
+//! lanes to a number: the node holds them to one, by this count. It
+//! is read of the holds that run and of the starts not yet kept,
+//! never of the ends the book was told, so an end the book missed
+//! counts no lane on.
 
 use std::collections::BTreeMap;
 
 use super::ended::{Ended, takes};
 use super::landed;
-use crate::node::starts::{Kept, Starts};
+use crate::node::starts::{Admitted, Kept, Starts};
 use crate::wire::relayed_ended::{Answered, HoldEnded, MOST};
 
 impl Starts {
@@ -103,4 +114,40 @@ impl Starts {
         }
         (kept, unwritten)
     }
+
+    /// How many lanes the machine that relayed `admitted` sprouted
+    /// on `here` go beside it: the starts that machine relayed
+    /// which the book let go ahead before `admitted` and hasn't
+    /// kept yet, and each hold among `running` whose newest start
+    /// on `here` that machine relayed, an arrival counted as
+    /// neither. None where no machine relayed `admitted`, or it is
+    /// an arrival itself. `running` answers the holds that run on
+    /// `here` and is asked under the book's lock, so a lane kept
+    /// meanwhile is counted by its hold and never missed between
+    /// the two.
+    #[must_use]
+    pub(in crate::node) fn lanes_beside(
+        &self,
+        admitted: &Admitted,
+        here: &str,
+        running: impl FnOnce() -> Vec<String>,
+    ) -> usize {
+        let Some(from) = sprouted_by(&admitted.asked) else {
+            return 0;
+        };
+        let its = |one: &Kept| sprouted_by(one) == Some(from);
+        let book = self.lock();
+        let earlier = |(id, one): &&(u64, Kept)| *id < admitted.id && its(one);
+        let beginning = book.going.iter().filter(earlier).count();
+        let holds = |held: &&String| {
+            (book.newest_on(here, held)).is_some_and(|one| one.refused.is_none() && its(one))
+        };
+        beginning + running().iter().filter(holds).count()
+    }
+}
+
+/// The machine whose lane `start` is: the one that relayed it, where
+/// it is no carry's arrival.
+fn sprouted_by(start: &Kept) -> Option<&str> {
+    start.relayed_from.as_deref().filter(|_| !start.arrives)
 }
