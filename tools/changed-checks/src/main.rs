@@ -107,6 +107,7 @@ mod runs;
 #[cfg(test)]
 mod scratch;
 mod sent;
+mod shared;
 mod there;
 mod turn;
 mod whole;
@@ -454,7 +455,9 @@ fn compare(
     let recorded = alone::recorded(root, base, system);
     alone::note(root, (base, compared), recorded.as_ref(), noted);
     let based = |noted: &mut Run| {
+        let coming = shared::awaited(root, base, system, noted);
         by_tree::kept(root, base, system, || {
+            coming.unkept(base);
             match alone::past(root, base, system, recorded.as_ref(), noted) {
                 Some(found) => Ok(found),
                 None => derivations(&format!("{flake}?rev={base}"), system, "base", noted),

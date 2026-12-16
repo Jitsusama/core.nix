@@ -110,7 +110,14 @@ machine a keep evaluates one chunk of each kind at a time, since on
 2026-12-07 one that went eight at once beside two gates took a room to
 its memory limit; it keeps its full pace for a gate that waits for the
 very head it evaluates, and what it began before a gate started goes
-on. A gate whose base no
+on. Machines that take gates and lend each other nothing share a keep's
+record through a folder: told one by `CHANGED_CHECKS_SHARE_TO`, a keep
+lays there a mark as it begins and each record as it stands, for whatever
+reaches those machines to carry to each one's `~/.cache/changed-checks`,
+and a gate whose base has that mark there waits for the record, up to 8
+minutes from the keep's start, rather than evaluating the base: on
+2026-12-16, 37 of 48 gates on nineteen such machines evaluated a base,
+381 s of one gate's 851 s. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on

@@ -68,6 +68,17 @@
 //! says so: its keep would go to a builder. The Mac's checks aren't kept
 //! beside it: a machine with no Mac near it compares none, and sent as
 //! the head's are they would be a second whole evaluation in a turn.
+//!
+//! A set of machines that take gates and lend each other nothing keeps a
+//! head on one of them and shares it (`shared.rs`): the keep there, a
+//! keeper's with `--here` or a `--keep-base --here` run sent it, is told a
+//! folder by `CHANGED_CHECKS_SHARE_TO`, and lays in it a mark as it begins
+//! and each record as it stands, for whatever reaches those machines to
+//! carry to each one's record folder. A gate on any of them reads a record
+//! carried in as one kept there, waits for one whose mark says it is being
+//! kept, and with neither evaluates its base as before, saying which. On
+//! 16 December nineteen such machines took gates, no builder was lent, so
+//! this keeper sent nothing, and 37 of 48 gates evaluated their base.
 
 use std::env;
 use std::io;
@@ -541,6 +552,9 @@ pub fn keep_base(
     noted: &mut crate::runs::Run,
 ) -> Result<(), String> {
     let short = base.get(..12).unwrap_or(base);
+    // Before anything is waited for or evaluated, so a gate elsewhere
+    // learns of the keep as early as it can (`shared.rs`).
+    crate::shared::coming(base, system);
     // From here this run gives way to the gates on its machine.
     crate::gating::keeping();
     let lock = crate::cache()
@@ -553,10 +567,14 @@ pub fn keep_base(
     let kept = crate::carry::keep(root, base, system, noted, |noted| {
         crate::reads::keep_base(root, base, system, noted)
     })?;
+    // The derivations are shared as they stand, minutes before the reads
+    // are recorded: they are what a gate elsewhere waits for.
+    crate::shared::kept(base, system);
     if kept.evaluated {
         crate::by_tree::index(root, base, system);
     }
     crate::alone::keep(root, base, system, kept.carried, noted);
+    crate::shared::kept(base, system);
     eprintln!("kept {system}'s checks at {short}");
     Ok(())
 }

@@ -5,7 +5,7 @@
 //! the tests share are here, but nix-store's and strace's, each in a file
 //! of its own; the tests are beside this, a file to each of building, evaluating, a
 //! base got beside its tree, keeping a base, carrying one past a record,
-//! what each check read alone, and the command.
+//! sharing one between machines, what each check read alone, and the command.
 
 mod aging;
 mod alone;
@@ -26,6 +26,7 @@ mod pinning;
 mod probing;
 mod rooting;
 mod saying;
+mod sharing;
 mod strace;
 mod turning_away;
 
