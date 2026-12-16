@@ -1352,9 +1352,10 @@ to 16 words, none twice (from 16 December 2026):
 A unit whose first part is one of those words stays on this machine:
 it is told to this machine's cells as the lists open it, and to no
 worker machine this one made, whatever fence that machine says its
-cell runs in ([A Link](../a-link.md)). The node answers such a unit as
-shut, as it answers any unit that isn't open, keeps nothing of it for
-the machine that asked and so never has its reader read it for one.
+cell runs in ([A Link](../a-link.md#a-link)). The node answers such a
+unit as shut, as it answers any unit that isn't open, keeps nothing of
+it for the machine that asked and so never has its reader read it for
+one.
 The answer still carries the node's one count of what moved, as every
 answer does, so a machine told nothing of a unit that stays can still
 tell that something on this node moved, and about when. The word
