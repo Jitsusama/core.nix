@@ -59,9 +59,10 @@ fn run() -> Run {
 fn told(place: &Place, run: &mut Run, answer: Sent) -> Vec<(String, String)> {
     let mut sent = Vec::new();
     let hears = run.hears;
+    let renamed = route::renamed(&run.cells, &BTreeSet::new(), &run.routes);
     super::super::closer::tell(
         &place.ears(),
-        (&run.routes, &run.cells),
+        (&run.routes, &run.cells, &renamed),
         &mut run.kept,
         &|pain| hears || pain.entry != "b",
         &mut |to, text| {
@@ -119,6 +120,33 @@ fn the_cell_whose_closing_did_not_hold_is_told_once_as_the_pain_goes_to_its_owne
     );
 }
 
+/// Moves the closer's session in `run` from FIX001 to FIX002, as a
+/// node lists a cell that took a new address.
+fn closer_moved(run: &mut Run) {
+    let closer = run.cells.get_mut("s-fix").expect("the closer");
+    closer.address = "FIX002".into();
+    closer.before = vec!["FIX001".into()];
+}
+
+// A closer that took a new address since its pain went to it was looked
+// for at the old one, found at no live cell there, and told nothing,
+// while the card counted the pain against its new address. It is told
+// at the address it has now (round 20261216T044800, F1, F8).
+#[test]
+fn a_closer_that_took_a_new_address_is_told_at_the_one_it_has_now() {
+    let place = Place::new("closer-moved");
+    let mut run = run();
+    closer_moved(&mut run);
+    let sent = told(&place, &mut run, Sent::Went);
+    let to: Vec<&str> = sent.iter().map(|(to, _)| to.as_str()).collect();
+    assert_eq!(
+        (to, run.kept[1].closer_told.as_deref()),
+        (vec!["FIX002"], Some("FIX002")),
+        "a closer that took a new address wasn't told once at it, or the pain doesn't keep \
+         where it was told"
+    );
+}
+
 /// What a row changes of the run before the closer is told.
 type Change = fn(&mut Run);
 
@@ -130,7 +158,7 @@ type Change = fn(&mut Run);
 // or saying again one that was said to be none or went to no cell.
 #[test]
 fn no_cell_is_told_that_did_not_close_it_or_takes_no_other_s_pain() {
-    let rows: [(&str, Change); 12] = [
+    let rows: [(&str, Change); 14] = [
         ("its owner is the cell that closed it", |run| {
             run.kept[1].to = Some("FIX001".into());
         }),
@@ -169,6 +197,20 @@ fn no_cell_is_told_that_did_not_close_it_or_takes_no_other_s_pain() {
         ("the routes send nothing", |run| {
             run.routes = Routes::default();
         }),
+        ("the closer's old address is another cell's now", |run| {
+            closer_moved(run);
+            let taken_over = cells(&[("s-new", "FIX001", true)]);
+            run.cells.extend(taken_over);
+        }),
+        // Kept by the address it went to, which the closer has left:
+        // compared as kept, the two read as two cells.
+        (
+            "its owner is the closer, which it went to at its old address",
+            |run| {
+                closer_moved(run);
+                run.kept[1].to = Some("FIX001".into());
+            },
+        ),
     ];
     let place = Place::new("closer-untold");
     let mut wrongly = Vec::new();
@@ -273,15 +315,19 @@ const WITH_THE_CLOSER: &str = r#"{"Ok":{"Sessions":[
 #[test]
 fn a_run_tells_the_closer_as_the_pain_goes_to_its_owner_and_never_a_cell_the_routes_refuse() {
     let said_again = "no, the record page looks wrong on the wide screen";
-    for (name, never, told) in [
-        ("closer-run", r#"["NEVER1"]"#, 1),
-        ("closer-refused", r#"["NEVER1","FIX001"]"#, 0),
+    for (name, never, apart, told) in [
+        ("closer-run", r#"["NEVER1"]"#, "[]", 1),
+        ("closer-refused", r#"["NEVER1","FIX001"]"#, "[]", 0),
+        // His words in a cell kept apart go to that cell alone: the
+        // closer is another's, and hears nothing of them.
+        ("closer-apart", r#"["NEVER1"]"#, r#"["ABC123"]"#, 0),
     ] {
         let place = Place::new(name);
         fs::write(
             place.root.join("state/routes.json"),
             format!(
-                r#"{{"from":"EAR001","fallback":"ORCH01","ledgers":"ORCH01","never":{never}}}"#
+                r#"{{"from":"EAR001","fallback":"ORCH01","ledgers":"ORCH01","never":{never},
+                    "apart":{apart}}}"#
             ),
         )
         .expect("routes written");
@@ -305,8 +351,8 @@ fn a_run_tells_the_closer_as_the_pain_goes_to_its_owner_and_never_a_cell_the_rou
         assert_eq!(
             (to.first().copied(), sent.iter().filter(closing).count()),
             (Some("ABC123"), told),
-            "with {never} never sent to, the run didn't send the pain to its owner first and \
-             tell the closer {told} times: {sent:?}"
+            "with {never} never sent to and {apart} kept apart, the run didn't send the pain \
+             to its owner first and tell the closer {told} times: {sent:?}"
         );
     }
 }

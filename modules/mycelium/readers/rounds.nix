@@ -1,9 +1,10 @@
 # The units that make a reader's rounds of one outside source, for every
-# source a reader reads (default.nix's changes, refs.nix's branch heads):
-# the rounds themselves, the timer that starts them, and the unit that
-# says the reader off once they end for good. What differs between
-# sources is said by their callers; how a round is run, stopped and said
-# off is the same for each, so it is written once here.
+# source a reader reads (default.nix's changes, refs.nix's branch heads,
+# the calendar's meetings in ../../google/senses.nix): the rounds
+# themselves, the timer that starts them, and the unit that says the
+# reader off once they end for good. What differs between sources is said
+# by their callers; how a round is run, stopped and said off is the same
+# for each, so it is written once here.
 {
   lib,
   pkgs,
@@ -36,6 +37,15 @@
   # When the timer starts a round, where not each `every` seconds
   # after the last one ended.
   schedule ? null,
+  # Whether the reader says itself the source's receptor once a round is
+  # made. A source whose receptor a daemon already says, with what it
+  # counts for the person, as google's says the calendar's, has a reader
+  # that says nothing of itself: it says no count, so each round's saying
+  # would take the daemon's away. Such a reader isn't told how often its
+  # rounds come, which only a saying needs, so a node silent as it starts
+  # fails that one round (../sense-reader/src/silent.rs), and there is no
+  # unit to say it off, since it was never said on.
+  says ? true,
 }:
 let
   # The nodes the reader speaks to, and how often its rounds are made,
@@ -51,22 +61,32 @@ let
     "--realm"
     realm
   ]) realms
-  ++ [
+  ++ lib.optionals says [
     "--every"
     (toString every)
   ];
   stands = "sense-reader-${source}-stands.service";
+  # A round ends before the reader is said off: stopping the unit that
+  # says it stops this first, so no round in flight says the reader
+  # reading once it has been said gone.
+  ordered = lib.optionalAttrs says {
+    PartOf = [ stands ];
+    After = [ stands ];
+  };
+  # A reader that says nothing of itself has no unit to say it off.
+  said =
+    units:
+    if says then
+      units
+    else
+      units // { services = removeAttrs units.services [ "sense-reader-${source}-stands" ]; };
 in
-{
+said {
   services."sense-reader-${source}" = {
     Unit = {
       Description = "Reads ${reads} this machine's cells sense";
-      # A round ends before the reader is said off: stopping the unit
-      # that says it stops this first, so no round in flight says the
-      # reader reading once it has been said gone.
-      PartOf = [ stands ];
-      After = [ stands ];
-    };
+    }
+    // ordered;
     Service = {
       Type = "oneshot";
       ExecStart = lib.escapeShellArgs (
@@ -148,9 +168,8 @@ in
   timers."sense-reader-${source}" = {
     Unit = {
       Description = "Reads ${readsShort} this machine's cells sense every ${toString every} s";
-      PartOf = [ stands ];
-      After = [ stands ];
-    };
+    }
+    // ordered;
     Timer =
       if schedule == null then
         {

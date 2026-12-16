@@ -176,35 +176,60 @@ fn a_tv_that_says_it_has_none_of_the_apps_is_listed_once() {
     );
 }
 
+// A TV that refuses every id is listed once as `found` really leaves it:
+// a few ids refused and the rest unasked, since it stops once each share
+// has failed. Those unasked would be refused the same.
 #[test]
-fn a_tv_silent_through_several_lists_is_given_up_once_its_time_passes() {
-    let by = Instant::now() + Duration::from_millis(30);
-    let (listed, waited) = (Cell::new(0), Cell::new(0));
+fn a_tv_refusing_every_id_it_was_asked_is_listed_once() {
+    let ids: Vec<String> = (0..40).map(|at| format!("11129900{at:04}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let refused = format!("{REFUSED}: 403");
+    let listed = Cell::new(0);
+    let sweep = heard_by(
+        later(),
+        || {
+            listed.set(listed.get() + 1);
+            found(&ids, later(), |_| Err(refused.clone()))
+        },
+        || {},
+    );
+    assert_eq!(
+        (
+            listed.get(),
+            sweep.unasked.is_empty(),
+            sweep.silence(LISTED)
+        ),
+        (1, false, Some(refused)),
+        "a TV refusing every id it was asked was listed again, or all were asked"
+    );
+}
+
+// A list due once the time has passed isn't made: it would ask nothing,
+// and say it had no time in place of what the TV last said.
+#[test]
+fn a_tv_silent_to_its_time_keeps_what_it_last_said_and_no_list_starts_past_it() {
+    // Two seconds is the margin for a builder slow to make the first list.
+    let by = Instant::now() + Duration::from_secs(2);
+    let starts = std::cell::RefCell::new(Vec::new());
     let sweep = heard_by(
         by,
         || {
-            listed.set(listed.get() + 1);
+            starts.borrow_mut().push(Instant::now());
+            if Instant::now() >= by {
+                return Sweep {
+                    unasked: vec!["111299001912".to_owned()],
+                    ..Sweep::default()
+                };
+            }
             silent("timeout: global")
         },
-        || {
-            waited.set(waited.get() + 1);
-            std::thread::sleep(Duration::from_millis(5));
-        },
+        || std::thread::sleep(Duration::from_millis(400)),
     );
+    let starts = starts.into_inner();
     assert_eq!(
-        sweep,
-        silent("timeout: global"),
-        "a TV silent to its time was said otherwise"
-    );
-    assert!(
-        listed.get() >= 2 && waited.get() == listed.get() - 1,
-        "a TV silent to its time was listed {} times with {} waits",
-        listed.get(),
-        waited.get()
-    );
-    assert!(
-        Instant::now() >= by,
-        "a TV silent to its time was given up before it"
+        (sweep, starts.len() >= 2, starts.iter().all(|at| *at < by)),
+        (silent("timeout: global"), true, true),
+        "a TV silent to its time was said otherwise, listed once, or listed past its time"
     );
 }
 

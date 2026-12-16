@@ -1,0 +1,11 @@
+{
+  "units": [[["inbox"]], [["threads"], "id"]],
+  "fields": {
+    "from": ["him", "other"],
+    "latest": "time",
+    "messages": "count",
+    "state": ["none", "quiet", "waiting"],
+    "thread": "id",
+    "waiting": "count"
+  }
+}

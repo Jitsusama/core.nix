@@ -715,7 +715,8 @@ another quest that knows the session's name can write one for it.
 - A log of the session under another name than pi gives one
   (`<time>_<id>.jsonl`), in another folder than the one that came is
   placed in, or one reached through a link, is passed by and not said,
-  though pi started in its folder opens it. A folder of pi's store
+  though pi started in its folder, or reading pi's store itself for
+  one lying directly in it, opens it. A folder of pi's store
   that is there and can't be listed may hold such a log, as may one
   that lists its names and lets none be looked at, and a file named
   for the session that can't be read may be one. Each is named, and
