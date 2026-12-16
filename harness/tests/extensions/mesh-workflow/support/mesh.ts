@@ -229,8 +229,16 @@ export async function startSession(
 		registerCommand: (name: string, command: Command) =>
 			commands.set(name, command),
 		events: {
-			on: (channel: string, handler: (data: unknown) => void) =>
-				bus.set(channel, [...(bus.get(channel) ?? []), handler]),
+			// Answers how to stop listening, as pi's bus does.
+			on: (channel: string, handler: (data: unknown) => void) => {
+				bus.set(channel, [...(bus.get(channel) ?? []), handler]);
+				return () => {
+					bus.set(
+						channel,
+						(bus.get(channel) ?? []).filter((one) => one !== handler),
+					);
+				};
+			},
 			emit: (channel: string, data: unknown) => {
 				emitted.push([channel, data]);
 				for (const handler of bus.get(channel) ?? []) handler(data);

@@ -40,6 +40,7 @@ import { startCellFor, startsAtAWorkersDoor } from "../tools/need-start.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
+import { openNeedDoor } from "./need-door.ts";
 import type { Waits } from "./waits.ts";
 
 /** How long a send waits before it reads the folder again for an address no presence names. */
@@ -240,4 +241,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 				: undefined;
 		},
 	);
+	openNeedDoor(m.pi, local);
 }

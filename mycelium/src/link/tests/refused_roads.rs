@@ -554,7 +554,7 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
         refused,
         "each is answered as it was, in the same words"
     );
-    let kept = crate::unlike::read(&state, began);
+    let kept = crate::unlike::read(&crate::unlike::kept_in(&state, "work"), began);
     let counts: Vec<(&str, u64)> = (kept.kinds.iter())
         .map(|(name, counted)| (name.as_str(), counted.count))
         .collect();

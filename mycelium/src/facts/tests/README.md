@@ -94,7 +94,9 @@ The tests of what a machine says of itself past those in
   line of the machine: one in ten minutes, naming each key since
   its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
-  its sessions start under was built from. A measure says the commit
+  its sessions start under was built from; how long a measure waits
+  for its reading of the link is in the folder beside it
+  (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
   build says that build's. A build that writes no file is read by
@@ -114,6 +116,16 @@ The tests of what a machine says of itself past those in
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
   say nothing and tell no log.
+- `says_what_it_refused.rs`: what a machine says it refused sessions
+  because they run on a worker machine. A measure of the machine
+  itself says the day's count kept in mycelium's own folder, each
+  kind by its name with how often, when and whom, and the bar; one
+  that refused nothing says its day and the bar alone; one that
+  stands in for another, or with no such folder, says nothing. A
+  record keeps a count another node said and passes over a key it
+  doesn't know; a count in another shape, under a name no kind is
+  counted by or of more kinds than any build counts reads as none
+  said, is noted so, and costs the record that key alone.
 - `says_its_work_disk.rs`: what a machine says of its work disk. A
   measure says the size and the free space of the disk holding the
   data home its node looks in for another account's queue record,
@@ -162,5 +174,11 @@ The tests of what a machine says of itself past those in
   that steps back has changed. One that says the word no more is
   judged no longer and is met still: said again unchanged it is
   silent three minutes from its first sight, and said again changed
-  it is heard. One whose record left the store is forgotten and
-  met anew. Two that don't hear each other both act.
+  it is heard. One whose record left the store is met still where
+  it is back inside three minutes, and forgotten and met anew past
+  that, the three minutes run from the last look that held its
+  record, whatever it said then. Two that don't hear each other
+  both act. One reading says
+  the whole of it: a node listens three minutes from its first look
+  and acts on nothing meanwhile, and after them names each other
+  machine unknown and the first it hears before its own name.

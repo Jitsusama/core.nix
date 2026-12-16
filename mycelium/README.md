@@ -375,11 +375,20 @@ The harness mesh's messages and presence, carried between machines:
   work, is quiet for twenty minutes before it would stop. Until
   they pass, as in a line with no `held`, there is no `would`, so a
   line without one says the watch holds nothing, hasn't held it long
-  enough or wasn't looking, and doesn't say which. It names one
-  machine at a time, the pack's emptiest, and says it again in each
-  line while it holds. What it says a machine holds is what the
-  follower's node knows, never the machine's own word. One with a
-  part this build doesn't know reads as none.
+  enough or wasn't looking, and doesn't say which. Its `machine` is
+  the pack's emptiest, said again in each line while it holds.
+  Beside `stop` or `empty`, and never beside `start`, its `abreast`
+  lists by name the machines that may go at once with `machine`,
+  the emptiest first as this line's `emptiest_first` has them: each
+  stood among the first `fewer` of `emptiest_first` in every line
+  the verdict was held over, `machine` itself is never among them,
+  and the key is left out where none may. Nothing is said of what
+  each of them holds, so whatever acts on it empties one that
+  holds sessions before it stops it and leaves one with work in
+  hand until that is done. A build from before `abreast` reads a
+  line that says it as saying no `would`. What it says a machine
+  holds is what the follower's node knows, never the machine's own
+  word. One with a part this build doesn't know reads as none.
   A node looks the same way itself, dry, while the folder
   `stops-and-starts` of its state folder holds a file `word` that
   reads `dry` and nothing more. It looks each minute, says in its
