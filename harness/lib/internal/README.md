@@ -159,7 +159,9 @@ no caller reads by.
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
   (`approvals.ts`); and whether a session's host bound it with no
-  screen of pi's (`no-screen.ts`), and the panel such a session says
+  screen of pi's (`no-screen.ts`), the variable a session is started
+  with to ask for that (`screen-variable.ts`), and the panel such a
+  session says
   whole with its want, for a window that reads its node to draw
   (`said-panel.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the

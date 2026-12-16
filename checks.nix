@@ -761,6 +761,7 @@ gather {
     ./modules/prompt/checks.nix
     ./modules/qt/checks.nix
     ./modules/quarantine-list/checks.nix
+    ./modules/quest-backup/checks.nix
     ./modules/quests/checks.nix
     ./modules/quickshell/checks.nix
     ./modules/reader/checks.nix

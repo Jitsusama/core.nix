@@ -91,6 +91,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
 	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
+	"scripts/runs-refused-there.ts": () =>
+		import("../../../scripts/runs-refused-there.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),

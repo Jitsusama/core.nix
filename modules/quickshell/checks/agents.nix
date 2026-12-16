@@ -392,6 +392,7 @@
         "launcher/Openings.js"
         "launcher/Sprouting.js"
         "launcher/StartSaid.js"
+        "launcher/StartsLeft.js"
       ]}
       cp ${(import ../launcher/words.nix).places.agents} words.json
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
