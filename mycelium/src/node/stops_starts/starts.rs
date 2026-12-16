@@ -165,6 +165,26 @@ pub(super) fn due_start(
         .cloned()
 }
 
+/// On whose word a machine a look asks started is stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum By {
+    /// The node's own: it stopped the machine by a look.
+    Look,
+    /// Its provider's: another stopped it.
+    Provider,
+}
+
+/// The machines a look may ask started, the one to ask first last:
+/// a stand-in until the node starts what another stopped.
+pub(super) fn to_start(
+    _may: &May,
+    _others: &[facts::Machine],
+    _kept: &[String],
+    _now: Timestamp,
+) -> Vec<String> {
+    todo!("which machine another stopped a look may start")
+}
+
 /// When an armed node's last start ended well, in memory alone.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Started(Arc<Mutex<Option<Instant>>>);
@@ -331,7 +351,11 @@ impl<S: Store> Shared<S> {
             return;
         };
         said!("asks to start {machine}, which it stopped by a look and root armed it for");
-        let asked = (machine.clone(), may.get(&machine).cloned().flatten());
+        let asked = (
+            machine.clone(),
+            may.get(&machine).cloned().flatten(),
+            By::Look,
+        );
         let held = (asking.clone(), starting.started.clone());
         tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
     }
@@ -403,7 +427,7 @@ impl<S: Store> Shared<S> {
     /// of one its book doesn't hold. A make of the book is started
     /// by the asking every start of it shares
     /// ([`Self::started_again`]), so the node dials it once it runs.
-    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>) -> Begun {
+    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>, _by: By) -> Begun {
         let how = match self.how_to_start(machine, outside).await {
             Ok(how) => how,
             Err(why) => return Begun::NotOurs(why),
@@ -434,11 +458,11 @@ impl<S: Store> Shared<S> {
     /// as stopped no longer.
     pub(super) async fn asks_start(
         self,
-        (machine, outside): (String, Option<Outside>),
+        (machine, outside, by): (String, Option<Outside>, By),
         (asking, started): (Acting, Started),
         folder: PathBuf,
     ) {
-        let ended = self.starts(&machine, outside.as_ref()).await;
+        let ended = self.starts(&machine, outside.as_ref(), by).await;
         let now = Instant::now();
         asking.end(&machine, now);
         said!("{}", ended.said(&machine));
