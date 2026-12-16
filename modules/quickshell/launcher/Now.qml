@@ -3909,7 +3909,7 @@ Provider {
     // The daemon holds his answer in memory alone, so one it held when it
     // stopped is gone, and the ask stands again. A press that came to
     // nothing with not a word is the silent loss he won't have, so the
-    // record then carries when he gave it (`answeredBefore`, wants/kept.rs)
+    // record then carries when he gave it (`answeredAt`, wants/kept.rs)
     // and the row says so at its side in place of its session's state,
     // which its drawer still says: when he answered, that it was lost
     // before its session got it, and to answer again (VV0WMB's ruling,
@@ -3917,8 +3917,8 @@ Provider {
     // is kept by what that reads as, a day turning making it anew.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        const before = Number.isFinite(record.answeredBefore)
-            ? forYouSaid(Date.now()).clock(record.answeredBefore) : "";
+        const before = Number.isFinite(record.answeredAt)
+            ? forYouSaid(Date.now()).clock(record.answeredAt) : "";
         return keptAlike(unheardKept, address, [JSON.stringify(record), before],
             () => madeUnheardRow(record, address, before));
     }

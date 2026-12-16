@@ -225,8 +225,9 @@ impl Kept {
         let lost = read.iter().filter(|(_, anew)| *anew);
         lines.extend(lost.map(|(one, _)| {
             format!(
-                "agents: his answer to what {} asked at {} went with the daemon that held \
-                 it, before its session got it: it is asked of him again, saying so",
+                "agents: the person's answer to what {} asked at {} was lost when the \
+                 daemon that held it stopped, before its session got it: it is asked of \
+                 them again, saying so",
                 one.address,
                 one.record["since"].as_str().unwrap_or("")
             )
@@ -455,8 +456,9 @@ impl Kept {
     /// kept whose session is unheard, said so (`unheard`) and ringing
     /// for nothing, as what stands beside it does (`also`), the oldest
     /// ask first as the records come. One of either whose answer went
-    /// with a daemon says when he gave it (`answeredBefore`), so its
-    /// row tells him he answered and is asked again.
+    /// with a daemon says when he gave it (`answeredAt`, the name the
+    /// file gives that moment), so its row tells him he answered and
+    /// is asked again.
     #[must_use]
     pub fn standing(&self, made: Vec<Value>) -> Vec<Value> {
         let asking: Vec<String> = made.iter().map(address).collect();
@@ -478,7 +480,7 @@ impl Kept {
             .filter(|record| !answered(record))
             .map(|mut record| {
                 if let Some(at) = lost(&record) {
-                    record["answeredBefore"] = json!(at);
+                    record["answeredAt"] = json!(at);
                 }
                 record
             })
@@ -488,7 +490,7 @@ impl Kept {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
                 if let Some(at) = one.lost_at {
-                    record["answeredBefore"] = json!(at);
+                    record["answeredAt"] = json!(at);
                 }
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
