@@ -52,7 +52,8 @@
  * that pi never writes it. Whoever opens an entry in place asks for
  * it whole only where that gains something, and an entry that says
  * no such key, as every one from a reader before the word, is taken
- * as short, as is a message of a role not known here. It is set by
+ * as short, as is a message of a role or with a part of a kind not
+ * known here. It is set by
  * the steps that drop and cut, as they do, and never by a second
  * look at the entry. What no reader of a page
  * holds is no part of it: what a command printed, what a turn cost,
@@ -248,7 +249,13 @@ function leanPart(part: unknown, pass: Pass): Record<string, unknown>[] {
 			: [];
 	}
 	if (part.type === "image") return pictured(part, pass);
-	if (part.type !== "toolCall") return [];
+	// What a model thought is said beside this, where it is said.
+	if (part.type === "thinking") return [];
+	if (part.type !== "toolCall") {
+		// Of a kind not known here, nothing says what was left out.
+		pass.short = true;
+		return [];
+	}
 	const given = part.arguments;
 	const said = isRecord(given) ? given : {};
 	// Words given as no list of names are left out, where any were.
