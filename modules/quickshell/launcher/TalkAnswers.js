@@ -27,9 +27,10 @@ const SENT_STANDS_MS = 30000;
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
 // want he can't answer here, one with no id, or with no choices that takes no words of his
-// own either, or a session not asking, parked among them, whose words go as a talk. With them, what the want says as it's read
-// (`says`, asksOf's): whoever draws them keeps it, so his Return is held to the ask he was
-// shown, which the want's id doesn't tell from the session's next.
+// own either, or a session not asking, parked among them, whose words go as a talk. With
+// them, what the want says as it's read (`says`, asksOf's): whoever draws them keeps it, so
+// his Return is held to the ask he was shown, which the want's id doesn't tell from the
+// session's next.
 function asked(want, asking) {
     const answers = want?.answers ?? null;
     const answerable = answers !== null && typeof answers === "object"

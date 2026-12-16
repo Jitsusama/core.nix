@@ -21,7 +21,8 @@ QtObject {
             // The words as launcher/words/agents.json's verb:agent:talk says them, with the
             // stages Orchestrators' talks say.
             const words = { asks: "{name} asks you", choices: "{choices}, or your own words",
-                only: "{choices}", ownOnly: "your own words", sent: "sent", unsent: "not delivered", answered: "answered",
+                only: "{choices}", ownOnly: "your own words", sent: "sent",
+                unsent: "not delivered", answered: "answered",
                 working: "working on it", unheard: "not known whether it arrived",
                 answeredTo: "{words} \u00b7 to: {asked}",
                 alsoAsks: "{name} also asks, each on its row in For You",
