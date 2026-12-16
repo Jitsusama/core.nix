@@ -39,6 +39,12 @@ function leadingOf(path: string): string | null | undefined {
 	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.parent;
 }
 
+/** Whose work a README at `path` says it was made for, as an address. */
+function askerOf(path: string): unknown {
+	return parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter._extra
+		?.asker;
+}
+
 /** A session on a hypha under a marked one, and both ids. */
 async function underAMark() {
 	const { state, run } = session();
@@ -66,6 +72,18 @@ describe("making a hypha from under a marked one", () => {
 		const { path } = await made(run, { action: "create", title: "Its Own" });
 
 		expect(leadingOf(path), "it branches from none").toBeNull();
+	});
+
+	// What the refusal guarded, on 15 November, was a cell nobody could
+	// trace: one made at the top says in its own record whose work made it.
+	it("says in its record which hypha's session made it", async () => {
+		const { run, under } = await underAMark();
+
+		const { path } = await made(run, { action: "create", title: "Its Own" });
+
+		expect(askerOf(path), "it names the one its maker was on").toBe(
+			under.split("-").pop(),
+		);
 	});
 
 	it("makes one whose leading hypha is given as null the same way", async () => {
