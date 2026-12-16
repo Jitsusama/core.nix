@@ -31,6 +31,7 @@ import {
 	type IdleChoice,
 	lastUsed,
 } from "./sweep-idle.ts";
+import { unclaimedAmong } from "./sweep-unclaimed.ts";
 import { pinnedCommit } from "./tree.ts";
 
 /**
@@ -130,14 +131,9 @@ export async function* eachIdleProvided(
 				usedAt <= since,
 		)
 		.sort((a, b) => a.usedAt - b.usedAt);
-	const claimed = choice.claims.map(resolved);
-	const unclaimed = aged.filter(({ path }) => {
-		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
-		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
-	});
-	if (aged.length > unclaimed.length) {
-		choice.claimKept?.(aged.length - unclaimed.length);
-	}
+	const unclaimed = unclaimedAmong(aged, choice.claims, (count) =>
+		choice.claimKept?.(count),
+	);
 	if (unclaimed.length === 0) return;
 	const busy = await choice.busyAmong?.(unclaimed.map(({ path }) => path));
 	if (busy === undefined)

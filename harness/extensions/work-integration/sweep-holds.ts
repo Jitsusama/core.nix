@@ -7,17 +7,26 @@
  * added to the question costs that file nothing.
  */
 
-import type { TreeClaims } from "../../lib/core/work/events.ts";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	type TreeClaims,
+	WORK_TREE_CLAIMS,
+} from "../../lib/core/work/events.ts";
 import type { SweepHolds } from "./sweep.ts";
 
 /**
- * The question a sweep that runs puts to the holders: each list they
- * may answer into, and `answering` for those that answer by a promise,
- * which the sweep waits on so a hypha answers from its trees as they
- * stand now.
+ * Asks the holders on `events` which trees they claim and hands back
+ * their answer as the library's sweep reads it. Each list a holder may
+ * answer into is offered, and `answering` for those that answer by a
+ * promise, which is waited on so a hypha answers from its trees as
+ * they stand now. The trees whose claim keeps no clean snapshot are
+ * handed on only where a holder named one, since the library reads no
+ * list as none.
  */
-export function askedOfHolders(): TreeClaims {
-	return {
+export async function holdsAsked(
+	events: Pick<ExtensionAPI["events"], "emit">,
+): Promise<SweepHolds> {
+	const claims: TreeClaims = {
 		paths: [],
 		untilSpent: [],
 		idleMayTake: [],
@@ -25,14 +34,8 @@ export function askedOfHolders(): TreeClaims {
 		claimedBy: new Map(),
 		answering: [],
 	};
-}
-
-/**
- * The holders' answer as the library's sweep reads it. The trees whose
- * claim keeps no clean snapshot are handed on only where a holder named
- * one, since the library reads no list as none.
- */
-export function holdsSaid(claims: TreeClaims): SweepHolds {
+	events.emit(WORK_TREE_CLAIMS, claims);
+	await Promise.all(claims.answering ?? []);
 	return {
 		held: claims.paths,
 		untilSpent: claims.untilSpent ?? [],

@@ -4,14 +4,8 @@
  * on: such a claim keeps no clean snapshot from the idle rules.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	symlinkSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { symlink, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -272,7 +266,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 	it("are none where a realm is reached through a link, which no reading of the realms follows", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 		mkdirSync(realmsDir(), { recursive: true });
-		symlinkSync(root, join(realmsDir(), "linked"));
+		await symlink(root, join(realmsDir(), "linked"));
 
 		try {
 			expect(await named()).toEqual([]);
@@ -326,7 +320,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		try {
 			expect(await ask(), "its record written a moment ago").toEqual([]);
 			const stopped = new Date(Date.now() - WEEK - 60_000);
-			utimesSync(file, stopped, stopped);
+			await utimes(file, stopped, stopped);
 			expect(await ask(), "its record untouched over a week").toEqual([
 				"/trees/snapshot-a",
 			]);

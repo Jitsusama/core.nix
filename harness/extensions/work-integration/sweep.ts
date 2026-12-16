@@ -32,7 +32,6 @@ import { sessionSlot, withSession } from "../../lib/core/session/index.ts";
 import {
 	type SweptAside,
 	type SweptTrees,
-	WORK_TREE_CLAIMS,
 	WORK_TREES_SWEPT,
 } from "../../lib/core/work/events.ts";
 import { createTreeMemory } from "../../lib/core/work/memory.ts";
@@ -72,7 +71,7 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
-import { askedOfHolders, holdsSaid } from "./sweep-holds.ts";
+import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
@@ -185,12 +184,7 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 	await sweepAndLog({
 		// Asked only by a sweep that runs, as the sweep says why, and
 		// waited on, so a quest answers from its tree as it stands now.
-		claimed: async () => {
-			const claims = askedOfHolders();
-			pi.events.emit(WORK_TREE_CLAIMS, claims);
-			await Promise.all(claims.answering ?? []);
-			return holdsSaid(claims);
-		},
+		claimed: () => holdsAsked(pi.events),
 		// Whoever listed a tree it took stops listing a folder that is gone.
 		// pi's bus reports a listener's error itself, never to the emitter.
 		swept: (paths, branchesGone, asides) => {

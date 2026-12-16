@@ -49,6 +49,7 @@ import {
 } from "./in-use.ts";
 import { type IdleVerdicts, unanswered } from "./sweep-idle-kept.ts";
 import { reflogHeldElsewhere } from "./sweep-reflog.ts";
+import { unclaimedAmong } from "./sweep-unclaimed.ts";
 import { pinnedCommit } from "./tree.ts";
 
 /**
@@ -261,14 +262,9 @@ export async function* eachIdleSnapshot(
 		}))
 		.filter(({ usedAt }) => usedAt <= since)
 		.sort((a, b) => a.usedAt - b.usedAt);
-	const claimed = choice.claims.map(resolved);
-	const unclaimed = aged.filter(({ path }) => {
-		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
-		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
-	});
-	if (aged.length > unclaimed.length) {
-		choice.claimKept?.(aged.length - unclaimed.length);
-	}
+	const unclaimed = unclaimedAmong(aged, choice.claims, (count) =>
+		choice.claimKept?.(count),
+	);
 	if (unclaimed.length === 0) return;
 	// Read before the cap too, so trees kept busy for days never fill it
 	// and starve every other.

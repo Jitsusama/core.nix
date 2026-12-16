@@ -4,14 +4,8 @@
  * that won't read may be any session's, living on any hypha.
  */
 
-import {
-	chmodSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmod, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,12 +25,15 @@ afterEach(() => {
 });
 
 /** A registry named `realm` under the root, holding `files` by name. */
-function registry(realm: string, files: Record<string, string>): string {
+async function registry(
+	realm: string,
+	files: Record<string, string>,
+): Promise<string> {
 	const dir = join(root, realm, "sessions");
 	mkdirSync(dir, { recursive: true });
 	for (const [name, text] of Object.entries(files)) {
 		writeFileSync(join(dir, name), text);
-		utimesSync(join(dir, name), TOUCHED, TOUCHED);
+		await utimes(join(dir, name), TOUCHED, TOUCHED);
 	}
 	return dir;
 }
@@ -56,8 +53,8 @@ function recordOf(id: string): string {
 
 describe("the session records a machine holds", () => {
 	it("are those of every registry given, each with when its file was last touched", async () => {
-		const home = registry("home", { "a.json": recordOf("a") });
-		const work = registry("work", { "b.json": recordOf("b") });
+		const home = await registry("home", { "a.json": recordOf("a") });
+		const work = await registry("work", { "b.json": recordOf("b") });
 
 		const read = await readRecordsSeen([home, work]);
 
@@ -77,14 +74,14 @@ describe("the session records a machine holds", () => {
 	});
 
 	it("say when a record that won't read was last touched, and read the rest", async () => {
-		const home = registry("home", {
+		const home = await registry("home", {
 			"a.json": recordOf("a"),
 			"torn.json": '{"sessionId": "torn"',
 			"odd.json": JSON.stringify({ sessionId: 7 }),
 			"notes.txt": "not a record",
 		});
 		const later = new Date(TOUCHED.getTime() + 3_600_000);
-		utimesSync(join(home, "odd.json"), later, later);
+		await utimes(join(home, "odd.json"), later, later);
 
 		const read = await readRecordsSeen([home]);
 
@@ -96,9 +93,9 @@ describe("the session records a machine holds", () => {
 	});
 
 	it("say a record may be touched at any time where a registry can't be listed", async () => {
-		const home = registry("home", { "a.json": recordOf("a") });
-		const shut = registry("work", { "b.json": recordOf("b") });
-		chmodSync(shut, 0o000);
+		const home = await registry("home", { "a.json": recordOf("a") });
+		const shut = await registry("work", { "b.json": recordOf("b") });
+		await chmod(shut, 0o000);
 
 		try {
 			const read = await readRecordsSeen([home, shut]);
@@ -111,7 +108,7 @@ describe("the session records a machine holds", () => {
 					: Number.POSITIVE_INFINITY,
 			);
 		} finally {
-			chmodSync(shut, 0o700);
+			await chmod(shut, 0o700);
 		}
 	});
 });
