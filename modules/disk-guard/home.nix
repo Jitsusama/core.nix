@@ -56,6 +56,9 @@ let
     parked = "${stateHome}/pi/agentic-harness.pi/park-workflow/parked";
     workspaces = "${cacheHome}/pi/agentic-harness.pi/quest-workspace";
     quests = "${dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
+    # The home realm's node's record of the name this machine goes by,
+    # which names the folder its sessions hand a quest over in.
+    machine = "${stateHome}/mycelium/machine";
     # Mycelium's ledger of each quest it shares between machines, naming
     # the folders of its scratch it shares: where the home realm's node
     # keeps them, and where each further realm's does, in its own state.
@@ -221,6 +224,9 @@ in
           # What a quest shares is the share's to keep or take away, on
           # every machine holding it.
           inherit (harness) shared;
+          # A carry's mark holds a quest on the machine the carry left,
+          # which the folder it stands in names.
+          inherit (harness) machine;
         };
         # A Mac's /tmp and /var/tmp are links into /private.
         tmp = lib.mkDefault {
