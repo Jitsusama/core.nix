@@ -677,14 +677,44 @@ its time, since a gate skipped whenever it breaks guards nothing. It
 came of four checks going red on core.nix's main on 8 November, each
 from a branch that built before rebasing.
 
-A repo this machine's config names no gate for merges with none
-run, and says so twice: on top of what the person is asked, and in
-the answer, after the commit it merged at or the word that a queue
-took it: "No merge gate is named for `github:Jitsusama/core.nix` on
-this machine, so none ran." Its details carry `mergeGate: "none"`.
-A gate is named per machine, under the repo's key as the sentence
-writes it, so a machine laid without the entry otherwise merges
-unread in silence. On `github:`, which reads a repo's name without
+A repository says its own gate too, so a machine need not be laid
+with it: `.pi/merge-gate.json` at its top holds one gate, in either
+form a machine's entry takes:
+
+```json
+{ "command": "merge-net ready", "minutes": 60 }
+```
+
+It is read where this machine's config names no gate for the repo,
+so a machine may still name another. It is read as origin's base
+branch holds it in the checkout the merge runs in, never from the
+working tree, since the change being merged is often what that tree
+stands on and could otherwise rewrite the gate it is held to; a
+change to the gate so takes hold once it has merged. Only a checkout
+whose origin is the change's repo is read. A file there that names
+no gate that can be read refuses the merge, naming the file and the
+branch to mend it on. It came of 16 December, when a cloud machine's
+config named no gate and eight merges of core.nix went to GitHub
+with none run, each refused for the status only that gate writes.
+
+A repo neither names a gate for merges with none run, and says so
+twice: on top of what the person is asked, and in the answer, after
+the commit it merged at or the word that a queue took it: "No merge
+gate is named for `github:Jitsusama/core.nix`, by this machine's
+config or by the repository in .pi/merge-gate.json on its base, so
+none ran." Its details carry `mergeGate: "none"`. Where the host
+then refuses the merge for a status it wants on the head (GitHub's
+"Required status check … is expected"), the refusal says which
+status, on which head, and why no gate ran to earn it (the checkout
+holds no such file, is another repo's, or is no folder), then the
+host's own words. A status named as a program and its verb, as
+`merge-net/ready` is, names the command that earns it where that
+program is on the machine: the program, the verb and the full head.
+Where a gate did pass and the status is still wanted, the refusal
+says the gate left none.
+
+A machine's entry is written under the repo's key as that sentence
+writes it. On `github:`, which reads a repo's name without
 case, a key that differs from the repo's only by case names the same
 repo; two such keys that say the one gate are read as it, and two
 whose gates differ are refused, since which is meant can't be told.

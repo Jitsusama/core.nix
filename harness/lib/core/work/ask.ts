@@ -35,6 +35,8 @@ export interface TreeAsk {
 	repo: AskedRepo;
 	purpose: string;
 	branch?: string;
+	/** For a worktree: what a branch nobody has yet starts from. */
+	from?: string;
 	commit?: string;
 	paths?: readonly string[];
 }
@@ -93,6 +95,7 @@ export function treeRequestFrom(ask: TreeAsk): TreeRequestOutcome {
 				repo: ask.repo,
 				purpose,
 				branch: ask.branch,
+				...(ask.from?.trim() ? { baseBranch: ask.from.trim() } : {}),
 			},
 		};
 	}

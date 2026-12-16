@@ -29,7 +29,15 @@ loads the install and the install is `main`.
     only onto `installed`: a reload runs the code it loads outside
     the fence, and a tree is a folder the fenced commands may have
     written. To try a tree there, run it as a fenced command
-    (`pi -p -e <tree>`).
+    (`pi -p --no-session -e <tree> "<what to try>"`).
+  - Where pi's settings name no package at all, as on a cloud
+    machine, whose pi is started with `-e` on a store path, there is
+    no install to swap a tree for, and a reload onto a tree is
+    refused. The tool's rules there say so before it is called,
+    with what does try a tree: the same command, in a pi of its
+    own, `<tree>` being the worktree's harness folder. On
+    16 December five sessions on one such machine were told to
+    reload onto their tree and each was refused (`rules.ts`).
   - The reload waits for the run to end, then runs. When it lands, a
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going

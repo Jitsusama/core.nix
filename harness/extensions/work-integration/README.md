@@ -40,6 +40,22 @@ were built and checked on a main that was gone. A fetch that
 fails leaves the start as it was and, for `branch` and `rebase`,
 says why.
 
+Git keeps one checkout per branch, so a `tree` asked at a branch
+another checkout of the repository has checked out, as the main
+checkout has `main`, is cut on a new branch of the session's own
+made from it, and the answer's first line says so: which checkout
+holds the branch, the new branch's name and what it was made from.
+The new branch is named by the purpose (`fix-410` for "Fix 410"),
+and starts from the remote's branch where the checkout's own is only
+behind it, else from the checkout's branch, whose commits the remote
+lacks. `from` names the start outright, with `branch` the new name.
+Only where the purpose names no branch, or one the repository
+already has, is the cut refused, before git is asked, with both
+words to ask again with. On 16 December seven such asks on one cloud
+machine went to git and came back «'main' is already used by
+worktree at …», with a remedy naming a parameter `tree` did not
+take (`lib/core/work/beside-held.ts`).
+
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
 forward, when every commit on it is in that start. Staged and unstaged

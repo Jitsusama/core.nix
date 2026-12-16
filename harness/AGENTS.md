@@ -316,7 +316,11 @@ rules, and where it doesn't yet.
 - **A session runs the extension it loaded at startup.** Editing a
   file here changes nothing in the session editing it. Call the
   `reload` tool onto the tree you changed before treating a live
-  tool run as evidence; `/harness` says which code runs.
+  tool run as evidence; `/harness` says which code runs. Where
+  pi's settings name no package, as on a cloud machine, a reload
+  can't swap a tree in: run the tree in a pi of its own, as the
+  tool's rules there say,
+  `pi -p --no-session -e <tree>/harness "<what to try>"`.
 - **A reload re-evaluates a `.ts`, not a `.mjs`.**
   `runpi/journal.mjs`, `runpi/assistant.mjs` and
   `runpi/grace.mjs` keep their old values in a reloaded session,
