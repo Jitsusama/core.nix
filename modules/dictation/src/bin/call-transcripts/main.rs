@@ -64,6 +64,12 @@
 //!     how much of what was named was named right, and how much of the
 //!     speech was given a name (naming.rs); fail when the set's are below
 //!     RIGHT and NAMED, percentages
+//! call-transcripts known SPEAKER_MODEL SET [RIGHT NAMED]
+//!     name the voices of each later meeting of each series in SET from
+//!     the voices kept of its people alone, and print how much of what
+//!     was named was named right, and how much of the speech was given a
+//!     name (knowing.rs); fail when the set's are below RIGHT and NAMED,
+//!     percentages, or a voice is given a name not its own
 //! call-transcripts summarize SUMMARIZER_DIR TITLE TRANSCRIPT.md [NAME]
 //!     print the summary of the call titled TITLE that a transcript
 //!     writes down (summary.rs), the others on it called NAME if given,
@@ -99,6 +105,8 @@ mod filed;
 mod follow;
 mod freed;
 mod hear;
+mod knowing;
+mod known;
 mod left;
 mod mark;
 mod meet;
@@ -211,6 +219,21 @@ fn help() -> Help {
                 "fails below either",
             )
             .exit(Exit::Failed, "a file can't be read, or it's below a floor"),
+        )
+        .subcommand(
+            Help::new("known", "how well it names voices kept from earlier calls")
+                .argument("<speaker-model>", "the speaker model's ONNX file")
+                .argument("<set>", "the series' folder, as series.nix lays it out")
+                .argument("[right]", "the least percent named right that passes")
+                .argument("[named]", "the least percent of speech named that passes")
+                .example(
+                    "call-transcripts known ~/t.onnx ~/set 99 40",
+                    "fails below either",
+                )
+                .exit(
+                    Exit::Failed,
+                    "a file can't be read, it's below a floor, or a name is wrong",
+                ),
         )
         .subcommand(
             Help::new("summarize", "the summary a transcript makes")
@@ -331,6 +354,21 @@ fn act(args: &[String]) -> Result<(), Failure> {
                         "each floor is a percentage below 100, to one place at most",
                     )
                     .try_this(format!("call-transcripts voices {model} {set} 90 70")));
+                }
+            }
+        }
+        ["known", model, set] => knowing::known(Path::new(model), Path::new(set), None),
+        ["known", model, set, right, named] => {
+            match (score::ceiling(right), score::ceiling(named)) {
+                (Some(right), Some(named)) => {
+                    knowing::known(Path::new(model), Path::new(set), Some((right, named)))
+                }
+                _ => {
+                    return Err(Failure::new(
+                        Exit::Usage,
+                        "each floor is a percentage below 100, to one place at most",
+                    )
+                    .try_this(format!("call-transcripts known {model} {set} 99 40")));
                 }
             }
         }

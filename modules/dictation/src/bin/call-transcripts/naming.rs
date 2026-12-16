@@ -36,21 +36,21 @@ use crate::presence::{self, Present, Spoke, Who};
 use crate::score::{self, meetings, percent};
 
 /// A meeting's names, or a set's, held to its reference, in samples of
-/// speech.
+/// speech. knowing.rs counts the names known.rs gives in it too.
 #[derive(Default, Clone, Copy)]
-struct Names {
+pub struct Names {
     /// In a take given a name, and that person's.
-    right: usize,
+    pub right: usize,
     /// In a take given a name.
-    named: usize,
+    pub named: usize,
     /// In any take.
-    speech: usize,
+    pub speech: usize,
     /// Voices given the name of anyone but whoever holds most of them.
-    wrong: usize,
+    pub wrong: usize,
 }
 
 impl Names {
-    fn add(&mut self, other: Self) {
+    pub fn add(&mut self, other: Self) {
         self.right += other.right;
         self.named += other.named;
         self.speech += other.speech;
@@ -58,17 +58,17 @@ impl Names {
     }
 
     /// Of the speech given a name, the tenths of a percent named right.
-    fn right_tenths(&self) -> usize {
+    pub fn right_tenths(&self) -> usize {
         tenths(self.right, self.named)
     }
 
     /// Of the speech, the tenths of a percent given a name.
-    fn named_tenths(&self) -> usize {
+    pub fn named_tenths(&self) -> usize {
         tenths(self.named, self.speech)
     }
 }
 
-fn tenths(part: usize, whole: usize) -> usize {
+pub fn tenths(part: usize, whole: usize) -> usize {
     (part * 1000).checked_div(whole).unwrap_or(0)
 }
 
@@ -192,7 +192,7 @@ fn name(heard: &[Heard], cuts: &[Cut]) -> (Names, String) {
             named.right += cut.speakers.get(name).copied().unwrap_or(0);
         }
     }
-    named.wrong = wrong(&who, &held);
+    named.wrong = wrong(who.iter().map(given), &held);
     let mut first: Vec<Option<usize>> = vec![None; voices];
     for (cut, voice) in kept.iter().zip(&voice_of) {
         if let Some(voice) = voice.filter(|_| !cut.speakers.is_empty()) {
@@ -216,13 +216,16 @@ fn name(heard: &[Heard], cuts: &[Cut]) -> (Names, String) {
     (named, said)
 }
 
-/// How many voices were given the name of anyone but whoever `held` most
-/// of them.
-fn wrong(who: &[Who], held: &[HashMap<&str, usize>]) -> usize {
-    who.iter()
+/// How many voices were given a name, each voice's in `given`, of anyone
+/// but whoever `held` most of them.
+pub fn wrong<'a>(
+    given: impl Iterator<Item = Option<&'a str>>,
+    held: &[HashMap<&str, usize>],
+) -> usize {
+    given
         .zip(held)
-        .filter(|(who, held)| {
-            given(who).is_some_and(|name| {
+        .filter(|(given, held)| {
+            given.is_some_and(|name| {
                 let most = held
                     .iter()
                     .max_by_key(|(speaker, samples)| (**samples, **speaker));
@@ -334,7 +337,7 @@ fn millis(samples: usize) -> u64 {
 }
 
 /// How well a meeting's voices were named, in a line.
-fn report(name: &str, named: &Names) -> String {
+pub fn report(name: &str, named: &Names) -> String {
     if named.named == 0 {
         return format!("{name}: named none of the speech");
     }
@@ -456,7 +459,7 @@ mod tests {
             Who::MayBe(vec!["A".to_owned()]),
         ];
         assert_eq!(
-            wrong(&who, &held),
+            wrong(who.iter().map(given), &held),
             1,
             "a voice mostly A's taken as likely B wasn't counted wrong, or another was"
         );
