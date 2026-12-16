@@ -4,9 +4,9 @@
 # account lays them, read by systemd's own verify beside the units an
 # account's manager brings. Where they close a cycle, systemd breaks
 # it at login by dropping a start, as it drops the timers target's.
-# The stand is given too as it would be with systemd's default
-# dependencies, the timer still ordered after it, and must be found in
-# a cycle, so the verify is known to read the order at all.
+# The three are given too with the timer ordered after the stand, which
+# must be found in a cycle, so the verify is known to read the order at
+# all.
 #
 # Usage: ordered.sh MANAGER STAND ROUNDS TIMER
 set -euo pipefail
@@ -23,7 +23,7 @@ rounds=$3
 timer=$4
 
 work=$(mktemp -d)
-mkdir -p "$work"/{units,defaulted,run,home}
+mkdir -p "$work"/{units,after,run,home}
 export XDG_RUNTIME_DIR=$work/run HOME=$work/home
 
 # The stand, its rounds and their timer in FOLDER, under the names the
@@ -45,14 +45,15 @@ order() {
 }
 
 lay "$work/units"
-lay "$work/defaulted"
-sed -i '/^DefaultDependencies=/d' "$work/defaulted/sense-reader-changes-stands.service"
-grep -qx 'After=sense-reader-changes-stands.service' "$work/defaulted/sense-reader-changes.timer" ||
-  fail "the timer isn't ordered after the stand, which is what the cycle needs"
+lay "$work/after"
+sed -i '0,/^\[Unit\]$/s//[Unit]\nAfter=sense-reader-changes-stands.service/' \
+  "$work/after/sense-reader-changes.timer"
+grep -qx 'After=sense-reader-changes-stands.service' "$work/after/sense-reader-changes.timer" ||
+  fail "the timer has no [Unit] section to order after the stand"
 
-defaulted=$(order "$work/defaulted")
-grep -qF 'Found ordering cycle' <<<"$defaulted" ||
-  fail "systemd finds no cycle in a stand with its default dependencies, so it read no order: $defaulted"
+after=$(order "$work/after")
+grep -qF 'Found ordering cycle' <<<"$after" ||
+  fail "systemd finds no cycle with the timer ordered after the stand, so it read no order: $after"
 
 said=$(order "$work/units")
 if grep -qF 'ordering cycle' <<<"$said"; then
