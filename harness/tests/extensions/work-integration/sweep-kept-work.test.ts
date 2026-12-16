@@ -124,6 +124,8 @@ const firstRun = (
 		// A test's repository lies where no fence keeps git's settings
 		// read-only, so the fenced git a sweep runs refuses it.
 		exec: unattendedExec(),
+		// No room, whatever machine the cases run on.
+		returned: join(root, "no-room"),
 		...more,
 	});
 
@@ -202,6 +204,23 @@ it("lists again where its first run couldn't be marked done, and says so", async
 	);
 	expect(again).toEqual(lines);
 	expect(existsSync(folder), `${folder} stands`).toBe(true);
+});
+
+it("takes a tree a room's arrival put aside, once past its days", async () => {
+	const returned = join(root, ".returned");
+	const at = NOW - (DAYS + 3) * DAY;
+	const tree = join(returned, `skiff.earlier-${at}`);
+	mkdirSync(join(tree, ".git"), { recursive: true });
+	writeFileSync(join(tree, ".git", "HEAD"), "ref: refs/heads/topic\n");
+	utimesSync(join(tree, ".git", "HEAD"), new Date(at), new Date(at));
+
+	const lines = await run({ returned });
+
+	expect(lines).toEqual([
+		`took the tree ${tree}: it was kept for a session that ended, ${DAYS + 3} days ago, which is past the ${DAYS} days such work is kept, and no hypha it was kept for has a living session here`,
+		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 1 taken this run`,
+	]);
+	expect(existsSync(tree), `${tree} is gone`).toBe(false);
 });
 
 it("keeps what a living hypha's tree is named as, and says why", async () => {
