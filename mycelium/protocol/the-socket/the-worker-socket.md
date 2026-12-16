@@ -1402,7 +1402,12 @@ of its first say, and at most thirty-two sources within one; the next
 is refused at once and nothing waits. Only a node started with
 `--worker-senses` takes it, as it takes what was found; a node from
 before it refuses it as no ask it knows, which a reader notes once
-and goes on.
+and goes on. A say tells that the reader's rounds are made, never
+which units they read: a node that asks the machine that made it of
+what its cells sense goes on asking of each unit of the source that
+no line said on this machine told, or told beneath, within three of
+the reader's rounds before its last say, so a unit the reader refuses
+stays that machine's to read.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
