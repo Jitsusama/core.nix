@@ -14,6 +14,7 @@ import "MarginCatDrawings.js" as Drawings
 import "MarginCatGames.js" as Games
 import "MarginCatPlays.js" as Plays
 import "MarginCatWays.js" as Ways
+import "MarginCatYarn.js" as Yarn
 import "Seated.js" as Seated
 
 QtObject {
@@ -35,6 +36,7 @@ QtObject {
         };
         rooms(expect);
         yarn(expect);
+        falls(expect);
         rests(expect);
         turnedDown(expect);
         drawn(expect);
@@ -93,8 +95,10 @@ QtObject {
         expect("nowhere without a seat", Games.room(Seated.sat({ seat: null })), null);
     }
 
-    // The yarn rolls up to it, it bats it on, crouches, wiggles, leaps on
-    // it, holds it and sends it off the way it came.
+    // The yarn drops in beside it, it bats it on, crouches, wiggles, leaps
+    // on it, holds it and sends it off, keeping its thread's end (Joel,
+    // 2026-12-16: "the ball of yarn should drop down from above"; falls()
+    // has it going over her window's side).
     function yarn(expect) {
         const played = Games.play("yarn", Seated.sat());
         const all = frames(played);
@@ -102,62 +106,77 @@ QtObject {
         const beat = name => played.beats.find(each => each.name === name);
         const last = name => at(beat(name).ends - 1e-6);
         expect("the yarn's beats, in order", played.beats.map(each => each.name),
-            ["waits", "notices", "eyes", "bats", "watches", "crouches", "wiggles", "wiggles",
-                "wiggles", "wiggles", "leaps", "lands", "pins", "sends"]);
+            ["waits", "waits", "waits", "notices", "eyes", "bats", "watches", "crouches",
+                "wiggles", "wiggles", "wiggles", "wiggles", "leaps", "lands", "pins", "pays",
+                "sends"]);
         const left = Games.play("yarn", Seated.sat({ seat: { x: 500, y: 20 },
             column: { left: 0, top: 30, width: 528 } }));
         expect("it plays toward the more room", [played.way, left.way], [1, -1]);
-        expect("the yarn comes from just behind its column's edge, drawn only within it",
-            [at(0).yarn.x, at(0).yarn.y, at(0).yarn.within], [1001, 20, { left: 0, right: 1000 }]);
-        expect("whichever side it comes from",
+        const coming = played.beats.filter(each => each.name === "waits");
+        const through = each => all.slice(Math.ceil(each.begins), Math.ceil(each.ends));
+        const dropping = through(coming[0]);
+        expect("the yarn drops in from wholly over the screen's top, two cells short of its paws",
+            [at(0).yarn.x, at(0).yarn.y, at(0).yarn.within], [110, -8, { left: 0, right: 1000 }]);
+        expect("on either side of it, drawn over the whole screen",
             [Games.frame(left, 0).yarn.x, Games.frame(left, 0).yarn.within],
-            [-9, { left: 0, right: 528 }]);
-        const rolling = during(played, "waits");
-        expect("and comes to rest two cells short of its paws", last("waits").yarn.x, 110);
-        const near = Games.play("yarn", Seated.sat({ column: { left: 92, top: 30, width: 48 } }));
-        expect("from far, it comes faster, at most a fifth of a cell a millisecond",
-            [beat("waits").ends - beat("waits").begins, near.beats[0].ends], [8910, 1200]);
+            [490, { left: 0, right: 1000 }]);
+        expect("straight down, quickening, a quarter of the way in half the time",
+            [dropping.every(frame => frame.yarn.x === 110),
+                dropping.every((frame, i) => i === 0 || frame.yarn.y >= dropping[i - 1].yarn.y),
+                dropping[Math.floor(dropping.length / 2)].yarn.y], [true, true, -1]);
+        expect("to the ground she sits on, where it bounces six cells up, then two, and lies",
+            [coming.map(each => Math.min(...through(each).map(frame => frame.yarn.y))),
+                coming.map(each => at(each.ends - 1e-6).yarn.y)], [[-8, 14, 18], [20, 20, 20]]);
+        const low = Games.play("yarn", Seated.sat({ seat: { x: 100, y: 300 } }));
+        expect("from the same height a ms each ms faster, so the lower she sits the longer",
+            [Math.round(coming[0].ends), Math.round(low.beats[0].ends)], [237, 785]);
+        expect("it comes wound, in its one drawing, with no thread",
+            [Array.from(new Set(coming.reduce((them, each) => them.concat(through(each)), [])
+                .map(frame => frame.yarn.pose))), at(0).yarn.thread], [["yarn"], undefined]);
+        const rolling = during(played, "pays");
         const turns = ["yarn", "yarnRollingA", "yarnRollingB", "yarnRollingC"];
         expect("it turns as it rolls, through all four of its drawings, never mirrored",
             [Array.from(new Set(rolling.map(frame => frame.yarn.pose))).sort(),
                 all.every(frame => frame.yarn.facing === -1),
                 frames(left).every(frame => frame.yarn === null || frame.yarn.facing === -1)],
             [turns, true, true]);
-        // Rolling right from how it first lies it turns back, as a wheel does,
-        // so from its first drawing it goes to its last.
-        expect("rolling the other way it turns back through them, from the first to the last",
-            during(left, "waits").map(frame => frame.yarn.pose)
-                .filter((pose, i, them) => i === 0 || pose !== them[i - 1]).slice(0, 5),
-            ["yarn", "yarnRollingC", "yarnRollingB", "yarnRollingA", "yarn"]);
+        // Rolling right it turns back, as a wheel does, and rolling left on: each
+        // from how its bat left it lying.
+        const turned = them => them.map(frame => frame.yarn.pose)
+            .filter((pose, i, all) => i === 0 || pose !== all[i - 1]).slice(0, 5);
+        expect("rolling the other way it turns the other way through them",
+            [turned(rolling), turned(during(left, "pays"))],
+            [["yarnRollingA", "yarn", "yarnRollingC", "yarnRollingB", "yarnRollingA"],
+                ["yarnRollingC", "yarn", "yarnRollingA", "yarnRollingB", "yarnRollingC"]]);
         // Each of the four is a drawing of its own: the wheel's turn shows.
         const differ = (one, other) => Drawings.pixels[one].reduce((count, row, y) => count
             + row.split("").filter((shade, x) => shade !== Drawings.pixels[other][y][x]).length, 0);
         expect("each drawing of its turn differs from every other in forty pixels or more",
             turns.every(one => turns.every(other => one === other || differ(one, other) >= 40)),
             true);
-        // Whether each drawing of a roll leftward from `from` covers `every` cells, each an
-        // eighth of a turn on from the last, as a wheel rolling left turns.
-        const turnsBy = (them, from, every) => them.every(frame => frame.yarn.pose
-            === turns[
-                Math.max(0, Math.ceil(Math.abs(from - frame.yarn.x) / every - 1e-6) - 1) % 4]);
-        expect("each drawing of its roll the same ground, two cells from near, seven from far",
-            [turnsBy(during(near, "waits"), 141, 2), turnsBy(rolling, 1001, 7)], [true, true]);
+        // How many cells each drawing of a roll covers but its first and last, which
+        // start and stop part way through one.
+        const strides = them => {
+            const changes = them.filter((frame, i) => i > 0
+                && frame.yarn.pose !== them[i - 1].yarn.pose).map(frame => frame.yarn.x);
+            return Array.from(new Set(changes.slice(1).map((x, i) => Math.abs(x - changes[i]))));
+        };
+        expect("each drawing of a roll the same ground, two cells batted, more the further sent",
+            [strides(during(played, "watches")), strides(rolling), strides(during(left, "pays"))],
+            [[2], [21], [12]]);
         // Joel, 2026-12-14: "having a trailing string that stsays the same length makes no
-        // sense". The shell lays the thread from where it's held to the ball.
-        expect("its thread is held at the edge it came out from, whichever side that is",
-            [at(0).yarn.thread, last("sends").yarn.thread, Games.frame(left, 0).yarn.thread],
-            [1000, 1000, 0]);
-        const lain = last("waits").yarn;
-        const leftLain = Games.frame(left, left.beats[0].ends - 1e-6).yarn;
+        // sense". Her paw keeps its end where she pinned the ball, and the ball pays it out.
+        expect("its thread starts under her paw as she sends it, where the ball's middle lay",
+            [last("pins").yarn.thread, at(beat("pays").begins).yarn.thread,
+                at(beat("pays").begins).pose],
+            [undefined, { from: 121, to: 121, y: 20, hangs: null }, "battingLeft"]);
+        const paid = rolling[1500].yarn;
+        const leftPaid = during(left, "pays")[1500].yarn;
         const whole = x => x;
-        expect("the screen lays it from that edge to under the ball's middle, from either side",
-            [Games.threadLaid(lain, 8, whole), Games.threadLaid(leftLain, 8, whole)],
-            [{ x: 114, width: 886, fromRight: true },
-                { x: 0, width: leftLain.x + 4, fromRight: false }]);
-        expect("and none of it in its room while the ball is still behind the edge",
-            [Games.threadLaid(at(0).yarn, 8, whole), Games.threadLaid(Games.frame(left, 0).yarn,
-                8, whole)],
-            [{ x: 1000, width: 5, fromRight: false }, { x: -5, width: 5, fromRight: true }]);
+        expect("and lies from there to under the ball's middle as it rolls off, either way",
+            [paid, leftPaid].map(yarn => [yarn.x, Yarn.laid(yarn.thread, whole)]),
+            [[779, { x: 121, width: 662, fromRight: false }],
+                [115, { x: 119, width: 368, fromRight: true }]]);
         expect("and no end is drawn on the ball, which stands in the middle of its square",
             turns.map(name => [Drawings.pixels[name].map(row => row.search(/[^.]/))
                 .filter(from => from >= 0).reduce((least, from) => Math.min(least, from)),
@@ -170,13 +189,13 @@ QtObject {
             [at(beat("notices").begins).pose, at(beat("notices").begins).facing],
             ["earFlick", 1]);
         expect("and eyes it as long as it thinks, the yarn lying as it stopped",
-            [beat("eyes").ends - beat("eyes").begins, last("waits").yarn.turn,
-                at(beat("eyes").begins).yarn.pose], [650, 3, "yarnRollingC"]);
-        expect("batted on, it turns back the other way, and lies as it stopped again",
+            [beat("eyes").ends - beat("eyes").begins, at(beat("eyes").begins).yarn.turn,
+                at(beat("eyes").begins).yarn.pose], [650, 0, "yarn"]);
+        expect("batted on, it turns as it rolls, and lies as it stopped again",
             [during(played, "watches").map(frame => frame.yarn.turn)
                 .filter((turn, i, them) => i === 0 || turn !== them[i - 1]),
                 last("watches").yarn.turn, at(beat("crouches").begins).yarn.pose],
-            [[3, 2, 1], 0, "yarn"]);
+            [[0, 3, 2, 1], 1, "yarnRollingA"]);
         expect("a bat sends it seven cells on",
             [last("bats").pose, last("watches").yarn.x], ["battingLeft", 117]);
         // Her eye is on it, her face turned to it and her tail's tip twitching; her bat brings
@@ -207,15 +226,23 @@ QtObject {
             ["pouncing", 113, 20]);
         expect("holds it with the paw on its side", at(beat("pins").begins).pose,
             "battingLeft");
-        const sent = during(played, "sends");
-        expect("and sends it back behind its column's edge, winding its thread up",
-            [sent[sent.length - 1].yarn.x, sent[sent.length - 1].yarn.thread], [1000, 1000]);
+        // Her window's side is the screen's here, both ways: it rolls off the screen.
+        const gone = one => [Games.frame(one, one.beats[one.beats.length - 1].begins).yarn.x,
+            Games.frame(one, one.ends - 1e-6).yarn.thread];
+        expect("and sends it off the screen's edge, slowing, never back",
+            [rolling.every((frame, i) => i === 0 || frame.yarn.x >= rolling[i - 1].yarn.x),
+                paid.x - rolling[0].yarn.x > rolling[2999].yarn.x - paid.x,
+                rolling.every(frame => frame.yarn.y === 20)], [true, true, true]);
+        expect("wholly off it, then lets its thread go to run off after it along the top",
+            [gone(played), gone(left)],
+            [[1000, { from: 1004, to: 1004, y: 20, hangs: null }],
+                [-8, { from: -4, to: -4, y: 20, hangs: null }]]);
         expect("it's done where it landed, the yarn gone",
             [at(played.ends).done, at(played.ends).x, played.to, at(played.ends).yarn],
             [true, 113, { x: 113, y: 20 }, null]);
         expect("the cat and the yarn each move in whole cells",
             all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)
-                && Number.isInteger(frame.yarn.x)), true);
+                && Number.isInteger(frame.yarn.x) && Number.isInteger(frame.yarn.y)), true);
         // Half a cell where the screen says her drawing's pixels (Joel, 2026-12-15: "i want to
         // make sure we have a good amount of frames").
         const fine = frames(Games.play("yarn", Seated.sat({ grain: 0.5 })));
@@ -231,6 +258,101 @@ QtObject {
             Games.play("yarn", Seated.sat({ slowdown: 2 })).ends, played.ends * 2);
         expect("with no room for the yarn, there's no play",
             Games.play("yarn", Seated.sat({ column: { left: 95, top: 30, width: 16 } })), null);
+    }
+
+    // Sent off a window's side in view (Joel, 2026-12-16: "when knocked off
+    // the side it should unravel and disappear off the edge of the window
+    // down to the bottom of the screen where it disappears"): it rolls to
+    // the side, tips over the corner and falls beside the window, unwinding,
+    // its thread from her paw along the top and down the side; then she
+    // lets go. Her window here ends at 400, and playing leftward at 300.
+    function falls(expect) {
+        const played = Games.play("yarn", Seated.sat({ column: { left: 0, top: 30, width: 400 } }));
+        const leftward = Games.play("yarn", Seated.sat({ seat: { x: 700, y: 20 },
+            column: { left: 300, top: 30, width: 500 } }));
+        const all = frames(played);
+        const stretch = (one, nth) => {
+            const each = one.beats.filter(beat => beat.name === "pays")[nth];
+            return frames(one).slice(Math.ceil(each.begins), Math.ceil(each.ends));
+        };
+        const [rolling, tipping, falling] = [0, 1, 2].map(nth => stretch(played, nth));
+        const final = them => them[them.length - 1].yarn;
+        expect("sent off her window's side she pays its thread out in three beats, then lets go",
+            played.beats.slice(-5).map(each => each.name),
+            ["pins", "pays", "pays", "pays", "sends"]);
+        const half = Math.floor(rolling.length / 2);
+        expect("it rolls to the side, slowing, till its middle is over the corner",
+            [tipping[0].yarn.x + 4, final(rolling).y,
+                rolling[half].yarn.x - rolling[0].yarn.x > final(rolling).x - rolling[half].yarn.x],
+            [400, 20, true]);
+        const steps = them => them.every((frame, i) => i === 0
+            || (frame.yarn.x >= them[i - 1].yarn.x && frame.yarn.y >= them[i - 1].yarn.y));
+        expect("tips over it, on and down and never back, till its art is clear of the side",
+            [steps(tipping), falling[0].yarn.x + 8 * 0.25, final(tipping).y, tipping.length],
+            [true, 400, 24, 200]);
+        const fell = falling.map(frame => frame.yarn.y);
+        const midway = fell[Math.floor(fell.length / 2)];
+        expect("and falls from there to under the screen's bottom, quickening",
+            [fell[0], final(falling).y, fell.every((y, i) => i === 0 || y >= fell[i - 1]),
+                midway - fell[0] < final(falling).y - midway], [24, 600, true, true]);
+        // Each drawing's art is narrower than the last, so its square moves in to keep
+        // its art against the side.
+        const looks = them => them.map(frame => [frame.yarn.pose, frame.yarn.x])
+            .filter((look, i, all) => i === 0 || look[0] !== all[i - 1][0]);
+        const inset = pose => Yarn.UNWINDS.find(one => one.pose === pose).inset * 0.25;
+        expect("unwinding through its drawings, smaller each, its art against the window's side",
+            [looks(falling).map(look => look[0]),
+                looks(falling).map(look => look[1] + inset(look[0])),
+                looks(stretch(leftward, 2)).map(look => look[1] + 8 - inset(look[0]))],
+            [Yarn.UNWINDS.map(one => one.pose), [400, 400, 400, 400], [300, 300, 300, 300]]);
+        const spans = Yarn.UNWINDS.map(one => falling.filter(frame =>
+            frame.yarn.pose === one.pose).length);
+        expect("each for as long as the others, none under two frames at 60 Hz",
+            [Math.max(...spans) - Math.min(...spans) <= 1, Math.min(...spans) >= 33], [true, true]);
+        // What the theme drew: where each one's art starts from its square's side, either
+        // side alike, and how far down from its top.
+        const drawn = Yarn.UNWINDS.map(one => {
+            const rows = Drawings.pixels[one.pose];
+            const lit = rows.map(row => row.split("").map((shade, x) => (shade === "." ? -1 : x))
+                .filter(x => x >= 0));
+            const across = lit.reduce((them, row) => them.concat(row), []);
+            return { pose: one.pose, inset: Math.min(...across),
+                top: lit.findIndex(row => row.length),
+                even: Math.min(...across) === 31 - Math.max(...across) };
+        });
+        expect("the insets and tops it hangs by are its drawings' own, as far in either side",
+            drawn, Yarn.UNWINDS.map(one => Object.assign({}, one, { even: true })));
+        const hung = falling[600].yarn;
+        expect("its thread lies from her paw to the corner and hangs down the side to the ball",
+            [hung.pose, hung.thread.from, hung.thread.to, hung.thread.hangs.x,
+                hung.thread.hangs.from, hung.thread.hangs.to - hung.y],
+            ["yarnUnwindingB", 121, 400.75, 400.375, 28, (23 + Yarn.MEETS) * 0.25]);
+        expect("over the ball's middle till it's past the corner, with none hanging",
+            [rolling[100].yarn.thread.to - rolling[100].yarn.x, rolling[100].yarn.thread.hangs],
+            [4, null]);
+        const hangs = tipping.map(frame => frame.yarn.thread.hangs).filter(one => one !== null);
+        expect("and none hanging up from the corner while the ball is still tipping over it",
+            [hangs.length > 0, hangs.every(one => one.to >= one.from)], [true, true]);
+        const slipping = during(played, "sends").map(frame => frame.yarn.thread);
+        const along = slipping.map(thread => thread.from);
+        const down = slipping.map(thread => thread.hangs.from);
+        expect("let go, its end runs along the top and down the side after it, never back",
+            [along[0], Math.max(...along), down[0], down[down.length - 1] > 590,
+                along.every((x, i) => i === 0 || x >= along[i - 1]),
+                down.every((y, i) => i === 0 || y >= down[i - 1]),
+                down.find((y, i) => along[i] < 400.75)],
+            [121, 400.75, 28, true, true, true, 28]);
+        expect("the ball under the screen's bottom all that while, and gone when she's done",
+            [during(played, "sends").every(frame => frame.yarn.y >= 600),
+                Games.frame(played, played.ends).yarn, Games.frame(played, played.ends).done],
+            [true, null, true]);
+        expect("she sits where she landed, her paw set down as she lets go",
+            [played.to, during(played, "sends")[0].drawing, all.every(frame => frame.y === 20
+                || frame.beat === "leaps")], [{ x: 113, y: 20 }, "pawRaised", true]);
+        expect("it hangs by its drawing's pixels, a quarter cell here, and rolls in whole cells",
+            [all.every(frame => Number.isInteger(frame.yarn.x * 4)
+                && Number.isInteger(frame.yarn.y * 4)),
+                rolling.every(frame => Number.isInteger(frame.yarn.x))], [true, true]);
     }
 
     // The yarn, its costliest play, comes at most once in 15 minutes,
@@ -362,7 +484,8 @@ QtObject {
         const once = yarn => MarginCat.companionDrawn(MarginCat.companionLooks(yarn),
             Drawings.pixels);
         const rolled = [Games.play("yarn", Seated.sat()), Games.play("yarn", Seated.sat({
-            seat: { x: 500, y: 20 }, column: { left: 0, top: 30, width: 528 } }))]
+            seat: { x: 500, y: 20 }, column: { left: 0, top: 30, width: 528 } })),
+        Games.play("yarn", Seated.sat({ column: { left: 0, top: 30, width: 400 } }))]
             .reduce((all, played) => all.concat(frames(played)), [])
             .filter(frame => frame.yarn !== null).map(frame => frame.yarn);
         const facings = [1, -1, 0, -0, undefined];
@@ -380,7 +503,7 @@ QtObject {
         };
         const differ = [...rolled, ...posed].filter(differs);
         expect("the yarn drawn once a look lights the pixels it lit drawn each frame",
-            [rolled.length > 30_000, differ.slice(0, 3)], [true, []]);
+            [rolled.length > 20_000, differ.slice(0, 3)], [true, []]);
         expect("and it lights some, each way it faces",
             [lit(once({ pose: "yarn", facing: 1 }), 2).length > 0,
                 lit(once({ pose: "yarn", facing: 1 }), 1)
@@ -409,23 +532,24 @@ QtObject {
 
     // Its yarn by a click (VKCF3Z 73c59942; Joel, 2026-11-12: "i want to be
     // able to also use my mouse to engage with my animals."): a click on
-    // the cat rolls it in, and one on the yarn rolls it away from the
+    // the cat drops it in, and one on the yarn rolls it away from the
     // click, the cat walking after it and batting it on, then sitting.
     function clicks(expect) {
         const fetched = Games.fetch(Seated.sat());
         const at = (played, t) => Games.frame(played, t);
-        expect("a click on the cat rolls its yarn in, noticed and eyed",
-            fetched.beats.map(each => each.name), ["waits", "notices", "eyes"]);
-        expect("from just behind its column's edge, its thread held there",
-            [at(fetched, 0).yarn.x, at(fetched, 0).yarn.thread], [1001, 1000]);
-        expect("and lies by its paws once it's done, as it stopped, the cat sitting where it sat",
+        expect("a click on the cat drops its yarn in, bounced, noticed and eyed",
+            fetched.beats.map(each => each.name), ["waits", "waits", "waits", "notices", "eyes"]);
+        expect("from wholly over the screen's top, wound, with no thread",
+            [at(fetched, 0).yarn.x, at(fetched, 0).yarn.y, at(fetched, 0).yarn.thread],
+            [110, -8, undefined]);
+        expect("and lies by its paws once it's done, as it landed, the cat sitting where it sat",
             [at(fetched, fetched.ends + 5000).yarn, fetched.to, at(fetched, fetched.ends).pose],
-            [{ x: 110, y: 20, within: { left: 0, right: 1000 }, pose: "yarnRollingC",
-                facing: -1, turn: 3, thread: 1000 }, { x: 100, y: 20 }, null]);
+            [{ x: 110, y: 20, within: { left: 0, right: 1000 }, pose: "yarn",
+                facing: -1, turn: 0 }, { x: 100, y: 20 }, null]);
         const lain = at(fetched, fetched.ends + 5000).yarn;
         const on = at(Games.chase(Seated.sat(), lain, -1, 0), 0).yarn;
-        expect("a click's play takes it up as it lay, its thread held where it was",
-            [on.turn, on.pose, on.thread], [3, "yarnRollingC", 1000]);
+        expect("a click's play takes it up as it lay, still with no thread",
+            [on.turn, on.pose, on.thread], [0, "yarn", undefined]);
         expect("with no room to lie, no yarn",
             Games.fetch(Seated.sat({ column: { left: 95, top: 30, width: 16 } })), null);
         const lying = { x: 110, facing: -1 };
