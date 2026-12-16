@@ -21,8 +21,8 @@ describe("a comment typed in the shell", () => {
 		["by its number", "gh pr comment 12 --body 'Two things.'", "12"],
 		[
 			"by its page",
-			"gh pr comment https://github.com/Harbour/world/pull/12 -b 'Two things.'",
-			"https://github.com/Harbour/world/pull/12",
+			"gh pr comment https://github.com/Harbour/tide/pull/12 -b 'Two things.'",
+			"https://github.com/Harbour/tide/pull/12",
 		],
 		["by its branch", "gh pr comment topic --body-file notes.md", "topic"],
 		["after its words", "gh pr comment --body 'Two things.' 12", "12"],
@@ -39,13 +39,13 @@ describe("a comment typed in the shell", () => {
 	});
 
 	it.each([
-		"gh pr comment 12 --repo Harbour/world --body x",
-		"gh pr comment 12 -R Harbour/world --body x",
-		"gh pr comment -RHarbour/world 12 -bx",
-		"gh pr comment --repo=Harbour/world 12 --body x",
+		"gh pr comment 12 --repo Harbour/tide --body x",
+		"gh pr comment 12 -R Harbour/tide --body x",
+		"gh pr comment -RHarbour/tide 12 -bx",
+		"gh pr comment --repo=Harbour/tide 12 --body x",
 	])("is read with the repository it names: %s", (command) => {
 		expect(posts(command)).toEqual([
-			{ kind: "comment", change: "12", repo: "Harbour/world" },
+			{ kind: "comment", change: "12", repo: "Harbour/tide" },
 		]);
 	});
 
@@ -101,8 +101,8 @@ describe("the merge's command, said alone in a comment", () => {
 describe("a command that names a host other than github.com for itself", () => {
 	it.each([
 		"GH_HOST=git.example.com gh pr comment 12 --body x",
-		"gh pr comment 12 --repo git.example.com/Harbour/world --body x",
-		"gh pr review https://git.example.com/Harbour/world/pull/12 --approve",
+		"gh pr comment 12 --repo git.example.com/Harbour/tide --body x",
+		"gh pr review https://git.example.com/Harbour/tide/pull/12 --approve",
 	])("is none of these, as the review tools don't reach it: %s", (command) => {
 		expect(postsByGh(command, HOME)).toEqual({ posts: [], read: 1 });
 	});
@@ -115,7 +115,7 @@ describe("a command that names a host other than github.com for itself", () => {
 
 	it("is held where its words name github.com whatever the environment says", () => {
 		expect(
-			posts("gh pr comment https://github.com/Harbour/world/pull/12 -b x", {
+			posts("gh pr comment https://github.com/Harbour/tide/pull/12 -b x", {
 				GH_HOST: "git.example.com",
 			}),
 		).toHaveLength(1);

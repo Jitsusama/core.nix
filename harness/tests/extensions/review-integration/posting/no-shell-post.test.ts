@@ -21,7 +21,7 @@ import { keeping, link, session, WINDOW } from "../../support/asked-review.ts";
 const CHECKOUT = {
 	"rev-parse --show-toplevel": { stdout: "/repo\n" },
 	"--get-regexp": {
-		stdout: "remote.origin.url https://github.com/Harbour/world.git\n",
+		stdout: "remote.origin.url https://github.com/Harbour/world\n",
 	},
 };
 
