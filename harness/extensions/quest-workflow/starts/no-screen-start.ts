@@ -15,6 +15,15 @@
  * can't be told or words to say first, keeps its screen rather than
  * run without them.
  *
+ * A start its node says has no person keeps its screen too. Under a host
+ * a session is read as one with a person (lib/internal/session/
+ * no-person.ts), since the hold its process runs in is the host's, so
+ * every ask, gate and chime of such a start would wait there on
+ * nobody. Here, in its own hold, it learns the node's word as any start
+ * does and refuses each road to a person. The asking is of the worker
+ * socket its machine names, and of nobody where it names none: a
+ * machine made for the person starts no session without one.
+ *
  * A pi started again on a log (`--session FILE`), as a hold's restart
  * is, tends the conversation its host already holds on that log, or has
  * the host adopt the log first.
@@ -56,6 +65,8 @@ import {
 	hostProtocol,
 } from "../../../lib/mesh/host-control.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
+import { startUnattended } from "../../../lib/mesh/started-own.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { isThinkingLevel } from "../../../lib/thinking/index.ts";
 import { type ControlCall, OPEN_PATIENCE_MS } from "../verbs/spawn-host.ts";
 import { flagValue, modelOf } from "./launched-spawn.ts";
@@ -84,6 +95,12 @@ export interface NoScreenFacts {
 	/** Why this process can't become its tender, or nothing when it can. */
 	readonly irreplaceable: () => string | undefined;
 	readonly call?: ControlCall;
+	/**
+	 * Whether the node at a worker socket says this start has no person,
+	 * or nothing where it gave no answer; the node itself is asked where
+	 * this is left out.
+	 */
+	readonly noPerson?: (socket: string) => Promise<boolean | undefined>;
 }
 
 /** Where a start with no screen went. */
@@ -142,6 +159,24 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * Why the start `facts` tell of can't run under a host for want of a
+ * person, or nothing where its node says it has one or its machine
+ * names no worker socket to ask at. A node that gives no answer has
+ * not said a person is there, so that start keeps its screen too.
+ */
+async function personless(facts: NoScreenFacts): Promise<string | undefined> {
+	const socket = workerSocket({ ...facts.env });
+	if (socket === undefined) return undefined;
+	const none = await (facts.noPerson ?? startUnattended)(socket).catch(
+		() => undefined,
+	);
+	if (none === false) return undefined;
+	return none
+		? "its node says it was started with no person, and its host would run it as a session with one, so what it asked there would wait on nobody"
+		: "its node gave no answer on whether it was started with no person, and its host would run it as a session with one";
+}
+
+/**
  * Hand the start `facts` tell of to its realm's background host, when
  * it asks for no screen and is the pi a hold runs for its person.
  */
@@ -162,6 +197,8 @@ export async function startWithNoScreen(
 	const fixed = facts.irreplaceable();
 	if (fixed)
 		return kept(`this pi can't leave a tender in its place (${fixed})`);
+	const nobody = await personless(facts);
+	if (nobody) return kept(nobody);
 	let key: string;
 	let socket: string;
 	try {

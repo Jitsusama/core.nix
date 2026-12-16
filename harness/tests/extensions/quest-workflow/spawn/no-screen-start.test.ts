@@ -236,6 +236,62 @@ describe("a start with no screen of pi's", () => {
 		expect(start).toMatchObject({ note: expect.stringContaining(why) });
 	});
 
+	it("keeps pi's screen for a start its node says has no person, or says nothing of, and asks its host nothing", async () => {
+		// Under a host a session is read as one with a person, so what
+		// such a start asked there would wait on nobody.
+		const env = {
+			...facts().env,
+			MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+		};
+		const asked: string[] = [];
+		const says = (word: boolean | undefined) => async (socket: string) => {
+			asked.push(socket);
+			return word;
+		};
+
+		const none = await startWithNoScreen(facts({ env, noPerson: says(true) }));
+		const silent = await startWithNoScreen(
+			facts({ env, noPerson: says(undefined) }),
+		);
+
+		expect(none).toEqual({
+			handed: false,
+			note: expect.stringContaining(
+				"its node says it was started with no person, and its host would run it as a session with one",
+			),
+		});
+		expect(silent).toEqual({
+			handed: false,
+			note: expect.stringContaining(
+				"its node gave no answer on whether it was started with no person",
+			),
+		});
+		expect(sent, "no host is asked anything").toEqual([]);
+		expect(asked, "the worker socket its machine names").toEqual([
+			"/run/mycelium/worker.sock",
+			"/run/mycelium/worker.sock",
+		]);
+	});
+
+	it("hands over a start its node says has a person, and asks no node where no worker socket is named", async () => {
+		const env = {
+			...facts().env,
+			MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+		};
+		const unasked = async () => {
+			throw new Error("no node is asked");
+		};
+
+		const starts = await Promise.all([
+			startWithNoScreen(facts({ env, noPerson: async () => false })),
+			startWithNoScreen(facts({ noPerson: unasked })),
+		]);
+
+		expect(starts).toEqual(
+			starts.map(() => expect.objectContaining({ handed: true })),
+		);
+	});
+
 	it("leaves its tender where it was handed over, and says nothing", async () => {
 		const left: string[][] = [];
 
