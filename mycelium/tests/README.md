@@ -259,7 +259,8 @@ reader.
   letters, going no further: a command that looks for no node and
   a node that serves no socket, its own socket named or not, each
   ending refused (77) and told which variable names the folder;
-  and a command that names its socket asking that one all the same
+  and a command that names its socket asking that one all the same,
+  as a node told a temporary folder alone serves its socket in it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of

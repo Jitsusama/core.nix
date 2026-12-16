@@ -3,16 +3,16 @@
 //! one left is the machine's shared temporary folder, which any account
 //! may make first: a node serves no socket there and a command looks
 //! for none, each told which variable names the folder. A command that
-//! names its socket asks that socket all the same. The cases run off
-//! macOS alone, where the system itself names the account's folder.
+//! names its socket asks that socket all the same, and a node told a
+//! temporary folder alone serves in it. The cases run off macOS alone,
+//! where the system itself names the account's folder.
 
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use process::mycelium;
+use process::{made, mycelium};
 
-#[expect(dead_code, reason = "no case here waits for a path its process makes")]
 mod process;
 
 /// How long a node has to end by itself.
@@ -161,4 +161,29 @@ fn a_command_that_names_its_socket_asks_it_whatever_its_login_names() {
         "having asked the socket it named, where no node is: {err}"
     );
     assert!(out.is_empty(), "and prints no line: {out}");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_node_told_a_temporary_folder_alone_serves_its_socket_there() {
+    let home = tempfile::tempdir().expect("a home");
+    let temporary = home.path().join("t");
+    std::fs::create_dir(&temporary).expect("a temporary folder of its own");
+    let socket = temporary.join("mycelium").join("work.sock");
+
+    let mut node = named_no_folder(home.path(), &["node", "--machine", "kestrel"])
+        .env("TMPDIR", &temporary)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the node runs");
+    let served = std::panic::catch_unwind(|| made(&temporary, &socket, PATIENCE));
+    let _ = node.kill();
+    let _ = node.wait();
+
+    assert!(
+        served.is_ok(),
+        "a node serving at {} within {PATIENCE:?}, as a fenced one does",
+        socket.display()
+    );
 }
