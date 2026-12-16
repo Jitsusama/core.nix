@@ -552,6 +552,25 @@ describe("a session's look at its flow", () => {
 		expect(recorded()).toEqual([]);
 	});
 
+	it("says it at the first look where its pi began by starting itself again, which nobody reopened", async () => {
+		const again = {
+			type: "custom",
+			customType: "reload-restarting",
+			data: { at: new Date(NOON - 60_000).toISOString() },
+		};
+		const session = watched(26, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => [...quietFor(26), again],
+			},
+		});
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
+	});
+
 	it.each<[string, Record<string, unknown>]>([
 		["in the middle of a run", { isIdle: () => false }],
 		["with a message waiting", { hasPendingMessages: () => true }],

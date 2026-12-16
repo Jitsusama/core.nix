@@ -30,6 +30,13 @@
 			"why": "How far the wall clock may move against the monotonic one before a kept boot time is read again: past a second's rounding of the kernel's boot time, and under any step that would misjudge a marker written since."
 		},
 		{
+			"name": "OWN_START_WITHIN_MS",
+			"where": "lib/internal/reload/started-again.ts",
+			"number": 10,
+			"unit": "min",
+			"why": "How long after a session wrote that its holder is about to start it again a pi beginning on its log counts as that start, and so as no window somebody reopened: a start takes seconds, and minutes on a loaded machine, while a person who reopens a session does so on no such entry."
+		},
+		{
 			"name": "NODE_WITHIN_MS",
 			"where": "lib/internal/session/person-behind.ts",
 			"number": 3,
