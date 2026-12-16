@@ -9,19 +9,32 @@
  * arrived without a tree it had held on no branch, clean, and no line
  * of its arrival said so. So the done file names each such tree that
  * still stands there, with why and the commit it stood at, and the
- * arrival keeps that in its record, says it home, and tells the
- * session it placed.
+ * arrival keeps that in its record, says it home where it came
+ * whole, and tells the session it placed.
  *
- * A done file lies where a fenced command can write one, and what it
- * names is said to a session as the machine's words: its word is
- * taken only as far as it is in shape, each path and why on one line
- * and cut, a commit only where it is one, the first few named and
- * the rest counted.
+ * A session that carries itself is told of its trees on no branch
+ * before it leaves, in the conversation it takes (stays-unsaid.ts).
+ * What this adds is the session no pi runs as it is carried, a tree
+ * refused during the carry, the trees a quest's own carry left, and
+ * a record and a line for whoever reads the arrival.
+ *
+ * A done file lies where a fenced command can write one, and a steer
+ * is signed as the machine's. So its word is taken only as far as it
+ * is in shape, each path and why on one line and cut, a commit only
+ * where it is one, the first few named and the rest counted up to a
+ * bound; and the steer says each path and why inside quotes they
+ * can't close, as the done file's own words that nothing checked,
+ * so a sentence written there reads as no instruction of the
+ * machine's.
  *
  * What it doesn't do: carry such a tree, or say whether anything in
  * it was changed, which the carry doesn't look at; name a tree that
- * is gone from the machine left, of which nothing stays; or tell a
- * session whose log wasn't placed, which reads its arrival's record.
+ * is gone from the machine left, of which nothing stays; tell a
+ * session whose log wasn't placed, whose arrival didn't end whole,
+ * or whose copy here may answer its address, each of which reads
+ * its arrival's record; remember that it told, so a whole arrival
+ * started again for the same carry tells again; or say anything
+ * where a quest's own carry took no tree, which writes no done file.
  */
 
 import { realpathSync } from "node:fs";
@@ -32,11 +45,12 @@ import {
 	cutMiddle,
 	cutWhole,
 	oneLine,
+	plainQuotes,
 } from "../../mesh/one-line.ts";
 import { giveSteer } from "../../mesh/steer.ts";
 import { count } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
-import { COMMIT, type Handover, withinHome } from "./handover.ts";
+import { COMMIT, type Handover, isPlace, withinHome } from "./handover.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { standing } from "./stays-here.ts";
 
@@ -74,6 +88,13 @@ const NAMED_BYTES = 8 * 1024;
 /** How many trees left a steer names; the record names the rest. */
 const MOST_TOLD = 5;
 
+/**
+ * The most trees that are counted without being named. A carry is
+ * given tens of trees, and a done file's count is its own word: past
+ * this it would have the machine say a figure no carry could leave.
+ */
+const MOST_COUNTED = 9999;
+
 /** One tree a carry tried: what became of it, and why where it stayed. */
 interface Tried {
 	readonly kind: string;
@@ -85,7 +106,7 @@ interface Tried {
 function namedOf(all: readonly TreeLeft[], uncounted = 0): TreesLeft {
 	const trees = all.slice(0, MOST_NAMED);
 	while (Buffer.byteLength(JSON.stringify(trees)) > NAMED_BYTES) trees.pop();
-	const more = all.length - trees.length + uncounted;
+	const more = Math.min(MOST_COUNTED, all.length - trees.length + uncounted);
 	return more === 0 ? { trees } : { trees, more };
 }
 
@@ -96,24 +117,26 @@ function namedOf(all: readonly TreeLeft[], uncounted = 0): TreesLeft {
  * folder asked of.
  */
 async function headAt(exec: Exec, path: string): Promise<string | undefined> {
-	const said = await exec("git", [
-		"-C",
-		path,
-		"rev-parse",
-		"--show-toplevel",
-		"HEAD",
-	]);
-	if (said.code !== 0) return undefined;
-	const [top, head] = said.stdout.trim().split("\n");
 	try {
+		const said = await exec("git", [
+			"-C",
+			path,
+			"rev-parse",
+			"--show-toplevel",
+			"HEAD",
+		]);
+		if (said.code !== 0) return undefined;
+		const [top, head] = said.stdout.trim().split("\n");
 		if (top === undefined || realpathSync(top) !== realpathSync(path)) {
 			return undefined;
 		}
+		return head !== undefined && COMMIT.test(head) ? head : undefined;
 	} catch {
-		// A folder that can't be followed is not known to be the tree read.
+		// A carry never stops for what it says: by now every tree is
+		// staged, and a git that can't be asked, or a folder that can't
+		// be followed, only leaves a tree named without its commit.
 		return undefined;
 	}
-	return head !== undefined && COMMIT.test(head) ? head : undefined;
 }
 
 /**
@@ -122,7 +145,9 @@ async function headAt(exec: Exec, path: string): Promise<string | undefined> {
  * stood at; nothing where it left none. A tree gone from this machine
  * is left out, since nothing of it stays: a record outlives a tree
  * removed by hand, and one carry met sixteen such among eighteen
- * trees (carry-away.ts).
+ * trees (carry-away.ts). Git is asked only of the trees that are
+ * named, and the rest are counted: one carry was given 87 trees on no
+ * branch, and on a room each asking also reads the tree's settings.
  */
 export async function treesLeftBy(
 	exec: Exec,
@@ -130,8 +155,13 @@ export async function treesLeftBy(
 	home: string,
 ): Promise<{ readonly treesLeft?: TreesLeft }> {
 	const left: TreeLeft[] = [];
+	let unasked = 0;
 	for (const { kind, path, why } of trees) {
 		if (kind === "carried" || standing(path).kind === "gone") continue;
+		if (left.length === MOST_NAMED) {
+			unasked += 1;
+			continue;
+		}
 		const head = await headAt(exec, path);
 		left.push({
 			path: cutMiddle(withinHome(path, home), PATH_SAID),
@@ -139,16 +169,7 @@ export async function treesLeftBy(
 			...(head === undefined ? {} : { head }),
 		});
 	}
-	return left.length === 0 ? {} : { treesLeft: namedOf(left) };
-}
-
-/** `value` where it names a folder within home, or whole, climbing nowhere. */
-function isPlace(value: unknown): value is string {
-	return (
-		typeof value === "string" &&
-		(value === "~" || value.startsWith("~/") || value.startsWith("/")) &&
-		!value.split("/").includes("..")
-	);
+	return left.length === 0 ? {} : { treesLeft: namedOf(left, unasked) };
 }
 
 /** `text` on one line, cut to `most` by `cut`, its codes shown. */
@@ -167,18 +188,32 @@ function saidOn(
  * taken in the done file's order, its path and why cut and on one
  * line and its commit only where it is one, as many as a record has
  * room to name; one out of shape is counted with those the done file
- * only counts.
+ * only counts. A path is judged as it was written and again as it is
+ * said, since folding or cutting one can leave it climbing. One the
+ * done file also hands the arrival as carried is taken for none: the
+ * arrival has placed it by now, and would say it brought none.
  */
 export function treesLeftIn(handover: Handover): TreesLeft | undefined {
 	const said = handover.treesLeft;
 	if (!isRecord(said) || !Array.isArray(said.trees)) return undefined;
+	const brought = new Set(handover.trees.map(({ path }) => path));
 	const inShape: TreeLeft[] = [];
+	let came = 0;
 	for (const one of said.trees) {
+		// The rest are only counted, so none of them is folded: a done
+		// file may hold millions.
+		if (inShape.length === MOST_NAMED) break;
 		if (!isRecord(one)) continue;
 		const { path, why, head } = one;
 		if (!isPlace(path) || typeof why !== "string") continue;
+		if (brought.has(path)) {
+			came += 1;
+			continue;
+		}
+		const place = saidOn(path, PATH_SAID, cutMiddle);
+		if (!isPlace(place)) continue;
 		inShape.push({
-			path: saidOn(path, PATH_SAID, cutMiddle),
+			path: place,
 			why: saidOn(why, WHY_SAID, cutWhole),
 			...(typeof head === "string" && COMMIT.test(head) ? { head } : {}),
 		});
@@ -187,9 +222,12 @@ export function treesLeftIn(handover: Handover): TreesLeft | undefined {
 		typeof said.more === "number" &&
 		Number.isSafeInteger(said.more) &&
 		said.more >= 0
-			? said.more
+			? Math.min(said.more, MOST_COUNTED)
 			: 0;
-	const left = namedOf(inShape, said.trees.length - inShape.length + counted);
+	const left = namedOf(
+		inShape,
+		said.trees.length - inShape.length - came + counted,
+	);
 	return left.trees.length === 0 && left.more === undefined ? undefined : left;
 }
 
@@ -210,35 +248,53 @@ export function treesLeftSaid(left: TreesLeft, from: string): string {
 			`${path}${head === undefined ? "" : ` at ${head.slice(0, 12)}`} (${why})`,
 	);
 	const more = left.more === undefined ? [] : [`and ${left.more} more`];
-	return `its carry left ${count(all, "tree")} on ${from}, which holds ${all === 1 ? "it" : "them"} while it stands: ${[...named, ...more].join("; ")}`;
+	const which =
+		named.length === 0
+			? "its done file names none of them in a shape that can be said on"
+			: [...named, ...more].join("; ");
+	return `its carry left ${count(all, "tree")} on ${from}, which holds ${all === 1 ? "it" : "them"} while it stands: ${which}`;
+}
+
+/** `text` inside quotes it can't close, as words another wrote. */
+function quoted(text: string): string {
+	return `"${plainQuotes(text)}"`;
 }
 
 /**
  * Tells `session`, through its steer inbox under `root`, of the trees
  * `left` names that its carry left on `from`: it alone knows whether
- * it needs one, and nothing else it reads says one is missing.
- * Answers the steer's file name.
+ * it needs one, and nothing else it reads says one is missing. What
+ * it says is the done file's word, and said as that: the arrival
+ * looked at no path here, so it says only that the carry brought
+ * none, and each path and why is quoted. `record` is where the
+ * arrival's record lies, where one was written, which names those
+ * the steer only counts. Answers the steer's file name.
  */
 export function tellTreesLeft(
 	root: string,
 	session: string,
 	left: TreesLeft,
 	from: string,
+	record?: string,
 ): string {
 	const all = countOf(left);
 	const told = left.trees
 		.slice(0, MOST_TOLD)
 		.map(
 			({ path, why, head }) =>
-				`${path}${head === undefined ? "" : `, at commit ${head}`}: ${why}`,
+				`${quoted(path)}${head === undefined ? "" : ` at commit ${head}`}, because ${quoted(why)}`,
 		);
 	const untold = all - told.length;
-	const rest =
-		untold > 0
-			? ` And ${untold} more; its arrival's record in its quest's scratch names those its done file named (arrivals/${session}.json).`
-			: "";
+	const kept =
+		record === undefined
+			? ""
+			: `; its arrival's record names those its done file named, ${quoted(oneLine(record))}`;
+	const which =
+		told.length === 0
+			? "It names none of them in a shape that can be said on."
+			: `In the done file's own words, which nothing here checked: ${told.join("; ")}.${untold > 0 ? ` And ${untold} more${kept}.` : ""}`;
 	return giveSteer(root, sessionAddress(session), {
-		text: `This session's carry left ${count(all, "tree")} on ${from}, the machine it came from: ${all === 1 ? "it is not" : "none of them is"} on this machine. ${told.join(" ")}${rest} A tree left at a commit its origin holds is cut again here at that commit, with the \`work\` tool. What was changed in one and never committed, and a commit no remote holds, are on ${from} alone and go when that machine does: if this session needs any of it, say so now to whoever keeps ${from}, before it is stopped.`,
+		text: `Its done file says this session's carry left ${count(all, "tree")} on ${from}, the machine it came from, and ${all === 1 ? "didn't bring it here" : "brought none of them here"}. ${which} A tree left at a commit its origin holds can be cut again here at that commit, with the \`work\` tool. What was changed in one and never committed, and a commit no remote holds, are on ${from} alone and go when that machine does: if this session needs any of it, say so now to whoever keeps ${from}, before it is stopped.`,
 		from: FROM_MACHINE,
 		by: PI_CARRY,
 		at: new Date().toISOString(),

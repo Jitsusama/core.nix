@@ -316,7 +316,7 @@ function isPlain(value: unknown): value is string {
 }
 
 /** A folder within home, or a whole path, never climbing out of where it names. */
-function isPlace(value: unknown): value is string {
+export function isPlace(value: unknown): value is string {
 	if (typeof value !== "string") return false;
 	if (value !== "~" && !value.startsWith("~/") && !value.startsWith("/")) {
 		return false;

@@ -517,8 +517,9 @@ export async function carryQuestTrees(
 			watch.fail("tree");
 			return { trees: [...last, ...heldBackWith(first.path, paths, [])] };
 		}
+		const aside = ownSettingsAsideOnRoom(exec, room);
 		const trees = await stageTrees(
-			ownSettingsAsideOnRoom(exec, room),
+			aside,
 			paths,
 			stage.folder,
 			home,
@@ -543,6 +544,7 @@ export async function carryQuestTrees(
 			await watch.step("place", () => stage.place(filesOf(trees), earlier));
 			return { trees };
 		}
+		const left = await treesLeftBy(aside, trees, home);
 		// Sized where they are staged, before placing moves them.
 		const sizes = sizesIn(stage.folder, filesOf(trees));
 		// Placing is the done step's, so its time and any failure land there.
@@ -555,6 +557,7 @@ export async function carryQuestTrees(
 					cwd: "~",
 					trees: handed,
 					at: writtenAt(),
+					...left,
 					...sizes,
 				}),
 			);

@@ -454,12 +454,14 @@ describe("what the machine says of the trees an arrival's carry left", () => {
 			kind: "sessions",
 			sessions: [{ id: SESSION, cwd: "/home/w" }],
 		});
-		handed.ended(true);
+		handed.ended(true, "/home/w/scratch/arrivals/it.json");
 
 		const [steer] = told();
 		expect(steer).toContain('"~/src/left-4"');
 		expect(steer).not.toContain('"~/src/left-5"');
-		expect(steer).toContain("And 2 more");
+		expect(steer).toContain(
+			'And 2 more; its arrival\'s record names those its done file named, "/home/w/scratch/arrivals/it.json".',
+		);
 	});
 
 	it("says so where the done file named none in a shape that can be said on", () => {
@@ -494,7 +496,7 @@ describe("what the machine says of the trees an arrival's carry left", () => {
 
 		expect(told()).toEqual([]);
 		expect(warned[1]).toBe(
-			`${SESSION} isn't steered of the trees its carry left, since its arrival didn't end whole or a copy of it here may answer its address: its arrival's record names them.`,
+			`${SESSION} isn't steered of the trees its carry left, since its arrival didn't end whole or a copy of it here may answer its address: they are named above, and in its arrival's record where one was written.`,
 		);
 		expect(handed.laid()).toEqual({ treesLeft: LEFT });
 	});

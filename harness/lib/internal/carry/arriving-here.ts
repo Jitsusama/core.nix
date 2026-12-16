@@ -65,9 +65,11 @@ export interface ArrivesHere {
 	/**
 	 * Tells what is left to tell once the arrival has said its last
 	 * line, the trees its carry left among it where its log was placed
-	 * here; answers the steers' file names.
+	 * here and `tell` says the session may be told; answers the
+	 * steers' file names. `record` is where the arrival's record lies,
+	 * where one was written.
 	 */
-	readonly ended: () => readonly string[];
+	readonly ended: (tell: boolean, record?: string) => readonly string[];
 }
 
 /**
@@ -80,9 +82,15 @@ export interface ArrivesHere {
  * what the session left here where nothing says. Each line is kept
  * as it is said, for what is left to tell as the arrival ends. The
  * trees its carry left are told to the session only once its log is
- * placed here, since a steer waits on a session that starts; a
- * telling that can't be written is said to `warn`, and its record
- * names them either way.
+ * placed here, by the last word the arrival said of it, and only
+ * where whoever ends the arrival says to tell: a steer waits on a
+ * session that starts, an arrival that didn't end whole starts none
+ * and is tried again, which would tell once for each try, and a copy
+ * of the session here that answers its address would take the word
+ * of a carry it never made. The tellings of trees on this machine
+ * beside it hold for whichever copy answers, and go either way. A
+ * telling withheld, or one that can't be written, is said to `warn`,
+ * and its record names the trees either way.
  */
 export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const said: ArrivalLine[] = [];
@@ -90,16 +98,25 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const trees = treeTeller(steers, session, records, warn);
 	let scratch: ScratchLaid | undefined;
 	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
-	const placed = () =>
-		said.some(
-			(line) =>
-				line.kind === "sessions" &&
-				line.sessions.some(({ id }) => id === session),
+	const placed = () => {
+		// A stop heard while placing says, after the line that named the
+		// session, that none stands here: the last such line is the word.
+		const last = said.filter((line) => line.kind === "sessions").at(-1);
+		return (
+			last?.kind === "sessions" &&
+			last.sessions.some(({ id }) => id === session)
 		);
-	const toldOfLeft = (): string[] => {
+	};
+	const toldOfLeft = (tell: boolean, record?: string): string[] => {
 		if (left === undefined || !placed()) return [];
+		if (!tell) {
+			warn(
+				`${session} isn't steered of the trees its carry left, since its arrival didn't end whole or a copy of it here may answer its address: they are named above, and in its arrival's record where one was written.`,
+			);
+			return [];
+		}
 		try {
-			return [tellTreesLeft(steers, session, left.trees, left.from)];
+			return [tellTreesLeft(steers, session, left.trees, left.from, record)];
 		} catch (error) {
 			warn(
 				`couldn't tell ${session} of the trees its carry left: ${messageOf(error)}`,
@@ -123,9 +140,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 				const line = laidSaid(laid, from);
 				if (line !== undefined) warn(line);
 			},
-			treesLeft: (trees, from) => {
-				left = { trees, from };
-				warn(treesLeftSaid(trees, from));
+			treesLeft: (named, from) => {
+				left = { trees: named, from };
+				warn(treesLeftSaid(named, from));
 			},
 		},
 		said,
@@ -133,6 +150,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 			...(scratch === undefined ? {} : { scratch }),
 			...(left === undefined ? {} : { treesLeft: left.trees }),
 		}),
-		ended: () => [...trees.ended(said), ...toldOfLeft()],
+		ended: (tell, record) => [
+			...trees.ended(said),
+			...toldOfLeft(tell, record),
+		],
 	};
 }
