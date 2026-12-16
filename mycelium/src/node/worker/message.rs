@@ -58,8 +58,10 @@ impl From<&str> for Unsaid {
 /// ([`mesh::omni_said`]), and one that isn't refuses the message rather
 /// than send it short of what its text counts on, in words that end
 /// by saying what isn't refused so and, by what refused it, what the
-/// session does or whom it tells. Anything else in it
-/// is let go. Its process is `pid`, the
+/// session does or whom it tells. A `program` refuses it too: only
+/// a node writes that, on a line it says under its own name, and a
+/// line kept without it would read as one no program said. Anything
+/// else in it is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where
 /// every one is 1, and the harness hands a peer only what a process
@@ -101,6 +103,11 @@ pub(super) fn rebuilt(
         .any(|name| name.eq_ignore_ascii_case(from))
     {
         return Err(format!("{from} isn't a name of {}, present here", holding.session).into());
+    }
+    if message.get("program").is_some_and(|said| !said.is_null()) {
+        let why = "a worker's line names no program, which only a node writes, for a process \
+                   that is no session; say it with no program";
+        return Err(why.into());
     }
     let to = targets(message.get("to"))?;
     let text = words("text")?.ok_or("a message says something")?;

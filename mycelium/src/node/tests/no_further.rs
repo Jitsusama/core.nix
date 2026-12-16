@@ -56,7 +56,7 @@ pub(super) fn worker(dir: &Path, store: &Memory) -> Shared<Memory> {
 /// to each of `to`.
 fn sends(skiff: &Shared<Memory>, from: &str, to: &[&str]) -> Reply {
     let groups = to.iter().map(|said| Group::said(said).expect("a group"));
-    skiff.answer(Request::Send(Draft {
+    let draft = Draft {
         from: from.to_owned(),
         groups: groups.collect(),
         intent: None,
@@ -64,7 +64,8 @@ fn sends(skiff: &Shared<Memory>, from: &str, to: &[&str]) -> Reply {
         re: None,
         realm: None,
         proposes: false,
-    }))
+    };
+    skiff.answer(Request::Send(draft.into()))
 }
 
 /// What `skiff` refuses a line as `from` in, where it refuses it:

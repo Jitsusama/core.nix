@@ -33,6 +33,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
+- `sending.rs`: what `mycelium send` takes: who says the line, a
+  session by its name or a program that is no session by its label,
+  and what the node is asked to send for either.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
