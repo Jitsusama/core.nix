@@ -45,9 +45,29 @@ PanelWindow {
 
     onFigureChanged: tell()
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
+            begunAsShown = meter.FramePresentation.framesBegun;
+            handed = 0;
             meter.FramePresentation.ask();
+        }
         tell();
+    }
+
+    // The frames Qt had begun as it last showed, and how many it has handed
+    // niri since, for the line one that goes unseen says: none begun is a
+    // window Qt never drew, some handed a compositor that said none shown.
+    // A meter shown on a loaded builder got no frame in its ten seconds
+    // while the cat beside it got 161, and nothing said which it was (the
+    // looks test, twice on 15 and 16 December).
+    property int begunAsShown: 0
+    property int handed: 0
+
+    Connections {
+        target: card.Window.window
+
+        function onFrameSwapped() {
+            meter.handed += 1;
+        }
     }
 
     // Its moment begins as niri says it showed a frame of it, asked again
@@ -97,8 +117,13 @@ PanelWindow {
         // Said to the desktop test as it's spent, with what spent it: its
         // moment from the frame that began it, or its most.
         onSpent: (wasSeen, lasted) => {
-            if (!wasSeen)
-                console.warn(`meter: ${meter.name} went unseen, no frame of it said shown`);
+            if (!wasSeen) {
+                const begun = meter.FramePresentation.framesBegun - meter.begunAsShown;
+                const drawn = card.Window.window;
+                console.warn(`meter: ${meter.name} went unseen, no frame of it said shown: `
+                    + `${begun} begun and ${meter.handed} handed to niri since it showed, `
+                    + `its window ${drawn?.width ?? 0} by ${drawn?.height ?? 0}`);
+            }
             if (Options.reports)
                 Report.say(`spent ${meter.name} ${lasted ? "in its moment" : "at its most"}`);
             meter.spent();
