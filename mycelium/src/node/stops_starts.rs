@@ -50,7 +50,7 @@ use tokio::time::Instant;
 use super::Shared;
 use super::demand::names_a_machine;
 use crate::balance::{self, Reading, Watch, Would};
-use crate::facts::{self, HEARD_WITHIN, Looks, Seen, StopsAndStarts};
+use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
 
@@ -235,8 +235,6 @@ fn judged(machines: &[facts::Machine]) -> Vec<facts::Machine> {
 /// a node that starts again, or whose word was off, begins anew.
 #[derive(Debug, Default)]
 pub(super) struct Looking {
-    /// When it first looked.
-    began: Option<Instant>,
     looks: Looks,
     watch: Watch,
     stood: StoodBack,
@@ -255,17 +253,9 @@ impl Looking {
         mut reading: Reading,
         now: Instant,
     ) -> (Line, Option<String>) {
-        let began = *self.began.get_or_insert(now);
-        let listening = now.saturating_duration_since(began) < HEARD_WITHIN;
         self.looks.see(&judged(machines), now);
-        let seen = self.looks.seen(now);
-        let yields_to = (seen.iter())
-            .find(|(name, seen)| name.as_str() < own && *seen == Seen::Heard)
-            .map(|(name, _)| name.clone());
-        let mut unknown: Vec<String> = (seen.iter())
-            .filter(|(name, seen)| name != own && *seen == Seen::Unknown)
-            .map(|(name, _)| name.clone())
-            .collect();
+        let read = self.looks.judged(own, now);
+        let mut unknown = read.unknown;
         let said = self.stood.say(&unknown, now);
         let unknown_more = unknown.len().saturating_sub(NAMED_AT_MOST);
         unknown.truncate(NAMED_AT_MOST);
@@ -274,9 +264,9 @@ impl Looking {
             at: reading.at,
             machine: own.to_owned(),
             word: DRY,
-            acts: !listening && facts::acts(own, &seen),
-            listening,
-            yields_to,
+            acts: read.acts,
+            listening: read.listens,
+            yields_to: read.yields_to,
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),

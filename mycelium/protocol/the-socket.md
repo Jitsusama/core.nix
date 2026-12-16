@@ -1937,7 +1937,10 @@ it does for 180 s from its own first look, when a link may not yet
 have spoken of a machine that looks. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
-stood since it was first met, and said again changed it is heard. A
+stood since it was first met, and said again changed it is heard.
+One whose record the judging node's store holds no longer stays met
+so for 180 s from the last look that held it, and is then forgotten
+and met anew at its return. A
 node sees it only of a machine its own
 link reaches, since a machine's record is written by the end of the
 link with that machine and passed on by no third; so two such nodes
