@@ -1,9 +1,10 @@
 //! The lines a sending leaves to the machines their senders live
 //! on: which lines kept here were said under a name only another
 //! machine's session holds, the count of those left, and what the
-//! log is told of them.
+//! log is told of them; and who holds a name, for the node that
+//! judges a line as a client says it.
 
-use crate::link::{End, cut, id_said, kept_standing, names, stands};
+use crate::link::{End, answers_to, cut, id_said, kept_standing, names, stands};
 use crate::store;
 use crate::store::{Reading, Store};
 use serde_json::Value;
@@ -67,6 +68,47 @@ fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
         }
     }
     elsewhere.difference(&here).cloned().collect()
+}
+
+/// Who holds a name a line is said under, as one reading of the
+/// presences held here has it, by the rule an end leaves a line by
+/// ([`End::said_by_anothers`]): what a node asks of a line a client
+/// says before it keeps it, so its answer and its links judge the
+/// name alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holder {
+    /// A session of this machine answers to it.
+    Here,
+    /// Only sessions of other machines hold it
+    /// ([`held_elsewhere_alone`]).
+    Elsewhere,
+    /// No session holds it: no presence held answers to it, or only
+    /// those of other machines that hold it no longer.
+    Nobody,
+}
+
+/// Who holds `name` as `reading` has it; none where the reading came
+/// up short, which tells no more of a name than one that failed.
+pub(crate) fn holder(reading: &Reading, name: &str) -> Option<Holder> {
+    if !reading.whole || reading.left_out {
+        return None;
+    }
+    if held_elsewhere_alone(reading).contains(&name.to_ascii_lowercase()) {
+        return Some(Holder::Elsewhere);
+    }
+    let here = (reading.presences.iter())
+        .any(|presence| presence.elsewhere.is_none() && answers_to(presence, name));
+    Some(if here { Holder::Here } else { Holder::Nobody })
+}
+
+/// The sessions of this machine that answer to `name`, as `reading`
+/// has them, each by its id: those a node asks its judge of what
+/// leaves of, for a line said under the name ([`Holder::Here`]).
+pub(crate) fn answering_here<'a>(reading: &'a Reading, name: &str) -> Vec<&'a str> {
+    (reading.presences.iter())
+        .filter(|presence| presence.elsewhere.is_none() && answers_to(presence, name))
+        .map(|presence| presence.session.as_str())
+        .collect()
 }
 
 /// Whether `presence` holds `name`, one it answers to, by its own

@@ -120,6 +120,24 @@ QtObject {
             [null, { x: 100, y: 20 }, true]);
         expect("the cat never leaves its seat",
             visited.every(frame => frame.cat.x === 100), true);
+        // Joel, 2026-12-16 06:19Z: "the puppy needs more attention on the quality of its
+        // animations and natural flow of what it does". All its way in and all its way off
+        // she sat staring out past it. Which way her eyes are as she's drawn at `t` of
+        // `visit`: her drawing's own way, turned where she's mirrored.
+        const gazes = (visit, t) => {
+            const one = Games.frame(visit, t);
+            const drawn = { lookingOver: 1, lookingAbout: -1 }[one.pose] ?? 0;
+            return one.facing > 0 ? -drawn : drawn;
+        };
+        const goes = visit => visit.beats.find(each => each.name === "watches").begins;
+        const here = visit => visit.beats.find(each => each.name === "waits").ends;
+        expect("her eyes go to it as it nears and follow it as it sets off, on either side of her",
+            [gazes(played, here(played) - 1), gazes(played, goes(played)),
+                gazes(left, here(left) - 1), gazes(left, goes(left))], [1, 1, -1, -1]);
+        expect("while it's far off she looks out front: they're on it a second and a half each way",
+            [gazes(played, here(played) - 1510), gazes(played, here(played) - 1490),
+                gazes(played, goes(played) + 1800), gazes(played, goes(played) + 1820)],
+            [0, 1, 1, 0]);
         expect("the theme's slowdown stretches all of it",
             Puppy.visit(Seated.sat({ slowdown: 2 })).ends, played.ends * 2);
         // Its gap and itself, ten cells, take a column 23 across from 95,

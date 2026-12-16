@@ -15,7 +15,7 @@ const MOST_READ: u64 = 1024 * 1024;
 /// The last line of a whole record, as the machine that keeps it writes one.
 const ENDS: &str = "End of the record.";
 
-/// The record is written each half hour; one this many seconds old has
+/// The record is written each hour or oftener; one this many seconds old has
 /// stopped coming, as its page says too (../open-work-page.py).
 pub const STOPPED: u64 = 2 * 60 * 60;
 
@@ -46,15 +46,21 @@ pub enum Unread {
     Failed(io::Error),
 }
 
-/// How many items in how many quests a record's first line counts, as
-/// `OPEN WORK WITH NO LIVE OWNER: 57 items in 24 quests`, where it reads so.
+/// How many items in how many hyphae a record's first line counts, as
+/// `OPEN WORK WITH NO LIVE OWNER: 57 items in 24 hyphae`, where it reads so.
+/// A record written before 17 December 2026 counts them as quests, and
+/// is read the same.
 pub fn counted(first: &str) -> Option<(u64, u64)> {
     let (_, count) = first.rsplit_once(": ")?;
     let words: Vec<&str> = count.split_whitespace().collect();
     match words.as_slice() {
-        [items, "item" | "items", "in", quests, "quest" | "quests"] => {
-            Some((items.parse().ok()?, quests.parse().ok()?))
-        }
+        [
+            items,
+            "item" | "items",
+            "in",
+            quests,
+            "hypha" | "hyphae" | "quest" | "quests",
+        ] => Some((items.parse().ok()?, quests.parse().ok()?)),
         _ => None,
     }
 }
@@ -202,6 +208,21 @@ mod tests {
     }
 
     #[test]
+    fn the_opening_stops_before_the_first_part_a_machine_writes_of_its_own_quests() {
+        // As open-work-record.py writes it: its counts, what it was read from, then its
+        // parts, each headed at the margin by its figure.
+        let whole = "OPEN WORK WITH NO LIVE OWNER: 1 item in 1 quest\nDRIVING OR ACTIVE AMONG \
+            THEM: 1 item in 1 quest\n\nWritten today by the machine that keeps the quests.\n\n\
+            1. DRIVING OR ACTIVE: 1 item in 1 quest\n\n  A Quest  [ABCDEF]\n    - An item.\n\n\
+            End of the record.\n";
+        let record = Record::of(whole, 0).expect("it ends as a whole record does");
+        assert_eq!(
+            record.opening().last().map(String::as_str),
+            Some("Written today by the machine that keeps the quests.")
+        );
+    }
+
+    #[test]
     fn a_second_line_that_counts_a_part_is_kept_in_the_opening() {
         // As the machine that keeps the record writes it now: the part of the first line's
         // items whose quests are driving or active, on a line of its own under it.
@@ -240,6 +261,12 @@ mod tests {
             Some((57, 24))
         );
         assert_eq!(counted("OPEN WORK: 1 item in 1 quest"), Some((1, 1)));
+        assert_eq!(
+            counted("OPEN WORK WITH NO LIVE OWNER: 57 items in 24 hyphae"),
+            Some((57, 24)),
+            "as a record written since counts them"
+        );
+        assert_eq!(counted("OPEN WORK: 1 item in 1 hypha"), Some((1, 1)));
         assert_eq!(counted("OPEN WORK: none"), None);
         assert_eq!(counted("No count here"), None);
     }

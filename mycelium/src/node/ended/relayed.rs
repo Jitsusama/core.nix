@@ -59,10 +59,8 @@ const RELAYED_MOST: u64 = 8 << 20;
 #[derive(Debug)]
 pub struct Relayed {
     first: jiff::Timestamp,
-    /// Each end relayed by machine and hold: when, and at how many
-    /// of this node's looks running its hold was seen standing
-    /// since, which no file keeps.
-    ends: Mutex<HashMap<(String, String), (jiff::Timestamp, u32)>>,
+    /// Each end relayed, by machine and hold.
+    ends: Mutex<HashMap<(String, String), Noted>>,
     /// When this node last looked for them standing, which no file
     /// keeps: a node started again has looked at none.
     looked: Mutex<Option<jiff::Timestamp>>,
@@ -74,17 +72,25 @@ pub struct Relayed {
     kept: Option<PathBuf>,
 }
 
+/// What is kept of an end relayed: when, at how many of this node's
+/// looks running its hold was seen standing since, which no file
+/// keeps, and whether it went to the link unanswered.
+type Noted = (jiff::Timestamp, u32, bool);
+
 /// A line of the file of relayed ends.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 enum Line {
     /// When the file was first kept.
     First { first: jiff::Timestamp },
-    /// An end relayed: the hold, its machine and when.
+    /// An end relayed: the hold, its machine and when, and that no
+    /// answer came to it, left out of one its machine answered.
     End {
         machine: String,
         held: String,
         at: jiff::Timestamp,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        unanswered: bool,
     },
     /// A going that was a move on: the session, the machine it left,
     /// the `at` of what it last said there, and when it was seen.
@@ -154,8 +160,13 @@ impl Relayed {
         for line in lines {
             match serde_json::from_slice::<Line>(line) {
                 Ok(Line::First { first: said }) => first = first.or(Some(said)),
-                Ok(Line::End { machine, held, at }) => {
-                    ends.insert((machine, held), (at, 0));
+                Ok(Line::End {
+                    machine,
+                    held,
+                    at,
+                    unanswered,
+                }) => {
+                    ends.insert((machine, held), (at, 0, unanswered));
                 }
                 Ok(Line::Went {
                     machine,
@@ -193,12 +204,61 @@ impl Relayed {
     /// Where the file can't be written, naming it: the end is kept
     /// for this node's life all the same.
     pub fn noted(&self, machine: &str, held: &str, now: jiff::Timestamp) -> io::Result<()> {
+        self.kept((machine, held), now, false)
+    }
+
+    /// Notes an end of the hold `held` on `machine` that this node
+    /// asked at `asked` and that went to the link unanswered, as
+    /// [`Self::noted`] notes one that machine took. The hold may
+    /// have ended or may run on, so it is kept apart from an end
+    /// answered ([`Self::unanswered`]) until one is
+    /// ([`Self::noted`]); an end that machine answered since
+    /// [`RELAYED_FOR`] before stays answered.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::noted`].
+    pub fn asked(&self, machine: &str, held: &str, asked: jiff::Timestamp) -> io::Result<()> {
+        self.kept((machine, held), asked, true)
+    }
+
+    /// Keeps an end of `held` on `machine` at `now`, as one that
+    /// went `unanswered` or not, and writes what is kept.
+    fn kept(
+        &self,
+        (machine, held): (&str, &str),
+        now: jiff::Timestamp,
+        unanswered: bool,
+    ) -> io::Result<()> {
         {
             let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
-            ends.retain(|_, (at, _)| now.duration_since(*at).abs() <= RELAYED_FOR);
-            ends.insert((machine.to_owned(), held.to_owned()), (now, 0));
+            ends.retain(|_, (at, ..)| now.duration_since(*at).abs() <= RELAYED_FOR);
+            let end = (machine.to_owned(), held.to_owned());
+            let answered = ends.get(&end).is_some_and(|(.., unanswered)| !unanswered);
+            ends.insert(end, (now, 0, unanswered && !answered));
         }
         self.write()
+    }
+
+    /// When this node asked the end of the hold `held` on `machine`
+    /// that it keeps as gone to the link unanswered, within
+    /// [`RELAYED_FOR`] of `now`, either side; none where it keeps no
+    /// end of that hold, or one its machine answered.
+    #[must_use]
+    pub fn unanswered(
+        &self,
+        machine: &str,
+        held: &str,
+        now: jiff::Timestamp,
+    ) -> Option<jiff::Timestamp> {
+        self.ends
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&(machine.to_owned(), held.to_owned()))
+            .filter(|(at, _, unanswered)| {
+                *unanswered && now.duration_since(*at).abs() <= RELAYED_FOR
+            })
+            .map(|(at, ..)| *at)
     }
 
     /// Whether an end of the hold `held` on `machine` is kept as
@@ -212,7 +272,7 @@ impl Relayed {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&(machine.to_owned(), held.to_owned()))
-            .is_some_and(|(at, _)| now.duration_since(*at).abs() <= RELAYED_FOR)
+            .is_some_and(|(at, ..)| now.duration_since(*at).abs() <= RELAYED_FOR)
     }
 
     /// Takes one look at `standing`, the holds elsewhere a session
@@ -255,7 +315,7 @@ impl Relayed {
                 return (stood, Ok(()));
             }
             let standing: HashSet<(&str, &str)> = standing.collect();
-            ends.retain(|(machine, held), (at, looks)| {
+            ends.retain(|(machine, held), (at, looks, _)| {
                 if !standing.contains(&(machine.as_str(), held.as_str())) {
                     *looks = 0;
                     return true;
@@ -328,10 +388,11 @@ impl Relayed {
         let ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
         let went = self.went.lock().unwrap_or_else(PoisonError::into_inner);
         let first = Line::First { first: self.first };
-        let ends = ends.iter().map(|((machine, held), (at, _))| Line::End {
+        let ends = (ends.iter()).map(|((machine, held), (at, _, unanswered))| Line::End {
             machine: machine.clone(),
             held: held.clone(),
             at: *at,
+            unanswered: *unanswered,
         });
         let went = went
             .iter()

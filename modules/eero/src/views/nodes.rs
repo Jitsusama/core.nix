@@ -380,22 +380,31 @@ pub fn radio_table(with_node: bool) -> Table {
     }
     aligns.extend([
         Align::Right,
-        Align::Point,
-        Align::Point,
-        Align::Point,
+        Align::Right,
+        Align::Right,
+        Align::Right,
         Align::Left,
         Align::Right,
         Align::Left,
     ]);
-    headings.extend(["channel", "width", "power", "busy", "", "devices", "BSSID"]);
+    // Each figure's unit is the same on every row, so it sits in the head.
+    headings.extend([
+        "channel",
+        "width MHz",
+        "power dBm",
+        "busy %",
+        "",
+        "devices",
+        "BSSID",
+    ]);
     let mut table = Table::new(&aligns);
     table.header(&headings);
     // How busy a radio is, in figures, stays after its graph goes, and
     // after its channel and its count of devices.
     table.gives_way(vec![
         table.under("BSSID"),
-        table.under("power"),
-        table.under("width"),
+        table.under("power dBm"),
+        table.under("width MHz"),
         table.under(""),
         table.under("channel"),
         table.under("devices"),
@@ -419,9 +428,9 @@ pub fn radio_row(
     }
     cells.extend([
         maybe(radio.channel, |channel| vec![plain(channel.to_string())]),
-        maybe(radio.width_mhz, |mhz| figure(mhz.to_string(), "MHz")),
-        maybe(radio.power_dbm, |dbm| figure(signed(dbm.into()), "dBm")),
-        maybe(radio.busy_pct, |pct| figure(pct.to_string(), "%")),
+        maybe(radio.width_mhz, |mhz| vec![plain(mhz.to_string())]),
+        maybe(radio.power_dbm, |dbm| vec![plain(signed(dbm.into()))]),
+        maybe(radio.busy_pct, |pct| vec![plain(pct.to_string())]),
         maybe(radio.busy_pct, |pct| {
             bar(
                 f64::from(pct) / 100.0,

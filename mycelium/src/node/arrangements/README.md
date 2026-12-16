@@ -11,5 +11,14 @@ What `../arrangements.rs` keeps apart from itself:
   new one past that taking the place of the
   one ended longest ago and refused where none is ended; one the file
   can't take is refused, what stood standing; and each kept, ended
-  ones among them, as a record of the kind `arrangement`.
+  ones among them, as a record of the kind `arrangement`; one a
+  link brought kept with the machine that told it, only where it
+  takes the place of the one held and never from more than 300
+  seconds past this node's clock; and every one made here handed to
+  what tells the node's links, as the node starts and each time
+  those change, one a link brought handed to none.
 - `kept/`: its cases.
+- `heard.rs`: an arrangement a link heard at its other end, taken
+  from whom a bidding a link heard is and kept where it takes the
+  place of the one held; the name it is handed in held to a
+  machine's, and what a refusal shows of why held to 140 letters.

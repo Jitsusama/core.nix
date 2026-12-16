@@ -37,8 +37,31 @@
 # whatever a session wrote, so the unit is held to what it is for: it can
 # write only that folder and its own state, and reaches no network.
 #
-# The record kept there comes back into the same folder as plain text,
-# `open-work.txt`. Where the account serves local sites, a second timer
+# The record of open work is that list read against who is live: each
+# open quest that leaves lines open with no live cell on it, what quests
+# that ended lately left that nobody has spoken for, and each quest
+# still marked open that leaves nothing and has nobody on it. On an
+# account whose machine runs a node, the list's pass starts a second
+# unit once it has written, which writes the record here from the list
+# and what each realm's node says of its cells (open-work-record.py
+# says how), and a timer starts it again at forty past, since who is
+# live moves within the hour. It is `open-work.txt` in the
+# same folder, with its figures beside it as `open-work-counts.json`:
+# a reading of the machine's own state, which no session has to keep.
+# What whoever answers for a quest said of it, which no file of the
+# quest's holds, is read from `open-work-words.json` there where one is
+# kept. The unit is given no fence of its own, since the node takes a
+# program in one for an agent's; the program itself reads every file
+# through no link, under a bound and against the index, and writes the
+# two files it lays and nothing else. A pass that can't read the list
+# whole or ask a node, or that finds the list over two hours old,
+# writes nothing, so the record that stands says what it said and its
+# page says how old it is: a list that stops takes its record with it.
+# On an account whose
+# machine runs no node, the record is another machine's to keep, and
+# comes back into the same folder under the same name.
+#
+# Where the account serves local sites, a second timer
 # lays it as their open-work page (open-work-page.py says how), so the
 # page follows the record with no hand. The text is another machine's, so
 # the page is made here from it, every character escaped, and the unit
@@ -48,7 +71,8 @@
 # page that shows the last one and says how old it is. The page is this
 # unit's alone to write: a row for it among the sites' must ask for no
 # strip, which the home would write into it and the next pass take out
-# again.
+# again. The page reads the record as another machine's words wherever
+# it was written, since the lines in it are whatever a session wrote.
 #
 # `open-work`, on that account's path, says the same kept record in a
 # terminal, set to its width: how much is open and where it sits, or
@@ -58,6 +82,7 @@
 # how many items no live cell holds, as each pass that lays the page
 # writes it in its state (OpenWork.qml): the record reached by a press,
 # with nothing typed in a terminal.
+{ mycelium }:
 {
   config,
   lib,
@@ -67,6 +92,14 @@
 let
   inherit (config.jitsusama.open-quests) into;
   package = pkgs.callPackage ./package.nix { };
+  node = lib.getExe mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  joined = config.jitsusama.mycelium or { };
+  # The realms this account's machine runs a node in, the home one first:
+  # each is asked which cells are there.
+  realms =
+    lib.optional ((joined.realm or null) != null) joined.realm
+    ++ lib.attrNames (joined.alsoJoins or { });
+  recorded = pkgs.stdenv.hostPlatform.isLinux && into != null && realms != [ ];
   quests = "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
   # Where the harness keeps each line the person said, a file a day. An
   # account whose harness keeps none yet has no such folder, which the
@@ -80,7 +113,7 @@ let
   listing = {
     services.open-quests = {
       Unit = {
-        Description = "Writes what every open quest leaves open";
+        Description = "Writes what every open hypha leaves open";
         # An account that has never kept a quest has nothing to list,
         # which is no failure.
         ConditionPathExists = quests;
@@ -136,13 +169,80 @@ let
       };
     };
     timers.open-quests = {
-      Unit.Description = "Writes what every open quest leaves open each hour";
+      Unit.Description = "Writes what every open hypha leaves open each hour";
       Timer = {
         # Ten past, so the ledger's own pass later in the hour reads this
         # hour's list.
         OnCalendar = "*:10";
         # An hour slept through is written once the machine wakes.
         Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+  };
+  recording = {
+    services.open-work-record = {
+      Unit = {
+        Description = "Writes the record of open work, with what no live cell holds";
+        # No list written yet is nothing to read, which is no failure: the
+        # timer's pass before an account's first list is skipped. A list
+        # that came and went stale still fails, its index standing.
+        ConditionPathExists = "${into}/open-quests.json";
+      };
+      Service = {
+        Type = "exec";
+        ExecStart = lib.escapeShellArgs (
+          [
+            (lib.getExe (pkgs.callPackage ./record.nix { }))
+            "write"
+            "--list"
+            into
+            "--into"
+            "${into}/open-work.txt"
+            "--counts"
+            "${into}/open-work-counts.json"
+            "--words"
+            "${into}/open-work-words.json"
+            "--node"
+            node
+          ]
+          ++ lib.concatMap (realm: [
+            "--realm"
+            realm
+          ]) realms
+        );
+        Slice = "background.slice";
+        # It holds the list, a megabyte, and what the nodes say of a few
+        # hundred cells.
+        MemoryHigh = "128M";
+        # A pass takes a second, and a node is given thirty to answer; one
+        # still running after two minutes is stuck, and the next pass
+        # starts over.
+        RuntimeMaxSec = "2min";
+        # It is given no fence of its own, no NoNewPrivileges and no
+        # mounts apart from the account's, since the node takes a program
+        # with either for an agent's. What it reads of the folder another
+        # machine has a hand in, it reads as open-work-record.py says.
+      };
+    };
+    # A list that was written is read at once, so a list caught up on at
+    # a wake is followed by its record, and one that failed starts none.
+    # The list's unit is started once it runs, not once it's done, so an
+    # ordering on it would wait for nothing: its success is what starts
+    # this.
+    services.open-quests.Unit.OnSuccess = [ "open-work-record.service" ];
+    timers.open-work-record = {
+      Unit.Description = "Writes the record of open work again between lists";
+      Timer = {
+        # Forty past: half an hour after the list at ten past, and before
+        # the page's pass at fifty-two past. Who is live moves within the
+        # hour, and a pass a node refused is made again. An hour the
+        # machine was off is not caught up on: the list's own pass at the
+        # start runs one that reads the list of that hour. A timer that
+        # came due in a sleep fires once at the wake all the same, before
+        # the list is new: that pass reads the old list, or fails on one
+        # over two hours old, and the list's success runs it again.
+        OnCalendar = "*:40";
       };
       Install.WantedBy = [ "timers.target" ];
     };
@@ -204,7 +304,8 @@ let
         # "not found". Within a second, not anywhere in systemd's minute.
         OnActiveSec = 0;
         AccuracySec = "1s";
-        # The record is written each half hour and comes within minutes.
+        # The record is written each hour or oftener and comes within
+        # minutes.
         OnCalendar = "*:07/15";
         Persistent = true;
       };
@@ -265,16 +366,29 @@ in
       laid; set and then unset, the last list stays where it was, its
       `at` no longer moving. Linux alone: on a Mac nothing is written.
 
-      The record kept on the other machine comes back into this folder
-      as `open-work.txt`, and an account that serves local sites lays it
-      as their page `open-work/` every quarter of an hour. Set and then
-      unset, the last page stays too, saying when its record came.
+      The record of open work, that list read against which cells are
+      live, is `open-work.txt` in this folder. An account whose machine
+      runs a node (`jitsusama.mycelium.realm`) writes it here after
+      each list, and again at forty past the hour, from the list and
+      what each of its realms' nodes says of its cells, with its
+      figures beside it as `open-work-counts.json`, the file a program
+      that judges them is pointed at (as `jitsusama.cadence.openWork`),
+      reading `open-work-words.json` there for what was said of a quest
+      by whoever answers for it, where one is kept. Another machine that
+      wrote the record into this folder stops before this one starts,
+      since both lay it under one name. On an account whose
+      machine runs none, the record is kept on the other machine and
+      comes back into this folder. Either way an account that serves
+      local sites lays it as their page `open-work/` every quarter of
+      an hour. Set and then unset, the last page stays too, saying when
+      its record came.
     '';
   };
 
   config = {
     systemd.user = lib.mkMerge [
       (lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && into != null) listing)
+      (lib.mkIf recorded recording)
       (lib.mkIf paged paging)
     ];
     # Where the record is kept for the page, the command that reads the

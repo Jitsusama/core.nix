@@ -10,6 +10,15 @@ line into the machine's own humus, where the next cell on its quest there reads 
 starts. No log crosses: a log is megabytes and its line a few hundred bytes, and what a
 pass took of a machine is said with it: its asks, their bytes and their seconds.
 
+One thing of the machine's own crosses beside its sessions' lines, by the same asks: what
+its harness summed of each closed UTC day's idle cells, a file a day under the harness's
+state, `idle-day/<day>.json`. It is kept here whole as written, as
+`<humus>/<machine>/<day>.idle.json`, only where it is one JSON object of 2,048 bytes at
+most that names itself `idle-day.v1` and its file's own day; what else it says is its
+reader's to weigh, as a stranger's. A day kept is asked for no more, one not kept is asked
+for at the next pass, and a pass asks a machine for seven days at most, the newest. None
+holds a machine that is being let go: only a line owed does.
+
 Everything is asked over the node's run, `mycelium run --need machine=<name>`, of the
 machine's own login, with the one script beside this, far.sh. The one program a machine
 must hold is necromass, by that name on its login's path, as its image lays it. A machine
@@ -36,7 +45,11 @@ ends and daily passes, beside whatever works there, and never in one. Machines a
 one at a time, `--pause` seconds apart, twenty unless said, and never together. What one
 ask answers is taken to two megabytes and twenty thousand lines, and a line of it to 128
 KiB: past any of those the rest is left unread, the machine is out of reach for that pass,
-and how much was taken is said.
+and how much was taken is said. A run that said its answer whole is left two seconds to end
+by itself, so its node keeps it as a run that ended and never as one its asker let go; any
+other is stopped at once, with whatever it started. And an answer is read for no longer
+than its ask was given and two seconds over, whoever still holds it open: what a run
+started may outlive the run, and a read that waited on that would never end, nor say so.
 
 What a machine answers is a stranger's text, and which machine made it is its own word
 too. A log is taken only by a name pi gives one, a size and a time only as digits, a record
@@ -249,6 +262,10 @@ ABOUT = re.compile(rf"about ({SESSION})")
 # A record or a presence is the 65,536 bytes far.sh reads of one at most, as base64.
 KEPT = re.compile(r"(sessions|presence) ([A-Za-z0-9+/=]{0,87384})")
 FOUND = re.compile(r"log (\d{1,15}) (\d{1,10})")
+# A day's sum as a machine lists it, by its file's name, and as it answers one: its day,
+# then the 2,049 bytes far.sh reads of its file at most, as base64.
+SUMMED = re.compile(r"sum (\d{4}-\d\d-\d\d)\.json")
+SUM = re.compile(r"sum (\d{4}-\d\d-\d\d) ([A-Za-z0-9+/=]{0,2732})")
 # The necromass a machine has, by the file it is: a path, which is never run or opened here.
 READER = re.compile(r"reader (/[A-Za-z0-9._/+-]{1,4095})")
 # How a machine's necromass ended over one log, and the last 4,096 bytes it complained of.
@@ -349,6 +366,11 @@ FIELDS = frozenset(
 # it is waited for once the run has ended.
 COMPLAINT_AT_MOST = 4096
 COMPLAINED_WITHIN = 5.0
+# How long a run that said its answer whole is left to end by itself, before it is stopped
+# as any other is. And how long past the time its ask was given an answer is still read:
+# long enough that a run stopped for its time is found ended, and no longer.
+ENDS_WITHIN = 2.0
+HELD_OPEN = 2.0
 # The most logs a machine's listing may name, far past what one has held, and the most
 # sessions one ask is about, so what a machine kept of them is a small answer.
 LISTED_AT_MOST = 5_000
@@ -394,6 +416,14 @@ TOO_LONG = "too long"
 UNREAD = "unread"
 UNWRITTEN = "unwritten"
 UNSENT = "unsent"
+# What becomes of a day's sum a machine holds: kept here, or not and why. The word such a
+# sum names itself by, the most one may be in bytes, and the most days of them a pass asks
+# one machine for.
+SUMMED_HERE = "summed"
+UNSUMMED = "unsummed"
+SUM_SCHEMA = "idle-day.v1"
+SUM_AT_MOST = 2048
+SUMS_AT_MOST = 7
 FOR_GOOD = frozenset({MOVED, UNREAD})
 # Those that leave a machine being let go owing no line: it is here, or is no end's.
 NONE_OWED = frozenset({WROTE, HELD, MOVED, LIVES})
@@ -542,6 +572,8 @@ class Listing:
     logs: list[Log] = field(default_factory=list)
     # How many files it listed that aren't named as pi names a log, which are left.
     untaken: int = 0
+    # The days its harness summed its idle cells for, as it listed them.
+    sums: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -673,6 +705,15 @@ class Became:
 
 
 @dataclass(frozen=True)
+class Sum:
+    """What became of one day's sum a machine holds, and why."""
+
+    day: str
+    did: str
+    why: str
+
+
+@dataclass(frozen=True)
 class From:
     """What a pass did with one machine: each of its logs, or why it wasn't reached."""
 
@@ -686,6 +727,8 @@ class From:
     asks: int = 0
     bytes: int = 0
     seconds: float = 0.0
+    # What became of each day's sum the pass asked it for.
+    sums: list[Sum] = field(default_factory=list)
 
 
 def outcome(words: list[str], seconds: float, whose: str) -> subprocess.CompletedProcess[str]:
@@ -801,13 +844,52 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
         yield from answers(ask, machine, within_seconds, *asked)
 
 
+def heard(answer: IO[bytes], until: float) -> Generator[bytes]:
+    """Give a run's answer a line at a time, as it comes, and none of it after `until`.
+
+    A line longer than one may be is given cut there, and what is left where the answer
+    ends is given without its end. It is read from the pipe itself and never waited on
+    past its time: whatever the run started may hold the pipe open once the run is
+    stopped, and would hold a read that waited for its end as long.
+    """
+    unread = b""
+    while True:
+        while b"\n" not in unread and len(unread) < LINE_AT_MOST:
+            left = until - time.monotonic()
+            ready = left > 0 and select.select([answer], [], [], left)[0]
+            more = os.read(answer.fileno(), 1 << 16) if ready else b""
+            if not more:
+                if unread:
+                    yield unread
+                return
+            unread += more
+        end = unread.find(b"\n", 0, LINE_AT_MOST) + 1 or LINE_AT_MOST
+        line, unread = unread[:end], unread[end:]
+        yield line
+
+
+def stopped_whole(run: subprocess.Popen[bytes], left: float = 0.0) -> None:
+    """Stop a run and whatever it started beside it, which it began as a group of its own.
+
+    Once it has been left so long to end by itself, where it is left any.
+    """
+    if left:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            run.wait(left)
+    # One that has ended and left nothing behind has no group to stop.
+    with contextlib.suppress(OSError):
+        os.killpg(run.pid, signal.SIGKILL)
+    run.kill()
+
+
 def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator[str]:
     """Run one ask of a machine, and give each line it answers before its `end`.
 
     Each ask, the bytes it answered and the seconds it took are counted against the
     machine, and a run refused ends the watch. What the run complains of is
     read as it comes and only the last of it kept, so one that complains at length is never
-    held waiting to be read, and fills nothing here.
+    held waiting to be read, and fills nothing here. One that said its `end` is left a
+    moment to end by itself, which its seconds count, and any other is stopped at once.
     """
     minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
     words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
@@ -817,7 +899,12 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     began = tally.asked()
     try:
         run = subprocess.Popen(  # noqa: S603 the node's own command, with words checked here
-            words_sent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            words_sent,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            # A group of its own, so what it starts is stopped with it.
+            start_new_session=True,
         )
     except OSError as why:
         fail(FAILED, "the node's command couldn't be run", f"{ask.mycelium}: {why}")
@@ -826,10 +913,11 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     def stop() -> None:
         """End the run for its time, and keep that it was this that did."""
         over.set()
-        run.kill()
+        stopped_whole(run)
 
     late = threading.Timer(within_seconds, stop)
     late.start()
+    until = time.monotonic() + within_seconds + HELD_OPEN
     complained = bytearray()
     hears = threading.Thread(target=last_of, args=(run.stderr, complained), daemon=True)
     hears.start()
@@ -838,7 +926,7 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     try:
         if run.stdout is None:
             raise UnreachedError(SILENT)
-        while line := run.stdout.readline(LINE_AT_MOST):
+        for line in heard(run.stdout, until):
             tally.bytes += len(line)
             lines_took += 1
             if past := overlong(tally.bytes - before, lines_took):
@@ -850,8 +938,8 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
                 break
             yield said
     finally:
-        run.kill()
         late.cancel()
+        stopped_whole(run, ENDS_WITHIN if ended else 0.0)
         run.wait()
         tally.seconds += time.monotonic() - began
     if ended:
@@ -898,6 +986,18 @@ def last_of(complaints: IO[bytes] | None, kept: bytearray) -> None:
             del kept[:-COMPLAINT_AT_MOST]
 
 
+def placed(listing: Listing, line: str) -> None:
+    """Take what a machine lists beside its logs: their folder, its clock, its necromass, a sum."""
+    if found := FOLDER.fullmatch(line):
+        listing.folder = found.group(1)
+    elif found := CLOCK.fullmatch(line):
+        listing.now = int(found.group(1))
+    elif found := READER.fullmatch(line):
+        listing.reader = found.group(1)
+    elif found := SUMMED.fullmatch(line):
+        listing.sums.append(found.group(1))
+
+
 def listed(ask: Ask, machine: str) -> Listing:
     """Ask a machine which logs it holds, and which necromass.
 
@@ -917,12 +1017,8 @@ def listed(ask: Ask, machine: str) -> Listing:
                 raise UnreachedError(OVERLISTED)
             size, written = int(found.group(1)), int(found.group(2))
             listing.logs.append(Log(found.group(3), named.group(1), size, written))
-        elif found := FOLDER.fullmatch(line):
-            listing.folder = found.group(1)
-        elif found := CLOCK.fullmatch(line):
-            listing.now = int(found.group(1))
-        elif found := READER.fullmatch(line):
-            listing.reader = found.group(1)
+        else:
+            placed(listing, line)
     if not listing.folder or not listing.now or not listing.reader:
         raise UnreachedError(UNPLACED)
     return listing
@@ -1080,6 +1176,64 @@ def read(held: bytes | None) -> object:
         return json.loads(held) if held else None
     except ValueError, RecursionError:
         return None
+
+
+def a_sum(day: str, held: str) -> tuple[bytes | None, str]:
+    """Read one day's sum as a machine answered it, or say why it isn't kept.
+
+    Kept only as one JSON object within what a sum may be that names itself by the word
+    and by its file's own day.
+    """
+    try:
+        written = base64.b64decode(held, validate=True)
+    except ValueError:
+        return None, "its answer wasn't base64"
+    if len(written) > SUM_AT_MOST:
+        return None, f"it is past the {SUM_AT_MOST} bytes a day's sum may be"
+    said = read(written)
+    if not isinstance(said, dict):
+        return None, "it isn't one JSON object"
+    if said.get("schema") != SUM_SCHEMA or said.get("day") != day:
+        return None, f"it doesn't name itself {SUM_SCHEMA} and its file's own day"
+    return written, f"its {SUM_SCHEMA}, {len(written)} bytes"
+
+
+def sums(ask: Ask, machine: str, listing: Listing) -> list[Sum]:
+    """Bring home the days' sums a machine holds that the humus lacks, and say each.
+
+    Only a closed day's, by the machine's own clock, and the newest few: one kept is asked
+    for no more, and one not kept is asked for at the next pass. Each is kept whole as
+    written beside the machine's lines, under the name the node's run reached, put in
+    place at once so no reader finds part of one.
+    """
+    today = datetime.fromtimestamp(listing.now, UTC).date().isoformat()
+    folder = ask.humus / machine
+    closed = sorted({day for day in listing.sums if day < today}, reverse=True)
+    lacked = [day for day in closed if not (folder / f"{day}.idle.json").exists()]
+    lacked = lacked[:SUMS_AT_MOST]
+    if not lacked or ask.spent(machine) >= ask.within:
+        return []
+    silent = (UNSUMMED, "the machine didn't answer for it")
+    became = dict.fromkeys(lacked, silent)
+    try:
+        for line in far(ask, machine, ASKED_WITHIN, "sums", *lacked):
+            found = SUM.fullmatch(line)
+            if found is None or found.group(1) not in became:
+                continue
+            day = found.group(1)
+            written, why = a_sum(day, found.group(2))
+            if written is not None:
+                beside = folder / f".{day}.idle.json.next"
+                folder.mkdir(parents=True, exist_ok=True)
+                beside.write_bytes(written)
+                beside.replace(folder / f"{day}.idle.json")
+            became[day] = (UNSUMMED if written is None else SUMMED_HERE, why)
+    except UnreachedError as lost:
+        gone = (UNSUMMED, f"the machine went out of reach: {lost}")
+        became = {day: gone if fate == silent else fate for day, fate in became.items()}
+    except OSError as why:
+        fail(FAILED, "the humus couldn't be written", str(why))
+    return [Sum(day, *fate) for day, fate in sorted(became.items())]
 
 
 def has_ended(log: Log, kept: About, now: int, told: frozenset[str]) -> tuple[str, str] | None:
@@ -1430,7 +1584,9 @@ def gather(ask: Ask) -> list[From]:
     for place, (machine, listing) in enumerate(listings.items()):
         time.sleep(ask.pause if place or len(names) > 1 else 0)
         logs = gathered(ask, machine, listing, known)
-        one = From(machine, reached=True, logs=logs, untaken=listing.untaken)
+        # Of a machine that stopped answering for a log, its days' sums wait for the next pass.
+        days = sums(ask, machine, listing) if all(log.did != UNSENT for log in logs) else []
+        one = From(machine, reached=True, logs=logs, untaken=listing.untaken, sums=days)
         machines.append(done_with(ask, one))
     return sorted(machines, key=lambda one: one.machine)
 
@@ -1451,6 +1607,7 @@ def in_words(machines: list[From]) -> str:
             for log in one.logs
             if log.did not in {HELD, LIVES}
         ]
+        said += [f"{day.did}  {day.day}  {one.machine}  {day.why}" for day in one.sums]
         wrote = sum(log.did == WROTE for log in one.logs)
         left = f", {one.untaken} files not named as a log is" if one.untaken else ""
         took = f"{one.bytes} bytes taken in {one.asks} asks and {one.seconds:.1f} seconds"

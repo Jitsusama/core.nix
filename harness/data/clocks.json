@@ -16,6 +16,48 @@
 			"why": "How long a session's end, or a reload, waits on lines still on their road, so a line still out then leaves its count and its note, and an end is held no longer than this."
 		},
 		{
+			"name": "GH_WAIT_MS",
+			"where": "extensions/standing-widget/reading.ts",
+			"number": 30,
+			"unit": "s",
+			"why": "How long one ask of a change's host may take to say which point of a trunk a machine's build holds. It is asked after a session's own reading is said and nothing waits on it, so a host that hasn't answered by then is asked again at a later reading, and the landings it would have placed read as not known until one answers."
+		},
+		{
+			"name": "SPENT_WINDOW_MS",
+			"where": "extensions/standing-widget/reading.ts",
+			"number": 7,
+			"unit": "d",
+			"why": "How far back a session's own reading counts what its quest spent: the seven days its sentence names, the span the spend report's missions hold a quest's spend against what it landed."
+		},
+		{
+			"name": "COPY_LEFT_MS",
+			"where": "lib/core/web/cookies/extract.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How old a copy of Chrome's cookie file in pi's sealed folder must be before the next query removes it as one a killed pi left. A query lasts well under a second, so an hour never takes a copy another pi is still reading, and bounds how long every site's cookies lie in a second file."
+		},
+		{
+			"name": "STAGED_FOR_MS",
+			"where": "lib/guardian/kept-rows.ts",
+			"number": 1,
+			"unit": "min",
+			"why": "How long a file staged for a session's kept rows lies before a sweep takes it. A write stages and renames within moments, so one older than this was left by a writer that died."
+		},
+		{
+			"name": "SWEEP_EVERY_MS",
+			"where": "lib/guardian/kept-rows.ts",
+			"number": 1,
+			"unit": "d",
+			"why": "How often the folder of kept rows is swept on a machine. Every start of every session asks, and only the first in a day lists the folder; a file past its keep lies a day longer at the most."
+		},
+		{
+			"name": "GONE_FOR_MS",
+			"where": "lib/guardian/wanted.ts",
+			"number": 30,
+			"unit": "d",
+			"why": "How long the rows of a session that never started again are kept before a sweep takes its file. A start of the session raises its rows whatever their age, so this bounds only what no session will read again; it matches the keep of a session's other asks, KEPT_FOR_MS, and nothing in code ties the two."
+		},
+		{
 			"name": "BOOT_TOKEN_TIMEOUT_MS",
 			"where": "lib/internal/boot-token.ts",
 			"number": 3,
@@ -23,25 +65,18 @@
 			"why": "How long sysctl may take to name the boot on a Mac, and so the longest one read of the boot's token holds its caller."
 		},
 		{
-			"name": "HELD_MOST_MS",
-			"where": "lib/internal/carry/tree-turns.ts",
-			"number": 75,
-			"unit": "min",
-			"why": "How long an arrival's turn at making a tree is held before it counts as left behind: the hour a tree has to reach origin all told (CATCHING_UP) and a quarter beside it for its checkout, so no tree an arrival still brings loses its turn. A turn whose holder can't be asked after is held this long."
+			"name": "START_READ_MS",
+			"where": "lib/internal/carry/start-folder.ts",
+			"number": 10,
+			"unit": "s",
+			"why": "How long one git may take reading the checkout a session was started in, for its carry and for `pi-carry brings`. A read takes about ten of them and more for each submodule, each ending in well under a second on a checkout that is read at all, so one past this is stopped and the folder said not to have been read, which keeps its session where it is."
 		},
 		{
-			"name": "LOOK_MS",
-			"where": "lib/internal/carry/tree-turns.ts",
-			"number": 250,
-			"unit": "ms",
-			"why": "How often, at the least, an arrival waiting for a turn at making a tree looks at the turns again; each look waits this and up to as much again, by chance, so arrivals that wait together don't look together."
-		},
-		{
-			"name": "WAITED_MOST_MS",
-			"where": "lib/internal/carry/tree-turns.ts",
-			"number": 5,
+			"name": "START_READ_WHOLE_MS",
+			"where": "lib/internal/carry/start-folder.ts",
+			"number": 1,
 			"unit": "min",
-			"why": "How long an arrival's trees wait for turns, from when the first of them waits. After it each tree still to make takes a turn where one is free and is made without one where none is, so a machine whose turns are all held slows an arrival by no more than this."
+			"why": "How long the whole read of the checkout a session was started in may take, every git of it together. A checkout with twenty submodules is asked some seventy gits of ten seconds each, which would hold whatever asks `pi-carry brings` for minutes on one folder, so a read still going after this asks nothing more and the folder is said not to have been read."
 		},
 		{
 			"name": "CLOCK_STEP_MS",
@@ -126,6 +161,41 @@
 			"number": 7600,
 			"unit": "bytes",
 			"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
+		},
+		{
+			"name": "SHORTEST_STRETCH_MS",
+			"where": "lib/mesh/own-flow.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "The shortest quiet a session's flow is read at, and the stretch a cell is held to once its web gives a sign of its end (the hypha it works on or one above it sealed, or its asker ended): long enough that a cell between two runs of its own work is never told, short enough that a cell whose need is gone doesn't wait out its mission's day."
+		},
+		{
+			"name": "MOST_WAKES_A_DAY",
+			"where": "lib/mesh/still.ts",
+			"number": 6,
+			"unit": "turns a day",
+			"why": "The most turns a cell resting on its own Waiting line is given in a day, counted from the record of strains: a log cut short by a rollover counts none given in a row, and each turn costs a turn of a long conversation."
+		},
+		{
+			"name": "STILL_FROM_MS",
+			"where": "lib/mesh/still.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How long a session rests on its own Waiting line, with no background job of its own out, before its harness gives it a turn; doubled for each turn given in a row. A cell sat three and a half hours on such a line on 16 December 2026, and a shorter rest is most often a wait that is about to end."
+		},
+		{
+			"name": "STILL_UNTIL_MS",
+			"where": "lib/mesh/still.ts",
+			"number": 1,
+			"unit": "d",
+			"why": "The oldest rest a turn is given for, and how far back a cell's turns are counted in the record. A session whose last word is older is a hypha gone quiet, which its flow reading tells, and opening an old session to read it starts no turn."
+		},
+		{
+			"name": "LIST_MS",
+			"where": "scripts/runs-refused-there.ts",
+			"number": 30,
+			"unit": "s",
+			"why": "How long this machine's node is given to list its machines for the daily count of runs, and so the longest that count holds the day's measure: a node answers in a second or two, and one that doesn't within this is said in the section as having listed none."
 		}
 	]
 }

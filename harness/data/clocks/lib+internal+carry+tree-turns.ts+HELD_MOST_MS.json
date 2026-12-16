@@ -1,0 +1,7 @@
+{
+	"name": "HELD_MOST_MS",
+	"where": "lib/internal/carry/tree-turns.ts",
+	"number": 75,
+	"unit": "min",
+	"why": "How long an arrival's turn at making a tree is held before it counts as left behind: the hour a tree has to reach origin all told (CATCHING_UP) and a quarter beside it for its checkout, so no tree an arrival still brings loses its turn. A turn whose holder can't be asked after is held this long."
+}

@@ -20,7 +20,10 @@ import {
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import { githubDoorFolder } from "../../../../lib/internal/fence/fence-github.ts";
 import { hiddenHome } from "../../../../lib/internal/fence/fence-hidden.ts";
-import { foldersMadeFirst } from "../../../../lib/internal/fence/fence-home.ts";
+import {
+	foldersMadeFirst,
+	rowsMadeFirst,
+} from "../../../../lib/internal/fence/fence-home.ts";
 import { AGENTS_NIX_DOOR } from "../../../../lib/internal/fence/fence-nix-door.ts";
 import { mountsOf } from "../../../../lib/internal/fence/fence-pins.ts";
 import { READ_ONLY } from "../../../../lib/internal/fence/fence-read-only.ts";
@@ -1102,13 +1105,32 @@ describe("the fence's arguments", () => {
 		).toBe(false);
 	});
 
+	it("empties the folder of the sites' server's word whole, made first so no command makes it, or a link in its place", () => {
+		const word = join(place.home, ".local/state/local-sites-word");
+
+		expect(args.join(" "), "empty and sealed").toContain(
+			`--tmpfs ${word} --remount-ro ${word}`,
+		);
+		expect(pairs("--bind"), "bound back by nothing").not.toContain(word);
+		// It lies where a command may write, so it is made as a machine's
+		// own row is, and it alone of the package's folders there.
+		expect(rowsMadeFirst(place.home), "made before the fence").toEqual([word]);
+		// A write is refused as a read is, by the same hide.
+		expect(
+			fenceRefusesRead(join(word, "word"), place),
+			"pi's own file tools are refused the word",
+		).toBe(true);
+	});
+
 	// The rule is where a hidden folder lies, so what it takes in is
-	// pinned whole: the host's raw heap snapshots ride it beside the
-	// portal's two, each made outside every fence at a first write.
-	it("makes first each hidden folder within a deeper read-only path, those three, and no hidden file", () => {
+	// pinned whole: the host's raw heap snapshots and the folder pi keeps
+	// the person's cookies in ride it beside the portal's two, each made
+	// outside every fence at a first write.
+	it("makes first each hidden folder within a deeper read-only path, those four, and no hidden file", () => {
 		const made = foldersMadeFirst(place.home);
 		const within = [
 			".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw",
+			".local/state/pi/agentic-harness.pi/web-sealed",
 			".local/state/portal/history",
 			".local/state/portal/searches",
 		].map((path) => join(place.home, path));
@@ -2515,6 +2537,67 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 			fenceRefusesRead(`${home}/.config/agentic-harness/settings.json`, place),
 			"the harness's other settings stay readable",
 		).toBe(false);
+	});
+
+	it("empties each browser's profile whole, where every site the person is signed in to keeps its cookies, for commands and pi's file tools alike", () => {
+		const place = { home, runtimeDir: "/run/user/1000" };
+		const cookies = [
+			[".config/google-chrome", "Default/Cookies"],
+			[".config/google-chrome-beta", "Default/Cookies"],
+			[".config/google-chrome-unstable", "Profile 1/Cookies"],
+			[".config/chromium", "Default/Login Data"],
+			[".config/BraveSoftware", "Brave-Browser/Default/Cookies"],
+			[".mozilla/firefox", "one.default/cookies.sqlite"],
+			[".config/mozilla/firefox", "one.default/key4.db"],
+		].map(([profile, kept]) => ({
+			profile: `${home}/${profile}`,
+			kept: `${home}/${profile}/${kept}`,
+		}));
+		const hosts = `${home}/.mozilla/native-messaging-hosts/host.json`;
+		const given = fenceArgs(
+			place,
+			diskOf([...cookies.map(({ kept }) => kept), hosts]),
+		);
+
+		for (const { profile, kept } of cookies) {
+			const at = given.indexOf(profile);
+			expect(
+				given.slice(at - 1, at + 3),
+				`${profile}, empty and read-only`,
+			).toEqual(["--tmpfs", profile, "--remount-ro", profile]);
+			expect(fenceRefusesRead(kept, place), kept).toBe(true);
+		}
+		expect(
+			fenceRefusesRead(hosts, place),
+			"what Firefox keeps beside its profiles stays readable",
+		).toBe(false);
+	});
+
+	it("empties the key pi caches that opens Chrome's sealed cookies, and only where it is there as the fence is laid", () => {
+		const place = { home, runtimeDir: "/run/user/1000" };
+		const key = `${home}/.config/agentic-harness/chrome-cookie-key`;
+		const given = fenceArgs(place, diskOf([key]));
+		const at = given.lastIndexOf(key);
+
+		expect(given.slice(at - 2, at + 1)).toEqual([
+			"--ro-bind",
+			"/dev/null",
+			key,
+		]);
+		expect(fenceRefusesRead(key, place), "pi's read tool").toBe(true);
+		// Known open: a key first cached while a command runs is read by
+		// that command, since nothing is there to bind over as it starts.
+		// The profile it opens is emptied all the same, and pi's own tools
+		// are refused a key that is not there yet.
+		const before = diskOf([`${home}/.config/agentic-harness/settings.json`]);
+		expect(
+			fenceArgs(place, before),
+			"a key not cached yet is bound over by nothing",
+		).not.toContain(key);
+		expect(
+			fenceRefusesRead(key, place, before),
+			"pi's read tool is refused it before it is there",
+		).toBe(true);
 	});
 
 	it("empties a folder the machine hides of its own whole, for commands and pi's file tools alike, and leaves it be on a machine that names none", () => {

@@ -105,15 +105,16 @@ What holds it together:
   can lay one under a press. A page asks
   `{"id", "ask": "act", "act", "address"}`, and `"text"` for a talk, on
   its feed's own connection, and the gate passes it only where each of
-  these holds, refusing by the first that doesn't, in its own words: the
+  these holds, refusing by the first that doesn't: the
   feed's handshake said the acting name's origin, which is
-  `http://live.localhost:8484` ("only a page at" that "may act"; a page
-  on a plain name still reads); the feed names the act among its `acts`,
+  `http://live.localhost:8484` ("only a page at" that "may act"); the feed names the act among its `acts`,
   each one of `pause`, `resume`, `wake`, `park`, `stop`, `close` and
-  `talk` ("this feed takes no act" where it names none); the address has
+  `talk` ("this feed takes no act" where it names none); the browser is proven
+  if a word is kept (`src/proof.rs`, "this browser isn't proven"); the
+  address has
   an address's shape; and a talk has words, 64 KiB at most. The server
   writes the steer itself,
-  from Joel, as the launcher's daemon writes one
+  from Joel
   ([`src/act.rs`][act]): the act and who asks, a park's time by its own
   clock, a talk's words under an id it mints, `talk-<milliseconds>`.
   Nothing else a page says reaches the node. It answers
@@ -123,8 +124,8 @@ What holds it together:
   answer, so it may have gone", where the node took the steer and gave
   no answer. The node has five seconds from the ask for both. While an
   act for a session waits, a second for it is refused, "already asked",
-  and an act counts among the sixteen asks a daemon may keep waiting. No
-  feed core declares names an act yet, so every act is refused.
+  and an act counts among the sixteen asks a daemon may keep waiting. The
+  node's feed names six; `hello` says which, and each asked is kept.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can

@@ -182,7 +182,7 @@ function keptFor<Kept extends string>(
 const TAG = /^[0-9A-Z]{6}$/u;
 
 /** A hypha's long id, as every record made before the tag stood alone has it. */
-const LONG = /^QEST-\d{8}-([0-9A-Z]{6})$/u;
+const LONG = /^(?:QEST|HYPH)-\d{8}-([0-9A-Z]{6})$/u;
 
 /** Whether `text` is shaped as a hypha's tag standing alone. */
 export function isTag(text: string): boolean {

@@ -115,7 +115,6 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
-import { parentlessRefusal } from "./create-parent.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -273,14 +272,6 @@ export async function create(
 			`Leading hypha "${parent}" not found. Germinate it first, or leave out \`leading\` for a hypha that branches from none.`,
 		);
 	}
-	const parentless =
-		parent === null
-			? parentlessRefusal(
-					state.questId,
-					(quest) => index.quests.get(quest)?.doc.frontMatter,
-				)
-			: undefined;
-	if (parentless) return refuse(parentless);
 	const summaryParts: string[] = [];
 	if (params.note?.trim()) summaryParts.push(params.note.trim());
 	if (seededExcerpt) summaryParts.push(`Source excerpt: ${seededExcerpt}`);

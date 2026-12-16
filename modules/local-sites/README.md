@@ -23,8 +23,26 @@ A page sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`, and acts only where the server served it
 under its acting name, `http://live.localhost:8484/`, on which it serves
 the live sites and never a document, and only by an act its feed names
-there; no feed names one yet (`AGENTS.md` says how, and what that
-doesn't stop). The server answers only its own names on
+there. The node's feed names six, for the map: a session paused,
+resumed, parked, woken, stopped and closed (`AGENTS.md` says how, and
+what that doesn't stop). Each is asked of the node of the machine the
+page is served from, which steers the session wherever it runs; a node
+from before an act refuses it in words, which the map says whole. The
+server keeps a line in its journal of each act asked, taken
+or not: the act, the session, the origin that asked and what came of
+it. A page's `hello` is answered with the acts it
+may ask now, as `acts`, none where it is barred; and a page barred only
+by the name it was served under is told the origin that may, as
+`acting`, so it can go there (`kit/act.ts`). On Linux the server takes an
+act only from a browser proven as Joel's (`src/proof.rs`): it keeps a
+word in `~/.local/state/local-sites-word/`, and a page whose browser
+doesn't hold it is told `prove` in its `hello`, the link `sites-prove:`,
+which it follows by itself. The desktop hands that link to
+`local-sites --config FILE prove`, which lays a ticket beside the word
+and opens it in the browser; the browser then keeps the word as a cookie
+for 400 days, through its own restarts and the server's, and the page
+draws its acts. The server answers only its
+own names on
 loopback, and opens a feed only to its own pages.
 
 A live site is TypeScript on the kit, built by Nix: [`site.nix`][site]
@@ -228,6 +246,7 @@ builds, each document still loading a script file of its own.
 | [`disk.nix`][disk-nix]              | the disk's page: its mount, its row and its feed        |
 | [`disk-fields.nix`][disk-fields]    | what that feed passes of a record, and what it holds    |
 | [`house.nix`][house-nix]            | the house's page: its mount and its row                 |
+| [`look-words.nix`][look-words]      | what a switch refuses in the launcher's words for a look |
 | [`package.nix`][package]            | the server's build, its tests run as it builds          |
 | [`rows-homes.nix`][rows-homes]      | what a switch refuses in the declared rows' homes       |
 | [`site.nix`][site]                  | how the kit and a live site are built and tested        |
@@ -246,7 +265,9 @@ builds, each document still loading a script file of its own.
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
-(`stand_in_daemon.py`) and the server, the browser, a tab and the
+(`stand_in_daemon.py`, which keeps each steer it is asked and answers it
+as put, or refused in words a test sets) and the server, the browser, a
+tab and the
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
 for its `browser`), and what a test of a page's list of keys reads
 the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
@@ -271,6 +292,7 @@ head that replaces it where the page is named redrawn.
 [home]: ./home
 [house]: ../net/home-site
 [house-nix]: ./house.nix
+[look-words]: ./look-words.nix
 [kept]: ./kept-comments.sh
 [kit-build]: ./kit.sh
 [kit]: ./kit

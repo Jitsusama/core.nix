@@ -2,7 +2,9 @@
  * A session's own record, counted for its reading: who its quest's
  * record names as asker, what the quest named and left open, the
  * changes of its own that record says are on trunk since its mission,
- * the mission, and what of the mesh is put to the session itself.
+ * the mission, and what of the mesh is put to the session itself;
+ * and how far each landing came, by what the machines the person
+ * works at hold of its trunk.
  */
 
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -19,11 +21,15 @@ import {
 	ownChanges,
 	type Stands,
 } from "../../../lib/mesh/looks/own-landed.ts";
+import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
+	heldByEvery,
 	type OwnRecordPlaces,
+	ownMission,
 	ownRecordCounted,
 	putHereUnanswered,
+	trunksLanded,
 	waitsNamed,
 } from "../../../lib/mesh/own-record.ts";
 import {
@@ -334,6 +340,140 @@ describe("a session's own record, counted", () => {
 	);
 });
 
+describe("how far a quest's landings came", () => {
+	const WIDGETS = "github.com/acme/widgets";
+	const KESTREL = "1".repeat(40);
+	const OSPREY = "2".repeat(40);
+	const held = () => join(folder, "trunk-held");
+	const machine = (name: string, commit: string) => ({
+		machine: name,
+		commit,
+		since: NOON,
+	});
+
+	/** A quest with one landing four hours before noon and one an hour before. */
+	function landedTwice(): string {
+		const id = quest("QEST-20261215-ABC123", { asker: "person" });
+		for (const [number, hours] of [
+			[1, 4],
+			[2, 1],
+		] as const) {
+			proposed(id, pull(number), {
+				state: "merged",
+				onTrunk: true,
+				base: "main",
+				mergedAt: NOON - hours * HOUR,
+			});
+		}
+		return id;
+	}
+
+	it("counts a landing as reached where the build held against holds its merge, and as merged and not reached where it doesn't yet", () => {
+		const id = landedTwice();
+
+		const read = ownRecordCounted(places(), id, QUIET, [
+			{ repository: WIDGETS, made: NOON - 2 * HOUR },
+		]);
+
+		expect(read.landed).toEqual({ reached: 1, mergedOnly: 1, unknown: 0 });
+	});
+
+	it("counts every landing as not known where nothing is held against", () => {
+		const id = landedTwice();
+
+		expect(ownRecordCounted(places(), id, QUIET).landed).toEqual({
+			reached: 0,
+			mergedOnly: 0,
+			unknown: 2,
+		});
+	});
+
+	it("holds a trunk at the point of each machine that says its build, so the furthest behind decides", () => {
+		const id = landedTwice();
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
+		keepOfCommit(held(), OSPREY, WIDGETS, NOON - 5 * HOUR, NOON);
+
+		const every = heldByEvery(held(), [
+			machine("kestrel", KESTREL),
+			machine("osprey", OSPREY),
+		]);
+
+		expect(every.map((one) => one.made).sort()).toEqual([
+			NOON - 5 * HOUR,
+			NOON - 2 * HOUR,
+		]);
+		expect(ownRecordCounted(places(), id, QUIET, every).landed).toEqual({
+			reached: 0,
+			mergedOnly: 2,
+			unknown: 0,
+		});
+	});
+
+	it.each([
+		["was never asked of it", () => {}],
+		[
+			"is built from a commit the repository doesn't hold",
+			() => keepOfCommit(held(), OSPREY, WIDGETS, "not-held", NOON),
+		],
+	])(
+		"holds no point of a trunk where one machine that says its build %s, so nothing of it is said as reached",
+		(_what, keep) => {
+			const id = landedTwice();
+			keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+			keep();
+
+			const every = heldByEvery(held(), [
+				machine("kestrel", KESTREL),
+				machine("osprey", OSPREY),
+			]);
+
+			expect(every).toEqual([]);
+			expect(ownRecordCounted(places(), id, QUIET, every).landed.unknown).toBe(
+				2,
+			);
+		},
+	);
+
+	it("holds one machine's point once where two machines are built from one commit", () => {
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+
+		expect(
+			heldByEvery(held(), [
+				machine("kestrel", KESTREL),
+				machine("osprey", KESTREL),
+			]),
+		).toEqual([{ repository: WIDGETS, made: NOON }]);
+	});
+
+	it("holds nothing where no machine says its build", () => {
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+
+		expect(heldByEvery(held(), [])).toEqual([]);
+	});
+
+	it("names the trunk of each repository the quest landed on once, and none for a change not on trunk or a record that isn't there", () => {
+		const id = landedTwice();
+		proposed(id, "https://github.com/acme/gears/pull/7", {
+			state: "merged",
+			onTrunk: true,
+			base: "trunk",
+			mergedAt: NOON,
+		});
+		proposed(id, "https://github.com/acme/cogs/pull/8", {
+			state: "open",
+			base: "main",
+		});
+
+		expect(trunksLanded(places().ownChanges, id)).toEqual([
+			{ repository: WIDGETS, trunk: "main" },
+			{ repository: "github.com/acme/gears", trunk: "trunk" },
+		]);
+		expect(trunksLanded(places().ownChanges, "QEST-20261215-NONE00")).toEqual(
+			[],
+		);
+	});
+});
+
 let made = 0;
 /** A question put to HRDLLP by XL4N3E a minute before noon, but for `over`. */
 function message(over: Partial<Message>): Message {
@@ -387,6 +527,78 @@ describe("the questions put to a session and unanswered", () => {
 		const kept = message({ at: new Date(NOON - 2 * HOUR).toISOString() });
 
 		expect(askers([old, node, far, kept])).toEqual(["XL4N3E"]);
+	});
+});
+
+describe("what a session's mission says of its end", () => {
+	const OWN = "QEST-20261021-7M6JKG";
+	const ABOVE = "QEST-20261021-5GV2AH";
+	const ROOT = "QEST-20261001-HARBOR";
+	const seeded = (status: Partial<Record<string, QuestStatus>> = {}) => {
+		seedQuest(questState(), "Harbour", {
+			id: ROOT,
+			status: status[ROOT] ?? "active",
+		});
+		seedQuest(questState(), "Above", {
+			id: ABOVE,
+			parent: ROOT,
+			status: status[ABOVE] ?? "active",
+		});
+		seedQuest(questState(), "Own", {
+			id: OWN,
+			parent: ABOVE,
+			status: status[OWN] ?? "active",
+			_extra: { asker: "KESTRL" },
+		});
+	};
+
+	it("is its stretch and its asker, and no hypha sealed where each above it is live", () => {
+		seeded();
+
+		expect(ownMission(places(), OWN)).toEqual({
+			stretchMs: 24 * HOUR,
+			asker: { by: "cell", address: "KESTRL" },
+		});
+	});
+
+	it.each<[string, Partial<Record<string, QuestStatus>>, object]>([
+		[
+			"its own, concluded",
+			{ [OWN]: "concluded" },
+			{ hypha: "7M6JKG", own: true },
+		],
+		[
+			"the one above it, retired",
+			{ [ABOVE]: "retired" },
+			{ hypha: "5GV2AH", own: false },
+		],
+		[
+			"the nearest sealed above it, past one that is live",
+			{ [ROOT]: "concluded" },
+			{ hypha: "HARBOR", own: false },
+		],
+		[
+			"its own before any above it",
+			{ [OWN]: "retired", [ROOT]: "concluded" },
+			{ hypha: "7M6JKG", own: true },
+		],
+	])("names the hypha that is sealed: %s", (_what, status, movedOn) => {
+		seeded(status);
+
+		expect(ownMission(places(), OWN).movedOn).toEqual(movedOn);
+	});
+
+	it("names none sealed for a paused or blocked hypha, a session on none, or hyphae it can't read", () => {
+		seeded({ [ABOVE]: "paused", [ROOT]: "blocked" });
+
+		expect(ownMission(places(), OWN).movedOn).toBeUndefined();
+		expect(ownMission(places(), undefined)).toEqual({
+			stretchMs: undefined,
+			asker: { by: "no-quest" },
+		});
+		expect(
+			ownMission({ ...places(), quests: "/dev/null/nowhere" }, OWN),
+		).toEqual({ stretchMs: undefined, asker: { by: "nobody" } });
 	});
 });
 

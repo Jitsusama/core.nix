@@ -30,11 +30,15 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `lanes.rs`: the lanes a cell sprouted, told to it from the book of
   starts, here and on a machine beside: those an end asked as their
   starter would take, less each that ended by what this node keeps
-  of an end, with the address of the one session listed in each.
+  of an end, with the address of the one session listed in each,
+  and when its end was asked where that went unanswered.
 - `maker.rs`: a lane sprouted on the machine that made this one,
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
+- `regrow.rs`: a regrow a session asks of another session of its
+  machine, refused of a hold the node says runs strictly fenced. It
+  is no sprout, and is asked as one is, from a hold the node started.
 - `within.rs`: the folder a lane below its asker's hold begins in,
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.

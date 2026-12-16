@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use super::{LeftOut, Seed, Seeded, Sprouted, command, first_words, seeded, told_too};
+use super::{LeftOut, Seed, Seeded, Sprouted, asker, command, seeded, told_too};
 use crate::placement::{Need, Work};
 use crate::wire::{Sprout, Start};
 
@@ -20,10 +20,27 @@ pub fn start(
     machine: Option<&str>,
     folder: Option<PathBuf>,
     seed: &Seed,
+    said: (Option<&str>, Option<&str>, Option<&str>),
+    id: &str,
+) -> Sprouted {
+    start_as(None, machine, folder, seed, said, id)
+}
+
+/// As [`start`] asks it, of a sprout that says the cell `asker` asks
+/// it where it says one ([`asker::said`]): its session is told first
+/// what a cell's lane is ([`asker::first`]), and its seed names that
+/// cell as the one it came from where its sprout names no other, so
+/// the harness that writes its first words from the seed says a cell
+/// asked.
+pub(super) fn start_as(
+    asker: Option<&str>,
+    machine: Option<&str>,
+    folder: Option<PathBuf>,
+    seed: &Seed,
     (from, note, quest): (Option<&str>, Option<&str>, Option<&str>),
     id: &str,
 ) -> Sprouted {
-    let Seeded { data, mut left_out } = seeded(seed, from, quest, id);
+    let Seeded { data, mut left_out } = seeded(seed, from.or(asker), quest, id);
     let mut start = Start {
         title: None,
         owner: None,
@@ -40,7 +57,7 @@ pub fn start(
         },
         folder,
         strict: true,
-        command: command(&first_words(seed, from, quest), data.as_deref()),
+        command: command(&asker::first(seed, asker, from, quest), data.as_deref()),
         may_cost: false,
         carries: false,
         none_joined: false.into(),
@@ -49,6 +66,7 @@ pub fn start(
         made_by: None,
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         // Nothing here: what its sprout says of it is laid over this
         // ([`super::starting`]), and the node that counts the start
         // says it where the sprout was asked from a hold it keeps so.

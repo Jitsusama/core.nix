@@ -6,11 +6,13 @@
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use super::proved::Unproved;
 use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
+use crate::flow;
 use crate::guarded::Guarded;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
@@ -99,6 +101,20 @@ fn told(unproved: Unproved, named: bool) -> String {
         format!("; its last line: {quoted}")
     });
     format!("{}{can}{line}", unproved.why)
+}
+
+/// What a sprout is answered for `reply`, its start's that began no
+/// session to prove: as it is, but one `asking` marks as refused
+/// since no machine takes it and none is made for it, which is told
+/// apart by its code, in the refusal's own words, so a program that
+/// asked for the cloud may begin it elsewhere.
+fn unbegun(reply: Result<Response, String>, asking: &asking_hold::Asking) -> Answer {
+    match reply {
+        Err(why) if asking.no_machine.load(Ordering::Relaxed) => {
+            Answer::Refused(flow::Refusal::new(flow::Code::NoMachine, why))
+        }
+        other => other.into(),
+    }
 }
 
 impl<S: Store> Shared<S> {
@@ -227,11 +243,13 @@ impl<S: Store> Shared<S> {
         // the node proves asks.
         let session = self.asking_cell(by).await;
         let mut asking = self.clone();
-        asking.sprout_asking = Some(Arc::new(asking_hold::Asking {
+        let read = Arc::new(asking_hold::Asking {
             stood,
             surface,
             session,
-        }));
+            no_machine: false.into(),
+        });
+        asking.sprout_asking = Some(Arc::clone(&read));
         let named = once.is_some();
         let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
@@ -246,11 +264,10 @@ impl<S: Store> Shared<S> {
                 let proved = self.proved(*started, patience).await;
                 let logged = proved.clone().map_err(|unproved| unproved.why);
                 self.logs(|log| left_out.tell_proved(&began, &logged, log));
-                proved.map_err(|unproved| told(unproved, named))
+                proved.map_err(|unproved| told(unproved, named)).into()
             }
-            other => other,
+            other => unbegun(other, &read),
         }
-        .into()
     }
 
     /// `refused`, what a sprout refused here once who asks is read is

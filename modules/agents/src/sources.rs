@@ -445,10 +445,19 @@ impl Inputs {
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
+        // The addresses a presence names a kept ask under as held for
+        // its session's wake, and whether every such session is parked.
+        let mut holding: HashMap<String, bool> = HashMap::new();
         for one in &live {
             let Some(presence) = one.presence() else {
                 continue;
             };
+            let names = presence.get("heldAsks").and_then(Value::as_array);
+            if names.is_some_and(|names| self.kept_wants.holds(one.address(), names)) {
+                let parked = one.lives() == session::Lives::Parked;
+                let stands = holding.entry(capitals(one.address())).or_insert(parked);
+                *stands &= parked;
+            }
             let wanting = presence.get("wanting").and_then(Value::as_array);
             let quiet = one.lives() == session::Lives::Running
                 && one.reachable()
@@ -461,6 +470,15 @@ impl Inputs {
                 *stands = wants::kept::Heard::Held;
             }
         }
+        // Whether no record of the node's listing, read whole, names an
+        // address at all: more than unheard, which a presence gone says.
+        let named: Vec<String> = self
+            .sessions
+            .records()
+            .flat_map(|(_, one)| Session(one).addresses().map(capitals))
+            .collect();
+        let whole = self.answered.sessions;
+        let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
         let mut saying: HashMap<String, Vec<String>> = HashMap::new();
         for (key, one) in self.sessions.records() {
             let one = Session(one);
@@ -486,11 +504,18 @@ impl Inputs {
             .map(|(address, _)| address.clone())
             .collect();
         let stands = |address: &str| {
+            if let Some(parked) = holding.get(address) {
+                return wants::kept::Heard::Holding { parked: *parked };
+            }
             if anew.iter().any(|one| one == address) {
                 return wants::kept::Heard::Anew;
             }
             let stands = heard.get(address).copied();
-            stands.unwrap_or(wants::kept::Heard::Unheard)
+            stands.unwrap_or(if unlisted(address) {
+                wants::kept::Heard::Unlisted
+            } else {
+                wants::kept::Heard::Unheard
+            })
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
@@ -512,7 +537,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                self.kept_wants.answered(address, answer, *now);
+                if self.kept_wants.answered(address, answer, *now)
+                    && let Some(line) = self.kept_wants.beside_stands(address)
+                {
+                    eprintln!("{line}");
+                }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {
@@ -1876,6 +1905,120 @@ pub(crate) mod tests {
         )
     }
 
+    /// What SKIFF asks stands through its session's park where its
+    /// presence names the ask as held for its wake (the harness's
+    /// `heldAsks`), said parked and silent well past the time one
+    /// taken back has; a parked session that names none has taken its
+    /// ask back, and one naming another raising holds another ask.
+    #[test]
+    fn what_a_parked_session_holds_for_its_wake_stands_while_its_presence_names_it() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-park-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut asking = skiff_asking();
+        asking["presence"]["wants"]["ask"]["raised"] = json!(2);
+        let parked = |names: Value| {
+            let mut inputs = Inputs::default();
+            let said = json!({"records": [asking.clone()]});
+            let _ = heard_at(&mut inputs, &paths, Heard::Sessions(said), NOON);
+            let mut resting = skiff_anew();
+            resting["key"] = json!("session:a");
+            resting["standing"] = json!("parked");
+            if !names.is_null() {
+                resting["presence"]["heldAsks"] = names;
+            }
+            let later = NOON + 10 * wants::kept::BACK_FOR_MS;
+            for at in [NOON + 1_000, later] {
+                let said = json!({"records": [resting.clone()]});
+                let _ = heard_at(&mut inputs, &paths, Heard::Sessions(said), at);
+            }
+            let stood = skiff_want(&inputs, later)?;
+            Some(["unheard", "parked", "rings"].map(|part| stood[part].clone()))
+        };
+        let named =
+            |raised: u8| json!([{"want": "question@2026-12-15T12:00:00.000Z", "raised": raised}]);
+        assert_eq!(
+            parked(named(2)),
+            Some([json!(true), json!(true), json!(false)]),
+            "an ask its parked session names as held for its wake left his list, or isn't \
+             said unheard, parked and silent"
+        );
+        assert_eq!(
+            (parked(Value::Null), parked(named(1))),
+            (None, None),
+            "an ask its parked session names no more, or names another raising of, stood on"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// An ask held through a park rings no second time at its session's
+    /// wake, whenever the daemon started between: during the park, when
+    /// the parked presence still names it, or after the wake has said
+    /// it again, when only the file says it was held. The record that
+    /// says the ask again still names it, and is read as the ask said:
+    /// one row, heard. And a name of an ask this daemon never kept, as
+    /// of a row beneath a session's first, serves nothing.
+    #[test]
+    fn an_ask_held_through_a_park_rings_no_more_though_the_daemon_started_since() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-woke-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let names = json!([{"want": "question@2026-12-15T12:00:00.000Z", "raised": 2}]);
+        let mut asking = skiff_asking();
+        asking["presence"]["wants"]["ask"]["raised"] = json!(2);
+        let mut resting = skiff_anew();
+        resting["key"] = json!("session:a");
+        resting["standing"] = json!("parked");
+        resting["presence"]["heldAsks"] = names.clone();
+        let mut waking = asking.clone();
+        waking["presence"]["heldAsks"] = names;
+        let started = || {
+            let mut inputs = Inputs::default();
+            let file = paths.kept.with_file_name(wants::kept::FILE);
+            inputs.kept_wants = wants::kept::Kept::read(&file).0;
+            inputs
+        };
+        let hears = |inputs: &mut Inputs, one: &Value, ms: i64| {
+            let said = json!({"records": [one.clone()]});
+            let _ = heard_at(inputs, &paths, Heard::Sessions(said), ms);
+        };
+        let woken = |inputs: &Inputs, ms: i64| {
+            let stood = skiff_want(inputs, ms)?;
+            Some(["unheard", "rings"].map(|part| stood[part].clone()))
+        };
+        let said_again = Some([Value::Null, json!(false)]);
+
+        let mut inputs = Inputs::default();
+        hears(&mut inputs, &asking, NOON);
+        hears(&mut inputs, &resting, NOON + 1_000);
+        let mut during = started();
+        hears(&mut during, &resting, NOON + 2_000);
+        hears(&mut during, &waking, NOON + 3_000);
+        assert_eq!(
+            woken(&during, NOON + 3_000),
+            said_again,
+            "an ask said again at the wake, and still named, by a daemon started during \
+             the park isn't the one ask heard, or rings anew"
+        );
+        let mut after = started();
+        hears(&mut after, &waking, NOON + 4_000);
+        assert_eq!(
+            woken(&after, NOON + 4_000),
+            said_again,
+            "an ask held through a park rings anew for a daemon started after its wake"
+        );
+
+        let _ = fs::remove_dir_all(&folder);
+        let mut unkept = Inputs::default();
+        hears(&mut unkept, &resting, NOON);
+        assert_eq!(
+            skiff_want(&unkept, NOON),
+            None,
+            "a held ask this daemon never kept was served on its name alone"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
     /// A session started anew under SKIFF's address, as the node says
     /// one that asks him nothing yet.
     fn skiff_anew() -> Value {
@@ -1987,6 +2130,70 @@ pub(crate) mod tests {
             ),
             (&json!(true), &json!(true), true),
             "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
+    /// What SKIFF asks says since when no session record has named
+    /// SKIFF, once the node's listing, read whole, has named none for a
+    /// quarter of an hour, and stands on unheard all the same: absence
+    /// alone ends no ask, a machine stopped for a night showing the
+    /// same, but three rows of ended sessions stood on his list saying
+    /// only that their session wasn't heard (2026-12-16). It says
+    /// nothing short of the quarter hour, which a session moving or
+    /// started again comes back inside, nor while the node's watch is
+    /// away, whose last list is no reading of who is left.
+    #[test]
+    fn an_ask_no_whole_listing_names_says_since_when_and_stands_on() {
+        let folder = std::env::temp_dir().join(format!("agents-unlisted-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let quarter = 15 * 60_000;
+        let kelp = |heard: i64| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:b", "standing": "running",
+                "heard": heard, "presence": {"addresses": ["KELP"]}}]}),
+            )
+        };
+        let since = |inputs: &Inputs, ms: i64| {
+            skiff_want(inputs, ms)
+                .map(|want| (want["unheard"].clone(), want["unlistedSince"].clone()))
+        };
+        let left = |away: bool| {
+            let mut inputs = Inputs::default();
+            let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+            let _ = heard_at(&mut inputs, &paths, said, NOON);
+            let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+            let _ = heard_at(&mut inputs, &paths, gone, NOON + 1_000);
+            if away {
+                let hung_up = Stands::Away("ended: the daemon hung up".to_owned());
+                let _ = heard_at(
+                    &mut inputs,
+                    &paths,
+                    Heard::SessionsStand(hung_up),
+                    NOON + 2_000,
+                );
+            }
+            let within = NOON + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(1), within);
+            let short = since(&inputs, within);
+            let past = NOON + 1_000 + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(2), past);
+            (short, since(&inputs, past))
+        };
+        let (listed, away) = (left(false), left(true));
+        let _ = fs::remove_dir_all(&folder);
+        let unsaid = Some((json!(true), Value::Null));
+        assert_eq!(
+            (listed, away),
+            (
+                (
+                    unsaid.clone(),
+                    Some((json!(true), json!("2026-12-15T12:00:01.000Z")))
+                ),
+                (unsaid.clone(), unsaid)
+            ),
+            "an ask whose session left a whole listing, as (unheard, unlisted since) a second \
+             short of the quarter hour and at it, then the same with the node's watch away"
         );
     }
 

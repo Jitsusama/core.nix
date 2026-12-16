@@ -27,6 +27,10 @@ pub const REALM: &str = "grown";
 /// The machine the person's own node says it is.
 pub const MACHINE: &str = "kestrel";
 
+/// The part a measure of the machine a run is on is said under: no
+/// part of the mycelium, and what a row past its bound is read by.
+pub const MACHINE_PART: &str = "machine";
+
 /// How long a node is waited on to answer once started.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(600);
 
@@ -115,6 +119,25 @@ impl Home {
             .join(format!("{REALM}-worker.sock"))
     }
 
+    /// The file a follower of the swarm's health keeps its latest
+    /// count in, whole (`src/vita/followed.rs`).
+    pub fn count_kept(&self) -> PathBuf {
+        self.root().join("s/mycelium/vita/now.json")
+    }
+
+    /// Writes the file naming what this home's node serves from files,
+    /// the count last kept as the kind `vita`, as a person's node is
+    /// told to (`modules/mycelium/serves.nix`), and says the words
+    /// that have a node read it.
+    pub fn serves(&self) -> io::Result<Vec<String>> {
+        let folder = self.root().join("c/mycelium");
+        fs::create_dir_all(&folder)?;
+        let file = folder.join(format!("serves-{REALM}.json"));
+        let said = serde_json::json!({"vita": {"file": self.count_kept(), "whole": true}});
+        fs::write(&file, said.to_string())?;
+        Ok(vec!["--serves".to_owned(), file.display().to_string()])
+    }
+
     /// The variables a command run in this home is given, each with
     /// the folder it names.
     pub fn variables(&self) -> [(&'static str, PathBuf); 6] {
@@ -134,12 +157,27 @@ impl Home {
         self.root().join("node.log")
     }
 
+    /// The folder that goes first on the search path of every command
+    /// run in this home: a program laid there stands in for the
+    /// machine's own of that name, as a worker's `ssh` does.
+    pub fn searched_first(&self) -> PathBuf {
+        self.root().join("bin")
+    }
+
     /// `mycelium` as run in this home and realm, with `words` after
     /// the realm, its input empty.
     pub fn command(&self, mycelium: &Path, words: &[&str]) -> Command {
         let mut command = Command::new(mycelium);
         for name in NOT_INHERITED {
             command.env_remove(name);
+        }
+        let searched = std::env::var_os("PATH").unwrap_or_default();
+        let searched =
+            std::iter::once(self.searched_first()).chain(std::env::split_paths(&searched));
+        // A folder whose name holds a colon can't go on a search path;
+        // the path is then left as it was, and a stand-in is not found.
+        if let Ok(searched) = std::env::join_paths(searched) {
+            command.env("PATH", searched);
         }
         command
             .args(["--realm", REALM])
@@ -307,6 +345,9 @@ pub struct Sampled {
     /// The bytes it had read and written at the first reading and at
     /// the last, by every file, pipe and socket it holds.
     moved: Option<(u64, u64)>,
+    /// The share of the machine's processors in use between each two
+    /// readings, by every process on it.
+    machine: Vec<f64>,
 }
 
 impl Sampled {
@@ -319,6 +360,12 @@ impl Sampled {
             self.shares.iter().sum::<f64>() / to_f64(self.shares.len())
         };
         let most = self.shares.iter().copied().fold(0.0, f64::max);
+        let machine = if self.machine.is_empty() {
+            0.0
+        } else {
+            self.machine.iter().sum::<f64>() / to_f64(self.machine.len())
+        };
+        let fullest = self.machine.iter().copied().fold(0.0, f64::max);
         let moved = self
             .moved
             .map_or(0, |(first, last)| last.saturating_sub(first));
@@ -335,6 +382,24 @@ impl Sampled {
                      answer waits",
                 )
                 .noted(self.busiest()),
+            Measure::said(
+                MACHINE_PART,
+                "processors in use, mean",
+                machine * 100.0,
+                "% of all",
+            ),
+            Measure::said(
+                MACHINE_PART,
+                "processors in use, fullest 5 s",
+                fullest * 100.0,
+                "% of all",
+            )
+            .within(
+                90.0,
+                "every node of a run is on this one machine, so with none of its processors \
+                 to spare each waits on the others and the row's times are the machine's \
+                 (this bench's bar)",
+            ),
         ]
     }
 
@@ -364,6 +429,7 @@ impl Sampled {
 pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
     let mut sampled = Sampled::default();
     let mut last: Option<(Instant, f64)> = None;
+    let mut machine = machine_ticks();
     let mut due = Instant::now();
     while !done.load(Ordering::Relaxed) {
         if Instant::now() < due {
@@ -383,6 +449,15 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
             }
             last = Some((now, ticks));
         }
+        let read = machine_ticks();
+        if let (Some((busy, all)), Some((busy_before, all_before))) = (read, machine)
+            && all > all_before
+        {
+            sampled
+                .machine
+                .push((busy - busy_before) / (all - all_before));
+        }
+        machine = read;
         sampled.held = sampled.held.max(status(pid, "VmRSS:").unwrap_or(0));
         sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
         let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);
@@ -392,6 +467,27 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
         }
     }
     sampled
+}
+
+/// The processor time every process on the machine has taken and the
+/// time its processors have had in all, in clock ticks, as Linux says.
+fn machine_ticks() -> Option<(f64, f64)> {
+    // A machine that doesn't say is passed over: no share is counted,
+    // and the measure reads nothing rather than a quiet machine.
+    let stat = fs::read_to_string("/proc/stat").ok()?;
+    // The first line sums every processor: user, nice, system, idle,
+    // waiting on a disk, then what interrupts and other guests took.
+    let ticks: Vec<f64> = stat
+        .lines()
+        .next()?
+        .split_whitespace()
+        .skip(1)
+        .take(8)
+        .filter_map(|ticks| ticks.parse().ok())
+        .collect();
+    let all: f64 = ticks.iter().sum();
+    let idle = ticks.get(3)? + ticks.get(4)?;
+    Some((all - idle, all))
 }
 
 /// The bytes `pid` has read and written by every file, pipe and

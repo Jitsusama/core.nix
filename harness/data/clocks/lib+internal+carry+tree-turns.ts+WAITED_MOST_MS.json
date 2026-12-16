@@ -1,0 +1,7 @@
+{
+	"name": "WAITED_MOST_MS",
+	"where": "lib/internal/carry/tree-turns.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long an arrival's trees wait for turns, from when the first of them waits. After it each tree still to make takes a turn where one is free and is made without one where none is, so a machine whose turns are all held slows an arrival by no more than this."
+}

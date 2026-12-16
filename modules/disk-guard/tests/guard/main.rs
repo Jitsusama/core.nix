@@ -149,7 +149,9 @@ mod procs;
 #[cfg(target_os = "linux")]
 mod producers;
 mod quest_heard;
+mod quest_live;
 mod quest_temp;
+mod quest_temp_keeps;
 #[cfg(target_os = "linux")]
 mod quests_gone;
 #[cfg(target_os = "linux")]
@@ -210,6 +212,10 @@ mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;
+mod walked;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod walked_here;
+mod walked_twice;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]

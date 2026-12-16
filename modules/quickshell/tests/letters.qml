@@ -98,6 +98,81 @@ QtObject {
         check(failures, "no thing is an empty pile", Letters.pile(null), []);
     }
 
+    // An ask leaves the pile once the node has put his answer to it, and never before.
+    function answered(failures) {
+        const put = { want: "question@1", says: "asks this", stage: "answered", talk: "t1" };
+        const by = (list, says) => Letters.withSession({ list }, { want: "question@1", says },
+            50000);
+        check(failures, "an ask is answered by an answer to it that the node has put, and by "
+            + "none that's only sent, failed or unheard, that its session took nothing of, "
+            + "that was to another ask or to what it asked before, nor by no answer at all",
+            [by([put], "asks this"), by([Object.assign({}, put, { stage: "sent" })], "asks this"),
+                by([Object.assign({}, put, { stage: "failed" })], "asks this"),
+                by([Object.assign({}, put, { stage: "unheard" })], "asks this"),
+                by([Object.assign({}, put, { untaken: true })], "asks this"),
+                by([Object.assign({}, put, { want: "question@2" })], "asks this"),
+                by([put], "asks that"), by([], "asks this"), by(undefined, "asks this")],
+            [true, false, false, false, false, false, false, false, false]);
+        check(failures, "where the answer or the ask says nothing of what's asked, the id "
+            + "alone tells; and an ask naming no want is answered by nothing",
+            [by([{ want: "question@1", stage: "answered" }], "asks this"), by([put], undefined),
+                Letters.withSession({ list: [put] }, { says: "asks this" }, 50000),
+                Letters.withSession({ list: [Object.assign({}, put, { want: "" })] },
+                    { want: "", says: "asks this" }, 50000)],
+            [true, true, false, false]);
+        const taken = (at, list) => Letters.withSession({ list: list ?? [put],
+            took: { t1: 30000 } }, { want: "question@1", says: "asks this" }, at);
+        check(failures, "an answer its session has taken holds its ask for the hold after "
+            + "that was first heard and no longer, so an ask asked again as it was is "
+            + "his again; one taken is told by its own talk, a later answer to the same "
+            + "ask holding it anew",
+            [taken(30000), taken(30000 + Letters.takenHolds() - 1),
+                taken(30000 + Letters.takenHolds()), taken(90000),
+                taken(90000, [Object.assign({}, put, { talk: "t2" }), put])],
+            [true, true, false, false, true]);
+        const written = fields => Letters.withSession({ list: [], took: {} },
+            Object.assign({ want: "question@1", says: "asks this" }, fields), 50000);
+        check(failures, "an ask that says he has written to it waits on its session with "
+            + "no answer kept, as for a line typed in its window, and only while it "
+            + "says so as a time",
+            [written({ writtenTo: "2026-12-16T16:20:00Z" }), written({ writtenTo: "" }),
+                written({ writtenTo: null }), written({})],
+            [true, false, false, false]);
+        const before = (took, list) => Letters.answeredBefore({ list: list ?? [put], took },
+            { want: "question@1", says: "asks this" });
+        check(failures, "the answer an ask is asked again past is his newest to it that its "
+            + "session took, and none where it took none, none is kept, or it took nothing "
+            + "of the one that is",
+            [before({ t1: 30000 }), before({}), before({ t1: 30000 }, []),
+                before({ t1: 30000 }, [Object.assign({}, put, { untaken: true })]),
+                before({ t1: 1, t2: 2 }, [Object.assign({}, put, { talk: "t2" }), put])?.talk],
+            [put, null, null, null, "t2"]);
+        const tells = { answered: "You answered {part}, {clock} \u00b7 it asks again.",
+            answeredOwn: "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again." };
+        const again = fields => Letters.againSaid(Object.assign({ at: 7 }, fields), tells,
+            at => `11:5${at}`).map(line => line.said);
+        const own = "split it by the days each trip covers, but only where the receipt names "
+            + "a day at all";
+        check(failures, "a letter asked again says what he answered and when: an answer by "
+            + "its label, his own words in quotes and cut at a whole word, on one line; "
+            + "and nothing where no answer is kept",
+            [again({ words: "The First Trip" }), again({ words: "file it\nby day", own: true }),
+                again({ words: own, own: true }), Letters.againSaid(null, tells, String)],
+            [["You answered The First Trip, 11:57 \u00b7 it asks again."],
+                ["You answered \u201cfile it by day\u201d, 11:57 \u00b7 it asks again."],
+                ["You answered \u201csplit it by the days each trip covers, but only where "
+                    + "the\u2026\u201d, 11:57 \u00b7 it asks again."], []]);
+        const under = Letters.headSaid({ led: "Eleven name two trips.", labelled:
+            Letters.againSaid({ words: "The First Trip", at: 7 }, tells, String) }, said, "");
+        check(failures, "that line stands last under what led to it, half a line apart, "
+            + "and is the one line the head keeps where it cuts",
+            [under.led.split("\n").length, under.apart, under.hung, under.keeps],
+            [2, [false, true], [false, false], 1]);
+        check(failures, "an ask he has answered is none of the pile, though it's asked still",
+            names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
+                { is: "c", asks: true, answered: false }])), "b c");
+    }
+
     function stillness(failures) {
         const first = Letters.held([], ["a", "b", "c", "d"]);
         check(failures, "the pile is held as it first opened", first, ["a", "b", "c", "d"]);
@@ -206,7 +281,7 @@ QtObject {
             Letters.headSaid(asked, said, since),
             { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
                 left: "", stands: "holds up March's other 140 receipts", when: since,
-                hung: [false], apart: [false] });
+                hung: [false], apart: [false], keeps: 0 });
         check(failures, "one holding up only the thing its path names says its own work "
             + "waits, never that name again",
             Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
@@ -216,22 +291,22 @@ QtObject {
             Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
                 said, ""),
             { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
-                when: "", hung: [], apart: [] });
+                when: "", hung: [], apart: [], keeps: 0 });
         check(failures, "what began says who is in it and when it began, never what it "
             + "holds up",
             [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
                 Letters.headSaid({ began: true }, said, since)],
             [{ led: "", left: "", stands: "with Ana Lima and 2 others",
-                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: [] },
+                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: [], keeps: 0 },
                 { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago", hung: [],
-                    apart: [] }]);
+                    apart: [], keeps: 0 }]);
         check(failures, "what says what he's to do leaves that to its row, and says here "
             + "only what happens otherwise",
             Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
                 does: "plug in to keep going", led: "left unplugged, the machine stops" },
                 said, ""),
             { led: "left unplugged, the machine stops", left: "", stands: "", when: "",
-                hung: [false], apart: [false] });
+                hung: [false], apart: [false], keeps: 0 });
         check(failures, "a head saying nothing takes no room, and one saying any part does",
             [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
                 Letters.headSays(null),
@@ -311,6 +386,33 @@ QtObject {
                 [false, false, true, true], [false, true, false, false], "Eleven."]);
     }
 
+    // The choice he may agree to at a press (Letters.goesWith): only of a want that
+    // lists no answer, takes his own words and says the one it would choose.
+    function agrees(failures) {
+        const yes = "Yes, go with your choice: {part}.";
+        const worded = { want: "question@1", choices: [], own: true };
+        const asks = (answers, recommended) => Letters.goesWith({ answers,
+            parts: recommended === undefined ? undefined : { recommended } }, yes);
+        check(failures, "an ask that lists no answer, takes his words and says the one it "
+            + "would choose is agreed to in words that say the choice as its session wrote "
+            + "it, ended once",
+            [asks(worded, " the first trip "), asks(worded, "Keep both."),
+                asks(worded, "keep it\u2026")],
+            [{ choice: "the first trip", words: "Yes, go with your choice: the first trip." },
+                { choice: "Keep both.", words: "Yes, go with your choice: Keep both." },
+                { choice: "keep it\u2026", words: "Yes, go with your choice: keep it\u2026" }]);
+        const listing = Object.assign({}, worded,
+            { choices: [{ value: "first", label: "The First Trip" }] });
+        check(failures, "and no other is: one saying no choice, one that takes no words of "
+            + "his, one listing answers, whose choice is a row, one serving none at all, "
+            + "and none where the words that agree are gone",
+            [asks(worded, " "), asks(worded), asks(Object.assign({}, worded, { own: false }),
+                "the first trip"), asks(listing, "the first trip"), asks(null, "the first trip"),
+                Letters.goesWith({ answers: worded, parts: { recommended: "x" } }, undefined),
+                Letters.goesWith(null, yes)],
+            [null, null, null, null, null, null, null]);
+    }
+
     // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's
     // band 48 with 12 over one set apart, a line of what led to it 24, with 12 over and
     // under them all and one line under them saying how it stands.
@@ -361,9 +463,11 @@ QtObject {
     function run() {
         const failures = [];
         rooms(failures);
+        agrees(failures);
         ways(failures);
         kinds(failures);
         order(failures);
+        answered(failures);
         stillness(failures);
         steps(failures);
         parts(failures);

@@ -7,7 +7,7 @@ use std::io;
 use std::path::PathBuf;
 
 use mycelium::placement::Need;
-use mycelium::wire::{Answer, NO_SUCH_ASK};
+use mycelium::wire::{Answer, NO_SUCH_ASK, Sprout};
 
 use super::{Output, model, need};
 
@@ -62,6 +62,14 @@ pub(super) struct Sprouting {
     /// of the seed, and the log of the node asked says so.
     #[arg(long)]
     pub(super) from: Option<String>,
+    /// Says a cell asks, not the person: its words are weighed as a
+    /// peer's. The cell by its address, with words and never a link
+    /// alone, `--typed` or `--behind`; its session is told that cell
+    /// sprouted it. The node proves nothing of it and trusts nothing
+    /// by it. Not from a worker's session, whose node knows who
+    /// asks. A node older than the option starts nothing for it.
+    #[arg(long, value_name = "ADDRESS")]
+    pub(super) asker: Option<String>,
     /// From a worker's session: a name for this one start, given
     /// again when asking again after no answer came, so the lane
     /// already beginning is joined, not begun twice. With `--on` and
@@ -119,6 +127,36 @@ pub(super) struct Sprouting {
     pub(super) words: Vec<String>,
 }
 
+impl Sprouting {
+    /// What it asks the node's own socket to start, beginning in
+    /// `folder` where one was found for it, asked from `cwd`.
+    pub(super) fn asks(&self, folder: Option<PathBuf>, cwd: &std::path::Path) -> Sprout {
+        Sprout {
+            words: self.words.clone(),
+            folder,
+            from: self.from.clone(),
+            asker: self.asker.clone(),
+            on: self.on.clone(),
+            needs: self.needs.clone(),
+            tolerates: self.tolerates.clone(),
+            cwd: Some(cwd.to_owned()),
+            model: self.model.clone(),
+            typed: typed_as_fits(self.typed.as_deref()),
+            behind: self.behind,
+            quest: self.quest.clone(),
+            unattended: self.unattended.into(),
+            once: None,
+            surface: None,
+        }
+    }
+}
+
+/// What refuses `--asker` from a worker's session, before its socket
+/// is asked: the node there knows who asks by its hold.
+const ASKER_BELOW: &str = "--asker says which cell asks at the node's own socket; a worker's \
+                           session is known to its node by its hold, so nothing was started: \
+                           ask again without it";
+
 /// What refuses `--once` where the sprout is asked of the node's own
 /// socket, which this command sends no name.
 pub(super) fn once_names_none() -> io::Error {
@@ -174,13 +212,17 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 }
 
 /// What refuses the sprout `asked` in `realm` before either socket
-/// is asked, as a call asked wrongly: the word `--quest` was given,
+/// is asked, as a call asked wrongly: `--asker` given where it is
+/// asked `below`, of a worker socket; the word `--quest` was given,
 /// where it is no quest's id, said in the option's own name; or the
 /// taints it says it tolerates, where they are more or longer than a
 /// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
 /// node says it, since a node from before that bound judges nothing
 /// of them.
-pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str) -> Option<io::Error> {
+pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str, below: bool) -> Option<io::Error> {
+    if below && asked.asker.is_some() {
+        return Some(super::asked_wrongly_by(ASKER_BELOW));
+    }
     let quest = asked.quest.as_deref();
     let quest = quest.and_then(|quest| mycelium::sprout::a_quests_id(quest, "--quest", None).err());
     quest
@@ -356,9 +398,9 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
     match read {
         Ok(typed) => Some(typed),
         Err(why) => {
-            mycelium::lines::tell(&format!(
-                "mycelium sprout: --typed is left out, since {why}: the lane is asked all the \
-                 same and is told nothing of what was typed"
+            super::sprout_drawn::note(&format!(
+                "--typed is left out, since {why}: the lane is asked all the same and is told \
+                 nothing of what was typed"
             ));
             None
         }
@@ -414,7 +456,7 @@ pub(super) fn below_before_word(
 /// As [`below_before_word`], of `asked`, a sprout as the node's own
 /// socket is asked it, which refuses an ask it can't read as no
 /// request.
-pub(super) fn before_word(asked: &mut mycelium::wire::Sprout, answer: &Answer) -> Option<String> {
+pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String> {
     let Answer::Err(why) = answer else {
         return None;
     };

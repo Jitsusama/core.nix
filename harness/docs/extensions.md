@@ -46,7 +46,18 @@ folder. All but `advisor`, `convention-context` and
   `mesh-workflow`, `priority-workflow`, `stray-output-workflow`,
   `model-retry-workflow`, `crash-record-workflow`,
   `secret-run-workflow`, `pineapple-workflow`, `firings-workflow`,
-  `line-needs-workflow`.
+  `line-needs-workflow`, `own-pain-workflow`.
+
+  `own-pain-workflow` has every session read its own finished calls
+  for a pain, a call refused or a tool that failed, and keep each as
+  a line in one file for the machine. The session whose call makes a
+  pain sore, the same one met five times in a day, is told once and
+  puts it to the network as a need. Until 16 December 2026 one watcher
+  cell found such things by reading the laptop's logs every twenty
+  minutes, and on one cloud machine a description refused for its
+  shape 93 times in ten days was told to nobody. It adds no tool, no
+  prompt text, no session entry and no model call, and a day with
+  nothing sore costs no token.
 
   `firings-workflow` counts how often a mechanism fired beside the
   times its condition held, in one file for the machine, and says
@@ -67,9 +78,11 @@ folder. All but `advisor`, `convention-context` and
   the cell that did the work. It is its own workflow because it
   changes for its own reasons: how a line is judged, with two side
   model calls a line off the session's loop, and where the person's
-  words may travel, which a machine's config says. It adds no tool
-  and no prompt text; it adds one log entry a line judged and one
-  message to the session for a line that asks beyond.
+  words may travel, which a machine's config says. A line that
+  stays, and a carried line a cell is handed, is kept whole in the
+  record of the quest whose work it is, which `quest lines` reads.
+  It adds no tool and no prompt text; it adds one log entry a line
+  judged and one message to the session for a line that asks beyond.
 
   `crash-record-workflow` has a pi that an uncaught error ends write
   the error and its stack to its session's log and the system's log

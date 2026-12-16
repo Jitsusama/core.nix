@@ -12,8 +12,19 @@
  * (waiting.ts). A landing is one of the quest's own changes that
  * record says is on trunk, never a landing a session said: a change a
  * gate's seat merges is said landed by the gate's session, not its
- * author's. None is counted as reached or as not reached, since
- * nothing here says which commit a machine runs.
+ * author's.
+ *
+ * How far a landing came is held against the machines the person
+ * works at, which are the ones that say what they are built from
+ * (built-from.ts): a landing is reached once the build furthest behind
+ * holds its merge, and merged and no more until then (looks/reach.ts).
+ * A merge held by one machine and not known of another has not been
+ * shown to reach him, so a trunk is held against only where every such
+ * machine has a kept point for it (looks/trunk-held.ts). Where no
+ * machine says its build, one was never asked of the trunk, or one is
+ * built from a commit the repository doesn't hold, the landing is not
+ * known as reached: never reached, and never not reached. A merge
+ * that a later merge undid still reads as reached.
  *
  * What is open is the seal's own count (open-on-quest.ts), so a
  * reading never says nothing is open of a quest the seal would hold.
@@ -27,15 +38,24 @@
 import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
+import { isSealedStatus } from "../internal/quest/status.ts";
 import { isRecord } from "../internal/record.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
-import { FROM_PERSON, isAddress } from "./address.ts";
+import { FROM_PERSON, isAddress, questAddress } from "./address.ts";
+import type { BuiltFrom } from "./built-from.ts";
 import { isCurrent, type Lease } from "./lease.ts";
 import {
+	landingsOf,
 	type OwnChange,
-	onTrunkSince,
 	ownChanges,
+	repositoryOf,
 } from "./looks/own-landed.ts";
+import {
+	landingsReached,
+	reachCounted,
+	type TrunkHeld,
+} from "./looks/reach.ts";
+import { keptOfCommit, type Trunk } from "./looks/trunk-held.ts";
 import type { Message } from "./message.ts";
 import {
 	type OpenOnQuest,
@@ -43,7 +63,7 @@ import {
 	openOnQuest,
 	questsListed,
 } from "./open-on-quest.ts";
-import { stretchOf } from "./own-flow.ts";
+import { type FlowSigns, stretchOf } from "./own-flow.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -118,6 +138,43 @@ function changesOf(dir: string, quest: string): OwnChange[] {
 	}
 }
 
+/**
+ * The points of trunks that every machine in `built` holds, as `dir`
+ * keeps them (looks/trunk-held.ts): a repository's points are given
+ * only where each commit the machines are built from has one kept, so
+ * the furthest behind can decide. A repository one of them was never
+ * asked of, or doesn't hold the commit of, is given no point at all,
+ * and nothing is where no machine says its build.
+ */
+export function heldByEvery(
+	dir: string,
+	built: readonly BuiltFrom[],
+): TrunkHeld[] {
+	const commits = [...new Set(built.map((one) => one.commit))];
+	const kept = commits.map((commit) => keptOfCommit(dir, commit).held);
+	const byEvery = (repository: string) =>
+		kept.every((held) => held.some((one) => one.repository === repository));
+	return kept.flat().filter((point) => byEvery(point.repository));
+}
+
+/**
+ * The trunk of each repository `quest` has a landing on, once each, as
+ * the record of what it proposed in `dir` keeps them: what a host is
+ * asked of a machine's build about (looks/trunk-held.ts). None where
+ * the record isn't there or can't be read.
+ */
+export function trunksLanded(dir: string, quest: string): Trunk[] {
+	const trunks = new Map<string, string>();
+	for (const { change } of landingsOf(changesOf(dir, quest))) {
+		const trunk = change.stands?.onTrunk ? change.stands.base : undefined;
+		const repository = repositoryOf(change.url);
+		if (trunk !== undefined && !trunks.has(repository)) {
+			trunks.set(repository, trunk);
+		}
+	}
+	return [...trunks].map(([repository, trunk]) => ({ repository, trunk }));
+}
+
 /** A mission as a reading says it, from what the README states. */
 function missionOf(said: QuestFrontMatter): OwnReading["mission"] {
 	const stated = missionFrom(said._extra);
@@ -137,24 +194,27 @@ function missionOf(said: QuestFrontMatter): OwnReading["mission"] {
  * quest's unchecked plan items, the quests under it still live, its
  * changes that may be open and what it has waiting on the person.
  * Landings are its changes kept as on trunk since the mission was
- * stated, or all of them where none is; each is counted as not known
- * as reached.
+ * stated, or all of them where none is, each by how far it came
+ * against `held`, the points of trunks the person's machines hold
+ * ({@link heldByEvery}); with nothing held, each is not known as
+ * reached.
  */
 export function ownRecordCounted(
 	places: OwnRecordPlaces,
 	quest: string | undefined,
 	mesh: OwnOnMesh,
+	held: readonly TrunkHeld[] = [],
 ): OwnReading {
 	const onMesh = { unanswered: [...mesh.unanswered], waits: mesh.waits };
 	const none = { reached: 0, mergedOnly: 0, unknown: 0 };
 	if (quest === undefined) {
 		return { asker: { by: "no-quest" }, open: 0, landed: none, ...onMesh };
 	}
-	const { asker, held, index } = questHeld(places.quests, quest);
-	const mission = held ? missionOf(held.said) : undefined;
+	const { asker, held: kept, index } = questHeld(places.quests, quest);
+	const mission = kept ? missionOf(kept.said) : undefined;
 	const open = openOnQuest(
 		{
-			questDir: held?.dir,
+			questDir: kept?.dir,
 			index,
 			ownChanges: places.ownChanges,
 			waiting: places.waiting,
@@ -165,7 +225,7 @@ export function ownRecordCounted(
 	return {
 		asker,
 		open: openCount(open),
-		landed: { ...none, unknown: onTrunkSince(changes, mission?.at) },
+		landed: reachCounted(landingsReached(changes, held), mission?.at),
 		...(mission ? { mission } : {}),
 		...onMesh,
 	};
@@ -202,30 +262,71 @@ export function ownLeft(
 	};
 }
 
+/** The most hyphae above one that are read for a seal. */
+const MOST_ABOVE = 16;
+
 /**
- * The stretch the mission of the session on `quest` sets before quiet
- * reads as a sign (own-flow.ts), in milliseconds: what its README
- * states, or a day where it states none. Nothing where its mission
- * stands by design, and nothing where that can't be told: for a
- * session on no quest, which is on no mission and is most often a
- * window the person opened; where the quest can't be read; and where
- * its README says its mission stands but states it not whole. Not
- * knowing leans toward saying nothing.
+ * The nearest sealed hypha at or above `quest` in `index`, by its
+ * tag: its own where that is concluded or retired, else the first one
+ * above it that is. A paused or blocked hypha is at rest, not sealed.
+ * What is above is read from the index's own account of what branches
+ * from what, so no field's name is leant on here.
  */
-export function ownStretch(
+function sealedAbove(index: QuestIndex, quest: string): FlowSigns["movedOn"] {
+	const aboveOf = (id: string) =>
+		[...index.children].find(
+			([above, under]) => above !== "" && under.includes(id),
+		)?.[0];
+	const seen = new Set<string>();
+	let at: string | undefined = quest;
+	while (at !== undefined && !seen.has(at) && seen.size <= MOST_ABOVE) {
+		seen.add(at);
+		if (isSealedStatus(index.quests.get(at)?.doc.frontMatter.status)) {
+			return { hypha: questAddress(at), own: at === quest };
+		}
+		at = aboveOf(at);
+	}
+	return undefined;
+}
+
+/**
+ * What the mission of the session on `quest` says of its end, read
+ * once from the records in `places`: the stretch it sets before quiet
+ * reads as a sign (own-flow.ts), in milliseconds, who its record names
+ * as asker, and the hypha at or above it that is sealed, where one is.
+ *
+ * The stretch is what its README states, or a day where it states
+ * none. Nothing where its mission stands by design, and nothing where
+ * that can't be told: for a session on no quest, which is on no
+ * mission and is most often a window the person opened; where the
+ * quest can't be read; and where its README says its mission stands
+ * but states it not whole. Not knowing leans toward saying nothing.
+ */
+export function ownMission(
 	places: Pick<OwnRecordPlaces, "quests">,
 	quest: string | undefined,
-): number | undefined {
-	if (quest === undefined) return undefined;
-	const { held } = questHeld(places.quests, quest);
-	if (held === undefined) return undefined;
+): {
+	readonly stretchMs: number | undefined;
+	readonly asker: Asker;
+	readonly movedOn?: NonNullable<FlowSigns["movedOn"]>;
+} {
+	if (quest === undefined) {
+		return { stretchMs: undefined, asker: { by: "no-quest" } };
+	}
+	const { asker, held, index } = questHeld(places.quests, quest);
+	if (held === undefined) return { stretchMs: undefined, asker };
 	const mission = missionOf(held.said);
 	const extra: unknown = held.said._extra;
 	const stands =
 		mission === undefined
 			? isRecord(extra) && "standing" in extra
 			: mission.end !== "condition";
-	return stretchOf(held.said._extra, stands);
+	const movedOn = index === undefined ? undefined : sealedAbove(index, quest);
+	return {
+		stretchMs: stretchOf(held.said._extra, stands),
+		asker,
+		...(movedOn === undefined ? {} : { movedOn }),
+	};
 }
 
 /**

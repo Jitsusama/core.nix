@@ -4,14 +4,17 @@
  * after their maker was told its work had outgrown one cell.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	formatSplits,
 	lastWholeDay,
+	recordedSplits,
 	splitHyphae,
 	splitsOn,
+	splitsTogether,
 	strayArguments,
 } from "../../scripts/splits-on-sign.ts";
 import { seedQuest, useQuestsRoot } from "../core/quest/support/quests.ts";
@@ -40,6 +43,10 @@ function kept(
 		);
 	}
 }
+
+/** Where the count says it runs short, as every count ends. */
+const KNOWN_WRONG =
+	"Known wrong: it counts short. A maker told again before the hypha was made, one that ended or moved by then, and a started session that made no hypha of its own leave no telling; a hypha made from a seed, or by a session on a build from before 16 December 2026, says neither time; a lead's word is told from no record, so a start a lead asked for counts; and the record of tellings is this machine's alone, so a start a session on another machine made is counted only by the hypha it left.";
 
 /** The hyphae the machine keeps that say a start. */
 const read = () => splitHyphae(questState().questsRoot);
@@ -252,6 +259,123 @@ describe("the starts of one UTC day", () => {
 	});
 });
 
+describe("the starts a machine's own record of tellings keeps", () => {
+	/** A day's file of the record holding `lines`, and the folder it is in. */
+	function record(day: string, lines: readonly unknown[]): string {
+		const dir = mkdtempSync(join(tmpdir(), "outgrown-"));
+		const text = lines.map((line) =>
+			typeof line === "string" ? line : JSON.stringify(line),
+		);
+		writeFileSync(join(dir, `${day}.jsonl`), `${text.join("\n")}\n`);
+		return dir;
+	}
+
+	const split = (more: Record<string, unknown>) => ({
+		kind: "split",
+		session: "01a27d0e-0000-7000-8000-000000000001",
+		cell: "CELL42",
+		at: "2026-12-16T07:04:42.118Z",
+		told_at: "2026-12-16T06:48:45.000Z",
+		...more,
+	});
+
+	it("are the day's lines of a start, with the telling each came after and where it is held", () => {
+		const dir = record("2026-12-16", [
+			{ kind: "outgrown", cell: "CELL42", at: "2026-12-16T06:48:45.000Z" },
+			split({ machine: "kestrel", held: "8eecf0d4" }),
+			split({ cell: "CELL77", at: "2026-12-16T05:00:00.000Z", told_at: null }),
+			split({ at: "2026-12-16T09:00:00.000Z", by: "spawn" }),
+		]);
+
+		expect(recordedSplits(dir, "2026-12-16")).toEqual([
+			{ from: "CELL77", at: "2026-12-16T05:00:00.000Z" },
+			{
+				from: "CELL42",
+				at: "2026-12-16T07:04:42.118Z",
+				told: "2026-12-16T06:48:45.000Z",
+				held: "8eecf0d4",
+				machine: "kestrel",
+			},
+			{
+				from: "CELL42",
+				at: "2026-12-16T09:00:00.000Z",
+				told: "2026-12-16T06:48:45.000Z",
+			},
+		]);
+	});
+
+	it("take each line only in the shape the harness writes it", () => {
+		const dir = record("2026-12-16", [
+			"{torn",
+			"",
+			split({ cell: "not an address" }),
+			split({ at: "soon" }),
+			split({ at: "2026-12-17T00:00:00.000Z" }),
+			split({ told_at: "2026-12-16T08:00:00.000Z" }),
+			split({
+				at: "2026-12-16T10:00:00.000Z",
+				told_at: "before",
+				held: "a hold; rm -rf",
+				machine: "../elsewhere",
+			}),
+		]);
+
+		expect(recordedSplits(dir, "2026-12-16")).toEqual([
+			{ from: "CELL42", at: "2026-12-16T07:04:42.118Z" },
+			{ from: "CELL42", at: "2026-12-16T10:00:00.000Z" },
+		]);
+	});
+
+	it("are none where the record keeps no file for the day, or the day is no day", () => {
+		const dir = record("2026-12-16", [split({})]);
+
+		expect(recordedSplits(dir, "2026-12-15")).toEqual([]);
+		expect(recordedSplits(dir, "../2026-12-16")).toEqual([]);
+		expect(recordedSplits(join(dir, "missing"), "2026-12-16")).toEqual([]);
+	});
+});
+
+describe("the day's count from the hyphae and the record together", () => {
+	const hypha = (id: string, from: string, told?: string) => ({
+		hypha: `QEST-20261216-${id}`,
+		from,
+		day: "2026-12-16",
+		at: "2026-12-16T07:05:00.000Z",
+		...(told === undefined ? {} : { told }),
+		machines: [],
+	});
+	const kept = (from: string, told?: string) => ({
+		from,
+		at: "2026-12-16T07:04:42.118Z",
+		...(told === undefined ? {} : { told }),
+	});
+	const TOLD = "2026-12-16T06:48:45.000Z";
+
+	it("takes each maker's starts as the greater of the two, so a start both say is counted once", () => {
+		const together = splitsTogether(
+			[
+				hypha("AAAAAA", "CELL42", TOLD),
+				hypha("BBBBBB", "CELL77"),
+				hypha("CCCCCC", "CELL77"),
+			],
+			[kept("CELL42", TOLD), kept("CELL42", TOLD), kept("CELL42")],
+		);
+
+		expect(together).toEqual({ started: 5, told: 2 });
+	});
+
+	it("is the hyphae's own count where the record keeps nothing, and the record's where no hypha says a start", () => {
+		expect(splitsTogether([hypha("AAAAAA", "CELL42", TOLD)], [])).toEqual({
+			started: 1,
+			told: 1,
+		});
+		expect(splitsTogether([], [kept("CELL42"), kept("CELL77", TOLD)])).toEqual({
+			started: 2,
+			told: 1,
+		});
+	});
+});
+
 describe("what the count says", () => {
 	it("is the counts, then a raw line for each start", () => {
 		const said = formatSplits("2026-12-16", [
@@ -288,7 +412,51 @@ describe("what the count says", () => {
 				"hypha QEST-20261216-AAAAAA split-from CELL42 split-told 2026-12-16T05:40:00.000Z split-at 2026-12-16T05:52:09.928Z on kestrel, tern",
 				"hypha QEST-20261216-BBBBBB split-from CELL77 split-told none said split-at 2026-12-16T09:00:00.000Z on no machine it names",
 				"",
-				"Known wrong: it counts short. A maker told again before the hypha was made, one that ended or moved by then, and a started session that made no hypha of its own leave no telling; a hypha made from a seed, or by a session on a build from before 16 December 2026, says neither time; and a lead's word is told from no record, so a start a lead asked for counts.",
+				"This machine's own record of tellings keeps no cell a session here started that day.",
+				"",
+				KNOWN_WRONG,
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("says the machine's own record beside the hyphae, a raw line for each start it keeps, and the two together", () => {
+		const said = formatSplits(
+			"2026-12-16",
+			[
+				{
+					hypha: "QEST-20261216-AAAAAA",
+					from: "CELL77",
+					day: "2026-12-16",
+					machines: ["tern"],
+				},
+			],
+			[
+				{
+					from: "CELL42",
+					at: "2026-12-16T07:04:42.118Z",
+					told: "2026-12-16T06:48:45.000Z",
+					held: "8eecf0d4",
+					machine: "kestrel",
+				},
+				{ from: "CELL42", at: "2026-12-16T09:00:00.000Z" },
+			],
+		);
+
+		expect(said).toBe(
+			[
+				"## Cells Started by Cells",
+				"",
+				"On 2026-12-16 UTC, by the hyphae this machine keeps: 1 cells were started by a cell, 0 of them after their makers were told their work had outgrown one cell, with no word of the person's behind the start. 1 of the 1 says no time or telling and is counted by the day its hypha was made.",
+				"",
+				"hypha QEST-20261216-AAAAAA split-from CELL77 split-told none said split-at none said on tern",
+				"",
+				"By this machine's own record of tellings, cells that sessions here started that day: 2, of which after a telling: 1. The record doesn't say whether a word of the person's stood beside a start. With each maker's starts taken as the greater of what the hyphae and the record say, so that none is counted twice, cells started by a cell: 3, of which after a telling: 1.",
+				"",
+				"record split-from CELL42 told 2026-12-16T06:48:45.000Z at 2026-12-16T07:04:42.118Z held 8eecf0d4 on kestrel",
+				"record split-from CELL42 told none at 2026-12-16T09:00:00.000Z held none said on no machine it names",
+				"",
+				KNOWN_WRONG,
 				"",
 			].join("\n"),
 		);
