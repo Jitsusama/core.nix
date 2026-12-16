@@ -164,10 +164,16 @@ async fn a_bidding_handed_in_a_name_that_is_no_machines_is_refused_and_the_name_
     assert_eq!(
         refused(&skiff, answer),
         NO_MACHINE,
-        "the name is judged before who hands it, so the log never holds it"
+        "the name is judged before who hands it"
+    );
+    assert_eq!(
+        crate::lines::said_holding(&long),
+        Vec::<String>::new(),
+        "so the log holds no line with the name"
     );
     skiff.client = own;
-    let answer = at_socket(&skiff, bidden(&long[..255], said)).await;
+    let longest = "o".repeat(255);
+    let answer = at_socket(&skiff, bidden(&longest, said)).await;
     assert_eq!(kept(answer), post, "a name of 255 letters is a machine's");
 }
 

@@ -207,8 +207,11 @@ fn tried(name: &str, one: &Reached, failed: Option<String>, landed: Landed) -> C
 /// names as not holding it in a realm it was asked in, of which the
 /// carrier's own note under `state` says nothing in that realm: one
 /// the press's road is still to stop, or one the press didn't reach
-/// that is listed no longer. One that holds the stop in another
-/// realm is said with the realm it lacks it in (`later.rs`).
+/// that is listed no longer. One the press's record says holds the
+/// stop in another realm is said with the realm it lacks it in
+/// (`later.rs`); the note is read only to leave out a machine it
+/// names in that same realm, so one the note alone holds in another
+/// realm is named bare.
 pub(super) fn lacking(state: &Path, name: &str) -> Vec<String> {
     let Some(pressed) = pressed(state, name) else {
         return Vec::new();
