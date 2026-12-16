@@ -37,7 +37,9 @@ use crate::joels::{self, JoelCan};
 use crate::receipts;
 use crate::session::{Lives, Session};
 
+mod bid;
 pub mod kept;
+mod own_words;
 mod parts;
 mod summed;
 
@@ -88,6 +90,11 @@ impl Wants {
     /// [`Self::answer`] for an answer pressed on `surface`, the surface
     /// the shell, proved the sender, says a key pressed it on, none where
     /// none, which the node is told with the steer (acts.rs's `done_by`).
+    ///
+    /// What the choice it picks bids of a post in his name is the
+    /// node's to keep first (bid.rs), and the answer goes only once the
+    /// node says it keeps the bidding; else it is refused for the bid,
+    /// saying why.
     pub fn answer_by(
         &self,
         said: &Value,
@@ -97,12 +104,53 @@ impl Wants {
     ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
+        let bid = steer.as_ref().ok().and_then(|steer| {
+            let address = steer["address"].as_str().unwrap_or("");
+            bid_of(&held.records, address, said, &steer["steer"]["value"])
+        });
         drop(held);
-        Some(match (steer, node) {
-            (Err(why), _) => json!({"error": {"code": "not-an-ask", "message": why}}),
-            (Ok(steer), Some(node)) => acts::done_by(Ok(steer), node, surface),
-            (Ok(_), None) => json!({"error": {"code": "unsteered",
+        let steer = match steer {
+            Ok(steer) => steer,
+            Err(why) => return Some(json!({"error": {"code": "not-an-ask", "message": why}})),
+        };
+        if let Some(unkept) = bid::unkept(bid, node, surface) {
+            return Some(unkept);
+        }
+        Some(match node {
+            Some(node) => acts::done_by(Ok(steer), node, surface),
+            None => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
+        })
+    }
+
+    /// [`Self::kept_answer`] for an answer pressed on `surface`, each
+    /// refusal as the answer the shell is given. What the choice it
+    /// picks bids of a post in his name is the node's at `node` to keep
+    /// first, as an answer steered is held to (`answer_by`), though
+    /// nothing hears its session: what he bid is his say now, and the
+    /// node holds it whoever reads it next. So his answer is kept here
+    /// only once the node says it keeps the bidding.
+    pub fn kept_answer_by(
+        &self,
+        said: &Value,
+        node: Option<&Path>,
+        now_ms: u128,
+        surface: Option<&str>,
+    ) -> Option<Result<(String, Value), Value>> {
+        let (address, answer) = match self.kept_answer(said, now_ms)? {
+            Ok(kept) => kept,
+            Err(why) => {
+                return Some(Err(
+                    json!({"error": {"code": "not-an-ask", "message": why}}),
+                ));
+            }
+        };
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let bid = bid_of(&held.records, &address, said, &answer["value"]);
+        drop(held);
+        Some(match bid::unkept(bid, node, surface) {
+            Some(unkept) => Err(unkept),
+            None => Ok((address, answer)),
         })
     }
 
@@ -1380,6 +1428,11 @@ fn marked(held: &str) -> String {
 fn offering(wants: &Value) -> Option<String> {
     let offered = answers(wants);
     let choices = offered["choices"].as_array()?;
+    // One that offers no choice, only his own words, is known as it
+    // was before it offered them (wants/own_words.rs).
+    if choices.is_empty() {
+        return None;
+    }
     if let Some(raised) = offered["raised"].as_u64() {
         return Some(format!("raised:{raised}"));
     }
@@ -1415,7 +1468,9 @@ fn sum(of: &str) -> u64 {
 /// `<kind>@<since>`, its answers with the one it recommends first and the
 /// rest in its order, each `{ value, label, description, recommended }`,
 /// and whether it takes Joel's own words. A session elsewhere with them is
-/// one Joel can answer from here (`Session::actionable`).
+/// one Joel can answer from here (`Session::actionable`). An answer that
+/// says what picking it bids of a post in his name says so here too
+/// (`bid`, bid.rs's `served`), which his pick is held to (`answer_by`).
 ///
 /// With them the count of its raising, `raised`, where its session names
 /// one (the harness's `ask.raised`): the id is its kind's, kept through
@@ -1438,16 +1493,20 @@ pub(crate) fn answers(wants: &Value) -> Value {
                 .as_str()
                 .filter(|label| !label.is_empty())
                 .unwrap_or(value);
-            Some(json!({
+            let mut choice = json!({
                 "value": value,
                 "label": label,
                 "description": one["description"].as_str().unwrap_or(""),
                 "recommended": !recommended.is_empty() && value == recommended,
-            }))
+            });
+            if let Some(bid) = bid::served(one) {
+                choice["bid"] = bid;
+            }
+            Some(choice)
         })
         .collect();
     if choices.is_empty() {
-        return Value::Null;
+        return own_words::offered(ask, &want).unwrap_or(Value::Null);
     }
     let (first, rest): (Vec<Value>, Vec<Value>) = choices
         .into_iter()
@@ -1470,6 +1529,24 @@ fn want_id(wants: &Value) -> Option<String> {
     let since = clock::ms_of(&wants["since"])?;
     let kind = wants["kind"].as_str().unwrap_or("");
     Some(format!("{kind}@{}", clock::text_of(since)))
+}
+
+/// What the choice of `value` an answer picks bids (bid.rs's `picked`),
+/// among what the session at `address` offers in `records` for the
+/// thing `said` answers (`offered`); none where it picks nothing that
+/// bids.
+fn bid_of(
+    records: &[Value],
+    address: &str,
+    said: &Value,
+    value: &Value,
+) -> Option<Result<Value, Value>> {
+    let record = records.iter().find(|one| {
+        one["address"]
+            .as_str()
+            .is_some_and(|own| capitals(own) == address)
+    })?;
+    bid::picked(offered(record, &said["want"]), value, &said["bid"])
 }
 
 /// What the thing an answer is for offers, among what a session's
@@ -1590,6 +1667,12 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
+    }
+    // One kept while its session is unheard says so in its own words
+    // (`kept_answer`).
+    let heard = record["unheard"] != true;
+    if let Some(why) = own_words::picked(offered, said, &address).filter(|_| heard) {
+        return Some(Err(why));
     }
     let mut steer = json!({
         "act": "answer",

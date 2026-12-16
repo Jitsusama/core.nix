@@ -371,10 +371,11 @@ export async function recall(at: Local, params: RecallParams): Promise<Answer> {
 
 /**
  * What the records hold of a need the network found no live cell for,
- * as a sentence and the records after it, or nothing where none holds
- * it or none can be read: said at the end of the need's refusal, so
- * its asker hears who held it and what they left rather than only that
- * it is lost. `present` is the cells the refusal has read already. It
+ * or found one for by a single word, as a sentence and the records
+ * after it, or nothing where none holds it or none can be read: said
+ * at the end of the need's refusal, so its asker hears who held it and
+ * what they left rather than only that it is lost, and at the end of
+ * the word of where a one-word need went. `present` is the cells the refusal has read already. It
  * names {@link NEED_HOLDERS} records and reads for {@link NEED_WAIT_MS}
  * at the most, and never fails the refusal it is said in.
  */

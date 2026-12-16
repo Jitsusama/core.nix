@@ -395,6 +395,7 @@ function textAs(message: unknown, role: string): string {
 const KINDS: Record<string, string> = {
 	QEST: "quest",
 	PLAN: "plan",
+	HYPH: "quest",
 	RSCH: "research",
 	BRIF: "brief",
 	RPRT: "report",

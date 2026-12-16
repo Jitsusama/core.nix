@@ -17,7 +17,7 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { pinnedAbove } from "../../../../lib/internal/fence/fence-pins.ts";
@@ -346,6 +346,78 @@ describe.skipIf(bwrap === undefined)(
 				existsSync(join(home, ".local/state/newer")),
 				"the folder made and renamed beside them is gone",
 			).toBe(true);
+		});
+
+		// What a fenced command read whole until 16 December 2026: every
+		// site the person is signed in to, by its cookies.
+		it("reads nothing of a browser's profile, nor the key pi caches that opens Chrome's sealed cookies", () => {
+			const profiles = [
+				[".config/google-chrome", "Default/Cookies"],
+				[".config/chromium", "Default/Cookies"],
+				[".config/BraveSoftware", "Brave-Browser/Default/Cookies"],
+				[".mozilla/firefox", "one.default/cookies.sqlite"],
+				[".config/mozilla/firefox", "one.default/cookies.sqlite"],
+				// The browser a tool drives, with his cookies set into it.
+				[
+					".local/state/pi/agentic-harness.pi/web-sealed",
+					"chrome/1-ab/Default/Cookies",
+				],
+			].map(([profile, kept]) => ({
+				profile: join(home, profile ?? ""),
+				kept: join(home, profile ?? "", kept ?? ""),
+			}));
+			const key = join(home, ".config/agentic-harness/chrome-cookie-key");
+			for (const path of [...profiles.map(({ kept }) => kept), key]) {
+				mkdirSync(dirname(path), { recursive: true });
+				writeFileSync(path, "sealed\n");
+			}
+
+			for (const { profile, kept } of profiles) {
+				expect(fenced(`cat '${kept}'`), `${kept} read`).toBe(false);
+				expect(
+					fenced(`test -z "$(ls -A '${profile}')"`),
+					`${profile} holds nothing`,
+				).toBe(true);
+				expect(
+					fenced(`mkdir '${profile}/laid'`),
+					`a folder laid in ${profile}`,
+				).toBe(false);
+				expect(readFileSync(kept, "utf8"), "as it was outside").toBe(
+					"sealed\n",
+				);
+			}
+			// The null device stands over it, which the fence opens for none.
+			expect(fenced(`test -s ${key}`), "the key holds anything").toBe(false);
+			expect(fenced(`cat ${key}`), "the key read").toBe(false);
+			expect(readFileSync(key, "utf8")).toBe("sealed\n");
+		});
+
+		// Made first, as the server may not have written yet: a command
+		// would otherwise make the folder, or a link, at its name.
+		it("reads, lays, links and moves nothing of the folder the sites' server keeps its word in, made before the fence", () => {
+			const folder = join(home, ".local/state/local-sites-word");
+			const word = join(folder, "word");
+
+			// Made by this where no case above made it the same way.
+			makeFoldersFirst(home);
+			expect(lstatSync(folder).mode & 0o777, "the person's alone").toBe(0o700);
+			// As the server writes it, outside every fence.
+			writeFileSync(word, "a word\n");
+
+			expect(fenced(`cat ${word}`), "the word read").toBe(false);
+			expect(fenced(`test -z "$(ls -A ${folder})"`), "it holds nothing").toBe(
+				true,
+			);
+			expect(fenced(`echo x > ${folder}/laid`), "a file laid").toBe(false);
+			for (const [what, moved] of [
+				["moved", `mv ${folder} ${folder}-moved`],
+				["removed", `rm -r ${folder}`],
+				["replaced by a link", linkedOver(folder, `${home}/.ssh`)],
+			]) {
+				expect(fenced(moved ?? ""), `the folder ${what}`).toBe(false);
+			}
+			expect(lstatSync(folder).isDirectory(), "still a folder").toBe(true);
+			expect(readFileSync(word, "utf8")).toBe("a word\n");
 		});
 
 		// Its records lie past the link, so they name no fence (session-host).
