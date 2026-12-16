@@ -321,7 +321,10 @@ to a pick is not listed as answering you):
     by name is theirs ("the judge's approval"), your own name's
     included ("until Joel's approval"), since the reader can't tell
     it from a reviewer's. Each fails quiet: it rings nothing, and
-    takes back no question that stands. A character nobody sees,
+    takes back no question that stands. Known wrong the other way:
+    a yes named after the word ("the OK from the gate", "approval
+    from the council") is read as yours, and rings for nothing. A
+    character nobody sees,
     as a zero-width space in the mark or in "you", changes nothing
     it reads. A reason no mark sets off
     ("nothing because a peer answered it") takes nothing back, and
