@@ -376,10 +376,20 @@ it, apart from the paths main's own list gives to the rules alone (the
 file both-moved-by-rules.txt among the harness's scripts, which the gate's
 desk lays: one pattern a line, a path under `harness/` read by git's glob;
 `ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
-head, a main whose `harness` is main's still, that folder, and main's copy of the rules
-(`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
-held to a base that main holds, since which main has moved none of the
-paths its list names. With no such run it is
+head, the main it was merged with, the folder git makes of those two, and
+main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
+That main's `harness` is origin's main's still, or it is a commit origin's
+main was at since the head left it, since which main has moved no path of
+`harness/` that the head moved, those given to the rules alone among them:
+on 16 December every landing under `harness/` sent each head waiting beside
+it back for another run, and twelve were passed by hand on a run made with
+an older main. Either way main has moved none of the paths its list names
+since the run's main, and the pass beside it is held only to a base that
+main holds. Two things are given up for that, which the net after the merge
+is the first to see: a rule that reads the folder whole and fails only on
+the head's files beside a later landing's, and a judge that is no rule (a
+script of the gate's, a linter's config) moved between the pass's base and
+the run's main, which never ran against the head. With no such run it is
 refused before any pass is read and told to be made again on main. What
 neither run weighs, the tests one side's change reaches through a file the
 other moved, the net runs after the merge. A head main has moved past
