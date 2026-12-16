@@ -367,7 +367,7 @@ mod tests {
         let read = counted(&every_class(), None);
         assert!(
             read.says
-                .ends_with("(the hyphae' READMEs couldn't be read)")
+                .ends_with("(the hyphae's READMEs couldn't be read)")
                 && read
                     .behind
                     .contains(&"13 on no hypha the store holds".to_owned()),

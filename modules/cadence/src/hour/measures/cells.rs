@@ -428,7 +428,7 @@ pub fn cells_since(
     let unread = if parsed.is_empty() || parsed.len() < answers.len() {
         Some("a realm's node didn't name its sessions")
     } else if quests.is_none() {
-        Some("the hyphae' READMEs couldn't be read")
+        Some("the hyphae's READMEs couldn't be read")
     } else {
         *cell_less = less;
         *with_cells = with;

@@ -72,7 +72,7 @@ pub fn unasked(
         return unread("the look list couldn't be read");
     };
     let Some(quests) = quests else {
-        return unread("the hyphae' READMEs couldn't be read");
+        return unread("the hyphae's READMEs couldn't be read");
     };
     let readme: BTreeMap<&str, &Quest> = quests.iter().map(|q| (q.id.as_str(), q)).collect();
     // A look that asks something, or still waits on the list unexpired,
