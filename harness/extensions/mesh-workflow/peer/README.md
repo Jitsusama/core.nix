@@ -70,8 +70,23 @@ another in a circle.
   landing here already tells of, of one a session here heard said
   landed (`landing-heard.ts`), of one whose merge commit
   `review_offer merge` made, or of one more than a day old
-  (`lib/mesh/looks/untold.ts`). A quest with no session left on the
-  machine is read by nobody, so a merge of its is said by nobody.
+  (`lib/mesh/looks/untold.ts`).
+- `left-quests.ts`: the same read and the same judging for a quest
+  no session is left on, which would otherwise be read by nobody.
+  One session takes the machine's turn each ten minutes from its
+  looks clock, asks the hosts of at most five such quests, the one
+  asked longest ago first, and judges what each has on trunk. It
+  takes only a quest no session is heard on, on any machine, a
+  parked one counting as none, and only while a change the quest
+  put up in the last thirty days is neither merged onto trunk nor
+  closed. A landing nobody said is kept straight into the machine's
+  history under no session's name, marked `noSession`, with the
+  line a session that ended kept of it or else one saying no
+  session was left and how it is undone. Nothing is said on the
+  asking session's bus or in its conversation, and nothing is told
+  to the repository's network. A merge found past its day is kept
+  as judged old by this read, so those can be counted, and said
+  nowhere (`lib/mesh/looks/left-quests.ts`).
 - `landing-heard.ts`: hearing that a change of the session's quest
   landed, said on any machine. Every landing a tool says is told to
   its repository's network (`../landing-notes.ts`), and a session

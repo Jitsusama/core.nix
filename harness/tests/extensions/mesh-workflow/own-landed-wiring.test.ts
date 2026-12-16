@@ -5,13 +5,20 @@
  * says a change found merged that nobody said landed.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { onBus } from "../../../extensions/mesh-workflow/peer/bus.ts";
 import type { Handing } from "../../../extensions/mesh-workflow/peer/handing.ts";
+import { forgetLeftTurns } from "../../../extensions/mesh-workflow/peer/left-quests.ts";
 import { LOOKS_CHECK_MS } from "../../../extensions/mesh-workflow/peer/looks.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { keepLooksClock } from "../../../extensions/mesh-workflow/peer/start-looks.ts";
@@ -144,6 +151,38 @@ describe("a change of the quest's found merged that nobody said landed", () => {
 				{ ref: "widgets#1", url: PULL, onto: "main", untold: true },
 			]),
 		);
+	});
+});
+
+describe("a change of a quest no session is left on, found merged", () => {
+	it("is kept as landed by the clock of a session on another quest", async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Date.parse("2026-12-08T11:45:00Z"));
+		forgetLeftTurns();
+		const left = "QEST-20261101-GONE01";
+		const theirs = "https://github.com/acme/widgets/pull/2";
+		keepProposed(ownChangesBeside(looks), left, [theirs]);
+		const { m } = mesh("MERGED");
+		const heard = { listed: async () => [{ session: "two", quest: QUEST }] };
+		const said: Landing[] = [];
+		onLanded(m.pi.events, (one) => said.push(one));
+
+		keepLooksClock({ ...m, presences: heard } as unknown as MeshState, peer);
+		await vi.advanceTimersByTimeAsync(LOOKS_CHECK_MS);
+		clearInterval(m.looksClock);
+		vi.useRealTimers();
+
+		await vi.waitFor(() =>
+			expect(
+				JSON.parse(readFileSync(join(dir, "landings.json"), "utf8")).landings,
+			).toMatchObject([
+				{ ref: "widgets#2", url: theirs, quest: left, noSession: true },
+			]),
+		);
+		expect(
+			said.filter((one) => one.url === theirs),
+			"nothing of it on the session's own bus",
+		).toEqual([]);
 	});
 });
 

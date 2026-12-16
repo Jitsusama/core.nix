@@ -37,6 +37,7 @@ import {
 	sumLooksAgain,
 } from "../looks-clock.ts";
 import { markOwnerRunning, sayToDos } from "../wait.ts";
+import { takeLeftQuestsFrom } from "./left-quests.ts";
 import { keepLooksFor, LOOKS_CHECK_MS } from "./looks.ts";
 import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
@@ -149,6 +150,8 @@ export function keepLooksClock(
 			askAboutThisQuests(m, asking);
 			// A change of the quest's found on trunk that nobody said landed.
 			sayUntoldOfThisQuests(m, asking);
+			// The same for the quests no session is left on, a few a turn.
+			takeLeftQuestsFrom(m, asking);
 			// An ask follows what it is of: closed once that left his
 			// list, opened where it stands with none said.
 			void m.asksTrue?.(ended);
