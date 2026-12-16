@@ -16,8 +16,8 @@
 //! are answered in ([`super::AT_ONCE`]), so a quest asked meanwhile
 //! still has a turn; so many a minute are handed to the node and no
 //! more ([`A_MINUTE`]); and the answer crosses whole inside
-//! [`MOST_WRITTEN`] or not at all. No line of the log says a word
-//! asked.
+//! [`MOST_WRITTEN`] or not at all. The log says which quests an
+//! answer named, by their ids, and no line of it says a word asked.
 
 use std::collections::VecDeque;
 use std::io;
@@ -34,7 +34,9 @@ use crate::client::Client;
 use crate::forage;
 use crate::link::asks::chemosense::Sought;
 use crate::link::membership::Hello;
-use crate::wire::{Chemosensed, OneMachine, ReadsAs, ReadsAsHere, Reply, Request, Response};
+use crate::wire::{
+    Chemosense, Chemosensed, OneMachine, ReadsAs, ReadsAsHere, Reply, Request, Response,
+};
 
 /// How many chemosenses a minute a link hands its node: the other
 /// end chooses how often it asks, and each costs the node a reading
@@ -124,7 +126,8 @@ impl Answering {
     /// that never said it reads the answer is dropped unanswered: it
     /// couldn't have asked, and an answer it can't read would end
     /// its link. The log says which end asked, how many words and for
-    /// whom, and how it went, never a word or what was answered. An
+    /// whom, how it went and which quests an answer named, never a
+    /// word, a title or a passage. An
     /// answer the node gave keeps its turn until the link says its
     /// line is written ([`Self::crossed`]).
     pub(in crate::link) fn chemosense(
@@ -179,7 +182,8 @@ impl Answering {
                     );
                     (Err(late), Went::Late)
                 };
-            telling.tell(said(&between, &sought, &went), &went);
+            let line = said(&between, &sought, &went);
+            telling.tell(format!("{line}{}", naming(&answer)), &went);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });
@@ -377,6 +381,31 @@ fn crossing(here: &str, said: Chemosensed) -> Result<Chemosensed, String> {
         ));
     }
     Ok(said)
+}
+
+/// Which quests `answer` names, to end the log's line of an ask that
+/// was answered, and nothing for one that wasn't. Which of a
+/// machine's quests another machine's session was told of can be read
+/// afterwards only here, so each is said by its id, the ids a node
+/// writes and [`Chemosense::ROWS`] of them at most, and never a
+/// title or a passage.
+fn naming(answer: &Reply) -> String {
+    let Ok(Response::Chemosense(said)) = answer else {
+        return String::new();
+    };
+    let rows = || (said.machines.iter()).flat_map(|one| one.said.iter().flat_map(|own| &own.rows));
+    let most = usize::try_from(Chemosense::ROWS).unwrap_or(usize::MAX);
+    let named: Vec<&str> = rows()
+        .map(|row| row.quest.as_str())
+        .filter(|quest| forage::is_quest_id(quest))
+        .take(most)
+        .collect();
+    match (named.len(), rows().count().saturating_sub(named.len())) {
+        (0, 0) => ", naming no quest".to_owned(),
+        (0, more) => format!(", naming no quest by an id in its {more} rows"),
+        (_, 0) => format!(", naming {}", named.join(", ")),
+        (_, more) => format!(", naming {} and {more} rows more", named.join(", ")),
+    }
 }
 
 /// The log's line for `sought`, which went as `went`: how many words
