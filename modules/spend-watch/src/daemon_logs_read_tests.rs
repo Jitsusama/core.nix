@@ -1,5 +1,5 @@
-//! A pass says in the status and the collection when the logs were last
-//! read whole.
+//! A pass says in the status when the logs were last read whole, and a
+//! read that couldn't go everywhere says how far short it fell.
 
 use super::rent_tests::{Quiet, config_at, file_written};
 use super::{Steps, Told, pass, read_kept, read_stamped, said_again};
@@ -49,6 +49,34 @@ fn a_pass_stamps_no_read_of_the_logs_in_its_collection() {
     );
 }
 
+/// A watch's reads of the logs under one walker, as the loop's: what
+/// one walk couldn't list is not held against the next.
+struct Reads<'config> {
+    config: &'config crate::config::Config,
+    history: History,
+    kept: Kept,
+    walks: Walks,
+}
+
+impl<'config> Reads<'config> {
+    fn of(config: &'config crate::config::Config) -> Self {
+        Reads {
+            config,
+            history: History::memory(),
+            kept: Kept::default(),
+            walks: Walks::default(),
+        }
+    }
+
+    /// Reads at `now`, and answers how many logs and folders the read
+    /// passed over and when the last whole read began.
+    fn at(&mut self, now: f64) -> (Option<u64>, Option<f64>) {
+        let (history, kept) = (&self.history, &mut self.kept);
+        read_stamped(history, self.config, &mut self.walks, None, kept, || now);
+        (self.kept.logs_unread, self.kept.logs_read)
+    }
+}
+
 /// A link at `at` that leads to itself: nothing can list it or look
 /// through it, whoever runs the test, where a folder barred by its
 /// mode opens to root.
@@ -81,15 +109,8 @@ fn a_folder_that_cant_be_listed_and_a_log_that_cant_be_looked_at_are_passed_over
     std::fs::write(sessions.join("note.txt"), "x").expect("a file among the projects");
     let gone = project.join("2026_gone.jsonl");
     std::os::unix::fs::symlink("nowhere", &gone).expect("a log that leads nowhere");
-    let history = History::memory();
-    let mut kept = Kept::default();
-    // One walker through every read, as the loop's: what one walk
-    // couldn't list is not held against the next.
-    let mut walks = Walks::default();
-    let mut read = |now: f64| {
-        read_stamped(&history, &config, &mut walks, None, &mut kept, || now);
-        (kept.logs_unread, kept.logs_read)
-    };
+    let mut reads = Reads::of(&config);
+    let mut read = |now: f64| reads.at(now);
     assert_eq!(
         read(NOW),
         (Some(0), Some(NOW)),
@@ -141,13 +162,8 @@ fn the_walk_of_every_root_counts_what_it_cant_list() {
     let brought = dir.path().join("brought");
     config.machines = serde_json::from_value(json!([{"name": "other", "sessions": brought}]))
         .expect("the brought machine reads");
-    let history = History::memory();
-    let mut kept = Kept::default();
-    let mut walks = Walks::default();
-    let mut read = |now: f64| {
-        read_stamped(&history, &config, &mut walks, None, &mut kept, || now);
-        (kept.logs_unread, kept.logs_read)
-    };
+    let mut reads = Reads::of(&config);
+    let mut read = |now: f64| reads.at(now);
     assert_eq!(
         read(NOW),
         (Some(0), Some(NOW)),
@@ -178,6 +194,208 @@ fn the_walk_of_every_root_counts_what_it_cant_list() {
         read(NOW + 90.0),
         (None, Some(NOW)),
         "a read that couldn't list this machine's own sessions said a count, or was whole"
+    );
+    std::fs::remove_file(&sessions).expect("the sessions' link is removed");
+    std::fs::rename(dir.path().join("aside"), &sessions).expect("the sessions are put back");
+    assert_eq!(
+        read(NOW + 120.0),
+        (Some(3), Some(NOW)),
+        "a read after this machine's own sessions were mended still said no count"
+    );
+}
+
+/// A config under `dir` whose agents' logs are its runs', each run's in
+/// its `logs`, with this machine's own sessions made and empty.
+fn runs_at(dir: &std::path::Path) -> crate::config::Config {
+    let mut config = config_at(dir, Value::Null);
+    std::fs::create_dir_all(dir.join("sessions/project")).expect("the project's folder is made");
+    let pattern = format!("{}/runs/*/logs/*.jsonl", dir.display());
+    config.agents = serde_json::from_value(json!([{"pattern": pattern, "kind": "council"}]))
+        .expect("the agents' pattern reads");
+    config
+}
+
+/// Sets `folder`'s time two days before now, as a run long over.
+fn long_quiet(folder: &std::path::Path) {
+    let then = std::time::SystemTime::now() - std::time::Duration::from_hours(48);
+    std::fs::File::open(folder)
+        .and_then(|opened| opened.set_modified(then))
+        .expect("the folder's time is set");
+}
+
+/// How many turns `history` holds.
+fn turns(history: &History) -> i64 {
+    history
+        .db
+        .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
+        .expect("the turns are counted")
+}
+
+// A run long quiet settles, and no walk goes into a settled run until
+// the six-hourly sweep. One whose folder couldn't be listed must not:
+// settled, the next read counted nothing passed over and was stamped
+// whole, though the folder still hid whatever logs it held.
+#[test]
+fn a_quiet_run_holding_a_folder_that_cant_be_listed_is_counted_at_every_read() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = runs_at(dir.path());
+    let run = dir.path().join("runs/r1");
+    std::fs::create_dir_all(&run).expect("a run's folder is made");
+    looped(&run.join("logs"));
+    long_quiet(&run);
+    let mut reads = Reads::of(&config);
+    let mut read = |now: f64| reads.at(now);
+    assert_eq!(
+        read(NOW),
+        (Some(1), None),
+        "a read whose walk couldn't list a quiet run's folder was said whole"
+    );
+    assert_eq!(
+        read(NOW + 30.0),
+        (Some(1), None),
+        "a quiet run was settled over a folder it couldn't list, and the read after said whole"
+    );
+    std::fs::remove_file(run.join("logs")).expect("the folder's link is removed");
+    assert_eq!(
+        read(NOW + 60.0),
+        (Some(0), Some(NOW + 60.0)),
+        "a whole read after the run's folder was mended didn't take its place"
+    );
+}
+
+// Under an agents' pattern as among this machine's own sessions: a log
+// that can't be looked at, and a run whose link can't be followed, may
+// each hold a session's spend, and each is passed over and counted. A
+// link that leads nowhere holds nothing and is not.
+#[test]
+fn an_agents_log_that_cant_be_looked_at_and_a_run_that_cant_be_followed_are_passed_over() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = runs_at(dir.path());
+    let logs = dir.path().join("runs/r1/logs");
+    std::fs::create_dir_all(&logs).expect("a run's logs are made");
+    log_at(&logs.join("2026_a.jsonl"));
+    std::os::unix::fs::symlink("nowhere", logs.join("2026_gone.jsonl")).expect("a log gone");
+    std::os::unix::fs::symlink("nowhere", dir.path().join("runs/gone")).expect("a run gone");
+    let mut reads = Reads::of(&config);
+    let mut read = |now: f64| reads.at(now);
+    assert_eq!(
+        read(NOW),
+        (Some(0), Some(NOW)),
+        "a log or a run whose link leads nowhere was counted as passed over"
+    );
+    looped(&logs.join("2026_b.jsonl"));
+    assert_eq!(
+        read(NOW + 30.0),
+        (Some(1), Some(NOW)),
+        "an agent's log that couldn't be looked at was dropped uncounted"
+    );
+    looped(&dir.path().join("runs/r2"));
+    assert_eq!(
+        read(NOW + 60.0),
+        (Some(2), Some(NOW)),
+        "a run whose link couldn't be followed was dropped uncounted"
+    );
+}
+
+// This machine's own sessions that can't be listed leave the read no
+// read, and every other log is still read: the agents' spend is most of
+// a month's, and the caps and warnings are worked from the history.
+// Stopped before any log, the watch read nothing at all for as long as
+// the one folder stood so.
+#[test]
+fn a_read_that_cant_list_its_own_sessions_still_reads_every_other_log() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = runs_at(dir.path());
+    let sessions = dir.path().join("sessions");
+    std::fs::remove_dir_all(&sessions).expect("the sessions are removed");
+    looped(&sessions);
+    let logs = dir.path().join("runs/r1/logs");
+    std::fs::create_dir_all(&logs).expect("a run's logs are made");
+    let header = r#"{"type":"session","id":"s1","timestamp":"2026-10-14T10:00:00Z","cwd":"/x"}"#;
+    let turn = concat!(
+        r#"{"type":"message","timestamp":"2026-10-14T10:01:00Z","message":{"role":"assistant","#,
+        r#""model":"m","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"#,
+        r#""cost":{"total":0.5}}}}"#
+    );
+    std::fs::write(logs.join("2026_a.jsonl"), format!("{header}\n{turn}\n"))
+        .expect("the agent's log is written");
+    let history = History::memory();
+    let mut kept = Kept::default();
+    let walks = &mut Walks::default();
+    read_stamped(&history, &config, walks, None, &mut kept, || NOW);
+    assert_eq!(
+        (kept.logs_unread, kept.logs_read),
+        (None, None),
+        "a read that couldn't list this machine's own sessions said a count, or was whole"
+    );
+    assert_eq!(
+        turns(&history),
+        1,
+        "an agent's log went unread because this machine's own sessions couldn't be listed"
+    );
+}
+
+// A folder that never lists is walked at every pass: said at each, one
+// folder wrote a line every pass for as long as it stood. Each is said
+// once while it stands so, and again only once it has listed between.
+// A name is said with its line's ends written out, so a folder's name
+// can't start a line of its own in the journal.
+#[test]
+fn a_folder_that_cant_be_listed_is_said_once_while_it_stands_so() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = runs_at(dir.path());
+    let run = dir.path().join("runs/r1");
+    std::fs::create_dir_all(&run).expect("a run's folder is made");
+    let mut walks = Walks::default();
+    let mut said = || {
+        crate::ingest::found_kept(&config, &mut walks);
+        walks.unsaid()
+    };
+    assert_eq!(
+        said(),
+        Vec::<String>::new(),
+        "a walk that listed all said a folder"
+    );
+    looped(&run.join("logs"));
+    let first = said();
+    assert!(
+        matches!(first.as_slice(), [line]
+            if line.starts_with("listing ") && line.contains("runs/r1/logs")),
+        "a folder that couldn't be listed wasn't said by its name, once: {first:?}"
+    );
+    assert_eq!(
+        said(),
+        Vec::<String>::new(),
+        "a folder still unlisted was said again at the next walk"
+    );
+    let barred = dir.path().join("sessions/a\nb");
+    looped(&barred);
+    let second = said();
+    assert!(
+        matches!(second.as_slice(), [line] if line.contains("a\\nb") && !line.contains('\n')),
+        "a second folder wasn't said alone, or its name broke the line: {second:?}"
+    );
+    std::fs::remove_file(run.join("logs")).expect("the folder's link is removed");
+    assert_eq!(said(), Vec::<String>::new(), "a folder mended was said");
+    looped(&run.join("logs"));
+    assert_eq!(
+        said().len(),
+        1,
+        "a folder that listed and then couldn't be again wasn't said anew"
+    );
+    std::fs::remove_file(&barred).expect("the project's link is removed");
+    std::fs::remove_dir_all(dir.path().join("sessions")).expect("the sessions are removed");
+    looped(&dir.path().join("sessions"));
+    let own = said();
+    assert!(
+        matches!(own.as_slice(), [line]
+            if line.starts_with("reading pi's logs: this machine's own sessions: ")),
+        "this machine's own sessions that couldn't be listed weren't said once: {own:?}"
+    );
+    assert_eq!(
+        said(),
+        Vec::<String>::new(),
+        "this machine's own sessions still unlisted were said again at the next walk"
     );
 }
 

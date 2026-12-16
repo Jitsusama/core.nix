@@ -38,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ureq::Agent;
 
+pub mod bots;
 pub mod daemon;
 pub mod done;
 pub mod gateway;
@@ -46,6 +47,7 @@ pub mod messages;
 pub mod person;
 pub mod posted;
 pub mod receptor;
+mod replied;
 pub mod rows;
 pub mod search;
 pub mod sense;

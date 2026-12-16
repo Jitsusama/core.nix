@@ -148,6 +148,21 @@ function changeFile(key: string): string {
 	return `${createHash("sha256").update(key).digest("hex").slice(0, 32)}.json`;
 }
 
+/**
+ * The file `owner`'s record would keep `url` in, kept there or not,
+ * for a reader that asks of one change without listing the folder;
+ * none where `url` names no change or `owner` is nobody.
+ */
+export function proposedFileOf(
+	dir: string,
+	owner: string,
+	url: string,
+): string | undefined {
+	const key = proposedKey(url);
+	if (owner.trim() === "" || !namesChange(key)) return undefined;
+	return join(ownerFolder(dir, owner), changeFile(key));
+}
+
 /** The kept change a file holds, or nothing where it is torn. */
 function readChange(file: string): string | undefined {
 	let parsed: unknown;

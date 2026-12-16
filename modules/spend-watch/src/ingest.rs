@@ -14,7 +14,7 @@
 use crate::config::Config;
 use crate::history::History;
 use crate::logs::{Ancestry, Carry, Copies, ancestry, read_after};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -52,18 +52,37 @@ pub struct Walks {
     swept: Option<SystemTime>,
     /// What the walk under way couldn't go into.
     missed: Missed,
+    /// The folders the journal has heard can't be listed, each for as
+    /// long as it stands so.
+    said: HashSet<PathBuf>,
 }
+
+/// How a read that couldn't list this machine's own sessions begins
+/// what it says, for the command line to tell it from the history's
+/// own trouble.
+pub const OWN_SESSIONS: &str = "this machine's own sessions";
+
+/// A folder's name as the journal is told it, a line's end or any
+/// other character that isn't shown written out, so that a name can't
+/// start a line of its own.
+fn named(dir: &Path) -> String {
+    dir.to_string_lossy().escape_debug().to_string()
+}
+
+/// A folder a walk couldn't list, or an entry of one it couldn't read,
+/// with why.
+type Miss = (PathBuf, String);
 
 /// What a walk couldn't go into, so the read that follows it is not
 /// whole: a log there is one no pass has gone to.
 #[derive(Debug, Default)]
 struct Missed {
-    /// How many folders couldn't be listed, entries of one that couldn't
+    /// The folders that couldn't be listed, entries of one that couldn't
     /// be read among them.
-    folders: u64,
-    /// Why this machine's own sessions couldn't be listed, where they
-    /// couldn't.
-    own: Option<String>,
+    folders: Vec<Miss>,
+    /// This machine's own sessions and why they couldn't be listed,
+    /// where they couldn't.
+    own: Option<Miss>,
 }
 
 /// Whether a folder that can't be listed has nothing to list: none is
@@ -77,36 +96,32 @@ fn nothing_there(error: &std::io::Error) -> bool {
 }
 
 /// What `dir` holds, as it's listed. A folder that can't be listed, and
-/// each entry that can't be read, is said in the journal and counted in
-/// `missed`, unless nothing is there to list.
+/// each entry that can't be read, is kept in `missed` with why, unless
+/// nothing is there to list; [`Walks::unsaid`] says it.
 fn entries<'missed>(
     dir: &Path,
-    missed: &'missed mut u64,
+    missed: &'missed mut Vec<Miss>,
 ) -> impl Iterator<Item = std::fs::DirEntry> + 'missed {
     let listed = std::fs::read_dir(dir)
         .inspect_err(|error| {
             if !nothing_there(error) {
-                eprintln!("listing {}: {error}", dir.display());
-                *missed += 1;
+                missed.push((dir.to_path_buf(), error.to_string()));
             }
         })
         .ok();
     readable(listed, dir.to_path_buf(), missed)
 }
 
-/// The entries of `dir` as `listed`, each that can't be read said in the
-/// journal and counted in `missed`.
+/// The entries of `dir` as `listed`, each that can't be read kept in
+/// `missed` with why.
 fn readable(
     listed: Option<std::fs::ReadDir>,
     dir: PathBuf,
-    missed: &mut u64,
+    missed: &mut Vec<Miss>,
 ) -> impl Iterator<Item = std::fs::DirEntry> + '_ {
     listed.into_iter().flatten().filter_map(move |entry| {
         entry
-            .inspect_err(|error| {
-                eprintln!("listing {}: {error}", dir.display());
-                *missed += 1;
-            })
+            .inspect_err(|error| missed.push((dir.clone(), error.to_string())))
             .ok()
     })
 }
@@ -150,13 +165,37 @@ impl Walks {
     /// How many folders the last walk couldn't list, for its read to
     /// count with the logs it passed over.
     pub fn unlisted(&self) -> u64 {
-        self.missed.folders
+        u64::try_from(self.missed.folders.len()).unwrap_or(u64::MAX)
+    }
+
+    /// A line for each folder the last walk couldn't list that the
+    /// journal hasn't heard of since it last listed, this machine's own
+    /// sessions among them: one that never lists is walked at every
+    /// pass, and said at each it would fill the journal with one line.
+    pub fn unsaid(&mut self) -> Vec<String> {
+        let mut standing = HashSet::new();
+        let mut lines = Vec::new();
+        for (dir, why) in &self.missed.folders {
+            if standing.insert(dir.clone()) && !self.said.contains(dir) {
+                lines.push(format!("listing {}: {why}", named(dir)));
+            }
+        }
+        if let (Some((dir, _)), Some(why)) = (&self.missed.own, self.own_unlisted())
+            && standing.insert(dir.clone())
+            && !self.said.contains(dir)
+        {
+            lines.push(format!("reading pi's logs: {why}"));
+        }
+        self.said = standing;
+        lines
     }
 
     /// Why the last walk couldn't list this machine's own sessions, none
     /// where it could: a read with none of them is no read.
-    pub fn own_unlisted(&self) -> Option<&str> {
-        self.missed.own.as_deref()
+    pub fn own_unlisted(&self) -> Option<String> {
+        let (dir, why) = self.missed.own.as_ref()?;
+        let dir = named(dir);
+        Some(format!("{OWN_SESSIONS}: {dir} can't be listed: {why}"))
     }
 
     /// Walks again each settled folder holding `dir`, or held by it, as
@@ -332,7 +371,7 @@ pub fn found(config: &Config) -> Vec<Found> {
 /// has settled.
 pub fn found_kept(config: &Config, walks: &mut Walks) -> Vec<Found> {
     walks.begin();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let mut all = machine_logs_kept(&config.sessions, &config.agents, None, walks);
     for machine in &config.machines {
         all.extend(machine_logs_kept(
@@ -365,14 +404,14 @@ fn machine_logs_kept(
     walks: &mut Walks,
 ) -> Vec<Found> {
     let brought = machine.map(|_| sessions.to_path_buf());
-    let own = logs(sessions, &mut walks.missed.folders).unwrap_or_else(|why| {
+    let own = logs(sessions, &mut walks.missed.folders).unwrap_or_else(|error| {
         // Another machine's sessions are a folder among many; this
         // machine's own are the read itself.
         if machine.is_some() {
-            eprintln!("listing {why}");
-            walks.missed.folders += 1;
+            let miss = (sessions.to_path_buf(), error.to_string());
+            walks.missed.folders.push(miss);
         } else {
-            walks.missed.own = Some(why);
+            walks.missed.own = Some((sessions.to_path_buf(), error.to_string()));
         }
         Vec::new()
     });
@@ -454,8 +493,7 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
         Ok(root) => root,
         Err(error) => {
             if !nothing_there(&error) {
-                eprintln!("listing {}: {error}", fixed.display());
-                walks.missed.folders += 1;
+                walks.missed.folders.push((fixed, error.to_string()));
             }
             return Vec::new();
         }
@@ -485,9 +523,15 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
             continue;
         }
         let missed = &mut walks.missed.folders;
+        let before = missed.len();
         let walked = walk_under(&key.1, &parts, first + 1, &root, missed);
         found.extend(walked.logs.iter().cloned());
-        walks.walked.insert(key, walked);
+        // One whose walk couldn't list a folder is never kept to settle:
+        // settled, no walk would go into it, so what it couldn't list
+        // would be counted no more and the reads after said whole.
+        if missed.len() == before {
+            walks.walked.insert(key, walked);
+        }
     }
     oldest_first(&mut found);
     found
@@ -497,7 +541,13 @@ fn matching_kept(pattern: &str, walks: &mut Walks) -> Vec<PathBuf> {
 /// the folders read on the way short of the last part's, each with its
 /// time taken before it's read, so a folder made between the two shows
 /// as a change.
-fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path, missed: &mut u64) -> Walked {
+fn walk_under(
+    top: &Path,
+    parts: &[&str],
+    from: usize,
+    root: &Path,
+    missed: &mut Vec<Miss>,
+) -> Walked {
     let last = parts.len() - 1;
     let mut read = vec![(top.to_path_buf(), written(top))];
     let mut at = vec![top.to_path_buf()];
@@ -507,7 +557,15 @@ fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path, missed: &mut
         }
         at = step(&at, part, number == last, root, missed);
     }
-    let logs = at.into_iter().filter(|path| path.is_file()).collect();
+    // One that can't be looked at is kept, for the read to count as it
+    // counts such a log of this machine's own sessions.
+    let logs = at
+        .into_iter()
+        .filter(|path| {
+            std::fs::metadata(path)
+                .map_or_else(|error| !nothing_there(&error), |found| found.is_file())
+        })
+        .collect();
     Walked { logs, read }
 }
 
@@ -517,30 +575,49 @@ fn walk_under(top: &Path, parts: &[&str], from: usize, root: &Path, missed: &mut
 /// the file, and scratch folders beside the logs hold millions of files.
 /// A link leading out is left, since quests' scratch folders link to
 /// shared caches and the Nix store, which hold no agent's log. A folder
-/// that can't be listed is counted in `missed`, as [`entries`] says.
-fn step(at: &[PathBuf], part: &str, last: bool, root: &Path, missed: &mut u64) -> Vec<PathBuf> {
+/// that can't be listed is kept in `missed`, as [`entries`] says, and so
+/// is one fitting the part whose kind can't be told, or a link that
+/// can't be followed though something is there.
+fn step(
+    at: &[PathBuf],
+    part: &str,
+    last: bool,
+    root: &Path,
+    missed: &mut Vec<Miss>,
+) -> Vec<PathBuf> {
     if !part.contains('*') {
         return at.iter().map(|dir| dir.join(part)).collect();
     }
-    let leads_on = |entry: &std::fs::DirEntry| {
-        last || entry.file_type().is_ok_and(|kind| {
-            kind.is_dir()
-                || (kind.is_symlink()
-                    && entry
-                        .path()
-                        .canonicalize()
-                        .is_ok_and(|to| to.is_dir() && to.starts_with(root)))
+    let mut refused = Vec::new();
+    let mut leads_on = |entry: &std::fs::DirEntry| {
+        if last {
+            return true;
+        }
+        let led = entry.file_type().and_then(|kind| {
+            if kind.is_symlink() {
+                let to = entry.path().canonicalize()?;
+                Ok(to.is_dir() && to.starts_with(root))
+            } else {
+                Ok(kind.is_dir())
+            }
+        });
+        led.unwrap_or_else(|error| {
+            if !nothing_there(&error) {
+                refused.push((entry.path(), error.to_string()));
+            }
+            false
         })
     };
     let mut reached = Vec::new();
     for dir in at {
         reached.extend(
             entries(dir, missed)
-                .filter(leads_on)
                 .filter(|entry| fits(part, &entry.file_name().to_string_lossy()))
+                .filter(&mut leads_on)
                 .map(|entry| entry.path()),
         );
     }
+    missed.extend(refused);
     reached
 }
 
@@ -577,16 +654,16 @@ fn fits(part: &str, name: &str) -> bool {
 
 /// Every log, oldest directory entry first, so a first pass fills the
 /// history in roughly the order it happened. A project's folder that
-/// can't be listed is counted in `missed`, as [`entries`] says.
+/// can't be listed is kept in `missed`, as [`entries`] says.
 ///
 /// # Errors
 ///
-/// Where `dir` itself is there and can't be listed, with why.
-fn logs(dir: &Path, missed: &mut u64) -> Result<Vec<PathBuf>, String> {
+/// Where `dir` itself is there and can't be listed.
+fn logs(dir: &Path, missed: &mut Vec<Miss>) -> std::io::Result<Vec<PathBuf>> {
     let listed = match std::fs::read_dir(dir) {
         Ok(listed) => Some(listed),
         Err(error) if nothing_there(&error) => None,
-        Err(error) => return Err(format!("{} can't be listed: {error}", dir.display())),
+        Err(error) => return Err(error),
     };
     let projects: Vec<PathBuf> = readable(listed, dir.to_path_buf(), missed)
         .map(|entry| entry.path())
@@ -1832,7 +1909,7 @@ mod tests {
     }
 
     pub(super) fn own(dir: &Path) -> Vec<Found> {
-        logs(dir, &mut 0)
+        logs(dir, &mut Vec::new())
             .expect("the sessions' folder is listed")
             .into_iter()
             .map(|path| Found {
@@ -2226,7 +2303,8 @@ mod tests {
         std::os::unix::fs::symlink(root.join("folder"), root.join("link")).unwrap();
         let names = |last| {
             let within = root.canonicalize().unwrap();
-            let mut names: Vec<String> = step(&[root.to_path_buf()], "*", last, &within, &mut 0)
+            let at = [root.to_path_buf()];
+            let mut names: Vec<String> = step(&at, "*", last, &within, &mut Vec::new())
                 .iter()
                 .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
                 .collect();

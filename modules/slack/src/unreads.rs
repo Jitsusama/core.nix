@@ -404,32 +404,45 @@ impl Slack {
     }
 
     /// What a conversation is called, a person's direct message by their
-    /// name in Slack.
+    /// name in Slack, and whether it's a bot's direct message.
     ///
     /// # Errors
     ///
     /// Slack's refusal, as the sign-in being refused or Slack being out of
     /// reach.
-    pub fn called(&self, account: &Account, id: &str) -> Result<String, Refused> {
+    pub fn called(&self, account: &Account, id: &str) -> Result<Name, Refused> {
         let said = self.ask(account, "conversations.info", &[("channel", id)])?;
         match called(&said)? {
-            Called::Named(name) => Ok(name),
+            Called::Named(name) => Ok(Name {
+                name,
+                with: With::Many,
+            }),
             Called::Someone(user) => {
                 let said = self.ask(account, "users.info", &[("user", &user)])?;
-                answered(&said)?;
-                let profile = |key: &str| {
-                    said.pointer(&format!("/user/{key}"))
-                        .and_then(Value::as_str)
-                        .filter(|name| !name.is_empty())
-                };
-                Ok(profile("profile/real_name")
-                    .or_else(|| profile("real_name"))
-                    .or_else(|| profile("name"))
-                    .unwrap_or_default()
-                    .to_owned())
+                crate::bots::whose(&said)
             }
         }
     }
+}
+
+/// What a conversation goes by, as Slack's own notices name it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Name {
+    pub name: String,
+    pub with: With,
+}
+
+/// Who a conversation is with, by which a bot's direct messages are
+/// told from a person's (bots.rs).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum With {
+    /// A channel's people, or a group's.
+    #[default]
+    Many,
+    /// One person, in a direct message.
+    Person,
+    /// A bot, in a direct message.
+    Bot,
 }
 
 /// What Slack refusing the sign-in asks of Joel, as For You reads it
