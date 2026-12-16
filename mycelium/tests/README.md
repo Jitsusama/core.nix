@@ -805,6 +805,11 @@ reader.
   failure with `-o json`; and one from before what was typed too
   asked once more for that alone at its own socket, and once at a
   worker's
+- `sprouted_repository.rs`: `mycelium sprout` from a worker's
+  session naming a repository by its host where it would name a
+  folder. The spelling sent to the worker socket as it was said, for
+  a lane in a tree its machine cuts of that repository, and a folder
+  so named where it is asked from sent whole, as any folder is
 - `sprouted_screenless.rs`: `mycelium sprout --screen none`, which
   asks for a session with no screen of pi's. Said to the node's own
   socket alone, and only where its asker said it; from a worker's

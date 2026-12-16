@@ -1997,12 +1997,16 @@ areas sharing one would hide one from a reader:
   the session is told when; and a folder unmade for another cause is
   said again with that cause.
 - `tree_again.rs`: a session that ran in a tree its room cut, begun
-  again in it. Its line keeps the tree's name and zone, and the
+  again in it. Its line keeps the tree's name and what it is cut
+  of, a zone or a repository, and the
   start that brings it back goes within the cut by the kept name, in
   the fence it ran in, the new hold's tree kept with its lines and
   none laid in the holds folder; a start whose tree can't be kept
   goes on and the log says so; a line
-  whose name or zone no node gives, or that another account could
+  whose name, or what it is cut of, no node gives, a repository
+  spelled as no node spells one and one said beside a zone among
+  them, or that another account
+  could
   write, begins nowhere, as does one whose machine cuts no tree now,
   which is asked again; a line marked as begun with no tree begins in
   its folder within no cut. A session begun in a tree that isn't
