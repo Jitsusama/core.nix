@@ -16,4 +16,5 @@ and the lines of the firings file kept in one, and a two-session host for
 conversation isolation tests.
 
 Also here: a folder of session logs written as pi writes its own, for
-the tests of what is read back of them.
+the tests of what is read back of them, and a quest's own change kept
+as its record keeps it, standing as a test says.

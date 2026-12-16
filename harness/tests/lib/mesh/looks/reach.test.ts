@@ -8,9 +8,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
-	keepStands,
 	type OwnChange,
 	ownChanges,
 	type Stands,
@@ -19,6 +17,7 @@ import {
 	landingsReached,
 	reachCounted,
 } from "../../../../lib/mesh/looks/reach.ts";
+import { keepStanding } from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
@@ -40,10 +39,7 @@ const kept = (): OwnChange[] => ownChanges(dir, QUEST);
 
 /** Keep `url` as the quest's, standing as `stands`, read at noon. */
 function standing(url: string, stands: Omit<Stands, "readAt">): void {
-	keepProposed(dir, QUEST, [url]);
-	const change = kept().find((one) => one.url === url);
-	if (change === undefined) throw new Error(`${url} is not kept`);
-	keepStands(change, { ...stands, readAt: NOON });
+	keepStanding(dir, QUEST, url, { ...stands, readAt: NOON });
 }
 
 /** Each landing's number and how far it came. */
