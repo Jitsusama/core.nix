@@ -223,6 +223,14 @@ impl Judge {
         (now != was).then_some(now)
     }
 
+    /// How one asked of stands to Joel now its sender's daemon said it
+    /// was a post that names him in the program's own markup: to him,
+    /// or none where its words said so already, so nothing of it moves.
+    pub fn named(&self, notice: &Notice) -> Option<To> {
+        let was = self.to(notice)?;
+        (was != To::Him).then_some(To::Him)
+    }
+
     /// Judges again one asked of, as it stands `to` Joel by its sender's
     /// daemon's answer.
     pub fn again(&self, notice: &mut Notice, quiet: bool, to: To) {

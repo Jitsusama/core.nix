@@ -548,26 +548,35 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
             }
             answer
         };
-        let told = |post| {
+        let told = |answer: posted::Answer| {
             let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-            state.told(id, post, now_ms())
+            if answer == posted::Answer::Named {
+                state.named(id, now_ms())
+            } else {
+                state.told(id, answer.post(), now_ms())
+            }
         };
         let wait = || std::thread::sleep(posted::AGAIN);
         let (answer, moved) = posted::settled(say, told, wait);
-        let post = answer.post();
         if moved {
             // A post's answer moves only one from a channel he doesn't
-            // read every message of, to him. It's said by its id, as the
-            // journal holds no word of a sender's: the history has its
-            // channel, so a channel the machine should list as one he
-            // reads every message of shows by how many of these are its.
-            // It counts such posts, not knocks: one that came while
-            // notices were held is said too, and sounded nothing.
-            if post == Some(true) {
-                eprintln!(
+            // read every message of, to him, and one said to name him
+            // moves any. Each is said by its id, as the journal holds no
+            // word of a sender's: the history has its channel, so a
+            // channel that should be one he reads every message of
+            // shows by how many of the first are its. They count such
+            // posts, not knocks: one that came while notices were held
+            // is said too, and sounded nothing.
+            match answer {
+                posted::Answer::Named => eprintln!(
+                    "notices: notice {id} was a post that names Joel in a way its words \
+                     don't show, so it's to him"
+                ),
+                posted::Answer::Post(true) => eprintln!(
                     "notices: notice {id} was a post in a channel Joel doesn't read every \
                      message of, so it's to him"
-                );
+                ),
+                _ => {}
             }
             let _ = changed.send(());
         }

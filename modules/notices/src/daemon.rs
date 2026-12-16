@@ -32,7 +32,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 
-use crate::addressed::Asked;
+use crate::addressed::{Asked, To};
 use crate::held::{Closed, Holding};
 use crate::judged::{Judge, kept_quiet};
 use crate::notice::{Action, Notice, Urgency};
@@ -286,12 +286,29 @@ impl State {
     /// lighter than the kind it took from an unread one whose place it
     /// took. Answers whether it changed.
     pub fn told(&mut self, id: u32, post: Option<bool>, now: i64) -> bool {
+        let asked = self.holding.get(id);
+        let to = asked.and_then(|asked| self.judge.told(asked, post));
+        to.is_some_and(|to| self.stands(id, to, now))
+    }
+
+    /// Its sender's daemon said one asked of was a post that names Joel
+    /// in the program's own markup, as by a group he's in, which its
+    /// words may not show. It's to him wherever it came, in a channel he
+    /// reads every message of too, where a post is otherwise one of the
+    /// many; judged so again and raised as `told` does. Answers whether
+    /// it changed.
+    pub fn named(&mut self, id: u32, now: i64) -> bool {
+        let asked = self.holding.get(id);
+        let to = asked.and_then(|asked| self.judge.named(asked));
+        to.is_some_and(|to| self.stands(id, to, now))
+    }
+
+    /// Has one asked of stand `to` Joel, as its sender's daemon's answer
+    /// makes it, and whatever took its place with it.
+    fn stands(&mut self, id: u32, to: To, now: i64) -> bool {
         let quiet = self.sharing || kept_quiet(&self.quiet, now);
         let judge = &self.judge;
         let Some(asked) = self.holding.get(id) else {
-            return false;
-        };
-        let Some(to) = judge.told(asked, post) else {
             return false;
         };
         let mut judged = asked.clone();
@@ -640,6 +657,31 @@ mod tests {
         // And a mention after an unread post is the heavier its own way.
         let named = state.notify(busy("Grace: @ada two?"), 40);
         assert_eq!(kind(&state, named), Some(Kind::Needs), "its own lost");
+    }
+
+    #[test]
+    fn a_post_its_daemon_says_names_him_is_to_him_where_he_reads_every_message_too() {
+        let mut state = asked_of("names");
+        // A group's handle is none of his names, so it's one of the many,
+        // and stays so when said only a post.
+        let id = state.notify(busy("Grace: @devs lunch?"), 10);
+        assert!(!state.told(id, Some(true), 11), "a post there moved it");
+        assert_eq!(kind(&state, id), Some(Kind::Interest), "one of the many");
+        assert!(state.named(id, 12), "one naming him changed nothing");
+        let held = state.holding.get(id).expect("held");
+        let judged = (held.chimes, held.raised_at, held.notice_kind);
+        assert_eq!(judged, (true, Some(12), Some(Kind::Needs)), "to him");
+        // One his words already made to him is moved by nothing.
+        let mention = state.notify(busy("Grace: @ada lunch?"), 20);
+        assert!(!state.named(mention, 21), "a mention moved");
+        // And one from any other channel is to him as a post there is.
+        let quiet = Sent {
+            summary: "[work] in #quiet".into(),
+            ..busy("Grace: @devs the deploy is out")
+        };
+        let reply = state.notify(quiet, 30);
+        assert!(state.named(reply, 31), "a quiet channel's stayed a reply");
+        assert_eq!(kind(&state, reply), Some(Kind::Needs), "to him");
     }
 
     #[test]

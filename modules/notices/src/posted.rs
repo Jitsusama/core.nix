@@ -72,6 +72,9 @@ pub fn socket(posted: &str, runtime: &Path) -> PathBuf {
 pub enum Answer {
     /// It said which: a post, or not.
     Post(bool),
+    /// It said a post that names Joel in the program's own markup, as
+    /// by a group he's in, which the notice's words may not show.
+    Named,
     /// It answered that it doesn't know the channel by that name yet: it
     /// names each as its rounds reach it, so it may know it a round on.
     Unknown,
@@ -88,6 +91,7 @@ impl Answer {
     pub fn post(self) -> Option<bool> {
         match self {
             Answer::Post(post) => Some(post),
+            Answer::Named => Some(true),
             Answer::Unknown | Answer::Refused | Answer::Silent => None,
         }
     }
@@ -118,7 +122,7 @@ impl Silences {
         let how = match answer {
             Answer::Silent => "isn't answering",
             Answer::Refused => "can't say",
-            Answer::Post(_) | Answer::Unknown => {
+            Answer::Post(_) | Answer::Named | Answer::Unknown => {
                 return silent
                     .remove(socket)
                     .then(|| format!("{named} says again whether a channel's notice was a post"));
@@ -145,8 +149,14 @@ pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer
     let Some(said) = answered(socket, &ask, patience) else {
         return Answer::Silent;
     };
-    if let Some(post) = said.get("post").and_then(Value::as_bool) {
-        return Answer::Post(post);
+    let flag = |name: &str| said.get(name).and_then(Value::as_bool);
+    if let Some(post) = flag("post") {
+        let named = post && flag("named") == Some(true);
+        return if named {
+            Answer::Named
+        } else {
+            Answer::Post(post)
+        };
     }
     match said.pointer("/error/code").and_then(Value::as_str) {
         Some("unknown") => Answer::Unknown,
@@ -163,17 +173,17 @@ pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer
 /// once more after `wait`, and never again, whatever it says.
 pub fn settled(
     mut say: impl FnMut() -> Answer,
-    mut told: impl FnMut(Option<bool>) -> bool,
+    mut told: impl FnMut(Answer) -> bool,
     wait: impl FnOnce(),
 ) -> (Answer, bool) {
     let first = say();
-    let moved = told(first.post());
+    let moved = told(first);
     if first != Answer::Unknown || moved {
         return (first, moved);
     }
     wait();
     let again = say();
-    (again, told(again.post()))
+    (again, told(again))
 }
 
 /// What the daemon at `socket` says Joel set in its program, or none
@@ -288,6 +298,20 @@ mod tests {
         let said = post(&path, &asked(), 10, PATIENCE);
         assert_eq!(said, Answer::Post(false), "a reply");
         assert_eq!(said.post(), Some(false), "a reply's word");
+        // A post said to name him is that, and still a post; a reply is
+        // never one, whatever is said of it.
+        let named = r#"{"id": 1, "post": true, "named": true}"#;
+        let (path, _) = daemon("named", Some(named));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!((said, said.post()), (Answer::Named, Some(true)), "named");
+        let unnamed = r#"{"id": 1, "post": true, "named": false}"#;
+        let (path, _) = daemon("unnamed", Some(unnamed));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!(said, Answer::Post(true), "a post naming no one");
+        let reply = r#"{"id": 1, "post": false, "named": true}"#;
+        let (path, _) = daemon("named-reply", Some(reply));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!(said, Answer::Post(false), "a reply said named");
     }
 
     #[test]
@@ -326,9 +350,9 @@ mod tests {
         let (mut heard, mut waits) = (Vec::new(), 0);
         let (last, moved) = settled(
             || answers.next().expect("asked more often than it should be"),
-            |post| {
-                heard.push(post);
-                taken(post)
+            |answer| {
+                heard.push(answer.post());
+                taken(answer.post())
             },
             || waits += 1,
         );

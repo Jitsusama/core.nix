@@ -18,5 +18,6 @@
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there,
   beside what the machine gives, a refusal or silence being no reading of them, and the journal
-  told what was read by its counts alone
+  told what was read by its counts alone; and a post the program's daemon says names him is to
+  him in a channel he hears every message of too
 ''
