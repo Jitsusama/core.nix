@@ -30,8 +30,11 @@ import type {
 	SessionSaid,
 } from "../../../lib/core/work/node-frees.ts";
 import type { NodeStands } from "../../../lib/core/work/node-stands.ts";
+import {
+	recordLeft,
+	rosterKeeps,
+} from "../../core/work/support/sessions-kept.ts";
 import { installTestHost } from "../../support/session-host.ts";
-import { recordLeft, rosterKeeps } from "../../support/sessions-kept.ts";
 import { presence } from "../../support/worker-node.ts";
 
 /**
