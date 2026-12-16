@@ -709,7 +709,31 @@ The lines are:
    the fewer, and answers for none sent after that listing; what
    is older lies in a file beside it, written as the tens of
    minutes turn; a build from before this takes such
-   a record as one it can't read. A file of what is older that
+   a record as one it can't read. What a keep moves of the
+   record is added as a line to `MACHINE.heldsince` beside it:
+   when the hour was listed, and each message that came to be
+   named or is named no more. That file opens by naming the
+   record it follows by the hash of its bytes, and a read lays
+   its lines on that record. The record is written whole, and
+   its lines taken away, where it turns from naming what isn't
+   held back to naming what is, or back; where the lines would
+   pass the larger of the record's own bytes and 16 KiB; and
+   where the folder holds other than this node last found or
+   wrote there. A keep that moves nothing of the record writes
+   nothing. Lines that follow another record are passed over,
+   as is a last line with no end, and a node that knows no such
+   file reads the record without them. A line that doesn't read is
+   passed over with each after it and said, as `a line of
+   MACHINE.heldsince, which keeps what moved of what was held
+   back from MACHINE since its record was written whole,
+   doesn't read, so it and each line after it, N in all, are
+   passed over, and the record is read as the lines before
+   them leave it`, and lines that are no plain file are said,
+   as `what moved of what was held back from MACHINE since its
+   record was written whole, kept in MACHINE.heldsince, can't
+   be read, so the record is read as it was written whole:`
+   with why; the next keep writes the record whole. A file of
+   what is older that
    can't be read is said by its name, as `what was held back
    from MACHINE from before its hour, kept in MACHINE.heldlong,
    can't be read, so none of that is judged again:` with why,

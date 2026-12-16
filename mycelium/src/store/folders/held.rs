@@ -39,6 +39,11 @@
 //! shut for [`SHUT_AT_MOST`], with none that read it between:
 //! by then it names nothing a link would judge again (council
 //! 000148).
+//!
+//! The hour's record is written whole only where a line of what
+//! moved in it can't be added beside it ([`lines`]): a keep that
+//! only names what its link holds beside a record that stands
+//! writes it whole.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -48,6 +53,8 @@ use serde_json::Value;
 
 use super::{Folders, HELD_LONG, fails_for_the_file, read_plain, safe, sent_since, write_whole};
 use crate::store::held_back::{Hour, Late, Record};
+
+mod lines;
 
 /// How long a file of what is older may be found shut while its
 /// record stands for it, in milliseconds, from the keep that first
@@ -131,9 +138,7 @@ impl Folders {
                 &with_late
             }
             Standing::Unlisted(stands) => {
-                let hour = serde_json::to_value(stands.naming(ids, since));
-                let hour = hour.map_err(io::Error::other)?;
-                return write_whole(&self.claims, &format!("{name}.held"), &hour);
+                return self.keep_hour_whole(name, stands.naming(ids, since));
             }
         };
         // A listing that fails is given as none, so each held is
@@ -167,8 +172,7 @@ impl Folders {
             write_whole(&self.claims, &file, &Value::from(older.clone()))?;
             self.held_keeps.wrote(name, older);
         }
-        let hour = serde_json::to_value(hour).map_err(io::Error::other)?;
-        write_whole(&self.claims, &format!("{name}.held"), &hour)
+        self.keep_hour(name, hour)
     }
 
     /// What a keep finds of `name`'s record: read whole by a link,
@@ -313,7 +317,9 @@ impl Folders {
     /// since `since`, or why it wasn't read whole: none where none
     /// was written.
     fn held_record(&self, name: &str, since: i64) -> Result<BTreeSet<String>, Unread> {
-        let text = match read_plain(&self.claims.join(format!("{name}.held"))) {
+        let whole = self.claims.join(format!("{name}.held"));
+        let before = fs::metadata(&whole).ok().map(|found| lines::stamp(&found));
+        let text = match read_plain(&whole) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
             Err(error) if fails_for_the_file(&error) => {
                 return Err(Unread::Record(error.to_string()));
@@ -336,6 +342,10 @@ impl Folders {
             Record::Whole(ids) => return Ok(within(ids)),
             Record::Hour(hour) => hour,
         };
+        // What moved in it since it was written whole lies in lines
+        // beside it, which may open yet where they can't be opened.
+        let hour = (self.held_joined(name, &text, hour, before))
+            .map_err(|error| Unread::File(error.to_string()))?;
         // What is older lies in a file of its own, and one that
         // can't be read takes none of the hour with it. One that is
         // no such file is none for good, and said; one that can't

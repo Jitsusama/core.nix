@@ -48,6 +48,10 @@
 //! ([`Keeps::late`]) until a link reads the record whole and holds
 //! it itself. A keep whose own listing fails names each it holds,
 //! and says so once until a keep lists again.
+//!
+//! A keep moves little of a record, so it is written as a line of
+//! what moved, added to a file beside the record, and whole only
+//! where a line can't hold the change ([`since`]).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -58,6 +62,8 @@ use serde_json::Value;
 use tokio::time::Instant;
 
 use super::folders::sent_since;
+
+pub(super) mod since;
 
 /// How far back from its listing a record's hour reaches, in
 /// milliseconds: as long as a link holds a message back before it
@@ -101,7 +107,7 @@ impl Record {
 
 /// The hour of a record: what was held back of the messages sent
 /// since ten minutes at most before an hour before it was listed.
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Hour {
     /// When the hour was listed, in milliseconds since the epoch: it
@@ -228,6 +234,10 @@ struct Shared {
     /// Whether the last keep that listed the hour found a folder of
     /// it unlisted, which is said once until one lists.
     faulted: bool,
+    /// What the disk was last found to hold of each machine's
+    /// record, or had written there: what a keep's line of what
+    /// moved is told against.
+    stood: HashMap<String, since::Stood>,
 }
 
 impl Keeps {
@@ -288,6 +298,25 @@ impl Keeps {
     pub(super) fn faulted(&self, failed: bool) -> bool {
         let was = std::mem::replace(&mut self.shared().faulted, failed);
         failed && !was
+    }
+
+    /// Hands `with` what the disk was last found to hold of
+    /// `machine`'s record, where any is known, and keeps what it
+    /// leaves there. One keep or read of a machine's record is at
+    /// that at a time, so a line is added to the record the line
+    /// before it made.
+    pub(super) fn stood<T>(
+        &self,
+        machine: &str,
+        with: impl FnOnce(&mut Option<since::Stood>) -> T,
+    ) -> T {
+        let mut shared = self.shared();
+        let mut stood = shared.stood.remove(machine);
+        let answer = with(&mut stood);
+        if let Some(stood) = stood {
+            shared.stood.insert(machine.to_owned(), stood);
+        }
+        answer
     }
 
     /// Notes that `machine`'s record was read whole by a link, which

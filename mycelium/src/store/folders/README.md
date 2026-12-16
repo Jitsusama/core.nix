@@ -12,7 +12,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   of what is older that can't be read is said by its name and takes
   none of the hour with it; a record whose hour's messages can't be
   listed is said, answers what could be, and is written over by no
-  keep until one has read it.
+  keep until one has read it. What a keep moves of the hour's record
+  is a line in a file beside it, in `held/`, whose note says when.
 - `laid.rs`: messages where another account may write in `messages/`.
   What the node's account put is read from its own copy; a file with
   no copy is judged once, taken by a message's mark where it is the
