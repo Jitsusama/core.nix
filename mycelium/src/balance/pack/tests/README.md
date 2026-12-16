@@ -15,7 +15,14 @@ aside and a half of the others to fill: at exactly a half of them,
 that fewer than three stay idle and want one more once work is
 taken, that machines of unlike size set aside the two largest of
 those left, and that a line kept before, saying one machine set
-aside, reads back with no pack.
+aside, reads back with no pack; and that runs which asked much and
+use little fill their machine by what they use, one core at the
+least.
+
+`machines.rs` holds the machines the cases weigh: one that costs
+money and takes work, which shows as many cores busy as its runs
+said since such a machine is weighed by what it measures, the same
+busy on fewer, of another size, and under pressure.
 
 `runs.rs` holds the machines that take runs and no session: each is
 weighed and leads those that could go when idle, one holding
