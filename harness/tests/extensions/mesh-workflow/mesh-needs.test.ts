@@ -203,8 +203,6 @@ describe("sending to a need", () => {
 		);
 	});
 
-	// The cell that works on it is live and tied to nobody, so the need
-	// is lost: its refusal names that cell, to be asked by address.
 	it("names the words no cell works on in a refusal for a need found nowhere, never saying it was routed", async () => {
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node(
@@ -220,7 +218,7 @@ describe("sending to a need", () => {
 		);
 
 		expect(said).toContain(
-			"works on dates delivery. No cell works on fonts. 5HJZ8Z works on it and is live, further than three ties from this peer, so no cell was started for it: send it to 5HJZ8Z by address. It is counted as lost.",
+			"works on dates delivery. No cell works on fonts. It is counted as lost",
 		);
 		expect(said).not.toContain("routed by");
 	});

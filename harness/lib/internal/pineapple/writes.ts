@@ -334,11 +334,15 @@ export function writeInTool(
 		case "mesh_send":
 			// A need no live cell holds starts a cell, and whether one
 			// holds it is known only once it is routed, so a send that
-			// could start one is held as a start; one to a named peer goes.
+			// could start one is held as a start, on every machine, since
+			// which may start one isn't known here. One to a named peer
+			// goes, and one said by its text alone, which starts none.
 			return typeof args.to === "string" &&
 				needNamed(args.to).asked &&
 				typeof args.intent === "string" &&
-				NEED_STARTS.has(args.intent)
+				NEED_STARTS.has(args.intent) &&
+				typeof args.about === "string" &&
+				args.about.trim() !== ""
 				? { action: "mesh_send to need", kind: "start" }
 				: undefined;
 		case "review_ask":

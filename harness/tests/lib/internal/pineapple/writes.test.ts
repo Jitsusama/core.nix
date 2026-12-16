@@ -1530,23 +1530,38 @@ describe("writeInTool", () => {
 
 	// A need no live cell holds starts a cell with nobody's word, so the
 	// send that could is held while a stop holds starts.
-	it("reads a question or a finding sent to a need as a start of agents, and no other send", () => {
+	it("reads a question or a finding sent to a need with what it is about as a start of agents, and no other send", () => {
 		const send = (input: object) =>
 			writeInTool("mesh_send", input, HERE, TREES);
-		const text = "Who keeps the fonts?";
+		const said = { text: "Who keeps the fonts?", about: "fonts" };
 
-		expect(send({ to: "need", intent: "question", text })).toEqual({
+		expect(send({ to: "need", intent: "question", ...said })).toEqual({
 			action: "mesh_send to need",
 			kind: "start",
 		});
-		expect(send({ to: "5HJZ8Z, Need", intent: "finding", text })).toEqual({
+		expect(send({ to: "5HJZ8Z, Need", intent: "finding", ...said })).toEqual({
 			action: "mesh_send to need",
 			kind: "start",
 		});
-		expect(send({ to: "need", intent: "fyi", text })).toBeUndefined();
-		expect(send({ to: "5HJZ8Z", intent: "question", text })).toBeUndefined();
-		expect(send({ to: "#need", intent: "question", text })).toBeUndefined();
-		expect(send({ intent: "question", text })).toBeUndefined();
+		expect(send({ to: "need", intent: "fyi", ...said })).toBeUndefined();
+		expect(send({ to: "5HJZ8Z", intent: "question", ...said })).toBeUndefined();
+		expect(send({ to: "#need", intent: "question", ...said })).toBeUndefined();
+		expect(send({ intent: "question", ...said })).toBeUndefined();
+	});
+
+	// A need said by its text alone starts no cell, so a stop of starts
+	// leaves it to reach the live cell that works on it.
+	it("sees no start in a need that says only its text", () => {
+		const send = (about?: string) =>
+			writeInTool(
+				"mesh_send",
+				{ to: "need", intent: "question", text: "Who keeps the fonts?", about },
+				HERE,
+				TREES,
+			);
+
+		expect(send()).toBeUndefined();
+		expect(send("  ")).toBeUndefined();
 	});
 
 	it("sees no write in reading tools", () => {

@@ -4,7 +4,14 @@
  * needs that start none.
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,10 +23,12 @@ import {
 	START_GRANTS_NOTHING,
 	startCellFor,
 	startSaid,
+	startsAtAWorkersDoor,
 } from "../../../extensions/mesh-workflow/tools/need-start.ts";
 import type { NeedRecord } from "../../../lib/mesh/need-route.ts";
 import {
 	keepNeedStart,
+	NEED_CELL_ENTRY,
 	NEED_STARTS_AN_ASKER,
 	needKey,
 	needStartsFile,
@@ -85,7 +94,9 @@ describe("starting a cell for a need", () => {
 		expect(asked?.args[4]).toMatch(
 			/^A need no live cell holds started this session \(need 8XK2PQ\/mxp1\.abc\), with nobody's word: 8XK2PQ put it to the network/,
 		);
-		expect(asked?.args[4]).toMatch(/⟦Who keeps the launcher's fonts\?⟧$/);
+		expect(asked?.args[4]).toMatch(
+			/ ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?⟧$/,
+		);
 	});
 
 	it("writes it down before the node is asked and again as it ends, never the need's words", async () => {
@@ -136,6 +147,85 @@ describe("starting a cell for a need", () => {
 		expect(again.went).toBe("begun");
 		expect(node.asked).toHaveLength(1);
 		expect(keptLines()).toHaveLength(2);
+	});
+
+	it("starts one cell where two sessions ask the same words at once, whichever wrote first", async () => {
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+		const how = { dir, cwd: "/work/reef", run: node.run };
+
+		const came = await Promise.all([
+			startCellFor(fonts({ at: AT + 5 }), how),
+			startCellFor(fonts({ need: "5HJZ8Z/mxp2.def", asker: "5HJZ8Z" }), how),
+		]);
+
+		expect(came.map((one) => one.went).sort()).toEqual(["begun", "started"]);
+		expect(node.asked).toHaveLength(1);
+	});
+
+	it("gives way to a line written before its own though stamped after it", async () => {
+		await keepNeedStart(dir, {
+			need: "5HJZ8Z/mxp2.def",
+			asker: "5HJZ8Z",
+			key: needKey(["launcher", "fonts"]),
+			at: AT + 400,
+			asking: true,
+		});
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+		});
+
+		expect(came.went).toBe("begun");
+		expect(node.asked).toEqual([]);
+	});
+
+	it("starts none from a cell a need itself started, and writes nothing down", async () => {
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+			log: () => [
+				{
+					type: "custom",
+					customType: NEED_CELL_ENTRY,
+					data: { need: "7M6JKG/mxp0.xyz", asker: "7M6JKG" },
+				},
+			],
+		});
+
+		expect(came).toEqual({
+			went: "unstarted",
+			reason:
+				"this cell was itself started for a need, and a need's cell starts none for a need of its own",
+		});
+		expect(node.asked).toEqual([]);
+		expect(
+			existsSync(needStartsFile(dir, AT)),
+			"no start is kept where none was asked",
+		).toBe(false);
+	});
+
+	it("starts none where the starts kept can't be read, since none could be counted", async () => {
+		mkdirSync(needStartsFile(dir, AT), { recursive: true });
+		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		const came = await startCellFor(fonts(), {
+			dir,
+			cwd: "/work/reef",
+			run: node.run,
+		});
+
+		expect(came).toEqual({
+			went: "unstarted",
+			reason:
+				"the starts kept on this machine couldn't be read, and none is made that can't be counted",
+		});
+		expect(node.asked).toEqual([]);
 	});
 
 	it("starts none past an asker's number an hour, and asks the node nothing", async () => {
@@ -210,6 +300,38 @@ describe("starting a cell for a need", () => {
 	});
 });
 
+describe("whether a session's start would be asked at a worker's door", () => {
+	const door = "/run/mycelium/work-worker.sock";
+
+	it("is so where a worker socket is named and no node's own socket stands", () => {
+		const env = {
+			MYCELIUM_WORKER_SOCKET: door,
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: dir,
+		};
+
+		expect(startsAtAWorkersDoor(env)).toBe(true);
+	});
+
+	it("is not where a node's own socket stands beside it, which the node's program would ask", () => {
+		mkdirSync(join(dir, "mycelium"));
+		writeFileSync(join(dir, "mycelium", "work.sock"), "");
+		const env = {
+			MYCELIUM_WORKER_SOCKET: door,
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: dir,
+		};
+
+		expect(startsAtAWorkersDoor(env)).toBe(false);
+	});
+
+	it("is not where no worker socket is named", () => {
+		const env = { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: dir };
+
+		expect(startsAtAWorkersDoor(env)).toBe(false);
+	});
+});
+
 describe("what a need's asker is told of its cell", () => {
 	it("says where it began, who it answers, what bounds it and that it grants nothing", () => {
 		const told = startSaid(
@@ -254,6 +376,34 @@ describe("what a need's asker is told of its cell", () => {
 		);
 	});
 
+	it("says a cell only asked for as asked for, never as started, and when to ask again", () => {
+		const begun = {
+			need: "5HJZ8Z/1",
+			asker: "5HJZ8Z",
+			key: "k",
+			at: AT - 2 * 60_000,
+		};
+
+		expect(
+			startSaid(
+				{ went: "begun", begun: { ...begun, asking: true } },
+				"8XK2PQ",
+				AT,
+			).said,
+		).toBe(
+			" A cell is being asked for these words now, for a need of 5HJZ8Z's put 2 min ago, so no second was asked for. Ask again in a few minutes: this need then reaches that cell, or starts one if none began.",
+		);
+		expect(
+			startSaid(
+				{ went: "begun", begun: { ...begun, mayHave: "no answer" } },
+				"8XK2PQ",
+				AT,
+			).said,
+		).toBe(
+			" A cell was asked for these words 2 min ago, for a need of 5HJZ8Z's, and may have started, so no second was asked for. Once it is on the mesh, this need asked again reaches it. If none answers within the hour, ask again then.",
+		);
+	});
+
 	it("says which number held it back, and leaves the asker to ask on", () => {
 		expect(startSaid({ went: "held", by: "asker" }, "8XK2PQ", AT)).toEqual({
 			holds: false,
@@ -262,9 +412,12 @@ describe("what a need's asker is told of its cell", () => {
 		expect(startSaid({ went: "held", by: "machine" }, "8XK2PQ", AT).said).toBe(
 			" No cell was started for it: needs on this machine have started 32 cells in the last hour, the most they may.",
 		);
+		expect(startSaid({ went: "held", by: "day" }, "8XK2PQ", AT).said).toBe(
+			" No cell was started for it: needs on this machine have started 96 cells in the last day, the most they may.",
+		);
 	});
 
-	it("says why the node began none", () => {
+	it("says why the node began none, and what a cell started another way would be", () => {
 		expect(
 			startSaid(
 				{ went: "unstarted", reason: "starts are stopped" },
@@ -273,7 +426,7 @@ describe("what a need's asker is told of its cell", () => {
 			),
 		).toEqual({
 			holds: false,
-			said: " A cell was asked for it and none started: starts are stopped.",
+			said: " A cell was asked for it and none started: starts are stopped. A cell started for it any other way is no need's cell: nothing counts it here or bounds what it spends.",
 		});
 	});
 });
@@ -340,10 +493,10 @@ const STARTED: NeedStarted = {
 };
 
 describe("a need no live cell holds", () => {
-	it("starts a cell from its own words, and tells its asker to wait for it and ask nobody above", async () => {
+	it("starts a cell from its own words where no listed cell works on any of them, and tells its asker to wait for it and ask nobody above", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);
 
-		const said = await answered(holding(lost(), start));
+		const said = await answered(holding(lost({ words: [] }), start));
 
 		expect(start).toHaveBeenCalledWith({
 			need: expect.stringMatching(/^8XK2PQ\//),
@@ -355,27 +508,16 @@ describe("a need no live cell holds", () => {
 			at: AT,
 		});
 		expect(said).toMatch(
-			/^Not sent to a live cell: no live cell within three ties that hears this peer works on fonts\. So a cell was started for it, with nobody's word: a lane of its own on skiff/,
+			/^Not sent to a live cell: no word of its about is one any cell works on\. So a cell was started for it, with nobody's word: a lane of its own on skiff/,
 		);
 		expect(said).not.toMatch(/Not knowing who|ask the cell above|mesh_groups/);
 		expect(said).not.toContain("passed to nobody");
 	});
 
-	it("starts one where no cell works on any word of what it is about", async () => {
-		const start = vi.fn().mockResolvedValue(STARTED);
-
-		const said = await answered(holding(lost({ words: [] }), start));
-
-		expect(start).toHaveBeenCalledTimes(1);
-		expect(said).toMatch(
-			/^Not sent to a live cell: no word of its about is one any cell works on\. So a cell was started for it/,
-		);
-	});
-
 	it("starts one for a finding too", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);
 
-		await answered(holding(lost(), start), { intent: "finding" });
+		await answered(holding(lost({ words: [] }), start), { intent: "finding" });
 
 		expect(start).toHaveBeenCalledTimes(1);
 	});
@@ -383,7 +525,9 @@ describe("a need no live cell holds", () => {
 	it("starts none for an fyi, which wants nothing", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);
 
-		const said = await answered(holding(lost(), start), { intent: "fyi" });
+		const said = await answered(holding(lost({ words: [] }), start), {
+			intent: "fyi",
+		});
 
 		expect(start).not.toHaveBeenCalled();
 		expect(said).toContain("counted as lost and passed to nobody");
@@ -400,14 +544,18 @@ describe("a need no live cell holds", () => {
 		expect(said).toContain("Say what it is about in about");
 	});
 
-	it("starts none beside a live cell that works on it beyond the ties walked, and names that cell to ask", async () => {
+	it("starts none where a listed cell works on a word of it, out of reach or with no presence here, and is refused as it was", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);
 
-		const said = await answered(holding(lost({ far: ["5HJZ8Z"] }), start));
+		const beyond = await answered(holding(lost(), start));
+		const ended = await answered(holding(lost({ ended: ["J7XHQN"] }), start));
 
 		expect(start).not.toHaveBeenCalled();
-		expect(said).toContain(
-			"5HJZ8Z works on it and is live, further than three ties from this peer, so no cell was started for it: send it to 5HJZ8Z by address.",
+		expect(beyond).toMatch(
+			/^Not sent: no live cell within three ties that hears this peer works on fonts\. It is counted as lost and passed to nobody in its place\. Name the peers it is for by address\./,
+		);
+		expect(ended).toMatch(
+			/^Not sent: no live cell within three ties that hears this peer works on fonts\. J7XHQN works on it but has ended, so it was passed over\. It is counted as lost and passed to nobody in its place\./,
 		);
 	});
 
@@ -420,7 +568,7 @@ describe("a need no live cell holds", () => {
 		expect(said).toContain("5HJZ8Z works on it but stopped this peer");
 	});
 
-	it("starts none where the owner has only ended, which a resend reaches", async () => {
+	it("starts none where the cell working on most of it has ended and a live one fell short", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);
 
 		await answered(
@@ -433,18 +581,18 @@ describe("a need no live cell holds", () => {
 	it("says which number held a start back, and still how to find an owner", async () => {
 		const start = vi.fn().mockResolvedValue({ went: "held", by: "asker" });
 
-		const said = await answered(holding(lost(), start));
+		const said = await answered(holding(lost({ words: [] }), start));
 
 		expect(said).toContain(
-			"It is counted as lost and passed to nobody in its place. No cell was started for it: this peer's needs have started 8 cells in the last hour, the most they may. Name the peers it is for by address.",
+			"so it is counted as lost and passed to nobody in its place. No cell was started for it: this peer's needs have started 8 cells in the last hour, the most they may. Say it in other words of the work, or name the peers it is for by address.",
 		);
 	});
 
 	it("is refused as before where this peer may start no cell", async () => {
-		const said = await answered(holding(lost()));
+		const said = await answered(holding(lost({ words: [] })));
 
 		expect(said).toMatch(
-			/^Not sent: no live cell within three ties that hears this peer works on fonts\. It is counted as lost and passed to nobody in its place\. Name the peers it is for by address\./,
+			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words of the work, or name the peers it is for by address\./,
 		);
 	});
 });

@@ -9,14 +9,15 @@
  * sent at all, and passed to nobody in its place: it is kept as lost, so
  * the measure counts it.
  *
- * A question or a finding so lost, said with what it is about, that no
- * live cell anywhere listed works on starts a cell of its own, with
- * nobody's word (need-start.ts), where this peer's node knows which
- * cell asks: the answer says where it began and what holds it, and
- * sends its asker to nobody else. A need a live cell works on beyond
- * the ties walked starts none: the answer names those cells, to be
- * asked by address. Nor does one a cell that stopped this peer works
- * on, one whose owner has only ended, or an fyi.
+ * A question or a finding so lost, said with what it is about, of
+ * which no cell the node lists works on any word starts a cell of its
+ * own, with nobody's word (need-start.ts), where this peer's node
+ * knows which cell asks: the answer says where it began and what holds
+ * it, and sends its asker to nobody else. A need some listed cell
+ * works on a word of starts none, whether that cell is beyond the ties
+ * walked, stopped this peer or has ended: a cell with no presence here
+ * may be live on another machine, or back in a moment, and a second
+ * cell beside it would split the needs about its work. Nor does an fyi.
  *
  * Otherwise the sender is told to name the peers it is
  * for or, not knowing who, to ask whoever is above it who owns it, by a
@@ -212,7 +213,8 @@ export async function needRead(
 	const gone = standing.gone.map((one) => one.session);
 	const need = needId(asker, now);
 	// A cell for it, where this peer may start one: asked only of a need
-	// said with what it is about, since a text's words may be anything.
+	// said with what it is about, since a text's words may be anything,
+	// and only where no listed cell works on any word of it.
 	const cellFor = async (said: string): Promise<StartSaid | undefined> => {
 		if (at.startForNeed === undefined || fromText) return undefined;
 		if (!STARTS_A_CELL.has(params.intent)) return undefined;
@@ -296,24 +298,12 @@ export async function needRead(
 	}
 	if (found.fit === null) {
 		// A peer that stopped this one refuses a send, so it isn't offered.
-		const stops = (found.stopped ?? []).length > 0;
-		const far = found.far ?? [];
-		const lost = `no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)}`;
-		if (far.length > 0) {
-			// A live cell holds it beyond the ties walked: it is named, to
-			// be asked itself, and no second cell is started beside it.
-			const one = far.length === 1;
-			return refused(
-				`${lost} ${far.join(", ")} ${one ? "works" : "work"} on it and ${one ? "is" : "are"} live, further than three ties from this peer, so no cell was started for it: send it to ${one ? far[0] : "the one of them it is for"} by address. It is counted as lost.`,
-			);
-		}
-		const cell = stops ? undefined : await cellFor(about);
-		if (cell?.holds) return held(lost, cell);
-		const instead = stops
-			? "Name another peer it is for by address."
-			: "Name the peers it is for by address.";
+		const instead =
+			(found.stopped ?? []).length > 0
+				? "Name another peer it is for by address."
+				: "Name the peers it is for by address.";
 		return refused(
-			`${lost} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""}${cell?.said ?? ""} ${instead} ${await whomToAsk(at, true, gone)}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}`,
 		);
 	}
 	if (found.fit === asker) {

@@ -11,27 +11,48 @@
  * sprouted it, its words a peer's and never the person's. A node asked
  * at its own socket tells a session the person sprouted it, which no
  * need may be said as, so nothing starts there until a node says a
- * need as one.
+ * need as one. Nor does a cell a need started start one for a need of
+ * its own: one need starts one cell, and what that cell can't hold it
+ * says to its asker.
  */
 
+import { existsSync } from "node:fs";
 import {
 	keepNeedStart,
 	keptNeedStarts,
 	NEED_CELL_SPEND_MOST_USD,
 	NEED_STARTS_A_MACHINE,
+	NEED_STARTS_A_MACHINE_A_DAY,
 	NEED_STARTS_AN_ASKER,
 	type NeedSeeded,
 	type NeedStartLine,
 	type NeedWeighed,
+	needCellOf,
 	needKey,
 	needSeed,
 	weighNeedStart,
 } from "../../../lib/mesh/need-start.ts";
+import { nodeSocket } from "../../../lib/mesh/node.ts";
 import {
 	type RunProgram,
 	runProgram,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+
+/**
+ * Whether a session with `env` would have its start asked at a
+ * worker's door: one is named to it and no socket stands where a
+ * node's own would. The node's program asks the node's own socket
+ * wherever one stands (mycelium's `worker_socket_for_reads`), and a
+ * session begun there is told the person sprouted it, so a session
+ * told a worker socket beside a node's own starts nothing.
+ */
+export function startsAtAWorkersDoor(env: NodeJS.ProcessEnv): boolean {
+	if (workerSocket(env) === undefined) return false;
+	const own = nodeSocket(env);
+	return own === undefined || !existsSync(own);
+}
 
 /** A need a cell is asked for: what it is told, and its words as asked. */
 export interface NeedStartAsked extends NeedSeeded {
@@ -50,8 +71,8 @@ export type NeedStarted =
 	| { readonly went: "may-have"; readonly reason: string }
 	/** A cell was started for the same words within the hour. */
 	| { readonly went: "begun"; readonly begun: NeedStartLine }
-	/** The asker's needs, or the machine's, have started their number this hour. */
-	| { readonly went: "held"; readonly by: "asker" | "machine" }
+	/** The asker's needs, or the machine's, have started their number this hour, or this day. */
+	| { readonly went: "held"; readonly by: "asker" | "machine" | "day" }
 	| { readonly went: "unstarted"; readonly reason: string };
 
 /** Where a start is kept and asked from. */
@@ -69,6 +90,11 @@ export interface NeedStarting {
 	 * This process's own, when left out.
 	 */
 	readonly env?: NodeJS.ProcessEnv;
+	/**
+	 * The asking session's log, read to learn whether a need started it;
+	 * left out, none did.
+	 */
+	readonly log?: () => readonly unknown[];
 	readonly run?: RunProgram;
 	readonly signal?: AbortSignal;
 }
@@ -77,9 +103,10 @@ export interface NeedStarting {
  * Asks a cell for `asked`, a need no live cell holds, and says what it
  * came to. Nothing is asked of the node where the starts kept say one
  * was made for these words within the hour, or that the asker's needs
- * or the machine's have started their number; nor where the start
- * can't be written down first, since one nobody recorded is one nobody
- * counts. Two askers of the same words at once each write a line and
+ * or the machine's have started their number; nor where the starts
+ * can't be read, or this one can't be written down first, since one
+ * nobody recorded is one nobody counts; nor from a cell a need itself
+ * started. Two askers of the same words at once each write a line and
  * read again, and the one whose line came second gives way.
  */
 export async function startCellFor(
@@ -92,10 +119,22 @@ export async function startCellFor(
 		key: needKey(asked.words),
 		at: asked.at,
 	};
-	const before = weighNeedStart(
-		await keptNeedStarts(how.dir, asked.at),
-		weighed,
-	);
+	if (needCellOf(how.log?.() ?? []) !== undefined) {
+		return {
+			went: "unstarted",
+			reason:
+				"this cell was itself started for a need, and a need's cell starts none for a need of its own",
+		};
+	}
+	const unread: NeedStarted = {
+		went: "unstarted",
+		reason:
+			"the starts kept on this machine couldn't be read, and none is made that can't be counted",
+	};
+	const starts = () => keptNeedStarts(how.dir, asked.at).catch(() => undefined);
+	const first = await starts();
+	if (first === undefined) return unread;
+	const before = weighNeedStart(first, weighed);
 	if (!before.start) return notStarted(before);
 	const cwd = how.cwd;
 	if (cwd === undefined)
@@ -113,7 +152,11 @@ export async function startCellFor(
 				"the start couldn't be written down on this machine, and none is made that isn't counted",
 		};
 	}
-	const kept = await keptNeedStarts(how.dir, asked.at);
+	const kept = await starts();
+	if (kept === undefined) {
+		await ended(how.dir, { ...weighed, unstarted: unread.reason });
+		return unread;
+	}
 	const own = kept.findIndex(
 		(line) => line.need === asked.need && line.asking === true,
 	);
@@ -211,6 +254,11 @@ export function startSaid(
 	now: number,
 ): StartSaid {
 	const bounds = `It may spend at most $${NEED_CELL_SPEND_MOST_USD}, and is one of at most ${NEED_STARTS_AN_ASKER} cells an hour this peer's needs may start and ${NEED_STARTS_A_MACHINE} this machine's.`;
+	const most: Record<"asker" | "machine" | "day", string> = {
+		asker: `this peer's needs have started ${NEED_STARTS_AN_ASKER} cells in the last hour`,
+		machine: `needs on this machine have started ${NEED_STARTS_A_MACHINE} cells in the last hour`,
+		day: `needs on this machine have started ${NEED_STARTS_A_MACHINE_A_DAY} cells in the last day`,
+	};
 	const waits = `It is told the need's own words, as data, and that ${asker} asked, and answers ${asker} on the mesh once it stands: wait for it, and put this to nobody else in its place.`;
 	switch (came.went) {
 		case "started":
@@ -225,26 +273,35 @@ export function startSaid(
 			};
 		case "begun": {
 			const minutes = Math.max(0, Math.round((now - came.begun.at) / 60_000));
-			const lane = came.begun.started
-				? `, a lane on ${came.begun.started.machine} held there as ${came.begun.started.held}`
-				: "";
+			const whose = `for a need of ${came.begun.asker}'s`;
+			const again = "Once it is on the mesh, this need asked again reaches it.";
+			if (came.begun.started !== undefined) {
+				const { machine, held } = came.begun.started;
+				return {
+					holds: true,
+					said: ` A cell was started for these words ${minutes} min ago, ${whose}, a lane on ${machine} held there as ${held}, so no second was started. ${again}`,
+				};
+			}
+			// Nothing kept says this one began: only that it was asked for.
 			return {
 				holds: true,
-				said: ` A cell was started for these words ${minutes} min ago, for a need of ${came.begun.asker}'s${lane}, so no second was started. Once it is on the mesh, this need asked again reaches it.`,
+				said:
+					came.begun.mayHave !== undefined
+						? ` A cell was asked for these words ${minutes} min ago, ${whose}, and may have started, so no second was asked for. ${again} If none answers within the hour, ask again then.`
+						: ` A cell is being asked for these words now, ${whose} put ${minutes} min ago, so no second was asked for. Ask again in a few minutes: this need then reaches that cell, or starts one if none began.`,
 			};
 		}
 		case "held":
 			return {
 				holds: false,
-				said:
-					came.by === "asker"
-						? ` No cell was started for it: this peer's needs have started ${NEED_STARTS_AN_ASKER} cells in the last hour, the most they may.`
-						: ` No cell was started for it: needs on this machine have started ${NEED_STARTS_A_MACHINE} cells in the last hour, the most they may.`,
+				said: ` No cell was started for it: ${most[came.by]}, the most they may.`,
 			};
 		case "unstarted":
+			// A node's refusal may say how to sprout by hand, so what that
+			// would make is said beside it.
 			return {
 				holds: false,
-				said: ` A cell was asked for it and none started: ${came.reason}.`,
+				said: ` A cell was asked for it and none started: ${came.reason}. A cell started for it any other way is no need's cell: nothing counts it here or bounds what it spends.`,
 			};
 		default:
 			return { holds: false, said: "" };

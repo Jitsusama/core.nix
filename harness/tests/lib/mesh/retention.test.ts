@@ -440,6 +440,19 @@ describe("the sweep", () => {
 		);
 	});
 
+	it("lets go of a day's starts for needs with that day's needs", async () => {
+		const started = join(root, "needs", "started");
+		mkdirSync(started, { recursive: true });
+		const day = (ago: number) => `${dayAgo(ago)}.jsonl`;
+		writeFileSync(join(started, day(KEEP_MS + DAY)), "{}\n");
+		writeFileSync(join(started, day(KEEP_MS - DAY)), "{}\n");
+		const at = { ...kept(), needs: root };
+
+		await sweep(at, now, async () => ({ present: [], gone: [], resuming: [] }));
+
+		expect(readdirSync(started)).toEqual([day(KEEP_MS - DAY)]);
+	});
+
 	it("keeps an ended peer that stopped another for the week it keeps messages", async () => {
 		const at = kept();
 		const stopping = (session: string, ago: number): Presence => ({

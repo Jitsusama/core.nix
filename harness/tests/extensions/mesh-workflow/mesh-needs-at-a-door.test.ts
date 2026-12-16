@@ -105,6 +105,10 @@ describe("sending to a need on a worker machine", () => {
 			"It was looked for at this machine's node, which holds only the ties this machine's messages make, so a cell tied to this one elsewhere may work on it.",
 		);
 		expectLostToNobody(said);
+		expect(
+			existsSync(join(fixture.paths.mesh, "needs", "started")),
+			"a start was kept for a need a listed cell works on",
+		).toBe(false);
 	});
 
 	// The PATH the session was given holds no node's program, and this
@@ -147,6 +151,29 @@ describe("sending to a need where the node's own socket is the session's", () =>
 		const standIn = standInNode();
 		const env = await node([asker], []);
 		const { tools } = await startSession({ ...env, PATH: standIn.path });
+
+		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
+
+		expect(said).toMatch(
+			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
+		);
+		expect(
+			existsSync(standIn.asked),
+			"the node's program was asked nothing",
+		).toBe(false);
+	});
+
+	// The node's program asks the node's own socket wherever one stands,
+	// whatever worker socket the session was told beside it.
+	it("starts no cell where a worker socket is named beside it", async () => {
+		const standIn = standInNode();
+		const env = await node([asker], []);
+		const door = join(env.XDG_RUNTIME_DIR ?? "", "mycelium", "work.sock");
+		const { tools } = await startSession({
+			...env,
+			MYCELIUM_WORKER_SOCKET: door,
+			PATH: standIn.path,
+		});
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 

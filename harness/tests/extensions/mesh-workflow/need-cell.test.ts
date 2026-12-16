@@ -1,20 +1,34 @@
 /**
  * The spend bound of a cell a need started: which of its tool calls are
  * refused for what its log says it spent, the run stopped at the bound,
- * and the record written once in its log.
+ * the record written once in its log, and that neither a rolled-over
+ * log nor a mode set for other guards lifts it.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	boundNeedCells,
-	NEED_CELL_ENTRY,
 	spendRefusal,
 } from "../../../extensions/mesh-workflow/peer/need-cell.ts";
 import {
+	declareGuard,
+	restoreSessionModes,
+	setConfiguredModes,
+	setSessionMode,
+} from "../../../lib/guardian/policy.ts";
+import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import {
+	NEED_CELL_ENTRY,
 	NEED_CELL_SPEND_MOST_USD,
 	needSeed,
 } from "../../../lib/mesh/need-start.ts";
+
+beforeEach(() => {
+	restoreSessionModes({});
+	setConfiguredModes({});
+	declareGuard(GUARDS.needCellSpend);
+});
 
 const CELL = { need: "7M6JKG/mxp1.abc", asker: "7M6JKG" };
 
@@ -49,8 +63,6 @@ describe("a tool call of a need's cell", () => {
 	it("is refused close to the bound, all but its last words' tools, saying what to do", () => {
 		const refused = spendRefusal(CELL, 36, "bash");
 
-		expect(refused).toMatchObject({ block: true });
-		expect(refused?.terminate).toBe(undefined);
 		expect(refused?.reason).toBe(
 			"This cell was started for a need of 7M6JKG's (7M6JKG/mxp1.abc) with nobody's word, so it may spend at most $40 in model calls, and its log says it has spent $36.00. Only mesh_send and quest still run: say where the work stands to 7M6JKG in one message, write it in the quest's Journey, and stop.",
 		);
@@ -58,12 +70,24 @@ describe("a tool call of a need's cell", () => {
 		expect(spendRefusal(CELL, 39.99, "quest")).toBe(undefined);
 	});
 
-	it("is refused at the bound whatever the tool, and ends the run", () => {
+	it("is refused close to the bound where the quest tool would start a session, which is no last word", () => {
+		for (const action of ["spawn", "spawn-tab", "reopen-sessions"]) {
+			expect(
+				spendRefusal(CELL, 36, "quest", action)?.reason,
+				`quest ${action} ran close to the bound`,
+			).toMatch(/Only mesh_send and quest still run/);
+		}
+		expect(spendRefusal(CELL, 36, "quest", "journal")).toBe(undefined);
+		expect(spendRefusal(CELL, 35.99, "quest", "spawn")).toBe(undefined);
+	});
+
+	it("is refused at the bound whatever the tool", () => {
 		for (const tool of ["bash", "mesh_send", "quest"]) {
 			const refused = spendRefusal(CELL, NEED_CELL_SPEND_MOST_USD, tool);
 
-			expect(refused).toMatchObject({ block: true, terminate: true });
-			expect(refused?.reason).toMatch(/Nothing more runs here\./);
+			expect(refused?.reason, `${tool} ran at the bound`).toMatch(
+				/Nothing more runs here\./,
+			);
 		}
 	});
 
@@ -77,6 +101,7 @@ function bound(entries: unknown[], session = "session-n") {
 	const handlers = new Map<string, (...args: unknown[]) => unknown>();
 	const appendEntry = vi.fn();
 	const abort = vi.fn();
+	const getEntries = vi.fn(() => entries);
 	boundNeedCells({
 		on: (name: string, handler: (...args: unknown[]) => unknown) =>
 			handlers.set(name, handler),
@@ -86,14 +111,15 @@ function bound(entries: unknown[], session = "session-n") {
 		abort,
 		sessionManager: {
 			getSessionId: () => session,
-			getEntries: () => entries,
+			getEntries,
 		},
 	};
 	return {
 		appendEntry,
 		abort,
-		call: (toolName: string) =>
-			handlers.get("tool_call")?.({ toolName, input: {} }, ctx),
+		getEntries,
+		call: (toolName: string, input: unknown = {}) =>
+			handlers.get("tool_call")?.({ toolName, input }, ctx),
 		start: () => handlers.get("agent_start")?.({}, ctx),
 	};
 }
@@ -134,6 +160,27 @@ describe("a session a need started", () => {
 		expect(await cell.call("mesh_send")).toBe(undefined);
 	});
 
+	it("has the quest tool refused close to the bound only where it would start a session", async () => {
+		const cell = bound([words(FIRST), answer(37)]);
+
+		expect(await cell.call("quest", { action: "journal" })).toBe(undefined);
+		expect(await cell.call("quest", { action: "spawn" })).toMatchObject({
+			block: true,
+		});
+	});
+
+	it("has its run stopped at the call that finds it at its bound, not only refused", async () => {
+		const entries = [words(FIRST), answer(39)];
+		const cell = bound(entries);
+
+		await cell.call("bash");
+		expect(cell.abort).not.toHaveBeenCalled();
+		entries.push(answer(1.5));
+
+		expect(await cell.call("mesh_send")).toMatchObject({ block: true });
+		expect(cell.abort).toHaveBeenCalledTimes(1);
+	});
+
 	it("has each run stopped as it starts once it has spent its bound", async () => {
 		const entries = [words(FIRST), answer(39)];
 		const cell = bound(entries);
@@ -144,10 +191,57 @@ describe("a session a need started", () => {
 		await cell.start();
 
 		expect(cell.abort).toHaveBeenCalledTimes(1);
-		expect(await cell.call("mesh_send")).toMatchObject({
+	});
+
+	it("is held to its bound whatever mode a session or the config sets for guards", async () => {
+		setConfiguredModes({ all: "off", safety: "off", "need-cell-spend": "off" });
+		setSessionMode("all", "off");
+		setSessionMode("need-cell-spend", "redirect");
+		const cell = bound([words(FIRST), answer(37)]);
+
+		const once = await cell.call("bash");
+		const again = await cell.call("bash");
+
+		expect(once).toMatchObject({ block: true });
+		expect(again, "the same call sent again went through").toEqual(once);
+	});
+
+	it("is still known, and what it spent before still counted, in a log rolled over past its first words", async () => {
+		const cell = bound(
+			[
+				{ type: "custom", customType: NEED_CELL_ENTRY, data: CELL },
+				words("Carry on from the summary."),
+				answer(2),
+				{
+					type: "custom",
+					customType: "session-rollover",
+					data: {
+						parentSession: "parent",
+						parentLeaf: "leaf",
+						carried: { "cost-workflow": { spend: 35.5 } },
+					},
+				},
+				answer(0.75),
+			],
+			"session-rolled",
+		);
+
+		const refused = await cell.call("bash");
+
+		expect(refused).toMatchObject({
 			block: true,
-			terminate: true,
+			reason: expect.stringContaining(
+				"a need of 7M6JKG's (7M6JKG/mxp1.abc) with nobody's word, so it may spend at most $40 in model calls, and its log says it has spent $36.25.",
+			),
 		});
+		expect(cell.appendEntry).not.toHaveBeenCalled();
+	});
+
+	it("is held under the header its first words are given under", async () => {
+		const headed = `[Automated message, no human input: this session's start left it these words.] ${FIRST}`;
+		const cell = bound([words(headed), answer(37)]);
+
+		expect(await cell.call("bash")).toMatchObject({ block: true });
 	});
 
 	it("is known only by the first words of its log, never by a need quoted later", async () => {
@@ -158,6 +252,16 @@ describe("a session a need started", () => {
 
 		expect(cell.abort).not.toHaveBeenCalled();
 		expect(cell.appendEntry).not.toHaveBeenCalled();
+	});
+
+	it("has its log asked for no more once its first words say no need started it", async () => {
+		const cell = bound([words("Fix the fonts.")]);
+
+		await cell.call("bash");
+		await cell.call("bash");
+		await cell.start();
+
+		expect(cell.getEntries).toHaveBeenCalledTimes(1);
 	});
 
 	it("is read again once its log holds its first words", async () => {
