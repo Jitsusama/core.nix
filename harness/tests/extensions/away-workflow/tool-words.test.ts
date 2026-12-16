@@ -94,6 +94,30 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	});
 });
 
+// Joel, 28 November: "fuck asking me meaningless qusitions you should
+// be able to answer. we have a mycelium, use it to figure that out".
+// The harness sends an ask's first line back once (settle-first.ts),
+// and the line a session reads as it starts says why, so the run it
+// costs is seldom spent.
+describe("what the away tool teaches of settling what is the session's own first", () => {
+	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
+		line.startsWith("Before a `Needs you:` line"),
+	);
+
+	it("says in one line where to look before asking, the network among them", () => {
+		expect(taught).toHaveLength(1);
+		expect(taught[0]).toContain(
+			"look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need)",
+		);
+	});
+
+	it("says a first ask is sent back once, and reaches them said again", () => {
+		expect(taught[0]).toMatch(
+			/An ask's first `Needs you:` line is sent back to you once to be weighed so; said again, it reaches them as you write it\.$/,
+		);
+	});
+});
+
 // Joel, 15 December, of the page that says only what waits on him
 // rings: "let's build it and iterate as we go along". A reply that
 // closed on a question listed its session and rang, so the line that

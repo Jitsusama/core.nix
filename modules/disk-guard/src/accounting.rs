@@ -257,7 +257,9 @@ pub struct Counted {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unread: Option<u64>,
     /// How many runs it holds, and how many subvolumes; how many of
-    /// those the count read, the rest unchanged since one before.
+    /// those the count read, the rest unchanged since one before. A
+    /// count made by walking says its files, its roots and how many of
+    /// those it could read.
     pub runs: u64,
     pub subvolumes: usize,
     pub read: usize,

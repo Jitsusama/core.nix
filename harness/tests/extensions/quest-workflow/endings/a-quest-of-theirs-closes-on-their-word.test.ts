@@ -77,7 +77,11 @@ const HALF_A_DAY_MS = 12 * 60 * 60 * 1000;
  * or not, and what the session is told of a pick.
  */
 const quest = async (lines: string[] = ["make it so"], shown = true) => {
-	const { state, act, row, picks, heard } = theirSession(root, lines, shown);
+	const { state, act, row, picks, heard, startsAgain } = theirSession(
+		root,
+		lines,
+		shown,
+	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const readme = () =>
 		readFileSync(join(state.questDir ?? "", "README.md"), "utf8");
@@ -98,7 +102,18 @@ const quest = async (lines: string[] = ["make it so"], shown = true) => {
 			id: state.questId ?? "",
 			reason: "no longer wanted",
 		});
-	return { state, act, readme, plans, concludes, retires, row, picks, heard };
+	return {
+		state,
+		act,
+		readme,
+		plans,
+		concludes,
+		retires,
+		row,
+		picks,
+		heard,
+		startsAgain,
+	};
 };
 
 describe("who asked for a quest, as it is made", () => {
@@ -200,6 +215,45 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "the row stood on over a quest concluded").toBeUndefined();
+	});
+
+	// On 16 December a close held since 10:41 left their list at 11:39,
+	// as its session was started again on a new harness, and no key of
+	// theirs had answered it.
+	it("stands through a start of its session as the row it was, and concludes on their yes, answered once", async () => {
+		const { state, plans, concludes, row, heard, startsAgain } = await quest();
+		await plans("- [ ] open item");
+		await concludes();
+		const was = row();
+
+		const again = startsAgain();
+
+		expect(was?.said).toContain("concluding");
+		expect(again.row(), "its start, its words or its count moved").toEqual(was);
+		expect(again.picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(heard).toEqual([expect.stringContaining("Conclude It")]);
+		expect(await concludes()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("concluded");
+		expect(
+			startsAgain().row(),
+			"a row answered came back at the next start",
+		).toBeUndefined();
+	});
+
+	it("is the same wait where the close is tried again after a start: refused, with no second row", async () => {
+		const { state, plans, concludes, row, startsAgain } = await quest();
+		await plans("- [ ] open item");
+		await concludes();
+		const was = row();
+		const again = startsAgain();
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(state.questStatus).toBe("active");
+		expect(again.row()?.since).toBe(was?.since);
+		expect(again.picks("Keep It Open"), "the pick was taken").toBe(true);
+		expect(again.row(), "a second row stood beneath it").toBeUndefined();
 	});
 
 	it("is asked anew half a day after they answered Keep It Open", async () => {

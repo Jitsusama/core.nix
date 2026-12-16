@@ -18,4 +18,5 @@ What `../cell.rs` keeps apart from itself:
   After it, what a cell is answered by: the want's id, its raising,
   its choices and that words are taken, said as its session's record
   keeps them and named among what changes while a cell lives, and
-  the networks read again when an ask is raised anew.
+  the networks read again when an ask is raised anew. Last, a
+  session's own words are said again only in a record kept for it.

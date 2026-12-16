@@ -135,6 +135,15 @@ pub fn pass(feed: &Feed, barred: Option<&str>, line: &str) -> Passed {
 /// (modules/agents/src/address.rs) and the kit reads one (kit/cell.ts).
 const ADDRESS_MOST: usize = 12;
 
+/// The act a page's `line` asks and the session it names, each as the
+/// page said it and empty where it said none, where the line asks an act
+/// at all: what the server keeps of an act it refuses (`act::kept`).
+pub fn act_said(line: &str) -> Option<(String, String)> {
+    let said = serde_json::from_str::<Value>(line).ok()?;
+    let part = |name| said.get(name).and_then(Value::as_str).unwrap_or("");
+    (part("ask") == "act").then(|| (part("act").to_owned(), part("address").to_owned()))
+}
+
 /// The act `said` asks, where the page may ask it of `feed`, or why not:
 /// the first of who asks, what the feed takes, whom it is for and what a
 /// talk says that doesn't hold. Only the act's name, its address and a

@@ -306,6 +306,20 @@ fn an_act_goes_on_only_where_the_tvs_own_page_gives_its_hardware_address_and_say
             vec!["page"],
         ),
         (
+            "a page that isn't a TV's, as a gateway's",
+            vec![Paged::Page(
+                "<html><title>Gateway</title></html>".to_owned(),
+            )],
+            Unacted::Stranger(Some("it answered a page that isn't a TV's".to_owned())),
+            vec!["page"],
+        ),
+        (
+            "a page of another kind of box, giving the TV's hardware address",
+            vec![page("Samsung SmartTV", "Samsung Speaker")],
+            Unacted::Stranger(Some("it answered a page that isn't a TV's".to_owned())),
+            vec!["page"],
+        ),
+        (
             "a page in standby",
             vec![page(
                 "\"PowerState\": \"on\"",
@@ -464,7 +478,7 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
                 unasked: vec![NETFLIX.to_owned()],
                 ..Sweep::default()
             },
-            Unacted::Quiet("it didn't say its apps within 10 seconds".to_owned()),
+            Unacted::Quiet("it didn't say its apps within 10 seconds".to_owned(), false),
         ),
     ] {
         let acted = acting(&asking(Act::Open, word), vec![], sweep, Ok(()), Stood::Yes);
@@ -474,6 +488,33 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
             "{case}: an act was sent, or ended otherwise"
         );
     }
+}
+
+// A TV whose page says it's on but that refused every app it was asked,
+// in a way it gives at each ask, is sent nothing, and its silence is said
+// as refused for good, so its failure offers no retry.
+#[test]
+fn an_act_on_a_tv_refusing_every_app_for_good_is_sent_nothing_and_said_refused() {
+    let sweep = Sweep {
+        unsure: vec![(NETFLIX.to_owned(), "it refused to say: 403".to_owned())],
+        unasked: vec![OLD_NETFLIX.to_owned()],
+        ..Sweep::default()
+    };
+    let acted = acting(
+        &asking(Act::Open, "Netflix"),
+        vec![],
+        sweep,
+        Ok(()),
+        Stood::Yes,
+    );
+    assert_eq!(
+        (acted.ended, acted.sends),
+        (
+            Err(Unacted::Quiet("it refused to say: 403".to_owned(), true)),
+            vec![]
+        ),
+        "an act on a TV refusing every app was sent, or its silence not said as refused"
+    );
 }
 
 #[test]

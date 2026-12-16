@@ -581,10 +581,64 @@ when its timer was due and spends no turn on its move.
   asks: the fence and the ssh guard still hold, laid by the bash
   that runs it. The shape above is so the only gate on what runs
   this way, and is kept that narrow for it.
+- **A sleep until a clock time is one too**
+  (`lib/internal/priority/timed-wait.ts`), since on 16 December the
+  wakers that still held their sessions were written that way. Read
+  step by step, each step says (`date`, `echo`), names a time, or is
+  the one wait. A lowercase name is given `$(date +%s)`, a clock time
+  as `$(date -u -d '08:08' +%s)`, or the second less the first; the
+  wait is a plain sleep, a sleep of exactly a clock time less now, or
+  a loop that sleeps a second or more while now is less than a clock
+  time (`while [ NOW -lt THEN ]; do sleep 20; done`, or `until` with
+  `-ge`). It is run again from its first words, since it reads the
+  clock itself, with its sleep held at nothing where the time passed
+  on the way. A time of day that names no date is given the date of
+  the day its wait began, in UTC, where it is run again: `date`
+  reads `23:10` as today's, and after midnight that is the next
+  day's. The name `_` is bash's own and is no name here. `date -u
+  -d` is GNU's; a machine without it ends such a wait at once, and
+  sessions land on Linux machines.
+- **A time counted from the day it is read is none.** `tomorrow
+  08:00`, `now + 3 hours` and a weekday name another time once
+  midnight passes, and a clock time read without `-u` is another
+  second on a machine in another zone, so such a command stays held
+  and is named. Its writer says the date, or the time alone, as UTC.
+- **A wait on a program the machine names follows too.** A script is
+  no wait to any reader here, since what it runs can't be read from
+  the command naming it. A machine may name the ones that only wait,
+  each by its whole path and the SHA-256 of its text, in the package
+  config's `waits` section
+  (`lib/internal/priority/wait-programs.ts`):
+
+  ```json
+  { "sections": { "waits": { "programs": [
+    { "path": "/srv/runs/wait.sh", "sha256": "..." }
+  ] } } }
+  ```
+
+  Then `bash /srv/runs/wait.sh skiff-build-1 3000`, with `date` and
+  `echo` steps at most around it, claims no heavy work and is run
+  again where its session lands, its seconds what is left of them.
+  Its words are closed: the path as named, one word of lowercase
+  letters, digits and hyphens, and at most a whole number of nine
+  digits or fewer, never said again as more than it was. It is
+  taken up only where the landing machine's own setting names that
+  path and the file there has that setting's sum: a record carries
+  no sum, so two machines naming one path with different texts each
+  run their own. A program named with a sum its file does not have,
+  or a file past a mebibyte, is left out without a word, and its
+  wait stays held as any script's is. One given no limit starts its
+  program's own limit afresh at each landing. None is named by
+  default, and
+  whoever names one answers for what it waits on reaching the
+  machine a session lands on. A read chained after it (`; tail out`)
+  makes the command more than a wait, so it stays held and named:
+  read what the work left in the turn its end starts.
 - **Judged again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so what its record
-  names is run only where it reads as a timer there too; anything
-  else is said as not taken up.
+  names is run only where it reads as a timer there too, as it is
+  taken up and again as it starts; anything else is said as not
+  taken up or not run again, and nothing of it runs.
 - **A sleep spent on the way** runs as `sleep 0`, so what follows it
   is still said. A limit that passed on the way is said as the limit
   would have said it, and nothing is run. What is left is counted by

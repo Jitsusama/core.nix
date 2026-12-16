@@ -207,7 +207,10 @@ A conversation is registered with SessionHost, then its extensions load,
 bound by its screen or, with none, as pi's RPC mode binds them
 (headless.ts), which marks its session as drawing nothing so a
 question it asks is said with its want rather than dropped (a gate
-there still answers as it does with no interface), its
+there still answers as it does with no interface); a host with
+screens binds so the one conversation whose launch says
+`PI_SCREEN=none`, beside the others, and contains what it throws
+where nothing caught it, since it has no screen to. Its
 session is built and its first words are sent, all
 under its id.
 Its model runtime reads keys through an auth context over the
