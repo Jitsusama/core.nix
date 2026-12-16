@@ -27,11 +27,15 @@ export type EndTarget =
 
 /**
  * The conversation the session running as `self`, by `address`, may
- * end of its own, among those `present`: only one a pi host holds, so
- * the host closes it and nothing is signalled. WCJQSG, 1 December
+ * end of its own, among those `present`. WCJQSG, 1 December
  * [babe4600]: the missing door for a session with no orchestrator, and
- * a hub may tell a copy forked from it, in words, to end itself. A pi of
- * its own is left to its window or its holder, as it is today.
+ * a hub may tell a copy forked from it, in words, to end itself. One a
+ * pi host holds is named with its host, which closes it. A pi of its
+ * own is named by its process alone (no `session` in its owner), and
+ * it is never signalled: it quits as it does once its quest has ended
+ * (extensions/quest-workflow/ends-with-quest.ts). Until 16 December
+ * 2026 that one was refused, so no cell on a cloud machine could end
+ * itself unfinished and each waited on a lead's order or a hand.
  */
 export function selfEndTarget(
 	self: string,
@@ -50,17 +54,14 @@ export function selfEndTarget(
 				"this session's presence doesn't read here, so whether it runs in a pi host is not known and there is nothing to close; its window or its holder ends it, or it ends itself once its quest is concluded or retired",
 		};
 	}
-	if (!one.hosted) {
-		return {
-			refused:
-				"that is this session, and it runs as a pi of its own rather than in a pi host, so its window or its holder ends it, or it ends itself once its quest is concluded or retired",
-		};
-	}
 	if (!one.owner) {
 		return {
 			refused:
-				"this session's presence names no host process, so there is nothing to close",
+				"this session's presence names no process, so there is nothing to close",
 		};
+	}
+	if (!one.hosted) {
+		return { address, session: one.session, owner: one.owner };
 	}
 	return {
 		address,

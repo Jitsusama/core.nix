@@ -8,10 +8,18 @@
  * two minutes at most, reading only what the log gains, then goes ahead
  * with or without it. The call stopped meanwhile ends nothing, and who
  * may end the session is read again once the wait is over.
+ *
+ * On a session's own address it ends that session, which is asked
+ * nothing: what it owes the work it leaves first is in end-self.ts.
  */
 
 import { statSync } from "node:fs";
+import { Type } from "@sinclair/typebox";
 import { endSession } from "../../../lib/core/session/index.ts";
+import {
+	type Ending,
+	endConversation,
+} from "../../../lib/core/session/owner.ts";
 import { sessionsDir } from "../../../lib/internal/paths.ts";
 import {
 	type TickedOwner,
@@ -32,6 +40,7 @@ import { groupNamed, homeOf } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
 import { heldOnce } from "../../../lib/mesh/liveness.ts";
 import { senderIdentity } from "../../../lib/mesh/message.ts";
+import { endingOf, type OwnEndParams, ownEnd } from "./end-self.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**
@@ -41,15 +50,21 @@ import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
  */
 export type AfterTurn = (run: () => Promise<unknown>) => void;
 
+/** What mesh_end is given. */
+export type EndParams = { readonly peer: string } & OwnEndParams;
+
 export async function end(
 	at: Local,
-	params: { peer: string },
+	params: EndParams,
 	signal?: AbortSignal,
 	afterTurn?: AfterTurn,
+	ctx?: Ending,
 ): Promise<Answer> {
 	const home = groupNamed(params.peer);
 	const address = home?.startsWith("@") ? home.slice(1) : params.peer.trim();
-	if (afterTurn && isSelf(at, address)) return endSelf(at, address, afterTurn);
+	if (afterTurn && isSelf(at, address)) {
+		return endSelf(at, address, params, afterTurn, ctx);
+	}
 	const targetNow = () =>
 		endTarget(
 			at.peer.orchestrates,
@@ -126,19 +141,72 @@ function isSelf(at: Local, address: string): boolean {
 }
 
 /**
- * End this session's own conversation in its host, through the close
- * mesh_end sends any session, once this turn is over. It asks itself for
- * no necromass line: the turn it is in writes one, as the answer says.
+ * End this session itself, once this turn is over and what it owes
+ * the work it leaves is done (end-self.ts): a conversation in a host
+ * through the close mesh_end sends any session, and a pi of its own
+ * by quitting as it does once its quest has ended, never by a signal.
+ * It asks itself for no necromass line: the turn it is in writes one,
+ * as the answer says.
  */
-function endSelf(at: Local, address: string, afterTurn: AfterTurn): Answer {
+async function endSelf(
+	at: Local,
+	address: string,
+	params: OwnEndParams,
+	afterTurn: AfterTurn,
+	ctx: Ending | undefined,
+): Promise<Answer> {
 	const target = selfEndTarget(at.peer.session, address, at.presences.all());
 	if ("refused" in target) return answer(`Nothing ended: ${target.refused}.`);
-	const by = `mesh_end from ${at.peer.signature}, of itself`;
-	afterTurn(() => (at.endProcess ?? endByOwner)(target.owner, by));
-	return answer(
-		"This conversation closes in its host once this turn ends, as a close mesh_end sends would close it; nothing is signalled. Nothing asks it for its necromass line, so write one in this turn if its quest goes on, then end the turn.",
-	);
+	const plain = target.owner.session === undefined;
+	if (plain && !ctx && !at.endProcess) {
+		return answer(
+			"Nothing ended: this pi gave the call nothing to quit by, so its window or its holder ends it.",
+		);
+	}
+	const close = (by: string) =>
+		afterTurn(async () => {
+			if (at.endProcess) return at.endProcess(target.owner, by);
+			if (plain && ctx) return endConversation(ctx, by);
+			return endByOwner(target.owner, by);
+		});
+	return answer(await ownEnd(await endingOf(at, close), params));
 }
+
+/** mesh_end's words and what it takes, as tools.ts registers them. */
+export const END_TOOL = {
+	description:
+		"End a session by its address. On its own address, any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose quest is concluded or retired ends itself without this. On another's address, only the session playing an orchestrator's role may, for sessions whose quests it orchestrates on this machine: its pi is asked to quit, a turn running there ends with it, and it is first asked for its necromass line, waited on about two minutes at most.",
+	parameters: Type.Object({
+		peer: Type.String({
+			description:
+				"The address of the session to end, such as 5GV2AH; its own to end itself",
+		}),
+		learnt: Type.Optional(
+			Type.Array(Type.String(), {
+				description:
+					"Ending itself: what it learnt that no record says, a sentence each, five at most",
+			}),
+		),
+		undone: Type.Optional(
+			Type.Array(Type.String(), {
+				description:
+					"Ending itself: what it leaves undone and where each stands (branch, change, plan item), a sentence each, five at most",
+			}),
+		),
+		undelivered: Type.Optional(
+			Type.String({
+				description:
+					"Ending itself, only when asked for it: what the person asked for that is not delivered and what ending leaves, in plain words they can read cold, with no ids, paths or code",
+			}),
+		),
+		carryOn: Type.Optional(
+			Type.Boolean({
+				description:
+					"Ending itself: true when a cell answered its remains saying it should carry on, or the person did; it forgets the remains it put and ends nothing",
+			}),
+		),
+	}),
+};
 
 /** What became of a session's necromass line before it was ended. */
 type OwnWordsFirst =

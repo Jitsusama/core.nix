@@ -36,7 +36,12 @@ import {
 	ownChanges,
 } from "./looks/own-landed.ts";
 import type { Message } from "./message.ts";
-import { openCount, openOnQuest, questsListed } from "./open-on-quest.ts";
+import {
+	type OpenOnQuest,
+	openCount,
+	openOnQuest,
+	questsListed,
+} from "./open-on-quest.ts";
 import { stretchOf } from "./own-flow.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
@@ -162,6 +167,37 @@ export function ownRecordCounted(
 		landed: { ...none, unknown: onTrunkSince(changes, mission?.at) },
 		...(mission ? { mission } : {}),
 		...onMesh,
+	};
+}
+
+/**
+ * What a session that ends unfinished leaves on `quest`, as the
+ * records in `places` hold it (remains.ts): what stands open by kind,
+ * as the seal counts it, with the quest's folder and title where the
+ * machine holds the quest.
+ */
+export function ownLeft(
+	places: OwnRecordPlaces,
+	quest: string,
+): {
+	readonly open: OpenOnQuest;
+	readonly dir?: string;
+	readonly title?: string;
+} {
+	const { held, index } = questHeld(places.quests, quest);
+	const title = index?.quests.get(quest)?.doc.title;
+	return {
+		open: openOnQuest(
+			{
+				questDir: held?.dir,
+				index,
+				ownChanges: places.ownChanges,
+				waiting: places.waiting,
+			},
+			quest,
+		),
+		...(held ? { dir: held.dir } : {}),
+		...(title === undefined ? {} : { title }),
 	};
 }
 

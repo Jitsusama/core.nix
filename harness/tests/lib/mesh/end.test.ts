@@ -146,16 +146,24 @@ describe("a session ending its own conversation", () => {
 		});
 	});
 
-	it("is refused to a pi of its own, and to a host it names no process of", () => {
+	it("names a pi of its own by its process alone, with no conversation to close", () => {
+		const { hosted: _held, ...plain } = inHost;
+
+		expect(selfEndTarget("hosted-session", "HOSTED", [plain])).toEqual({
+			address: "HOSTED",
+			session: "hosted-session",
+			owner,
+		});
+	});
+
+	it("is refused where its presence names no process, or doesn't read", () => {
 		const refused = (present: Parameters<typeof selfEndTarget>[2]) => {
 			const target = selfEndTarget("hosted-session", "HOSTED", present);
 			return "refused" in target ? target.refused : undefined;
 		};
-		const { hosted: _held, ...plain } = inHost;
 		const { owner: _owner, ...unowned } = inHost;
 
-		expect(refused([plain])).toMatch(/a pi of its own/);
-		expect(refused([unowned])).toMatch(/names no host process/);
+		expect(refused([unowned])).toMatch(/names no process/);
 		expect(refused([]), "no presence of its own").toMatch(
 			/doesn't read here, so whether it runs in a pi host is not known/,
 		);

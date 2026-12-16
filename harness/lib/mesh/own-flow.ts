@@ -34,6 +34,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
+import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import type { Message } from "./message.ts";
@@ -363,6 +364,14 @@ export function flowLine(
 		web: flow.web.length,
 		open: whole(flow.open),
 	};
+}
+
+/**
+ * Where this machine keeps its record of flow: the readings said to
+ * its sessions and the ends they made of themselves, a file a UTC day.
+ */
+export function flowFolder(): string {
+	return stateDir("flow");
 }
 
 /** The file of `dir` a line said at `at` is kept in: its UTC day's. */

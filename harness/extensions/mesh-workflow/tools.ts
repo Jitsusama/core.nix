@@ -69,7 +69,7 @@ import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
 import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
-import { end } from "./tools/end.ts";
+import { END_TOOL, type EndParams, end } from "./tools/end.ts";
 import {
 	groupsText,
 	join,
@@ -356,21 +356,16 @@ export function registerTools(
 
 	pi.registerTool({
 		name: "mesh_end",
-		// For an orchestrator alone: loaded on demand.
+		// Called seldom, and named by a flow reading: loaded on demand.
 		exposure: "deferred",
 		label: "Mesh",
-		description:
-			"End a session of this orchestration, by its address, once it is no longer needed: its pi is asked to quit, as a closed window would, and the window it is shown in closes with it. Only the session playing an orchestrator's role may, only for sessions whose quests it orchestrates on this machine, and a turn running there ends with it. It first asks the session for its necromass line and waits about two minutes at most for it. A session whose quest is concluded or retired ends itself, so this is for the rest. A session a pi host holds may also end its own conversation by its own address, orchestrator or not: the host closes it once this turn ends.",
-		parameters: Type.Object({
-			peer: Type.String({
-				description: "The address of the session to end, such as 5GV2AH",
-			}),
-		}),
-		execute: using((at, params: { peer: string }, _ctx, signal) =>
-			end(at, params, signal, (run) => {
+		...END_TOOL,
+		execute: using((at, params: EndParams, ctx, signal) => {
+			const after = (run: () => Promise<unknown>) => {
 				atTurnEnd = run;
-			}),
-		),
+			};
+			return end(at, params, signal, after, ctx);
+		}),
 	});
 
 	pi.registerTool({

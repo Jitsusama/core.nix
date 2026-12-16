@@ -28,10 +28,10 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import {
 	type FlowLine,
+	flowFolder,
 	flowInLog,
 	flowLine,
 	keepFlow,
@@ -39,7 +39,9 @@ import {
 	ownFlowSaid,
 } from "../../lib/mesh/own-flow.ts";
 import { ownRecordCounted, ownStretch } from "../../lib/mesh/own-record.ts";
+import { starterOf } from "../../lib/mesh/started-by.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import type { ReadingPlaces } from "./reading.ts";
 
 /** How often a session at rest looks at its flow. */
@@ -58,11 +60,12 @@ const TURN = "turn-";
 export interface FlowPlaces extends ReadingPlaces {
 	/** The folder of the machine's record of flow, and of its turns. */
 	readonly flow: string;
-}
-
-/** Where this machine keeps its record of flow. */
-export function flowFolder(): string {
-	return stateDir("flow");
+	/**
+	 * The cell this session's node says started it (lib/mesh/
+	 * started-by.ts), read where its quest's record names no cell;
+	 * left out, nobody is named.
+	 */
+	starter?(): Promise<string | undefined>;
 }
 
 /**
@@ -140,11 +143,11 @@ export async function flowAtRest(
 		unanswered: [],
 		waits: 0,
 	});
-	const mesh = askOwnFlow(
-		bus,
-		at.session,
-		asker.by === "cell" ? asker.address : undefined,
-	);
+	const named =
+		asker.by === "cell" && asker.address !== undefined
+			? asker.address
+			: await places.starter?.();
+	const mesh = askOwnFlow(bus, at.session, named);
 	if (mesh === undefined || mesh.paused) return undefined;
 	const rows =
 		quest === undefined
@@ -207,7 +210,9 @@ export function flowWatch(
 		if (looking || !pi.events || !atRest(ctx)) return;
 		looking = true;
 		try {
-			const told = await flowAtRest({ ...reading, flow }, pi.events, {
+			const starter = () => starterOf(workerSocket());
+			const places = { ...reading, flow, starter };
+			const told = await flowAtRest(places, pi.events, {
 				session: ctx.sessionManager.getSessionId(),
 				entries: ctx.sessionManager.getBranch(),
 				waitingOn: waitingOn(),

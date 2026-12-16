@@ -191,10 +191,39 @@ Pieces, so a change to one piece touches that piece's note.
   gets SIGTERM, which pi takes as a closed window, and the window
   closes with it; the pid is signalled only while its start still
   matches the presence's. Anyone else is refused, as is a session
-  on another machine. A conversation a pi host holds may also end
-  itself by its own address, orchestrator or not: the host closes
-  it once the turn that asked ends (`selfEndTarget`). Loaded on
-  demand.
+  on another machine. Loaded on demand.
+  - On its own address any session ends itself, orchestrator or
+    not, with its work unfinished (`selfEndTarget`,
+    `tools/end-self.ts`): the cell that read from its own flow
+    that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
+    that ends it, and no other session may. A conversation a pi
+    host holds is closed by its host once the turn that asked
+    ends; a pi of its own quits then as it does once its quest has
+    ended, and is never signalled.
+  - It first owes the work it leaves (`lib/mesh/remains.ts`), and
+    a call that can't do a step ends nothing. Where its quest's
+    record names the person as asker and nothing it holds is known
+    to have reached them, or names nobody and no cell is live on
+    its mission, one row is laid for their say and the session
+    waits on it. Then its remains (what its quest holds open by
+    kind, and its own words of what it learnt and leaves undone)
+    go as one question to the cells live on its mission, three at
+    most: those on its quest, above it, under it, and the cell
+    its record or its node names as having started it
+    (`lib/mesh/started-by.ts`). It ends at a later call, once one
+    of them answered; with `carryOn` it forgets them instead.
+  - With no cell live on its mission, or none answering in two
+    hours, the remains go to the network as a need, as a finding
+    about the quest's title, and it ends in the same call, the
+    quest left open with a Journey line that says who holds them.
+    A need the network counted and found no cell for is put all
+    the same; one that could not be asked ends nothing.
+  - Each end is one line of the machine's record of flow (`kind:
+    "end"`, by itself, the question its remains went as, who they
+    were put to and who took them, whether the person had their
+    say), a file a UTC day under the state folder's `flow/`,
+    beside the readings that told it. A session on no quest holds
+    nothing a record names and closes at once.
 - `mesh_sprout`: start new work as a cell of its own, in one
   step, from words or a link (`lib/mesh/sprout.ts`). It runs
   `mycelium sprout` from the session's folder, as the launcher's

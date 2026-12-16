@@ -165,6 +165,15 @@ describe("a session's flow reading, at rest", () => {
 		expect(askers).toEqual(["KESTRL"]);
 	});
 
+	it("names the cell its node says started it, where its record names no cell", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		places = { ...places, starter: async () => "OSPREY" };
+
+		await look(26);
+
+		expect(askers).toEqual(["OSPREY"]);
+	});
+
 	it.each<[string, () => void, boolean]>([
 		[
 			"a wait it names",
