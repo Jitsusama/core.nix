@@ -542,20 +542,20 @@ mod tests {
     // What the machine's guard answers a heartbeat is read whole:
     // each path it says it collects on is looked up through the
     // step's one door, held as out, and its disk kept, whichever
-    // disks they lie on and wherever in the answer a path stands
-    // whose lookup fails, which is on no disk and left out. Read up
-    // to the first that failed, a folder gone ahead of the store's
-    // took the store's disk from those collected on, and its
-    // garbage was offered by nobody. An answer of another kind is
-    // heard and collects on none, and none is no answer heard,
-    // each whatever the last answer collected on.
+    // disks they lie on and with a path between them whose lookup
+    // fails, which is on no disk and left out. Read up to the first
+    // that failed, a folder gone ahead of the store's took the
+    // store's disk from those collected on, and its garbage was
+    // offered by nobody. An answer naming fewer collects on those
+    // alone, one of another kind is heard and collects on none, and
+    // none is no answer heard, each whatever the last collected on.
     #[test]
     fn what_a_heartbeat_hears_is_read_whole_each_path_looked_up_held_as_out() {
         let home = tempfile::tempdir().unwrap();
         let mut guard = crate::daemon::tests::watching(home.path());
         let [gone, one, two] = ["gone", "one", "two"].map(|name| home.path().join(name));
         let (failing, first) = (gone.clone(), one.clone());
-        // A folder that can't be looked up, then two on disks of
+        // A folder that can't be looked up, and two on disks of
         // their own, neither of them the machine's.
         let looks = looks_answered(&mut guard, move |path| match path {
             path if path == failing => Err(io::Error::other("gone")),
@@ -567,28 +567,54 @@ mod tests {
             let looked = std::mem::take(&mut *looks.lock().unwrap());
             (guard.system_heard, guard.collected_on.clone(), looked)
         };
-        let paths = vec![gone.clone(), one.clone(), two.clone()];
+        let paths = vec![one.clone(), gone.clone(), two.clone()];
         let collects = || Ok(Reply::Collects(paths.clone()));
         let collected = hears(collects());
         let other = hears(Ok(Reply::Emptied));
         let again = hears(collects());
+        let fewer = hears(Ok(Reply::Collects(vec![two.clone()])));
         let silent = hears(Err(io::Error::other("nobody answers")));
-        let held = [gone, one, two].map(|folder| (folder, true));
+        let held = [one, gone, two.clone()].map(|folder| (folder, true));
         let whole = (true, BTreeSet::from([7, 9]), held.to_vec());
         assert_eq!(
-            (collected, other, again, silent),
+            (collected, other, again, fewer, silent),
             (
                 whole.clone(),
                 (true, BTreeSet::new(), Vec::new()),
                 whole,
+                (true, BTreeSet::from([9]), vec![(two, true)]),
                 (false, BTreeSet::new(), Vec::new())
             ),
             "the machine's guard wasn't read as heard, or as collecting on the disk \
              of each path it named that could be looked up, one that couldn't \
-             standing first; or a path wasn't looked up once, or was with the step \
-             held as out by nothing; or an answer of another kind wasn't heard, or \
-             kept the disks of the last; or none was read as heard, or as \
+             standing between them; or a path wasn't looked up once, or was with \
+             the step held as out by nothing; or an answer naming fewer kept a \
+             disk of the one before; or an answer of another kind wasn't heard, \
+             or kept the disks of the last; or none was read as heard, or as \
              collecting on what the answer before it named"
+        );
+    }
+
+    // A heartbeat asks only where there is a machine's guard to ask
+    // and a disk to ask of. With no disk watched it collects on none,
+    // whatever the last answer named; with no machine's guard none is
+    // heard, so the account's guard collects by itself.
+    #[test]
+    fn a_heartbeat_with_no_disk_watched_or_nobody_to_ask_asks_nobody() {
+        let home = tempfile::tempdir().unwrap();
+        let mut guard = crate::daemon::tests::watching(home.path());
+        guard.system = Some(home.path().join("nobody answers here"));
+        guard.collected_on = BTreeSet::from([9]);
+        guard.heartbeat();
+        let unwatched = guard.collected_on.clone();
+        guard.system = None;
+        guard.system_heard = true;
+        guard.heartbeat();
+        assert_eq!(
+            (unwatched, guard.system_heard),
+            (BTreeSet::new(), false),
+            "a guard watching no disk still collected on the one its last answer \
+             named, or one with no machine's guard to ask read as having heard one"
         );
     }
 

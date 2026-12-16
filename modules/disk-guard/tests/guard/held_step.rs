@@ -435,9 +435,9 @@ fn a_look_above_a_disk_first_watched_that_fails_is_said_as_failed() {
 // path it says it collects on whose lookup doesn't answer is said
 // out by its own name, and one that fails is said as failed.
 // Looked up past that door, a path that didn't answer held the
-// step there with nothing said, its status stamped as alive. The
-// guard is stepped until an answer is heard, so the heartbeat's
-// own wait for one decides nothing.
+// step there with nothing said. The guard is stepped until the
+// path is asked for, so the heartbeat's own wait for an answer
+// decides nothing.
 #[test]
 fn a_path_the_machine_s_guard_collects_on_is_looked_up_held_as_out() {
     let name = "held_step::a_path_the_machine_s_guard_collects_on_is_looked_up_held_as_out";
@@ -456,7 +456,9 @@ fn a_path_the_machine_s_guard_collects_on_is_looked_up_held_as_out() {
     let asked = failing_after_two_beats(&mut guard, &collected);
     let looked = || asked.lock().unwrap().contains(&collected);
     let mut steps = 0.0;
-    crate::waiting::until("a heartbeat to be answered by the stand-in", || {
+    let wait = "the path the stand-in answers it collects on to be looked up through \
+                the guard's lookup";
+    crate::waiting::until(wait, || {
         guard.step(&after(start, steps), &CALM).unwrap();
         steps += 5.0;
         looked()

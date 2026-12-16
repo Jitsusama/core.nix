@@ -61,7 +61,7 @@ fn the_system_daemon_answers_for_what_the_asker_owns() {
         pids: vec![],
         raw: false,
     };
-    let answer = |request: &Request| match ask(&socket, request, Duration::from_secs(5)) {
+    let answer = |request: &Request| match asked(&socket, request.clone()) {
         Ok(Reply::Answer(answer)) => answer,
         other => panic!("{other:?}"),
     };
@@ -92,7 +92,7 @@ fn the_system_daemon_reads_only_the_processes_it_is_asked_about() {
         pids: vec![701, 702],
         raw: false,
     };
-    let told = match ask(&socket, &request, Duration::from_secs(5)) {
+    let told = match asked(&socket, request) {
         Ok(Reply::Answer(answer)) => answer,
         other => panic!("{other:?}"),
     };
@@ -143,7 +143,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
         pids: vec![],
         raw: false,
     };
-    match ask(&socket, &before, Duration::from_secs(5)) {
+    match asked(&socket, before) {
         Err(why) => assert_eq!(why.to_string(), disk_guard::socket::UNREAD_FORM),
         other => panic!("an asker from before was answered of a path it misreads: {other:?}"),
     }
@@ -153,7 +153,7 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
             pids: vec![],
             raw: true,
         };
-        let told = match ask(&socket, &request, Duration::from_secs(5)) {
+        let told = match asked(&socket, request.clone()) {
             Ok(Reply::Answer(answer)) => answer,
             other => panic!("{request:?} wasn't answered: {other:?}"),
         };
@@ -181,13 +181,20 @@ fn the_system_daemon_answers_of_paths_that_arent_utf8() {
 /// the suite waits, which says what hangs where nothing answers.
 const NEVER: Duration = Duration::from_secs(3600);
 
-/// What the machine's guard answering at `socket` says of a
-/// heartbeat that watches `paths`, by no clock of the asker's.
-fn watching(socket: &Path, paths: Vec<std::path::PathBuf>) -> std::io::Result<Reply> {
+/// What the machine's guard answering at `socket` says of `request`,
+/// by no clock of the asker's.
+fn asked(socket: &Path, request: Request) -> std::io::Result<Reply> {
     let asking = socket.to_owned();
-    let asked = std::thread::spawn(move || ask(&asking, &Request::Watching { paths }, NEVER));
-    crate::waiting::until("a heartbeat to be answered", || asked.is_finished());
+    let asked = std::thread::spawn(move || ask(&asking, &request, NEVER));
+    crate::waiting::until("an ask of the machine's guard to be answered", || {
+        asked.is_finished()
+    });
     asked.join().unwrap()
+}
+
+/// What it says of a heartbeat that watches `paths`.
+fn watching(socket: &Path, paths: Vec<std::path::PathBuf>) -> std::io::Result<Reply> {
+    asked(socket, Request::Watching { paths })
 }
 
 /// What comes of a collect for `asked`, asked of the machine's guard
