@@ -1,0 +1,7 @@
+{
+	"name": "AN_HOUR_AHEAD_MS",
+	"where": "lib/mesh/put-off.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How far ahead an hour of today must be before a message naming it as when work is done is said to put that work off. Nearer than an hour it reads as the bound of what is under way (\"I ask its gate by 20:45Z\"), which is no put-off; an hour or more on, the sender has scheduled it."
+}

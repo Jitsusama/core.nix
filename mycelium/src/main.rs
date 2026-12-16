@@ -165,6 +165,9 @@ use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
 #[path = "main/harness_flags.rs"]
 mod harness_flags;
 use harness_flags::HarnessFlags;
+#[path = "main/held_own.rs"]
+mod held_own;
+use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -199,8 +202,7 @@ struct Command {
     /// The node's socket, if not where the realm's goes.
     #[arg(long, global = true)]
     socket: Option<PathBuf>,
-    /// The command, which bare `mycelium` leaves out to say what it is
-    /// and where its help is.
+    /// The command, which bare `mycelium` leaves out to print its help.
     /// It is optional rather than clap's `arg_required_else_help`, which
     /// counts a realm set in the environment as an argument given, and a
     /// person's shell most often sets one.
@@ -487,7 +489,7 @@ enum Action {
         after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md"
     )]
     Hyphae(HyphaeAsked),
-    /// Says how a receptor stands, as the receptor.
+    /// Lists the receptors, or says how one stands as the receptor.
     ///
     /// A receptor senses one outside source, intake only, and says how it
     /// stands in a file the node serves: counts and times alone, never what
@@ -499,10 +501,7 @@ enum Action {
     /// live sessions on this machine whose quest, of the node's realm,
     /// claims it and lists them. A name refused refuses the whole say.
     /// `mycelium cells` lists each receptor beside the sessions.
-    #[command(
-        alias = "receptor",
-        after_help = "Example:\n  mycelium receptors say slack --state quiet \\\n    --every 300 --pid 4242"
-    )]
+    #[command(alias = "receptor", after_help = "Example:\n  mycelium receptors list")]
     Receptors(ReceptorsAsked),
     /// Prints what a cell is told of what it senses.
     ///
@@ -3529,9 +3528,9 @@ fn is_asked_wrongly(error: &io::Error) -> bool {
 /// what was asked, so clap prints them on stdout, styled as it styles
 /// them, and they end done; any other ask is a wrong one, ending 64 as
 /// the shared table has it, rather than clap's own 2. A group of
-/// commands asked with none of them gets its help on stderr, whether
-/// clap says so itself or, as it does where a realm is set in the
-/// environment and so counts as an argument given, says only that a
+/// commands asked with none of them gets its help ([`helped::group`]),
+/// whether clap says so itself or, as it does where a realm is set in
+/// the environment and so counts as an argument given, says only that a
 /// command is missing; a mistake is said as the kit says a failure. The
 /// environment is read only here, so a command line that reads costs
 /// nothing more.
@@ -3548,12 +3547,17 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
             let _ = error.print();
             ExitCode::SUCCESS
         }
-        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            let _ = error.print();
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand | ErrorKind::MissingSubcommand => {
+            let (_, mut group, alone) = reached(&words());
+            let environment = Environment::here();
+            if alone {
+                return helped::group(&mut group, &environment);
+            }
+            // Its line went on and named none of its commands. Said where
+            // nobody reads any more, it was still asked wrongly.
+            let said = helped::drawn(&mut group, environment.stderr, &environment);
+            let _ = io::stderr().lock().write_all(said.as_bytes());
             ExitCode::from(Exit::Usage.code())
-        }
-        ErrorKind::MissingSubcommand => {
-            group_helped(&mut reached(&words()).1, &Environment::here())
         }
         _ => {
             let words = words();
@@ -3574,25 +3578,6 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
     }
 }
 
-/// Ends with the help of `group`, a command asked with none of its own,
-/// on stderr, styled where the kit would ink stderr, ending 64.
-fn group_helped(group: &mut clap::Command, environment: &Environment) -> ExitCode {
-    let help = group.render_help();
-    let inks = Pen::new(
-        Ink::decide(environment.stderr, Colour::Auto, environment),
-        None,
-    )
-    .inks();
-    let said = if inks {
-        help.ansi().to_string()
-    } else {
-        help.to_string()
-    };
-    // Said where nobody reads any more, it was still asked wrongly.
-    let _ = io::stderr().lock().write_all(said.as_bytes());
-    ExitCode::from(Exit::Usage.code())
-}
-
 /// The command a command line was asking, such as `mycelium forge serve`,
 /// for an error of clap's that, as a wrong value's does, says no usage:
 /// its words walked against the definition, each taken only where it is a
@@ -3606,15 +3591,19 @@ fn asked_of(words: &[String]) -> String {
     reached(words).0.join(" ")
 }
 
-/// The names [`asked_of`] walks to, and the command it reaches.
-fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
+/// The names [`asked_of`] walks to, the command it reaches, and whether
+/// the line ended there, no word left that the walk stopped at.
+fn reached(words: &[String]) -> (Vec<String>, clap::Command, bool) {
     let mut command = helped::every_help_laid(Command::command());
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
     let mut words = words.iter().skip(1);
-    while let Some(word) = words.next() {
+    let alone = loop {
+        let Some(word) = words.next() else {
+            break true;
+        };
         if word == "--" {
-            break;
+            break false;
         }
         if let Some(flag) = word.strip_prefix('-') {
             let takes = |arg: &clap::Arg| arg.get_action().takes_values();
@@ -3639,15 +3628,15 @@ fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
             continue;
         }
         if command.get_positionals().next().is_some() {
-            break;
+            break false;
         }
         let Some(sub) = command.find_subcommand(word).cloned() else {
-            break;
+            break false;
         };
         asked.push(sub.get_name().to_owned());
         command = sub;
-    }
-    (asked, command)
+    };
+    (asked, command, alone)
 }
 
 /// A mistake as the kit says one: clap's whole message, every line and
@@ -3974,16 +3963,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
-        Action::Receptors(ReceptorsAsked { act, output }) => match act {
-            None => receptors_listed::listed(&socket, worker.as_deref(), &realm, &output),
-            Some(ReceptorAct::List { output }) => {
+        Action::Receptors(ReceptorsAsked { act }) => match act {
+            ReceptorAct::List { output } => {
                 receptors_listed::listed(&socket, worker.as_deref(), &realm, &output)
             }
-            Some(ReceptorAct::Say(said)) => receptor_said(said, realm, via_worker),
-            Some(ReceptorAct::Wants(asked)) => receptor_wants(&socket, via_worker, &asked.source),
-            Some(ReceptorAct::Found(found)) => {
-                receptor_found(reads, &found.source, io::stdin().lock())
-            }
+            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
+            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
@@ -8041,7 +8027,7 @@ fn sprout(
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
-    if let Some(before) = sprouting::before_a_word(asked.unattended, &asked.tolerates, &answer) {
+    if let Some(before) = sprouting::before_a_word(&asked, &answer) {
         return quest_refused(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
@@ -10959,27 +10945,6 @@ fn own_hold_unasked(socket_named: bool, held: bool) -> Option<&'static str> {
     })
 }
 
-/// The record of the hold this process runs in, as the node at the
-/// worker socket `worker` answers `{"HeldOwn": {}}`, or why it gave
-/// none. It is read as the records of the folder of holds are, so it
-/// prints as they do.
-fn own_held(worker: &Path) -> io::Result<hold::Held> {
-    use std::io::BufRead as _;
-    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    stream.write_all(b"{\"HeldOwn\":{}}\n")?;
-    let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let mut answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
-    if let Some(why) = answer.get("Err").and_then(serde_json::Value::as_str) {
-        return Err(io::Error::other(why.to_owned()));
-    }
-    answer
-        .pointer_mut("/Ok/HeldOwn")
-        .map(serde_json::Value::take)
-        .and_then(|record| serde_json::from_value(record).ok())
-        .ok_or_else(|| io::Error::other("its worker socket answered no record"))
-}
-
 /// Names `command` as what the hold this command runs in starts with
 /// next, at once as its program next parks where `at_once`. Where a
 /// worker socket is named to it, as on a worker machine, the node there is
@@ -12939,6 +12904,9 @@ mod tests {
 
     // The cases of the flag a send is said for a program by.
     mod send_flags;
+
+    // The case of a session's own hold asked of a silent node.
+    mod held_own;
 
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {

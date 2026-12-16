@@ -10,6 +10,7 @@
 import { basename, join } from "node:path";
 import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
+import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
 import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
@@ -18,10 +19,10 @@ import {
 	archiveNamedIn,
 	layScratch,
 	noneToLay,
-	partsNotLaid,
-	partsUnlaid,
 	withPacked,
 } from "./scratch-laid.ts";
+import { partsNamedIn } from "./scratch-parts.ts";
+import { partsBeside, partsLaid } from "./scratch-parts-laid.ts";
 import { treesLeftIn } from "./trees-left.ts";
 
 /**
@@ -47,28 +48,39 @@ export function layBeside(
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
- * nothing is told as none to lay; one that says it went in parts,
- * which a later harness packs, is told as not laid, beside whatever
- * an archive it names too brought; one that says
- * nothing of a
+ * nothing is told as none to lay; one that says it went in parts
+ * has them laid from where the node brought them, the folder of the
+ * machine it left under `bulk` in the scratch
+ * (scratch-parts-laid.ts), taken up where an earlier arrival of
+ * the same carry left the laying, and parts it names beside an archive are
+ * told as not laid, beside whatever the archive brought; one that
+ * says nothing of a
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
  * arrival waited for the archive while its session's file and its
  * trees' were still to come and a short while after, then came on
  * without it (crossing.ts), so one that isn't beside it by now is
- * told as not laid, with the size its done file gives it.
+ * told as not laid, with the size its done file gives it. It waits
+ * for no part: the node asks no start here until it holds each.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
+	const parts = partsNamedIn(handover);
+	const { scratch } = arriving;
+	const now = arriving.clock.now();
+	const machine = basename(arriving.from);
+	const { session } = handover;
+	const carry = carryOf(handover.at);
 	const laid =
 		name === undefined
-			? (partsUnlaid(handover) ?? noneToLay(handover))
+			? (partsLaid(parts, { machine, scratch, now, session, carry }) ??
+				noneToLay(handover))
 			: layScratch({
 					archive: join(arriving.from, name),
-					scratch: arriving.scratch,
-					now: arriving.clock.now(),
+					scratch,
+					now,
 					absent: absentSaid(handover, name),
-					unlaid: partsNotLaid(handover),
+					unlaid: partsBeside(parts),
 				});
 	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));

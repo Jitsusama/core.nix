@@ -110,7 +110,7 @@ export function fullRefRefusal(name: string): string | undefined {
 }
 
 /** How long a whole branch name should stay under, by convention. */
-const BRANCH_NAME_BUDGET = 40;
+export const BRANCH_NAME_BUDGET = 40;
 
 /**
  * Where a branch name departs from the house convention.

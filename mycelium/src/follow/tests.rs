@@ -175,7 +175,7 @@ impl PlayedMachine {
 
     /// Keeps, as a run before would have, that `kind`'s `path` was
     /// asked `asks` times, the last of which `ended` at `seconds`.
-    fn keeps(&self, (kind, path): (Kind, &str), asks: u32, ended: &str, seconds: i64) {
+    pub(super) fn keeps(&self, (kind, path): (Kind, &str), asks: u32, ended: &str, seconds: i64) {
         let followed = Followed {
             kind,
             sha: "0123abcd".to_owned(),
