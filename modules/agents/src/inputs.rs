@@ -184,7 +184,7 @@ pub struct Inputs {
     /// (seen.rs).
     pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
-    /// reopens.
+    /// reopens and which hypha each branches from.
     pub quests: Held,
     /// What of those Joel has read.
     pub read: Reading,
@@ -533,7 +533,7 @@ impl Inputs {
             workspaces: &self.workspaces,
             screens: &screens,
         };
-        let now = arrangement::now(sessions.iter().copied(), &paired, &desk);
+        let now = arrangement::now(sessions.iter().copied(), &self.quests, &paired, &desk);
         let unwindowed = arrangement::unwindowed(sessions.iter().copied(), &paired, &desk);
         let kept = self.arrangement.kept(
             &self.boot,
