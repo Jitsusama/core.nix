@@ -139,7 +139,7 @@ async function merged(checkout = repo): Promise<string> {
 			"1",
 			{
 				action: "merge",
-				person: "Nothing to see or try.",
+				person: "The bar keeps its branch.",
 				change: "438",
 				repo: checkout,
 			},
