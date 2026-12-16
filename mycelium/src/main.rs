@@ -5830,6 +5830,7 @@ fn run_as_asked(
             let keyed = Keyed::pinned(from, way, copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::Bulk) => todo!("a bulk stream is landed"),
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }

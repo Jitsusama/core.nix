@@ -98,6 +98,10 @@ pub enum Asked {
         /// Its hold's id there, shaped as a hold's.
         id: String,
     },
+    /// This machine's end of a bulk stream, in the realm: the parts
+    /// of a carried session's scratch, landed where this machine
+    /// keeps them ([`crate::bulk`]).
+    Bulk,
 }
 
 impl Asked {
@@ -109,6 +113,7 @@ impl Asked {
             Self::Attach(_) => "attach",
             Self::AttachHosted { .. } => "attach-hosted",
             Self::AttachOn { .. } => "attach-on",
+            Self::Bulk => "bulk",
         }
     }
 }
