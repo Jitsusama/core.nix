@@ -45,7 +45,7 @@ mod work_disk;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
-pub use hardware::{Accelerator, Cpu, Power};
+pub use hardware::{Accelerator, Cpu, Power, power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
@@ -1193,26 +1193,6 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
 /// to do and says what it was given, so what it says and what it does are
 /// one value.
 pub const FENCES_HELD: bool = cfg!(target_os = "macos");
-
-/// What this machine runs on, read alone and as [`measure`] reads it: a
-/// machine within another has its host's power while its host's word
-/// stands. Not cheap where it is read: a laptop's battery is read from its
-/// embedded controller, and each read blocks until it answers, so the node
-/// asks once a minute, never as each session changes, and Linux reads its
-/// supplies once in half a minute where their listing is whole.
-#[must_use]
-pub fn power(sources: &Sources) -> Option<Power> {
-    let host = sources
-        .declared
-        .as_deref()
-        .and_then(declared::kept)
-        .and_then(|declared| declared.within)
-        .and_then(|within| within::told(&within.file, jiff::Timestamp::now()));
-    match host {
-        Some(host) => host.power,
-        None => here::power(),
-    }
-}
 
 /// What the system's own files or tools say, before the parts every
 /// system reads alike.
