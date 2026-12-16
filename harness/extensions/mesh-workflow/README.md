@@ -308,6 +308,9 @@ the person is shown before ending it carries its words bare.
 - [A Need Sent On](notes/need-sent-on.md): the cell a need
   reached says it is not its work with one word, and the need goes
   on by itself to the cell that holds it or a cell of its own.
+- [A Cell's Own Overload](notes/strain-need.md): a session put
+  more by address in an hour than a cell can take puts one need
+  about its own work, past itself, with no turn of its model.
 - [Quiet](notes/quiet.md): attention decides what the model
   reads; quiet decides only what the person sees.
 - [Damping](notes/damping.md): what a message is worth is held
