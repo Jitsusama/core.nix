@@ -101,6 +101,7 @@ mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod proved;
+mod regrown;
 mod returning;
 mod tree_again;
 #[cfg(target_os = "linux")]
@@ -1716,19 +1717,6 @@ fn forked_by(by: By, kind: crate::declared::Kind) -> By {
         (By::Person, crate::declared::Kind::None) => By::Person,
         (By::Person, kind) => By::Agent(kind),
         (agent, _) => agent,
-    }
-}
-
-/// The address of the session that `is`, where `event` says it is
-/// present.
-fn present_as(event: &Event, is: &(dyn Fn(&Session) -> bool + Sync)) -> Option<String> {
-    match event {
-        Event::SessionsChanged { sessions } => sessions
-            .iter()
-            .find(|one| is(one))
-            .map(|one| one.address.clone()),
-        Event::SessionChanged { session } if is(session) => Some(session.address.clone()),
-        _ => None,
     }
 }
 
@@ -14792,7 +14780,7 @@ impl<S: Store> Shared<S> {
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
-            Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
+            Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
@@ -19992,37 +19980,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The address the session `id` is present as here once it is, within
-    /// `patience`; none where it isn't by then. A watch's first event is
-    /// every session as it stands, so a presence that came before it is
-    /// seen; one that fell too far behind is dropped, so it is watched
-    /// again, from the sessions as they stand then.
-    async fn present_within(
-        &self,
-        is: &(dyn Fn(&Session) -> bool + Sync),
-        patience: Duration,
-    ) -> Option<String> {
-        let until = tokio::time::Instant::now() + patience;
-        loop {
-            let (watching, mut events) = self.watch(None, 0);
-            let present = loop {
-                match tokio::time::timeout_at(until, events.recv()).await {
-                    Ok(Some(event)) => {
-                        if let Some(address) = present_as(&event, is) {
-                            break Some(Some(address));
-                        }
-                    }
-                    Ok(None) => break None,
-                    Err(_) => break Some(None),
-                }
-            };
-            self.unwatch(watching);
-            if let Some(present) = present {
-                return present;
-            }
-        }
-    }
-
     /// Ends the fork `started`, which wasn't present in time or whose
     /// resume couldn't be named, where it is held here, as a placed
     /// start on this machine alone is: what came of that, to follow "so".
@@ -25068,6 +25025,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Recall(asked)) => shared.recall_for(&asked).await.into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
+        Ok(Request::Regrow(asked)) => shared.regrow_asked(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {
@@ -26837,6 +26795,8 @@ mod tests {
     mod before_the_read;
     // And the sessions a boot ended, begun again.
     mod begins_again;
+    // And a session regrown as its machine's node is asked.
+    mod regrown;
     // And one begun whose hold ended before it was here.
     mod begun_died;
     // And a return that can't be begun at the boot's first look.
@@ -49151,6 +49111,12 @@ exec sleep 30 >/dev/null 2>&1
     /// Holds a session in `folder` as `id`, its holder and its program
     /// each a process that ends as it's told to, answering their pids.
     pub(in crate::node) fn holds_for_real(folder: &Path, id: &str) -> (u32, u32) {
+        holds_running(folder, id, &["pi"])
+    }
+
+    /// Holds in `folder` as `id` a stand-in whose record says it runs
+    /// `command`, as [`holds_for_real`] holds one that runs pi alone.
+    pub(in crate::node) fn holds_running(folder: &Path, id: &str, command: &[&str]) -> (u32, u32) {
         use std::os::unix::process::CommandExt;
         // Neither holds the output the build reads from, so one a test
         // leaves running, failed or not, never keeps the build waiting
@@ -49175,7 +49141,7 @@ exec sleep 30 >/dev/null 2>&1
         fs::create_dir_all(folder).expect("the held folder is made");
         let record = hold::Held {
             id: id.to_owned(),
-            command: vec!["pi".to_owned()],
+            command: command.iter().map(|word| (*word).to_owned()).collect(),
             folder: folder.to_owned(),
             holder,
             pid: program,

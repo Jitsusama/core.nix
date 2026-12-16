@@ -468,6 +468,12 @@ reader.
   log saying once a link which machine is linked so, by which dial
   and on which keys, where a link with no such word shares a quest
   whole
+- `regrown.rs`: `mycelium regrow SESSION` asking a stand-in for
+  this machine's node, or for the worker socket a worker's session
+  was told, for the session named and nothing else: its one line of
+  where the session stands, what was ended for it and how long it
+  took, the answer printed as given for JSON, a refusal ending 1 in
+  the node's words, and a node from before the ask said so
 - `rejoined.rs`: a window's join of a session on another machine, run
   again each time SSH drops after saying it reconnects, ending as the
   join there ends, once the node says the session has, or on Ctrl+C,

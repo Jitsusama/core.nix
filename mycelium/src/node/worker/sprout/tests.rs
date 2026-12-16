@@ -547,6 +547,7 @@ mod own_runtime;
 #[cfg(target_os = "linux")]
 mod refused;
 mod refused_early;
+mod regrows;
 mod relayed_asker;
 mod shown;
 mod sprouted_own;

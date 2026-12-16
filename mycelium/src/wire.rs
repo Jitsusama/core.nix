@@ -17,10 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
-use crate::group::{Group, Pattern};
+use crate::group::Pattern;
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
+use crate::record::{Begins, Cause, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -36,6 +36,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod draft;
+pub use draft::Draft;
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -56,6 +58,8 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+mod regrow;
+pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
 mod saying;
 pub use saying::Saying;
@@ -311,6 +315,13 @@ pub enum Request {
     /// Answered once the new session is present, with
     /// [`Response::Forked`].
     Fork(Fork),
+    /// Begin a session of this machine again on its own conversation
+    /// under a new hold, as `mycelium regrow` says: in the folder,
+    /// tree and fence this node kept of its last hold, a hold of it
+    /// whose program is not presenting ended first. The person, a
+    /// session of this machine not strictly fenced or the node asks
+    /// it. Answered once it is present, with [`Response::Regrew`].
+    Regrow(Regrow),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -1945,32 +1956,6 @@ pub struct Shares {
     pub home: PathBuf,
 }
 
-/// A message as a client writes it; the node gives it its id and time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Draft {
-    /// Who sends it: an address, or a person's name.
-    pub from: String,
-    /// The groups it goes to.
-    pub groups: Vec<Group>,
-    /// What it asks of those who hear it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<Intent>,
-    /// What is said.
-    pub text: String,
-    /// The message it answers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub re: Option<String>,
-    /// The realm it is for, by a flow, if not this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub realm: Option<String>,
-    /// That it only proposes an answer to what `re` names, for the
-    /// person behind those asked to confirm, so it answers no question
-    /// itself, as the unanswered index reads it. A crossing doesn't carry
-    /// it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proposes: bool,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -2124,6 +2109,8 @@ pub enum Response {
     Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<Regrew>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
     Running {
         /// The machine it runs on.
@@ -2647,6 +2634,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod regrow;
     mod relayed_ended;
     mod senses;
     mod steer;

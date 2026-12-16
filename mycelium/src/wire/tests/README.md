@@ -70,6 +70,10 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a word of a place as a shell and the command read it: every
   place after two dashes, and one that opens with an equals sign
   between quotes.
+- `regrow.rs`: a session to regrow and the session regrown, as the
+  socket reads each and writes it back: an ask that names more than
+  its session is none, and the hold ended is said only where one
+  was.
 - `relayed_ended.rs`: how the holds of relayed starts ended, as the
   socket reads each and writes it back: the ask for them with the
   machine that relayed the starts or none, a word a later build adds
