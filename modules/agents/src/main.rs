@@ -350,21 +350,16 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
-        // What the choice he picks bids of a post in his name is kept by
-        // the node before his answer goes anywhere (wants/bid.rs).
-        if let Some(unkept) = wants.bid_first(said, node.as_deref(), now, pressed) {
-            return Some(unkept);
-        }
         // His answer to what a session asks while it is unheard is kept
         // for when it says the ask again, never steered at it now.
-        if let Some(kept) = wants.kept_answer(said, now) {
+        if let Some(kept) = wants.kept_answer_by(said, node.as_deref(), now, pressed) {
             return Some(match kept {
                 Ok((address, answer)) => {
                     let at = i64::try_from(now).unwrap_or(0);
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
+                Err(refused) => refused,
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {

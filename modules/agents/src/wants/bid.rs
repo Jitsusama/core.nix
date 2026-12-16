@@ -80,10 +80,22 @@ pub(super) fn picked(offered: &Value, value: &Value) -> Option<Result<Value, Val
     }
 }
 
+/// The refusal an answer isn't sent for, where the choice it picks
+/// bids (`bid`, as [`picked`] gives it) and the node at `node` doesn't
+/// say it keeps that as pressed on `surface`; none where it picks
+/// nothing that bids, and where the bidding is kept.
+pub(super) fn unkept(
+    bid: Option<Result<Value, Value>>,
+    node: Option<&Path>,
+    surface: Option<&str>,
+) -> Option<Value> {
+    bid?.and_then(|bid| kept(node, &bid, surface)).err()
+}
+
 /// Asks the node at `node` to keep `bid` as pressed on `surface`:
 /// nothing where it says it keeps the bidding, else the refusal the
 /// answer isn't sent for, in words the row says.
-pub(super) fn kept(node: Option<&Path>, bid: &Value, surface: Option<&str>) -> Result<(), Value> {
+fn kept(node: Option<&Path>, bid: &Value, surface: Option<&str>) -> Result<(), Value> {
     let Some(surface) = surface else {
         return Err(refused(
             "that answer bids on a change, which only a key of Joel's own bids",
