@@ -17,6 +17,7 @@ use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
 mod cell_view;
+mod chemosense;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";
