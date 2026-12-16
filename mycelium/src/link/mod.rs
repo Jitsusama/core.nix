@@ -8140,6 +8140,7 @@ mod tests {
     mod watched;
     mod ways_counted;
     mod weighed;
+    mod worker_sprouts;
 
     use std::cell::Cell;
 
@@ -41503,7 +41504,7 @@ mod tests {
     // start for the cell that asked it, which that node ends only
     // where its book let the start go ahead as relayed from there.
     #[tokio::test]
-    async fn a_machine_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
+    async fn a_starters_end_is_handed_on_only_from_a_proven_sibling_or_a_dialled_worker() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -41533,8 +41534,8 @@ mod tests {
         assert_eq!(reply, handed_on, "answered by skiff's node");
         assert_eq!(ended, to_the_node, "as from the room that line reached");
 
-        // A sibling nothing proved, one an end answering gates hears,
-        // and a worker by its way in end nothing, as before.
+        // A sibling nothing proved and one an end answering gates hears
+        // end nothing, as before: a worker by its way in is handed on.
         let borrowed = |end| Connection {
             worker: true,
             ..end
@@ -41550,8 +41551,8 @@ mod tests {
             an_end_asked_of_a_machine(proven(), borrowed, (true, false), starter()).await;
         assert_eq!(
             (reply, ended),
-            (refused.clone(), None),
-            "a worker by its way"
+            (handed_on, to_the_node),
+            "a worker this node dialled ends the lane it sprouted on skiff"
         );
 
         // A proven sibling ends nothing for the person, whose word no
