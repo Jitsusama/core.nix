@@ -1350,61 +1350,12 @@ attention on the dog. i hate how he just appears when the kitty picks a
 spot, and he just starees at me. i also think he should have like a mailbag
 and follow after the kitty when I move windows and shit like that."
 
-The walk he said the first of was four drawings on legs a pixel thick, so
-for a day the puppy never walked: it and the letters came up from behind
-the windows' edge where they would lie. He saw that too, and it's gone:
-nothing on the ledge appears. The puppy trots in along her window's top
-from behind an end of it with its mailbag on, stops over two shorter
-steps, and sets the bag down. It noses into the bag and comes up with a
-letter in its jaws, carries it to the pile, lowers it, lets go, backs off
-it, crouches and nudges it home with its nose, two pixels a push: to her
-side where none lies, and else under the outer edge of the pile, from as
-far out as lies clear of the bag's mouth, so the nudge is seen and the pile
-never looks like toppling. Of several letters to lay at once it lays all
-but the last out of the bag in one go, each sliding out from under the
-bag's lip after the one before as its nose holds the flap up, and brings
-only the last with the whole ceremony, so once it's in no laying takes
-over seven seconds. With somebody waiting it comes in with that letter in
-its jaws already, its bag on, shrugs the bag off its shoulder to the ground
-before it with its jaws never letting go, and sits up holding the letter
-out inside two seconds of getting there; the others come out of the bag by
-themselves as it holds it. Come by her other side, it turns to her at the
-bag's place with both, square on to him a moment, the letter laid over it.
-Where it has no way in, her top ending short of the bag's place, or its bag
-is on beside her with no letter held, that letter is the first thing out of
-the bag. It backs no more than eight pixels: for a longer way it turns about
-through its sit and trots forwards. A letter he reads or answers is gone
-at once, the one in the puppy's jaws back into the bag, and one gesture of
-its nose closes the pile up to her side, once its jaws are free. With no
-letter left it takes its bag up and trots out by the pile's end.
-
-When she leaves her seat for another window it packs up: the pile slid in
-under the lip one letter after another, the bag taken up by its strap. The
-letter somebody waits on stays in its jaws (Joel, 2026-12-14: "i need to
-have some indication that something needs me"): it gets up and goes to the
-bag with it, and only then, as it stands over the bag, does the pile go in
-by itself, so the pile is gathered up by a puppy that came for it and never
-by one sat still; it shrugs the bag on over its shoulder with its jaws
-never letting go, and it goes, comes and walks along her top with both, so
-that letter is out of his sight only for as long as the puppy is. It stands with the bag on until
-she's off its top, so it never passes her, and goes out by the end on the
-side she left by. At her new top it comes in by the end on the side she
-came from, once she has sat, passing behind her where the pile lies on her
-other side, sets the bag down and lays out in one go what he's seen laid
-already. Where the end on her side is over five seconds off, it takes the
-pile's. Called away mid-round, it stops at its next rest and packs from
-there, never mid-gesture.
-
-Where her seat only moves along the top it stands on, a window resized or
-moved under her, it goes nowhere: it packs, waits with its bag on until
-she sits, and walks to her along the top, turning about with its bag on
-where she's behind it, never out behind an end and in again. It sets off
-and stops over shorter steps, at her trot between, and lays out again
-where the bag goes; the pile lies next on the side it stands on, where
-that has room for it. A seat that moves again as it walks is followed
-from where the bag goes, its bag on yet. Another window's top, another
-ground line, or a top it stood past the end of, unseen, it leaves and
-comes to by their ends as before.
+How its round goes, from its coming with the bag to its packing and its
+walk along her top, and how its visit at play is drawn, is in `README.md`
+beside this, under The Puppy's Mail Round and The Puppy's Visit at Play.
+What it keeps to is here: nothing on the ledge appears, the letter
+somebody waits on stays in its jaws from the moment it has it, and the
+bar below.
 
 Its motion is held to a bar. No pose changes without a drawing between,
 every drawing holds a whole number of the display's frames at the theme's
@@ -1413,32 +1364,11 @@ the next, on its way within 240 pixels of the pile nothing moves over two
 pixels from one frame to the next, its trot's drawing turning every three
 or four frames, and a letter moves only in its jaws, by its nose, or as its nose
 holds the bag's flap up, but for those that go into the bag or come out of
-it while it holds another out. Further off than that it goes at her
-chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
-in is over five seconds on his laptop's top, or six across his monitor's.
-At those two paces it gallops, in the four drawings the theme has of it
-with its bag on: off in the first from whichever stride its trot was in,
-and down to its trot from the last. Its trot's drawings skated there until
-2026-12-16.
+it while it holds another out.
 
 No words are drawn on the ledge. Her plays go on beside it: it keeps its
 place whatever she plays from her seat, what she plays with stops short of
-it, and her yarn lying where it comes to lie fades. The puppy's visit at
-play waits while a letter lies and until it has trotted out after the
-last, since there is one puppy and it's by its
-mail, and one called to its mail mid-visit fades where it played and trots
-in with its bag.
-
-Its visit at play keeps its way in and out, since her play stays, and the walk
-he said that of is gone: four drawings on legs a pixel thick, 24 pixels square
-beside a cat of 32. It trots in eight drawings at her size and in her shades,
-each fore leg going with the hind leg across from it, its trunk dipping as a
-pair lands, its head nodding, its ear flopping and its tail wagging, so no part
-of it is carried stiff, which the theme's check holds each drawing to
-(`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
-with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn is drawn at her size too, a third bigger than it was.
-Whether the trot looks right now, his eye says on his own screen.
+it, and her yarn lying where it comes to lie fades.
 
 - Held by `margin-cat-letters.qml`: "nothing appears: he comes along her top from behind its
   end, facing her"
