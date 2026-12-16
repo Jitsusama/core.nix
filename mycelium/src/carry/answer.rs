@@ -107,6 +107,19 @@ pub(super) fn answered(
             ));
         }
         if !hands.wait() {
+            // A start whose arrival still runs there is only slow.
+            let arriving = still_arriving(hands, to, &silent, &there);
+            if !arriving.is_empty() {
+                hands.wait_afresh();
+                if hands.wait() {
+                    waiting(format!(
+                        "{} still arriving on {to}, as {to}'s node says of its own holds, so \
+                         the wait to see each run there begins again",
+                        arriving.join(", ")
+                    ));
+                    continue;
+                }
+            }
             if hands.stopped() {
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
                 let unheld = unheld(hands, (quest, here, to), watched, &silent);
@@ -132,6 +145,38 @@ pub(super) fn answered(
             ));
         }
     }
+}
+
+/// How the no of a machine's node ends, asked whether an arrival began
+/// no session there, where a hold of its own whose holder runs is that
+/// arrival's or names its session: the words that node says it in, and
+/// those a carry waiting to see that start run reads it by.
+pub(crate) const HOLD_RUNS: &str = "running, is its arrival's or names it";
+
+/// The addresses of those of `silent`, started on `to` and not seen
+/// to run there, whose arrival `to`'s node says still runs: its no,
+/// asked whether the arrival began no session ([`Hands::arrival_said`]),
+/// ends as one of a hold that runs does ([`HOLD_RUNS`]). It is that
+/// node's reading of its own holds, never the arrival's words, and any
+/// other answer is none of these. They are asked as a wait for them
+/// runs out, and of none once the node these hands are of has stopped,
+/// since a stopped node puts no ask to a link. One whose pi ended
+/// there ([`died`]) is asked after by none: its arrival ended with it.
+fn still_arriving<'a>(
+    hands: &mut impl Hands,
+    to: &str,
+    silent: &[&'a Arrived],
+    there: &[Session],
+) -> Vec<&'a str> {
+    if hands.stopped() {
+        return Vec::new();
+    }
+    silent
+        .iter()
+        .filter(|one| !died(one, record_there(there, to, one)))
+        .filter(|one| (hands.arrival_said(to, one)).is_some_and(|no| no.ends_with(HOLD_RUNS)))
+        .map(|one| one.address.as_str())
+        .collect()
 }
 
 /// The record on `to`, among `there`, of the session `one` started as.

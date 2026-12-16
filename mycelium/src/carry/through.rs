@@ -17,7 +17,9 @@ use serde_json::Value;
 
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
-use super::{Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets};
+use super::{
+    Arrived, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets,
+};
 use crate::client::Client;
 use crate::guarded::Guarded;
 use crate::placement::Placement;
@@ -84,12 +86,21 @@ const HELD_AT_MOST: Duration = Duration::from_secs(30 * 60);
 /// than over its socket: answered as the asker the node vouched for.
 pub type Asking = Box<dyn Fn(&Request) -> Reply + Send>;
 
+/// How a carry's hands ask the node of the machine a session went to
+/// whether its arrival began no session there, given that machine, the
+/// session and the hold its start was answered with: that node's no,
+/// in its words, or nothing.
+pub type Arriving = Box<dyn Fn(&str, &str, &str) -> Option<String> + Send>;
+
 /// The command's hands: the node at `socket`, and the quest's share.
 pub struct Through {
     socket: PathBuf,
     /// Where the node asks from within itself, what answers its
     /// requests in place of the socket, which still serves its records.
     asking: Option<Asking>,
+    /// Where the node carries on a carry, how it asks after an
+    /// arrival ([`Hands::arrival_said`]); a command's hands ask none.
+    arriving: Option<Arriving>,
     /// Where it is set, that whoever carries through these hands has
     /// stopped, so they wait no longer.
     stopped: Option<Arc<AtomicBool>>,
@@ -197,6 +208,7 @@ impl Through {
         Self {
             socket,
             asking: None,
+            arriving: None,
             stopped: None,
             shares,
             quest: quest.to_owned(),
@@ -241,6 +253,14 @@ impl Through {
     #[must_use]
     pub fn since(mut self, began: jiff::Timestamp) -> Self {
         self.began = began;
+        self
+    }
+
+    /// These hands, asking after an arrival by `arriving`: the node's
+    /// own, which alone has a link's end to ask by.
+    #[must_use]
+    pub fn arriving(mut self, arriving: Arriving) -> Self {
+        self.arriving = Some(arriving);
         self
     }
 
@@ -1355,6 +1375,10 @@ impl Hands for Through {
         let now = Instant::now();
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);
+    }
+
+    fn arrival_said(&mut self, to: &str, one: &Arrived) -> Option<String> {
+        (self.arriving.as_ref()).and_then(|asks| asks(to, &one.session, &one.held))
     }
 
     /// Read from the quest's ledger as last kept, holding and scanning
