@@ -243,7 +243,7 @@ async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
         none.as_deref(),
         Ok(
             "skiff keeps no line of a hold that held LOST01, so nothing here says where it \
-             began: a line stands while its hold lies and for two minutes past an end nobody \
+             began: a line stands while its hold lies and for a day past an end nobody \
              asked. `mycelium sessions` lists what is here"
         ),
         "a session no line names"
@@ -527,7 +527,7 @@ async fn a_regrow_that_names_no_session_or_one_past_128_bytes_is_refused_whole()
             long,
             Ok(format!(
                 "a regrow names one session, by its id or its address, in 1 to 128 bytes, \
-                 and this one names {bytes}: nothing was looked for"
+                 and this one is {bytes} bytes long: nothing was looked for"
             )),
             "a name of {bytes} bytes"
         );
@@ -537,5 +537,151 @@ async fn a_regrow_that_names_no_session_or_one_past_128_bytes_is_refused_whole()
         most.as_deref()
             .is_ok_and(|why| why.starts_with("skiff keeps no line of a hold that held AAAA")),
         "a name of 128 bytes is looked for: {most:?}"
+    );
+}
+
+/// Lays aside in `dir` the line of the hold `id`, which held
+/// `session`, addressed `address`, in `dir`'s harbour in no fence and
+/// ended at `ended` with nobody asking, as a look does once the
+/// machine has outlived that end.
+fn laid_aside(dir: &Path, id: &str, (session, address): (&str, &str), ended: jiff::Timestamp) {
+    let folder = dir.join("comes-back");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&folder)
+        .expect("the folder its lines are kept in");
+    let line = json!({"id": id, "boot": "an-earlier-boot", "since": "2026-12-09T05:00:00Z",
+                      "folder": dir.join("harbour"), "cwd": dir.join("harbour"),
+                      "session": session, "address": address, "ran": "none",
+                      "ended": ended.to_string()});
+    fs::write(folder.join(format!("{id}.past")), line.to_string()).expect("its line, aside");
+}
+
+/// Whether `dir` keeps the line of the hold `id` laid aside.
+fn aside(dir: &Path, id: &str) -> bool {
+    dir.join("comes-back").join(format!("{id}.past")).exists()
+}
+
+// The hold of 16 December's lead session might as well have ended:
+// a pi that gives up at a question nobody answers ends its hold with
+// nobody asking, the look two minutes on took its line, and from
+// then nothing on the machine said where the session had begun. So
+// that look lays the line aside in place of taking it: no boot and
+// no look begins a session by it, and a regrow asked within the day
+// takes it back and begins the session where it says.
+#[tokio::test]
+async fn a_line_its_machine_outlived_is_laid_aside_and_regrown_by_when_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let boot = store::folders::boot_id().expect("this boot's id");
+    let now = jiff::Timestamp::now();
+    let ended = (now - jiff::SignedDuration::from_mins(3)).to_string();
+    let its = ("s-past", "PAST01");
+    let said = json!({"boot": boot, "ran": "none", "ended": ended});
+    left_by_a_boot(&skiff, dir.path(), "p1", its, &said);
+
+    // Read before the look, which reads the node's state itself.
+    let sessions = skiff.lock().state.sessions();
+    for look in ["the look that outlives its end", "and the look after"] {
+        skiff.keep_holds(&sessions, now);
+        assert_eq!(
+            (line(dir.path(), "p1"), aside(dir.path(), "p1")),
+            (None, true),
+            "{look}: no line a boot or a look reads, and one laid aside"
+        );
+    }
+    let laid: Value = fs::read(dir.path().join("comes-back").join("p1.past"))
+        .ok()
+        .and_then(|laid| serde_json::from_slice(&laid).ok())
+        .expect("what is laid aside reads as a line");
+    assert_eq!(
+        (&laid["session"], &laid["ended"], &laid["folder"]),
+        (
+            &json!("s-past"),
+            &json!(ended),
+            &json!(dir.path().join("harbour"))
+        ),
+        "it says what the line said, and when its hold ended: {laid}"
+    );
+
+    let (answered, given, _let_go) = regrown(&skiff, dir.path(), "PAST01", its).await;
+    assert_eq!(
+        answered["Ok"]["Regrew"]["session"],
+        json!("s-past"),
+        "asked within the day: {answered}"
+    );
+    let harbour = dir.path().join("harbour").display().to_string();
+    assert!(given.contains(&harbour), "in its line's folder: {given:?}");
+    let held = given_after(&given, "--id");
+    assert!(
+        line(dir.path(), held).is_some_and(|new| new["session"] == json!("s-past")),
+        "the hold begun keeps its line"
+    );
+    assert_eq!(
+        (line(dir.path(), "p1"), aside(dir.path(), "p1")),
+        (None, false),
+        "and nothing is kept of the old one, aside or not"
+    );
+}
+
+// What is laid aside is believed as a line is, only where no other
+// account could have written it; and it is no store that grows: one
+// goes a day after its hold ended, as a line names its session
+// again, where it doesn't read, and the oldest past 256.
+#[tokio::test]
+async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_day() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let now = jiff::Timestamp::now();
+    let ago = |seconds: i64| now - jiff::SignedDuration::from_secs(seconds);
+    let folder = dir.path().join("comes-back");
+
+    laid_aside(dir.path(), "w1", ("s-open", "OPEN01"), ago(600));
+    fs::set_permissions(folder.join("w1.past"), fs::Permissions::from_mode(0o666))
+        .expect("another account may write it");
+    let none = refused(&skiff, dir.path(), "OPEN01").await;
+    assert_eq!(
+        none.as_deref(),
+        Ok(
+            "skiff keeps no line of a hold that held OPEN01, so nothing here says where it \
+             began: a line stands while its hold lies and for a day past an end nobody \
+             asked. `mycelium sessions` lists what is here"
+        ),
+        "one another account could have written is no line"
+    );
+    fs::remove_file(folder.join("w1.past")).expect("it is taken away by hand");
+
+    laid_aside(dir.path(), "d1", ("s-day", "DAY001"), ago(25 * 3600));
+    laid_aside(dir.path(), "d2", ("s-named", "NAMED1"), ago(3600));
+    left_by_a_boot(&skiff, dir.path(), "n2", ("s-named", "NAMED1"), &json!({}));
+    laid_aside(dir.path(), "d3", ("s-hour", "HOUR01"), ago(3600));
+    fs::write(folder.join("d4.past"), "no line").expect("one that doesn't read");
+    let sessions = skiff.lock().state.sessions();
+    skiff.keep_holds(&sessions, now);
+    let stand = ["d1", "d2", "d3", "d4"].map(|id| aside(dir.path(), id));
+    assert_eq!(
+        stand,
+        [false, false, true, false],
+        "a day old, named by a line, an hour old, unread"
+    );
+
+    for older in 0..257_i64 {
+        let its = (format!("s-m{older}"), format!("M{older:05}"));
+        let (id, ended) = (format!("m{older}"), ago(7200 + older));
+        laid_aside(dir.path(), &id, (&its.0, &its.1), ended);
+    }
+    skiff.keep_holds(&sessions, now);
+    let kept = fs::read_dir(&folder)
+        .expect("the folder is listed")
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|kind| kind == "past"))
+        .count();
+    let ends = ["d3", "m0", "m254", "m255", "m256"].map(|id| aside(dir.path(), id));
+    assert_eq!(
+        (kept, ends),
+        (256, [true, true, true, false, false]),
+        "of 258 the two that ended first go"
     );
 }

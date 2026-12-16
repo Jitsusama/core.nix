@@ -141,7 +141,7 @@ async fn a_regrow_is_heard_from_a_fenced_hold_and_refused_from_a_strict_or_unsai
         heard["Err"],
         json!(
             "skiff keeps no line of a hold that held GONE01, so nothing here says where it \
-             began: a line stands while its hold lies and for two minutes past an end nobody \
+             began: a line stands while its hold lies and for a day past an end nobody \
              asked. `mycelium sessions` lists what is here"
         ),
         "from a hold started in the agent fence: {heard}"
