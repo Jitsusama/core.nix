@@ -51,11 +51,13 @@ export function nodeAnswerRefused(
 	if (!nowhere || asked?.intent !== "question" || !namesNoCell(asked.from)) {
 		return undefined;
 	}
+	// One only signed so may have asked nothing at all, so its refusal
+	// ends on both ways on: a peer named, or nothing said (KP0L6A,
+	// 16 December 2026).
 	const why = saidByNode(asked)
-		? "was said by a machine's node, which reads no answer, so none is owed. Act on what it says and carry on"
-		: "is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody";
-	return answer(
-		`Not sent: [${shortId(asked)}] ${why}; to tell a peer of it, name the peer in to.`,
-		{ sent: false } satisfies SendDetails,
-	);
+		? "was said by a machine's node, which reads no answer, so none is owed. Act on what it says and carry on; to tell a peer of it, name the peer in to."
+		: "is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody; name the peer it is for in to, or say nothing if it asked nothing of you.";
+	return answer(`Not sent: [${shortId(asked)}] ${why}`, {
+		sent: false,
+	} satisfies SendDetails);
 }

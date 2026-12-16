@@ -199,7 +199,7 @@ describe("an answer that could reach nobody", () => {
 
 		expect(said.text).toMatch(/^Not sent: /u);
 		expect(said.text).toContain(
-			`[${shortId(signed)}] is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody`,
+			`[${shortId(signed)}] is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody; name the peer it is for in to, or say nothing if it asked nothing of you.`,
 		);
 		expect(said.text).not.toContain("was said by a machine's node");
 		expect(said.sent, "sent to nobody").toBe(false);
