@@ -364,6 +364,7 @@ async fn a_record_whose_new_file_cant_be_made_stands_as_it_was_and_the_log_says_
     let before = crate::lines::said().len();
 
     let _read = skiff.carries_looked_at();
+    let _read_again = skiff.carries_looked_at();
 
     assert_eq!(
         fs::read(&skiff.carries).ok(),
@@ -377,6 +378,7 @@ async fn a_record_whose_new_file_cant_be_made_stands_as_it_was_and_the_log_says_
             .filter(|line| line.starts_with(&untrimmed))
             .count(),
         1,
-        "wanted the log told once that the record stands untrimmed, and why: {said:?}"
+        "wanted the log told once over two looks that the record stands untrimmed, and \
+         why: {said:?}"
     );
 }
