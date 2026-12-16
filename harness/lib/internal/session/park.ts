@@ -620,8 +620,8 @@ export interface ParkAsk {
 	/**
 	 * Asked by the idle clock of a session on a worker machine, where a
 	 * parked session comes back only for what its node wakes it for: what
-	 * no wake is yet shown to bring back there, as a sense it holds,
-	 * refuses it. Its person's own Park says nothing here.
+	 * would make each such wake a turn nothing asked for, as a sense it
+	 * holds, refuses it. Its person's own Park says nothing here.
 	 */
 	readonly clockOnWorker?: boolean;
 }

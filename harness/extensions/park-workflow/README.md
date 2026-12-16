@@ -249,9 +249,11 @@ this. Its awake note says which:
   own launcher or its sprout's tree). Its holder starts a wake as
   it starts one made again, and pi stops at a question nobody
   answers where it finds the conversation among another folder's.
-- **A sense it holds,** which the mesh refuses until word of a sense
-  is shown to wake a parked session there. One with a job out stays
-  awake as anywhere, so a job's report always finds it.
+- **A sense it holds,** which the mesh refuses: its node wakes a
+  parked session each time what it senses moves, and that wake is a
+  turn, where the same word reaching it awake starts none. It holds
+  until a day's count says what those turns cost. One with a job out
+  stays awake as anywhere, so a job's report always finds it.
 - **A node that wouldn't wake it for a message**
   ([`node-wakes.ts`](../../lib/mesh/node-wakes.ts)): the session
   asks `mycelium machines <its machine> -o json` and stays awake

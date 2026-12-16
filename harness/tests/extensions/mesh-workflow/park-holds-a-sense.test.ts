@@ -54,7 +54,7 @@ describe("a park asked of a session that holds a sense", () => {
 		const emit = await started(SENSING);
 
 		expect(refusals(emit, { clockOnWorker: true })).toEqual([
-			`it holds a sense (${SAID.said}), and nothing yet shows word of one would wake it parked on a worker machine`,
+			`it holds a sense (${SAID.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
 		]);
 		expect(refusals(emit), "its person's Park, or off one").toEqual([]);
 	});
