@@ -267,6 +267,48 @@ mod tests {
         );
     }
 
+    /// A look's kind of notice says where his list files it, not what
+    /// it shows: the harness holds one laid again under another kind
+    /// to be the look he already has (its lib/mesh/presence-looks.ts,
+    /// read at c047eed9, 2026-12-16). Summed with the rest, a look he
+    /// put off showed once more when its session laid it again saying
+    /// a kind, at each lay and update that first carried one. So the
+    /// kind is no part of the sum, and a look that says none sums as it
+    /// did; a part of that name anywhere but on the look is summed as
+    /// any part nothing here names.
+    #[test]
+    fn a_look_s_kind_of_notice_is_no_part_of_its_sum() {
+        let laid = |kind: Option<&str>, title: &str| {
+            let mut want = json!({"kind": "approval", "said": "Read the report",
+                "since": "2026-12-16T09:00:00.000Z",
+                "ask": {"raised": 3, "look": {"kind": "page",
+                    "target": "https://example.test/report", "title": title}}});
+            if let Some(kind) = kind {
+                want["ask"]["look"]["noticeKind"] = json!(kind);
+            }
+            want
+        };
+        let plain = sum_of(&laid(None, "The report"));
+        assert_eq!(
+            ["important", "interest", "none"]
+                .map(|kind| sum_of(&laid(Some(kind), "The report")) == plain),
+            [true; 3],
+            "whether a look that says a kind of notice, important, interest and none in \
+             turn, sums as the same look saying none"
+        );
+        assert_ne!(
+            sum_of(&laid(Some("important"), "The report, again")),
+            plain,
+            "a look that says another title beside a kind of notice summed as the one before it"
+        );
+        assert_ne!(
+            sum_of(&and(&laid(None, "The report"), "/ask", "noticeKind")),
+            plain,
+            "an ask with a part named as a look's kind of notice, but not on its look, \
+             summed as the one before it"
+        );
+    }
+
     /// An object's keys are written out sorted, so two asks that say
     /// the same in another order sum alike. That rests on how
     /// `serde_json` is built here: were it built to keep the order a
