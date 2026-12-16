@@ -1,0 +1,7 @@
+{
+	"name": "BOOT_TOKEN_TIMEOUT_MS",
+	"where": "lib/internal/boot-token.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long sysctl may take to name the boot on a Mac, and so the longest one read of the boot's token holds its caller."
+}
