@@ -75,12 +75,27 @@ function present(session: string, cell: string, toldAt?: string): void {
 const splitFromIn = (path: string) =>
 	/^split-from: "?([^"\n]+)"?$/mu.exec(readFileSync(path, "utf8"))?.[1];
 
-/** Make a quest titled `title` in `state`, answering its README's path. */
-const made = async (state: ReturnType<typeof buildState>, title: string) => {
-	const result = await handle(state, fakePi(), fakeCtx(fixture.root), {
-		action: "create",
-		title,
+/** A session's pi and the context its calls get, whose branch is its log. */
+const session = () => {
+	const pi = fakePi();
+	const ctx = fakeCtx(fixture.root);
+	Object.assign(ctx.sessionManager, {
+		getBranch: () =>
+			pi.recorded.entries.map((entry) => ({ type: "custom", ...entry })),
 	});
+	return { pi, ctx };
+};
+
+/**
+ * Make a quest titled `title` in `state`, answering its README's path:
+ * in the session `in`, or in one that has done nothing yet.
+ */
+const made = async (
+	state: ReturnType<typeof buildState>,
+	title: string,
+	{ pi, ctx } = session(),
+) => {
+	const result = await handle(state, pi, ctx, { action: "create", title });
 	if (!result.ok) throw new Error(result.guidance);
 	return (result.details as { path: string }).path;
 };
@@ -120,6 +135,37 @@ describe("a quest made by a session a cell started", () => {
 
 		expect(splitFromIn(second)).toBeUndefined();
 		expect(heard.connections.length, "asked for the first alone").toBe(1);
+	});
+
+	// A start is one start: a quest made once the first was let go
+	// would count it again, for as long as its hold stands.
+	it("says none for a quest made after the first was let go, and doesn't ask", async () => {
+		onARoom();
+		const heard = await node(() => [countedToward({ cell: "CELL42" })]);
+		const state = buildState();
+		const mine = session();
+		await made(state, "Calm Water", mine);
+		await handle(state, mine.pi, mine.ctx, { action: "unload" });
+
+		const second = await made(state, "Still Water", mine);
+
+		expect(splitFromIn(second)).toBeUndefined();
+		expect(heard.connections.length, "asked for the first alone").toBe(1);
+	});
+
+	it("says it for a later quest where the node named no cell for the first", async () => {
+		onARoom();
+		const answers = [
+			countedToward("unknown"),
+			countedToward({ cell: "CELL42" }),
+		];
+		await node(() => [answers.shift() ?? ""]);
+		const state = buildState();
+		const mine = session();
+		await made(state, "Calm Water", mine);
+		await handle(state, mine.pi, mine.ctx, { action: "unload" });
+
+		expect(splitFromIn(await made(state, "Still Water", mine))).toBe("CELL42");
 	});
 
 	it.each([
@@ -268,7 +314,8 @@ describe("a quest made by a session a cell started", () => {
 		const leave = installHost({} as Parameters<typeof installHost>[0]);
 
 		try {
-			expect(await splitAtBirth(undefined)).toEqual({});
+			const { pi, ctx } = session();
+			expect(await splitAtBirth(undefined, pi, ctx)).toEqual({});
 			expect(heard.connections).toEqual([]);
 		} finally {
 			leave();
