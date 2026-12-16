@@ -8690,11 +8690,22 @@ The log says one line of each steer that says a surface, before
 anything else of the steer is judged, so whether it is then told or
 refused: the sprout's three lines, opening `a steer` where those
 open `a sprout`, each WHY the sprout's own. A wake leaves no line,
-so it bears none; an ordered carry and a session's own carry, which
-the node writes itself, bear none; and a steer that goes through a
-link to a session on another machine bears none, since no link
-carries the word. Each of those is answered no `surface`, though
-the log says its line. A node from before `surface` passes it over
+so it bears none; and an ordered carry and a session's own carry,
+which the node writes itself, bear none. Each of those is answered
+no `surface`, though the log says its line. A steer that goes
+through a link to a session on another machine bears no `asked` on
+its line either, which the far end writes: where the node checked
+who asked and proved the surface, its link says the word to that
+end (A Link, `Steer`), and where this machine made that one its
+node's mark of the steer bears it (The Person's Marks). The answer
+says `"surface": WORD` once that mark is laid, and no `surface`
+where none was: from a machine this one didn't make, of a steer
+that names another writer, where that node laid no mark in time,
+and from an end built before the word, which drops it unread. A
+steer a page asked crosses only so marked: the link sends it to no
+end built before the word, and the far end refuses it where no
+mark of it was laid, each saying the way (A Link, `Steer`). A
+node from before `surface` passes it over
 as any field it doesn't know, tells the steer and answers no
 `surface`: an asker reads from the answer whether its surface was
 laid, and asks nothing again.
