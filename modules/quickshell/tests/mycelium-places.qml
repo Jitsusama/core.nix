@@ -339,13 +339,6 @@ ShellRoot {
     // A place whose watch is asked and never answered, as one whose answer is still being
     // made: the daemon answers one after another (D6X6P1, 82066097).
     property string keptBack: ""
-    // The line each place was last watched on, by its place, and the rows of `keys` told
-    // on a place's line as a change, each saying what a case set it to (saidAt).
-    readonly property var linesBy: ({})
-    function tellTo(place, keys) {
-        linesBy[place].write(`${JSON.stringify({ changed: keys.map(key => saying(key)) })}\n`);
-        linesBy[place].flush();
-    }
     function watching() {
         return watches.slice().sort();
     }
