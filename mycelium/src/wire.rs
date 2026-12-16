@@ -2623,6 +2623,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod regrow;
     mod relayed_ended;
     mod senses;
     mod steer;

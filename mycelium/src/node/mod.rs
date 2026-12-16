@@ -26793,6 +26793,8 @@ mod tests {
     mod before_the_read;
     // And the sessions a boot ended, begun again.
     mod begins_again;
+    // And a session regrown as its machine's node is asked.
+    mod regrown;
     // And one begun whose hold ended before it was here.
     mod begun_died;
     // And a return that can't be begun at the boot's first look.
