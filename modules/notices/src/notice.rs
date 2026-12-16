@@ -179,12 +179,13 @@ pub struct Notice {
     /// unread, stands for itself from when it came: it lies for him as it
     /// would have had it knocked.
     pub stands_for: Option<i64>,
-    /// When its conversation last knocked with nothing of it read since:
-    /// as it came, where it knocked itself, else as the one whose place
-    /// it took unread says. While this stands, another of the
-    /// conversation to him makes no sound (daemon.rs's `one_knock`). A
-    /// meeting's telling keeps none: its start is held to one knock by
-    /// the minutes since (daemon.rs's `once`).
+    /// When a knock last sounded for its conversation with nothing of
+    /// it read since: as the shell said one did for it, else as the one
+    /// whose place it took unread says. For half an hour from then,
+    /// another of the conversation to him makes no sound (daemon.rs's
+    /// `one_knock`). Only a chat program's notice of a shape the
+    /// machine knows keeps one; a meeting's start is held to one knock
+    /// by the minutes since (daemon.rs's `once`).
     pub knocked_at: Option<i64>,
 }
 

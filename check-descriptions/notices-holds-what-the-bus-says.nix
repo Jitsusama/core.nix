@@ -29,9 +29,13 @@
   and each direct message from a bot by its notice's id; and a post the program's daemon says
   names him is to him in a channel he hears every message of too, as is a thread's reply it
   says names him, which lay with no sound until then; and a conversation knocks once while
-  its notice lies unread, the next to him making no sound and lying for him from its own
-  coming until he reads it, one after notices were held knocking where none of the run had,
-  a thread that only lay knocking at the first to him, his safe word's and a critical one
-  knocking whatever lies unread, an answer that would knock held to the same one knock, and
-  each kept quiet so left for the journal by its id with how long since the knock
+  its notice lies unread, marked only by the shell's word that a knock sounded for it, the
+  next to him within half an hour making no sound and lying for him from its own coming
+  until he reads it or puts its card away, the first past the half hour knocking again, one
+  after notices were held knocking where none of the run had, a thread that only lay knocking
+  at the first to him, a critical one knocking whatever lies unread, his safe word's stop, a
+  meeting's start and one of a shape not known marked by nothing, an answer that would knock
+  held to the same one knock and raising nothing that knocks or was kept quiet already, and
+  each kept quiet or let knock past the half hour left for the journal by its id with how
+  long since the knock
 ''

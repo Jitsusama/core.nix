@@ -22,7 +22,7 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use notices::addressed::Asked;
 use notices::bus::{self, Server, now_ms};
-use notices::daemon::State;
+use notices::daemon::{Ruled, State};
 use notices::front;
 use notices::held::Holding;
 use notices::judged::Judge;
@@ -486,23 +486,31 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 }
 
 /// Says each direct message from a bot in the journal, so a day's shows
-/// how many were counted with no sound, and each kept from knocking
-/// since its conversation had (`unknocked`, with how long since, in
-/// milliseconds), so a day's shows how long letters lay unread while
-/// messages came in silence: by its notice's id, as the journal holds
-/// no word of a sender's.
-fn counted(from_bots: &[u32], unknocked: &[(u32, i64)]) {
+/// how many were counted with no sound, and what the rule of one knock
+/// made of each whose conversation had knocked and lies unread
+/// (`ruled`, with how long since that knock, in milliseconds), so a
+/// day's shows how long letters lay unread while messages came in
+/// silence, and how many knocks the rule's lapse let through: by its
+/// notice's id, as the journal holds no word of a sender's.
+fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
     for id in from_bots {
         eprintln!(
             "notices: notice {id} was a direct message from a bot, so it's counted with no sound"
         );
     }
-    for (id, since) in unknocked {
-        let minutes = since / MINUTE;
-        eprintln!(
-            "notices: notice {id} made no sound, since its conversation knocked {minutes} \
-             minutes before and that lies unread"
-        );
+    for (id, ruled) in ruled {
+        match ruled {
+            Ruled::Quiet(since) => eprintln!(
+                "notices: notice {id} made no sound, since its conversation knocked {} minutes \
+                 before and that lies unread",
+                since / MINUTE
+            ),
+            Ruled::Lapsed(since) => eprintln!(
+                "notices: notice {id} knocks though its conversation lies unread, since that \
+                 knocked {} minutes before",
+                since / MINUTE
+            ),
+        }
     }
 }
 

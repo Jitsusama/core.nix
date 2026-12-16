@@ -90,36 +90,54 @@ struct Took {
     knocked: Option<i64>,
 }
 
+/// How long a conversation's knock keeps its later messages from
+/// knocking while it lies unread, in milliseconds: half an hour. A read
+/// the daemon is never told of, as of a thread's reply or a group's
+/// message read in the program, would otherwise leave a conversation
+/// silent for days, and a run left unread that long is worth a knock
+/// again.
+const KNOCKED: i64 = 1_800_000;
+
+/// What the rule of one knock made of a notice judged to knock whose
+/// conversation had knocked and lies unread, with how long since that
+/// knock, in milliseconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ruled {
+    /// Kept from knocking.
+    Quiet(i64),
+    /// Let knock, that knock being longer ago than `KNOCKED`.
+    Lapsed(i64),
+}
+
 /// Holds a conversation to one knock while its letter lies unread
 /// (2026-12-16: two people writing in runs made ten knocks in eighteen
 /// minutes, and Joel had asked to be brought to what needs him, not
-/// dinged at). One judged to knock is silent where its conversation
-/// knocked and nothing of it was read since (`knocked_at`, which it
-/// takes from the one whose place it took unread), and lies for him from
-/// its own coming, as it would have had it knocked; any other that
-/// knocks is marked as the conversation's knock. The first of a
-/// conversation so always knocks, and the next after he reads it, here
-/// or in its program, knocks anew. His safe word's stop and a critical
-/// one always knock, and a meeting's telling is left to `once`: one
-/// meeting's notice lies unread under the next day's of the same name.
-/// Answers how long since the conversation knocked, in milliseconds,
-/// where this kept one from knocking.
-fn one_knock(judge: &Judge, notice: &mut Notice, now: i64) -> Option<i64> {
-    if !notice.chimes || judge.of_meetings(notice) {
-        return None;
+/// dinged at). One judged to knock is silent where a knock sounded for
+/// its conversation inside `KNOCKED` and nothing of it was read since
+/// (`knocked_at`, which it takes from the one whose place it took
+/// unread), and lies for him from its own coming, as it would have had
+/// it knocked. Only the shell's word that a knock sounded marks a
+/// conversation (`knocked`), never the judging here: the shell holds a
+/// knock while his screen is locked, he's marked away, his keys have
+/// been still an hour or a call is on, and one held is never knocked
+/// later, so a conversation marked as it's judged would stay silent
+/// though no sound was made. The first of a conversation so always
+/// knocks, and the next after he reads it, here or in its program,
+/// knocks anew. A critical one always knocks. Only a chat program's
+/// notice in a shape the machine knows is of a conversation, so only
+/// such a one is ever marked: a meeting's telling is left to `once`,
+/// and two of a shape not known under one title may be unrelated.
+/// Answers what it made of one whose conversation had knocked.
+fn one_knock(notice: &mut Notice, now: i64) -> Option<Ruled> {
+    let ruled = notice.chimes && notice.urgency != Urgency::Critical;
+    let knocked = notice.knocked_at.filter(|_| ruled)?;
+    let since = now.saturating_sub(knocked).max(0);
+    if since > KNOCKED {
+        return Some(Ruled::Lapsed(since));
     }
-    let always = notice.alarms || notice.urgency == Urgency::Critical;
-    match notice.knocked_at {
-        Some(knocked) if !always => {
-            notice.chimes = false;
-            notice.stands_for = Some(notice.at);
-            Some(now.saturating_sub(knocked))
-        }
-        _ => {
-            notice.knocked_at = Some(now);
-            None
-        }
-    }
+    notice.chimes = false;
+    notice.stands_for = Some(notice.at);
+    Some(Ruled::Quiet(since))
 }
 
 /// What the daemon holds.
@@ -143,12 +161,12 @@ pub struct State {
     /// oldest first, which the daemon's loop says in the journal, so a
     /// day's shows how many were counted with no sound.
     pub from_bots: Vec<u32>,
-    /// Those kept from knocking since their conversation had and that
-    /// lies unread, by their notices' ids, oldest first, each with how
-    /// long since it knocked, in milliseconds, which the daemon's loop
-    /// says in the journal, so a day's shows how long letters lay while
-    /// messages came in silence.
-    pub unknocked: Vec<(u32, i64)>,
+    /// What the rule of one knock made of those whose conversation had
+    /// knocked and lies unread, by their notices' ids, oldest first,
+    /// which the daemon's loop says in the journal, so a day's shows
+    /// how long letters lay while messages came in silence, and how
+    /// many knocks the rule's lapse let through.
+    pub ruled: Vec<(u32, Ruled)>,
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
@@ -175,7 +193,7 @@ impl State {
             owed: Vec::new(),
             asking: Vec::new(),
             from_bots: Vec::new(),
-            unknocked: Vec::new(),
+            ruled: Vec::new(),
             searched: Searched::default(),
             unserved: BTreeMap::new(),
             knocked: BTreeMap::new(),
@@ -195,13 +213,39 @@ impl State {
     }
 
     /// Takes what the daemon's loop owes the journal of notices that
-    /// made no sound: the bots' direct messages, and those kept from
-    /// knocking after their conversation's knock.
-    pub fn silent(&mut self) -> (Vec<u32>, Vec<(u32, i64)>) {
+    /// made no sound, the bots' direct messages, and of those the rule
+    /// of one knock kept quiet or let knock again.
+    pub fn silent(&mut self) -> (Vec<u32>, Vec<(u32, Ruled)>) {
         (
             std::mem::take(&mut self.from_bots),
-            std::mem::take(&mut self.unknocked),
+            std::mem::take(&mut self.ruled),
         )
+    }
+
+    /// The shell said a knock sounded for these (`knocked`): each one's
+    /// conversation is marked as having knocked now, on its notice that
+    /// lies open and unread, which is the one named or the one that
+    /// took its place unread since. One he read or put away marks
+    /// nothing, whatever of its conversation came after, nor does one
+    /// that's of no conversation, as a meeting's. Answers whether any
+    /// was marked.
+    fn knocked(&mut self, ids: &[u32], now: i64) -> bool {
+        let folded = Some(Closed::Folded.said());
+        let mut any = false;
+        for id in ids {
+            let lies = self.holding.get(*id).and_then(|named| {
+                let taken = named.left.as_deref() == folded && named.read_how.as_deref() == folded;
+                let lies = |open: &&Notice| {
+                    let same = open.app == named.app && open.summary == named.summary;
+                    open.live && !open.transient && !open.read && same
+                };
+                let of_one = (named.live || taken) && self.judge.of_a_conversation(named);
+                let open = self.holding.notices().iter().find(lies);
+                open.filter(|_| of_one).map(|open| open.id)
+            });
+            any |= lies.is_some_and(|id| self.holding.knocked(id, now));
+        }
+        any
     }
 
     /// What a notice that replaces nothing takes from the open one of
@@ -379,8 +423,8 @@ impl State {
         } else {
             self.judge.judge(&mut notice, quiet);
             self.once(&mut notice, now);
-            if let Some(since) = one_knock(&self.judge, &mut notice, now) {
-                self.unknocked.push((id, since));
+            if let Some(ruled) = one_knock(&mut notice, now) {
+                self.ruled.push((id, ruled));
             }
             let took = folding.and_then(|took| took.kind);
             notice.notice_kind = notice.notice_kind.max(took);
@@ -414,9 +458,10 @@ impl State {
     /// a thing is doesn't wait on its card. An answer never makes one
     /// lighter than the kind it took from an unread one whose place it
     /// took. One an answer would have knock is held to its
-    /// conversation's one knock as an arrival is (`one_knock`), and
-    /// where what took its place already knocks, that one isn't raised
-    /// to knock again. Answers whether it changed.
+    /// conversation's one knock as an arrival is (`one_knock`), and one
+    /// that already knocks or that rule kept quiet, itself or what took
+    /// its place, isn't raised again. Answers whether it changed, or
+    /// was found to be to him as it already stood.
     pub fn told(&mut self, id: u32, post: Option<bool>, now: i64) -> bool {
         let asked = self.holding.get(id);
         let to = asked.and_then(|asked| self.judge.told(asked, post));
@@ -473,19 +518,24 @@ impl State {
         };
         let mut judged = asked.clone();
         judge.again(&mut judged, quiet, to);
-        let unknocked = &mut self.unknocked;
+        let ruled = &mut self.ruled;
         let again = |notice: &mut Notice| {
             let took = notice.notice_kind;
             judge.again(notice, quiet, to);
             notice.notice_kind = notice.notice_kind.max(took);
-            if let Some(since) = one_knock(judge, notice, now) {
-                unknocked.push((notice.id, since));
+            if let Some(made) = one_knock(notice, now) {
+                ruled.push((notice.id, made));
             }
         };
+        // One that already knocks, or was kept from knocking by its
+        // conversation's one knock, is to him already: an answer that
+        // says so moves nothing of it, and is counted all the same.
+        let his = |open: &Notice| open.chimes || open.stands_for == Some(open.at);
         if asked.left.as_deref() != Some(Closed::Folded.said()) {
             let taken = asked.followed && !judged.chimes && !judged.followed;
-            let raised = !taken && self.holding.judged_again(id, now, again);
-            return self.holding.weigh(id, judged.notice_kind) || raised;
+            let stood = judged.chimes && his(asked);
+            let raised = !taken && !stood && self.holding.judged_again(id, now, again);
+            return self.holding.weigh(id, judged.notice_kind) || raised || stood;
         }
         if asked.read_how.as_deref() != Some(Closed::Folded.said()) {
             return false;
@@ -493,15 +543,15 @@ impl State {
         let took = self.holding.notices().iter().find(|open| {
             open.live && !open.transient && open.app == judged.app && open.summary == judged.summary
         });
-        let Some((took, knocks)) = took.map(|open| (open.id, open.chimes)) else {
+        let Some((took, stood)) = took.map(|open| (open.id, judged.chimes && his(open))) else {
             return false;
         };
         let raised = if judged.chimes {
-            !knocks && self.holding.judged_again(took, now, again)
+            !stood && self.holding.judged_again(took, now, again)
         } else {
             judged.followed && self.holding.stand_for(took, judged.at)
         };
-        self.holding.weigh(took, judged.notice_kind) || raised
+        self.holding.weigh(took, judged.notice_kind) || raised || stood
     }
 
     /// Its sender withdrew one, `CloseNotification`.
@@ -556,6 +606,7 @@ impl State {
                 done(marked | (elsewhere && self.close_read_elsewhere(now)))
             }
             "seen" => done(self.holding.seen()),
+            "knocked" => done(self.knocked(&many, now)),
             "settle" => {
                 let standing: BTreeSet<String> = said["standing"]
                     .as_array()
@@ -846,18 +897,26 @@ mod tests {
         assert_eq!(kind(&state, named), Some(Kind::Needs), "its own lost");
     }
 
-    /// A direct message in Slack from `who`, whose conversation its
-    /// summary names.
+    /// A direct message in Slack from `who`, said as Slack says one,
+    /// whose conversation its summary names.
     fn from(who: &str, body: &str) -> Sent {
         Sent {
             app: "Slack".into(),
             body: body.into(),
-            ..sent(who, &[])
+            ..sent(&format!("[work] from {who}"), &[])
         }
     }
 
-    /// Whether one knocks, what it stands for, when its conversation
-    /// last knocked, and its kind.
+    /// The shell's word that a knock sounded for `id`, and whether that
+    /// marked anything.
+    fn sounded(state: &mut State, id: u32, now: i64) -> bool {
+        let (answer, changed) = state.ask(&json!({ "ask": "knocked", "notices": [id] }), now);
+        assert_eq!(answer, json!({ "done": true }), "its word was refused");
+        changed
+    }
+
+    /// Whether one knocks, what it stands for, when a knock last
+    /// sounded for its conversation, and its kind.
     fn heard(state: &State, id: u32) -> (bool, Option<i64>, Option<i64>, Option<Kind>) {
         let held = state.holding.get(id).expect("held");
         let stood = (held.stands_for, held.knocked_at);
@@ -868,66 +927,120 @@ mod tests {
     fn a_conversation_knocks_once_while_its_letter_lies_unread() {
         let mut state = asked_of("once");
         let first = state.notify(from("Grace Hopper", "lunch?"), 10);
-        let knocked = (true, None, Some(10), Some(Kind::Needs));
-        assert_eq!(heard(&state, first), knocked, "the first was silent");
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, first), judged, "the first was silent");
+        // Judged to knock is no knock: the shell holds one while he's
+        // away, so until it says one sounded the next knocks too.
+        let unheard = state.notify(from("Grace Hopper", "there?"), 20);
+        let judged = (true, Some(10), None, Some(Kind::Needs));
+        assert_eq!(heard(&state, unheard), judged, "silenced by no sound");
+        // Its word names the one it knocked for, whose place a newer
+        // has taken since: the conversation is marked on that one.
+        assert!(sounded(&mut state, first, 30), "nothing was marked");
         // The next while that lies unread makes no sound, lies for him
         // from its own coming, and is his all the same.
-        let second = state.notify(from("Grace Hopper", "noon?"), 70_010);
-        let silent = (false, Some(70_010), Some(10), Some(Kind::Needs));
+        let second = state.notify(from("Grace Hopper", "noon?"), 70_030);
+        let silent = (false, Some(70_030), Some(30), Some(Kind::Needs));
         assert_eq!(heard(&state, second), silent, "the second knocked");
-        let third = state.notify(from("Grace Hopper", "one?"), 130_010);
-        let silent = (false, Some(130_010), Some(10), Some(Kind::Needs));
+        let third = state.notify(from("Grace Hopper", "one?"), 130_030);
+        let silent = (false, Some(130_030), Some(30), Some(Kind::Needs));
         assert_eq!(heard(&state, third), silent, "the third knocked");
         let folds = state.holding.get(third).expect("held").folds;
-        assert_eq!(folds, 2, "the letter lost count of them");
+        assert_eq!(folds, 3, "the letter lost count of them");
         // Each is left for the journal, with how long since the knock.
-        let left = [(second, 70_000), (third, 130_000)];
+        let left = [
+            (second, Ruled::Quiet(70_000)),
+            (third, Ruled::Quiet(130_000)),
+        ];
         assert_eq!(state.silent().1, left, "not said in the journal");
         // Another person's is another conversation, and knocks.
-        let other = state.notify(from("Alan Turing", "tea?"), 130_020);
+        let other = state.notify(from("Alan Turing", "tea?"), 130_040);
         assert!(heard(&state, other).0, "another person's was silent");
-        // Once he's read it, here or in Slack, the next knocks anew.
-        state
-            .holding
-            .mark(&[third], true, Some("readInSlack"), 130_030);
-        let anew = state.notify(from("Grace Hopper", "two?"), 130_040);
-        let knocked = (true, None, Some(130_040), Some(Kind::Needs));
-        assert_eq!(heard(&state, anew), knocked, "one after a read was silent");
+        // Half an hour past the knock the next knocks again, said in
+        // the journal as let through, and once the shell says that
+        // knock sounded the one after is silent.
+        let late = state.notify(from("Grace Hopper", "two?"), 30 + KNOCKED + 1);
+        assert!(heard(&state, late).0, "silent past the half hour");
+        let lapsed = [(late, Ruled::Lapsed(KNOCKED + 1))];
+        assert_eq!(state.silent().1, lapsed, "the lapse wasn't said");
+        assert!(
+            sounded(&mut state, late, 40 + KNOCKED),
+            "nothing was marked"
+        );
+        let after = state.notify(from("Grace Hopper", "three?"), 50 + KNOCKED);
+        assert!(!heard(&state, after).0, "it knocked twice in half an hour");
+    }
+
+    #[test]
+    fn a_read_or_a_card_put_away_ends_a_conversations_knock() {
+        let mut state = asked_of("ends");
+        let grace = |state: &mut State, now| state.notify(from("Grace Hopper", "lunch?"), now);
+        // Read in Slack, as the shell says it, which closes its card.
+        let first = grace(&mut state, 10);
+        assert!(sounded(&mut state, first, 11), "nothing was marked");
+        let how = "readInSlack";
+        state.ask(
+            &json!({ "ask": "mark", "notices": [first], "read": true, "how": how }),
+            12,
+        );
+        let anew = grace(&mut state, 20);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, anew), judged, "one after a read was silent");
+        // Read here and marked unread again, its knock stays answered.
+        assert!(sounded(&mut state, anew, 21), "nothing was marked");
+        for read in [true, false] {
+            state.ask(
+                &json!({ "ask": "mark", "notices": [anew], "read": read }),
+                22,
+            );
+        }
+        let unread = grace(&mut state, 30);
+        assert!(heard(&state, unread).0, "one marked unread kept its knock");
+        // Put away unread, he's seen its card, and the next knocks.
+        assert!(sounded(&mut state, unread, 31), "nothing was marked");
+        state.ask(&json!({ "ask": "dismiss", "notices": [unread] }), 32);
+        let after = grace(&mut state, 40);
+        assert!(
+            heard(&state, after).0,
+            "one after a card put away was silent"
+        );
+        // A knock said for one read or put away since marks nothing,
+        // nor does one said for a notice it doesn't hold.
+        assert!(!sounded(&mut state, first, 41), "a read one was marked");
+        assert!(!sounded(&mut state, unread, 42), "one put away was marked");
+        assert!(!sounded(&mut state, 999, 43), "one not held was marked");
         assert_eq!(state.silent().1, [], "one that knocked was said silent");
     }
 
     #[test]
     fn a_run_begun_while_notices_are_held_knocks_once_they_are_let_through() {
         let mut state = asked_of("held-run");
-        // Held, nothing knocks, and nothing is marked as the knock.
+        // Held, nothing knocks, so the shell says no knock sounded.
         state.sharing = true;
-        let held = state.notify(from("Grace Hopper", "lunch?"), 10);
-        assert_eq!(heard(&state, held).2, None, "a held one was the knock");
+        state.notify(from("Grace Hopper", "lunch?"), 10);
         let still = state.notify(from("Grace Hopper", "noon?"), 20);
         assert!(!heard(&state, still).0, "it knocked through Quiet");
         // The run goes on once they're let through: its next knocks,
         // the first time for the conversation, and the one after not.
         state.sharing = false;
         let after = state.notify(from("Grace Hopper", "one?"), 30);
-        assert_eq!(heard(&state, after).2, Some(30), "the run was never heard");
         assert!(heard(&state, after).0, "the run was never heard");
+        assert!(sounded(&mut state, after, 31), "nothing was marked");
         let next = state.notify(from("Grace Hopper", "two?"), 40);
         assert!(!heard(&state, next).0, "it knocked twice");
         // Held again, one is silent as any is, and by nothing of this:
         // the journal is owed only the one the knock before kept quiet.
         state.sharing = true;
         state.notify(from("Grace Hopper", "three?"), 50);
-        assert_eq!(
-            state.silent().1,
-            [(next, 10)],
-            "Quiet's was said this rule's"
-        );
+        let owed = [(next, Ruled::Quiet(9))];
+        assert_eq!(state.silent().1, owed, "Quiet's was said this rule's");
     }
 
     #[test]
-    fn his_safe_word_and_a_critical_one_knock_whatever_lies_unread() {
+    fn a_critical_one_always_knocks_and_his_safe_words_stop_is_of_no_conversation() {
         let mut state = asked_of("always");
-        state.notify(from("Grace Hopper", "lunch?"), 10);
+        let first = state.notify(from("Grace Hopper", "lunch?"), 10);
+        assert!(sounded(&mut state, first, 11), "nothing was marked");
         let critical = with_hint(
             from("Grace Hopper", "the site is down"),
             "urgency",
@@ -938,11 +1051,60 @@ mod tests {
         // An ordinary one after it is silent again: that lies unread.
         let plain = state.notify(from("Grace Hopper", "sorry"), 30);
         assert!(!heard(&state, plain).0, "it knocked");
-        assert_eq!(
-            state.silent().1,
-            [(plain, 10)],
-            "counted from the wrong knock"
+        let owed = [(plain, Ruled::Quiet(19))];
+        assert_eq!(state.silent().1, owed, "counted from the wrong knock");
+        // His safe word's stop is no chat program's: it sounds by a
+        // mark of its own, each time, and the shell's word of a knock
+        // marks nothing of it.
+        let stop = || {
+            let stop = with_hint(sent("Stop", &[]), "category", json!("pineapple.stop"));
+            with_hint(stop, "urgency", json!(2))
+        };
+        let once = state.notify(stop(), 40);
+        assert!(!sounded(&mut state, once, 41), "his safe word's was marked");
+        let twice = state.notify(stop(), 50);
+        let alarms = state.holding.get(twice).expect("held").alarms;
+        assert!(alarms, "his safe word's second stop was silent");
+        assert_eq!(state.silent().1, [], "his safe word's was said silent");
+    }
+
+    #[test]
+    fn the_shells_word_of_a_knock_marks_no_meeting_and_no_shape_not_known() {
+        let mut state = asked_of("unmarked");
+        let judge = Judge::read("{}", r#"{"meetings": ["calendar"]}"#).expect("they read");
+        let addressed = r#"{"slack": {"names": ["ada"]}}"#;
+        state.judge = judge.addressing(addressed).expect("it reads");
+        // Two things under one title that's no conversation's each
+        // knock, whatever the shell says of the first.
+        let unknown = || Sent {
+            app: "Slack".into(),
+            body: "You have a new message".into(),
+            ..sent("Slack", &[])
+        };
+        let first = state.notify(unknown(), 10);
+        assert!(
+            !sounded(&mut state, first, 11),
+            "a shape not known was marked"
         );
+        let second = state.notify(unknown(), 20);
+        assert!(heard(&state, second).0, "a shape not known was kept silent");
+        // A meeting's start said anew lies over yesterday's of its
+        // name, and knocks though the shell said that one sounded.
+        let meeting = || {
+            let told = Sent {
+                app: "Calendar".into(),
+                body: "now".into(),
+                ..sent("Standup", &[])
+            };
+            let told = with_hint(told, "x-meeting-others", json!(true));
+            with_hint(told, "x-meeting-begun", json!(true))
+        };
+        let yesterday = state.notify(meeting(), 30);
+        assert!(heard(&state, yesterday).0, "a meeting's start was silent");
+        assert!(!sounded(&mut state, yesterday, 31), "a meeting was marked");
+        let today = state.notify(meeting(), 31 + STARTED + 1);
+        assert!(heard(&state, today).0, "the next day's start was silent");
+        assert_eq!(state.silent().1, [], "one of no conversation was ruled");
     }
 
     #[test]
@@ -960,11 +1122,15 @@ mod tests {
         // So the first there to him knocks, and the next doesn't.
         let named = state.notify(busy("Grace: @ada lunch?"), 30);
         assert!(heard(&state, named).0, "a first mention was silent");
+        assert!(sounded(&mut state, named, 31), "nothing was marked");
+        // Known wrong, and held as it is, not as it should be: a
+        // channel is one conversation, so another person there is
+        // silent too while the first's notice lies unread.
         let again = state.notify(busy("Alan: @ada noon?"), 40);
         assert!(!heard(&state, again).0, "a channel knocked twice");
         // A post between keeps the mark, as it keeps the letter.
         let between = state.notify(busy("Grace: anyone?"), 50);
-        assert_eq!(heard(&state, between).2, Some(30), "a post took the mark");
+        assert_eq!(heard(&state, between).2, Some(31), "a post took the mark");
         let third = state.notify(busy("Grace: @ada one?"), 60);
         assert!(!heard(&state, third).0, "it knocked past a post");
     }
@@ -978,32 +1144,42 @@ mod tests {
         };
         // One to him knocks, and a later one of the channel's, said a
         // post once its daemon answers, is to him and makes no sound.
-        state.notify(quiet("Grace: @ada lunch?"), 10);
+        let first = state.notify(quiet("Grace: @ada lunch?"), 10);
+        assert!(sounded(&mut state, first, 10), "nothing was marked");
         let later = state.notify(quiet("Grace: the freeze is on"), 20);
         assert!(
             state.told(later, Some(true), 60_010),
             "a post stayed a reply"
         );
-        let held = state.holding.get(later).expect("held");
-        let judged = (held.chimes, held.raised_at, held.notice_kind);
-        assert_eq!(
-            judged,
-            (false, Some(60_010), Some(Kind::Needs)),
-            "it knocked"
-        );
-        assert_eq!(
-            state.silent().1,
-            [(later, 60_000)],
-            "not said in the journal"
-        );
-        // One whose place a knocking one took before its answer came
-        // doesn't have that one raised to knock again.
-        state.holding.mark(&[later], true, None, 60_020);
+        let stands = |state: &State, id: u32| {
+            let held = state.holding.get(id).expect("held");
+            (held.chimes, held.raised_at, held.notice_kind)
+        };
+        let kept = (false, Some(60_010), Some(Kind::Needs));
+        assert_eq!(stands(&state, later), kept, "it knocked");
+        let owed = [(later, Ruled::Quiet(60_000))];
+        assert_eq!(state.silent().1, owed, "not said in the journal");
+        // Said to him again, it's counted, and neither raised again
+        // nor said kept quiet twice.
+        assert!(state.told(later, Some(true), 60_020), "not counted");
+        assert_eq!(stands(&state, later), kept, "one kept quiet was raised");
+        assert_eq!(state.silent().1, [], "it was said kept quiet twice");
+        // Nor is one kept quiet that took the place of one asked of,
+        // when that one's answer says it was to him.
         let early = state.notify(quiet("Grace: the thaw is on"), 60_030);
         let took = state.notify(quiet("Grace: @ada the thaw is off"), 60_040);
+        let owed = [(took, Ruled::Quiet(60_030))];
+        assert_eq!(state.silent().1, owed, "not said in the journal");
+        assert!(state.told(early, Some(true), 60_050), "not counted");
+        assert_eq!(stands(&state, took).1, None, "one kept quiet was raised");
+        assert_eq!(state.silent().1, [], "it was said kept quiet twice");
+        // And one that knocks isn't raised to knock again.
+        state.holding.mark(&[took], true, None, 60_060);
+        let early = state.notify(quiet("Grace: the rain is on"), 60_070);
+        let took = state.notify(quiet("Grace: @ada the rain is off"), 60_080);
         assert!(heard(&state, took).0, "one after a read was silent");
-        state.told(early, Some(true), 60_050);
-        let raised = state.holding.get(took).expect("held").raised_at;
+        assert!(state.told(early, Some(true), 60_090), "not counted");
+        let raised = stands(&state, took).1;
         assert_eq!(raised, None, "one that knocked was raised to knock again");
     }
 
@@ -1297,6 +1473,13 @@ mod tests {
             (true, false, Some(12)),
             "the knock was taken"
         );
+        // Nor does its own answer that it was a post too, once the
+        // shell said its knock sounded: it knocks still and is counted,
+        // neither raised again nor said kept quiet by its own knock.
+        assert!(sounded(&mut state, reply, 13), "nothing was marked");
+        assert!(state.told(reply, Some(true), 14), "a post wasn't counted");
+        assert_eq!(stands(&state), (true, false, Some(12)), "its own knock");
+        assert_eq!(state.silent().1, [], "kept quiet by its own knock");
         // One he'd read before its place was taken knocks for nothing.
         let read = state.notify(quiet("Grace: the freeze is on"), 20);
         state.holding.mark(&[read], true, None, 21);
