@@ -235,10 +235,13 @@ between. A release is decided from that file, runs later.
   again. Over a half with none out, the session is passed over as one a
   minute may free, the machine is read again before the next, and where
   the last time round leaves one so, the run ends 75.
-- **It takes neither machine on trust.** Both must be ready and say
-  `arrives_fenced`, and the landing one must carry no taint whose effect is
-  `never`, say that a carry onto it lays a session's trees and lack nothing
-  a session needs, read again before each session. What a carry onto it
+- **It takes neither machine on trust.** Both must be ready. The landing
+  one must say `arrives_fenced`, and the one left that or the unit its
+  sessions leave by (`leaves_by`), as the machine a person works at does,
+  whose own node carries a session off it at that unit's asking. The
+  landing one must carry no taint whose effect is `never`, say that a
+  carry onto it lays a session's trees and lack nothing a session
+  needs, read again before each session. What a carry onto it
   takes is its own line, `declared.carry_takes` in the list of machines,
   held to what a session's carry holds it to: an object of 400 characters
   or fewer whose `takes` is the number 1 and whose `roomTrees` is `true`.
