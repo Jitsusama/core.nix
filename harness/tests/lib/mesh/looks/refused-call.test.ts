@@ -471,7 +471,10 @@ describe("a look refused for asking a go on work he asked for", () => {
 describe("a look refused for what it opens", () => {
 	it.each([
 		["pr", "the pull request's URL, beginning https://"],
-		["page", "the page's URL, beginning https://"],
+		[
+			"page",
+			"the page's URL, beginning https://, or a mycelium: link to a place the launcher opens",
+		],
 		["file", "the file's absolute path, beginning with a slash"],
 		[
 			"diff",
@@ -516,7 +519,21 @@ describe("a look refused for what it opens", () => {
 		expect(
 			refusalOf({ ...bar, kind: "page", target: "example.com/tour" }),
 		).toBe(
-			`A page opens by its URL. ${AGAIN} target set to the page's URL, beginning https://.`,
+			`A page opens by its URL. ${AGAIN} target set to the page's URL, beginning https://, or a mycelium: link to a place the launcher opens.`,
+		);
+	});
+
+	it("takes a page that is a place of the launcher, by its link", () => {
+		expect(
+			refusalOf({ ...bar, kind: "page", target: "mycelium:footprint/node" }),
+		).toBeUndefined();
+	});
+
+	it("says the places that open to a link that names none of them", () => {
+		expect(
+			refusalOf({ ...bar, kind: "page", target: "mycelium:cell/TIDE01/go" }),
+		).toBe(
+			`A mycelium: link opens as a page only where it names a place the launcher opens: mycelium: alone, mycelium:health, mycelium:footprint, mycelium:footprint/node, mycelium:cell/ADDRESS/page, mycelium:quest/ID or mycelium:budget/NAME. ${AGAIN} target set to the page's URL, beginning https://, or a mycelium: link to a place the launcher opens.`,
 		);
 	});
 
