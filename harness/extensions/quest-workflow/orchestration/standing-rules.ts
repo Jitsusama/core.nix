@@ -206,7 +206,7 @@ function contextIn(readme: string | undefined): string {
 function namedIn(named: string, readme: string | undefined): string | null {
 	const chosen = `This quest's own README names ${named} as the quest whose Context it works to (\`${WORKS_TO}\`)`;
 	if (readme === undefined) {
-		return `${chosen}, and this machine holds no README of it, so none of that Context is here: read it where that quest lives, or name another with quest config.`;
+		return `${chosen}, and this machine holds no README of it, so none of that Context is here: read it where that hypha lives, or name another with hypha config.`;
 	}
 	const context = contextIn(readme);
 	if (!context) return null;
@@ -225,7 +225,7 @@ function rulesIn(by: string, readme: string | undefined): string | null {
 
 /** What a quest reading a Context by a mark is told, after it. */
 function keptBy(by: string): string {
-	return `These are here by ${by}'s mark, a road being taken out of the harness: once that mark is cleared they leave this prompt. To keep working to them, name that quest in this quest's own README with quest config (ref \`${WORKS_TO}=${by}\`), as any quest may of any other.`;
+	return `These are here by ${by}'s mark, a road being taken out of the harness: once that mark is cleared they leave this prompt. To keep working to them, name that hypha in this hypha's own README with hypha config (ref \`${WORKS_TO}=${by}\`), as any hypha may of any other.`;
 }
 
 function ownContextOf(

@@ -198,7 +198,7 @@ describe("a quest that reads an orchestrator's Context by the mark above it", ()
 		const rules = standingRulesFor(GRANDCHILD, read) ?? "";
 
 		expect(rules).toContain(`works-to=${MISSION}`);
-		expect(rules).toContain("quest config");
+		expect(rules).toContain("hypha config");
 	});
 
 	it("is told that only once it hasn't: one that names it reads no such line", () => {
