@@ -135,7 +135,7 @@ describe.skipIf(bwrap === undefined)(
 			const asks = join(agents, "wants-kept.json");
 			const state = join(home, ".local/state");
 
-			expect(fenced(`echo '[{}]' > ${asks}`), "an ask laid in its file").toBe(
+			expect(fenced(`echo '[{}]' > ${asks}`), "its file of asks written").toBe(
 				false,
 			);
 			expect(fenced(`rm ${asks}`), "its asks removed").toBe(false);
@@ -143,6 +143,14 @@ describe.skipIf(bwrap === undefined)(
 			expect(fenced(`mv ${agents} ${state}/moved`), "the folder moved").toBe(
 				false,
 			);
+			// Its own name: a link there would have every write of the
+			// daemon's followed, and the home's whole state bound read-only.
+			expect(fenced(`rm -r ${agents}`), "the folder removed").toBe(false);
+			expect(
+				fenced(`ln -sfn ${home}/.ssh ${agents}`),
+				"a link laid in its place",
+			).toBe(false);
+			expect(lstatSync(agents).isDirectory(), "still a folder").toBe(true);
 			expect(fenced(`cat ${asks}`), "its asks read").toBe(true);
 			expect(readFileSync(asks, "utf8")).toBe("[]\n");
 		});

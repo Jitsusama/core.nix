@@ -196,9 +196,12 @@ export const READ_ONLY = [
 	// bound read-only in its place, and what it leads to left as it
 	// was. Kept only at this name: a state folder that is itself a
 	// link, or one XDG_STATE_HOME names elsewhere, is not followed.
-	// What a command laid there before this entry stays until the
-	// folder is looked over once from outside a fence. Reading it is
-	// not closed: an ask's words are read by a fenced command still.
+	// Not closed by this entry: what a command laid there before it
+	// stays, and the daemon, having read an ask at its start, writes it
+	// back at each move, so one is taken out only with the daemon
+	// stopped; a session begun before this entry lays its fences
+	// without it until it ends; and reading stays open, so an ask's
+	// words are read by a fenced command still.
 	".local/state/agents",
 	".pi/agent",
 	".node_modules",
