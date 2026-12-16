@@ -1410,6 +1410,33 @@ a node that lived a moment longer would take each for a session that
 ended by itself (RETRIES.md §13). A line of an earlier boot is left
 as it stands: it says what the machine held as it went down.
 
+The look that takes away a line this machine outlived lays it aside
+first: the line as it stood, with `"ended"`, as `<id>.past` in the
+same folder, written as a line is. Nothing that reads lines takes
+that name, so no boot begins a session by it and no look keeps,
+tells or counts it. It is there for a regrow alone (The Socket,
+`"Regrow"`): one that finds no line of the session it names takes
+the newest laid aside of that session back, by the end each says,
+kept as a line of the boot it is asked in, so that no look after a
+boot begins it, and the log says `the line laid aside of the hold
+ID of SESSION is taken back, for a regrow`. It is believed as a
+line is, only where the file and its folder are the node's
+account's own and neither a group nor any other may write them;
+else the log says once `the line laid aside of the hold ID isn't
+this node's account's alone to write, so no session is regrown by
+it`. A regrow refused after that leaves the line to the next look,
+which lays it aside again by the end it still says. WHAT TAKES ONE
+AWAY is the minute's look, by the node's own clock against the end
+the line says and on no timer: the first look 24 hours or more
+after that end, and sooner one whose session a line names again,
+one that doesn't read, and the oldest ended past 256, the most a
+node keeps, each said in the log; a look reads at most 1024 of them
+(RETRIES.md §13). Where
+one can't be laid aside the log says so once and the line goes all
+the same. Until 16 December 2026 the line went for good, and a
+session whose program had ended by itself more than two minutes
+before was regrown by nothing.
+
 A line of an earlier boot names a session that boot ended, and the
 node begins it again. At each minute's look, and at no other, it
 reads those lines and asks itself for a start of every one, one

@@ -237,7 +237,7 @@ async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
     );
 }
 
-// A seat nothing says again is told at 45 seconds, and waits its
+// A session nothing says again is told at 45 seconds, and waits its
 // hold's pace out where a finding of that hold was told since it
 // hung up: it is told once that pace is over, saying how long its
 // hold has then lived so.

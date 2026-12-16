@@ -185,7 +185,7 @@ def an_open_quests_unticked_lines_are_listed(kept: Kept) -> None:
     kept.quest(
         OPEN,
         readme(
-            OPEN, "A Quest Left Open", "## Next", "", "- [ ] Say who carries it", priority="driving"
+            OPEN, "A Hypha Left Open", "## Next", "", "- [ ] Say who carries it", priority="driving"
         ),
         plans__PLAN_1=plan(
             "build",
@@ -204,7 +204,7 @@ def an_open_quests_unticked_lines_are_listed(kept: Kept) -> None:
     assert kept.run().returncode == 0
     quest = kept.listed()[OPEN]
     assert (quest["title"], quest["status"], quest["priority"]) == (
-        "A Quest Left Open",
+        "A Hypha Left Open",
         "active",
         "driving",
     )
@@ -282,7 +282,7 @@ def a_quest_that_ended_lately_says_what_it_left(kept: Kept) -> None:
     ran = kept.run()
     assert ran.returncode == 0
     said = (
-        "3 quests ended in the last 21 days, 2 of them leaving 5 lines unticked; "
+        "3 hyphae ended in the last 21 days, 2 of them leaving 5 lines unticked; "
         "1 kept home, 1 lines withheld, 0 documents unread\n"
     )
     assert ran.stdout.endswith(said), ran.stdout
@@ -1696,10 +1696,10 @@ def a_part_is_under_its_most_at_every_size(kept: Kept) -> None:
     each = size(some + 1, 1)[0] - small
     lines = some + (PART - 300 - small) // each
     near, cut = size(lines, 1)
-    assert not cut, "a quest three hundred bytes under a part is listed whole"
+    assert not cut, "a hypha three hundred bytes under a part is listed whole"
     assert PART - 600 < near < PART - 10
     told = [size(lines, last)[1] for last in range(PART - near - 12, PART - near + 3)]
-    assert told == sorted(told), "once a quest is too large for a part it stays cut as it grows"
+    assert told == sorted(told), "once a hypha is too large for a part it stays cut as it grows"
     assert told[0] is False
     assert told[-1] is True
 
@@ -2012,7 +2012,7 @@ def what_cant_be_read_is_said_and_costs_only_itself(kept: Kept) -> None:
     whole = kept.quest(OPEN, readme(OPEN, "Whole", "- [ ] 1. Here"), plans__PLAN_1=plan("build"))
     # A folder still being made, and folders that are no quest's.
     (kept.quests / "QEST-20261206-NOREAD").mkdir(parents=True)
-    kept.quest("QEST-short", readme("QEST-short", "No Quest's Name", "- [ ] 1. Not listed"))
+    kept.quest("QEST-short", readme("QEST-short", "No Hypha's Name", "- [ ] 1. Not listed"))
     (kept.quests / "QEST-20261206-LINKED").symlink_to(whole)
     # A README that is a pipe, which a pass must not wait on, and one that is a link.
     piped = kept.quests / "QEST-20261207-PIPED0"
@@ -2055,7 +2055,7 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     ran = kept.run()
     assert ran.returncode == 1
     assert "is no folder" in ran.stderr
-    assert not kept.into.exists(), "a pass with no quests to read writes no folder"
+    assert not kept.into.exists(), "a pass with no hyphae to read writes no folder"
     # An account that has kept no quest yet lists none; quests gone from under a list don't.
     kept.quests.mkdir()
     for _ in range(2):
@@ -2067,7 +2067,7 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     (kept.quests / OPEN).rename(kept.root / "astray")
     ran = kept.run(*seen)
     assert ran.returncode == 1
-    assert "holds no quest now" in ran.stderr
+    assert "holds no hypha now" in ran.stderr
     assert kept.listed()[OPEN]["open"] == 1
     # Nor is what was kept of them forgotten: back as they were, none is read again.
     (kept.root / "astray").rename(kept.quests / OPEN)

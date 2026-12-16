@@ -61,6 +61,20 @@
  * answers. A change merged and then undone reads as delivered once
  * a machine holds both.
  *
+ * Where that is all that is open, the hold is said to the session
+ * alone. Five times in ninety minutes on 16 December a session on a
+ * machine lent for the work concluded its hypha on a merge, and each
+ * time a row stood for the person and rang, over a question that was
+ * never theirs: no word of theirs puts a change on a machine. So no
+ * row is raised for it, with a reason or without; the session is told
+ * each change and the machine it is not on, and that the same call
+ * concludes the hypha once they are there. A yes typed in its window
+ * takes no such conclude either: the session is told to ask nothing,
+ * so a yes there would be their word for something else. A row that
+ * stood from before is lowered by such a call, unless they answered
+ * it by keeping the hypha open, which stays their answer; and by any
+ * seal that goes on, a cell's hypha among them.
+ *
  * What this does not stop yet: a quest that a session closes by id
  * without having it loaded, as another session's sweep does.
  *
@@ -115,6 +129,7 @@ import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
+import { cellAskedAtBirth } from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
@@ -132,15 +147,20 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
  * says of who asked for it: the person, where a line of theirs
  * stands in its log; else the quest the session is on, by its
  * address, since a session at work on one makes another for that
- * work. Nothing where neither says, which is read as the person's:
- * unsure is theirs.
+ * work; else the cell its node says asked the session's start, since
+ * a hypha such a session makes with none loaded is that start's work
+ * (../sessions/cell-asked-at-birth.ts), and never where the node may
+ * say the person asked it. Nothing where none of them says, which is
+ * read as the person's: unsure is theirs.
  */
-export function askerAtBirth(
+export async function askerAtBirth(
 	session: ExtensionContext,
 	loaded: string | null | undefined,
-): Readonly<Record<string, string>> {
+): Promise<Readonly<Record<string, string>>> {
 	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
-	return loaded ? { [ASKER]: questAddress(loaded) } : {};
+	if (loaded) return { [ASKER]: questAddress(loaded) };
+	const cell = await cellAskedAtBirth();
+	return cell === undefined ? {} : { [ASKER]: cell };
 }
 
 /**
@@ -155,18 +175,17 @@ function askedByPerson(questsRoot: string, id: string): boolean {
 }
 
 /**
- * What stands open on the loaded quest, a phrase each, said to
- * `whom` it waits on: none where nothing does. What it merged that
- * is `undelivered` is said by the machine it is not on, and the
- * changes it proposed by what was read of each on its host since
- * `askedAt`, when their hosts were asked: read here, as the rest is,
- * so a change proposed since that ask holds too.
+ * What stands open on the loaded quest beside what it merged that is
+ * not delivered, a phrase each, said to `whom` it waits on: none
+ * where nothing does. The changes it proposed are said by what was
+ * read of each on its host since `askedAt`, when their hosts were
+ * asked: read here, as the rest is, so a change proposed since that
+ * ask holds too.
  */
 function openOn(
 	state: QuestState,
 	quest: string,
 	whom: string,
-	undelivered: Undelivered | undefined,
 	askedAt: number | undefined,
 ): string[] {
 	const proposed = ownChangesBeside(stateDir("looks"));
@@ -178,7 +197,6 @@ function openOn(
 			waiting: waitingFolder(),
 		},
 		quest,
-		undelivered,
 	);
 	const left = openLeftSince(proposed, quest, askedAt);
 	const open: string[] = [];
@@ -206,7 +224,6 @@ function openOn(
 	} else if (waiting > 0) {
 		open.push(`${count(waiting, "thing")} waiting on ${whom}`);
 	}
-	open.push(...notOnSaid(undelivered?.notOn ?? []));
 	return open;
 }
 
@@ -383,7 +400,12 @@ export function saidWithSeal(
  * caller asked them ({@link changesAskedAtSeal}); with none, nobody
  * asked, and each that may be open holds as one not answered for.
  * A conclude that gives no reason raises no row, and is told how
- * to ask for one.
+ * to ask for one. Where what it merged that is undelivered is all
+ * that is open, no row is raised with a reason either: the session
+ * is told each change and the machine it is not on, and no yes typed
+ * in its window takes it. A seal that goes on, and a conclude so
+ * told, lower each row of the hypha's that stood from before, but a
+ * conclude so told leaves one they answered by keeping it open.
  */
 export function sealHeld(
 	state: QuestState,
@@ -408,25 +430,30 @@ export function sealHeld(
 	}
 	const key = `seal:${action}:${quest}`;
 	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
-	const open = (whom: string) =>
-		action === "conclude"
-			? openOn(state, quest, whom, undelivered, askedAt)
-			: [];
-	if (action === "conclude" && open("the person").length === 0) {
-		// Nothing is open any more, so a row raised while something was
-		// goes, a retire's with it: the quest concludes on no word of
-		// theirs, and no row is left standing over a quest that is closed.
+	const notOn = action === "conclude" ? (undelivered?.notOn ?? []) : [];
+	const beside = (whom: string) =>
+		action === "conclude" ? openOn(state, quest, whom, askedAt) : [];
+	const open = (whom: string) => [...beside(whom), ...notOnSaid(notOn)];
+	// Read once: whether anything is open beside what it merged that is
+	// undelivered, and so whether that is all that is.
+	const noneBeside = beside("the person").length === 0;
+	const mergeAlone = action === "conclude" && noneBeside && notOn.length > 0;
+	// The seal goes on, so a row raised while it was held goes, the
+	// other act's with it: the hypha closes on no word of theirs, and
+	// no row is left standing over one that is closed.
+	const goesOn = () => {
 		dropWanted(session, key);
 		dropWanted(session, other);
 		return undefined;
+	};
+	if (action === "conclude" && noneBeside && notOn.length === 0) {
+		return goesOn();
 	}
-	if (noPersonHere() || !wantsShown()) return undefined;
-	if (!askedByPerson(state.questsRoot, quest)) return undefined;
-	if (yesTo(session, key, Date.now()) !== undefined) {
-		// Their yes closes it, so the other act's row goes too.
-		dropWanted(session, other);
-		return undefined;
-	}
+	if (noPersonHere() || !wantsShown()) return goesOn();
+	// A cell's hypha is its cell's to close, whatever a row said of it
+	// while its record named the person.
+	if (!askedByPerson(state.questsRoot, quest)) return goesOn();
+	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
 	// A record that is not whole refuses the conclude by itself, and
 	// says what to put right: no row is raised for a call that can't go.
 	if (
@@ -437,6 +464,20 @@ export function sealHeld(
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	if (mergeAlone) {
+		// All that is open is what it merged that is not on a machine of
+		// the person's, which no word of theirs delivers: no row is raised,
+		// nothing rings and nothing is held for a yes typed in a window,
+		// and a row that stood from before goes. One they answered by
+		// keeping the hypha open is left: that stays their answer.
+		for (const act of [key, other]) {
+			if (!leftOnItsRow(session, act)) dropWanted(session, act);
+		}
+		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
+		return refuse(
+			`The person asked for ${named}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
+		);
+	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for

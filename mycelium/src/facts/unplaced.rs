@@ -12,9 +12,9 @@
 //!
 //! The file is the worker account's word and no measure of the
 //! node's, as a queue's record another account keeps is: only its
-//! shape, its time and its three counts are read, and nothing is
-//! placed, started or opened by it, so what reads it weighs it as a
-//! session's. A file its placer stopped keeping would speak for as
+//! shape, its time, its three counts and how many machines its own
+//! count is short by are read, and nothing is placed, started or
+//! opened by it, so what reads it weighs it as a session's. A file its placer stopped keeping would speak for as
 //! long as it lay there, so one laid more than [`SAID_WITHIN`]
 //! seconds behind the node's clock, or more than [`AHEAD_MOST`]
 //! ahead of it, says nothing.
@@ -65,6 +65,14 @@ pub struct Unplaced {
     /// How long the one that has waited longest has waited, in
     /// seconds.
     pub longest_seconds: u64,
+    /// How many machines more its own count says its runs need than
+    /// it lists to place on, nought where it lists enough; none
+    /// where it keeps no such count. A reader holds what it says of
+    /// machines more to this, so the figure a person reads and the
+    /// count that starts machines say one number: it can lower that
+    /// figure and never raise it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machines_short: Option<u32>,
 }
 
 impl Unplaced {
@@ -102,7 +110,8 @@ fn unsaid(file: &Path, why: &str) {
 /// or why they say nothing. Its shape is read first, so a file whose
 /// parts have changed is said as of another shape; a key beside
 /// those read is passed over, and one of them named twice is no
-/// word.
+/// word. How many machines its count is short by is read apart, so
+/// a file that says it in no way read here still says its runs.
 fn said(held: &[u8], now: i64) -> Result<Unplaced, &'static str> {
     #[derive(Deserialize)]
     struct Shape {
@@ -115,6 +124,11 @@ fn said(held: &[u8], now: i64) -> Result<Unplaced, &'static str> {
         runs: u32,
         cores: u32,
         longest_seconds: u64,
+    }
+    #[derive(Deserialize)]
+    struct Counted {
+        need: u32,
+        listed: u32,
     }
 
     let shape: Shape = serde_json::from_slice(held).map_err(|_| "says no shape")?;
@@ -136,6 +150,8 @@ fn said(held: &[u8], now: i64) -> Result<Unplaced, &'static str> {
         runs: laid.runs,
         cores: laid.cores,
         longest_seconds: laid.longest_seconds,
+        machines_short: (serde_json::from_slice::<Counted>(held).ok())
+            .map(|counted| counted.need.saturating_sub(counted.listed)),
     })
 }
 

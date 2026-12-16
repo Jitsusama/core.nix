@@ -416,14 +416,17 @@ async fn a_home_node_passes_on_the_word_of_a_session_it_relays_beside_its_stub_a
 }
 
 /// A stand-in for kestrel's node, for as long as it is held.
-type Node = tokio::task::JoinHandle<()>;
+pub(super) type Node = tokio::task::JoinHandle<()>;
 
 /// A stand-in for kestrel's node at `socket`. It takes a link's asks
 /// and keeps them, as a node does of its own end. To a client that
 /// opens in the daemon interface and asks a watch of the sessions it
 /// says `first`, then each line given to what it answers with, until
 /// it ends. All else it refuses. Ended, it hangs up on every client.
-fn watched_node(socket: &std::path::Path, first: Value) -> (Node, mpsc::UnboundedSender<Value>) {
+pub(super) fn watched_node(
+    socket: &std::path::Path,
+    first: Value,
+) -> (Node, mpsc::UnboundedSender<Value>) {
     let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
     let (say, said) = mpsc::unbounded_channel::<Value>();
     let said = Arc::new(tokio::sync::Mutex::new(said));
@@ -501,7 +504,7 @@ fn two_that_wait() -> ((Memory, Memory), (Value, Value)) {
 /// Kestrel's end of a link skiff dialled, run over `kestrel` apart
 /// from kestrel's node at `node`, as SSH starts it, and skiff's end of
 /// that link over `skiff`.
-fn dialled_by_skiff(
+pub(super) fn dialled_by_skiff(
     dir: &std::path::Path,
     node: PathBuf,
     (kestrel, skiff): (&Memory, &Memory),

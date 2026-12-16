@@ -5,15 +5,30 @@
  * as a pi just started, with nothing heard.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, vi } from "vitest";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
+import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
 import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 export const link = (pull: number) =>
 	`https://github.com/Harbour/world/pull/${pull}`;
+
+/**
+ * Keep `posting` as the person's posting settings in the package
+ * config. The suite that keeps one removes the file after each case.
+ */
+export const keeping = (posting: object) => {
+	mkdirSync(dirname(packageConfigPath()), { recursive: true });
+	writeFileSync(
+		packageConfigPath(),
+		JSON.stringify({ sections: { review: { posting } } }),
+	);
+};
 
 /** One open change by morgan, as its host answers it, its head at `sha`. */
 export const answered = (pull: number, sha = "abc1234") => ({

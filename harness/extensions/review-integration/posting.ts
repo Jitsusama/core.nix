@@ -51,6 +51,7 @@ import {
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
+	dropWanted,
 	leftOnItsRow,
 	noteWanted,
 	takeBackDoor,
@@ -373,6 +374,66 @@ async function byTheList(
 	};
 }
 
+/** Whose a change is: the person's own, or who wrote it or why that can't be told. */
+export type WhoseChange =
+	| { readonly own: true }
+	| {
+			readonly own: false;
+			/** Who wrote it, where its host said. */
+			readonly author?: string;
+			/** Why it can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+			/**
+			 * What the config says of the person's list of their own
+			 * accounts where it didn't read, which is why one of theirs
+			 * reads as another's.
+			 */
+			readonly unread: readonly string[];
+	  };
+
+/**
+ * Whose the change `bound` names is, by who wrote it, who is signed
+ * in to its host and the accounts the person calls their own: what a
+ * post from outside the tools is held to (shell-posts.ts), where no
+ * list of authors and no word of the person's widens it.
+ */
+export async function whoseChange(bound: BoundTarget): Promise<WhoseChange> {
+	const proposal = await bound.proposal();
+	if (!proposal) {
+		return {
+			own: false,
+			untold:
+				"This change couldn't be read, so who wrote it can't be told from the person's own",
+			unread: [],
+		};
+	}
+	const [who, loaded] = await Promise.all([
+		signedInTo(bound),
+		loadReviewConfig(),
+	]);
+	// No list is read for it, so only whose the change is answers.
+	const posting = await postingOn(
+		{
+			author: proposal.author.id,
+			signedIn: who.id,
+			...(who.unsaid === undefined ? {} : { unsaid: who.unsaid }),
+			...ownOf(loaded),
+			repo: bound.repo.key,
+			paths: async () => [],
+		},
+		[],
+	);
+	if (posting.may) return { own: true };
+	return {
+		own: false,
+		author: proposal.author.id,
+		...(posting.untold === undefined ? {} : { untold: posting.untold }),
+		unread: loaded.problems.filter((problem) =>
+			problem.startsWith("review.posting.own"),
+		),
+	};
+}
+
 /**
  * What the config says of the person's list of their own accounts
  * where it didn't read: why a change one of them wrote reads as
@@ -428,8 +489,36 @@ export async function actingFor(
 	return actingAs(change, proposal, { session, act, who, loaded });
 }
 
-/** {@link actingFor}'s answer for a change as read. */
+/**
+ * {@link actingFor}'s answer for a change as read. An act let through
+ * takes down the row that held it: on 16 December an edit held for
+ * the person's word went through an hour later as their own, and its
+ * row stood on, asking their yes for an act done. The row goes as the
+ * rule lets the act through, whether or not the act then lands: their
+ * word is no longer what holds it. Only the row of that very act
+ * goes: the acts that share a yes share a key, and the row under it
+ * asks for the one first refused, which a line that lets another
+ * through does not ask for. An act they left on its row stays left.
+ */
 function actingAs(
+	change: ChangeRef,
+	proposal: Change | null | undefined,
+	asked: ActAsked,
+): Acting {
+	const acting = heldOrLet(change, proposal, asked);
+	if (acting.may && proposal) {
+		const { label, url } = spelled(change, proposal);
+		dropWanted(
+			asked.session,
+			yesKey(asked.act, url ?? label),
+			`${HELD[asked.act]} ${label}`,
+		);
+	}
+	return acting;
+}
+
+/** Whether the act asked may be done to the change as read, held for their yes where not. */
+function heldOrLet(
 	change: ChangeRef,
 	proposal: Change | null | undefined,
 	{ session, act, who, loaded }: ActAsked,

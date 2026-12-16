@@ -496,8 +496,8 @@ no failing test again, so a red there may be main's own.
 
 A path both moved is passed over where main's own
 `scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
-under `tests/package`, and a data file named singly that nothing
-but those rules reads. Each line of the list is a path under the
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
 package, and one that could name a path outside it leaves the whole
 list unread. Git must still join the two, and the result
 names each path passed so on a line opening `by-rules `. Any other

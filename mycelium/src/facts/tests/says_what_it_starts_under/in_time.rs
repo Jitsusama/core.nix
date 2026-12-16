@@ -15,7 +15,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::super::super::built_from::Looked;
-use super::super::super::{BuiltFrom, SystemFiles};
+use super::super::super::{BuiltFrom, Sources};
 use super::super::says_its_work_disk::gives_up::until_freed;
 use super::{COMMIT, measured, pointed_at, profile};
 
@@ -59,7 +59,7 @@ fn a_link_not_read_in_time_says_nothing_until_that_reading_ends_and_begins_no_ot
     let patience = Duration::from_secs(30);
     let commit = |read: Option<BuiltFrom>| read.map(|read| read.commit);
 
-    let its_own = SystemFiles::here().harness_within;
+    let its_own = Sources::here().reads_within;
     let late = BuiltFrom::starts_under_by(&link, its_own, held);
     assert_eq!(
         commit(late),
