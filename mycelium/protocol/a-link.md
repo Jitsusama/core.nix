@@ -1371,7 +1371,7 @@ The lines are:
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
    kept home where the README of this machine's own copy says
-   `documents: home`, read as
+   `documents: home`, or a realm that is not its node's, read as
    [A Quest's Open View](the-socket/hyphae.md#a-quests-open-view) reads it, so a mark
    that can't be read keeps it, and so does a quest this machine
    holds nothing of, whose mark isn't here to read, and words a
