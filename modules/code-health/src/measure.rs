@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 
 use crate::opening::says_why_long;
-use crate::{attributes, lints, notes, reached, stale, terraform};
+use crate::{attributes, lints, notes, owed, reached, stale, terraform};
 
 /// A file of the repository: its path from the folder read, and its text.
 pub struct File {
@@ -38,6 +38,15 @@ pub const NAMED: usize = 200;
 /// as the daemons-agree check keeps it: a README.md and a file for each
 /// daemon (tests/rules/waiting.nix).
 pub const DAEMONS_WAITING: &str = "tests/rules/daemons-agree-waiting/";
+/// The folders of the lines a repository's files may still say that name
+/// what builds on it, as its stands-alone checks keep them: in each a
+/// README.md and a file for each entry, a file or a folder with the most
+/// lines it may say (tests/rules/waiting.nix).
+pub const NAMES_HELD: [&str; 3] = [
+    "tests/repository/stands-alone-dated-waiting/",
+    "tests/repository/stands-alone-holds-waiting/",
+    "tests/repository/stands-alone-waiting/",
+];
 
 /// The files a tool runs by their name alone, so nothing need name them
 /// to reach them (reached.rs), and a folder is entered from (notes.rs).
@@ -138,7 +147,7 @@ pub fn is_quarantine(path: &str) -> bool {
 /// Every measure `measure` counts, those it leaves out when a repository
 /// keeps none of what they count among them, so a count held at a change
 /// (held.rs) reads one left out as none rather than refusing it.
-pub const COUNTED: [&str; 11] = [
+pub const COUNTED: [&str; 15] = [
     "long-files",
     "suppressions",
     "crowded-folders",
@@ -150,6 +159,10 @@ pub const COUNTED: [&str; 11] = [
     "stale-paths",
     "vm-test-lines",
     "daemons-waiting",
+    "modules-for-core",
+    "module-lines-for-core",
+    "paths-into-core",
+    "names-held",
 ];
 
 /// Every measure of `files`, given `paths`, every file's path, so a folder
@@ -254,7 +267,81 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
         let count = points.len();
         health.put("daemons-waiting", points, count);
     }
+
+    // Likewise a repository keeping no list of what it owes core.
+    for (measure, (named, count)) in owed::figures(files) {
+        health.put(measure, named, count);
+    }
+
+    // Likewise a repository keeping no list of names it is to stop saying.
+    if let Some((named, lines)) = names_held(files) {
+        health.put("names-held", named, lines);
+    }
     health
+}
+
+/// The lines a repository's lists still let name what builds on it, and
+/// each place by its lines, most first; none when it keeps no such list.
+/// The figure is what its gate lets it say, the sum of every entry, so it
+/// falls as an entry is lowered and never by a line taken out alone.
+fn names_held(files: &[File]) -> Option<(Vec<String>, usize)> {
+    if !files.iter().any(|file| in_names_held(&file.path).is_some()) {
+        return None;
+    }
+    // Only a list's own .nix files are entries, as waiting.nix reads it.
+    let mut held: Vec<(usize, String)> = files
+        .iter()
+        .filter(|file| {
+            in_names_held(&file.path)
+                .is_some_and(|entry| !entry.contains('/') && extension(entry) == "nix")
+        })
+        .flat_map(|file| held_lines(&file.text))
+        .collect();
+    held.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let lines = held.iter().map(|(lines, _)| lines).sum();
+    let named = held
+        .into_iter()
+        .map(|(lines, place)| format!("{place}: {lines} lines"))
+        .collect();
+    Some((named, lines))
+}
+
+/// A path's part below the list of `NAMES_HELD` it lies in, if in any.
+fn in_names_held(path: &str) -> Option<&str> {
+    NAMES_HELD.iter().find_map(|list| path.strip_prefix(list))
+}
+
+/// The lines each place may still say, with the place, from a list's
+/// entry: `"place" = 3;`, or `"place" = {` opening a set whose
+/// `lines = 3;` says them beside the day they are to be gone by.
+fn held_lines(text: &str) -> Vec<(usize, String)> {
+    let mut held = Vec::new();
+    let mut place: Option<String> = None;
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with('#'))
+    {
+        let Some((name, value)) = line.split_once(" = ") else {
+            continue;
+        };
+        let name = name.trim_start_matches(['{', ' ']);
+        let lines = value
+            .split(';')
+            .next()
+            .and_then(|count| count.trim().parse().ok());
+        match (name.strip_prefix('"'), lines) {
+            (Some(quoted), Some(lines)) => {
+                held.push((lines, quoted.trim_end_matches('"').to_owned()));
+            }
+            (Some(quoted), None) => place = Some(quoted.trim_end_matches('"').to_owned()),
+            (None, Some(lines)) if name == "lines" => {
+                held.extend(place.take().map(|place| (lines, place)));
+            }
+            _ => {}
+        }
+    }
+    held
 }
 
 /// The lines of a repository's VM tests, less blanks and comments, and each

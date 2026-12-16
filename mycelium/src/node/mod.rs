@@ -14954,9 +14954,7 @@ impl<S: Store> Shared<S> {
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
-            Request::Place(_) | Request::PlaceToStart(_) => {
-                Err("a placement is answered by `place_asked`".to_owned())
-            }
+            Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
             Request::Flows => Ok(self.flows_told()),
@@ -14966,9 +14964,7 @@ impl<S: Store> Shared<S> {
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
-            Request::Takes(_) => {
-                Err("whether a start is taken is answered by `would_take`".to_owned())
-            }
+            Request::Takes(_) => Err("answered by `would_take`".into()),
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
@@ -15015,9 +15011,12 @@ impl<S: Store> Shared<S> {
             }
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
-            Request::Unbegun(_) | Request::Secret(_) | Request::Stops(_) | Request::StartsOf(_) => {
-                Err("answered by `of_an_end`".to_owned())
-            }
+            Request::Unbegun(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)
+            | Request::RelayedEnded(_)
+            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -15067,18 +15066,18 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Tells what this machine was handed to lend itself how the
-    /// machine it borrows from is seen, by whether one of this node's
-    /// links reaches it, before anything is lent of it: the first
-    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
-    /// borrowing from none tells it nothing.
+    /// Tells what this machine was handed to lend itself its realm
+    /// and how the machine it borrows from is seen, by whether one of
+    /// this node's links reaches it, before anything is lent of it:
+    /// the first telling stands ([`crate::lend::lender::Lender::sees`]).
+    /// A node borrowing from none tells it its realm alone.
     fn sees_its_lender(&self) {
-        let Some(lender) = self.lends_from.clone() else {
-            return;
-        };
-        let (asks, from) = (self.asks.clone(), lender.clone());
-        self.handed
-            .sees(&lender, move || asks.there(&from).is_some());
+        self.handed.counted_for(&self.realm);
+        if let Some(lender) = self.lends_from.clone() {
+            let (asks, from) = (self.asks.clone(), lender.clone());
+            self.handed
+                .sees(&lender, move || asks.there(&from).is_some());
+        }
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -23471,9 +23470,9 @@ impl<S: Store> Shared<S> {
 
     /// Starts what `from` relayed here, once any reopening in it is
     /// judged ([`Self::relayed_marked`]), where `proven` says the link's
-    /// key proved `from`, or, of a sibling room, that this node's own
-    /// dial reached it, and `made` that `from` is the machine that made
-    /// this one ([`Self::judged_relaying`]). Its maker's is started as
+    /// key proved `from`, or that this node's own dial reached it, a
+    /// sibling or a worker that sprouts here, and `made` that `from`
+    /// made this one ([`Self::judged_relaying`]). Its maker's is started as
     /// the person's relay is where a person works: in the fence it
     /// declares, a sprout's as [`Self::relayed_begins_in`] says, one
     /// declaring none as the person's own, and booked as from `from`.
@@ -23537,7 +23536,7 @@ impl<S: Store> Shared<S> {
             .await;
         let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
         asked.none_joined = Box::pin(none_joined).await.into();
-        // Booked as relayed from `from` only over a link its key proved,
+        // Booked as relayed from `from` only where its end says it proven,
         // so that machine alone may end it for the cell its own book
         // names as an agent starting it ([`Self::end_start`]): where a
         // person works an agent's start sent from afar lands as the
@@ -25415,12 +25414,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
-        Ok(
-            of @ (Request::Unbegun(_)
-            | Request::Secret(_)
-            | Request::Stops(_)
-            | Request::StartsOf(_)),
-        ) => shared.of_an_end(of).await.into(),
+        Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(take @ Request::Take { .. }) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(Request::Found { source, lines }) => shared.found(source, lines).await.into(),
@@ -27091,7 +27085,7 @@ mod tests {
     // And a document past one answer, asked of it a piece an ask.
     mod long_document;
     // And which of those links it says it would let rest.
-    mod rests;
+    pub(super) mod rests;
     mod rests_asked;
     mod rests_more;
     mod rests_weighed;
@@ -49940,7 +49934,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_run_on_another_machine_streams_back_over_a_link_its_key_proved_and_only_then() {
+    async fn a_run_on_another_machine_streams_back_over_a_link_that_proved_who_asks_and_no_other() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
         let came = run_through(
@@ -49967,12 +49961,12 @@ exec sleep 30 >/dev/null 2>&1
             .await
             .expect("skiff asks it of kestrel");
         assert_eq!(refused.out, b"", "nothing ran");
+        let only = "kestrel runs only what is asked over a link that proved who asks, by a key \
+                    pinned to its name or by kestrel's own dial of a line of its SSH file, which \
+                    this one didn't: ask from a machine linked so";
         assert_eq!(
             refused.ended,
-            Some(Ran::Failed(
-                "kestrel runs only what is asked over a link its key proved, which this one isn't"
-                    .to_owned()
-            )),
+            Some(Ran::Failed(only.to_owned())),
             "a link nothing proved can't ask"
         );
         stop(nodes).await;
@@ -49981,8 +49975,8 @@ exec sleep 30 >/dev/null 2>&1
     // Of two machines one dials the other, and until 6 December 2026
     // only the one that dialled could ask the other to run. A run now
     // crosses from the dialled end too, and the other end answers it
-    // as it answers any: here by refusing, since a link a node dialled
-    // is one no key proved to it.
+    // as it answers any: here by refusing, since a pipe pins no name
+    // and so proves nothing of the machine it reaches.
     #[tokio::test]
     async fn a_run_asked_of_the_machine_that_dialled_crosses_and_is_answered_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -50019,12 +50013,12 @@ exec sleep 30 >/dev/null 2>&1
         .await
         .expect("kestrel's ask of skiff crosses the link skiff dialled");
         assert_eq!(came.out, b"", "nothing ran");
+        let only = "skiff runs only what is asked over a link that proved who asks, by a key \
+                    pinned to its name or by skiff's own dial of a line of its SSH file, which \
+                    this one didn't: ask from a machine linked so";
         assert_eq!(
             came.ended,
-            Some(Ran::Failed(
-                "skiff runs only what is asked over a link its key proved, which this one isn't"
-                    .to_owned()
-            )),
+            Some(Ran::Failed(only.to_owned())),
             "skiff's end answered it, and kestrel's asker hears what it said"
         );
         stop([near, far]).await;

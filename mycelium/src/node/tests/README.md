@@ -573,7 +573,7 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one session of a quest at a time and
+  agents; a reason that holds; a quest's sessions in one turn and
   four quests' between a pair of machines, a fifth refused by the
   oldest turn's quest and asked once one goes, a refusal letting the
   turn go; a machine not given the quest to write, refused with whose
@@ -1389,7 +1389,8 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, and the `start` kind of the daemon interface.
+  began ended, the `start` kind of the daemon interface, and how the
+  holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine

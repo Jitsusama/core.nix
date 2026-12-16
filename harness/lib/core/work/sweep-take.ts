@@ -35,6 +35,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
 import type { Exec } from "../exec/index.ts";
+import { detachedAt, onlyDeleted } from "./history.ts";
 import { readPlain } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 
@@ -92,11 +93,15 @@ export function moveAside(
  * Why git would keep the tree moved aside, as its remove does without
  * `--force`, or nothing when it may go: a submodule checked out in it,
  * or anything `git status` says, untracked files included whatever the
- * repository's settings would hide.
+ * repository's settings would hide. Where `deletedAt` names the commit
+ * a snapshot was pinned at, files deleted and not staged keep it only
+ * if its HEAD has left that commit or names a branch
+ * ({@link onlyDeleted}, {@link detachedAt}).
  */
 export async function whyGitKeeps(
 	exec: Exec,
 	aside: string,
+	deletedAt?: string,
 ): Promise<string | undefined> {
 	// Split on NUL, since git quotes a path it would print oddly otherwise,
 	// and a quoted name finds no submodule's `.git` beneath it.
@@ -123,9 +128,15 @@ export async function whyGitKeeps(
 		"--untracked-files=normal",
 	]);
 	if (status.code !== 0) return said(status);
-	return status.stdout.trim() === ""
-		? undefined
-		: "it contains modified or untracked files";
+	if (status.stdout.trim() === "") return undefined;
+	if (
+		deletedAt !== undefined &&
+		onlyDeleted(status.stdout) &&
+		(await detachedAt(exec, aside, deletedAt))
+	) {
+		return undefined;
+	}
+	return "it contains modified or untracked files";
 }
 
 /** Where a put-back left the tree, and what went wrong on the way. */

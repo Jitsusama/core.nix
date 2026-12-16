@@ -43,7 +43,7 @@ async fn counted_for(
     })
     .await
     .expect("the worker's run");
-    let counted = crate::unlike::read(&state, began);
+    let counted = crate::unlike::read(&crate::unlike::kept_in(&state, "work"), began);
     assert!(
         counted.kinds.values().all(|kind| began <= kind.first),
         "nothing is counted from before the node stood: {counted:?}"

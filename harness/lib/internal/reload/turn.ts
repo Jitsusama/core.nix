@@ -265,18 +265,18 @@ export function giveTurnBack(
  * asked: a runtime replaced inside those moments is let go at once,
  * where a timer made in its follower kept its whole copy of the code
  * until it fired. Keep this module's imports small for that reason;
- * tests/host/end-to-end/reload-frees.test.ts weighs what a reload
- * leaves.
+ * tests/host/end-to-end/reload-frees.test.ts counts what a reload
+ * leaves, and waits first for every timer set here to have fired,
+ * which it finds by the name of the function they call.
  */
 export function giveTurnBackAfter(
 	session: string,
 	since: number,
 	afterMs: number,
 ): void {
-	const settling = setTimeout(
-		() => giveTurnBack(session, undefined, 1, since - 1),
-		afterMs,
-	);
+	const giveSettledTurnBack = () =>
+		giveTurnBack(session, undefined, 1, since - 1);
+	const settling = setTimeout(giveSettledTurnBack, afterMs);
 	settling.unref?.();
 }
 
