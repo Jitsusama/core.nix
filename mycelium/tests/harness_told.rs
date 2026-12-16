@@ -134,8 +134,10 @@ fn a_unit_that_says_the_harnesss_folder_as_nothing_tells_the_node_of_none() {
     drop(node);
 }
 
-/// A commit, whole, and another.
+/// A commit, whole.
 const COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+/// Another commit, whole.
 const OTHER: &str = "fedcba9876543210fedcba9876543210fedcba98";
 
 /// A link `name` under `home` to a harness laid there in a folder
@@ -161,12 +163,25 @@ fn starts_under(home: &Path) -> Value {
     machine.get("starts_under").cloned().unwrap_or(Value::Null)
 }
 
-/// What a node says of a link it is told and takes, and what it
-/// says after that where no link stands there.
+/// What a node says of a link it is told and takes.
 const LINK_TAKEN: &str = "as the link its sessions' harness stands at";
+
+/// What it says after that where nothing stands there.
 const NO_LINK: &str = "and no link stands there, so kestrel says nothing of what its sessions \
                        start under until one does; lay the link, or tell the node another by \
                        --harness-link or MYCELIUM_HARNESS_LINK in its unit";
+
+/// What it says after that where what stands there is no link.
+const NOT_A_LINK: &str = "and what stands there is no link, so kestrel says nothing of what its \
+                          sessions start under while it stands; tell the node the link that \
+                          leads to the harness's build, by --harness-link or \
+                          MYCELIUM_HARNESS_LINK in its unit";
+
+/// What it says after that, and after why, where it can't look at
+/// the place.
+const UNSEEN: &str = "so kestrel says nothing of what its sessions start under until it can; \
+                      let the node's account search the folders above the link, or tell the \
+                      node another by --harness-link or MYCELIUM_HARNESS_LINK in its unit";
 
 /// The second the link `link` was pointed, by its own time.
 fn pointed(link: &str) -> u64 {
@@ -224,15 +239,17 @@ fn a_link_said_with_a_slash_after_it_is_read_as_the_link_it_names() {
     assert_eq!(
         says["since"].as_u64(),
         Some(pointed(&link)),
-        "since the link's own time, not its build's: {says}"
+        "since the link's own time: {says}"
     );
     drop(node);
 }
 
 // A node told a link where none stands as it starts says so once,
-// with what its keeper can do, and serves; a folder in the link's
-// place is no link, so the same line is said of it. A link laid
-// there after is read at the next measure, with no start between.
+// with what its keeper can do, serves, and says nothing of what its
+// sessions start under: it reads the link it was told alone. A link
+// laid there after is read at the next measure, with no start
+// between. A folder in the link's place is no link, which the node
+// says of it once, in words of its own, and says nothing of it.
 #[test]
 fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() {
     let home = tempfile::tempdir().expect("a home");
@@ -243,10 +260,7 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     let absent = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {NO_LINK}");
     assert_eq!(said(home, &absent), 1, "said once, whole");
     let says = starts_under(home);
-    assert_ne!(
-        says["commit"], COMMIT,
-        "no link, so no commit of it: {says}"
-    );
+    assert_eq!(says, Value::Null, "no link there, so nothing is said");
     assert_eq!(
         link_to(home, "current", COMMIT),
         link,
@@ -264,11 +278,43 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     fs::write(folder.join("share/agentic-harness/commit"), COMMIT).expect("its file");
     let folder = folder.to_str().expect("a path of plain words");
     let node = started_with(other, &[], Some(("MYCELIUM_HARNESS_LINK", folder)));
-    let absent = format!("mycelium: kestrel's node is told {folder} {LINK_TAKEN}, {NO_LINK}");
-    assert_eq!(said(other, &absent), 1, "a folder is no link, said once");
+    let no_link = format!("mycelium: kestrel's node is told {folder} {LINK_TAKEN}, {NOT_A_LINK}");
+    assert_eq!(said(other, &no_link), 1, "a folder is no link, said once");
+    assert_eq!(said(other, LINK_TAKEN), 1, "and nothing more is said of it");
     let says = starts_under(other);
-    assert_ne!(says["commit"], COMMIT, "a folder says nothing: {says}");
+    assert_eq!(says, Value::Null, "a folder says nothing");
     drop(node);
+}
+
+// A node told a link under a folder its account can't search can't
+// look at the place: it says so once as it starts, with the error's
+// own words and what its keeper can do, never that no link stands
+// there, serves, and says nothing of what its sessions start under.
+// An account that searches any folder is held to none of it.
+#[test]
+fn a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words() {
+    use std::os::unix::fs::PermissionsExt;
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let shut = home.join("shut");
+    fs::create_dir(&shut).expect("a folder laid");
+    let link = link_to(&shut, "current", COMMIT);
+    let mode = |bits| fs::set_permissions(&shut, fs::Permissions::from_mode(bits));
+    mode(0o000).expect("the folder shut");
+    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &link)));
+    let says = starts_under(home);
+    drop(node);
+    mode(0o700).expect("the folder opened again");
+    let unseen = format!(
+        "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which its node can't look at: \
+         Permission denied (os error 13), {UNSEEN}"
+    );
+    assert_eq!(said(home, &unseen), 1, "said once, whole");
+    assert_eq!(said(home, LINK_TAKEN), 1, "and nothing more is said of it");
+    assert_eq!(says, Value::Null, "a place not looked at says nothing");
 }
 
 // A node given the flag, whose unit says the variable too, reads the
