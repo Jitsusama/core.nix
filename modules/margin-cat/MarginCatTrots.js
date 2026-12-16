@@ -123,15 +123,16 @@ function galloped(drawing) {
     return ((drawing % GALLOPS) + GALLOPS) % GALLOPS;
 }
 
-// The steps of its way from `from` to `to`, far along the ledge, as near() gives them:
-// coming to a stop where it `stops`, else setting off from a stand. The far part is a
+// The steps of its way from `from` to `to`, far along the ledge, as near() gives them,
+// `how` said: coming to a stop where it `stops`, else setting off from a stand. The far part is a
 // frame a step, a pixel or two each, its drawing the next stride each few pixels it
 // covers, as its visit at play is drawn. Its gait is the one for the ground it trots
 // `over`, this way's unless said: half a way goes at the whole way's. Where it
 // `hurries` it gallops from that near the stand at this end, and at none of its paces
 // past `hurries.most`, the one the other half of its way has where the two meet; and
 // its steps beside the stand are the brisk ones (near()).
-function far(from, to, stops, over, hurries) {
+function far(from, to, how) {
+    const { stops, over, hurries } = how;
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
     const close = Math.min(span, NEAR);
@@ -245,10 +246,10 @@ function between(from, to, hurries) {
     const middle = from + along * meets;
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
-    const back = far(middle, to, true, over,
-        hurries ? { from: runs.back, most: band(meets, runs.out) } : undefined);
-    const out = far(from, middle, false, over,
-        hurries ? { from: runs.out, most: band(span - meets, runs.back) } : undefined);
+    const back = far(middle, to, { stops: true, over,
+        hurries: hurries ? { from: runs.back, most: band(meets, runs.out) } : undefined });
+    const out = far(from, middle, { stops: false, over,
+        hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back) } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
     const last = out[out.length - 1];
     const turned = back[0].stride - (one ? 0 : 1) - last.stride;
@@ -293,7 +294,7 @@ function between(from, to, hurries) {
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to, at.hurries)
-        : far(from, to, at.stops, at.over);
+        : far(from, to, { stops: at.stops, over: at.over });
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
