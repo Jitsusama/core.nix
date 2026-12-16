@@ -90,8 +90,10 @@
 # the person (`wanting`) where the landing machine doesn't say a
 # carry onto it lays that again (`wants`), which no word here asks
 # past, one whose presence the list doesn't hold, one with no quest,
-# one whose quest has another session on the machine or on a second
-# machine, and one this program asked thirty times inside thirty
+# one that ended and waits for no start, one whose quest has another
+# session on the machine or on a second machine (one that ended is
+# none, unless it waits parked for its holder to start it again), and
+# one this program asked thirty times inside thirty
 # minutes, which it keeps in `asked.tsv` under its state folder. One
 # the person spoke to inside a day is passed over for that never: it
 # is asked after the others each time round, as is one whose word of
@@ -707,6 +709,7 @@ while :; do
 			elif [[ "$answer" == *"$unheard"* ]]; then
 				later "$address" "$quest" "its carry was refused, and nothing moved: $said"
 			else
+				said=$(refusal_of "$answer")
 				pass "$address" "$quest" "its carry was refused, and nothing moved: $said"
 			fi
 			continue

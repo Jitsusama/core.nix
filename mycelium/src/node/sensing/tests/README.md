@@ -10,6 +10,9 @@ reads their helpers (`sensing_node`, `runs_pi`, `presence`, `settled`):
   keeps of its senses and at which fence, and when what it senses wakes
   it: once a while, by no move a lane alone said, and only at an
   address its park answers to.
+- `sensed_by.rs`: what a receptor's record says its node counted of
+  the cells it reads for: how many hold a taken sense of its source,
+  and how often a moved unit of it was passed to one.
 - `table_again.rs`: the node's table of senses taken again as its
   file is rewritten, with no restart.
 - `waits.rs`: the node's waits on what a cell senses. How many asks a

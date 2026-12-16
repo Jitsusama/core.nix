@@ -102,7 +102,10 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         // A hold says nothing more until it ends, when it is gone.
         (open, vec!["waiting_on"]),
         (words, vec!["taken_up", "answered", "failed"]),
-        (receptors, vec!["state", "read_at", "counts", "wanted"]),
+        (
+            receptors,
+            vec!["state", "read_at", "counts", "wanted", "sensed_by", "fed"],
+        ),
         (builders, vec!["state", "said", "heard_at"]),
         // What was kept of a carry never changes; how it stands does.
         (carries, vec!["state", "refused", "stuck", "failed"]),

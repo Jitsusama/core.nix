@@ -103,6 +103,7 @@ mod moved;
 mod parked;
 pub(super) mod rolled;
 mod rousing;
+mod sensed_by;
 mod shut;
 mod table;
 
@@ -949,7 +950,7 @@ impl Sensing {
         self.told.subscribe()
     }
 
-    /// Told as what [`Self::wanted_of`] says may have moved.
+    /// Told as what [`Self::counted_of`] says may have moved.
     pub(super) fn counted(&self) -> watch::Receiver<u64> {
         self.counted.subscribe()
     }
@@ -1446,11 +1447,11 @@ impl Sensing {
         }
         paced.retain(|_, said| !said.idle());
         let covered = covering(&cells, cover, now);
-        let changed = covered != *cover;
-        *cover = covered;
+        let changed = std::mem::replace(cover, covered) != *cover;
+        let sensed = sensed_by::moved(was, &cells);
         *was = cells;
         lines.extend(self.tray.stand_asked(was, asked, now));
-        (lines, changed, changed || first)
+        (lines, changed, changed || first || sensed)
     }
 
     /// Tells the cover's watchers where it `changed`, and those of
@@ -1506,28 +1507,6 @@ impl Sensing {
             .collect();
         *said = out;
         lines
-    }
-
-    /// How many units of the cover, and of what rooms ask of beside
-    /// it, are of `source`, for its receptor's record to say: what
-    /// cells of this machine and its rooms want of it, counted here
-    /// and never said by the receptor. None where the node knows
-    /// no count, which isn't that no cell wants it: of a source no
-    /// sense is read for, being neither `changes` nor one the table
-    /// read as the node started says, as most of the seven that count
-    /// for a person are; before a gathering is kept; and once
-    /// gatherings have stopped for a [`STOOD_AT_MOST`].
-    pub(super) fn wanted_of(&self, source: &receptor::Source) -> Option<usize> {
-        let name = source.name();
-        if name != changes::SOURCE && !self.tray.says(name) {
-            return None;
-        }
-        let held = self.lock();
-        held.gathered.then(|| {
-            held.read()
-                .filter(|(unit, _)| unit.source() == name)
-                .count()
-        })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -1817,6 +1796,7 @@ mod tests {
     mod left_out;
     mod marked;
     mod parked;
+    mod sensed_by;
     mod table_again;
     mod waited;
     mod waits;
