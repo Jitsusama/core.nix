@@ -521,10 +521,14 @@ impl<S: Store> Shared<S> {
     /// Why what `session` wrote is read to no session of another
     /// machine, where its quest says it is none of this realm's:
     /// the quest's README says a realm that is not this node's, or
-    /// the quest keeps its documents home. A session on no quest,
-    /// one this node keeps no store to read a quest in, and one
-    /// whose quest's README can't be read or says no realm is of
-    /// the realm of the node that keeps it, and is read.
+    /// the quest's README marks it to keep its documents home, by
+    /// what is on the disk ([`super::readme_says_home`]) and not by
+    /// the reading that keeps what can't be read. A session on no
+    /// quest, one this node keeps no store to read a quest in, and
+    /// one whose quest's README isn't there, is cut short before
+    /// any mark or says no realm is of the realm of the node that
+    /// keeps it, and is read. A store that is there and can't be
+    /// read now says neither, and the session stays until it can.
     fn said_anothers(&self, session: &str) -> Result<(), Stays> {
         let quest = (self.lock().state.each_session())
             .find(|one| one.id == session)
@@ -536,10 +540,10 @@ impl<S: Store> Shared<S> {
         if readme.is_some_and(|(_, readme)| names_another(readme, &self.realm)) {
             return Err(Stays::Anothers);
         }
-        if super::kept_home(&places.quests, &quest) {
-            return Err(Stays::KeptHome);
+        match super::readme_says_home(&places.quests, &quest) {
+            Ok(super::OnDisk::Marked) | Err(_) => Err(Stays::KeptHome),
+            Ok(super::OnDisk::Unmarked | super::OnDisk::Unsure) => Ok(()),
         }
-        Ok(())
     }
 
     /// Keeps what the judge answered of `session` on `road` as a
