@@ -153,12 +153,27 @@ impl Home {
         self.root().join("node.log")
     }
 
+    /// The folder that goes first on the search path of every command
+    /// run in this home: a program laid there stands in for the
+    /// machine's own of that name, as a worker's `ssh` does.
+    pub fn searched_first(&self) -> PathBuf {
+        self.root().join("bin")
+    }
+
     /// `mycelium` as run in this home and realm, with `words` after
     /// the realm, its input empty.
     pub fn command(&self, mycelium: &Path, words: &[&str]) -> Command {
         let mut command = Command::new(mycelium);
         for name in NOT_INHERITED {
             command.env_remove(name);
+        }
+        let searched = std::env::var_os("PATH").unwrap_or_default();
+        let searched =
+            std::iter::once(self.searched_first()).chain(std::env::split_paths(&searched));
+        // A folder whose name holds a colon can't go on a search path;
+        // the path is then left as it was, and a stand-in is not found.
+        if let Ok(searched) = std::env::join_paths(searched) {
+            command.env("PATH", searched);
         }
         command
             .args(["--realm", REALM])

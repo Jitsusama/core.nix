@@ -84,7 +84,7 @@ function presenceFolder(): string {
 }
 
 /** A quest's folder, whose last six letters are its cell's address. */
-const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]{6}$/;
+const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]{6}$/;
 
 /** Another change a description names, by `#123` or a `/pull/123` link. */
 const NAMED_CHANGE = /(?:#|\/pull\/)(\d{3,})\b/g;

@@ -145,7 +145,7 @@ QtObject {
             return { title: session.title, line: String(beside.one.said || session.title),
                 want: beside.one };
         const agents = now.source("agents");
-        return { title: session.title,
+        return { title: session.title, first: true,
             line: String(agents?.askedOf?.(session.address) || session.title),
             want: agents?.wantOf(session.address) ?? null };
     }
@@ -156,9 +156,17 @@ QtObject {
     // holds up where its want carries them apart (`parts`, as LNDDM0 and
     // this agreed them, 2026-12-16), and else what led to it only as its
     // whole question does past its own line (Letters.ledBy), holding up
-    // its session. The options its parts list, and the one it would
+    // its session. A thing to do that blocks any holds up its session, or
+    // what it says it does where others wait on that session, as one
+    // standing not presenting says how many (NotPresenting.js's toDo).
+    // The options its parts list, and the one it would
     // choose, are said under what led to it only where it serves no
-    // answers, which are its rows (Letters.labelled). A piece says
+    // answers, which are its rows (Letters.labelled); and the one it would
+    // choose not there either where a row of its agrees to it, so it's
+    // said once (E6N55C, 2026-12-16: "the choice is said once, on the
+    // row"). That row is its session's first ask's alone, heard (Now.qml's
+    // wantRow), so one kept unheard or asked beside says it above still.
+    // A piece says
     // what its letter holds past its notice (Piece.qml's letter): what
     // he's to do and what happens otherwise, or when it began and who is
     // in it, and nothing where it has neither.
@@ -168,19 +176,23 @@ QtObject {
             const parts = asked.want?.parts ?? {};
             const served = (asked.want?.answers?.choices ?? []).length > 0;
             const led = parts.ledTo || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want));
+            const agreed = asked.first === true && Letters.goesWith(asked.want,
+                Words.of("on:waiting:goWith").tells?.yes) !== null;
+            const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led, labelled: Letters.labelled(served ? null : parts, tells),
+                led, labelled: Letters.labelled(served ? null : listed, tells),
                 since: thing.since };
         }
         if (thing.from === "todo") {
             const each = thing.item.toDo;
-            const session = WaitingOnYou.session(each);
+            // Its cell, as For You stands it under one: the session behind it.
+            const session = thing.item.cell();
             const steps = (Array.isArray(each.steps) ? each.steps : [])
                 .map((step, at) => `${at + 1}. ${step}`);
             return { triggered: WaitingOnYou.questOf(each) || session?.title || each.title,
                 is: each.title, holds: Number(thing.item.thing.blocks ?? 0) > 0
-                    ? session?.title ?? "" : "",
+                    ? String(each.holds || session?.title || "") : "",
                 led: [String(each.why ?? "")].concat(steps).filter(part => part !== "")
                     .join("\n"), since: thing.since };
         }
@@ -227,7 +239,9 @@ QtObject {
     // he must compare"; `noteStands`). One too long for its row is cut
     // there at a whole word, and is whole at the row's side once he's on
     // it: its drawer is that note, which the launcher shows only where
-    // the row cut it (Launcher.qml's drawerOf). An ask's other acts, to
+    // the row cut it (Launcher.qml's drawerOf). The row that agrees to the
+    // choice of an ask serving no answers is one of them, what follows it
+    // being that choice (Now.qml's goWith). An ask's other acts, to
     // deal with it or put it off, may stand `below` the fold where its
     // card, as tall as its screen lets it be, can't hold them with what
     // led to it, its question and its answers (E6N55C, 2026-12-16: "«Deal
@@ -249,8 +263,8 @@ QtObject {
         const acts = inside.filter(row => row !== null).map(row => {
             const answer = follows.find(one => one.label === row.copies && one.side === row.side)
                 ?? follows.find(one => one.label === row.copies && one.side === undefined);
-            const leads = Letters.oneLine(answer?.description);
-            if (thing.from === "session" && answer === undefined)
+            const leads = Letters.oneLine(answer?.description ?? row.goesWith);
+            if (thing.from === "session" && answer === undefined && leads === "")
                 return Object.assign({}, row, { below: true });
             return leads === "" ? row : Object.assign({}, row, {
                 note: leads,

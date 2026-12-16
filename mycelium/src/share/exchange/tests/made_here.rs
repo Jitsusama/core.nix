@@ -9,7 +9,7 @@ const MADE: &str = "QEST-20261211-MADE01";
 
 /// What tern's log says of each quest its walk shares, past its id.
 const SHARED: &str = "a quest made here that nothing had shared, as its link to skiff looked: \
-                      skiff takes it up where it holds no quest of that id and fewer than 64 \
+                      skiff takes it up where it holds no quest of that id and fewer than 1024 \
                       quests this machine began stand there";
 
 /// What tern's log says of a quest its walk was refused, before why.

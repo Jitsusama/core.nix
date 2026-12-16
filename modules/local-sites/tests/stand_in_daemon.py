@@ -48,6 +48,10 @@ class StandIn:
         self.asked: dict[str, dict[str, object]] = {}
         self.connections: list[socket.socket] = []
         self.server: socket.socket | None = None
+        # Every steer it was asked, whole but for its id, and why it refuses the next ones,
+        # in the words it answers, or None while it takes them as put on kestrel.
+        self.steers: list[dict[str, object]] = []
+        self.refuses: str | None = None
 
     def start(self) -> Self:
         """Listen on the socket, as the daemon starting does."""
@@ -154,6 +158,14 @@ class StandIn:
             self._send(conn, {"id": ask_id, **hello})
         elif verb == "health":
             self._send(conn, {"id": ask_id, "state": "answering"})
+        elif verb == "steer":
+            with self.lock:
+                self.steers.append({key: said for key, said in ask.items() if key != "id"})
+                refuses = self.refuses
+            if refuses is None:
+                self._send(conn, {"id": ask_id, "steered": {"machine": "kestrel"}})
+            else:
+                self._send(conn, {"id": ask_id, "error": {"code": "refused", "message": refuses}})
         elif verb in {"list", "watch"} and kind in self.records:
             with self.lock:
                 records = list(self.records[kind].values())

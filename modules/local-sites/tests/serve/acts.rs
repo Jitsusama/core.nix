@@ -5,7 +5,10 @@
 //! words; a second for a session refused while the first waits; one the
 //! node never took told apart from one it took and never answered; the
 //! node's own refusal told with its why; and acts counted among the asks
-//! a daemon may keep waiting.
+//! a daemon may keep waiting. Before any of it a page's `hello` says what
+//! it may ask: the feed's acts on the acting name, none on a plain name
+//! with where it may, and none with nowhere on a feed that names none.
+//! And after each a line is kept: who asked what, and what came of it.
 
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
@@ -43,6 +46,62 @@ pub fn act(page: &mut WebSocket<TcpStream>, id: u64, act: &str, address: &str) {
 /// The error a page is answered under `id`, by its code and its words.
 fn error(id: u64, code: &str, message: &str) -> Value {
     json!({"id": id, "error": {"code": code, "message": message}})
+}
+
+/// What `page` is answered when it says hello.
+pub fn hello(page: &mut WebSocket<TcpStream>) -> Value {
+    ask(page, &json!({"id": 1, "ask": "hello"}));
+    told(page)
+}
+
+#[test]
+fn a_page_on_the_acting_name_is_told_the_acts_its_feed_takes() {
+    let served = served("hello-acts");
+    let said = hello(&mut live_page(&served, "acts"));
+    assert_eq!(
+        said["acts"],
+        json!(EVERY),
+        "a page that may act wasn't told the acts its feed takes: {said}"
+    );
+    assert_eq!(
+        said.get("acting"),
+        None,
+        "a page on the acting name was told to go somewhere to act: {said}"
+    );
+}
+
+#[test]
+fn a_page_on_a_plain_name_is_told_no_act_and_where_it_may_ask_one() {
+    let served = served("hello-plain");
+    let said = hello(&mut own_page(&served, "acts"));
+    assert_eq!(
+        said["acts"],
+        json!([]),
+        "a page barred from acting was told an act it may ask: {said}"
+    );
+    assert_eq!(
+        said["acting"],
+        json!(live_origin(&served)),
+        "a page on a plain name wasn't told the origin that may act: {said}"
+    );
+}
+
+#[test]
+fn a_feed_that_names_no_act_sends_no_page_anywhere_to_act() {
+    let served = served("hello-no-acts");
+    for mut page in [own_page(&served, "node"), live_page(&served, "node")] {
+        let said = hello(&mut page);
+        assert_eq!(
+            said["acts"],
+            json!([]),
+            "a feed that names no act told a page one: {said}"
+        );
+        assert_eq!(
+            said.get("acting"),
+            None,
+            "a feed that names no act sent a page off to act: {said}"
+        );
+    }
 }
 
 #[test]
@@ -288,6 +347,44 @@ fn what_the_node_refuses_is_told_with_its_why() {
     let mut page = live_page(&served, "acts");
     act(&mut page, 1, "wake", NOBODY_BY);
     assert_eq!(told(&mut page), error(1, "node-refused", NOBODY));
+}
+
+#[test]
+fn each_act_asked_is_kept_in_a_line_saying_who_asked_and_what_came_of_it() {
+    let served = served("kept");
+    let port = served.port;
+    let mut live = live_page(&served, "acts");
+    act(&mut live, 1, "pause", "skiff7");
+    told(&mut live);
+    act(&mut live, 2, "wake", NOBODY_BY);
+    told(&mut live);
+    let mut plain = own_page(&served, "acts");
+    // His words to a session are no part of the line, and a line's end a
+    // page says starts no line of its own.
+    ask(
+        &mut plain,
+        &json!({"id": 3, "ask": "act", "act": "stop\nact: close", "address": "SKIFF7",
+            "text": "his words"}),
+    );
+    told(&mut plain);
+    assert_eq!(
+        served.kept(),
+        [
+            format!(
+                "act: pause for SKIFF7, asked by a page at http://{LIVE}:{port}: \
+                 done on {MACHINE}"
+            ),
+            format!(
+                "act: wake for {NOBODY_BY}, asked by a page at http://{LIVE}:{port}: \
+                 node-refused: {NOBODY}"
+            ),
+            format!(
+                "act: stop act: close for SKIFF7, asked by a page at \
+                 http://localhost:{port}: refused: only a page at http://{LIVE}:{port} may act"
+            ),
+        ],
+        "the server didn't keep a line for each act asked of it"
+    );
 }
 
 #[test]

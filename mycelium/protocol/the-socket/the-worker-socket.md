@@ -1008,6 +1008,11 @@ naming anything else, a document with no quest, or a quest beside
 `after` is refused, as is one asked after a presence. Nothing asked
 so starts, ends or steers anything.
 
+`{"Chemosense": {"words", "most"}}`, a connection's first and only
+ask, asks which of those quests say a need's words, and is answered
+as the node's own socket answers it, to a hold that reads the quests
+and to no other ([Chemosense](chemosense.md#chemosense)).
+
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
 in and to the fence this node said it started that hold in, judged as
@@ -2004,8 +2009,8 @@ that ties its quest to either, since no map reads such a tie: who
 asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
 named. It may name the `quest` its lane works, by that quest's id:
-the lane is then told `Work them in quest ID: load it now, with quest
-load ID, and make none. If that load is refused, say so to ASKER in
+the lane is then told `Work them in hypha ID: extend it now, with hypha
+extend ID, and make none. If that is refused, say so to ASKER in
 the refusal's own words and do nothing more.` in place of the words
 that have it make a quest, and answers as it would have.
 That is all the key does. The node shares no quest and checks no
@@ -2539,7 +2544,7 @@ anything is refused whole, so a word a later build gives it is never
 read as none by this one. The asker is the session the node lists in
 the hold the kernel shows the connection's process below, judged as
 a sprout's is. The node answers
-`{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address"}]}}}`:
+`{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address", "end_asked"}]}}}`:
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
 one it was sprouted from, with the machine the book says it landed
@@ -2549,13 +2554,21 @@ the order of their machines and then of their holds. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than
-one is. A reader given a lane with no address can't tell whose the
-lane is, so it ends nothing by it. A lane that ended is left out, by
+one is, and where more than one session claims the hold, listed or
+not, since an `EndStarted` of it is refused then. A reader given a
+lane with no address can't tell whose the lane is, so it ends
+nothing by it. `end_asked`: when this node asked the lane's machine
+to end it, said while no answer to that has come. The lane may have
+ended since: it is told so until the answer comes, this node sees a
+session run in the lane's hold at ten looks a minute apart, ten
+minutes or more after it asked, or two days pass. Left out of a lane
+no end was asked of. A lane that ended is left out, by
 what this node keeps of an end: one that landed here, once how it
 ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
-beside, while this node keeps that it relayed an end of it, which is
-two days, or until it sees that hold run on (above). A machine
+beside, while this node keeps that its machine answered an end this
+node relayed, which is two days, or until it sees that hold run on
+(above). A machine
 beside says nothing over a link of a lane that ended there with no
 end asked through this node, so such a lane is told still, with no
 address once no session is listed in its hold, until the book lets
@@ -2923,7 +2936,7 @@ a word it doesn't know, reads the sentence in its place, which beside
 any word holds `is shared here` after the quest's id. Of one shared by
 the ask the sentence says
 that the machine that made the worker machine takes it up at its next
-look where it holds no quest of that id and fewer than 64 quests this
+look where it holds no quest of that id and fewer than 1,024 quests this
 worker machine began stand there, which the worker machine can't count,
 and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of

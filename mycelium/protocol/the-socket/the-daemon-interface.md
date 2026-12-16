@@ -2104,14 +2104,19 @@ session is read on its own machine alone. Which it was is kept
 on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
-`road` (`entries` for this one), the `session` by its id and the
+`road` (`entries` for this one, `carry` for a session carried off
+the machine: Carrying a Quest), the `session` by its id and the
 `answer`, `may-leave` or why its words stayed: `no-quest`,
 `no-store`, `not-shown` or `kept-home`. A line is kept, and said
 in the node's log, once a day for each road, session and answer
 by what this run of the node has said, so the sessions kept back
 are counted by their ids, not by the lines; a day's file takes no
 more past 1 MiB, which the log says once, and a day's is let go
-after fourteen. The
+after fourteen. One more `answer` is kept, `persons-word`: a
+session the judge refused that was carried all the same because
+the person's own login asked its carry with the key
+`"though_unshown": true` (Carrying a Quest), a line for every
+such carry and not once a day. The
 word is another node's, so it is weighed only where the ask says
 `proven` and the process that says so is a link's end, judged as
 the process that says `made` of an `EntriesFor` is and held to the
