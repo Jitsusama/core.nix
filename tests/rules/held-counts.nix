@@ -452,6 +452,12 @@
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
 # asserts another: repeated lines fell to the 37726 counted with it.
+# On 16 December For You's rows went under four menus, so each VM test
+# that reads one walks a level more and says which menu holds it. The
+# walk's step is the desktop's own (`step_into`), outside these lines;
+# what is left is the menus read as they stand, where a count, a lead
+# or an empty menu's words show only with the daemons that fill them:
+# VM tests' lines rose by 54, to 49754.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -468,11 +474,11 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49700;
+    vm-test-lines = 49754;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-15";
+    vm-test-lines = "2026-12-16";
   };
 }

@@ -1244,7 +1244,7 @@ def walk_passwords_for_you(desktop: Desktop) -> None:
 
 
 def into_the_todo(desktop: Desktop) -> None:
-    """Open Now, step into For You and rest on the to-do for what the last check found."""
+    """Open Now, step into For You's Needs You and rest on the to-do the last check left."""
     desktop.as_account("qs ipc call launcher collection on")
     desktop.launcher_ready()
     # For You counts it, nothing else waiting on Joel here, once the shell has asked the
@@ -1257,6 +1257,7 @@ def into_the_todo(desktop: Desktop) -> None:
         )
     )
     desktop.step_in("ret")
+    desktop.step_into("Needs You")
     desktop.launcher_until(lambda shown: TODO in shown["rows"])
     desktop.down_to(TODO)
 

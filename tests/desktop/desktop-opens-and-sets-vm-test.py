@@ -394,6 +394,8 @@ def test_the_launchers_sound_chooses_noise_cancelling_by_ear(desktop: Desktop) -
 def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
     """An offer of Choose by Ear is in For You's To Try, and Return goes to its microphone's.
 
+    To Try stands in Might Interest You, the third of For You's menus.
+
     The service leaves it after a call on a microphone not chosen for where it is; the stand-in
     daemon tells it as the trial does. One path: Sound's offer reaching To Try, its trail and its
     name typed from the top reaching Choose by Ear; its words are quickshell's tests/by-ear.qml's.
@@ -415,6 +417,7 @@ def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
     desktop.launcher_ready()
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "For You")
     desktop.step_in("ret")
+    desktop.step_into("Might Interest You")
     desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
     desktop.down_to("To Try")
     desktop.step_in("ret")

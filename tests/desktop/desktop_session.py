@@ -1107,6 +1107,15 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
                 self.previous_row()
         self.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == name)
 
+    def step_into(self, name: str) -> None:
+        """Wait until a row is named so, select it and step into it by Return.
+
+        One level of a walk down the launcher's places, as into one of For You's menus.
+        """
+        self.launcher_until(lambda shown: name in shown["rows"])
+        self.down_to(name)
+        self.step_in()
+
     def in_agents(self) -> None:
         """Open the launcher on Agents, once it lists its top as the agents daemon serves it.
 

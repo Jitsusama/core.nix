@@ -678,6 +678,8 @@ TRYING = (
     " and its branch should stay."
 )
 TRYING_REST = "It asks first, so a slip of the keys loses nothing."
+# The one of For You's four menus that holds To Try, by the name its row says.
+INTEREST = "Might Interest You"
 LANDINGS = [
     {"at": "2026-11-07T11:31:00Z", "ref": "core.nix#2140", "what": STOPPED,
      "url": "https://example.org/core.nix/pull/2140"},
@@ -1068,6 +1070,8 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.machine.send_key("meta_l-o")
     desktop.in_now("For You")
     desktop.step_in()
+    # To Try stands in Might Interest You, the third of For You's menus.
+    desktop.step_into(INTEREST)
     desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
     desktop.down_to("To Try")
     desktop.shoot(f"launcher-for-you-to-try-at-{shot}")
@@ -1111,7 +1115,9 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.machine.send_key("meta_l-o")
     desktop.in_now("For You")
     desktop.step_in()
+    desktop.step_into(INTEREST)
     desktop.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    desktop.step_out()
     desktop.down_to("History")
     desktop.step_in()
     desktop.launcher_until(lambda shown: TRYING in shown["rows"])

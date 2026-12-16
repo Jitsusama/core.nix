@@ -7,8 +7,9 @@
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
 // has waited; the heaviest leads and ties keep the order they came in; a
-// to-do, or a look or a thing to try that blocks or is due, needs him now,
-// and the rest stand in their kind's row, the oldest first among ties; a
+// to-do, or a look or a thing to try that blocks a session, needs him now,
+// one of those only due is his to read today with nobody stuck, and the
+// rest stand in their kind's row, the oldest first among ties; a
 // row's side says its strongest reason; the looks folder's files are read
 // into what waits and what's history, a file that can't be read left out,
 // only one that changed parsed again, and one waiting three days gone quiet;
@@ -203,8 +204,11 @@ QtObject {
         ]).map(one => one.name), ["e", "b", "d", "a", "c"]);
 
         // The bands: a to-do needs Joel now, and a look or a thing to try
-        // only while it blocks a session or is due within the day; the rest
-        // stand in their kind's own row (VKCF3Z, 2026-11-09).
+        // only while it blocks a session; one of those only due within the
+        // day, or overdue, is his to read today with nobody stuck, so it
+        // stands apart and what needs him means one thing (VV0WMB,
+        // 2026-12-15); the rest stand in their kind's own row (VKCF3Z,
+        // 2026-11-09).
         // The bands an item stands in, `all` aside, which holds what two of
         // them do.
         const band = (kind, thing) => {
@@ -214,10 +218,16 @@ QtObject {
         expect("a to-do needs him now", band("do", { kind: "todo" }), ["now"]);
         expect("a look that blocks a session is lifted", band("look",
             { kind: "look", blocks: 1 }), ["now"]);
-        expect("a look due within the day is lifted", band("look",
-            { kind: "look", due: now + 5 * hour }), ["now"]);
-        expect("a look overdue is lifted", band("look", { kind: "look", due: now - hour }),
-            ["now"]);
+        expect("a look due within the day is his to read today, and needs him no more for it",
+            band("look", { kind: "look", due: now + 5 * hour }), ["due"]);
+        expect("a look overdue is too", band("look", { kind: "look", due: now - hour }),
+            ["due"]);
+        expect("a thing to try due within the day is too", band("try",
+            { kind: "look", due: now + 5 * hour }), ["due"]);
+        expect("one that blocks a session needs him now, due or not", band("look",
+            { kind: "look", blocks: 1, due: now - hour }), ["now"]);
+        expect("a to-do due within the day needs him now, as any to-do", band("do",
+            { kind: "todo", due: now + 5 * hour }), ["now"]);
         expect("a look that doesn't goes in To Look At", band("look",
             { kind: "look", since: now - 7 * hour }), ["look"]);
         expect("a look due in three days goes in To Look At", band("look",
@@ -272,8 +282,8 @@ QtObject {
             [25, 25, 10, 10, 5]);
         expect("the rest in their own band", [looked.now.map(one => one.name),
             looked.try.length], [["f"], 0]);
-        expect("no items, five empty bands", ForYou.banded(undefined, now),
-            { now: [], agent: [], agentAt: 0, all: [], look: [], try: [], read: [] });
+        expect("no items, six empty bands", ForYou.banded(undefined, now),
+            { now: [], agent: [], agentAt: 0, all: [], due: [], look: [], try: [], read: [] });
         // What needs him now and what agents ask, whoever is behind each, in
         // one order for For You to lay out by whose it is (ForYouCells.js).
         expect("what needs him now and what agents ask, together, heaviest first",
@@ -293,7 +303,8 @@ QtObject {
         };
         expect("banded a moment before, it still waits", bandAt(dueIn(72), now + 48 * hour - 1),
             ["look"]);
-        expect("banded then, it needs him now", bandAt(dueIn(72), now + 48 * hour), ["now"]);
+        expect("banded then, it is his to read today", bandAt(dueIn(72), now + 48 * hour),
+            ["due"]);
         expect("the soonest of several", ForYou.liftsAt([dueIn(72), lifting("try",
             { kind: "look", due: now + 30 * hour })], now), now + 6 * hour);
         expect("its due given as a time", ForYou.liftsAt([lifting("look", { kind: "look",
@@ -1741,15 +1752,17 @@ QtObject {
             agent: [heldItem("want:A:question:1", 3)], agentAt: 1,
             all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
                 heldItem("item:Say Yes", 1)],
+            due: [heldItem("look:d", 2), heldItem("look:e", 2)],
             look: [heldItem("look:x", 0)], try: [], read: [heldItem("look:y", 0)] };
-        const bandsNamed = shown => ["now", "agent", "all", "look", "try", "read"].map(band =>
+        const bandsNamed = shown => ["now", "agent", "all", "due", "look", "try", "read"].map(band =>
             shown[band].map(one => one.is).join(" ")).concat([shown.agentAt]);
         expect("the bands are the same ones while nothing is left out",
             Gone.shown(heldBands, {}) === heldBands, true);
         expect("and without what is, each in its order, Agents standing where it weighs",
-            bandsNamed(Gone.shown(heldBands, { "item:Sign In": true, "look:y": true })),
-            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:x", "",
-                "", 0]);
+            bandsNamed(Gone.shown(heldBands,
+                { "item:Sign In": true, "look:y": true, "look:e": true })),
+            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:d",
+                "look:x", "", "", 0]);
         stampsHold(expect);
 
         if (failures.length > 0) {

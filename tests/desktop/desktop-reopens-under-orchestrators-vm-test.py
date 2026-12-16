@@ -58,10 +58,12 @@ BACK = 240
 # more for the shell to take in what it is told, stretched on a loaded host as every wait is
 # (vm_helpers.pace).
 WATCH_TELLS = dt.timedelta(seconds=3)
-# Reopen Them All, as the launcher lists it: in Now, where the sessions to reopen wait on
-# him. Agents lists them under Cells' Ended, which its daemon serves and the list leaves out.
+# Reopen Them All, as the launcher lists it: in Now, in For You's Needs You, where the
+# sessions to reopen wait on him. Agents lists them under Cells' Ended, which its daemon
+# serves and the list leaves out.
 REOPEN_ALL = (
-    "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    "collection:on\u203aon:waitingOnYou\u203aon:waitingOnYou:menu:needs"
+    "\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 )
 
 
