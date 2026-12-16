@@ -17,6 +17,7 @@ use crate::declared::Kind;
 use crate::hold::Held;
 use crate::store::Store;
 
+mod arriving;
 mod joined;
 mod started;
 mod steers;

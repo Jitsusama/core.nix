@@ -30,6 +30,7 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { quoted } from "../sandbox/sandbox-shell.ts";
+import { gatewayKeyUnset } from "./fence-gateway-key.ts";
 
 /** Where macOS keeps sandbox-exec, the one program trusted to run it. */
 export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -192,9 +193,11 @@ export interface SeatbeltReach {
 	/**
 	 * Paths outside the home whose rules must hold however the folders
 	 * above them are named: the temporary folder's code caches
-	 * (fence-temp-caches.ts). A Mac's own temporary folder is the
+	 * (fence-temp-caches.ts) and the folders a node serves its sockets in
+	 * (fence-node-folders.ts). A Mac's own temporary folder is the
 	 * person's, so a command could otherwise rename it and leave a link in
-	 * its place, past every rule that names the caches in it.
+	 * its place, past every rule that names the caches in it. Each held
+	 * name is kept from being removed too, though a link stands there.
 	 */
 	readonly heldFromRoot?: readonly string[];
 	/**
@@ -524,9 +527,16 @@ export function seatbeltProfile(
 					...programFolders,
 				]
 					.flatMap((to) => above(to, home))
-					// Nor any folder between the root and a held cache, which a
-					// rename would carry out from under its read-only rule.
-					.concat((reach.heldFromRoot ?? []).flatMap((to) => between("/", to))),
+					// Nor any folder between the root and a held path, which a
+					// rename would carry out from under its read-only rule, nor
+					// the held name itself: its rule names where a link there
+					// leads, so the link could be removed and a folder put there.
+					.concat(
+						(reach.heldFromRoot ?? []).flatMap((to) => [
+							...between("/", to),
+							to,
+						]),
+					),
 			),
 		]
 			// As named too, so a folder that is a link can't be removed and
@@ -574,17 +584,23 @@ const REFUSED = 126;
  * The profile is first tried on `true`, and one that doesn't apply
  * exits 126 saying so, so nothing runs unfenced because the profile
  * failed (ISXEG8, 16 November). The SSH agent's socket goes unnamed,
- * since a Mac has no proxy that signs only for named hosts.
+ * since a Mac has no proxy that signs only for named hosts. Given
+ * `withheld`, as the agent fence gives it, the model gateway's key
+ * goes unnamed too, under those names and under what a budget laid
+ * (`fence-gateway-key.ts`); strict gives none, and hands on what it
+ * did.
  */
 export function seatbeltText(
 	command: string,
 	profile: string,
 	sandboxExec: string = SANDBOX_EXEC,
+	withheld?: readonly string[],
 ): string {
 	const run = (words: string) =>
 		`${quoted(sandboxExec)} -p ${quoted(profile)} ${words}`;
 	return [
 		"unset SSH_AUTH_SOCK",
+		...(withheld ? [gatewayKeyUnset(withheld)] : []),
 		`${run("/usr/bin/true")} || { echo "pi-fence: sandbox-exec didn't apply the fence's profile, so nothing runs (pi may already run inside a sandbox, which a reload checks again)" >&2; exit ${REFUSED}; }`,
 		`exec ${run(`/bin/bash -c ${quoted(command)}`)}`,
 	].join("\n");

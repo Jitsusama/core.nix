@@ -44,6 +44,8 @@ const ASKED_IN = [
 	"Slack thread",
 	"meeting",
 	"calendar",
+	"mail",
+	"email",
 	"call",
 	"transcript",
 	"branch",

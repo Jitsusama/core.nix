@@ -23,6 +23,7 @@ import {
 	drivenOver,
 	link,
 	REFUSED,
+	THREADS,
 	useNodeThePersonAsked,
 	windowHolding,
 } from "../../support/asked-review.ts";
@@ -50,6 +51,16 @@ const written = () =>
 		: [];
 
 beforeEach(() => rmSync(postedFile(), { force: true }));
+
+/** The host's one thread as {@link THREADS} answers it, already resolved. */
+const RESOLVED = {
+	PrReviewThreads: {
+		stdout: THREADS.PrReviewThreads.stdout.replace(
+			'"isResolved":false',
+			'"isResolved":true',
+		),
+	},
+};
 
 describe("a session whose log holds a line of the person's", () => {
 	it("posts a review whatever that line says", async () => {
@@ -107,6 +118,25 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(await reviews()).not.toMatch(REFUSED);
 		expect(posts()).toBe(2);
 	});
+
+	// A thread resolved or reopened says in their name that a remark is
+	// settled or is not, as an answer in it does.
+	it.each([
+		["resolved", 3104, "resolve", {}],
+		["reopened", 3105, "unresolve", RESOLVED],
+	] as const)(
+		"counts a thread %s there as a post in their name",
+		async (did, pull, action, host) => {
+			const ctx = windowHolding("tidy the threads on morgan's change");
+			const { call, posts } = drivenOver(pull, ctx, host);
+
+			const said = await call("review_say", pull, { action, thread: 1 }, ctx);
+
+			expect(said).toContain(`${did} T1`);
+			expect(posts()).toBe(1);
+			expect(written().map((post) => post.what)).toEqual(["remark"]);
+		},
+	);
 });
 
 describe("a session its node says the person asked the start of", () => {
@@ -210,6 +240,24 @@ describe("a session nobody is behind", () => {
 		expect(posts()).toBe(0);
 		expect(written()).toEqual([]);
 	});
+
+	it.each([
+		["resolves", 3128, "resolve", {}],
+		["reopens", 3129, "unresolve", RESOLVED],
+	] as const)(
+		"%s no thread on another's change",
+		async (_does, pull, action, host) => {
+			const ctx = windowHolding();
+			const { call, posts, stub } = drivenOver(pull, ctx, host);
+
+			const said = await call("review_say", pull, { action, thread: 1 }, ctx);
+
+			expect(said).toMatch(REFUSED);
+			expect(posts()).toBe(0);
+			expect(stub.commands.join(" ")).not.toContain("resolveReviewThread");
+			expect(written()).toEqual([]);
+		},
+	);
 
 	it("takes what pi's command line handed it as no line of the person's", async () => {
 		const words = `review ${link(3122)}`;

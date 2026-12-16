@@ -60,18 +60,20 @@ fn columns<const N: usize>(drawn: &mut String, rows: &[[String; N]]) {
     }
 }
 
-/// A `page` of quests ([`super::list`]) from after the quest `after`, as a
-/// person reads it: a row a quest, its id, status, priority and
-/// title, and where the node holds more, how many and how to ask on,
-/// which is said only from an id that is one. Under them come the
-/// quests a worker's node read from other machines, where its page
-/// says any: a row each, opening with the machine it was last read
-/// from. Those are another machine's words, as its name is to this
-/// command, so each is escaped as a record's are, and each word of
-/// the record is cut where it runs long ([`FAR_LISTED`]); one the
-/// page says in no such shape is a row of `-`.
+/// What is said over the quests a worker's node read from other
+/// machines.
+pub const READ_ELSEWHERE: &str = "Read from other machines, each as it was last read:";
+
+/// The words of a `page`'s rows ([`listed`]): of each quest the node
+/// holds its id, status, priority and title, in the page's order, and
+/// of each a worker's node read from another machine, that machine
+/// and then the same four. Those are another machine's words, as its
+/// name is to this command, so each is escaped as a record's are, and
+/// each word of the record is cut where it runs long
+/// ([`FAR_LISTED`]); one the page says in no such shape is a row of
+/// `-`.
 #[must_use]
-pub fn listed(page: &Value, after: Option<&str>) -> String {
+pub fn rows(page: &Value) -> (Vec<[String; 4]>, Vec<[String; 5]>) {
     let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
     let rows: Vec<[String; 4]> = records
         .iter()
@@ -93,28 +95,56 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
             [word(&read["from"]), id, status, priority, title]
         })
         .collect();
+    (rows, read)
+}
+
+/// How many quests the node holds past a `page` and how to ask on,
+/// which is said only from an id that is one; none where it holds no
+/// more.
+#[must_use]
+pub fn more(page: &Value) -> Option<String> {
+    let more = page["more"].as_u64().filter(|more| *more > 0)?;
+    let records = page["records"].as_array().map_or(&[][..], Vec::as_slice);
+    let last = records.last().and_then(|record| record["id"].as_str());
+    Some(match last.filter(|id| is_quest_id(id)) {
+        Some(id) => format!("{more} more: mycelium hyphae list --after {id}"),
+        None => format!("{more} more"),
+    })
+}
+
+/// What is said of a `page` that lists no quest, from after the
+/// quest `after` where one was named.
+fn none_listed(after: Option<&str>) -> String {
+    after.map_or_else(
+        || "The node lists no quest.\n".to_owned(),
+        |after| {
+            format!(
+                "The node lists no quest after {}.\n",
+                controls_escaped(after)
+            )
+        },
+    )
+}
+
+/// A `page` of quests ([`super::list`]) from after the quest `after`, as a
+/// person reads it through a pipe: a row a quest, its id, status,
+/// priority and title, and where the node holds more, how many and
+/// how to ask on ([`more`]). Under them come the quests a worker's
+/// node read from other machines, where its page says any: a row
+/// each, opening with the machine it was last read from ([`rows`]).
+#[must_use]
+pub fn listed(page: &Value, after: Option<&str>) -> String {
+    let (rows, read) = rows(page);
     if rows.is_empty() && read.is_empty() {
-        return after.map_or_else(
-            || "The node lists no quest.\n".to_owned(),
-            |after| {
-                format!(
-                    "The node lists no quest after {}.\n",
-                    controls_escaped(after)
-                )
-            },
-        );
+        return none_listed(after);
     }
     let mut drawn = String::new();
     columns(&mut drawn, &rows);
-    if let Some(more) = page["more"].as_u64().filter(|more| *more > 0) {
-        let last = records.last().and_then(|record| record["id"].as_str());
-        let _ = match last.filter(|id| is_quest_id(id)) {
-            Some(id) => writeln!(drawn, "{more} more: mycelium hyphae list --after {id}"),
-            None => writeln!(drawn, "{more} more"),
-        };
+    if let Some(more) = more(page) {
+        let _ = writeln!(drawn, "{more}");
     }
     if !read.is_empty() {
-        drawn.push_str("Read from other machines, each as it was last read:\n");
+        let _ = writeln!(drawn, "{READ_ELSEWHERE}");
         columns(&mut drawn, &read);
     }
     drawn

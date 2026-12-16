@@ -1,14 +1,19 @@
 /**
  * A session asks its node as it starts whether its start has no
- * person, and no run begins before the answer is in.
+ * person, and no run begins before the answer is in; and what a
+ * reply of such a session that asks its person is sent back with.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
-import { learnsNoPerson } from "../../../extensions/away-workflow/no-person.ts";
+import {
+	askedOfNobody,
+	learnsNoPerson,
+} from "../../../extensions/away-workflow/no-person.ts";
 import {
 	forgetNoPerson,
 	noPersonHere,
+	noPersonSaid,
 } from "../../../lib/internal/session/no-person.ts";
 
 const ROOM = { MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" };
@@ -117,5 +122,24 @@ describe("a session learning whether its start has no person", () => {
 
 		expect(asks, "nobody to ask").toBe(0);
 		expect(noPersonHere(), "a start like any other").toBe(false);
+	});
+});
+
+describe("what an ask of a session with no person is sent back with", () => {
+	it("says its line, then what every road to the person says there", () => {
+		expect(askedOfNobody("may I merge it.")).toBe(
+			`Your last reply asks the person: "may I merge it.". ${noPersonSaid("asked")}`,
+		);
+	});
+
+	it("promises no reader for the line said again", () => {
+		const text = askedOfNobody("may I merge it.");
+
+		expect(text).toContain("decide from what you have or end");
+		expect(text).not.toContain("reaches them");
+	});
+
+	it("cuts a long line short", () => {
+		expect(askedOfNobody("x".repeat(900))).toContain(`"${"x".repeat(400)}…"`);
 	});
 });

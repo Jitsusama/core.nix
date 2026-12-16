@@ -178,7 +178,11 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
-        let first = |ask: &Value| ask["steer"]["want"] == record["answers"]["want"];
+        // One moved up since he answered the record's first (kept.rs's
+        // `moved_up`) stood beside that first, whose answer is kept.
+        let first = |ask: &Value| {
+            ask["steer"]["want"] == record["answers"]["want"] && record["movedUp"] != true
+        };
         if steer.as_ref().is_ok_and(|ask| !first(ask)) {
             return Some(Err(format!(
                 "{address} isn't heard now, and only the first thing it asks is answered \
@@ -947,11 +951,25 @@ fn first_since(wants: &Value) -> Option<&str> {
     (wants["kind"] == "question" && earlier).then_some(first)
 }
 
+/// When a line of Joel's own reached a question's session, where the
+/// session says one came and its reply hasn't settled the ask yet (the
+/// harness's `writtenTo`): a time, as text. Anything else under that
+/// name says nothing, and none is read on another kind, for the reason
+/// `first_since` gives: what is served here keeps an ask out of his
+/// pile.
+fn written_to(wants: &Value) -> Option<&str> {
+    let came = wants["writtenTo"].as_str()?;
+    clock::ms_of(&json!(came))?;
+    (wants["kind"] == "question").then_some(came)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
 /// when, and since when it was first asked where that is earlier
-/// (`firstSince`, there only then); the answers it offers; the parts
+/// (`firstSince`, there only then); when a line of his own reached its
+/// session, until the reply settles it (`writtenTo`, there only
+/// then); the answers it offers; the parts
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
@@ -980,6 +998,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     });
     if let Some(first) = first_since(wants) {
         record["firstSince"] = json!(first);
+    }
+    if let Some(came) = written_to(wants) {
+        record["writtenTo"] = json!(came);
     }
     if let Some(parts) = parts::parts(wants) {
         record["parts"] = parts;
@@ -1945,6 +1966,67 @@ mod tests {
             beside[0]["also"][0]["firstSince"],
             json!("2026-12-16T00:20:00.000Z"),
             "an ask beside its session's first doesn't say when it was first asked"
+        );
+    }
+
+    /// A line Joel writes to an asking session doesn't end its ask: the
+    /// session says when his line came (the harness's `writtenTo`, on a
+    /// question alone) until its reply settles the ask. The record
+    /// carries that time, so his list can show the ask as written to
+    /// and keep it out of the pile. Who the ask is, its sum, its
+    /// answers and its ring are as before his line, so the mark's
+    /// coming and going rings nothing and lifts no putting off.
+    #[test]
+    fn a_question_he_wrote_to_says_when_his_line_came() {
+        let came = json!("2026-12-16T01:30:00.000Z");
+        let written = json!({"kind": "question", "said": "which tide?",
+            "since": "2026-12-16T01:10:00.000Z", "writtenTo": came});
+        let mut plain = written.clone();
+        let _ = plain.as_object_mut().expect("a want").remove("writtenTo");
+        let wants = served(&[asking("SKIFF", "running", &written)]);
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        assert_eq!(
+            (wants[0].get("writtenTo"), as_plain[0].get("writtenTo")),
+            (Some(&came), None),
+            "an ask he wrote to doesn't say when his line came, or one he didn't says one"
+        );
+        for part in ["known", "sum", "answers", "rings", "since", "said"] {
+            assert_eq!(
+                wants[0][part], as_plain[0][part],
+                "his line to an ask changed its `{part}`"
+            );
+        }
+        let said = |at: Value, kind: &str| {
+            let mut want = written.clone();
+            want["writtenTo"] = at;
+            want["kind"] = json!(kind);
+            served(&[asking("SKIFF", "running", &want)])[0]
+                .get("writtenTo")
+                .cloned()
+        };
+        for (at, kind, why) in [
+            (json!("a minute ago"), "question", "no time"),
+            (json!(1_797_380_400_000_i64), "question", "a number"),
+            (json!(""), "question", "nothing"),
+            (Value::Null, "question", "null"),
+            (came.clone(), "approval", "on an approval"),
+        ] {
+            assert_eq!(
+                said(at, kind),
+                None,
+                "a time his line came that is {why} isn't dropped"
+            );
+        }
+        let lead = json!({"kind": "approval", "said": "Run it",
+            "since": "2026-12-16T00:50:00.000Z"});
+        let beside = served(&[asking_all(
+            "SKIFF",
+            &lead,
+            &[standing(&lead, true), standing(&written, true)],
+        )]);
+        assert_eq!(
+            beside[0]["also"][0]["writtenTo"], came,
+            "an ask beside its session's first doesn't say when his line came"
         );
     }
 
@@ -4608,6 +4690,30 @@ mod tests {
             held.kept_answer(&json!({"ask": "not-now", "address": "SKIFF"}), 0),
             None,
             "another ask of an unheard session was read as an answer"
+        );
+    }
+
+    /// What an unheard record serves first since he answered its first
+    /// (kept.rs's `moved_up`) takes no answer here until its session
+    /// is heard: what is kept holds his answer to the first alone, and
+    /// a second told kept went nowhere.
+    #[test]
+    fn an_answer_to_one_moved_up_while_unheard_is_refused_and_says_so() {
+        let want = "question@2026-11-13T05:00:00.000Z";
+        let mut unheard = skiff_asks();
+        unheard[0]["unheard"] = json!(true);
+        unheard[0]["movedUp"] = json!(true);
+        let held = Wants::default();
+        let _ = held.hold(unheard.iter(), 0);
+        let said = json!({"ask": "answer", "address": "SKIFF", "value": "high", "want": want});
+        assert_eq!(
+            held.kept_answer(&said, 0),
+            Some(Err(
+                "SKIFF isn't heard now, and only the first thing it asks is answered from \
+                 here until it is"
+                    .to_owned()
+            )),
+            "an answer to what an unheard record serves moved up was told kept"
         );
     }
 

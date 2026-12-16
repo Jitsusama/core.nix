@@ -119,21 +119,10 @@ export const GUARDS = {
 		name: "world-build-here",
 		class: "form",
 		description:
-			"Refuses a tec build, install or test, a Nix build or check, or a zone's dev environment (dev up, nix develop or shell) of World, on the person's own machine, naming a lent builder or a cloud machine",
+			"Refuses a heavy build on the person's own machine, naming a lent builder or a cloud machine: a build or test by a builder its config tells, and a Nix build or check or a dev environment (nix develop or shell, or a told builder's) in a heavy checkout it tells",
 		// The machine is the person's, and a word that builds go elsewhere
 		// failed three times on 3 December, so a repeat never goes ahead;
 		// the person can turn it off.
-		defaultMode: "block",
-		groups: ["shell"],
-	}),
-	elsewhereHere: declare({
-		name: "elsewhere-here",
-		class: "form",
-		description:
-			"Refuses an elsewhere run that would run on the person's own machine (told --here, on no quest, or placed here), naming a cloud machine",
-		// The machine is the person's, and a word that it checks nothing
-		// didn't hold on 5 December, so a repeat never goes ahead; the
-		// person can turn it off.
 		defaultMode: "block",
 		groups: ["shell"],
 	}),

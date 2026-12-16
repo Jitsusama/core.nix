@@ -106,6 +106,7 @@ import {
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
 import { sessionLeft } from "../../lib/internal/session/left.ts";
+import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
 import {
@@ -179,7 +180,7 @@ import {
 	VOID_UNTOLD,
 	voidUnread,
 } from "./messages.ts";
-import { learnsNoPerson } from "./no-person.ts";
+import { askedOfNobody, learnsNoPerson } from "./no-person.ts";
 import {
 	EVERY_NOTICE,
 	type NoticeKind,
@@ -195,6 +196,11 @@ import {
 	heldWant,
 	stopNotice,
 } from "./reach.ts";
+import {
+	beforeAsking,
+	freshSettleFirst,
+	SETTLE_FIRST_ENTRY,
+} from "./settle-first.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
@@ -272,6 +278,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	let pendingCarry: Job | undefined;
 	const jobWait = freshJobWait();
 	let pendingJobWait: Job | undefined;
+	const settleFirst = freshSettleFirst();
+	let pendingSettleFirst: Job | undefined;
 
 	/** Stop waiting out a quiet stretch: something answered it. */
 	const stopWaiting = () => {
@@ -671,6 +679,49 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		return undefined;
 	};
 
+	/**
+	 * Send a run back once where it ends on an ask nothing says to its
+	 * person yet, to settle what is its own first (settle-first.ts), and
+	 * answer whether it was. Only where somebody reads the session, and
+	 * never while a move waits for it. `PI_SETTLE_FIRST=off` turns it
+	 * off. A session started with no person is sent back the same way
+	 * and never with those words, which promise its ask a reader: with
+	 * its line and that no person is here (no-person.ts), whatever the
+	 * variable says.
+	 */
+	const settlesFirst = (ctx: ExtensionContext, finished: RunSummary) => {
+		const nobody = noPersonHere();
+		const off =
+			(!ctx.hasUI && !hosted()) ||
+			(!nobody && sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off") ||
+			moveWaits(ctx.sessionManager.getSessionId());
+		if (off) {
+			Object.assign(settleFirst, freshSettleFirst());
+			return false;
+		}
+		const asked = here.asksAnew(finished.lastText);
+		const text = nobody
+			? beforeAsking(asked, settleFirst, askedOfNobody)
+			: beforeAsking(asked, settleFirst);
+		if (text === undefined) return false;
+		const job = nobody
+			? startJob("no-person", "decide or end where no person is asked")
+			: startJob("settle-first", "settle what is yours before asking");
+		if (!job) {
+			Object.assign(settleFirst, freshSettleFirst());
+			return false;
+		}
+		// Said in the log, so the count of asks reads it as one that did
+		// not reach them; an ask with no person to reach is none of those.
+		if (!nobody) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+		pendingSettleFirst = job;
+		job.onDelivered(() => {
+			if (pendingSettleFirst === job) pendingSettleFirst = undefined;
+		});
+		job.finish({ summary: text });
+		return true;
+	};
+
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {
 		stopWaiting();
@@ -787,6 +838,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// reads it, whatever they typed into it.
 		if (pendingJobWait?.withdraw()) Object.assign(jobWait, freshJobWait());
 		pendingJobWait = undefined;
+		if (pendingSettleFirst?.withdraw())
+			Object.assign(settleFirst, freshSettleFirst());
+		pendingSettleFirst = undefined;
 		sawTyping();
 		typedHere(ctx, event.text);
 		if (readsLikeDeparture(event.text)) {
@@ -827,8 +881,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		run = NOTHING_RUN;
 		const fromOutside = takeStoppedFromOutside();
 		// A stopped run answers no send-back: the next bare wait starts afresh.
-		if (settledAborted(event) || ran.aborted)
+		if (settledAborted(event) || ran.aborted) {
 			Object.assign(jobWait, freshJobWait());
+			Object.assign(settleFirst, freshSettleFirst());
+		}
 		if (!isAway()) {
 			if (settledAborted(event)) {
 				here.passed();
@@ -837,6 +893,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
 			tookBack(takeBackOnNothingLeft(finished.lastText, wanting, carrying));
+			// An ask sent back to be settled first is not said to them, and
+			// the run that answers it is judged in its place.
+			if (settlesFirst(ctx, finished)) return;
 			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
 			waitForAnswer(ctx, finished);
 			return;

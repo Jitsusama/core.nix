@@ -1438,7 +1438,7 @@ async fn run_paced<S: Store>(
         filed: filed::Filed::default(),
         lender: lends_to(starting.as_ref(), lent || releases, name_booked),
         hand: hand_of(starting.as_ref()),
-        hyphae: hyphae::Answering::new().reading_views(other.views),
+        hyphae: hyphae::Answering::new().heard(&other),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
             lent || releases,
@@ -1802,10 +1802,6 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
 /// How much of the other end's word, a kind or its machine's name, a
 /// skip says and keeps.
 const WORD_SHOWN: usize = 40;
-
-/// How many of the groups a worker's presence lists that don't count
-/// a line names ([`End::counted`]).
-const UNCOUNTED_SHOWN: usize = 3;
 
 /// The names what waits of a worker's is judged by before it is judged
 /// whole, each in lower case, as one reading of presence has them
@@ -4085,7 +4081,7 @@ impl<S: Store> End<S> {
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Away { since, sessions } => self.hear_away(since, sessions),
             Frame::Back { at } => self.hear_back(at),
-            Frame::Bidding { bidding } => self.take_bidding(bidding),
+            told @ (Frame::Bidding { .. } | Frame::Arrangement { .. }) => self.take_said(told),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -4142,6 +4138,7 @@ impl<S: Store> End<S> {
                 reader,
             } => self.hypha_here(ask, (quest, document, by), reader),
             Frame::Senses(asked) => self.senses_here(asked),
+            Frame::Chemosense { ask, sought } => self.chemosense_here(ask, sought),
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
@@ -4352,7 +4349,7 @@ impl<S: Store> End<S> {
             | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Away { .. }
-            | Frame::Back { .. } | Frame::Bidding { .. }
+            | Frame::Back { .. } | Frame::Bidding { .. } | Frame::Arrangement { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each
@@ -4384,7 +4381,8 @@ impl<S: Store> End<S> {
             // What a worker asks to be told of an outside source is
             // weighed as it's answered ([`Self::senses_here`]), by
             // its way in.
-            | Frame::Senses(_) => None,
+            | Frame::Senses(_)
+            | Frame::Chemosense { .. } => None,
         }
     }
 
@@ -7958,8 +7956,7 @@ enum Refused {
 }
 
 /// Why a worker's message isn't taken as it is judged: the ways one
-/// is refused, so what judges one again answers each and can meet no
-/// other.
+/// is refused, so what judges one again answers each and meets no other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
@@ -8003,6 +8000,7 @@ mod tests {
     mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
+    mod chemosense;
     mod entries;
     mod fed_runs;
     mod guards_again;
@@ -8014,6 +8012,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     mod keeps_copies;
+    mod leaves;
     mod left_behind;
     mod lent_machine_starter;
     pub(super) mod makers;
@@ -17877,8 +17876,8 @@ mod tests {
             said(&skiff, &recent(5000, "WCJQSG", n), "@20KSI7");
             said(&kestrel, &recent(5000, "20KSI7", n), "@WCJQSG");
         }
-        // A pipe narrower than one message, so neither end can write its
-        // backlog without the other reading.
+        // A pipe narrower than a message; paused, only a deadlock fails.
+        tokio::time::pause();
         apart_since(&skiff, &kestrel, 60_000);
         let _link = linked(&skiff, &kestrel, 64);
         until(&skiff, |store| store.message_ids(0).len() == 2 * many).await;
