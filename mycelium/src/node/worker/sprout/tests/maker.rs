@@ -3,6 +3,7 @@
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
+use super::ended::asks_socket;
 use super::named::declares_a_worker;
 use super::*;
 use crate::declared::Kind;
@@ -187,6 +188,29 @@ async fn a_strict_hold_sprouts_on_the_machine_that_made_its_own() {
         start.work.fence.as_ref().map(|fence| fence.kind),
         Some(FenceKind::Strict),
         "declaring strict, no looser than its asker: {start:?}"
+    );
+}
+
+// The answer says the fence this node declared for the lane's start,
+// so the cell that asked knows what its lane can't reach that its own
+// hold can. A lane on the machine that made a worker is declared
+// strict whatever its asker's hold runs in, and its answer says so,
+// where one beside on a worker says the agent fence.
+#[tokio::test]
+async fn a_sprout_on_the_machine_that_made_this_one_is_answered_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let _kestrel = skiff.asks.starting_as("kestrel", "0f0f0f0f");
+    let asked = json!({"Sprout": {"words": ["Count what began at home"], "on": "kestrel"}});
+    assert_eq!(
+        asks_socket(&skiff, &asked).await,
+        json!({"Ok": {"Sprouted": {
+            "machine": "kestrel",
+            "held": "0f0f0f0f",
+            "address": "K0F0F0",
+            "fence": "strict",
+        }}}),
+        "kestrel, its hold, the address its session is present as and the strict fence declared"
     );
 }
 
