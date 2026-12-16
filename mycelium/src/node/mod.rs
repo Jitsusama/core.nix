@@ -16210,8 +16210,8 @@ impl<S: Store> Shared<S> {
     /// that the person did ([`Self::told_by_its_link`]). Where the node
     /// proved which surface `asked` it, the line it writes into an inbox
     /// here bears who asked ([`Steer::asked_by`]) and the answer names
-    /// the surface. A steer a link takes to another machine bears none,
-    /// since no link carries the word; a park written nowhere names none.
+    /// the surface; a steer a link takes to another machine, or a park,
+    /// bears none. One said typed is laid so or refused ([`Steer::seen`]).
     async fn steer_seen(
         &self,
         address: &str,
@@ -16221,7 +16221,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Reply {
         let mut steer = Steer::new(address, said)?;
-        steer.checked = checked;
+        steer.seen(said, checked)?;
         // The person's words and acts are kept, and go with a talk, so
         // whether they were taken up and answered is its session's own
         // word; a park, which carries nothing else, is kept without one.

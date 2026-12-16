@@ -1143,7 +1143,11 @@ areas sharing one would hide one from a reader:
   plain word, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
-  same.
+  same. One that says the person typed its words bears that word as
+  the node lays it, where the node saw the person's own login ask;
+  said by an asker it didn't see so, of a steer that does an act or
+  names another writer, or as anything but `true`, it is refused
+  whole, in words that end on the way round, and nothing written.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and
