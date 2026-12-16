@@ -62,7 +62,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
-| `acts-live-test.py`        | a key pausing the open cell, a stop at a second press      | `mycelium-site-reads-live` |
+| `acts-live-test.py`        | a key pausing the open cell, no act the feed doesn't name  | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |
 | `live-reach-test.py`       | the page this machine serves, asked whether it reaches all | `mycelium-map-check`       |

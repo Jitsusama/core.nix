@@ -24,7 +24,9 @@ each as a module.
   a page on a plain name and
   on a feed naming none, each of the seven sent as the steer the server
   writes, a second for a session refused while the first waits, one never
-  sent told from one sent and unanswered, and the node's refusal told.
+  sent told from one sent and unanswered, the node's refusal told, and
+  the line kept of each act asked, which holds none of a talk's words
+  and no line a page made.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
 - `relapses.rs`: a daemon that answers and then fails, try after try,
