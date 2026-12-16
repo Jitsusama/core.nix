@@ -488,6 +488,9 @@ mod tests {
 
     #[test]
     fn its_flags_come_before_the_address_in_either_order_and_once_each() {
+        fn named(path: Option<&Path>) -> Option<&str> {
+            path.and_then(Path::to_str)
+        }
         let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
         let cases: [(&str, Option<(Option<&str>, Option<&str>, usize)>); 6] = [
             ("10.0.0.1:47110", Some((None, None, 1))),
@@ -502,10 +505,7 @@ mod tests {
         ];
         for (line, want) in cases {
             let args = words(line);
-            let got = told(&args).map(|(key, calls, rest)| {
-                let named = |path: Option<&Path>| path.and_then(Path::to_str);
-                (named(key), named(calls), rest.len())
-            });
+            let got = told(&args).map(|(key, calls, rest)| (named(key), named(calls), rest.len()));
             assert_eq!(got, want, "{line} was told wrong");
         }
     }
