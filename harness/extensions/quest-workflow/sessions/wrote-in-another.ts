@@ -22,13 +22,17 @@
  * keeps what each said and how long it was. One that held a line of
  * theirs is never read again.
  *
- * A log is read as the session that wrote it reads its own
+ * A log is read as this session reads its own
  * (lib/internal/session/person-behind.ts), but for the words this
  * process's start was handed, which are no other session's: what a
- * start handed that session is in its log.
+ * start handed that session is in its log. Logs past 500 MB stand
+ * on worker machines, so one is read a piece at a time and only the
+ * three kinds of entry that reading goes by are kept: what a user
+ * said, what a start handed and what a roll carried. The rest, most
+ * of a log, is told by its bytes and passed over unparsed.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
 	ATTACHMENTS_FOLDER,
@@ -38,8 +42,11 @@ import { sessionsDir } from "../../../lib/internal/paths.ts";
 import { readSeatSessions } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
 import { indexSessionFiles } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
-import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import {
+	personSpokeIn,
+	START_HANDED,
+} from "../../../lib/internal/session/person-behind.ts";
+import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
 
 /**
@@ -51,21 +58,43 @@ export type WroteInAnother = "wrote" | "unread";
 /** What starts and ends the name of a file a machine keeps its sessions in. */
 const KEPT_BESIDE = { opens: "sessions-from-", ends: ".json" } as const;
 
+/** How much of a log is read at a time. */
+const PIECE_BYTES = 1024 * 1024;
+
+/** The kinds of custom entry a line of the person's is read by. */
+const READ_BY: readonly string[] = [START_HANDED, ROLLOVER_RECORD];
+
+/**
+ * What a log's line holds, as pi writes one, where it may be an entry
+ * a line of the person's is read from: a user's message, or a custom
+ * entry of a kind in {@link READ_BY}.
+ */
+const MAY_COUNT = [
+	Buffer.from('"role":"user"'),
+	...READ_BY.map((kind) => Buffer.from(`"customType":"${kind}"`)),
+];
+
+/** The byte that ends a log's line. */
+const LINE_END = 0x0a;
+
 /** What a log said when this process last read it whole, and its length then. */
 const READ = new Map<string, { readonly bytes: number; wrote: boolean }>();
 
 /**
  * The ids of the sessions other machines keep beside the README at
  * `questDir`, or nothing where a file of them is there and can't be
- * read: it may name a session they wrote in.
+ * read as one, or the folder they lie in can't be listed: it may
+ * name a session they wrote in.
  */
 function keptBeside(questDir: string): string[] | undefined {
 	let names: string[];
 	try {
 		names = readdirSync(join(questDir, ATTACHMENTS_FOLDER));
-	} catch {
+	} catch (error) {
 		// No folder beside the README: no machine keeps sessions there.
-		return [];
+		// One that is there and can't be listed may hold a file of them.
+		const code = isRecord(error) ? error.code : undefined;
+		return code === "ENOENT" || code === "ENOTDIR" ? [] : undefined;
 	}
 	const ids: string[] = [];
 	for (const name of names) {
@@ -76,47 +105,88 @@ function keptBeside(questDir: string): string[] | undefined {
 			KEPT_BESIDE.opens.length,
 			-KEPT_BESIDE.ends.length,
 		);
+		let kept: ReturnType<typeof readSeatSessions>;
 		try {
-			const kept = readSeatSessions(questDir, machine);
-			ids.push(...(kept?.sessions ?? []).map((one) => one.id));
+			kept = readSeatSessions(questDir, machine);
 		} catch {
 			// There and not to be opened: what it names is not known.
 			return undefined;
 		}
+		// Nor where it is a link, too long or cut short, as one may arrive.
+		if (kept === undefined) return undefined;
+		ids.push(...kept.sessions.map((one) => one.id));
 	}
 	return ids;
 }
 
 /**
+ * The entry the log's line `line` holds, where a line of the
+ * person's is read from it: a user's message, what a start handed or
+ * what a roll carried. Nothing for any other, which is told by its
+ * bytes and left unparsed, and nothing for a line cut short, as a
+ * log's last may be.
+ */
+function entryIn(line: Buffer): unknown {
+	if (!MAY_COUNT.some((mark) => line.includes(mark))) return undefined;
+	let entry: unknown;
+	try {
+		entry = JSON.parse(line.toString("utf8"));
+	} catch {
+		// A line cut short holds no entry.
+		return undefined;
+	}
+	if (!isRecord(entry)) return undefined;
+	const counts =
+		entry.type === "message"
+			? isRecord(entry.message) && entry.message.role === "user"
+			: entry.type === "custom" &&
+				typeof entry.customType === "string" &&
+				READ_BY.includes(entry.customType);
+	return counts ? entry : undefined;
+}
+
+/**
  * The entries of the log at `path` a line of the person's is read
- * from, or nothing where it is no file that can be read. What a
- * model and its tools said is left out, which is most of a log and
- * holds no line of theirs; a line cut short, as a log's last may be,
- * is passed over.
+ * from, or nothing where it is no file that can be read. It is read
+ * a piece at a time, so a long log is never held whole.
  */
 function entriesIn(path: string): unknown[] | undefined {
-	let text: string;
+	let file: number;
 	try {
-		text = readFileSync(path, "utf8");
+		file = openSync(path, "r");
 	} catch {
 		// Gone since it was listed, or not this account's to read.
 		return undefined;
 	}
 	const entries: unknown[] = [];
-	for (const line of text.split("\n")) {
-		if (line === "") continue;
-		let entry: unknown;
-		try {
-			entry = JSON.parse(line);
-		} catch {
-			// A line cut short holds no entry.
-			continue;
+	const take = (line: Buffer) => {
+		const entry = entryIn(line);
+		if (entry !== undefined) entries.push(entry);
+	};
+	try {
+		const piece = Buffer.allocUnsafe(PIECE_BYTES);
+		// The start of a line that runs past the piece it began in.
+		let begun: Buffer[] = [];
+		let read = readSync(file, piece, 0, PIECE_BYTES, null);
+		while (read > 0) {
+			let from = 0;
+			let end = piece.subarray(0, read).indexOf(LINE_END);
+			while (end !== -1) {
+				const rest = piece.subarray(from, end);
+				take(begun.length === 0 ? rest : Buffer.concat([...begun, rest]));
+				begun = [];
+				from = end + 1;
+				end = piece.subarray(0, read).indexOf(LINE_END, from);
+			}
+			if (from < read) begun.push(Buffer.from(piece.subarray(from, read)));
+			read = readSync(file, piece, 0, PIECE_BYTES, null);
 		}
-		const others =
-			isRecord(entry) &&
-			entry.type === "message" &&
-			!(isRecord(entry.message) && entry.message.role === "user");
-		if (!others) entries.push(entry);
+		take(Buffer.concat(begun));
+	} catch {
+		// Opened and not to be read through: it says nothing.
+		return undefined;
+	} finally {
+		closeSync(file);
 	}
 	return entries;
 }
@@ -141,9 +211,10 @@ function wroteIn(path: string): boolean | undefined {
 	if (kept?.bytes === bytes) return kept.wrote;
 	const entries = entriesIn(path);
 	if (entries === undefined) return undefined;
-	// With a node to ask of a start, a log that keeps no start says
-	// nothing by its first line, as its own session reads it.
-	const wrote = personSpokeIn(entries, [], workerSocket() !== undefined);
+	// No words this process's start was handed are another session's.
+	// Where this session has a node to ask of a start, a log that keeps
+	// no start says nothing by its first line, as its own would not.
+	const wrote = personSpokeIn(entries, []);
 	READ.set(path, { bytes, wrote });
 	return wrote;
 }

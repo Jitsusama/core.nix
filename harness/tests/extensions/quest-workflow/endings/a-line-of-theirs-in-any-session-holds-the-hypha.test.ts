@@ -24,7 +24,10 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { sessionsDir } from "../../../../lib/internal/paths.ts";
-import { SPOKE_CARRY } from "../../../../lib/internal/session/person-behind.ts";
+import {
+	SPOKE_CARRY,
+	START_HANDED,
+} from "../../../../lib/internal/session/person-behind.ts";
 import {
 	ROLLOVER_RECORD,
 	sessionFileName,
@@ -66,7 +69,7 @@ afterEach(() => {
  * asked of that session, the row it raised and the hypha's README.
  */
 async function aCellsHypha() {
-	const { state, act, row } = theirSession(root, [], true);
+	const { state, ctx, act, row } = theirSession(root, [], true);
 	const made = succeeded(await act({ action: "create", title: "Calm Water" }));
 	const readme = (made.details as { path: string }).path;
 	writeFileSync(
@@ -75,7 +78,9 @@ async function aCellsHypha() {
 	);
 	const retire = () =>
 		act({ action: "retire", id: state.questId ?? "", reason: WHY });
-	return { state, act, row, readme, retire };
+	/** The id of the session that closes it. */
+	const closing = ctx.sessionManager.getSessionId();
+	return { state, act, row, readme, retire, closing };
 }
 
 /** Have the README at `readme` list the session `id` among its hypha's. */
@@ -202,6 +207,27 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		expect(row()?.asked).toContain("since you wrote in its session");
 	});
 
+	// A log is read a piece at a time, and what a model said is passed
+	// over by its bytes: a line of theirs after a long one is still read.
+	it("is held by a line of theirs that follows a model's message longer than one read of the log", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		const log = logged([HARNESS_SAID]);
+		appendFileSync(
+			log,
+			`${JSON.stringify({
+				type: "message",
+				id: "a1",
+				message: { role: "assistant", content: "tea ".repeat(400_000) },
+			})}\n${said(THEIRS, 2)}`,
+		);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
 	// A log read once is not read again while it has not grown, so one
 	// that grew is.
 	it("is held once they write in a session whose log was read before and held no line of theirs", async () => {
@@ -252,6 +278,39 @@ describe("a cell's hypha with another session the person wrote nothing in", () =
 		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
 	});
 
+	// What a start handed a session is whoever started it's, and the
+	// log says which words those were.
+	it("retires on the session's word where the other session's one line is what its start handed it", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		const handed = "You are started for one small head.";
+		appendFileSync(
+			logged([]),
+			`${JSON.stringify({
+				type: "custom",
+				customType: START_HANDED,
+				data: { first: handed, files: false, later: [] },
+			})}\n${said(handed, 0)}`,
+		);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a start's words").toBeUndefined();
+	});
+
+	// The closing session's own log is read as it holds it, and never
+	// looked for on disk as another's.
+	it("retires on the session's word where the only session its record lists is the one closing it", async () => {
+		const { state, row, readme, retire, closing } = await aCellsHypha();
+		alsoOn(readme, closing);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+
 	it("concludes on the session's word once nothing of it is open, whatever the other session's log holds", async () => {
 		const { state, act, row, readme } = await aCellsHypha();
 		alsoOn(readme);
@@ -285,7 +344,22 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 	it("is held where its log is there and can't be read as a log", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
-		mkdirSync(logOf(ANOTHER), { recursive: true });
+		// In a folder of the store, where a log is found by its name alone.
+		const name = sessionFileName(ANOTHER, new Date(1_796_763_809_000));
+		mkdirSync(join(sessionsDir(), "--calm--", name), { recursive: true });
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("you may have written in one of its");
+	});
+
+	// It may name a session they wrote in, and arrived cut short.
+	it("is held where a file another machine keeps its sessions in can't be read as one", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		const beside = join(dirname(readme), "attachments");
+		mkdirSync(beside, { recursive: true });
+		writeFileSync(join(beside, "sessions-from-osprey.json"), '{"sessions": [{');
 
 		const held = await retire();
 
