@@ -116,6 +116,16 @@ The tests of what a machine says of itself past those in
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit
   say nothing and tell no log.
+- `says_what_it_refused.rs`: what a machine says it refused sessions
+  because they run on a worker machine. A measure of the machine
+  itself says the day's count kept in mycelium's own folder, each
+  kind by its name with how often, when and whom, and the bar; one
+  that refused nothing says its day and the bar alone; one that
+  stands in for another, or with no such folder, says nothing. A
+  record keeps a count another node said and passes over a key it
+  doesn't know; a count in another shape, under a name no kind is
+  counted by or of more kinds than any build counts reads as none
+  said, is noted so, and costs the record that key alone.
 - `says_its_work_disk.rs`: what a machine says of its work disk. A
   measure says the size and the free space of the disk holding the
   data home its node looks in for another account's queue record,

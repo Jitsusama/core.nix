@@ -26,7 +26,7 @@ What `../facts.rs` keeps apart from itself for its length:
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
-- `hardware.rs`: what a machine is made of beyond its processor: its
+- `hardware.rs`: what a machine is made of: its processor, its
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.

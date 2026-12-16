@@ -98,29 +98,53 @@ struct Held {
 }
 
 /// What acts left of a TV that a round may not have heard yet: the TV as
-/// served before the first of them and after the last, and when the last
-/// ended, on a clock no change of the wall clock moves, so a clock set
-/// back can't hold an act over rounds for as long as it was set back.
+/// served after the last of them, which figures they vouched for, and
+/// when the last ended, on a clock no change of the wall clock moves, so a
+/// clock set back can't hold an act over rounds for as long as it was set
+/// back.
 struct Told {
-    before: Television,
     after: Television,
+    vouched: Vouched,
     at: Instant,
+}
+
+/// Which of a TV's power, answering and app an act vouches for, having
+/// just heard it from the TV or set it there. Each is held whether or not
+/// the act changed it, so an act that finds the TV as a stale house
+/// already said, as a wake of a TV served on though it went to standby,
+/// still holds it over a round that heard the TV before the act.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Vouched {
+    pub power: bool,
+    pub answering: bool,
+    pub app: bool,
+}
+
+impl Vouched {
+    /// What this and `other` vouch for between them.
+    fn with(self, other: Self) -> Self {
+        Self {
+            power: self.power || other.power,
+            answering: self.answering || other.answering,
+            app: self.app || other.app,
+        }
+    }
 }
 
 impl Told {
     /// `said`, as a round heard it, with each of the power, answering and
-    /// app the acts changed as they left it. A figure they didn't change
+    /// app the acts vouched for as they left it. A figure none vouched for
     /// stays as the round heard it, which is newer than the house the acts
-    /// were made on: a standby keeps the app a round heard since.
+    /// were made on: a wake keeps the app a round heard since.
     fn onto(&self, said: &mut Television) {
-        let (before, after) = (&self.before, &self.after);
-        if after.power != before.power {
+        let (vouched, after) = (self.vouched, &self.after);
+        if vouched.power {
             said.power.clone_from(&after.power);
         }
-        if after.answering != before.answering {
+        if vouched.answering {
             said.answering = after.answering;
         }
-        if after.app != before.app {
+        if vouched.app {
             said.app.clone_from(&after.app);
         }
     }
@@ -132,10 +156,11 @@ pub enum Mend<'a> {
     Thermostat(Box<Reading>),
     /// What an act changed of a TV, its power set or an app opened or
     /// closed, made to the TV as served when the act ends, so whatever a
-    /// round served while the act ran stands beside it. It's made under
+    /// round served while the act ran stands beside it, giving what the
+    /// act vouches for. It's made under
     /// the served house's lock, so it must not reach back into `Served`,
     /// which would wait on that lock for good.
-    Television(Box<dyn FnOnce(&mut Television) + 'a>),
+    Television(Box<dyn FnOnce(&mut Television) -> Vouched + 'a>),
 }
 
 impl Held {
@@ -190,8 +215,8 @@ impl Served {
     /// couldn't read eero's record lists none and one where eero lists the
     /// thermostat off the network, and given up on a round that lists the
     /// device with no thermostat, as after a forget. A TV
-    /// acts changed after the round `asked` its TVs is served with the
-    /// power, answering and app they changed as they left them, over that
+    /// acts ended on after the round `asked` its TVs is served with the
+    /// power, answering and app they vouched for as they left them, over that
     /// round alone, since the next asks after every act so far; a round
     /// that lists no such TV puts none back. Either is laid over what's
     /// served only: the record's file keeps what the round read.
@@ -236,9 +261,9 @@ impl Served {
 
     /// Serves what a done act changed of the device `id`, and Home's rows
     /// with it, before the act is answered. A thermostat is said answering,
-    /// since it just answered the act. A TV the act changed is kept as it
-    /// left it, with when it ended, beside what earlier acts still kept
-    /// changed, and one it changed nothing of keeps nothing new. Where the
+    /// since it just answered the act. A TV the act vouched for is kept as
+    /// it left it, with when it ended, beside what earlier acts still kept,
+    /// and one it vouched nothing of keeps nothing new. Where the
     /// house served now holds no such device, as after a round that
     /// couldn't read eero's record, nothing is served,
     /// but a thermostat's reading is kept for the next round that lists it
@@ -270,21 +295,21 @@ impl Served {
                 let Some(said) = device.television.as_mut() else {
                     return;
                 };
-                let before = said.clone();
-                change(said);
-                if *said == before {
+                let vouched = change(said);
+                if vouched == Vouched::default() {
                     return;
                 }
-                // An act after one still kept keeps what that one changed:
-                // a round asked before the first would put it back.
+                // An act after one still kept keeps what that one vouched
+                // for: a round asked before the first would put it back.
                 let (after, at) = (said.clone(), Instant::now());
                 held.told
                     .entry(id.to_owned())
                     .and_modify(|told| {
                         told.after.clone_from(&after);
+                        told.vouched = told.vouched.with(vouched);
                         told.at = at;
                     })
-                    .or_insert(Told { before, after, at });
+                    .or_insert(Told { after, vouched, at });
             }
         }
         if let Some(house) = network {

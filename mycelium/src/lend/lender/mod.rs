@@ -302,6 +302,9 @@ pub struct Lender {
     kept: Option<kept::Keeps>,
     /// Set once the log has said that what it is handed isn't kept.
     unkept: OnceLock<()>,
+    /// The realm of the node that holds it, once told
+    /// ([`Self::counted_for`]).
+    counted_for: OnceLock<String>,
     /// Whether the log's last word of what it is handed is that it
     /// holds none: set as each such line is said and cleared as a lend
     /// is said to be handed, so a take-back said again adds no line
@@ -347,6 +350,7 @@ impl Lender {
             from: OnceLock::new(),
             kept: None,
             unkept: OnceLock::new(),
+            counted_for: OnceLock::new(),
             told_none: std::sync::atomic::AtomicBool::new(false),
             hearing: Mutex::new(()),
             noted: Mutex::default(),

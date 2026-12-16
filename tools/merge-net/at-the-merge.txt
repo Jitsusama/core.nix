@@ -32,6 +32,12 @@
 # cut before then grew one folder's rules past the figure they wait at
 # and merged at 06:45 on a pass that never ran it, and main failed it for
 # nineteen minutes, with every change cut in that time.
+# stands-alone-holds, which holds each top folder to the most lines that
+# may name what builds on core, is here since the same day, before a
+# merge showed it: its rows are counts of folders a dozen sessions change
+# at once, so a row cut at one main and a line added at another each pass
+# alone and fail together, and the two busiest folders' rows waited for
+# this line.
 #
 # A line is a check's name. Only checks that read the tree's text, or
 # no more of the flake than its checks' names, as
@@ -65,3 +71,4 @@ stands-alone-dated
 stands-alone
 disk-account-resolves-the-guards-crates-as-the-guard-does
 every-rules-file-can-be-said-whole
+stands-alone-holds
