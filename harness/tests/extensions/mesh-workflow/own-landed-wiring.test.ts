@@ -5,13 +5,7 @@
  * says a change found merged that nobody said landed.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -27,6 +21,7 @@ import {
 	onLanded,
 	sayLanded,
 } from "../../../lib/internal/session/landings.ts";
+import { landingKept } from "../../../lib/mesh/landing-history.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	keepProposed,
@@ -176,12 +171,11 @@ describe("a change of a quest no session is left on, found merged", () => {
 		clearInterval(m.looksClock);
 		vi.useRealTimers();
 
-		await vi.waitFor(() =>
+		await vi.waitFor(async () =>
 			expect(
-				JSON.parse(readFileSync(join(dir, "landings.json"), "utf8")).landings,
-			).toMatchObject([
-				{ ref: "widgets#2", url: theirs, quest: left, noSession: true },
-			]),
+				await landingKept(dir, theirs, "widgets#2"),
+				"kept in the machine's landings",
+			).toBe(true),
 		);
 		expect(
 			said.filter((one) => one.url === theirs),

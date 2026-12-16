@@ -4,17 +4,12 @@
  * order, and what the landing of one says and is kept by.
  */
 
-import {
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SAID_CHARS } from "../../../../lib/internal/session/wants.ts";
+import { writeWhole } from "../../../../lib/internal/write-whole.ts";
 import {
 	keepLeftAsked,
 	keptOfLeft,
@@ -82,9 +77,19 @@ describe("the machine's turn at its left quests", () => {
 
 		expect(takeLeftTurn(dir, NOON + LEFT_TURN_MS), "ten minutes on").toBe(true);
 
-		expect(readdirSync(dir)).toEqual([
-			`.left-turn-${(NOON + LEFT_TURN_MS) / LEFT_TURN_MS}`,
-		]);
+		const mark = (at: number) => join(dir, `.left-turn-${at / LEFT_TURN_MS}`);
+		expect(existsSync(mark(NOON + LEFT_TURN_MS)), "its own mark").toBe(true);
+		expect(existsSync(mark(NOON)), "the mark before it").toBe(false);
+	});
+
+	it("is never due on a machine that keeps no record of a quest's changes", () => {
+		const none = join(dir, "own-changes");
+
+		expect(leftTurnDue(none, NOON), "with no folder of records").toBe(false);
+		expect(takeLeftTurn(none, NOON), "nor taken").toBe(false);
+
+		keepProposed(none, quest(1), [pull(1)]);
+		expect(leftTurnDue(none, NOON), "once a quest put one up").toBe(true);
 	});
 
 	it("is held across the boundary of two ten minutes", () => {
@@ -107,7 +112,7 @@ describe("the machine's turn at its left quests", () => {
 	// A mark dated ahead reads as long ago, so the turn looks due; only
 	// the mark being made new or not at all keeps a second session out.
 	it("goes to one session alone where two find it due in the same ten minutes", () => {
-		writeFileSync(
+		writeWhole(
 			join(dir, `.left-turn-${NOON / LEFT_TURN_MS}`),
 			`${NOON + DAY}\n`,
 		);
@@ -123,7 +128,7 @@ describe("the machine's turn at its left quests", () => {
 	});
 
 	it("reads a mark it can't read by the ten minutes it is named for", () => {
-		writeFileSync(join(dir, `.left-turn-${NOON / LEFT_TURN_MS}`), "torn");
+		writeWhole(join(dir, `.left-turn-${NOON / LEFT_TURN_MS}`), "torn");
 
 		expect(takeLeftTurn(dir, NOON + 60_000), "within its ten minutes").toBe(
 			false,

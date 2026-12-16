@@ -76,7 +76,9 @@ another in a circle.
   One session takes the machine's turn each ten minutes from its
   looks clock, once it has read who is there, asks the hosts of at
   most five such quests with a change due, the one asked longest
-  ago first, and judges what each has on trunk. It takes only a
+  ago first, and judges what each has on trunk. On a machine that
+  keeps no record of any quest's changes no turn is due and nothing
+  more is read. It takes only a
   quest no session that still runs is on, on any machine, a parked
   one counting as none, and only while a change the quest put up
   in the last thirty days is neither merged onto trunk nor closed.

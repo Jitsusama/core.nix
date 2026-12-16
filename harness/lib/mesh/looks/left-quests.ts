@@ -44,7 +44,6 @@
  */
 
 import {
-	mkdirSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
@@ -97,23 +96,31 @@ function turnTakenAt(dir: string, name: string, now: number): number {
 	return at > now ? 0 : at;
 }
 
-/** The marks of the turns taken, as the folder of every quest's record holds them. */
-function turnMarks(dir: string): string[] {
+/**
+ * The marks of the turns taken, as the folder of every quest's record
+ * holds them; or nothing where this machine keeps no such folder.
+ */
+function turnMarks(dir: string): string[] | undefined {
 	try {
 		return readdirSync(dir).filter((name) => TURN.test(name));
 	} catch {
-		// No record yet on this machine: no turn was taken.
-		return [];
+		// No quest here ever put up a change: there is no record to read.
+		return undefined;
 	}
 }
 
 /**
  * Whether this machine's turn at its left quests is due at `now`:
  * none was taken within {@link LEFT_TURN_MS}. It takes nothing, so a
- * session can look before it reads who is there.
+ * session can look before it reads who is there. No turn is due on a
+ * machine that keeps no record of any quest's changes, which has no
+ * quest to ask about, so its sessions read nothing more each time
+ * they look.
  */
 export function leftTurnDue(dir: string, now: number): boolean {
-	return !turnMarks(dir).some(
+	const marks = turnMarks(dir);
+	if (marks === undefined) return false;
+	return !marks.some(
 		(name) => now - turnTakenAt(dir, name, now) < LEFT_TURN_MS,
 	);
 }
@@ -129,8 +136,7 @@ export function leftTurnDue(dir: string, now: number): boolean {
 export function takeLeftTurn(dir: string, now: number): boolean {
 	try {
 		if (!leftTurnDue(dir, now)) return false;
-		mkdirSync(dir, { recursive: true });
-		const marks = turnMarks(dir);
+		const marks = turnMarks(dir) ?? [];
 		const mine = `.left-turn-${Math.floor(now / LEFT_TURN_MS)}`;
 		writeFileSync(join(dir, mine), `${now}\n`, { flag: "wx" });
 		for (const name of marks) {
