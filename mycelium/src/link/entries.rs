@@ -8,19 +8,25 @@
 //! What a session wrote is the person's, and this machine's node is
 //! the one that judges who is answered it
 //! ([`crate::wire::EntriesFor`]): this end tells it which machine the
-//! link reaches, that the link's key proved it, and whether this
+//! link reaches, that the link proved it, and whether this
 //! machine's record names it as its maker
-//! ([`End::vouches_for_its_maker`]). It hands on nothing for an end
-//! weighed as a worker, a room beside this one among them, nor over
-//! a link no key proved, and says so in its log, once for each
-//! reason as it changes.
+//! ([`End::vouches_for_its_maker`]). A link proves the machine it
+//! reaches by the key it came in by, by this node's own dial of a
+//! line of its SSH file ([`End::proved`]), or by its own program's
+//! dial of a machine it held to a name before its hello
+//! ([`End::dialled_as_booked`]): of two machines only one dials,
+//! so the key alone had the one that dialled say nothing to the
+//! other. It hands on nothing for an end weighed as a worker, a
+//! machine lent beside this one among them, nor over a link that
+//! proved nothing, and says so in its log, once for each reason
+//! as it changes.
 //!
 //! That is of entries asked as the machine's. Those an end asks
 //! for a session, naming it as the ask's `asker`, are handed on as
-//! that session's ([`crate::wire::EntriesAs`]) over any link a key
-//! proved, a worker's too: its node judges a session with the
-//! machine the link proved, and answers none of them as the
-//! person's. An `asker` that is no session's id, a null among
+//! that session's ([`crate::wire::EntriesAs`]) over any link that
+//! proved its far end, a worker's too: its node judges a session
+//! with the machine the link proved, and answers none of them as
+//! the person's. An `asker` that is no session's id, a null among
 //! them, is refused here, never read as none. Where the asking
 //! end says its node judged that session to run looser than
 //! strictly fenced (`looser`), this end hands that word on as it
@@ -50,7 +56,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use super::runs::{RUN_WINDOW, RunSaid, RunningHere};
-use super::{End, Frame, Refused};
+use super::{Dialled, End, Frame, Refused};
 use crate::store::Store;
 use crate::wire::{self, Entered, Entries, EntriesAs, EntriesFor, Reply, Request, Response};
 
@@ -236,12 +242,41 @@ impl<S: Store> End<S> {
         self.runs.entering.refused = Some(why.to_owned());
     }
 
+    /// Whether this node's own program dialled the other end and
+    /// held it to its name before it said one: the place dialled
+    /// is that name ([`Dialled::Placed`]), or a make of this
+    /// node's booked the name its way held ahead
+    /// ([`Dialled::Program`], [`CarryingBack::booked`]). It rests
+    /// on the provider's program having reached the machine this
+    /// node booked or placed, so whatever of the provider's can
+    /// reach or point that place elsewhere is read as the machine.
+    /// A way no make booked holds its far end to the first name
+    /// said over it, a hello's word, and is no such dial. It is
+    /// the name a machine's fences are handed on by
+    /// ([`fences_of`]), less a name its way only reached before.
+    /// It proves no sibling: [`Self::proved`], what is said its
+    /// maker's ([`Self::vouches_for_its_maker`]) and what a run is
+    /// taken by are none of them moved by it.
+    ///
+    /// [`CarryingBack::booked`]: super::asks::asked_back::CarryingBack::booked
+    /// [`fences_of`]: super::asks::senses::fences_of
+    pub(in crate::link) const fn dialled_as_booked(&self) -> bool {
+        match self.dialled {
+            Dialled::Placed => true,
+            Dialled::Program => self.carrying_back.booked,
+            Dialled::Unpinned | Dialled::Line | Dialled::Named | Dialled::Word => false,
+        }
+    }
+
     /// Hands the entries the other end asks as `ask` to this
     /// machine's node, for that end's machine, and sends back what
     /// its reader says until it ends, the other end lets go of it or
-    /// the link drops. It is handed on only over a link its key
-    /// proved, and said `made` where this machine's record names
-    /// that machine as its maker; the node judges whom it answers.
+    /// the link drops. It is handed on only over a link that proved
+    /// the other end, by a key or by this node's own dial
+    /// ([`Self::proved`], [`Self::dialled_as_booked`]), and said
+    /// `made` where a key a hand pinned proved it and this
+    /// machine's record names that machine as its maker; the node
+    /// judges whom it answers.
     /// Where a session asks, `by` its id, the ask is handed on as
     /// that session's, and refused where `by` is no id; `looser`
     /// is handed on with it, and dropped where no session asks.
@@ -260,13 +295,14 @@ impl<S: Store> End<S> {
             return;
         };
         let here = self.here.clone();
-        let node = if self.proven {
+        let node = if self.proved() || self.dialled_as_booked() {
             let unasked = || format!("{here} says no session's entries over this link");
             self.node.clone().ok_or_else(unasked)
         } else {
             Err(format!(
-                "{here} says a session's entries only when asked over a link its key proved, \
-                 which this one isn't"
+                "{here} says a session's entries only over a link that proved who asks: a \
+                 key pinned to its name, or its own dial of a line of its SSH file or of a \
+                 machine it booked or placed; ask from a machine linked so"
             ))
         };
         // An asker that is no id is never read as none: that would

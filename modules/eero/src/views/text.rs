@@ -29,6 +29,11 @@ pub enum Role {
     Strong,
     /// Labels, units, separators and graphs: context, never the figure.
     Muted,
+    /// A column's head, which the kit's pen sets in capitals but for a
+    /// unit after its first word, as every command's table has it
+    /// (docs/commands.md, Lists). A head is written here in plain
+    /// letters of one cell each, so its capitals are as wide.
+    Label,
     /// Where a graph would be, drawn under it so its ends show.
     Track,
     /// Something wrong now: offline, unreachable, a failed heartbeat.
@@ -406,8 +411,9 @@ impl Table {
         }
     }
 
-    /// The header, each heading muted, set over its column the way the
-    /// column's figures are.
+    /// The header, each heading a label, set over its column the way the
+    /// column's figures are. A unit every row of a column shares goes
+    /// after its heading's name, as `signal dBm`, and keeps its case.
     pub fn header(&mut self, headings: &[&str]) {
         self.headings = headings
             .iter()
@@ -416,7 +422,7 @@ impl Table {
         self.rows.push(Row::Header(
             headings
                 .iter()
-                .map(|heading| vec![muted(*heading)])
+                .map(|heading| vec![run(*heading, Role::Label)])
                 .collect(),
         ));
     }
@@ -751,6 +757,7 @@ impl Ink {
             Role::Text => self.pen.role("text", words),
             Role::Strong => self.pen.title(words),
             Role::Muted => self.pen.role("muted", words),
+            Role::Label => self.pen.label(words),
             Role::Track => self.pen.faint("rule", words),
             Role::Alert => self.pen.role("alert", words),
             Role::Warning => self.pen.role("warning", words),
@@ -817,7 +824,7 @@ mod tests {
         page.table(0, table);
         assert_eq!(
             set(page, Room::Unbounded),
-            "device       speed\n\
+            "DEVICE       SPEED\n\
              laptop   1.20 Gb/s\n\
              printer   433 Mb/s\n\
              tablet   72.2 Mb/s\n\
@@ -852,10 +859,10 @@ mod tests {
         };
         assert_eq!(
             set(page(on, off), Room::Unbounded),
-            "device             kind                speed\n\
+            "DEVICE             KIND                SPEED\n\
              laptop computer 1  laptop          11.5 Mb/s\n\
              \n\
-             device             kind            last on\n\
+             DEVICE             KIND            LAST ON\n\
              printer            office printer  2 d ago\n",
             "each table's device and kind start where the other's do"
         );
@@ -883,9 +890,9 @@ mod tests {
         page.shared_table(0, off);
         assert_eq!(
             set(page, Room::Cells(32)),
-            "device                 speed\n\
+            "DEVICE                 SPEED\n\
              laptop computer 1  11.5 Mb/s\n\
-             device             last on\n\
+             DEVICE             LAST ON\n\
              printer            2 d ago\n",
             "the kind the first table gave way to 32 cells goes from the second too"
         );
@@ -923,7 +930,7 @@ mod tests {
         };
         assert_eq!(
             headings(Room::Cells(28)),
-            ["device", "kind", "speed"],
+            ["DEVICE", "KIND", "SPEED"],
             "a down that no row has a figure for goes before the kind named first"
         );
         let shared = |room| {
@@ -938,12 +945,12 @@ mod tests {
         };
         assert_eq!(
             shared(Room::Cells(28)),
-            ["device", "kind", "speed"],
+            ["DEVICE", "KIND", "SPEED"],
             "a shared table alone, as the devices on are when none is off, gives way alike"
         );
         assert_eq!(
             headings(Room::Cells(33)),
-            ["device", "kind", "down", "speed"],
+            ["DEVICE", "KIND", "DOWN", "SPEED"],
             "where the table just fits, a column saying nothing still keeps its place"
         );
     }
@@ -972,14 +979,14 @@ mod tests {
         page.shared_table(0, off);
         let headers: Vec<Vec<String>> = set(page, Room::Cells(25))
             .lines()
-            .filter(|line| line.starts_with("device"))
+            .filter(|line| line.starts_with("DEVICE"))
             .map(|line| line.split_whitespace().map(str::to_owned).collect())
             .collect();
         assert_eq!(
             headers,
             [
-                vec!["device", "band", "speed"],
-                vec!["device", "band", "last", "on"]
+                vec!["DEVICE", "BAND", "SPEED"],
+                vec!["DEVICE", "BAND", "LAST", "ON"]
             ],
             "a band only the devices off lack gives way in its named place, so the devices on \
              keep theirs"
@@ -995,7 +1002,7 @@ mod tests {
         page.table(0, table);
         assert_eq!(
             set(page, Room::Cells(24)),
-            "device             speed\n\
+            "DEVICE             SPEED\n\
              lapto…ter 1  11.5 Mbit/s\n\
              printer        98 bit/s\n"
         );
@@ -1005,7 +1012,7 @@ mod tests {
         whole.table(0, table);
         assert_eq!(
             set(whole, Room::Unbounded),
-            "device             kind           speed\n\
+            "DEVICE             KIND           SPEED\n\
              laptop computer 1  laptop   11.5 Mbit/s\n\
              printer            printer    98 bit/s\n"
         );
@@ -1021,7 +1028,7 @@ mod tests {
         page.table(0, table);
         assert_eq!(
             set(page, Room::Unbounded),
-            "device     speed\n\
+            "DEVICE     SPEED\n\
              \u{1f4f1} phone  2 Mb/s\n\
              printer   98 b/s\n",
             "an emoji takes two cells, so its row pads one fewer space"
@@ -1041,7 +1048,7 @@ mod tests {
         page.table(0, table);
         assert_eq!(
             set(page, Room::Cells(30)),
-            "at     what happened\n\
+            "AT     WHAT HAPPENED\n\
              17:42  tablet 1 connected to\n\
              \x20      Den on 5.2 GHz\n\
              \x20      channel 52.\n"
@@ -1120,6 +1127,7 @@ mod tests {
             (Role::Text, pen.role("text", "t")),
             (Role::Strong, pen.title("t")),
             (Role::Muted, pen.role("muted", "t")),
+            (Role::Label, pen.label("t")),
             (Role::Track, pen.faint("rule", "t")),
             (Role::Alert, pen.role("alert", "t")),
             (Role::Warning, pen.role("warning", "t")),
@@ -1141,9 +1149,9 @@ mod tests {
             "a role was drawn plain: {roles:?}"
         );
         assert!(
-            roles[3].1.starts_with("\u{1b}[2;38;2;64;64;64m"),
+            roles[4].1.starts_with("\u{1b}[2;38;2;64;64;64m"),
             "the track isn't the rule's colour, faint: {:?}",
-            roles[3].1
+            roles[4].1
         );
     }
 

@@ -198,6 +198,47 @@ function folderPass(PKG: string): void {
 		).toBe(`head ${sha} base ${main} tip none`);
 	});
 
+	// A kept run told a main (hgate-run.sh, MAIN_SHA) has the gates
+	// judge what git makes of that main and a head: a commit of the
+	// two's tree that stands on both.
+	it("writes the pass of the commit that git's join of a main and a head stands as, against that main", async () => {
+		const on = await machine();
+		await packaged(on);
+		const head = await moved(on, `${PKG}/host/engine/engine.ts`);
+		const main = await mainMoves(on, `${PKG}/lib/apart.ts`);
+		const tree = await git(
+			on.checkout,
+			"merge-tree",
+			"--write-tree",
+			main,
+			head,
+		);
+		const sha = await git(
+			on.checkout,
+			"commit-tree",
+			tree,
+			"-p",
+			main,
+			"-p",
+			head,
+			"-m",
+			"what git makes of main and the head",
+		);
+		await git(on.checkout, "checkout", "-q", "-B", "work", sha);
+		const out = join(folder(made, "out"), "pass");
+		const gates = gatesReading(PKG);
+
+		const answered = await answer(on, gates.host, sha, undefined, {
+			HARNESS_GATE_OUT: out,
+			HARNESS_GATE_WHOLE: `${sha} ${await began(on, gates.lent, sha)} ${main}`,
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain("test:host passed here at");
+		expect(readFileSync(join(out, "rc.txt"), "utf8")).toBe("rc=0\n");
+		expect(passLines(out, sha)[0]).toBe(`head ${sha} base ${main} tip none`);
+	});
+
 	it("writes the pass against origin's newest main, where main moved only beside the folder after the whole gate began", async () => {
 		const on = await machine();
 		const first = await packaged(on);

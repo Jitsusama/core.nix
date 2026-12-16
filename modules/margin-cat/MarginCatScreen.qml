@@ -338,7 +338,8 @@ PanelWindow {
     }
     property var spaceWas: null
     // The workspace a move between them left, whose windows it walks off
-    // going down (Stacked.moves).
+    // going down (Stacked.moves): on from a move cut short mid-slide, the
+    // one that move left, whose ground it's still on.
     property var spaceLeft: null
     // The move between workspaces under way (Stacked.moves), the window
     // it goes to once niri says it, and its quarter turn as it climbs.
@@ -358,7 +359,15 @@ PanelWindow {
         : pose ? MarginCat.quartered(
             MarginCat.turned(Theme.pixels[drawing] ?? Theme.pixels[pose]
                 ?? window.scene.drawing, facing), turn)
+        : glancing !== "" ? Theme.pixels[glancing] ?? window.scene.drawing
         : window.scene.drawing
+    // Hailed by her puppy as it comes to her with the mail, or looked up at
+    // from its seat (the ledge's hails), she glances its way where she
+    // sits (MarginCat.glances): for as long as it does and GLANCES ms at
+    // the least, so the two are in one scene and her glance is no flicker
+    // of her eyes. Never as she plays, goes or sleeps, nor held still.
+    readonly property string glancing: MarginCat.glances(ledge.hails || glanced.running,
+        ledge.side, still && !ledge.unwatched)
     // Whether it wants every tile it crosses (MarginCat.travels), and as
     // which it wants them.
     readonly property bool travels: MarginCat.travels({
@@ -833,8 +842,20 @@ PanelWindow {
     // out of sight and are dropped. Whether one rides off now, how far
     // down it's drawn, and whether the ground under the ledge slides, by
     // a move or under his fingers, which the ledge holds its row still for.
+    // A move begun before the last one's slide was done carries it and what
+    // rode off on from where that slide had them (rodeBefore, kept for its
+    // plan while it moves; Stacked.ranBefore), where what rode off was
+    // dropped on the spot and the ledge put back on the glass to ride off
+    // again; moved back to the workspace it left, they ride home and stand
+    // where they stood (rodeHome).
     property bool ridesOff: false
     property real rodeOff: 0
+    property var rodeBefore: null
+    // What a slide between workspaces is read by (Stacked.leftBy, ranBefore).
+    function slideAt(): var {
+        return { spring: Theme.motion.spring, slowdown: Theme.motion.slowdown,
+            height: modelData.height, ratio, before: rodeBefore ?? undefined };
+    }
     readonly property bool sliding: ridesOff || liftKept.phase !== "rests"
     onMovingChanged: {
         if (moving === null)
@@ -844,12 +865,20 @@ PanelWindow {
     function rodeTo(t: real): void {
         if (!ridesOff)
             return;
-        const off = Stacked.leftBy(moving, t, { spring: Theme.motion.spring,
-            slowdown: Theme.motion.slowdown, height: modelData.height, ratio });
-        if (off === null)
-            rodeAway();
-        else
+        const off = Stacked.leftBy(moving, t, slideAt());
+        if (off !== null)
             rodeOff = off;
+        else if (Stacked.backHome(moving, slideAt()))
+            rodeHome();
+        else
+            rodeAway();
+    }
+    // Home with the workspace it left: it stands where it stood, and what
+    // its halted play left there goes as a play cut short does.
+    function rodeHome(): void {
+        rodeOff = 0;
+        ridesOff = false;
+        playCut();
     }
     function rodeAway(): void {
         if (!ridesOff)
@@ -1124,13 +1153,18 @@ PanelWindow {
         goes(walker);
     }
 
-    // A move to the workspace `way` below (1) or above (-1): it rides the one it leaves off
-    // the top going down, or off the bottom going up, and its way to its new seat comes
-    // once niri says the new workspace's column (steer).
-    function moveTo(way: int): void {
+    // A move `way` workspaces down (1 to the one below) or, under nought, up: it rides the
+    // one it leaves off the top going down, or off the bottom going up, as far as niri
+    // slides it, and its way to its new seat comes once niri says the new workspace's
+    // column (steer).
+    function moveTo(way: int, left: var): void {
         landedOn = null;
-        // Before its play is halted, which would fade what rides off.
-        rodeAway();
+        // Before its play is halted, which would fade what rides off; on
+        // from a slide that isn't done, it and what rides off ride on.
+        rodeBefore = moving !== null
+            ? Stacked.ranBefore(moving, mover.elapsedTime * 1000, slideAt()) : null;
+        if (rodeBefore === null)
+            spaceLeft = left;
         ridesOff = true;
         halt();
         // A close is owned only by the walks it set going.
@@ -1173,7 +1207,8 @@ PanelWindow {
             ahead: MarginCat.behind(frameMs, "slide"),
             frame: frameMs,
             now: tiles,
-            was: tilesOf(spaceLeft),
+            was: Tiles.lowered(tilesOf(spaceLeft), rodeBefore?.off ?? 0),
+            before: rodeBefore ?? undefined,
             floats: Floats.of(tiles, 0)
         });
     }
@@ -1262,7 +1297,8 @@ PanelWindow {
         // held as niri says the next in front were let go onto it.
         undrag();
         liftTold(Carried.liftLetGo(liftKept));
-        const way = Math.sign(space.idx - was.idx);
+        // How many down, since a jump by a workspace's number slides past all between.
+        const way = space.idx - was.idx;
         const kept = place === null ? "nowhere" : way === 0 ? "level"
             : window.scene.asleep ? "asleep" : Niri.overview ? "overview"
             : window.scene.shared ? "shared" : "";
@@ -1274,9 +1310,8 @@ PanelWindow {
                 moving: moving !== null })}`);
         // A move begun on a move under way holds where it's got to,
         // rather than being put on its seat first.
-        spaceLeft = was.id;
         if (kept === "")
-            moveTo(way);
+            moveTo(way, was.id);
         else if (moving !== null)
             arrive();
     }
@@ -1814,8 +1849,11 @@ PanelWindow {
     readonly property bool yarnLies: yarnKept && yarnAt !== null && !yarnFades.running
     onYarnLiesChanged: say()
     onGoingChanged: {
-        if (ridesOff)
-            return;
+        if (!ridesOff)
+            playCut();
+    }
+    // What a play left beside it goes as it sets off on anything else.
+    function playCut(): void {
         if (puppyAt !== null && !puppyFades.running && going?.kind !== "puppy")
             goes(puppyFades);
         if (yarnAt === null || yarnFades.running)
@@ -2147,6 +2185,21 @@ PanelWindow {
             tall: size,
             air: air
         });
+    }
+
+    // Her glance at her puppy holds from its hail (glancing).
+    Timer {
+        id: glanced
+
+        interval: MarginCat.GLANCES
+    }
+    Connections {
+        function onHailsChanged() {
+            if (ledge.hails)
+                glanced.restart();
+        }
+
+        target: ledge
     }
 
     // What lies on the ledge beside it (MarginCatLedge.qml): a letter for

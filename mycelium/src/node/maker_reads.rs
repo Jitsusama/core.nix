@@ -340,6 +340,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         self.tie_fed(source, &found.fed, now);
+        self.keep_fed().await;
         self.rest_tray().await;
         Ok(())
     }

@@ -19,7 +19,9 @@
 //! that keep his misses read them, and go only over the machine's own
 //! mycelium socket to the cell that owns what hurt, or, where no live
 //! cell of its own takes it, to one holder of its subject, which the
-//! subject's hub names, else the fallback. For the
+//! subject's hub names, else the fallback; and, where he says again a
+//! pain told mended, once to the cell whose closing didn't hold
+//! (closer.rs). For the
 //! moment a send runs they are in mycelium's command line too, which any
 //! account here can read, since `mycelium send` takes its text no other
 //! way.
@@ -595,14 +597,17 @@ pub fn hear_putting(
     // under them quotes and names nothing, and a pain first heard under
     // them is no one's to hear of until a run that sends has placed it
     // (rounds 000587 and 20261216T035852).
-    let set_up = kept.iter().any(route::shows_set_up);
+    let set_up = route::set_up(&ears.state, &routes, &kept);
     let mute = routes.mute(set_up);
     let (mut cells, idless) = (route::cells(cells_printed), route::unnamed(cells_printed));
     route::spare(&mut cells, &ears.here);
-    let renamed = route::renamed(&cells, &idless, &routes);
-    let let_out = mark_apart(&mut kept, (&cells, &renamed), &routes, ears.at);
+    // What is kept apart is judged by each cell's address now, ended or
+    // not (`moved`); what is sent, told and counted, by the live ones'
+    // alone (`renamed`).
+    let (renamed, moved) = route::addresses_now(&cells, &idless, &routes);
+    let let_out = mark_apart(&mut kept, (&cells, &moved), &routes, ears.at);
     let apart =
-        |h: &Heard| is_apart(h, &cells, &routes) || sent_apart(h, &renamed, &routes).is_some();
+        |h: &Heard| is_apart(h, &cells, &routes) || sent_apart(h, &moved, &routes).is_some();
     let withheld = |h: &Heard| h.unjudged() || apart(h) || unplaced(h, &cells, &routes, ears.at);
     let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
     let asides_unread = close_said_none(ears, &mut kept);
@@ -655,7 +660,7 @@ pub fn hear_putting(
     );
     let late = note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
     let (placed, heard_of) = ((&routes, &cells, &renamed), &|h: &Heard| !withheld(h));
-    closer::tell(ears, placed, &mut kept, heard_of, &mut guarded, &heard_at);
+    let untold = closer::tell(ears, placed, &mut kept, heard_of, &mut guarded, &heard_at);
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
     // Routes that send nothing keep a mark only from the ledgers; no send
@@ -689,7 +694,7 @@ pub fn hear_putting(
         unnamed(ears, &routes)
             .into_iter()
             .chain(ledgered)
-            .chain(let_out.into_iter().chain(asides_unread)),
+            .chain(let_out.into_iter().chain(asides_unread).chain(untold)),
     );
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles
@@ -779,14 +784,19 @@ fn still_kept(heard_at: &Path, ears: &Ears, routes: &Routes) -> Vec<Heard> {
 /// that can't be read, or aren't there, stop the run's sends and take no
 /// mark away, as one carried on into another cell couldn't be marked
 /// again (F130, F135, F139). One sent to a cell is marked by the address
-/// that cell has now, as `renamed` gives it: a cell that took a new
-/// address and is kept apart by it had its earlier pains named and
-/// quoted on the card under the old one (round 20261216T035852, F14).
+/// that cell has now, as `moved` gives it, ended or not: a cell that
+/// took a new address and is kept apart by it had its earlier pains
+/// named and quoted on the card under the old one (round
+/// 20261216T035852, F14). A mark goes with its cell likewise: one whose
+/// cell is kept apart by the address it has now, and no more by the one
+/// the mark names, takes the new one and is let out of nothing, where
+/// it was once said let out, and was, unsent, with its session gone
+/// (round 20261216T065003337, F1).
 /// One first heard under routes that couldn't say what they keep apart
 /// is judged here once routes that send name its session's cell.
 fn mark_apart(
     kept: &mut [Heard],
-    (cells, renamed): (&BTreeMap<String, Cell>, &BTreeMap<String, String>),
+    (cells, moved): (&BTreeMap<String, Cell>, &BTreeMap<String, String>),
     routes: &Routes,
     at: i64,
 ) -> Option<String> {
@@ -795,17 +805,24 @@ fn mark_apart(
     let mut let_out: BTreeMap<String, usize> = BTreeMap::new();
     for h in kept {
         if routes.sends()
-            && let Some(cell) = h.apart_in.take_if(|cell| !routes.keeps_apart(cell))
+            && let Some(was) = h.apart_in.take()
         {
-            h.apart_at = None;
-            *let_out.entry(cell).or_default() += 1;
+            let now = route::now_at(&was, moved);
+            if routes.keeps_apart(&was) {
+                h.apart_in = Some(was);
+            } else if routes.keeps_apart(now) {
+                h.apart_in = Some(now.to_owned());
+            } else {
+                h.apart_at = None;
+                *let_out.entry(was).or_default() += 1;
+            }
         }
         // Marked by its session's cell, else by the cell it was sent to,
         // so one sent before that cell was kept apart, its session since
         // gone from the node, stays apart when routes can't be read (F173).
         if h.apart_at.is_none()
             && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
-                .or_else(|| sent_apart(h, renamed, routes).filter(|_| !h.void))
+                .or_else(|| sent_apart(h, moved, routes).filter(|_| !h.void))
         {
             h.apart_at = Some(at);
             h.apart_in = Some(cell);
@@ -834,10 +851,10 @@ fn mark_apart(
 }
 
 /// The address now of the cell `pain` was sent to, where the routes keep
-/// that cell apart: the one it was sent to, or the one `renamed` says the
+/// that cell apart: the one it was sent to, or the one `moved` says the
 /// cell at it goes by since.
-fn sent_apart(pain: &Heard, renamed: &BTreeMap<String, String>, routes: &Routes) -> Option<String> {
-    let now = route::now_at(pain.to.as_deref()?, renamed);
+fn sent_apart(pain: &Heard, moved: &BTreeMap<String, String>, routes: &Routes) -> Option<String> {
+    let now = route::now_at(pain.to.as_deref()?, moved);
     routes.keeps_apart(now).then(|| now.to_owned())
 }
 
@@ -1074,8 +1091,12 @@ fn fresh_for(pain: &Heard, apart: bool) -> i64 {
 
 /// Points a pain heard again in a carried-on log at the session carrying
 /// it on, while it hasn't gone, since the old one has ended or moved.
+/// One no run that sends has judged stays with the session he said it
+/// in, whose cell alone says whether it is kept apart: carried on, it
+/// was judged by the cell that carried it, and one said in a cell kept
+/// apart went to that other (round 20261216T065003337, F2, F19, F23).
 fn carry_on(h: &mut Heard, key: &str, log: &Following) {
-    if h.key != key && h.routed_at.is_none() {
+    if h.key != key && h.routed_at.is_none() && !h.unjudged() {
         h.session.clone_from(&log.session);
         h.void = log.void;
     }

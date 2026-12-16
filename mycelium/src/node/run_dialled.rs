@@ -11,6 +11,9 @@
 //! that system is named ([`LINUX`]), and counted with
 //! the runs taken for machines beside ([`run_beside::Going`]), so
 //! the workers a machine made fill nothing its own sessions ask for.
+//! An act such a worker asks ([`super::acted`]) is counted with
+//! them and held to no system: it runs its machine's own words and
+//! none of its asker's.
 
 use super::{GoingBeside, Shared, run_beside};
 use crate::declared::Kind;
@@ -59,6 +62,46 @@ impl<S: Store> Shared<S> {
         asked.by = Some(By::Agent(Kind::Strict));
         asked.asked_by = None;
         self.kept_to_linux(&mut asked.work, &from)?;
+        self.counted_for(from).map(Some)
+    }
+
+    /// Takes the act `asked` is as one a worker this node dialled
+    /// asked, where its asker was `judged` the person's, as a link's
+    /// end is where a person works, and it came from a machine the
+    /// store keeps as a worker: counted among that worker's runs for
+    /// as long as what this answers is held, and a strictly fenced
+    /// agent's, asked by no person, whatever it said. Nothing where
+    /// it came from no such machine. It is held to no system
+    /// ([`Self::kept_to_linux`]), since an act runs what its machine
+    /// declares and no word of its asker's.
+    ///
+    /// # Errors
+    ///
+    /// When as many already go for that worker, or for all such
+    /// machines, as are run at once ([`Self::counted_for`]).
+    pub(super) fn takes_its_workers_act(
+        &self,
+        asked: &mut Run,
+        judged: By,
+    ) -> Result<Option<GoingBeside>, String> {
+        let dialled = |from: &String| judged == By::Person && self.store.is_worker(from);
+        let Some(from) = asked.from.clone().filter(dialled) else {
+            return Ok(None);
+        };
+        asked.by = Some(By::Agent(Kind::Strict));
+        asked.asked_by = None;
+        self.counted_for(from).map(Some)
+    }
+
+    /// Counts one more run going for `from`, a worker this node
+    /// dialled, for as long as what this answers is held.
+    ///
+    /// # Errors
+    ///
+    /// When as many already go for that worker, or for all such
+    /// machines, as are run at once, saying the count and that it is
+    /// asked again once one ends.
+    fn counted_for(&self, from: String) -> Result<GoingBeside, String> {
         let here = &self.machine;
         (self.lock().beside.counts(&from)).map_err(|full| {
             let most = match full {
@@ -76,18 +119,19 @@ impl<S: Store> Shared<S> {
                  again once one of them ends"
             )
         })?;
-        Ok(Some(GoingBeside {
+        Ok(GoingBeside {
             inner: self.inner.clone(),
             from,
-        }))
+        })
     }
 
     /// Holds `work`, which a worker `from` this node dialled asked,
     /// to machines that say they run Linux ([`LINUX`]), by a need of
     /// that system it is placed with here and carries wherever it is
     /// sent on, added here where its link's end added none, so one
-    /// taken as a worker's by this node's record alone is held too. A machine that hasn't said its system is placed on
-    /// no more than one that says another.
+    /// taken as a worker's by this node's record alone is held too.
+    /// A machine that hasn't said its system is placed on no more
+    /// than one that says another.
     ///
     /// # Errors
     ///

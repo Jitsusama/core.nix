@@ -172,6 +172,70 @@ left Landed naming the change before.
     and none is said that the record doesn't hold. It is not named
     for what flows, since a flow is what a machine opens between two
     realms.
+
+- The answer to a call that newly says a wait on one cell or machine
+  for a merge ends with when that merge is the session's own to make
+  (`roadOf` in `lib/mesh/waits-on-one.ts`): where the change is its
+  own, by the rule on merging a change it put up itself, through the
+  repository's own gate with `review_offer merge`. On 14 December
+  Joel asked «why is there a merge machine? why can't every cell
+  merge?», and in the seven days to 16 December the sessions of one
+  cloud machine said 166 waits on a cell or machine for a merge and
+  stood 118 hours in them, one strip saying «the merge is the
+  orchestrator's to give» five times, for eighteen hours in all.
+  - It is read from the line's words by the patterns that sort such
+    waits for a count, and words can't tell whose change a merge is
+    of. So it quotes the words it read, says when the merge is the
+    session's rather than that it is, and ends by leaving the line as
+    said where the wait is on another cell's change, a hold or the
+    person's leave. The line is kept either way.
+  - It is said once for a line: a call that says the same words again
+    is answered without it.
+  - It says nothing of a thing that names the person or a hold, of a
+    wait on a program or a time, or of a cell named only by its
+    address, which this reads no record to know. Nor of an act whose
+    road isn't open to every cell yet (a cell's yes, a build laid on a
+    machine, a read at home, a restart, a key), of a cell's read of a
+    change, whose words named another kind of read in 13 of 22 lines
+    read, or of who holds a thing, where the road is the need that
+    may itself have named the cell.
+  - It rides the tool's answer and nothing else, so it starts no turn
+    and the strip and the call's row show none of it.
+- A session held only by its own word is given a turn of its own
+  (`still.ts`, `lib/mesh/still.ts`). The flow reading leaves alone a
+  session that names a wait, and on 16 December a cell sat from 02:50Z
+  to 06:25Z on a `Waiting:` line with work of its own queued, which
+  only the person saw: «why does it look like you have been idling for
+  hours?». That day the logs of twenty sessions on one cloud machine
+  held twelve such rests of an hour or more, 32 hours in all. No cell
+  watches for it. The same look asks, only where the flow reading says
+  nothing and under its rest, its half hour after a start and its
+  pace.
+  - The sign is read from the session's own log and jobs: its last
+    run ended on a `Waiting:` line an hour or more ago, and no
+    background job of its own is out, which would wake it by ending.
+    A peer's word or a time wakes nothing by itself.
+  - The turn is fixed words but for the minutes and the session's own
+    line: read whether what it waits on came, start something of its
+    own that ends when it does, or take the next step or put the wait
+    as a need. It tells no other cell and orders nothing.
+  - It is given an hour on, then after twice the rest for each given
+    in a row, three in a row at the most until something else is
+    written to the session, counted from its log and never from the
+    line's wording; six in a day for a cell by the record; none for a
+    rest over a day old, which the flow reading tells.
+  - A stop of the person's holds it, kept once, and the next look
+    asks again; a paused session and one the mesh names no cell for
+    are given none.
+  - Each is kept in the mesh folder's record of strains under
+    `strain/still/ADDRESS`: `stands` with the seconds rested, before
+    the turn is asked, then `needed` naming the cell itself, or
+    `unneeded` with why. None is asked that the record doesn't hold.
+  - Not held: a parked session has no process to look; a run that
+    ended on no marked line rests unseen (29 rests of an hour or more
+    in the same logs); a job that never ends holds the turn back; a
+    session that answers something every half hour never rests an
+    hour; and each turn costs a turn of a long conversation.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.

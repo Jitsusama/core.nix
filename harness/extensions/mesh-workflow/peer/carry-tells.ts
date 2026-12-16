@@ -72,12 +72,10 @@ export function carryJobs(
  * lease by its kind, which refuses a carry whatever its label reads
  * as. A job is noted before its hand-off is answered, so its waits are
  * said again once its call is judged. It stays too on a job its job
- * host runs under a wait for word's kind, which claims no lease: a
- * watch's word runs under that kind too, and the job workflow never
- * says `laidAgain` of one. And on a job its host says is run again
- * where the session lands, which is a timer or such a wait for word:
- * neither claims a lease, however a timer's call came to this
- * runtime.
+ * host runs under a wait for word's kind, which claims no lease. And
+ * on a job its host says is run again where the session lands, which
+ * is a timer, such a wait for word or a watch's word: none claims a
+ * lease, however a timer's call came to this runtime.
  */
 export function waitsInPresence(
 	m: Pick<MeshState, "pi" | "waitingCalls">,

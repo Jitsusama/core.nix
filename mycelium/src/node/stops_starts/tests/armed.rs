@@ -3,6 +3,7 @@
 //! log is told as the arming comes, changes and goes.
 
 use std::fs;
+use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -10,18 +11,18 @@ use crate::node::stops_starts::armed::{Armed, Arming, May, Outside, armed, armed
 
 /// This test's own user, which stands for root where a case lays a
 /// file that is taken: a test can lay nothing as root.
-fn me() -> u32 {
+pub(super) fn me() -> u32 {
     rustix::process::getuid().as_raw()
 }
 
 /// Sets the mode of `path`.
-fn mode(path: &Path, mode: u32) {
+pub(super) fn mode(path: &Path, mode: u32) {
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode");
 }
 
 /// A folder under `dir` held as root's would be, and the file in it
 /// that would arm a node, not yet laid.
-fn folder(dir: &Path) -> PathBuf {
+pub(super) fn folder(dir: &Path) -> PathBuf {
     let folder = dir.join("mycelium");
     fs::create_dir(&folder).expect("the folder");
     mode(&folder, 0o755);
@@ -29,7 +30,7 @@ fn folder(dir: &Path) -> PathBuf {
 }
 
 /// Lays `said` in `file` as root would.
-fn lay(file: &Path, said: &str) {
+pub(super) fn lay(file: &Path, said: &str) {
     fs::write(file, said).expect("the file");
     mode(file, 0o644);
 }
@@ -179,6 +180,14 @@ fn a_file_or_a_folder_another_owns_or_may_write_is_not_taken() {
             matches!(armed(&file), Armed::Untaken(why) if why.contains("than root owns")),
             "a file the node's own user laid, read as a node reads it"
         );
+    } else {
+        // Past what a test's run holds back of a case that passes,
+        // so the log of a run as root shows what was not held.
+        let said = concat!(
+            "a_file_or_a_folder_another_owns_or_may_write_is_not_taken judged nothing: ",
+            "run as root, whose own file is root's, so none the node's user laid is read\n"
+        );
+        io::stderr().write_all(said.as_bytes()).expect("said aloud");
     }
     mode(&file, 0o664);
     assert!(

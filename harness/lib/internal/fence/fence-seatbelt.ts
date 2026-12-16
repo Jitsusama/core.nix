@@ -69,12 +69,19 @@ export const MACH_ALLOWED = [
  * may hold Full Disk Access, which a command it runs inherits, so
  * macOS's own privacy prompts are no guard (ISXEG8, 16 November). pi's
  * own file tools are kept from them too (`../sandbox/sandbox-files.ts`).
+ * Chrome's other channels and Chromium each keep a profile in a folder
+ * beside Chrome's own, which a rule on that one doesn't reach, so each
+ * is named, as Linux's list names them (`fence-hidden.ts`).
  */
 export const MAC_SECRETS = [
 	"Library/Keychains",
 	"Library/Group Containers/2BUA8C4S2C.com.1password",
 	"Library/Application Support/1Password",
 	"Library/Application Support/Google/Chrome",
+	"Library/Application Support/Google/Chrome Beta",
+	"Library/Application Support/Google/Chrome Dev",
+	"Library/Application Support/Google/Chrome Canary",
+	"Library/Application Support/Chromium",
 	"Library/Application Support/Firefox",
 	"Library/Application Support/BraveSoftware",
 	"Library/Safari",
