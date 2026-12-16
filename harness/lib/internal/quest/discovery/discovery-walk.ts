@@ -18,7 +18,7 @@ import {
 } from "node:path";
 import type { QuestDoc, QuestDocumentDoc } from "../../../quest/types.ts";
 import { thisMachine } from "../../machine/machine.ts";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId, isId } from "../creation/id.ts";
 import {
 	explainDocumentFrontMatter,
 	parseDocumentFrontMatter,
@@ -237,7 +237,7 @@ export function walkNamed(
 		? listed.filter((entry) => names.has(entry.name))
 		: [...names].flatMap((name) => entryAt(questsRoot, name));
 	for (const entry of entries) {
-		const quest = isId(entry.name) && prefixOf(entry.name) === "QEST";
+		const quest = isHyphaId(entry.name);
 		if (quest && entry.isDirectory() && !entry.isSymbolicLink()) {
 			vouchQuestFiles(join(questsRoot, entry.name), pass);
 		}
@@ -309,7 +309,7 @@ function walkEntries(
 				if (!entry.isFile()) continue;
 				if (extname(entry.name) !== ".md") continue;
 				const base = entry.name.slice(0, -3);
-				if (!isId(base) || prefixOf(base) === "QEST") continue;
+				if (!isId(base) || isHyphaId(base)) continue;
 				errors.push({
 					path: join(questDir, entry.name),
 					message: `Document "${entry.name}" sits at the quest-dir root instead of in its kind subdirectory.`,
@@ -327,7 +327,7 @@ function walkEntries(
 				const childPath = join(scanDir, child);
 				if (extname(child) !== ".md") continue;
 				const base = child.slice(0, -3);
-				if (!isId(base) || prefixOf(base) === "QEST") continue;
+				if (!isId(base) || isHyphaId(base)) continue;
 				const reading = parsedOnce(childPath, pass, documentRecords, (t) => {
 					const docDoc = parseDocumentFile(t);
 					return docDoc ? kept<QuestDocumentDoc>(docDoc, childPath) : undefined;
@@ -364,7 +364,7 @@ function walkEntries(
 			if (entry.isSymbolicLink()) continue;
 			if (!entry.isDirectory()) continue;
 			const name = entry.name;
-			if (isId(name) && prefixOf(name) === "QEST") {
+			if (isHyphaId(name)) {
 				errors.push({
 					path: join(questDir, name),
 					message: `Nested quest "${name}" found inside another quest. Quests live as immediate children of the quests root; hierarchy is expressed by the parent: front-matter field.`,
@@ -424,7 +424,7 @@ function walkEntries(
 			if (visited.has(real)) continue;
 			visited.add(real);
 		}
-		if (isId(name) && prefixOf(name) === "QEST") {
+		if (isHyphaId(name)) {
 			acceptQuest(name, full);
 			continue;
 		}

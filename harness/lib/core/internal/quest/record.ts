@@ -18,7 +18,7 @@
  */
 
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { isId, prefixOf } from "../../../internal/quest/creation/id.ts";
+import { isHyphaId, isId } from "../../../internal/quest/creation/id.ts";
 
 /** The folders a quest's documents live in, one per kind. */
 export const DOCUMENT_FOLDERS = [
@@ -144,7 +144,7 @@ export function questRecordPath(
 		return undefined;
 	}
 	const [quest, ...rest] = fromRoot.split(sep);
-	if (quest === undefined || prefixOf(quest) !== "QEST") return undefined;
+	if (quest === undefined || !isHyphaId(quest)) return undefined;
 	const rel = rest.join("/");
 	return {
 		quest,
@@ -344,7 +344,7 @@ const LINK_TARGET =
 /** A character that ends a path-like run of text. */
 const PATH_END = /[\s`'"()<>[\]|,;]/;
 
-const QUEST_ID = /QEST-\d{8}-[0-9A-Z]{6}/g;
+const QUEST_ID = /(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}/g;
 
 /**
  * Which of a quest's documents cite each of its attachments.
@@ -478,5 +478,5 @@ function typeOf(rel: string): string | undefined {
 function isDocumentName(name: string): boolean {
 	if (!name.endsWith(".md")) return false;
 	const id = name.slice(0, -3);
-	return isId(id) && prefixOf(id) !== "QEST";
+	return isId(id) && !isHyphaId(id);
 }

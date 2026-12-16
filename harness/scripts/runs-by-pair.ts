@@ -109,7 +109,7 @@ export function named(machine: string): string {
 export function reason(why: string): string {
 	const said = why
 		.replace(/\s+/g, " ")
-		.replace(/\bQEST-\d{8}-[A-Z0-9]+\b/g, "QUEST")
+		.replace(/\b(?:QEST|HYPH)-\d{8}-[A-Z0-9]+\b/g, "QUEST")
 		.replace(/[\w.-]+-\d{8,}/g, "MADE")
 		.replace(/"[^"]*"/g, '"…"')
 		.replace(/\d+/g, "N")
