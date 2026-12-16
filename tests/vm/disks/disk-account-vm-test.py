@@ -40,10 +40,9 @@ SOON = timedelta(minutes=3)
 # tree gives back at a time, so the count has to carry the search on.
 SMALL_FILES = 3000
 SMALL = 8192
-# What the guard's command ends with when a count is under way, and when the disk is of a kind
-# it doesn't count.
+# What the guard's command ends with when a count is under way, and when a count fails.
 TRY_AGAIN = 75
-UNAVAILABLE = 69
+FAILED = 1
 # How many times a balance is paused for a move left to the next commit, before the test
 # fails as one that couldn't arrange what it asks about.
 ARRANGED = 5
@@ -79,10 +78,11 @@ def counted(machine: BaseMachine) -> dict[str, Any]:
 
 
 def last_count(machine: BaseMachine) -> dict[str, Any]:
-    """Give what the machine's guard keeps of its last count of /home."""
+    """Give what the machine's guard keeps of its last count of /home, the work trees' disk."""
     kept: list[dict[str, Any]] = json.loads(machine.succeed(f"cat {KEPT}"))
-    assert len(kept) == 1, kept
-    return kept[0]
+    homes = [disk for disk in kept if any(held["name"] == "work trees" for held in disk["classes"])]
+    assert len(homes) == 1, kept
+    return homes[0]
 
 
 @pytest.fixture(scope="module")
@@ -412,15 +412,31 @@ def test_a_count_asked_for_while_another_is_under_way_is_told_to_try_again(
     counted(laid_out)
 
 
-def test_a_disk_that_isnt_btrfs_is_refused_before_anything_is_kept_for_it(
+def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     laid_out: BaseMachine,
 ) -> None:
-    """A count asked of a disk of another kind says so and leaves no folder for it."""
+    """A count asked of a disk of another kind walks its classes' roots and keeps what it met."""
     counted(laid_out)
-    status, said = laid_out.execute(f"{GUARD} account --count /run 2>&1")
-    assert (status, "isn't on a Btrfs disk" in said) == (UNAVAILABLE, True), said
-    # Beside the guard's own note of its last count, and the folder that is written through,
-    # the one folder of the disk counted.
+    laid_out.succeed(
+        "mkdir -p /run/walked/inner && head -c 1M /dev/urandom > /run/walked/inner/file"
+        " && ln /run/walked/inner/file /run/walked/name"
+        # A file of /home's, mounted here: none of this disk's bytes.
+        " && touch /run/walked/mounted && mount --bind /home/joel/notes /run/walked/mounted"
+    )
+    said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /run/walked"))
+    walked = held(said, "on another kind of disk")
+    laid_out.succeed("umount /run/walked/mounted")
+    # The file once, under its first name, and nothing of /home's: its classes or its file.
+    assert (walked["own_bytes"], walked["shared_bytes"], len(said["classes"])) == (MIB, 0, 1), said
+    # A disk no class has a root on isn't counted, and says so.
+    status, why = laid_out.execute(f"{GUARD} account --count /dev/shm 2>&1")
+    assert (status, "no class declares a root" in why) == (FAILED, True), why
+    # /home's count stands beside the walked one, which keeps no folder of runs: beside the
+    # guard's own note of its last count, and the folder that is written through, the one
+    # folder is /home's.
+    assert len(json.loads(laid_out.succeed(f"cat {KEPT}"))) == 1 + 1, laid_out.succeed(
+        f"cat {KEPT}"
+    )
     folders = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d -name '[!.]*'"
     assert len(laid_out.succeed(folders).split()) == 1, laid_out.succeed(f"{folders} -ls")
 

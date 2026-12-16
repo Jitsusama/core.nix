@@ -1,6 +1,7 @@
 //! Counting a disk that keeps no trees a count could read, as a Mac's
-//! does: each class's roots walked a folder at a time, and every file's
-//! bytes laid to the class whose root is nearest above it.
+//! keeps none and a Linux machine's ext4: each class's roots walked a
+//! folder at a time, and every file's bytes laid to the class whose root
+//! is nearest above it.
 //!
 //! A file made as a clone of another shares its bytes with it until
 //! either is written. The filesystem says of each file what it holds
@@ -30,8 +31,12 @@ pub mod records;
 
 #[cfg(target_os = "macos")]
 mod bulk;
-#[cfg(target_os = "macos")]
-pub use bulk::disk;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod opened;
+#[cfg(target_os = "linux")]
+mod stat;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use opened::disk;
 
 use crate::accounting::{Class, Item};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -85,6 +90,11 @@ pub trait Folders {
     fn disk(&self, folder: &Self::Folder) -> io::Result<u64>;
     /// Every entry of `folder`.
     fn list(&self, folder: &Self::Folder) -> io::Result<Vec<Entry>>;
+    /// What a walk of these folders says of its figures: a filesystem
+    /// that doesn't say which files share bytes says so in its own.
+    fn says(&self) -> &'static str {
+        ONCE
+    }
 }
 
 /// What a walk found.
@@ -117,7 +127,8 @@ const VOLUME: &str = "it is on another volume of this disk, which a walk doesn't
 const LINKED: &str = "it is a link or reached through one, and a count walks through \
                       none: declare the path the link leads to";
 
-/// What every walk says of its figures.
+/// What a walk says of its figures where the filesystem says which
+/// files share bytes.
 pub const ONCE: &str = "each class holds what a walk of its roots met, the bytes a clone's \
                         copies share counted once where the first copy lies: bytes shared \
                         with a file under no root are counted too, and what deleting a \
@@ -321,7 +332,7 @@ pub fn count<F: Folders>(
         unread: classes.values().map(|_| Unread::default()).collect(),
         files: 0,
     };
-    let mut notes = vec![ONCE.to_owned()];
+    let mut notes = vec![folders.says().to_owned()];
     let mut counted = Vec::new();
     let (mut given, mut read) = (0, 0);
     for (number, (name, class)) in classes.iter().enumerate() {
@@ -454,6 +465,21 @@ const NEITHER: &str = "it is neither a folder nor a file";
 const UNLISTED: &str = "the folder it is in lists no such name, though something is \
                         there: declare it as the disk spells it";
 
+/// Whether a root that isn't there lies on the disk `on`: it lies
+/// where it was declared, on the disk of the nearest folder above it
+/// that is there, so a machine of several disks says a class never
+/// made on one of them alone.
+fn declared_on<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<bool> {
+    for above in path.ancestors().skip(1) {
+        match folders.root(above) {
+            Ok(folder) => return Ok(folders.disk(&folder)? == on),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(true)
+}
+
 /// Opens and reads the root `path`, a folder by itself and a file
 /// through the folder it is in: none where it lies on another disk than
 /// `on`. A folder that opens and can't be listed isn't read.
@@ -466,6 +492,9 @@ fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<R
         }
         Err(error) => error,
     };
+    if no_folder.kind() == io::ErrorKind::NotFound && !declared_on(folders, path, on)? {
+        return Ok(None);
+    }
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(no_folder);
     };

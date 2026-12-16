@@ -1,0 +1,79 @@
+//! A Linux machine's reading of a folder on a disk that keeps no trees
+//! a count could read, as ext4 keeps none: its names listed, and each
+//! asked of by name through the folder held open, never past a link.
+//! Nothing of a file is opened or read.
+
+use super::opened::Folder;
+use super::{Entry, Kind};
+use rustix::fs::{AtFlags, FileType};
+use std::ffi::OsStr;
+use std::io;
+use std::os::unix::ffi::OsStrExt;
+
+/// What a walk says of its figures here. No stat says which files
+/// share bytes, so nothing is laid once but a file's own names.
+pub(super) const SAYS: &str = "each class holds what a walk of its roots met, a file of \
+                               several names counted at the first: where the filesystem \
+                               lets two files share bytes, as ext4 doesn't, they are \
+                               counted in each, and what deleting a class would give \
+                               back isn't said";
+
+/// The filesystem a folder is on, by what the kernel said of it.
+pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
+    said.st_dev
+}
+
+/// What the kernel counts a file's blocks in, whatever its filesystem's
+/// own are.
+const BLOCK: u64 = 512;
+
+/// The entry `name` is, by what the kernel `said` of it, in a folder on
+/// the filesystem `device`.
+fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) -> Entry {
+    let mut entry = Entry {
+        name: name.to_owned(),
+        kind: Kind::Other,
+        id: 0,
+        links: 1,
+        allocated: 0,
+        private: None,
+        clone: None,
+    };
+    let said = match said {
+        Ok(said) => said,
+        Err(error) => {
+            entry.kind = Kind::Unread(error.raw_os_error());
+            return entry;
+        }
+    };
+    entry.kind = match FileType::from_raw_mode(said.st_mode) {
+        FileType::Directory => Kind::Folder,
+        // A file mounted here from another filesystem holds none of
+        // this one's bytes.
+        FileType::RegularFile if said.st_dev == device => Kind::File,
+        _ => Kind::Other,
+    };
+    entry.id = said.st_ino;
+    entry.links = u32::try_from(said.st_nlink).unwrap_or(u32::MAX);
+    entry.allocated = u64::try_from(said.st_blocks).unwrap_or(0) * BLOCK;
+    entry
+}
+
+/// Every entry of `folder`.
+pub(super) fn list(folder: &Folder) -> io::Result<Vec<Entry>> {
+    let mut entries = Vec::new();
+    for listed in rustix::fs::Dir::read_from(&folder.fd)? {
+        let listed = listed?;
+        let name = listed.file_name();
+        if matches!(name.to_bytes(), b"." | b"..") {
+            continue;
+        }
+        let said = rustix::fs::statat(&folder.fd, name, AtFlags::SYMLINK_NOFOLLOW);
+        entries.push(entry(
+            OsStr::from_bytes(name.to_bytes()),
+            said,
+            folder.device,
+        ));
+    }
+    Ok(entries)
+}

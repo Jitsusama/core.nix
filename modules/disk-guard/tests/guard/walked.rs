@@ -409,6 +409,8 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
     made.volumes.insert(3, 1);
     let declared = classes(&[
         ("away", &["/far"], false),
+        // Not there: it lies where it was declared, beneath /far.
+        ("never", &["/far/never/made"], false),
         ("one", &["/lone/f"], false),
         ("split", &["/further", "/here"], false),
     ]);
@@ -428,9 +430,10 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
             1
         ),
         "a class whose every root is on another disk was said, or said as left out; \
-         or a root on another disk, a folder or a file, was walked or counted \
-         among those given; or a folder on another disk was walked into; or one on another filesystem of \
-         this disk was walked into, or passed over without a word"
+         or a root on another disk, a folder, a file or one never made, was \
+         walked or counted among those given; or a folder on another disk was \
+         walked into; or one on another filesystem of this disk was walked into, \
+         or passed over without a word"
     );
     let walked = count(&made, &declared, 9, WHO, &|| false).unwrap();
     assert_eq!(
@@ -439,13 +442,14 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
             (
                 vec![
                     row("away", 1_000, &[]),
+                    row("never", 0, &[]),
                     row("one", 300, &[]),
                     row("split", 0, &[])
                 ],
                 Vec::new()
             ),
-            3,
-            3
+            4,
+            4
         ),
         "the other disk's count didn't say what lies on it"
     );
