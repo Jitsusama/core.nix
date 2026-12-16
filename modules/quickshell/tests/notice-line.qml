@@ -312,6 +312,17 @@ QtObject {
         Expect.same("the safe word knocks whatever holds",
             ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
             ["knocked", "knocked", "knocked", "knocked", "knocked"]);
+        // What a call held the knock of waits for the call's end: each
+        // notice once, in the order it came, and only those the shell
+        // still holds unread are knocked for then.
+        const waitedWith = Knock.waitedWith ?? (() => null);
+        const stillUnread = Knock.stillUnread ?? (() => null);
+        Expect.same("what came in a call waits for its end once each, those that chimed "
+            + "ahead of those of his kind needs that came with them, and as it ends only "
+            + "those the shell still holds unread are knocked for",
+            [waitedWith([7], [9, 7], [8, 9]), waitedWith([], [], []),
+                stillUnread([7, 8, 9, 10], { 7: { read: false }, 8: { read: true }, 9: {} })],
+            [[7, 9, 8], [], [7, 9]]);
         // A call heard on this machine holds it, whatever else does: it
         // asked the calls program as it played, so the shell never knew
         // whether one sounded, said each as knocked, and made none for
