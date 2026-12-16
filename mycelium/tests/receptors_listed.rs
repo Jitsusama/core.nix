@@ -1,13 +1,21 @@
-//! What `mycelium cells` says of the realm's receptors, run as its own
-//! process against a stand-in node: a row for each under their
-//! heading through a pipe, and a line for each with `-o json`.
+//! `mycelium receptors` alone and `mycelium receptors list`, each run
+//! as its own process against a stand-in node: the rows `mycelium
+//! cells` draws under its receptors through a pipe, the lines it
+//! prints for them with `-o json`, a table at a terminal, and one
+//! line where no receptor says how it stands.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use serde_json::Value;
+
+mod terminal;
+
+/// How long a list at a terminal is given to end.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// The realm's one session and its machine.
 const SESSION: &str = concat!(
@@ -51,6 +59,9 @@ const LINES: [&str; 2] = [
         r#""networks":["outside.github"]}"#
     ),
 ];
+
+/// What is said where no receptor says how it stands.
+const NONE: &str = "no receptor says how it stands here\n";
 
 /// What the stand-in answers `line` by the daemon interface, its
 /// receptors being `receptors`: its hello, then the realm's session,
@@ -148,4 +159,82 @@ fn the_cells_draw_each_receptor_under_their_heading_and_print_a_line_of_json_for
     let (code, cells, said) = piped(RECEPTORS, &["cells", "-o", "json"]);
     assert_eq!(code, Some(0), "{said}");
     assert_eq!(receptors_of(&cells), LINES, "{cells}");
+}
+
+#[test]
+fn the_group_alone_lists_the_rows_the_cells_draw_under_their_receptors() {
+    for words in [&["receptors"][..], &["receptors", "list"], &["receptor"]] {
+        let (code, listed, said) = piped(RECEPTORS, words);
+
+        assert_eq!(code, Some(0), "{words:?} ends well: {said}");
+        assert_eq!(
+            listed,
+            format!("{}\n{}\n", ROWS[0], ROWS[1]),
+            "{words:?} prints those rows and no line more"
+        );
+    }
+}
+
+#[test]
+fn asked_for_json_it_prints_the_lines_the_cells_print_for_their_receptors() {
+    let of_the_cells = format!("{}\n{}\n", LINES[0], LINES[1]);
+    for words in [
+        &["receptors", "-o", "json"][..],
+        &["receptors", "list", "-o", "json"],
+        &["receptors", "--json"],
+    ] {
+        let (code, listed, said) = piped(RECEPTORS, words);
+
+        assert_eq!(code, Some(0), "{words:?} ends well: {said}");
+        assert_eq!(listed, of_the_cells, "{words:?}, byte for byte");
+    }
+}
+
+#[test]
+fn where_no_receptor_says_how_it_stands_it_says_so_in_one_line() {
+    let (code, listed, said) = piped("", &["receptors"]);
+    assert_eq!((code, listed.as_str()), (Some(0), NONE), "{said}");
+
+    let (code, listed, said) = piped("", &["receptors", "-o", "json"]);
+    assert_eq!(
+        (code, listed.as_str()),
+        (Some(0), ""),
+        "and to a program no line: {said}"
+    );
+
+    let home = realm_with("");
+    let command = asking(home.path(), &["receptors"]);
+    let (code, shown) = terminal::ran(command, Some(100), PATIENCE);
+    assert_eq!((code, shown.as_str()), (Some(0), NONE), "at a terminal too");
+}
+
+#[test]
+fn at_a_terminal_the_receptors_are_a_table_each_count_under_its_words() {
+    let home = realm_with(RECEPTORS);
+    let command = asking(home.path(), &["receptors"]);
+
+    let (code, shown) = terminal::ran(command, Some(100), PATIENCE);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        "RECEPTOR      STATE    THIS HOUR  TODAY  TO YOU  WANTED  SENSED BY  FED THIS HOUR  FED TODAY\n\
+         slack@skiff   reading          2     15       1       3          4              1         12\n\
+         github@skiff  off\n"
+    );
+}
+
+#[test]
+fn at_a_narrow_terminal_what_it_fed_this_hour_goes_first() {
+    let home = realm_with(RECEPTORS);
+    let command = asking(home.path(), &["receptors", "list"]);
+
+    let (code, shown) = terminal::ran(command, Some(80), PATIENCE);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown.lines().next(),
+        Some("RECEPTOR      STATE    THIS HOUR  TODAY  TO YOU  WANTED  SENSED BY  FED TODAY"),
+        "{shown}"
+    );
 }
