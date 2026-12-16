@@ -3,6 +3,8 @@
 
 use super::{Because, Machine, Starts, because, cores, cores_taken, machine, now, with_runs};
 
+mod asked;
+
 /// Kestrel, of eight cores and costing money, whose one run in hand
 /// said `said` cores and whose run waiting, where one does, `waiting`,
 /// with `busy` of its cores busy where it says.
