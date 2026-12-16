@@ -3911,8 +3911,8 @@ parts live; it does not name every file.
 
 Upkeep, the store's routine listing, deduplicating and the night's
 count wait for the charger, since a battery is the person's.
-From the first step off the charger the status says what routine
-work waits for (`routine`, with `waits_for`: the charger, on one,
+From the first step taken as off the charger the status says what
+routine work waits for (`routine`, with `waits_for`: the charger, on one,
 power saving to end, and off one saving power, both), and
 `disk-guard status` says it in a line (`src/cli/reads/waits.rs`).
 The wait is bounded: a laptop opened only off the charger would
@@ -3980,5 +3980,39 @@ on, git runs a command the folder's own configuration names, and
 the guard asks of folders nobody ran git in. A build's `target`
 is not asked of, and an install kept for want of an answer is said
 nowhere yet. `src/finished.rs` holds the ask.
+
+## Where the Power Is Read From
+
+Routine work waits for the charger, so a wrong reading of the power either starts it
+on a battery or leaves it waiting for good. The loop keeps what its last look took of
+the power and weighs each new look against it.
+
+- A reading that fails says nothing new. The guard goes by the last look it took, and
+  takes a machine as on the charger only where none ever read. Before, one failed look
+  read as a desktop on mains and started upkeep, the night's count and deduplicating on
+  a battery. The loop says why a reading failed once, on its journal, since a reading
+  that goes on failing holds the last power for as long as it does.
+- A supply that left between being listed and being read, as a headset's battery does,
+  is passed over, where it used to fail the whole reading. A battery whose charge won't
+  read is a battery still, with no charge to say. A supply whose kind won't read for
+  any other reason fails the reading.
+- A Linux machine with no battery is on mains whatever its supplies read. A desktop's
+  USB port that can give power shows as a supply of the system's, offline for good, and
+  read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
+  reads as off the charger with no battery, since `pmset` says so itself.
+- One look that reads the charger come or gone is doubted until the next agrees. Gone,
+  because a dock or a USB supply settling its contract anew reads so for a moment, and
+  that look stopped a count or a deduplication under way, the deduplication to begin
+  again from its start. Come, because a system battery the kernel takes away for a look
+  reads as a machine with none, on mains, and routine work loses nothing by waiting one
+  look more. The charger's going is doubted only within half a minute of a look on it,
+  so the first look after a sleep or a long pass is taken as read. A look that fails
+  after a doubted one takes the charger's going and never its coming.
+
+So the status says what routine work waits for from the second look off the charger
+where the charger has just gone, and the guard acts on a charger plugged in one look
+later than it reads. A reading that alternates at every look stays as it was first taken.
+`src/moments.rs` holds what a look takes of the power, `src/linux.rs` the reading, and
+`src/serve.rs` the loop that keeps it.
 
 [1]: ../disk-account/AGENTS.md
