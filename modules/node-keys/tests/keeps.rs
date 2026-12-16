@@ -455,20 +455,32 @@ fn asked_otherwise_it_keeps_nothing() {
             .arg(tries)
             .output()
             .expect("node-keys didn't run");
+        let said = String::from_utf8_lossy(&kept.stderr);
         assert_eq!(
             kept.status.code(),
             Some(64),
-            "it took {tries} for a count of tries"
+            "it took {tries} for a count of tries: {said}"
+        );
+        assert!(
+            said.contains("the tries are a count of one or more")
+                && said.contains(&format!("it was given {tries}")),
+            "given {tries} tries, it didn't say the count was what was wrong: {said}"
         );
     }
     // A path sshd can't quote whole in a key's line: one that isn't whole,
     // and one holding a quote.
     for mycelium in ["bin/mycelium", "/bin/my\"celium"] {
         let kept = boot.keeps_running(mycelium, "1");
+        let said = String::from_utf8_lossy(&kept.stderr);
         assert_eq!(
             kept.status.code(),
             Some(64),
-            "it took {mycelium} for a program mycelium's key can run"
+            "it took {mycelium} for a program mycelium's key can run: {said}"
+        );
+        assert!(
+            said.contains("mycelium is a whole path sshd can quote")
+                && said.contains(&format!("it was given {mycelium}")),
+            "given {mycelium}, it didn't say mycelium's path was what was wrong: {said}"
         );
     }
     let attribute = boot.root.join("attribute");
@@ -484,16 +496,19 @@ fn asked_otherwise_it_keeps_nothing() {
         .args([MYCELIUM, "1", "more"])
         .output()
         .expect("node-keys didn't run");
-    for (kept, words) in [(short, "three"), (long, "five")] {
+    for (kept, words) in [(short, 3), (long, 5)] {
         let said = String::from_utf8_lossy(&kept.stderr);
         assert_eq!(
             kept.status.code(),
             Some(64),
             "it ran on {words} words: {said}"
         );
+        // The help is named apart from the word before it, which a
+        // builder that forces colour draws in another ink.
         assert!(
-            said.contains("try  node-keys --help"),
-            "asked with {words} words, it didn't say to read its help: {said}"
+            said.contains(&format!("it was given {words} words, not four"))
+                && said.contains("node-keys --help"),
+            "asked with {words} words, it didn't say so and to read its help: {said}"
         );
     }
     assert!(!boot.kept().exists(), "asked otherwise, it kept keys");
@@ -576,9 +591,11 @@ fn a_line_that_cant_be_made_to_follow_still_lets_mycelium_in() {
         let _ = fs::remove_file(&probe);
         fs::set_permissions(boot.kept(), fs::Permissions::from_mode(0o755))
             .expect("the folder's mode can't be set back");
+        let test = std::thread::current().name().unwrap_or("a test").to_owned();
         let _ = writeln!(
             io::stderr(),
-            "a folder of mode 0o555 is still written, so this builder is root or ignores modes: not tried"
+            "{test}: a folder of mode 0o555 is still written, so this builder is root \
+             or ignores modes: not tried"
         );
         return;
     }

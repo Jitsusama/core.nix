@@ -19,8 +19,9 @@ onLinux {
   # while every other line stays byte for byte, and worker's to a
   # terminal; and nobody is let in once the metadata holds more than plain
   # words, a key of more than one line or with a carriage return, or a key
-  # said after boot. The two cases that make a sync fail pass untried for
-  # a builder running as root or ignoring modes.
+  # said after boot. The two cases that make a sync fail, and the one
+  # whose line can't be written again, pass untried for a builder running
+  # as root or ignoring modes, each saying so in the build's log.
   node-keys-lets-in-the-providers-keys-alone = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in node-keys, its tests included.
