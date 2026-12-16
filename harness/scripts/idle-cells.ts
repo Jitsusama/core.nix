@@ -73,8 +73,6 @@ export interface CellDay {
 	/** Idle hours with a process, times the memory it holds now. */
 	readonly gbHours: number;
 	readonly wakes: readonly Wake[];
-	readonly lapses: number;
-	readonly lapseCost: number;
 	readonly calls: number;
 	readonly cost: number;
 }
@@ -120,8 +118,6 @@ export interface Sums {
 	readonly waited: Tally;
 	readonly notMeant: Tally;
 	readonly by: Readonly<Partial<Record<WakeBy, Tally>>>;
-	/** Calls inside a run that came after the cache was gone. */
-	readonly lapses: Tally;
 }
 
 /** The whole count. */
@@ -194,8 +190,6 @@ export function idleCells(opts: {
 			memory,
 			gbHours: (((idleMs - parkedMs) / HOUR_MS) * (memory ?? 0)) / GIB,
 			wakes: log?.wakes ?? [],
-			lapses: log?.lapses ?? 0,
-			lapseCost: log?.lapseCost ?? 0,
 			calls: log?.calls ?? 0,
 			cost: log?.cost ?? 0,
 		});
@@ -293,10 +287,6 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 			run,
 		),
 		by,
-		lapses: {
-			wakes: sum(cells.map((cell) => cell.lapses)),
-			cost: sum(cells.map((cell) => cell.lapseCost)),
-		},
 	};
 }
 
@@ -328,7 +318,6 @@ export function formatIdleCells(count: IdleCells): string {
 		`- **Cold after:** under five minutes of rest ${s.coldAfter.minutes.wakes} (${dollars(s.coldAfter.minutes.cost)}), five minutes to an hour ${s.coldAfter.anHour.wakes} (${dollars(s.coldAfter.anHour.cost)}), an hour or more ${s.coldAfter.longer.wakes} (${dollars(s.coldAfter.longer.cost)}).`,
 		`- **Wakes that came to nothing:** ${s.nothing.wakes} runs called no tool, for ${dollars(s.nothing.cost)}; ${s.waited.wakes} more only set a wait again, for ${dollars(s.waited.cost)}.`,
 		`- **Wakes not meant for the cell:** ${s.notMeant.wakes}, begun by a mesh message that was context only, sent to more than it and answering nothing, for ${dollars(s.notMeant.cost)}.`,
-		`- **Inside a run:** ${s.lapses.wakes} calls came after the cache was gone and paid ${dollars(s.lapses.cost)} to write it again.`,
 		"",
 		"| Woken by | Wakes | Their runs cost |",
 		"|---|---|---|",

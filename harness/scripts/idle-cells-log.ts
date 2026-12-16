@@ -88,9 +88,6 @@ export interface LogDay {
 	readonly idleMs: number;
 	/** How much of that it said it was parked for, holding no process. */
 	readonly parkedMs: number;
-	/** Calls within a run that came after the cache window and read cold. */
-	readonly lapses: number;
-	readonly lapseCost: number;
 	readonly calls: number;
 	readonly cost: number;
 	/** Whether it rested as the count ended. */
@@ -155,8 +152,6 @@ export class LogCount {
 	private readonly wakes: Wake[] = [];
 	private idleMs = 0;
 	private parkedMs = 0;
-	private lapses = 0;
-	private lapseCost = 0;
 	private calls = 0;
 	private cost = 0;
 
@@ -206,8 +201,6 @@ export class LogCount {
 			wakes: this.wakes,
 			idleMs: this.idleMs,
 			parkedMs: Math.min(this.parkedMs, this.idleMs),
-			lapses: this.lapses,
-			lapseCost: this.lapseCost,
 			calls: this.calls,
 			cost: this.cost,
 			resting: this.atRest,
@@ -273,14 +266,6 @@ export class LogCount {
 					runCost: 0,
 				};
 			}
-		} else if (
-			counted &&
-			gap !== undefined &&
-			gap >= CACHE_WINDOW_MS &&
-			!usage.warm
-		) {
-			this.lapses += 1;
-			this.lapseCost += usage.write;
 		}
 		if (counted) {
 			this.calls += 1;
