@@ -431,7 +431,7 @@ fn return_on_a_look_that_offers_choices_lists_them_and_a_pick_tells_its_session(
             address: "MIRROR".to_owned(),
             names: answer::Names::Look("L30".to_owned()),
             raised: Some(raised),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: label.to_owned(),
                 label: label.to_owned(),
             })),

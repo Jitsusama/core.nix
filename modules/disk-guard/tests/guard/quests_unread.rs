@@ -345,6 +345,46 @@ fn a_tree_is_spent_under_a_root_spelled_through_a_link_and_one_walked_for_instal
     );
 }
 
+// The guard's own ask of git, through a step: a tree whose quest ended
+// is spent, so its installs go at once, and a test's fixture git
+// tracks under an install's name went with them.
+#[test]
+fn a_fixture_git_tracks_stays_when_its_trees_quest_ends() {
+    let home = Home::new();
+    let web = home.root.join("webs/web");
+    let fixture = web.join("test/fixtures/rails");
+    let tracked = fixture.join("node_modules/test_module.js");
+    let installed = web.join("node_modules/left-pad/index.js");
+    for file in [&tracked, &installed] {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "x".repeat(8192)).unwrap();
+    }
+    for beside in [&web, &fixture] {
+        fs::write(beside.join("package.json"), "{}").unwrap();
+        fs::write(beside.join("pnpm-lock.yaml"), "").unwrap();
+    }
+    crate::finished::repository(&web);
+    crate::finished::git(&web, &["add", "-f", "test"]);
+    crate::finished::git(&web, &["commit", "-q", "-m", "a fixture"]);
+    let readme = home.root.join("quests/QEST-20200101-LISTED/README.md");
+    fs::create_dir_all(readme.parent().unwrap()).unwrap();
+    fs::create_dir_all(home.root.join("workspaces")).unwrap();
+    let listed = "---\nstatus: concluded\ntrees:\n  - path: {0}/webs/web\n---\n";
+    fs::write(&readme, listed.replace("{0}", home.root.to_str().unwrap())).unwrap();
+    let sources = r#""installs": { "kind": "installs", "roots": ["{0}/webs"] },
+        "workspaces": { "kind": "workspaces", "path": "{0}/workspaces",
+                        "quests": "{0}/quests" }"#;
+    let mut guard = home.guard(sourced(&home, sources));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        (tracked.exists(), installed.exists()) == (true, false),
+        "of a fixture git tracks and an install it tracks nothing in, the fixture alone \
+         stays: fixture {}, install {}",
+        tracked.exists(),
+        installed.exists()
+    );
+}
+
 // A quest that says nothing may list a tree another source's records
 // name: gated source by source, the one whose quests all read went on
 // calling the tree nobody's.

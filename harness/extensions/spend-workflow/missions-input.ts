@@ -21,7 +21,6 @@ import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import {
 	dueToAsk,
 	keepStands,
-	MOST_PULLS_ASKED,
 	type OwnChange,
 	ownChanges,
 	ownQueryFor,
@@ -33,6 +32,7 @@ import {
 	type RunGh,
 	type Trunk,
 	trunkHeldBy,
+	unansweredOf,
 } from "../../lib/mesh/looks/trunk-held.ts";
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
@@ -136,22 +136,24 @@ function proposedBy(dir: string, quest: string): OwnChange[] | undefined {
 
 /**
  * Ask GitHub how the pull requests among `changes` that are due stand,
- * and keep what it says, {@link MOST_PULL_ASKS} asks at the most. One
- * it gives no answer for is left as it was, for the quest's own
- * sessions to ask of on their clock.
+ * and keep what it says, {@link MOST_PULL_ASKS} asks at the most, each
+ * of the changes longest unasked that no earlier ask of this gathering
+ * named. One it gives no answer for is left as it was, for the quest's
+ * own sessions to ask of on their clock.
  */
 async function readDue(
 	changes: readonly OwnChange[],
 	gh: RunGh,
 	now: number,
 ): Promise<void> {
-	const due = dueToAsk(changes, now).pulls;
+	const asked = new Set<string>();
 	for (let ask = 0; ask < MOST_PULL_ASKS; ask++) {
-		const pulls = due.slice(
-			ask * MOST_PULLS_ASKED,
-			(ask + 1) * MOST_PULLS_ASKED,
-		);
+		// One ask's worth is all the due list hands over, so each lap
+		// takes its own from what the laps before left.
+		const left = changes.filter((change) => !asked.has(change.url));
+		const pulls = dueToAsk(left, now).pulls;
 		if (pulls.length === 0) return;
+		for (const one of pulls) asked.add(one.url);
 		const query = ownQueryFor(pulls.map((one) => one.pull));
 		const answer = await gh([
 			"api",
@@ -182,13 +184,19 @@ async function readDue(
 	}
 }
 
-/** What every machine in `built` holds of each of `trunks`. */
+/**
+ * What every machine in `built` holds of each of `trunks`, less every
+ * trunk a machine's host gave no answer of: a landing reads as live by
+ * the machine furthest behind, so one machine's answer never stands
+ * for the one that gave none, and that trunk's landings are not known.
+ */
 async function heldBy(
 	sources: MissionsSources,
 	trunks: readonly Trunk[],
 ): Promise<TrunkHeld[]> {
+	const built = sources.built ?? [];
 	const held = await Promise.all(
-		(sources.built ?? []).map((one) =>
+		built.map((one) =>
 			trunkHeldBy(
 				sources.trunkHeld,
 				one.commit,
@@ -198,7 +206,10 @@ async function heldBy(
 			),
 		),
 	);
-	return held.flat();
+	const unanswered = new Set(
+		built.flatMap((one) => unansweredOf(sources.trunkHeld, one.commit, trunks)),
+	);
+	return held.flat().filter((one) => !unanswered.has(one.repository));
 }
 
 /** Gather the window's missions: their spend, and what each landed by how far it came. */

@@ -15,6 +15,41 @@ import { oddLockIn, oddLockWords } from "./odd-entries.ts";
 import type { LocalBranch, WorktreeOnDisk } from "./tidy.ts";
 import { checkoutGitFolder } from "./tree-entries.ts";
 
+/**
+ * Whether a porcelain status names something, and each thing it names
+ * is a file deleted and not staged: the index holds each as the commit
+ * does, so a tree at that commit holds nothing the commit doesn't. A
+ * staged deletion, a change, or a file git doesn't track is none.
+ *
+ * On 16 December a Mac kept 30 snapshots of one repository for one
+ * such line each: a file the repository tracks under a folder named
+ * `node_modules`, which the disk guard had emptied as an install.
+ */
+export function onlyDeleted(status: string): boolean {
+	const lines = status.split("\n").filter((line) => line !== "");
+	return lines.length > 0 && lines.every((line) => line.startsWith(" D "));
+}
+
+/**
+ * Whether the tree at `path` stands on no branch at `commit`, read
+ * just before a snapshot's deleted files are passed over: on a branch
+ * such deletions are work begun there, and a HEAD that left the pin
+ * may be a commit only this tree's reflog holds, which goes with it.
+ */
+export async function detachedAt(
+	exec: Exec,
+	path: string,
+	commit: string,
+): Promise<boolean> {
+	const git = (...args: string[]) =>
+		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	// Git answers 1 and says nothing of a HEAD that names no branch; 0 is
+	// a branch, and anything else a read that failed, which keeps.
+	if ((await git("symbolic-ref", "--quiet", "HEAD")).code !== 1) return false;
+	const head = await git("rev-parse", "HEAD");
+	return head.code === 0 && head.stdout.trim() === commit;
+}
+
 /** One path git reports as changed, and how. */
 export interface ChangedPath {
 	path: string;
@@ -118,6 +153,15 @@ interface WorktreeAsk {
 	 * asked when absent.
 	 */
 	readonly claimed?: (path: string) => boolean;
+	/**
+	 * The commit a snapshot was pinned at, given the path as git names
+	 * it. A detached tree at that commit whose only changes are files
+	 * deleted and not staged ({@link onlyDeleted}) is reported with
+	 * `deletedAt` and not as dirty, and asked what a clean one is. A
+	 * tree on a branch never is, nor one a quest claims, nor any tree
+	 * when absent.
+	 */
+	readonly pinnedAt?: (path: string) => string | undefined;
 }
 
 /**
@@ -487,6 +531,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// than every file in it: the 733 s tree answered in 46 s so.
 			const statusExec = options.statusExec ?? deps.exec;
 			const dirty = new Set<string>();
+			const deleted = new Map<string, string>();
 			const unread = new Set<string>();
 			const unasked = new Set<string>();
 			/** Whether git never said if the tree at `path` is clean. */
@@ -500,7 +545,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 			// at once across seventeen trees of a very large repository read
 			// 44,731 MiB and the kernel twice gave up reclaiming memory.
 			// Nobody who asks is in that hurry.
-			for (const { path } of asking) {
+			for (const { path, commit, branch } of asking) {
 				// Its caller's time is up: this tree and every one after it
 				// is kept as not asked, which costs no walk of any.
 				if (options.stillAsking?.() === false) {
@@ -519,7 +564,21 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 					"--untracked-files=normal",
 				]);
 				if (state.code !== 0) unread.add(path);
-				else if (state.stdout.trim() !== "") dirty.add(path);
+				else if (state.stdout.trim() !== "") {
+					// Never of a tree a quest claims, which its session comes
+					// back to: what it deleted there may be work it had begun.
+					const pin =
+						branch || options.claimed?.(path) === true
+							? undefined
+							: options.pinnedAt?.(path);
+					if (
+						pin !== undefined &&
+						pin === commit &&
+						onlyDeleted(state.stdout)
+					) {
+						deleted.set(path, pin);
+					} else dirty.add(path);
+				}
 			}
 			const kept = await held(treePath, [
 				...new Set(
@@ -607,6 +666,7 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 				...(branch ? { branch } : {}),
 				...(commit ? { commit } : {}),
 				...(dirty.has(path) ? { dirty: true } : {}),
+				...(deleted.has(path) ? { deletedAt: deleted.get(path) } : {}),
 				...(unread.has(path) ? { unread: true } : {}),
 				...(unasked.has(path) ? { unasked: true } : {}),
 				...(branch && merged.has(branch) ? { mergedIntoTrunk: true } : {}),

@@ -32,6 +32,15 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
   missed something. With no watch standing nothing is kept.
+- `plain.rs`: the plain files of a folder that are read by their
+  path, and the names a folder holds: how a file is opened, and what
+  each file and each folder last held, kept between asks by its
+  stamp as a row is. A machine's marks, the asks for its claim, its
+  endings, its tally, the carries it told and the names a way in
+  keeps are read so, and the claims folder is listed so for its
+  ways; the share reads who was given what by the same keeping. A
+  file longer than a bound is never kept, and a bound on how many
+  are kept empties the keeping. Its cases are under `plain/tests/`.
 - `rows.rs`: the machine rows of the claims folder, kept between asks.
   The names are listed again only where the folder's stamp moved, and
   a row is opened again only where its file's did; either is read

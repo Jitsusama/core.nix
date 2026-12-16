@@ -347,7 +347,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		// wait is over, and only to the session they were routed for, since
 		// one that ended or switched meanwhile has no log of its own here.
 		const drops: [Message, Unvouched][] = [];
-		const messages = arrived.some((one) => readsAsReceptor(one.from))
+		const vouched = arrived.some((one) => readsAsReceptor(one.from))
 			? await vouchedOnly(
 					arrived,
 					(ids) => servedAt(nodeSocket(m.env), ids),
@@ -364,7 +364,29 @@ export function createHearing(m: MeshState, f: Handing) {
 			});
 		}
 		if (drops.length > 0) f.handedOver(drops.map(([message]) => message));
-		if (messages.length === 0 || !m.ctx) return;
+		if (vouched.length === 0 || !m.ctx) return;
+		// What is put to this peer by address is counted as it is heard, a
+		// catch-up's by when each was sent, and past the bar its own
+		// overload is put as a need (tools/strain-need.ts).
+		m.strained?.(vouched);
+		// A need of this peer's that the cell it reached turned away is sent
+		// on here, as that cell's word arrives and with no turn of the
+		// model, and what became of it is read under that word
+		// (tools/need-sent-on.ts). Never in a catch-up, which may read a
+		// word this peer acted on before it started again: there the word
+		// is read as any other and its need is the session's to send on.
+		const sentOn = starting ? undefined : m.needOn;
+		const messages = sentOn
+			? await Promise.all(
+					vouched.map(async (message) => {
+						const went = await sentOn(message);
+						return went === undefined
+							? message
+							: { ...message, text: `${message.text}\n\n${went}` };
+					}),
+				)
+			: vouched;
+		if (m.peer !== routedFor || !m.ctx) return;
 		// A node's word that another machine's session holds an address
 		// this peer signed with: it signs as itself before it says more, so
 		// its words are taken, and goes on answering to the address. The

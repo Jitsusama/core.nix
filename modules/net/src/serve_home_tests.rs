@@ -152,14 +152,7 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
         drawn["side"],
         "a round that read before the change served the old heat again"
     );
-    let mut later = golden();
-    for device in &mut later.devices {
-        if let Some(thermostat) = device.thermostat.as_mut() {
-            thermostat.read_at = Some(READ_AT + 20);
-            thermostat.target_c = Some(23.0);
-        }
-    }
-    served.network(&later);
+    served.network(&later());
     assert_eq!(
         row_of(&served_now(&served), &heat)["side"],
         json!([{"said": "23.0 °C"}]),
@@ -186,6 +179,18 @@ fn golden_with(change: impl Fn(Thermostat) -> Option<Thermostat>) -> Network {
     network
 }
 
+/// The golden record as a round says it once its thermostat was read at
+/// 23 °C after every change, at `READ_AT` + 20.
+fn later() -> Network {
+    golden_with(|said| {
+        Some(Thermostat {
+            read_at: Some(READ_AT + 20),
+            target_c: Some(23.0),
+            ..said
+        })
+    })
+}
+
 /// The golden record as a round says it when its thermostat stays silent,
 /// carrying the last reading it had, from before any act.
 fn silent() -> Network {
@@ -206,9 +211,14 @@ fn unlisted() -> [Network; 2] {
         .devices
         .retain(|device| device.source != crate::sources::eero::NAME);
     away.devices.retain(|device| device.id != THERMOSTAT);
+    let listed = |round: &Network| round.devices.iter().any(|device| device.id == THERMOSTAT);
     assert!(
         !unread.devices.is_empty() && away.devices.len() > unread.devices.len(),
         "an unread round lists its modem and switch, and one off the network its other devices"
+    );
+    assert!(
+        !listed(&unread) && !listed(&away),
+        "a round said to list no thermostat lists it"
     );
     [unread, away]
 }
@@ -305,22 +315,55 @@ fn a_change_is_kept_through_a_round_that_lists_no_such_device() {
 
 // The act's write can take seconds, so a round that lists no thermostat
 // may be served while it runs: the change it ends with is kept for the
-// next round that lists the thermostat, not lost.
+// next round that lists the thermostat, not lost, and judged there as any
+// other: given up on a later read, or on a pairing forgotten meanwhile.
 #[test]
 fn a_change_done_while_no_such_device_is_listed_is_kept_for_its_return() {
     for round in unlisted() {
-        let served = serving(Some(Words::launchers()));
-        served.network(&round);
-        served.mended(
-            THERMOSTAT,
-            Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
-        );
+        let kept = || {
+            let served = serving(Some(Words::launchers()));
+            served.network(&round);
+            served.mended(
+                THERMOSTAT,
+                Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+            );
+            served
+        };
+        let served = kept();
         let meanwhile = thermostat_now(&served);
         served.network(&silent());
+        let back = thermostat_now(&served);
+        served.network(&later());
+        let read = thermostat_now(&served);
+        let held = served
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .set
+            .len();
+        let served = kept();
+        served.network(&golden_with(|_| None));
+        let forgotten = thermostat_now(&served);
+        served.network(&golden());
         assert_eq!(
-            (meanwhile, thermostat_now(&served)),
-            (None, Some((false, Some(21.5)))),
-            "a change done while the thermostat went unlisted was served unlisted, or lost"
+            (
+                meanwhile,
+                back,
+                read,
+                held,
+                forgotten,
+                thermostat_now(&served)
+            ),
+            (
+                None,
+                Some((false, Some(21.5))),
+                Some((true, Some(23.0))),
+                0,
+                None,
+                Some((true, Some(22.0)))
+            ),
+            "a change done while the thermostat went unlisted was served unlisted, lost, held \
+             over a later read, or kept past a forget"
         );
     }
 }
@@ -465,10 +508,10 @@ fn a_tv_change_stands_over_the_one_round_that_asked_its_tvs_before_the_act_ended
 }
 
 // A round that couldn't read eero's record lists no TV, and an act ended
-// while it read puts none back. An act that changed nothing keeps nothing
-// over a round.
+// while it read puts none back. A change that vouched for nothing is
+// served, but keeps nothing over a round.
 #[test]
-fn a_tv_change_puts_no_tv_back_and_one_changing_nothing_holds_nothing() {
+fn a_tv_change_puts_no_tv_back_and_one_vouching_for_nothing_holds_nothing() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
     let asked = Instant::now();
@@ -480,39 +523,45 @@ fn a_tv_change_puts_no_tv_back_and_one_changing_nothing_holds_nothing() {
     let gone = television_now(&served, &id).is_none();
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
-    served.mended(&id, Mend::Television(Box::new(|_: &mut Television| {})));
-    let mut round = golden();
-    with_television(&mut round, |said| said.power = Some("standby".to_owned()));
-    served.round(&round, asked);
-    let unchanged = television_now(&served, &id).and_then(|said| said.power);
+    let unvouched = |said: &mut Television| {
+        said.power = Some("standby".to_owned());
+        Vouched::default()
+    };
+    served.mended(&id, Mend::Television(Box::new(unvouched)));
+    let power = |served: &Served| television_now(served, &id).and_then(|said| said.power);
+    let changed = power(&served);
+    served.round(&golden(), asked);
     assert_eq!(
-        (gone, unchanged.as_deref()),
-        (true, Some("standby")),
-        "a round without the TV had it put back, or an act that changed nothing held the TV \
-         over a round"
+        (gone, changed.as_deref(), power(&served).as_deref()),
+        (true, Some("standby"), Some("on")),
+        "a round without the TV had it put back, or a change that vouched for nothing wasn't \
+         served, or was held over a round"
     );
 }
 
-// A round asked before the acts ended still heard what they didn't change
-// later than the house they were made on: a standby keeps the app such a
-// round heard, and a second act keeps what the first changed.
+// A round asked before the acts ended still heard what they didn't vouch
+// for later than the house they were made on: a wake keeps the app such a
+// round heard, and a second act keeps what the first vouched for.
 #[test]
-fn a_tv_change_holds_only_what_its_acts_changed() {
+fn a_tv_change_holds_only_what_its_acts_vouched_for() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
     let asked = Instant::now();
     let id = with_television(&mut golden(), |_| {});
-    served.mended(&id, Mend::Television(Box::new(to_standby)));
-    served.mended(
-        &id,
-        Mend::Television(Box::new(|said: &mut Television| said.answering = false)),
-    );
+    let woken = |said: &mut Television| powered_to(said, "on");
+    served.mended(&id, Mend::Television(Box::new(woken)));
+    let unanswered = |said: &mut Television| {
+        said.answering = false;
+        Vouched {
+            answering: true,
+            ..Vouched::default()
+        }
+    };
+    served.mended(&id, Mend::Television(Box::new(unanswered)));
     let mut round = golden();
     with_television(&mut round, |said| {
-        said.app = Some(ScreenApp {
-            id: "111299001912".to_owned(),
-            name: "YouTube".to_owned(),
-        });
+        said.power = Some("standby".to_owned());
+        said.app = Some(youtube());
     });
     served.round(&round, asked);
     let now = television_now(&served, &id).expect("the TV is served");
@@ -522,25 +571,142 @@ fn a_tv_change_holds_only_what_its_acts_changed() {
             now.answering,
             now.app.map(|app| app.name)
         ),
-        (Some("standby"), false, Some("YouTube".to_owned())),
-        "an act held a figure it didn't change over a round, or a later act dropped an earlier \
-         one's"
+        (Some("on"), false, Some("YouTube".to_owned())),
+        "an act held a figure it didn't vouch for over a round, or a later act dropped an \
+         earlier one's"
+    );
+}
+
+// Each figure is held from the act that last vouched for it: an app an
+// open vouched for isn't laid over a round that asked the TV after the
+// open, though a wake that says nothing of the app ends after that round
+// asked. The round heard Netflix, put on by the TV's own remote.
+#[test]
+fn a_later_act_carries_no_earlier_acts_word_over_a_round_asked_between() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let id = with_television(&mut golden(), |_| {});
+    served.mended(&id, Mend::Television(Box::new(to_youtube)));
+    let asked = Instant::now();
+    let woken = |said: &mut Television| powered_to(said, "on");
+    served.mended(&id, Mend::Television(Box::new(woken)));
+    let mut round = golden();
+    with_television(&mut round, |said| {
+        said.power = Some("standby".to_owned());
+        said.app = Some(ScreenApp {
+            id: "3201907018807".to_owned(),
+            name: "Netflix".to_owned(),
+        });
+    });
+    served.round(&round, asked);
+    let now = television_now(&served, &id).expect("the TV is served");
+    assert_eq!(
+        (now.power.as_deref(), now.app.map(|app| app.name)),
+        (Some("on"), Some("Netflix".to_owned())),
+        "a wake carried an earlier open's app over a round that asked the TV after the open, or \
+         didn't hold its own power"
+    );
+}
+
+// A standby takes the TV's apps away with its app, so a round that asked
+// it while it was on, and heard its apps, offers none to open on a TV
+// served in standby.
+#[test]
+fn a_tv_standby_holds_the_apps_it_took_away() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let asked = Instant::now();
+    let id = with_television(&mut golden(), |_| {});
+    let standing = |said: &mut Television| {
+        said.power = Some("standby".to_owned());
+        said.app = None;
+        said.apps.clear();
+        Vouched {
+            power: true,
+            app: true,
+            apps: true,
+            ..Vouched::default()
+        }
+    };
+    served.mended(&id, Mend::Television(Box::new(standing)));
+    let mut round = golden();
+    with_television(&mut round, |said| {
+        said.app = Some(youtube());
+        said.apps = vec![youtube()];
+    });
+    served.round(&round, asked);
+    let now = television_now(&served, &id).expect("the TV is served");
+    assert_eq!(
+        (now.power.as_deref(), now.app.is_some(), now.apps.len()),
+        (Some("standby"), false, 0),
+        "a standby left the apps a round heard before it on a TV served in standby"
+    );
+}
+
+// An act that finds the TV as a stale house served it still holds what it
+// heard: a TV served on that went to standby by its own remote, woken, is
+// served on over the round that asked it before the wake, and as the next
+// round heard it after.
+#[test]
+fn a_tv_act_holds_what_it_vouched_for_though_the_house_said_it_already() {
+    let served = serving(Some(Words::launchers()));
+    let mut on = golden();
+    let id = with_television(&mut on, |said| said.power = Some("on".to_owned()));
+    served.network(&on);
+    let mut asleep = on.clone();
+    with_television(&mut asleep, |said| said.power = Some("standby".to_owned()));
+    let woken = |said: &mut Television| powered_to(said, "on");
+    let mut said = Vec::new();
+    for before in [true, false] {
+        let earlier = Instant::now();
+        served.mended(&id, Mend::Television(Box::new(woken)));
+        let asked = if before { earlier } else { Instant::now() };
+        served.round(&asleep, asked);
+        said.push(television_now(&served, &id).and_then(|now| now.power));
+    }
+    assert_eq!(
+        said,
+        [Some("on".to_owned()), Some("standby".to_owned())],
+        "a wake of a TV the house already said was on held nothing over a round asked before \
+         it, or held past one asked after"
     );
 }
 
 /// A TV's figures once its power was set to standby.
-fn to_standby(said: &mut Television) {
-    said.power = Some("standby".to_owned());
+fn to_standby(said: &mut Television) -> Vouched {
+    powered_to(said, "standby")
+}
+
+/// A TV's figures once its power was set `to`, vouching for that alone,
+/// so each figure's hold is seen apart; Home's own power set vouches for
+/// more, as its own cases pin.
+fn powered_to(said: &mut Television, to: &str) -> Vouched {
+    said.power = Some(to.to_owned());
+    Vouched {
+        power: true,
+        ..Vouched::default()
+    }
 }
 
 /// A TV's figures once `YouTube` was opened on it.
-fn to_youtube(said: &mut Television) {
+fn to_youtube(said: &mut Television) -> Vouched {
     said.power = Some("on".to_owned());
     said.answering = true;
-    said.app = Some(ScreenApp {
+    said.app = Some(youtube());
+    Vouched {
+        power: true,
+        answering: true,
+        app: true,
+        apps: false,
+    }
+}
+
+/// The TV's `YouTube`, as it names the app.
+fn youtube() -> ScreenApp {
+    ScreenApp {
         id: "111299001912".to_owned(),
         name: "YouTube".to_owned(),
-    });
+    }
 }
 
 /// The id of `network`'s TV, its figures changed by `change`.

@@ -56,6 +56,14 @@ const merged = (at: number) =>
 const holding = (machine: string, made: number): MachineHeld => ({
 	machine,
 	held: [{ repository: WIDGETS, made }],
+	unanswered: [],
+});
+
+/** A machine whose host gave no answer of the widgets for its build. */
+const unanswered = (machine: string): MachineHeld => ({
+	machine,
+	held: [],
+	unanswered: [WIDGETS],
 });
 
 /** Asks that find `built` machines and count each run of `gh`. */
@@ -122,6 +130,18 @@ describe("what of a quest's landings is undelivered", () => {
 		expect(
 			undeliveredOf(kept(), [holding("kestrel", NOON - MINUTE)]).notOn,
 		).toEqual([{ url: pull(1), machines: ["kestrel"], nowhere: true }]);
+	});
+
+	it("names a machine that gave no answer of a change's repository where another holds it, and none where no machine does", () => {
+		standing(pull(1), merged(NOON - 3 * MINUTE));
+
+		expect([
+			undeliveredOf(kept(), [holding("kestrel", NOON), unanswered("osprey")]),
+			undeliveredOf(kept(), [unanswered("osprey")]),
+		]).toEqual([
+			{ notOn: [{ url: pull(1), machines: ["osprey"] }], unread: 0 },
+			{ notOn: [], unread: 1 },
+		]);
 	});
 
 	it("counts as unread, and names nowhere, a change in a repository no machine holds", () => {

@@ -12,6 +12,7 @@
  * such subpath quirk can just pass a function of the same shape.
  */
 
+import type { ThinkingLevel } from "../thinking/index.ts";
 import type { ModelRef } from "./resolve.ts";
 
 /** A per-bucket money breakdown returned by a completion. */
@@ -73,7 +74,11 @@ export interface CompletionMessageResult {
 export type CompleteSimple = (
 	model: ModelRef,
 	context: CompletionContext,
-	options: CompletionAuth & { signal?: AbortSignal },
+	options: CompletionAuth & {
+		signal?: AbortSignal;
+		/** How hard the model may think; left out, pi asks for no thinking. */
+		reasoning?: ThinkingLevel;
+	},
 ) => Promise<CompletionMessageResult>;
 
 /** The compat module shape reached by dynamic import. */

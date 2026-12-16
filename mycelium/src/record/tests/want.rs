@@ -51,6 +51,22 @@ fn asking(ask: &Value) -> Value {
     json!({"kind": "question", "since": SINCE, "said": "Which tide?", "ask": ask})
 }
 
+/// The presence a link carried from tern of a session at REEF01 whose
+/// want is `wants`.
+fn carried(wants: &Value) -> Presence {
+    Presence {
+        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
+        body: Arc::new(json!({
+            "session": "019a0000-0000-7000-8000-000000000000",
+            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
+            "wants": wants,
+        })),
+        elsewhere: Some("tern".to_owned()),
+        lives: true,
+        unreachable_since: None,
+    }
+}
+
 /// `many` choices, each valued and labelled by its place.
 fn choices(many: usize) -> Vec<Value> {
     (0..many)
@@ -224,18 +240,7 @@ fn a_want_a_link_carried_from_another_machine_is_read_into_its_record_and_back_t
     let mut wants = asking(&ask);
     wants["id"] = json!(format!("question@{SINCE}"));
     wants["asked"] = json!("The ebb runs at six.\nWhich tide?");
-    let presence = Presence {
-        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
-        body: Arc::new(json!({
-            "session": "019a0000-0000-7000-8000-000000000000",
-            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
-            "wants": wants,
-        })),
-        elsewhere: Some("tern".to_owned()),
-        lives: true,
-        unreachable_since: None,
-    };
-    let far = crate::mesh::session(&presence, "skiff").expect("the presence is a session's");
+    let far = crate::mesh::session(&carried(&wants), "skiff").expect("the presence is a session's");
     let said = serde_json::to_value(&far).expect("a record is said");
     assert_eq!(
         (&said["machine"], &said["wants"]),
@@ -276,5 +281,66 @@ fn a_want_that_says_none_of_them_is_written_byte_for_byte_as_it_was() {
         written(&unsaid),
         record(&plain),
         "and one that says each as nothing is written with none of them"
+    );
+}
+
+// A look laid on one machine is answered at another: the person picks
+// a choice in the launcher of the machine they sit at, and what that
+// pick bids of a post in their name is bid at that machine's node. So
+// the choice carries it there, through the record and across a link,
+// whole or not at all: one read in part would bid what nobody offered.
+#[test]
+fn a_choice_keeps_what_picking_it_bids_whole_or_not_at_all() {
+    let change = "https://example.com/harbour/skiff/pull/7";
+    let offered = |bid: &Value| {
+        let mut choice = json!({"value": "post", "label": "Post It"});
+        choice["bid"] = bid.clone();
+        asking(&json!({"choices": [choice]}))
+    };
+    for mode in ["post", "show", "decline"] {
+        let wants = offered(&json!({"change": change, "mode": mode}));
+        assert_eq!(
+            kept(&wants)["ask"]["choices"][0]["bid"],
+            json!({"change": change, "mode": mode}),
+            "a choice that bids `{mode}` of a change says so in its record"
+        );
+    }
+    let long = "c".repeat(301);
+    for (bid, why) in [
+        (json!("post"), "one that is no object"),
+        (json!({"change": change}), "one that says no mode"),
+        (json!({"mode": "post"}), "one that names no change"),
+        (
+            json!({"change": "", "mode": "post"}),
+            "one on a change of no letters",
+        ),
+        (
+            json!({"change": long, "mode": "post"}),
+            "one on a change past a bidding's bound",
+        ),
+        (
+            json!({"change": change, "mode": "sink"}),
+            "one in a mode no bidding has",
+        ),
+        (
+            json!({"change": change, "mode": "post", "person": "person"}),
+            "one that says more",
+        ),
+    ] {
+        let said = kept(&offered(&bid));
+        assert_eq!(
+            said["ask"]["choices"],
+            json!([{"value": "post", "label": "Post It"}]),
+            "{why} is dropped, and its choice stands without it: {said}"
+        );
+    }
+    let mut wants = offered(&json!({"change": change, "mode": "show"}));
+    wants["id"] = json!(format!("question@{SINCE}"));
+    let far = crate::mesh::session(&carried(&wants), "skiff").expect("the presence is a session's");
+    let said = serde_json::to_value(&far).expect("a record is said");
+    assert_eq!(
+        said["wants"]["ask"]["choices"][0]["bid"],
+        json!({"change": change, "mode": "show"}),
+        "what a choice of tern's session bids is in the record skiff's node makes of it"
     );
 }
