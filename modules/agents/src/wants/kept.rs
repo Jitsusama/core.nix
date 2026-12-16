@@ -2354,6 +2354,40 @@ mod tests {
         );
     }
 
+    /// A thing beside the first whose sum moved with the daemon's own
+    /// summing says the sum it had (`sumWas`), as a first does, and
+    /// his answer kept under that sum is its answer still: under the
+    /// name it was kept by, and under a name its session gives it
+    /// anew, where it is found by the sum it had. Each is handed after
+    /// the first's, with no line of a loss.
+    #[test]
+    fn an_answer_kept_under_the_sum_a_thing_beside_had_is_given_to_it() {
+        let (kept, second, third) = two_of_three_answered();
+        let mut moved = second.clone();
+        moved["sum"] = json!("zz");
+        moved["sumWas"] = second["sum"].clone();
+        let mut named_anew = moved.clone();
+        named_anew["since"] = json!("2026-12-15T12:00:06.000Z");
+        for (how, thing) in [("the name it had", &moved), ("a name anew", &named_anew)] {
+            let mut kept = kept.clone();
+            let asked = skiff_back(&[thing, &third]);
+            let mut lines = Vec::new();
+            let mut handed = Vec::new();
+            for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+                lines.extend(kept.heard(&asked, |_| Heard::Unheard, at));
+                handed.push(kept.to_give(at).len());
+                let _ = kept.given("SKIFF", &Gave::Took);
+            }
+            assert_eq!(
+                (lines.len(), handed),
+                (0, vec![1, 1, 0]),
+                "a thing beside the first that sums anew under {how} and says the sum it \
+                 had, his answer kept under that sum, over three makings, as (the lines \
+                 said of an answer let go, how many answers are handed at each): {lines:?}"
+            );
+        }
+    }
+
     /// A daemon started again holds no answer: each one he gave an
     /// unheard session is said lost once, and the record is served
     /// whole as one, its first saying when he answered it; answered
