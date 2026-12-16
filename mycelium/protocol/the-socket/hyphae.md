@@ -175,7 +175,7 @@ and nor does one under a key this ask doesn't know, which the node's
 own socket skips in this ask, though not in every one: an answer
 holds a `document` only where one was asked for, so its asker tells
 which it was answered. A node from
-before 5 December 2026 refuses an ask that names none, as one it
+before this refuses an ask that names none, as one it
 can't read. A worker machine's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
@@ -203,7 +203,7 @@ where no turn to read came within ten seconds; and where the read
 didn't end within ten more. A quest the index never holds, as one
 past the most it holds, or one asked for in another case of a store
 that folds case, is answered so each time. These are the terms a
-document is sent on (ISXEG8, 1 December), which hold for every way
+document is sent on, which hold for every way
 one is asked for:
 
 - Only a document the quest's hypha names is ever opened, or a file
@@ -571,8 +571,7 @@ this is asked.
 #### A Quest's Open View
 
 A cell that has none of a quest's files can still ask what the quest
-leaves open (Joel, 6 December 2026: "a clean mechanism to grab these
-without having direct file access"). It asks as it asks for a
+leaves open. It asks as it asks for a
 document, with the word `open` where a document's name would stand:
 `{"Hypha": {"quest": "QEST-20261116-KESTRL", "document": "open"}}`.
 The word is no document's name, having no `.md` and no folder, and
@@ -613,7 +612,7 @@ say, and a view of these fields:
   as the bounds below say, or more holders than 64.
 
 Nothing else a document says is in a view. These bounds hold for
-every way one is asked (HBZALA, 7 December 2026):
+every way one is asked:
 
 - Every document read is one the node's own record of the quest
   names, opened inside the quest's folder and never through a link,
@@ -732,7 +731,7 @@ it is of no quest, so no record rides with it. The view holds:
 
 Nothing else of a cell is in the view: not its quest, its log, its
 folder, its fence or the line it tells its peers. These bounds hold
-for every way one is asked (HBZALA, 7 December 2026):
+for every way one is asked:
 
 - A session writes its own presence, so each time is said as the
   node reads it and never as it was written, a cell whose id or

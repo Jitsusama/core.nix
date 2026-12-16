@@ -11,11 +11,18 @@
  * failure that asks for a browser's cookies names the wrong cure.
  * So does a read made while the section can't be taken, since which
  * hosts it meant is then unknown, and a slip made while a session
- * runs is told to no window.
+ * runs is told to no window. A read that was given a token says so
+ * in a line too, so the session and its log can tell a read let in
+ * as the machine from a plain one.
+ *
+ * A browser sent somewhere is lent by the same rules, where the
+ * host's rule says `browser`; where it lends to page reads alone,
+ * no command is asked and the going's answer says why.
  */
 
 import { minted, type TokenFor } from "../../core/web/token.ts";
 import {
+	type Asks,
 	parseWebSettings,
 	ruleFor,
 	type TokenRule,
@@ -65,13 +72,14 @@ export async function tokenRules(
 	};
 }
 
-/** One read's lending: what it asks its token of, and what went unsent. */
+/** One read's lending: what it asks its token of, and what became of it. */
 export interface Lending {
 	readonly tokenFor: TokenFor;
 	/**
-	 * The read's answer, whether a page or why none, with what went
-	 * unsent said under it: where a rule's command gave no token, and
-	 * where the section can't be taken.
+	 * The read's answer, whether a page or why none, with what became
+	 * of its token said under it: that one was sent, that a rule's
+	 * command gave none, that the host's rule lends to page reads
+	 * alone, or that the section can't be taken.
 	 */
 	said(answer: string): string;
 }
@@ -81,29 +89,54 @@ function unsentNote(host: string, program: string): string {
 	return `Note: ${host} is read with a token this machine hands out, and \`${program}\` gave none, so the page was asked for without one. A sign-in page or a refusal below may be for want of it.`;
 }
 
-/** The lending of one read. */
+/** What a going says of a host whose rule lends to page reads alone. */
+function readsAloneNote(host: string): string {
+	return `Note: ${host}'s token is lent to page reads alone on this machine, since its rule does not say \`browser\`, so the browser was sent there without one. A sign-in page or a refusal below may be for want of it.`;
+}
+
+/** What an answer says of a host that was sent a token. */
+function sentNote(host: string): string {
+	return `Note: ${host} was sent a token this machine hands out.`;
+}
+
+/** The lending of one read, or of whatever else `asks`. */
 export function lending(
 	load: () => Promise<ConfigLoadResult> = loadPackageConfig,
 	mint: typeof minted = minted,
+	asks: Asks = "read",
 ): Lending {
-	let unsent: string | undefined;
+	let noted: string | undefined;
 	return {
 		tokenFor: async (url, signal) => {
 			const { rules, warning } = await tokenRules(load);
-			if (warning !== undefined) unsent = `Note: ${warning}`;
-			const rule = ruleFor(rules, url);
-			if (rule === undefined) return undefined;
-			const token = await mint(rule.command, signal);
-			if (token === undefined) {
-				unsent = unsentNote(new URL(url).hostname, rule.command[0] ?? "");
+			if (warning !== undefined) noted = `Note: ${warning}`;
+			const rule = ruleFor(rules, url, asks);
+			if (rule === undefined) {
+				if (ruleFor(rules, url) !== undefined) {
+					noted = readsAloneNote(new URL(url).hostname);
+				}
 				return undefined;
 			}
+			const token = await mint(rule.command, signal);
+			if (token === undefined) {
+				noted = unsentNote(new URL(url).hostname, rule.command[0] ?? "");
+				return undefined;
+			}
+			noted = sentNote(new URL(url).hostname);
 			return {
 				token,
 				...(rule.cookie === undefined ? {} : { cookie: rule.cookie }),
 			};
 		},
-		said: (answer) =>
-			unsent === undefined ? answer : `${answer}\n\n${unsent}`,
+		said: (answer) => (noted === undefined ? answer : `${answer}\n\n${noted}`),
 	};
 }
+
+/**
+ * The lending of one going of a browser: a read's, of the rules that
+ * say a browser may be lent their token.
+ */
+export const browserLending = (
+	load?: () => Promise<ConfigLoadResult>,
+	mint?: typeof minted,
+): Lending => lending(load, mint, "browser");

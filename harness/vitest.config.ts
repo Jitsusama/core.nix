@@ -208,6 +208,8 @@ const PROCESS_TESTS = [
 	"tests/host/fenced/fence-stage.test.ts",
 	"tests/scripts/pi-carry-left.test.ts",
 	"tests/scripts/pi-carry-brings.test.ts",
+	"tests/lib/internal/cache/restart-probe.test.ts",
+	"tests/scripts/lay-cost.test.ts",
 	"tests/host/service/gateway-key-late-refusal.test.ts",
 ];
 

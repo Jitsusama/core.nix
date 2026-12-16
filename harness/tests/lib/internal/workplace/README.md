@@ -6,6 +6,9 @@ config that can't be read.
 
 - **`workplace.test.ts`**: the section's own keys, each settled on
   its own, so a slip in one undoes nothing another decides.
+- **`heavy.test.ts`**: the heavy builders and heavy checkouts a
+  place tells, each word held to what a pattern takes as written, and
+  the whole section settled in one read.
 - **`hidden.test.ts`**: the places a machine hides from fenced
   commands of its own, and the fixed words a config that tried to
   name some and can't be read is refused with.

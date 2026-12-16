@@ -118,7 +118,10 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 				}),
 			),
 			branch: Type.Optional(
-				Type.String({ description: "For tree: the branch to check out." }),
+				Type.String({
+					description:
+						"For tree: the branch to check out. One another checkout holds, as main is where the main checkout stands on it, can't be checked out twice: the tree is then cut on a new branch named for its purpose, made from it, and the answer says so.",
+				}),
 			),
 			commit: Type.Optional(
 				Type.String({ description: "For snapshot: the commit to pin." }),
@@ -152,7 +155,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			from: Type.Optional(
 				Type.String({
 					description:
-						"For branch: where the new branch starts. Defaults to where the tree already points. A remote's branch, such as origin/main, is fetched first, so there is no need to fetch beforehand.",
+						"For branch: where the new branch starts. Defaults to where the tree already points. For tree: where a branch nobody has yet starts, defaulting to origin's default branch. A remote's branch, such as origin/main, is fetched first, so there is no need to fetch beforehand.",
 				}),
 			),
 			onto: Type.Optional(

@@ -1,0 +1,7 @@
+{
+	"name": "WOKEN_WITHIN_MS",
+	"where": "lib/mesh/own-wake.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long after a wake at the time it named a session's start counts as that wake's, and so as no window somebody reopened: a start takes seconds, and minutes on a loaded machine."
+}

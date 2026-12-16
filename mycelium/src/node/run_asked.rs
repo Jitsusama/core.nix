@@ -25,7 +25,7 @@ use super::{Shared, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
 use crate::store::Store;
-use crate::wire::{Ran, Reply, Response, Run};
+use crate::wire::{By, Ran, Reply, Response, Run};
 
 /// Runs what a client asks, writing where it runs and then what it says as
 /// it goes, each line written before the next is taken, so a client that
@@ -159,6 +159,29 @@ pub(super) async fn afar(
     }
     let said = asks.run_fed(machine, asked, input).await;
     said.map_err(|why| fed::afar(why, (machine, here)))
+}
+
+impl<S: Store> Shared<S> {
+    /// Asks `machine` to run `asked`, fed `input` where it is fed,
+    /// as [`afar`] asks it, once the one judge of what leaves this
+    /// machine lets its command and its input go there
+    /// ([`Shared::run_may_leave`]): `who` is who asked it, as this
+    /// node judged them before it recast any run, and `session`
+    /// the session it proved asks.
+    ///
+    /// # Errors
+    ///
+    /// The judge's refusal, with nothing said to any link; or why
+    /// the link takes no run now.
+    pub(super) async fn run_afar(
+        &self,
+        machine: &str,
+        (who, session): (By, Option<&str>),
+        (asked, input): (Run, Option<Pieces>),
+    ) -> Result<mpsc::Receiver<Ran>, String> {
+        self.run_may_leave((who, asked.from.as_deref()), session, machine)?;
+        afar(&self.asks, (machine, &self.machine), asked, input).await
+    }
 }
 
 /// Runs what a client asks with input, as [`hand_on_run`] runs any

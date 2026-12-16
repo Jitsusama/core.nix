@@ -18,15 +18,22 @@
  * work trunk cannot vouch for stay where they are. One kind of tree git
  * calls dirty is offered and goes: a snapshot at its pin holding only
  * files deleted and not staged, each of which its commit holds.
+ *
+ * One tree stays even when offered: a repository's main checkout,
+ * known by the `.git` folder it holds, since an offer is only as good
+ * as what its caller knew. Git refuses to remove one itself; this
+ * refuses first. Only where a checkout's git folder lies apart from
+ * it, as a submodule's does, is git's refusal what stands: no list of
+ * worktrees names such a checkout, so no plan can offer it.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { displayPath } from "../../ui/path.ts";
 import { type Exec, run } from "../exec/index.ts";
 import { detachedAt, onlyDeleted } from "./history.ts";
 import { dropMergedBranch } from "./merged-branch.ts";
-import type { Reclaimable } from "./tidy.ts";
+import { KEPT_MAIN_CHECKOUT, type Reclaimable } from "./tidy.ts";
 
 /** What became of one tree. */
 export type ReclaimedTree =
@@ -54,7 +61,10 @@ export interface ReclaimOutcome {
 /** Where a reclaim runs and what it runs with. */
 export interface ReclaimDeps {
 	exec: Exec;
-	/** The checkout git's worktree bookkeeping lives in. */
+	/**
+	 * A tree of the repository whose worktrees these are, where git is
+	 * run: its main checkout, or any tree beside it.
+	 */
 	mainPath: string;
 }
 
@@ -97,6 +107,25 @@ async function onlyDeletedStill(
 }
 
 /**
+ * Whether the tree at `path` is a repository's main checkout: its
+ * `.git` is a folder, where a linked worktree's is a file naming its
+ * place in that folder.
+ *
+ * Read from the folder and not asked of git. Nothing is run or opened
+ * for it, so no setting of the tree's, no refusal of pi's guard and no
+ * clock can leave it unsaid, and no words a fenced command chose are
+ * said back. A tree whose folder has gone holds none, and goes on to
+ * git, which clears its entry.
+ */
+function mainCheckout(path: string): boolean {
+	try {
+		return statSync(join(path, ".git")).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Take back each tree offered, and say what happened to every one.
  *
  * `git worktree remove` takes the directory and the administrative
@@ -111,8 +140,12 @@ export async function reclaimTrees(
 	offered: readonly Reclaimable[],
 ): Promise<ReclaimOutcome> {
 	const trees: ReclaimedTree[] = [];
-
 	for (const tree of offered) {
+		// Ahead of everything asked of git about it.
+		if (mainCheckout(tree.path)) {
+			trees.push({ kind: "refused", path: tree.path, why: KEPT_MAIN_CHECKOUT });
+			continue;
+		}
 		try {
 			const force = (await onlyDeletedStill(deps.exec, tree))
 				? ["--force"]

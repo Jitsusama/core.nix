@@ -493,8 +493,9 @@ impl Places {
     /// now. The loop's, at each making of the rows. A portal
     /// turned to a cell is kept as his being with it, as is each cell
     /// he wrote in: by the harness's record of his lines here, and by
-    /// what a presence says of when he last spoke.
-    pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) {
+    /// what a presence says of when he last spoke. Answers whether it
+    /// told a watch anything, which the minute's line counts (turns.rs).
+    pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
         // Whatever moved is made here.
         self.watching.moved();
         self.asks.moved();
@@ -518,6 +519,7 @@ impl Places {
         let keys = shared.keys_watched();
         let watched = self.watching.watched_by(holds, &keys, Instant::now());
         let makers = kept(&self.ready).makers();
+        let mut told = false;
         if !(watched.is_empty() && kept(&self.ready).is_empty()) {
             let desk = self.asks.desk();
             // Made with nothing kept held, so a watch beginning keeps
@@ -535,13 +537,15 @@ impl Places {
             // tells, so what is told last is what was kept last.
             let mut ready = kept(&self.ready);
             let moved = ready.taken(&watched, places, keyed);
-            if !moved.is_empty() {
+            told = !moved.is_empty();
+            if told {
                 shared.mend(moved.changed, &moved.gone, json!({}));
             }
         }
         // Said once the watches are told, so one waiting is answered
         // with the rows.
         self.watching.made(&watched);
+        told
     }
 
     /// The same, only where a watch began or ended, a place's own

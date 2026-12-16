@@ -53,6 +53,9 @@ says what crosses between machines and how clients speak to a node.
   Asked of the lead before a push: a new name on the wire that the
   node reads or says, a refusal taken away, and a new line of
   `tests/old-words-kept.txt`.
+- No row is put off to a day the person did not pass in. A known
+  wrong in a landing line says «mended now in HEAD», «waits on X»,
+  a need's id or «dropped».
 - A page of `protocol/` says what is so now: no date, no person, no
   incident. An older node is «a node from before this», and a head
   that changes what a page describes changes the page with it.

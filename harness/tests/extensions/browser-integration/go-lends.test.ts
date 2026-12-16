@@ -12,12 +12,12 @@ import { resultSession } from "../../support/result-session.ts";
 
 const lent = vi.hoisted(() => ({
 	asked: [] as { url: string; signal: AbortSignal | undefined }[],
-	made: 0,
+	made: [] as string[],
 }));
 
-vi.mock("../../../lib/internal/web/tokens.ts", () => ({
-	lending: () => {
-		lent.made += 1;
+vi.mock("../../../lib/internal/web/tokens.ts", () => {
+	const made = (asks: string) => () => {
+		lent.made.push(asks);
 		return {
 			tokenFor: async (url: string, signal?: AbortSignal) => {
 				lent.asked.push({ url, signal });
@@ -25,8 +25,9 @@ vi.mock("../../../lib/internal/web/tokens.ts", () => ({
 			},
 			said: (answer: string) => `${answer}\n\nNote: unsent`,
 		};
-	},
-}));
+	};
+	return { lending: made("a read's"), browserLending: made("a browser's") };
+});
 vi.mock("../../../extensions/browser-integration/see.ts", () => ({
 	pageView: async () => "the page",
 }));
@@ -69,7 +70,7 @@ async function went(
 describe("a browser browser_go sends somewhere", () => {
 	beforeEach(() => {
 		lent.asked = [];
-		lent.made = 0;
+		lent.made = [];
 	});
 
 	it("is lent by a lending of its own, asked of the address under the call's stop", async () => {
@@ -79,7 +80,7 @@ describe("a browser browser_go sends somewhere", () => {
 		await went(registry, "https://pages.example/a", stop.signal);
 		await went(registry, "https://pages.example/b", stop.signal);
 
-		expect(lent.made).toBe(2);
+		expect(lent.made).toEqual(["a browser's", "a browser's"]);
 		expect(lent.asked).toEqual([
 			{ url: "https://pages.example/a", signal: stop.signal },
 			{ url: "https://pages.example/b", signal: stop.signal },

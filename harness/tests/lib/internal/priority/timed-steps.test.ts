@@ -11,13 +11,13 @@ import { describe, expect, it } from "vitest";
 import { planFor } from "../../../../lib/internal/priority/plan.ts";
 import {
 	heavySteps,
-	mayBeTimed,
 	stepOf,
+	type Told,
 	whatOf,
 } from "../../../../lib/internal/priority/queue.ts";
 import { mixedTurnRefusal } from "../../../../lib/internal/shell/shell-habits.ts";
 
-const TOLD = ["tideline"];
+const TOLD = { timedProjects: ["tideline"] };
 const WRAPPER = "node /src/tideline/tools/timed.mjs";
 
 describe("a timed run named by its wrapper's path, read step by step", () => {
@@ -26,7 +26,7 @@ describe("a timed run named by its wrapper's path, read step by step", () => {
 
 		expect({
 			untold: [stepOf(command), whatOf(command)],
-			toldAnother: stepOf(command, ["shoal"]),
+			toldAnother: stepOf(command, { timedProjects: ["shoal"] }),
 			told: [stepOf(command, TOLD), whatOf(command, TOLD)],
 		}).toEqual({
 			untold: ["cd /tmp", "cd /tmp"],
@@ -37,7 +37,7 @@ describe("a timed run named by its wrapper's path, read step by step", () => {
 
 	it("is a step of its own kind whatever it times, with the words handed", () => {
 		const vm = `${WRAPPER} boot -- nix build .#checks.x86_64-linux.vm-a`;
-		const kinds = (told?: readonly string[]) =>
+		const kinds = (told?: Told) =>
 			heavySteps(`${vm} && cargo build`, told).map(({ kind }) => kind);
 
 		expect({ untold: kinds(), told: kinds(TOLD) }).toEqual({
@@ -57,11 +57,9 @@ describe("a timed run named by its wrapper's path, read step by step", () => {
 		}).toEqual({ untold: true, told: undefined });
 	});
 
-	// The look that gates the config read must pass over no command in
-	// which a reader of steps, handed the words, takes a timed run: it
-	// would be handed none. The two part a command differently, at a
-	// separator within quotes and in how many shells each opens, so the
-	// look is held to the step reader itself (council 000033, F59, F66).
+	// A reader of steps parts a command at a separator within quotes
+	// and opens more shells than the reading of the whole, and takes a
+	// timed run in each (council 000033, F59, F66).
 	it.each([
 		[
 			"in the ninth shell's body",
@@ -75,17 +73,11 @@ describe("a timed run named by its wrapper's path, read step by step", () => {
 			"past a separator in a word sent to another machine",
 			`ssh skiff 'cd /x && ${WRAPPER} boot -- true' && cargo build`,
 		],
-	])(
-		"is looked for wherever a reader of steps finds one: %s",
-		(_where, command) => {
-			expect({
-				steps: heavySteps(command, TOLD).some(
-					({ kind }) => kind === "timed-run",
-				),
-				look: mayBeTimed(command),
-			}).toEqual({ steps: true, look: true });
-		},
-	);
+	])("is found by a reader of steps: %s", (_where, command) => {
+		expect(heavySteps(command, TOLD).map(({ kind }) => kind)).toContain(
+			"timed-run",
+		);
+	});
 
 	// The plan is for a command whose one heavy step is a build of
 	// checks: a timed run beside it is a second.
