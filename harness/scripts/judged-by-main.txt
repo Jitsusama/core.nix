@@ -66,7 +66,21 @@
 # The gate itself: a kept run lays main's copy of this folder and runs
 # the head by it (hgate-run.sh, `git archive "$laying" scripts`), and
 # the door's run reads which main holds a gate here (gate-there-run.sh).
-harness/scripts/**
+# Laid is not run. What runs from the laid copy is the folder's shell
+# scripts, each started or read in by another from the folder it lies
+# in, and the one program a shell script runs from there: host-gate.sh
+# walks main's tree by host-reach.ts. Those are named, and this list.
+# The rest of the folder lies beside them and nothing of the gate runs
+# it: the scripts that count (measure.ts and what it reads), the
+# hosts' programs, and lent-check-failed.ts and lent-check-errors.ts,
+# which lent-check-run.sh names from the working folder, where the
+# head's own copy lies. Main changing one of those changes no judge,
+# so a pass made before it stands. A program that a shell script comes
+# to run from its own folder is named here with it:
+# the-gate-lists-what-main-judges.test.ts fails until it is.
+harness/scripts/*.sh
+harness/scripts/host-reach.ts
+harness/scripts/judged-by-main.txt
 
 # The rules that count, their lists that only shrink, the rules that
 # hold the type check's settings and what the other checks run, and

@@ -23,6 +23,12 @@ module:
   its presence then. And an answer a session gave before it came to
   live on a worker this machine reached: it goes to that worker once
   a session there says the name that signed it, noted as held there.
+  It goes so for the two hours a node counts a question as waiting,
+  and on to the turn of the ten minutes after: through the link's
+  keeps, named in the record kept for the next link, and once the
+  row its session left is let go.
+  Over a link an answer follows no sender over, one is held an
+  hour, as any line is.
   It goes to no worker whose lane only shares that address with the
   session that gave it, which lives here.
 - `entries.rs`: a session's entries asked over a link. An end says in
@@ -182,8 +188,10 @@ module:
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, the record
-  that tern made the machine a case keeps, and how an end starts on
-  a link another machine dialled, apart from its node.
+  that tern made the machine a case keeps, how an end starts on a
+  link another machine dialled, apart from its node, and the start
+  of a lane a session on tern sprouts on skiff with no repository,
+  with what skiff answers each other start of a worker it dialled.
 - `marks_ahead.rs`: a link let in while the millisecond past its
   machine's last drop is less than a keep ahead of the clock, as a
   clock set back leaves it. The link is let in at that millisecond,
@@ -298,7 +306,15 @@ module:
 - `catch_up_week.rs`: that a catch-up reads no line sent over a week
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
-  that has stood an hour of the runtime's clock.
+  that has stood an hour of the runtime's clock. And that the first
+  catch-up to a machine linked at no time before that is no worker
+  takes nothing said before the link, a line for a peer neither.
+  One to a worker takes, of what was said before the link, an
+  answer of the two hours before and any other line of the hour
+  before that name peers alone, by address or by a peer's own
+  group, each going once a session there says the name, and
+  nothing that names another group, nobody or what can't be
+  judged.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
@@ -331,4 +347,12 @@ module:
   asker's does it and whom its asker tells, the quest a session's
   entries can be asked of until then, the person's road said first
   where a run says it is theirs, and the words this machine's node
-  reads, which gain none.
+  reads, which gain none. And an ask answered no because its asker
+  is a worker, counted in this machine's own folder by what was
+  asked, its answer as it was. A sprout of a machine only declared
+  a worker is refused as each start of one no key proved.
+- `worker_sprouts.rs`: a lane a worker sprouts on the machine that
+  dialled it. Its start is handed to this machine's node said
+  proven, with gates answered or none; a worker's start that is no
+  sprout with no repository is refused in words that name one; and
+  the worker's end of a start for its starter goes to the node.

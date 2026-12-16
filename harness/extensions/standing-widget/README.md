@@ -89,6 +89,48 @@ left Landed naming the change before.
     the record, so a session that starts where the record holds no
     line of its last reading writes it there again, unchanged, unless
     it is more than seven days old.
+- The answer to any call also ends, where a sign holds, with the
+  signs that the session's work has outgrown one cell (`outgrown.ts`).
+  On 16 December Joel: «i am finding too much that we are still
+  following a hub and spoke, and i have to tell cells to make cells.»
+  The web's design named what a cell reads to know its purpose has
+  outgrown it, and nothing counted it: of the 42 session logs one
+  cloud machine held that day, 13 held four or more compactions, and
+  nothing any of those sessions read said so. The block says, in fixed sentences only
+  counts fill (`lib/mesh/outgrown.ts` holds the signs and the words):
+  the compactions the session's log holds in the last day beside the
+  landings its quest's record holds in that day, the questions put to
+  it and unanswered, its plan's unchecked items and the live quests
+  under its own, the cells it started in that day, and then the start
+  rule whole and the tool that starts a cell.
+  - Three signs, each a named number with its reason: three or more
+    compactions in a day and more of them than landings; three or
+    more questions put to it unanswered in two hours; more than seven
+    live quests under its own. Nothing is told while none holds.
+  - It is told the first time a sign holds, again once the session
+    has compacted since, and again where a sign holds that did not
+    before; never because a count only grew. Like the reading it is
+    not told where the mesh names no address for the session, where
+    its record can't be counted, where its line couldn't be written
+    or where it isn't counted within two seconds.
+  - What the session does on reading it is the session's: nothing
+    here starts a cell, and no cell stands anywhere to watch for the
+    signs. It rides the tool's answer as a second part, through pi's
+    `tool_result`, so the strip and the call's row show none of it,
+    and a call a script made is told nothing.
+  - Each telling is one line of this machine's record, a file a UTC
+    day under the state folder's `outgrown/`, and one `outgrown-told`
+    entry of the session's log. Each cell the session then starts
+    with `mesh_sprout` is a `split` line beside it naming the telling
+    it came after, and an `own-split` entry: a measure counts the
+    pairs, which are cells started on this sign with nobody's word.
+    The start's answer is read as it passes, so the tool that starts
+    a cell knows nothing of this.
+  - A rollover leaves every compaction but the last in the parent
+    log, so each is also kept as an `own-compaction` entry, which a
+    rollover carries, and the count is of both, each once. A session
+    that rolled over before it ran this counts only what its log
+    still holds.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.
@@ -257,6 +299,17 @@ left Landed naming the change before.
   - It reads this machine's record alone and says so. A line said at
     another machine is in that machine's record, which nothing sends
     here yet.
+- The daily measure counts, from the same record, the lines of the
+  last day that ask a cell what it is for, what it is called or
+  whether it still has a purpose
+  (`lib/internal/session/own-lines-asked.ts`), beside how many live
+  cells state a purpose that reads cold (`scripts/purpose-count.ts`).
+  Joel asked a cell that about thirty times in December, and each is
+  a cell's record failing to say it.
+  - A line is found by fixed shapes nobody checks against every
+    line, so one that reminds a cell of its mission counts and a
+    question put in other words is missed. It gives back a count and
+    no word of any line.
 - A fleet's subagent is never given the tool, since nobody watches its
   screen and its standing is its parent's to say; it is told none of
   the notes, is never sent back and has no line kept.

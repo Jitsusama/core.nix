@@ -20,6 +20,7 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
 	askFrom,
@@ -32,7 +33,7 @@ import {
 	wholeAsk,
 } from "../internal/session/wants.ts";
 
-export type { WantAsk, WantKind };
+export type { WantAsk, WantKind, WantParts };
 export { wantId };
 
 /** What a peer can be waiting on its person for. */
@@ -91,6 +92,14 @@ export interface Want {
 	 * stood before, and from older harnesses.
 	 */
 	readonly firstSince?: string;
+	/**
+	 * What makes the ask whole, each part one line: what led to it, the
+	 * options, the one its session would choose and what it holds up,
+	 * each there only where the reply said it under its mark. Absent
+	 * where it said none, and from older harnesses; a reader shows what
+	 * is there and guesses nothing from `asked`.
+	 */
+	readonly parts?: WantParts;
 }
 
 /**
@@ -126,6 +135,7 @@ export function wantFrom(value: unknown): Want | undefined {
 			? wholeAsk(one.asked, said)
 			: undefined;
 	const firstSince = firstSinceOf(one.firstSince, began);
+	const parts = partsOf(one.parts);
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -136,6 +146,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
 		...(firstSince === undefined ? {} : { firstSince }),
+		...(parts === undefined ? {} : { parts }),
 	};
 }
 

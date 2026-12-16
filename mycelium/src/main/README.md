@@ -18,6 +18,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
   shares, as `--ssh-keeps-copies` names it.
+- `keeps.rs`: what a node keeps going for as long as it runs, beside
+  what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
@@ -30,6 +32,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   starts.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
+- `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
+  `mycelium health` draw for a person at a terminal, a table, a list
+  and a table, in place of the line of JSON a pipe still gets, and the
+  writing of that line.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

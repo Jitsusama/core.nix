@@ -333,13 +333,15 @@ pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
 /// at `now` in seconds since 1970: the steer his launcher's answer
 /// to a want is (modules/agents/src/wants.rs, `answer_of`). A look
 /// no want stands behind is named in the want's place, by its id.
+/// What he gave goes under the word the steer says it by.
 fn seeing(answer: &Answer, now: i64) -> Value {
     let (field, called) = match &answer.names {
         Names::Want(want) => ("want", want),
         Names::Look(look) => ("look", look),
     };
-    let mut steer = json!({"act": "answer", "from": "joel",
-        "at": cells::stamp(now), "value": answer.value()});
+    let mut steer = json!({"act": "answer", "from": "joel", "at": cells::stamp(now)});
+    let (given, said) = answer.given();
+    steer[given] = json!(said);
     steer[field] = json!(called);
     if let Some(raised) = answer.raised {
         steer["raised"] = json!(raised);
@@ -602,7 +604,7 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// is among them, and its test holds that nothing it reads isn't.
 /// Whether the session runs `here` is the node's own word of it,
 /// by which a file it points at is one of this machine's.
-pub const LINES: [&str; 13] = [
+pub const LINES: [&str; 14] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -616,6 +618,7 @@ pub const LINES: [&str; 13] = [
     "wants.ask.raised",
     "wants.ask.allowOther",
     "wants.ask.recommended",
+    "wants.panel",
 ];
 
 /// Every session the node holds, each with the three lines it keeps

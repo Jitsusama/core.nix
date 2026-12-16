@@ -66,7 +66,11 @@ timer does, beside the learning sensor's count, and writes both as one
 report. It audits the last day against the day before, with the
 sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
-running pi knows which they are.
+running pi knows which they are. A day's report ends by counting the
+cells a cell started in the last whole UTC day, by the hyphae the
+machine keeps, and how many of them came after their maker was told
+its work had outgrown one cell (`scripts/splits-on-sign.ts`, which
+prints the same for any day with `--day`).
 
 ## Disk Is a Cost Too
 
@@ -179,6 +183,14 @@ Logs are streamed a line at a time rather than read whole. The largest
 log here is 1.2 GB, past the ceiling on a JavaScript string, so anything
 reading a file in one piece cannot open it at all. The sizes are saved
 after every log, so a pass cut short keeps what it read.
+
+A pass reads the logs in pi's store one folder deep, each in a folder
+named for the folder its session worked in, and each plain file lying
+directly in the store, where a host given the store as its session
+folder keeps them. The week's audit lists its logs the same way. A log
+at the store's top behind a link is passed by, and no folder deeper
+than one is listed. A pass over a store that stands and can't be listed
+fails, saying why; the audit reads such a store as holding no logs.
 
 ### Keeping It Current
 

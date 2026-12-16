@@ -112,6 +112,7 @@ import {
 	wentOn,
 	workedTurn,
 } from "./ended.ts";
+import { tellOutgrown } from "./outgrown.ts";
 import {
 	countedFrom,
 	hasPassed,
@@ -186,6 +187,7 @@ export default function standingWidget(
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.
 	if (isSubagent(env)) return;
+	tellOutgrown(pi, reading);
 	let standing: Standing = {};
 	let docked: Docked | undefined;
 	/** The count of the quest's changes, as last read, where it has one. */

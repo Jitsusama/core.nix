@@ -4854,7 +4854,7 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
             said.contains(
-                "this machine already runs 4 changed-checks runs of its own, so this one isn't \
+                "4 turns for changed-checks runs of its own are all taken, so this one isn't \
                  run here and doesn't wait: take it to another machine that builds for itself\n"
             ),
             "where it goes wasn't said after {before:?}: {ran:?}"
@@ -4956,8 +4956,8 @@ fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {
         let (ran, _) = kept.join().unwrap();
         assert_eq!(ran.status.code(), Some(0), "{ran:?}");
         let said = String::from_utf8_lossy(&ran.stderr);
-        let waits = "this machine already runs 4 changed-checks runs of its own, and this one \
-                     is kept to it, so this waits its turn\n";
+        let waits = "this machine's 4 turns for changed-checks runs of its own are all taken, \
+                     and this one is kept to it, so this waits its turn\n";
         let holders = format!("the turns are held by pid {} for ", std::process::id());
         let runs = "this machine builds for itself, so changed-checks runs here\n";
         assert!(

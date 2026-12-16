@@ -51,6 +51,7 @@
  */
 
 import { setTimeout as delay } from "node:timers/promises";
+import { isCellAddress } from "../internal/quest/fields/split-from.ts";
 import { isRecord } from "../internal/record.ts";
 import { askStarted } from "../internal/reload/laid.ts";
 import { isAddress } from "./address.ts";
@@ -235,6 +236,45 @@ export async function behindStart(
 ): Promise<PersonAsked | SaidBehind | undefined> {
 	const said = await attended(socket, withinMs, againMs, goingMs);
 	return personAskedIn(said) ?? saidBehindIn(said);
+}
+
+/**
+ * The cell a start was counted toward, in what a node answered
+ * `StartedOwn`: `by`, said as `{"cell": ADDRESS}` of a start a
+ * session asked and as a bare word of every other. Nothing where it
+ * names no cell or one whose address could be none, as a quest's
+ * record of the cell it split from takes one.
+ *
+ * What it is worth: the cell the node's book counted the start
+ * toward, by a claim that proves nothing. So it is read only for
+ * where a session's work came from, which grants nothing, and never
+ * for whose word the session acts on.
+ */
+export function cellStartedIn(answer: unknown): string | undefined {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	const by = isRecord(started) ? started.by : undefined;
+	const cell = isRecord(by) ? by.cell : undefined;
+	return typeof cell === "string" && isCellAddress(cell) ? cell : undefined;
+}
+
+/**
+ * Ask the node at `socket` which cell the start of the hold this
+ * process runs in was counted toward ({@link cellStartedIn}). A start
+ * still going is asked of again as {@link personAskedStart} asks, and
+ * one with no person is read like any other: a lane nobody attends
+ * came from a cell all the same. No one answer is waited on past the
+ * time a start still going is given, since a quest's making waits on
+ * this.
+ */
+export async function cellStartedOwn(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	return typeof kept === "string" ? undefined : cellStartedIn(kept.said);
 }
 
 /**

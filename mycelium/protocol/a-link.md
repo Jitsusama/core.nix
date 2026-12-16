@@ -285,7 +285,19 @@ The lines are:
    from before the machines were linked was never its to hear. The
    link after it reaches from where the first was last heard, so up
    to ten minutes of what was said before the machines were first
-   linked crosses then.
+   linked crosses then. The first link to a machine this end
+   reached as a worker reaches back to nothing too, but its first
+   catch-up takes, of what was said before it, what a session that
+   comes to live there is owed: a line sent to peers alone, each by
+   its address or its own group, that is an answer of the two hours
+   before, as long as a node counts a question as waiting, or any
+   other line of the hour before, as long as a line is held. So a
+   session carried to a machine made for it is sent what was said
+   to it in that hour and what it answered in those two, and a line
+   for any other group or for nobody from before the link is never
+   that machine's to hear. That catch-up reads each line of the two
+   hours from its file, and each it takes again as it is judged and
+   as it goes.
    A `Have` names at most 48 MiB of message ids, over a million as
    the mesh writes them: the newest that fit, by the time each id
    says it was sent, an id counted at the most it could take written
@@ -437,10 +449,15 @@ The lines are:
    said to it is sent where it lives, and that machine's node counts
    each no answer of its stands against. It follows over no other
    link. Over a link that stands it follows only where the session's
-   presence comes within the hour after the answer was sent, as below;
-   as a link opens it follows from as far back as that link reaches,
-   ten minutes before the worker was last heard and a week at the
-   most. It is noted as held at the far end and not as sent there, so
+   presence comes within two hours after the answer was sent: such a
+   link holds an answer it keeps the sender of for as long as a node
+   counts a question as waiting, and on to the turn of the ten
+   minutes after, and every other line an hour, as below. As a link
+   opens it follows from as far back as that link reaches, ten
+   minutes before the worker was last heard and a week at the most,
+   and from two hours back for a worker never linked, where it
+   names peers alone.
+   It is noted as held at the far end and not as sent there, so
    its sender is still told where it reached nobody it was sent to.
    It follows no address a session on another machine holds, as a
    name is held against a worker's word: a session that stands, on
@@ -461,11 +478,14 @@ The lines are:
    them. One carried to a worker is sent its answers only once the
    row it left holds its address no longer: as the machine it left
    says it ended there, or ten minutes after this node saw that
-   machine go out of reach; and one a link held longer than its
-   hour meanwhile is judged no more, and is not sent. A worker is
+   machine go out of reach; and one given over two hours before
+   that is set aside by then, judged no more, and is not sent, as is
+   one of over an hour that the link kept nothing of, having kept
+   all it may or as it names more than a link keeps of one. A
+   worker is
    sent the answers signed with an address a presence of its own is
    kept with, or one a session of its own says that no presence
-   names, an hour's or a link's reach of them, as it is what was
+   names, two hours' or a link's reach of them, as it is what was
    said to that address: so one that comes to an address whose
    holder ended, or whose holder's machine has been out of reach
    ten minutes, is sent what that holder answered in that reach.
@@ -817,7 +837,10 @@ The lines are:
    sent within the hour. One
    sent over an hour ago is held, judged
    and kept no more, since a worker's link holds back nearly every
-   message. What keeps set aside so is said in the node's log, in
+   message; an answer its link may send after its sender is so
+   only once sent over two hours ago, as above, and is counted
+   then in the line below, which says an hour of each. What keeps
+   set aside so is said in the node's log, in
    one line of all set aside since the last and never one a message:
    by the first keep of a link to set any aside, then once ten
    minutes have passed, and as the link ends, left or dropped where
@@ -4708,9 +4731,20 @@ Three seams shape a link:
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
-  asked and asks nothing back. Its end's starts, steers, updates,
-  carries, ends, runs and takes are refused (what it asks: a carry to a
-  worker is Carrying a Quest's to judge), its follows are ignored,
+  asked and asks nothing back, but for the lane a session on it
+  sprouts on this machine: a start whose command is a sprout's own
+  word for word, that declares the strict fence and begins in a
+  sprout's own folder, naming no zone and marking no carry. It is
+  handed to this machine's node as relayed from the worker and said
+  proven, since this node's own dial reached that worker under the
+  name held to the dial; the node books it so, and takes that
+  worker's end of it for its starter (frame 18,
+  `{"Starter": address}`). The machine that keeps copies, a worker
+  by its way in too, is let neither. Each other of a worker's
+  starts, and its steers, updates, carries, ends, runs and takes
+  are refused (what it asks: a carry to a worker is Carrying a
+  Quest's to judge), a start in words that name the one taken; its
+  follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one whose own id a session
   living or parked here or through another link answers to. Any other
@@ -5735,8 +5769,9 @@ Three seams shape a link:
   machine ends on its sibling only what it began there. Each steer and
   update is refused as before, and so is an end for the person, or
   for an ended starter's orchestrator, and any end of a sibling
-  nothing proved, of a worker by its way in, or of one an end
-  answering gates hears.
+  nothing proved or of one an end answering gates hears. A worker
+  by its way in is taken that one end too, of the lane it sprouted
+  on the machine that dialled it, and refused each other.
   What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it

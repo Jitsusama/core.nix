@@ -83,9 +83,12 @@ pub(in crate::link) const LIVING_LARGEST: usize = 8 << 20;
 /// link reaches back to nothing: every session hearing a week of talk it
 /// was never part of would take it as new. The link after it reaches from
 /// the first one's mark, so up to ten minutes of what was said before the
-/// machines were first linked crosses then.
+/// machines were first linked crosses then. The first catch-up of the
+/// first link to a worker this end reached judges further back than this,
+/// what names peers alone ([`HeldBack::kept_for`]).
 ///
 /// [`Hearing::linked_until`]: crate::link::Hearing::linked_until
+/// [`HeldBack::kept_for`]: crate::link::messages::sent::held_back::HeldBack::kept_for
 pub(in crate::link) fn reach_start(store: &impl Store, machine: &str) -> i64 {
     let now = now();
     let week = now.saturating_sub(millis(REACH));

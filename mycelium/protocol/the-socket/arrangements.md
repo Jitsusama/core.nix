@@ -126,7 +126,10 @@ fields, folding ASCII case, and parses no key; it posts under one
 only where `state` is `stands` and `mode` is `post`. No record for an
 author's repository, one that is ended, and a node that knows no
 such kind, all read as no arrangement: the request is held for the
-person.
+person. A session that has the worker socket alone lists and watches
+the kind there, as here
+([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
+December 2026; a strict one reads none.
 
 An arrangement is written at a socket alone. No link carries one,
 and a worker machine's node keeps none of its own asking: nothing an

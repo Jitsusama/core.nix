@@ -68,6 +68,8 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+mod watch;
+pub use watch::Watch;
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -258,13 +260,13 @@ pub enum Request {
         from: String,
         /// What it was asked to start.
         start: Start,
-        /// Whether the link's key proved `from` the machine asking, or,
-        /// of a sibling room's start, this node's own dial of a line of
-        /// its SSH file reached it, said by the link's end. Only a room's
-        /// node takes it: one where no person works, or a worker's that
-        /// keeps which machine made it, of a relay its end doesn't say
-        /// that maker sent. It takes it only of an asker that speaks for a
-        /// link, where its sessions run as an account of their own,
+        /// Whether the link's key proved `from` the machine asking, or
+        /// this node's own dial reached it, a sibling by a line of its SSH
+        /// file or a worker that sprouts here by its provider's program,
+        /// said by the link's end. A node where no person works takes it,
+        /// or a worker's that keeps which machine made it, of a relay its
+        /// end doesn't say that maker sent, only of an asker that speaks
+        /// for a link, where its sessions run as an account of their own,
         /// so only its own account, as the link's end runs, opens its
         /// socket. Left out when not, so an older node still reads the
         /// start.
@@ -971,16 +973,7 @@ pub enum Request {
         within: u32,
     },
     /// The whole state, then each change, for as long as the client stays.
-    Watch {
-        /// Which groups' messages to send, or none when not given; sessions
-        /// are always sent.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        groups: Option<Pattern>,
-        /// How many of the latest messages the first state holds, none when
-        /// not given.
-        #[serde(default)]
-        recent: usize,
-    },
+    Watch(Watch),
     /// What the node reads of itself, cells and machines, sensed by a
     /// place that is no cell: how each unit beneath `senses` stands,
     /// then a line as one moves, for as long as the place stays.

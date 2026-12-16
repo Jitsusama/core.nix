@@ -164,6 +164,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         aside,
         counts: None,
         wanted: None,
+        counted: None,
         builds: None,
         trees,
         shares: shares_of(&session["presence"]),

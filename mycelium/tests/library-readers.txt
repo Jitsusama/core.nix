@@ -15,8 +15,6 @@ src/declared/surfaces.rs 1 FCF1K1
 src/declared/trees.rs 2 FCF1K1
 src/forage.rs 1 KP0L6A
 src/hold/outcome.rs 1 VTE40Q
-src/lend/lender/allowed.rs 5 3FF1KI
-src/lend/lender/spend.rs 1 3FF1KI
 src/link/before.rs 2 20JEF4
 src/link/carried.rs 1 20JEF4
 src/link/frames/kinds.rs 9 20JEF4,1HE06W

@@ -757,8 +757,11 @@ async fn a_unit_only_a_machine_asks_of_is_one_this_nodes_reader_is_asked_to_read
     let changes = crate::receptor::Source::of("changes").expect("a source");
     shared.sensing.keep(BTreeMap::new(), 1_000);
     assert_eq!(
-        (shared.sensing.records(), shared.sensing.wanted_of(&changes)),
-        (BTreeMap::new(), Some(0)),
+        (
+            shared.sensing.records(),
+            shared.sensing.counted_of(&changes, 0).remove("wanted")
+        ),
+        (BTreeMap::new(), Some(json!(0))),
         "no cell here senses a unit and no room asks of one, so none is read"
     );
 
@@ -771,8 +774,8 @@ async fn a_unit_only_a_machine_asks_of_is_one_this_nodes_reader_is_asked_to_read
          line of it could ever be told to the room; one shut to the room is not"
     );
     assert_eq!(
-        shared.sensing.wanted_of(&changes),
-        Some(1),
+        shared.sensing.counted_of(&changes, 0).remove("wanted"),
+        Some(json!(1)),
         "and the receptor's record counts it as wanted"
     );
 }

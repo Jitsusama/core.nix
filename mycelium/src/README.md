@@ -35,7 +35,12 @@ reader finds the file before reading any.
   are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
+- `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
+- `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a
+  worker machine, that one on a machine made for the person is given:
+  the list of those differences, and the day's count of each, kept in
+  a file as each is refused.
 - `machines.rs`, `machines/`: the realm's machines drawn for a person.
 - `builders/`: the builders a machine sends Nix builds to.
 - `offer.rs`, `made.rs`: machines a provider offers, and those made.
@@ -110,6 +115,8 @@ reader finds the file before reading any.
 - `sense/`: what a cell asks to be told of an outside source.
 - `receptor.rs`, `stimuli.rs`, `feed.rs`: the cells that bring a
   source in, what they say, and the one cell each change is fed to.
+- `receptor/`: what a node counts of the cells each receptor reads
+  for, which no receptor's file says.
 
 ## The Builds a Machine Runs
 
