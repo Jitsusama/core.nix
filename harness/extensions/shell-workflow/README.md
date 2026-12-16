@@ -581,6 +581,22 @@ when its timer was due and spends no turn on its move.
   asks: the fence and the ssh guard still hold, laid by the bash
   that runs it. The shape above is so the only gate on what runs
   this way, and is kept that narrow for it.
+- **A sleep until a clock time is one too**
+  (`lib/internal/priority/timed-wait.ts`), since on 16 December the
+  wakers that still held their sessions were written that way. Read
+  step by step, each step says (`date`, `echo`), names a time, or is
+  the one wait. A lowercase name is given `$(date +%s)`, a clock time
+  as `$(date -u -d '08:08' +%s)`, or the second less the first; the
+  wait is a plain sleep, a sleep of exactly a clock time less now, or
+  a loop that sleeps while now is less than a clock time (`while [ NOW
+  -lt THEN ]; do sleep 20; done`, or `until` with `-ge`). It is run
+  again from its first words, since it reads the clock itself, with
+  its sleep held at nothing where the time passed on the way.
+- **A time counted from the day it is read is none.** `tomorrow
+  08:00`, `now + 3 hours` and a weekday name another time once
+  midnight passes, and a clock time read without `-u` is another
+  second on a machine in another zone, so such a command stays held
+  and is named. Its writer says the date, or the time alone, as UTC.
 - **Judged again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so what its record
   names is run only where it reads as a timer there too; anything

@@ -13,16 +13,17 @@
  * when its timer was due and never on its move.
  *
  * What is run is judged a timer again where it is taken up
- * (lib/internal/priority/only-timer.ts): a log arrives through a
- * quest's handover, which a fenced command may write, and nothing a
- * record there says is run on its word.
+ * (lib/internal/priority/timed-wait.ts, which reads a sleep until a
+ * clock time and a loop until one beside a plain sleep): a log arrives
+ * through a quest's handover, which a fenced command may write, and
+ * nothing a record there says is run on its word.
  */
 
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import {
-	timerOf,
-	timerWithLeft,
-} from "../../lib/internal/priority/only-timer.ts";
+	isTimedWait,
+	timedWaitAgain,
+} from "../../lib/internal/priority/timed-wait.ts";
 import { isCarriedShell } from "../../lib/internal/shell/carried.ts";
 import {
 	isTimerWork,
@@ -63,7 +64,7 @@ export function timerWorkOf(
 	startedAt: number,
 	timeout: number | undefined,
 ): TimerWork | undefined {
-	if (timerOf(command) === undefined) return undefined;
+	if (!isTimedWait(command)) return undefined;
 	const deadline = deadlineOf(startedAt, timeout);
 	return {
 		kind: TIMER_WORK,
@@ -128,8 +129,7 @@ export function takeUpTimer(
 	work: CarriedWork,
 	runner: TimerRunner,
 ): Taking | undefined {
-	if (!isTimerWork(work) || timerOf(work.command) === undefined)
-		return undefined;
+	if (!isTimerWork(work) || !isTimedWait(work.command)) return undefined;
 	const now = runner.now ?? Date.now;
 	const label = runner.label(work.command);
 	let ended = false;
@@ -156,7 +156,7 @@ export function takeUpTimer(
 				});
 				return;
 			}
-			const command = timerWithLeft(work.command, spent) ?? work.command;
+			const command = timedWaitAgain(work.command, spent) ?? work.command;
 			under = job.signal;
 			const running = runner.run(
 				command,

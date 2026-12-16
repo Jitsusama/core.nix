@@ -1,0 +1,279 @@
+/**
+ * A shell command whose whole meaning is a time, in the shapes
+ * sessions write one: a timer (only-timer.ts), a sleep with words said
+ * before it, a sleep until a clock time, and a loop until one.
+ *
+ * A timer that opens with its sleep follows its session to another
+ * machine (shell-workflow's timer-again.ts). On 16 December 2026 the
+ * wakers that didn't were written otherwise: `now=$(date -u +%s);
+ * target=$(date -u -d "08:08" +%s); sleep $((target-now)); date -u`
+ * was one session's hourly tick, `while [ "$(date -u +%s)" -lt
+ * "$(date -u -d '2026-12-16 08:04' +%s)" ]; do sleep 20; done`
+ * another's, and each held its session on a machine being emptied.
+ *
+ * What is run again unasked must change nothing, so each shape is
+ * closed, step by step, and never a guess from a command's words. A
+ * step is one of four things. It says: `date` and `echo`, judged
+ * together as a timer's are. It names a time: a lowercase name given
+ * `$(date +%s)`, a clock time read by `date -u -d`, or one less the
+ * other. It sleeps: a plain number, or exactly a clock time less now.
+ * Or it loops until a clock time. Arithmetic reads a name's value as
+ * more arithmetic, which would run a substitution kept there, so a
+ * name counts only where this command gave it one of those values.
+ *
+ * A clock time is a time of day with or without its date, read as
+ * UTC: every machine reads it alike, and reading it again later gives
+ * the same second while it is still to come. A word counted from the
+ * day it is read, as `tomorrow 08:00` is, would name another day after
+ * midnight, so it is no such time and its command stays held.
+ */
+
+import { timerOf, timerWithLeft } from "./only-timer.ts";
+
+/** A name this reads: lowercase, so none is one bash treats as special. */
+const NAME = "[a-z_][a-z0-9_]*";
+
+/** The second it is now, as `date` says it. */
+const NOW = String.raw`\$\(date(?:[ \t]+-u)?[ \t]+\+%s\)`;
+
+/** A time of day, with or without its date, and nothing counted from today. */
+const CLOCK = String.raw`(?:\d{4}-\d\d-\d\d[ T])?\d\d?:\d\d(?::\d\d)?Z?`;
+
+/** The second a clock time is, read as UTC on every machine. */
+const THEN = String.raw`\$\(date[ \t]+-u[ \t]+-d[ \t]+(?:'${CLOCK}'|"${CLOCK}")[ \t]+\+%s\)`;
+
+/** One word of arithmetic: a time, a name, a minus or a bracket. */
+const WORD = new RegExp(
+	String.raw`(${THEN})|(${NOW})|\$?(${NAME})|(-)|[ \t()]+`,
+	"y",
+);
+
+/** A value that is one reading of the clock and nothing more. */
+const READING = new RegExp(`^(?:(${THEN})|${NOW})$`);
+
+/** A step that gives a name a value, the value in the second group. */
+const NAMES = new RegExp(`^(${NAME})=(.+)$`, "s");
+
+/** Arithmetic, what it works out in the first group. */
+const ARITHMETIC = /^\$\(\((.*)\)\)$/s;
+
+/** A step that sleeps, what it sleeps in the first group. */
+const SLEEPS = /^sleep[ \t]+(\S.*)$/s;
+
+/** A plain number of seconds, as a timer's sleep is one. */
+const PLAIN = /^\d+(?:\.\d+)?[smhd]?$/;
+
+/** A loop's test that now is before a clock time, or not yet past it. */
+const UNTIL_THEN = new RegExp(
+	String.raw`^(?:while[ \t]+\[[ \t]+"${NOW}"[ \t]+-lt[ \t]+"${THEN}"|until[ \t]+\[[ \t]+"${NOW}"[ \t]+-ge[ \t]+"${THEN}")[ \t]+\]$`,
+);
+
+/** A loop's body: one plain sleep. */
+const LOOP_SLEEP = /^do[ \t]+sleep[ \t]+\d+(?:\.\d+)?[smhd]?$/;
+
+/** What a value works out to: a clock time, now, or one less the other. */
+type Worth = "then" | "now" | "left";
+
+/** A step of a command, and where it lies in it. */
+interface Step {
+	readonly text: string;
+	readonly start: number;
+	readonly end: number;
+}
+
+/**
+ * The steps of `command`, cut at `;`, `&&` and a new line outside
+ * quotes; nothing where it can't be read step by step. Quotes pair as
+ * bash pairs them only while no backslash, comment or here-document
+ * is about and no substitution is left open inside a quoted word,
+ * where bash would begin quoting afresh, so each of those is refused.
+ * A substitution left open at a step's end spans a cut, and is too.
+ */
+function stepsOf(command: string): Step[] | undefined {
+	if (/[^\x20-\x7e\t\n]|[\\`#<]/.test(command)) return undefined;
+	const steps: Step[] = [];
+	let start = 0;
+	let open = 0;
+	let at = 0;
+	const cut = (end: number, next: number): boolean => {
+		if (open !== 0) return false;
+		const text = command.slice(start, end);
+		const lead = text.length - text.trimStart().length;
+		if (text.trim() !== "") {
+			steps.push({
+				text: text.trim(),
+				start: start + lead,
+				end: start + lead + text.trim().length,
+			});
+		}
+		start = next;
+		return true;
+	};
+	while (at < command.length) {
+		const char = command[at];
+		if (char === '"' || char === "'") {
+			const close = command.indexOf(char, at + 1);
+			if (close < 0) return undefined;
+			const quoted = command.slice(at + 1, close);
+			if (char === '"' && !balanced(quoted)) return undefined;
+			at = close + 1;
+		} else if (char === ";" || char === "\n") {
+			if (!cut(at, at + 1)) return undefined;
+			at += 1;
+		} else if (char === "&" && command[at + 1] === "&") {
+			if (!cut(at, at + 2)) return undefined;
+			at += 2;
+		} else {
+			if (char === "(") open += 1;
+			if (char === ")") open -= 1;
+			if (open < 0) return undefined;
+			at += 1;
+		}
+	}
+	return cut(command.length, command.length) ? steps : undefined;
+}
+
+/** Whether every bracket `text` opens is closed in it, and none before. */
+function balanced(text: string): boolean {
+	let open = 0;
+	for (const char of text) {
+		if (char === "(") open += 1;
+		if (char === ")") open -= 1;
+		if (open < 0) return false;
+	}
+	return open === 0;
+}
+
+/**
+ * What `arithmetic` works out to, by the names `named` so far: a
+ * clock time, now, or the first less the second, and nothing for any
+ * other sum or a name this command never gave a value.
+ */
+function worthOf(
+	arithmetic: string,
+	named: ReadonlyMap<string, Worth>,
+): Worth | undefined {
+	const words: string[] = [];
+	WORD.lastIndex = 0;
+	while (WORD.lastIndex < arithmetic.length) {
+		const word = WORD.exec(arithmetic);
+		if (!word) return undefined;
+		const [, then, now, name, minus] = word;
+		if (then !== undefined) words.push("then");
+		else if (now !== undefined) words.push("now");
+		else if (minus !== undefined) words.push("-");
+		else if (name !== undefined) {
+			const worth = named.get(name);
+			if (worth === undefined) return undefined;
+			words.push(...(worth === "left" ? ["then", "-", "now"] : [worth]));
+		}
+	}
+	const said = words.join(" ");
+	if (said === "then - now") return "left";
+	return said === "then" || said === "now" ? said : undefined;
+}
+
+/** What a step gives its name, or nothing where it is no such step. */
+function givenBy(
+	value: string,
+	named: ReadonlyMap<string, Worth>,
+): Worth | undefined {
+	const inner = ARITHMETIC.exec(value)?.[1];
+	if (inner !== undefined) return worthOf(inner, named);
+	// Outside arithmetic a value is one substitution, never a sum.
+	const reading = READING.exec(value);
+	if (!reading) return undefined;
+	return reading[1] === undefined ? "now" : "then";
+}
+
+/** A timed wait: how its command is said again once some of it is spent. */
+interface TimedWait {
+	readonly again: (spentMs: number) => string;
+}
+
+/**
+ * How a sleep of `operand` is run again, by the names `named` so far:
+ * a plain number with what is left of it, a clock time less now as it
+ * stands, never below nothing, since the time may pass on the way.
+ */
+function sleepAgain(
+	operand: string,
+	named: ReadonlyMap<string, Worth>,
+): ((spentMs: number) => string) | undefined {
+	if (PLAIN.test(operand)) {
+		return (spentMs) => timerWithLeft(`sleep ${operand}`, spentMs) ?? "sleep 0";
+	}
+	const bare = operand.replace(/^"(.*)"$/s, "$1");
+	const inner =
+		ARITHMETIC.exec(bare)?.[1] ?? new RegExp(`^\\$(${NAME})$`).exec(bare)?.[1];
+	if (inner === undefined || worthOf(inner, named) !== "left") return undefined;
+	const left = `(${inner.trim()})`;
+	return () => `sleep $(( ${left} > 0 ? ${left} : 0 ))`;
+}
+
+/**
+ * `command` read as a timed wait that is no plain timer, or nothing:
+ * steps that say, steps that name a time, and one wait among them.
+ */
+function shaped(command: string): TimedWait | undefined {
+	const steps = stepsOf(command);
+	if (steps === undefined) return undefined;
+	const named = new Map<string, Worth>();
+	const says: string[] = [];
+	let wait: TimedWait | undefined;
+	for (let at = 0; at < steps.length; at += 1) {
+		const step = steps[at];
+		if (step === undefined) return undefined;
+		const names = NAMES.exec(step.text);
+		const sleeps = SLEEPS.exec(step.text);
+		const looped = steps[at + 2];
+		if (names?.[1] !== undefined && names[2] !== undefined) {
+			const worth = givenBy(names[2], named);
+			if (worth === undefined || named.has(names[1])) return undefined;
+			named.set(names[1], worth);
+		} else if (sleeps?.[1] !== undefined) {
+			const again = sleepAgain(sleeps[1], named);
+			if (again === undefined || wait !== undefined) return undefined;
+			wait = {
+				again: (spentMs) =>
+					command.slice(0, step.start) +
+					again(spentMs) +
+					command.slice(step.end),
+			};
+		} else if (
+			UNTIL_THEN.test(step.text) &&
+			LOOP_SLEEP.test(steps[at + 1]?.text ?? "") &&
+			looped?.text === "done"
+		) {
+			if (wait !== undefined) return undefined;
+			// It reads the clock each time round, so it is run again as it is.
+			wait = { again: () => command };
+			at += 2;
+		} else {
+			says.push(step.text);
+		}
+	}
+	if (wait === undefined) return undefined;
+	// What it says is judged as a timer's words are, all of it at once.
+	if (says.length > 0 && timerOf(`sleep 0; ${says.join("; ")}`) === undefined) {
+		return undefined;
+	}
+	return wait;
+}
+
+/** Whether `command` is a wait whose whole meaning is a time. */
+export function isTimedWait(command: string): boolean {
+	return timerOf(command) !== undefined || shaped(command) !== undefined;
+}
+
+/**
+ * `command` as any machine runs it again once `spentMs` of it is
+ * spent, ending when it first would have; nothing when `command` is
+ * no timed wait.
+ */
+export function timedWaitAgain(
+	command: string,
+	spentMs: number,
+): string | undefined {
+	return timerWithLeft(command, spentMs) ?? shaped(command)?.again(spentMs);
+}
