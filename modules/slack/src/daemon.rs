@@ -7,7 +7,8 @@
 //! `around`, a message a search found with the few around it,
 //! `posted`, whether a channel's notice was one of its posts or a reply
 //! in a thread, and `addressed`, what Joel set in Slack of what's told
-//! him, as the notices daemon asks both (posted.rs, settings.rs), each
+//! him and which direct messages are a bot's, as the notices daemon
+//! asks both (posted.rs, replied.rs, settings.rs, bots.rs), each
 //! asked of Slack on a thread of its own, so one waiting on Slack holds
 //! up no other ask.
 //!
@@ -48,8 +49,10 @@ use daemon_serve::asks::{Domain, error};
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Map, Value, json};
 
+use crate::bots::Bots;
 use crate::messages::People;
 use crate::posted;
+use crate::replied::Replies;
 use crate::rows::{self, Words};
 use crate::search::{self, Failed};
 use crate::settings;
@@ -255,6 +258,7 @@ struct Asking {
     credentials: PathBuf,
     origin: String,
     people: People,
+    bots: Bots,
     /// What's held, by which a channel is found by its name.
     held: Arc<Mutex<Held>>,
     /// What's kept of the sign-in between asks.
@@ -263,6 +267,8 @@ struct Asking {
     /// in a thread he follows, so without it a busy thread would ask on
     /// through a wait, a line in the journal each time.
     rest: Rest,
+    /// Slack as it's asked for a reply's thread, apart from `rest`.
+    replies: Replies,
     /// The wait Slack asked of `addressed` and of reading his groups,
     /// apart from `posted`'s: Slack keeps each method's limit apart,
     /// so reading what he set never costs a notice its answer.
@@ -340,8 +346,9 @@ impl Groups {
 /// which the journal says by its id and Slack's word for why.
 fn channel_called(slack: &Slack, account: &Account, id: &str) -> Result<Option<String>, Refused> {
     let why = match slack.called(account, id) {
-        Ok(name) => {
-            let name = name.strip_prefix('#').filter(|name| !name.is_empty());
+        Ok(called) => {
+            let name = called.name.strip_prefix('#');
+            let name = name.filter(|name| !name.is_empty());
             return Ok(name.map(str::to_owned));
         }
         Err(why) => why,
@@ -362,9 +369,10 @@ fn channel_called(slack: &Slack, account: &Account, id: &str) -> Result<Option<S
 }
 
 /// Listens on `socket`, on threads of its own, for as long as the
-/// program runs, or says why it can't and serves nothing.
-pub fn listen(socket: &Path, credentials: PathBuf, origin: String) -> Daemon {
-    let daemon = Daemon::new(credentials, origin);
+/// program runs, or says why it can't and serves nothing. `bots` are
+/// those `addressed` says, which the rounds learn.
+pub fn listen(socket: &Path, credentials: PathBuf, origin: String, bots: Bots) -> Daemon {
+    let daemon = Daemon::new(credentials, origin, bots);
     match serve::listen(socket) {
         Ok(listener) => serve::accept(Arc::clone(&daemon.shared), listener),
         Err(why) => eprintln!("<3>couldn't listen on {}: {why}", socket.display()),
@@ -373,13 +381,14 @@ pub fn listen(socket: &Path, credentials: PathBuf, origin: String) -> Daemon {
 }
 
 impl Daemon {
-    fn new(credentials: PathBuf, origin: String) -> Daemon {
+    fn new(credentials: PathBuf, origin: String, bots: Bots) -> Daemon {
         let people = People::default();
         let held = Arc::new(Mutex::new(Held::default()));
         let asking = Asking {
             credentials,
             origin,
             people: people.clone(),
+            bots,
             held: Arc::clone(&held),
             ..Asking::default()
         };
@@ -444,7 +453,9 @@ impl Asking {
     /// nothing for tells him every message too, `everyUnset`, those he
     /// set otherwise are `notEvery`. It's read from Slack at each ask,
     /// so what he changes there holds from the next; only a channel's
-    /// name is asked once and kept. The groups he's in are read with
+    /// name is asked once and kept. With it, `bots`: those whose direct
+    /// messages are a bot's, by the names Slack's notices give them, as
+    /// the rounds have learned them so far. The groups he's in are read with
     /// it, an hour apart, for `posted` to tell a post that mentions one
     /// by.
     fn addressed(&self) -> Value {
@@ -554,6 +565,7 @@ impl Asking {
         self.keep_groups(slack, account);
         Ok(json!({
             "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
+            "bots": self.bots.of(&account.team),
         }))
     }
 
@@ -592,7 +604,9 @@ impl Asking {
     /// and `at`, when it came in milliseconds since the epoch, was one of
     /// the channel's posts, as `{"post": true}`, read from its newest
     /// messages, and whether that post names him in Slack's own markup,
-    /// `named`, which its words may not show. Nobody signed in is said
+    /// `named`, which its words may not show. One that was no post is
+    /// looked for among the replies in its threads, and `named` says
+    /// the same of the reply found. Nobody signed in is said
     /// first, since no round names a
     /// channel then and the notices daemon asks again of one said
     /// unknown, a channel no round has named yet, as it doesn't of any
@@ -617,9 +631,16 @@ impl Asking {
         let query = [("channel", id.as_str()), ("limit", NEWEST)];
         match slack.ask(&account, "conversations.history", &query) {
             Ok(history) => {
-                let posts: Vec<_> = posted::posts(&history, text("words"), at).collect();
-                let named = self.names(&account, &posts);
-                json!({"post": !posts.is_empty(), "named": named})
+                let words = text("words");
+                let posts: Vec<_> = posted::posts(&history, words, at).collect();
+                if !posts.is_empty() {
+                    return json!({"post": true, "named": self.names(&account, &posts)});
+                }
+                let origin = self.origin.as_str();
+                let replies = &self.replies;
+                let reply = replies.found(origin, &account, &id, &history, words, at);
+                let named = reply.is_some_and(|reply| self.names(&account, &[&reply]));
+                json!({"post": false, "named": named})
             }
             Err(why) => {
                 // By its id: a channel's name is a word of Slack's, which

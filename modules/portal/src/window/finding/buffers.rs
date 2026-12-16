@@ -25,7 +25,7 @@ mod fits;
 mod looked;
 mod unlists;
 
-pub(super) use looked::Looked;
+pub(super) use {ended::Stood, looked::Looked};
 
 /// What a cell's place among those that fit what was said goes by:
 /// its address, the address its session began as, its whole name,
