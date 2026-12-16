@@ -65,7 +65,7 @@
 //! kernel shares between cache and programs. Where the kernel ranks
 //! pages by its older two lists, the active cache is counted with the
 //! inactive, here and for every group below (`src/lists.rs` says why,
-//! and which the kernel ranks by is read once, as the sorter starts).
+//! and which the kernel ranks by is read again at each look).
 //! Until 11 December every
 //! ask was the plain one: in the first forty minutes after a boot nine
 //! asks, 6,231 MiB in all, left 3.8 GiB of the slice's programs in
