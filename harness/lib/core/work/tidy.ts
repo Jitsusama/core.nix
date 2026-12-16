@@ -293,12 +293,16 @@ export function orphanedTrees(ask: OrphanAsk): OrphanPlan {
 	const reclaimable: Reclaimable[] = [];
 	const retained: Retained[] = [];
 
+	// By its path and not its record: git's list can name one path
+	// twice, and only the first record carries the mark.
+	const marked = ask.worktrees.find((tree) => tree.main)?.path;
+
 	for (const tree of ask.worktrees) {
 		const keep = (why: string, decide?: boolean): void => {
 			retained.push({ path: tree.path, why, ...(decide ? { decide } : {}) });
 		};
 
-		if (tree.main || tree.path === ask.mainPath) {
+		if (tree.path === marked || tree.path === ask.mainPath) {
 			keep(KEPT_MAIN_CHECKOUT);
 			continue;
 		}

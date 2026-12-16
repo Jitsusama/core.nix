@@ -150,6 +150,21 @@ describe("trees left behind", () => {
 		]);
 	});
 
+	// Git's list can name one path twice, as when a tree's own record of
+	// where it stands was written to say the clone. Only the first is marked.
+	it("never offers a second record at the main checkout's path", () => {
+		const plan = orphanedTrees({
+			askedFrom: "/repo/.worktrees/stood",
+			worktrees: [
+				{ path: main, branch: "main", main: true },
+				{ path: main, branch: "plan-1", mergedIntoTrunk: true },
+			],
+			remembered: [],
+		});
+
+		expect(plan.reclaimable).toEqual([]);
+	});
+
 	it("offers a merged tree nothing holds", () => {
 		const plan = orphanedTrees(
 			ask([

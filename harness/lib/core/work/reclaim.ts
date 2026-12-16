@@ -20,24 +20,20 @@
  * files deleted and not staged, each of which its commit holds.
  *
  * One tree stays even when offered: a repository's main checkout,
- * since an offer is only as good as what its caller knew. Each tree
- * offered is asked which it is before git is asked to remove it, and
- * one git can't say that of stays too. Git refuses to remove a main
- * checkout itself, but nothing here rests on that: it is never asked.
+ * known by the `.git` folder it holds, since an offer is only as good
+ * as what its caller knew. Git refuses to remove one itself; this
+ * refuses first. Only where a checkout's git folder lies apart from
+ * it, as a submodule's does, is git's refusal what stands: no list of
+ * worktrees names such a checkout, so no plan can offer it.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { displayPath } from "../../ui/path.ts";
 import { type Exec, run } from "../exec/index.ts";
 import { detachedAt, onlyDeleted } from "./history.ts";
-import { resolvedPath } from "./in-use.ts";
 import { dropMergedBranch } from "./merged-branch.ts";
 import { KEPT_MAIN_CHECKOUT, type Reclaimable } from "./tidy.ts";
-
-/** Why a tree stays where git couldn't say whether it is the main checkout. */
-const UNREAD_MAIN_CHECKOUT =
-	"git couldn't say whether it is the checkout the others hang off, so it stays";
 
 /** What became of one tree. */
 export type ReclaimedTree =
@@ -111,32 +107,22 @@ async function onlyDeletedStill(
 }
 
 /**
- * Whether the tree at `path` is its repository's main checkout, or
- * git's words where it couldn't say.
+ * Whether the tree at `path` is a repository's main checkout: its
+ * `.git` is a folder, where a linked worktree's is a file naming its
+ * place in that folder.
  *
- * Asked of the tree itself: a main checkout's git folder is the one its
- * repository keeps in common, where a linked worktree's lies under it.
- * That holds in a submodule and where the git folder lies apart from
- * its checkout, which git's list of worktrees names by the git folder,
- * so a comparison with the listed path would miss the checkout there.
+ * Read from the folder and not asked of git. Nothing is run or opened
+ * for it, so no setting of the tree's, no refusal of pi's guard and no
+ * clock can leave it unsaid, and no words a fenced command chose are
+ * said back. A tree whose folder has gone holds none, and goes on to
+ * git, which clears its entry.
  */
-async function mainCheckout(
-	exec: Exec,
-	path: string,
-): Promise<boolean | { unread: string }> {
-	const said = await exec("git", [
-		"-C",
-		path,
-		"rev-parse",
-		"--path-format=absolute",
-		"--git-dir",
-		"--git-common-dir",
-	]);
-	const [own, common] = said.stdout.trim().split("\n");
-	if (said.code !== 0 || !own || !common) {
-		return { unread: said.stderr.trim() || `git ended ${said.code}` };
+function mainCheckout(path: string): boolean {
+	try {
+		return statSync(join(path, ".git")).isDirectory();
+	} catch {
+		return false;
 	}
-	return resolvedPath(own) === resolvedPath(common);
 }
 
 /**
@@ -155,15 +141,9 @@ export async function reclaimTrees(
 ): Promise<ReclaimOutcome> {
 	const trees: ReclaimedTree[] = [];
 	for (const tree of offered) {
-		// Ahead of everything else asked of it, and closed where git can't
-		// say: a tree that may be the main checkout is not git's to try.
-		const main = await mainCheckout(deps.exec, tree.path);
-		if (main !== false) {
-			const why =
-				main === true
-					? KEPT_MAIN_CHECKOUT
-					: `${UNREAD_MAIN_CHECKOUT}: ${main.unread}`;
-			trees.push({ kind: "refused", path: tree.path, why });
+		// Ahead of everything asked of git about it.
+		if (mainCheckout(tree.path)) {
+			trees.push({ kind: "refused", path: tree.path, why: KEPT_MAIN_CHECKOUT });
 			continue;
 		}
 		try {

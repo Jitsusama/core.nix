@@ -532,14 +532,15 @@ The two ask it nothing of what it holds, its status least of all:
 a clone's index is the heaviest there is. The tree asked from
 stays too, since whoever asks stands in it, and is not listed:
 the main checkout is, since which tree that is may not be known.
-`reclaim` asks each tree it is offered whether its git folder is
-the repository's own, which only a main checkout's is, and
-refuses one before git is asked to remove it; a tree git can't
-say that of stays as well (`lib/core/work/reclaim.ts`). Where a
-checkout's git folder lies apart from it, as a submodule's does,
-git lists the git folder in its place: `tidy` then says of that
-folder that the others hang off it, the checkout is in no list to
-be offered from, and `reclaim` refuses it by the same question.
+`reclaim` refuses a main checkout it is offered before git is
+asked anything, knowing one by the `.git` folder it holds where a
+linked worktree holds a file (`lib/core/work/reclaim.ts`): read
+from the folder, so no refusal of the guard's and no clock leaves
+it unsaid. Where a checkout's git folder lies apart from it, as a
+submodule's does, git lists the git folder in its place: `tidy`
+then says of that folder that the others hang off it, the
+checkout is in no list to be offered from, and one offered all
+the same is left to git, which calls it no working tree.
 
 ## Trees Whose Sessions Have Ended
 

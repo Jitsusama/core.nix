@@ -11,7 +11,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { existsSync, symlinkSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../lib/core/exec/index.ts";
@@ -190,26 +190,29 @@ describe("a checkout whose git folder lies apart from it", () => {
 			remembered: [],
 		});
 		expect(plan.reclaimable).toEqual([]);
-		expect(existsSync(`${work}/README.md`)).toBe(true);
+		expect(plan.retained.map((tree) => tree.path)).not.toContain(work);
 	});
 
-	it("is refused by a reclaim offered it, asked of the tree itself, before git is asked to remove it", async () => {
+	it("is left to git by a reclaim offered it all the same, which calls it no working tree", async () => {
 		const { work, side } = await apart();
-		const { asked, watched } = watching();
 
-		const outcome = await reclaimTrees({ exec: watched, mainPath: side }, [
+		const outcome = await reclaimTrees({ exec, mainPath: side }, [
 			{ path: work, branch: "main" },
 		]);
 
 		expect(outcome.trees).toEqual([
-			{ kind: "refused", path: work, why: HANGS_OFF },
+			{
+				kind: "refused",
+				path: work,
+				why: expect.stringContaining("is not a working tree"),
+			},
 		]);
-		expect(removals(asked), "the removals asked of git").toEqual([]);
+		expect(existsSync(`${work}/README.md`), "its files are kept").toBe(true);
 	});
 });
 
 describe("a reclaim offered the main checkout", () => {
-	it("refuses it in its own words, asked from a tree beside it, and git is never asked to remove it", async () => {
+	it("refuses it in its own words, asked from a tree beside it, and asks git nothing about it", async () => {
 		const { main, stood } = await cloneWithTrees();
 		const { asked, watched } = watching();
 
@@ -220,7 +223,8 @@ describe("a reclaim offered the main checkout", () => {
 		expect(outcome.trees).toEqual([
 			{ kind: "refused", path: main, why: HANGS_OFF },
 		]);
-		expect(removals(asked), "the removals asked of git").toEqual([]);
+		// Nothing at all: no guard's refusal and no clock can stand between.
+		expect(asked, "what was asked of git").toEqual([]);
 	});
 
 	it("refuses it asked from the main checkout itself", async () => {
@@ -237,45 +241,38 @@ describe("a reclaim offered the main checkout", () => {
 		expect(removals(asked)).toEqual([]);
 	});
 
-	it("refuses it named through a link, as a path a caller was handed may be", async () => {
-		const { main, stood } = await cloneWithTrees();
-		const linked = `${main}-linked`;
-		symlinkSync(main, linked);
-		dirs.push(linked);
-		const { asked, watched } = watching();
+	it("takes back a tree whose folder went by its turn, as git clears its entry", async () => {
+		const { main, stood, spare } = await cloneWithTrees();
+		rmSync(spare, { recursive: true });
 
-		const outcome = await reclaimTrees({ exec: watched, mainPath: stood }, [
-			{ path: linked, branch: "main" },
-		]);
-
-		expect(outcome.trees).toEqual([
-			{ kind: "refused", path: linked, why: HANGS_OFF },
-		]);
-		expect(removals(asked)).toEqual([]);
-	});
-
-	it("leaves a tree where git can't say which it is, in git's words, and asks git to remove nothing", async () => {
-		const { stood, spare } = await cloneWithTrees();
-		const { asked, watched } = watching();
-		// Git as it answers when it is cut off or refused: nothing read.
-		const unsaid: Exec = (command, args) =>
-			args.includes("--git-common-dir")
-				? Promise.resolve({ code: 128, stdout: "", stderr: "fatal: cut off\n" })
-				: watched(command, args);
-
-		const outcome = await reclaimTrees({ exec: unsaid, mainPath: stood }, [
+		const outcome = await reclaimTrees({ exec, mainPath: stood }, [
 			{ path: spare, branch: "spare" },
 		]);
 
 		expect(outcome.trees).toEqual([
+			{ kind: "reclaimed", path: spare, branch: "spare" },
+		]);
+		expect(await git(main, "worktree", "list")).not.toContain(spare);
+	});
+
+	it("doesn't call a tree inside the clone the main checkout once its own `.git` has gone", async () => {
+		const { main, stood } = await cloneWithTrees();
+		const inside = `${main}/.wt/inside`;
+		await git(main, "worktree", "add", "-q", "-b", "inside", inside);
+		rmSync(`${inside}/.git`);
+
+		const outcome = await reclaimTrees({ exec, mainPath: stood }, [
+			{ path: inside, branch: "inside" },
+		]);
+
+		// Git's own words for what is wrong with it, as before.
+		expect(outcome.trees).toEqual([
 			{
 				kind: "refused",
-				path: spare,
-				why: "git couldn't say whether it is the checkout the others hang off, so it stays: fatal: cut off",
+				path: inside,
+				why: expect.not.stringContaining(HANGS_OFF),
 			},
 		]);
-		expect(asked, "nothing more is asked of git about it").toEqual([]);
-		expect(existsSync(spare), `${spare} is still there`).toBe(true);
 	});
 
 	it("carries on to the tree behind it", async () => {
