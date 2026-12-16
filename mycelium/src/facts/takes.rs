@@ -50,8 +50,11 @@ impl TakesHyph {
 
     /// [`Self::here`], by the reader `reads`.
     pub(super) fn by(reads: impl FnOnce(&str) -> bool) -> Self {
-        let _ = (reads, A_HYPHAS);
-        todo!()
+        if reads(A_HYPHAS) {
+            Self::Read
+        } else {
+            Self::Unread
+        }
     }
 
     /// Whether another machine's node said it reads a hypha's id:
@@ -59,7 +62,10 @@ impl TakesHyph {
     /// none said and is noted so, so a newer node's word costs its
     /// record only this and is never taken as a yes.
     pub(super) fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let _ = (said, KEY);
-        todo!()
+        let said = crate::heard::misread::word(KEY, said)?;
+        Ok(match crate::heard::misread::read(KEY, said) {
+            Some(true) => Self::Read,
+            _ => Self::Unread,
+        })
     }
 }

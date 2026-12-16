@@ -1181,7 +1181,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
-        takes_hyph: TakesHyph::here(),
+        takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
 }
