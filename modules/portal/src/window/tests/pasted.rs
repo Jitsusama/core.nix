@@ -53,7 +53,7 @@ fn says_its_bytes(count: u8) -> String {
 }
 
 #[test]
-fn ctrl_v_is_the_cell_s_own_key_but_over_a_cell_afar_where_a_clipboard_is_read() {
+fn ctrl_v_over_a_cell_afar_is_the_window_s_with_a_clipboard_to_read_or_none() {
     let mut opened = opened(&says_its_bytes(2));
     opened.until("ready");
     opened.gives();
@@ -77,18 +77,68 @@ fn ctrl_v_is_the_cell_s_own_key_but_over_a_cell_afar_where_a_clipboard_is_read()
     };
     assert_eq!(asked, [ask]);
     assert_eq!(opened.window.modes.note, None, "a key taken said something");
-    // Through ssh, or on no desk, there is none to read and the
-    // key is the cell's, as it is over a cell on this machine.
+    // On no desk there is none to read, and pi on that machine
+    // would read one he never copied to: the key is the window's
+    // still, and the row says nothing was pasted and why.
     opened.window.clipboard.with = Err(clipboard::Unread::Desk);
     ctrl_v(&mut opened, KeyEventKind::Press);
+    let unread = "the ostiole reads no clipboard where it runs";
+    notes(&opened, &["nothing pasted", unread]);
+    opened.type_in("xx");
+    let (rows, _) = opened.until("170");
+    let heard = rows.iter().any(|row| row.trim() == "170 170");
+    assert!(heard, "the cell heard the key the window took: {rows:?}");
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
+}
+
+/// What the row says after «nothing pasted» in a window run
+/// through ssh: why, and what puts words in all the same.
+const OVER_SSH: [&str; 2] = [
+    "over ssh the ostiole can't read the clipboard you copied to",
+    "your terminal's own paste puts words in while the cell has the keys",
+];
+
+#[test]
+fn ctrl_v_through_ssh_is_the_window_s_over_any_cell_and_says_why_nothing_was_pasted() {
+    let mut opened = opened(&says_its_bytes(1));
+    opened.until("ready");
+    opened.gives();
+    // Through ssh the cell beside the window runs on a machine he
+    // isn't at too, whichever the node says is its own or before
+    // it has said: pi's own paste there reads a clipboard he never
+    // copied to, and did nothing unsaid.
+    opened.window.clipboard.with = Err(clipboard::Unread::Ssh);
+    for kind in [
+        KeyEventKind::Press,
+        KeyEventKind::Repeat,
+        KeyEventKind::Release,
+    ] {
+        ctrl_v(&mut opened, kind);
+    }
+    notes(&opened, &["nothing pasted", OVER_SSH[0], OVER_SSH[1]]);
+    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
     opened.type_in("x");
     let (rows, _) = opened.until("170");
-    let heard = rows.iter().any(|row| row.trim() == "026 170");
-    assert!(
-        heard,
-        "the cell heard more than the one it was sent: {rows:?}"
+    let heard = rows.iter().any(|row| row.trim() == "170");
+    assert!(heard, "the cell heard the key the window took: {rows:?}");
+}
+
+#[test]
+fn ctrl_v_on_no_desk_over_a_cell_on_this_machine_is_the_cell_s_own_key_unsaid() {
+    let mut opened = opened(&says_its_bytes(1));
+    opened.until("ready");
+    opened.gives();
+    // No Wayland desktop and no ssh, a cell the node says runs
+    // beside it: pi's own paste reads the clipboard he copied to.
+    the_gate_runs_on(&mut opened, "wren");
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
+    opened.window.clipboard.with = Err(clipboard::Unread::Desk);
+    ctrl_v(&mut opened, KeyEventKind::Press);
+    opened.until("026");
+    assert_eq!(
+        opened.window.modes.note, None,
+        "a key sent on said something"
     );
-    assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
 }
 
 #[test]
@@ -369,11 +419,16 @@ fn p_says_why_where_nothing_can_be_put() {
     let cell = "echo the gate; read -r a; echo got [$a]; sleep 30";
     let mut opened = recorded_by(cell, "echo all said in $1; sleep 30");
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
-    // Through ssh, or on no desk, there is no clipboard to read.
+    // On no desk there is no clipboard to read.
     opened.window.clipboard.with = Err(clipboard::Unread::Desk);
     opened.type_in("p");
     let unread = "the ostiole reads no clipboard where it runs";
     notes(&opened, &["nothing pasted", unread]);
+    // Through ssh it says which clipboard is out of reach, and
+    // what puts words in all the same.
+    opened.window.clipboard.with = Err(clipboard::Unread::Ssh);
+    opened.type_in("p");
+    notes(&opened, &["nothing pasted", OVER_SSH[0], OVER_SSH[1]]);
     // A thread that has gone reads nothing.
     opened.window.clipboard.with = Ok("reads-it");
     let (gone, _) = mpsc::channel();
