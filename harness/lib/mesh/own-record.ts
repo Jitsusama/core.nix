@@ -37,6 +37,7 @@ import {
 } from "./looks/own-landed.ts";
 import type { Message } from "./message.ts";
 import { openCount, openOnQuest, questsListed } from "./open-on-quest.ts";
+import { stretchOf } from "./own-flow.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -162,6 +163,26 @@ export function ownRecordCounted(
 		...(mission ? { mission } : {}),
 		...onMesh,
 	};
+}
+
+/**
+ * The stretch the mission of the session on `quest` sets before quiet
+ * reads as a sign (own-flow.ts), in milliseconds: what its README
+ * states, a day where it states none, where the quest can't be read
+ * and for a session on no quest, and nothing where its mission stands
+ * by design.
+ */
+export function ownStretch(
+	places: Pick<OwnRecordPlaces, "quests">,
+	quest: string | undefined,
+): number | undefined {
+	if (quest === undefined) return stretchOf(undefined, false);
+	const { held } = questHeld(places.quests, quest);
+	const mission = held ? missionOf(held.said) : undefined;
+	return stretchOf(
+		held?.said._extra,
+		mission !== undefined && mission.end !== "condition",
+	);
 }
 
 /**

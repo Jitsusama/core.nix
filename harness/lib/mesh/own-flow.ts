@@ -1,0 +1,444 @@
+/**
+ * What flows to a session, read for the session itself: how long
+ * nothing has been written to it, against the stretch its mission
+ * sets, what holds it meanwhile, and which cells are live on its
+ * mission.
+ *
+ * Joel, 16 December 2026: «the same with knowing when cell death
+ * should happen outside of a cell obviously completing its mission»,
+ * and of cells kept to keep the others in check: «those won't scale».
+ * Until then a cell that had not finished ended only by a lead's
+ * order or a hand, and a hand pass of 126 sessions two days before
+ * found the web on a mission the right knower for eleven of eighteen
+ * ends, with nothing telling it. A fungus empties the hyphae no food
+ * flows through and moves what they held to its growing tips: the end
+ * is sensed where the flow stops. So a session at rest past its
+ * stretch, with nothing holding it, is told so by the harness it runs
+ * on, with the cells of its own mission named, and what it does then
+ * is its own: nothing here ends anything.
+ *
+ * Quiet is not dead. A session that names a wait, has a row waiting
+ * on the person, has a question open either way or says what it waits
+ * on in its strip is held, and is never told it starves. A mission
+ * that stands by design (keeper, owner, lead) sets no stretch at all.
+ * Each telling doubles the stretch the next one takes, until something
+ * from outside is written to the session, so a cell that stays is
+ * asked less and less.
+ *
+ * The words are fixed sentences that only counts, hours and addresses
+ * of an address's shape fill, as a session's own reading is
+ * (own-reading.ts), and each telling is one line of a record, a file a
+ * UTC day, which a measure reads and nothing acts on.
+ */
+
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
+import { isRecord } from "../internal/record.ts";
+import { isAddress } from "./address.ts";
+import type { Message } from "./message.ts";
+import { unanswered } from "./unanswered.ts";
+
+/** The stretch a mission sets where it states none, in hours. */
+export const STRETCH_HOURS = 24;
+
+/** The longest stretch a mission may state, in hours: thirty days. */
+export const MOST_STRETCH_HOURS = 720;
+
+/** The front matter field a quest states its stretch in, in hours. */
+export const STRETCH_FIELD = "fallow-after";
+
+/** The most cells of its mission a telling names by address. */
+export const MOST_WEB_NAMED = 4;
+
+/** The most bytes a line of the record takes, its break counted. */
+const MOST_LINE_BYTES = 1024;
+
+const HOUR_MS = 60 * 60_000;
+
+/** Why the block was sent, as its header says it. */
+export const FLOW_REASON =
+	"a reading of what flows to this session. Nobody wrote it and it orders nothing";
+
+/** What holds a session, so that quiet is no sign of its end. */
+export interface FlowHolds {
+	/** Waits it names on the mesh that have not lapsed. */
+	readonly waits: number;
+	/** What its quest has waiting on the person. */
+	readonly rows: number;
+	/** Questions put to it and unanswered. */
+	readonly questions: number;
+	/** Questions it put that nobody has answered. */
+	readonly asked: number;
+	/** Whether its strip says what it waits on. */
+	readonly waitingOn: boolean;
+}
+
+/** What flows to a session, as counted at one moment. */
+export interface OwnFlow {
+	/** How long nothing has been written to it, in milliseconds. */
+	readonly quietMs: number;
+	/**
+	 * The stretch its mission sets, in milliseconds, or nothing for a
+	 * mission that stands by design.
+	 */
+	readonly stretchMs: number | undefined;
+	/** How often it was told since something came from outside. */
+	readonly told: number;
+	readonly holds: FlowHolds;
+	/** The cells live on its mission, by address, nearest first. */
+	readonly web: readonly string[];
+	/** How many things its quest's record holds open. */
+	readonly open: number;
+}
+
+/** A count as it is said and kept: a whole number, nought or more. */
+function whole(count: number): number {
+	return Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0;
+}
+
+/**
+ * The stretch a quest's front matter states, in milliseconds: its
+ * `fallow-after` in hours where that is a whole number from one to
+ * {@link MOST_STRETCH_HOURS}, and {@link STRETCH_HOURS} otherwise.
+ * Nothing for a mission that `stands` by design.
+ */
+export function stretchOf(
+	extra: Record<string, unknown> | undefined,
+	stands: boolean,
+): number | undefined {
+	if (stands) return undefined;
+	const stated = extra?.[STRETCH_FIELD];
+	const hours =
+		typeof stated === "number" &&
+		Number.isSafeInteger(stated) &&
+		stated >= 1 &&
+		stated <= MOST_STRETCH_HOURS
+			? stated
+			: STRETCH_HOURS;
+	return hours * HOUR_MS;
+}
+
+/** How many things hold `holds`' session, each kind counted once. */
+export function heldBy(holds: FlowHolds): number {
+	return (
+		(whole(holds.waits) > 0 ? 1 : 0) +
+		(whole(holds.rows) > 0 ? 1 : 0) +
+		(whole(holds.questions) > 0 ? 1 : 0) +
+		(whole(holds.asked) > 0 ? 1 : 0) +
+		(holds.waitingOn ? 1 : 0)
+	);
+}
+
+/** The most doublings a stretch takes, so no shift runs past a number. */
+const MOST_DOUBLINGS = 16;
+
+/**
+ * How long `flow`'s session must be quiet before it is told again:
+ * its stretch, doubled for each telling since something came from
+ * outside. Nothing where its mission sets no stretch.
+ */
+export function stretchNow(flow: OwnFlow): number | undefined {
+	if (flow.stretchMs === undefined || !(flow.stretchMs > 0)) return undefined;
+	return flow.stretchMs * 2 ** Math.min(whole(flow.told), MOST_DOUBLINGS);
+}
+
+/**
+ * Whether `flow` reads as starving: quiet for its stretch as it now
+ * stands, with nothing holding it. Never for a mission that sets no
+ * stretch.
+ */
+export function starving(flow: OwnFlow): boolean {
+	const stretch = stretchNow(flow);
+	return (
+		stretch !== undefined && flow.quietMs >= stretch && heldBy(flow.holds) === 0
+	);
+}
+
+/**
+ * The cells live on a session's mission, by the address each signs
+ * with, nearest first: those on its own quest, then on a quest above
+ * it, the nearest above first, then on one under it, then the cell
+ * its record names as asker. `own` is the
+ * session's quest group, as `#quest/a/b`; a peer is kin where a quest
+ * group of its own is that group, opens it or is opened by it. Nobody
+ * is kin to a session on no quest but its asker. `others` holds every
+ * peer but the session itself that is there to read a message: not
+ * ended, parked or paused.
+ */
+export function webOf(
+	own: { readonly questGroup: string | undefined; readonly asker?: string },
+	others: readonly {
+		readonly addresses: readonly string[];
+		readonly groups: readonly string[];
+	}[],
+): string[] {
+	const same: string[] = [];
+	const above: { address: string; levels: number }[] = [];
+	const under: string[] = [];
+	const asked: string[] = [];
+	for (const other of others) {
+		const address = other.addresses[0];
+		if (address === undefined || !isAddress(address)) continue;
+		const kin = kinship(own.questGroup, other.groups);
+		if (kin === "same") same.push(address);
+		else if (kin === "under") under.push(address);
+		else if (kin !== undefined) above.push({ address, levels: kin });
+		else if (own.asker !== undefined && other.addresses.includes(own.asker)) {
+			asked.push(address);
+		}
+	}
+	above.sort((one, other) => one.levels - other.levels);
+	return [
+		...new Set([
+			...same,
+			...above.map((one) => one.address),
+			...under,
+			...asked,
+		]),
+	];
+}
+
+const QUEST_GROUP = "#quest/";
+
+/** The quest group among `groups`, as a peer's work puts it in one. */
+export function questGroupIn(groups: readonly string[]): string | undefined {
+	return groups.find((group) => group.startsWith(QUEST_GROUP));
+}
+
+/**
+ * How many questions among `messages` the session going by `own`
+ * addresses put that nobody it asked has answered: the open questions
+ * the mesh counts (unanswered.ts), so none older than two hours.
+ * `aliases` gives every address a peer goes by, from any one of them.
+ */
+export function askedUnanswered(
+	messages: readonly Message[],
+	aliases: (address: string) => readonly string[],
+	own: readonly string[],
+	now: number,
+): number {
+	const mine = new Set(own);
+	return unanswered(messages, aliases, now).filter(({ message }) =>
+		mine.has(message.from),
+	).length;
+}
+
+/**
+ * How a peer in `groups` is kin to the quest group `own`, or not: on
+ * the same quest, on one under it, or on one above it by so many
+ * levels.
+ */
+function kinship(
+	own: string | undefined,
+	groups: readonly string[],
+): "same" | "under" | number | undefined {
+	if (own === undefined || !own.startsWith(QUEST_GROUP)) return undefined;
+	let kin: "under" | number | undefined;
+	for (const group of groups) {
+		if (!group.startsWith(QUEST_GROUP)) continue;
+		if (group === own) return "same";
+		if (own.startsWith(`${group}/`)) {
+			const levels = own.slice(group.length).split("/").length - 1;
+			kin = typeof kin === "number" ? Math.min(kin, levels) : levels;
+		} else if (group.startsWith(`${own}/`) && kin === undefined) {
+			kin = "under";
+		}
+	}
+	return kin;
+}
+
+/** A stretch of time in whole hours, at least one. */
+function hoursOf(ms: number): number {
+	return Math.max(1, Math.floor(whole(ms) / HOUR_MS));
+}
+
+const hoursSaid = (hours: number) =>
+	hours === 1 ? "1 hour" : `${hours} hours`;
+
+/** One thing, one and another, or a list closed by «and». */
+function together(parts: readonly string[]): string {
+	if (parts.length < 2) return parts.join("");
+	return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+/** What holds it, or that nothing does, as the second sentence says it. */
+function holdsSaid(holds: FlowHolds): string {
+	const named = [
+		whole(holds.waits) > 0 && `names ${whole(holds.waits)} of its waits`,
+		whole(holds.rows) > 0 &&
+			`has ${whole(holds.rows)} of its rows waiting on the person`,
+		whole(holds.questions) > 0 &&
+			`has ${whole(holds.questions)} of the questions put to it unanswered`,
+		whole(holds.asked) > 0 &&
+			`has ${whole(holds.asked)} of its own questions unanswered`,
+		holds.waitingOn && "says in its strip what it waits on",
+	].filter((one) => one !== false);
+	return named.length === 0
+		? "It names no wait, has nothing waiting on the person, no question open either way and no line in its strip saying what it waits on."
+		: `It ${together(named)}.`;
+}
+
+/** The cells live on its mission, four named at the most. */
+function webSaid(web: readonly string[]): string {
+	const shown = web.filter(isAddress).slice(0, MOST_WEB_NAMED);
+	if (shown.length === 0) return "No cell is live on its mission.";
+	const more = web.length - shown.length;
+	return `Cells live on its mission: ${together([...shown, ...(more > 0 ? [`${more} more`] : [])])}.`;
+}
+
+/**
+ * A flow reading as it is said to a starving session: the header,
+ * then each sentence on a line of its own. It names the one road by
+ * which a cell that has not finished ends itself, since no other is
+ * the cell's, and orders nothing.
+ */
+export function ownFlowSaid(flow: OwnFlow): string {
+	const stretch = stretchNow(flow);
+	return [
+		automatedHeader(FLOW_REASON),
+		`Nothing has been written to this session for ${hoursSaid(hoursOf(flow.quietMs))}: no line of the person's, no message put to it and no turn of its own.${stretch === undefined ? "" : ` The stretch its mission sets stands at ${hoursSaid(hoursOf(stretch))}.`}`,
+		holdsSaid(flow.holds),
+		webSaid(flow.web),
+		`Things its quest's record holds open: ${whole(flow.open)}.`,
+		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address, which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
+	].join("\n");
+}
+
+/** Whether `text` opens as a flow reading does. */
+export function isFlowSaid(text: string): boolean {
+	return automatedReasonOf(text) === FLOW_REASON;
+}
+
+/** One telling of a flow reading, as the record keeps it. */
+export interface FlowLine {
+	readonly kind: "flow";
+	/** The session's id, as its log and its necromass carry it. */
+	readonly session: string;
+	/** The address the session signs with. */
+	readonly cell: string;
+	/** When it was said: a UTC ISO time with seconds and a «Z». */
+	readonly at: string;
+	/** Whole hours nothing was written to it. */
+	readonly quiet_hours: number;
+	/** Whole hours of the stretch it was held to. */
+	readonly stretch_hours: number;
+	/** How often it was told before, since something came from outside. */
+	readonly told: number;
+	/** How many cells were live on its mission. */
+	readonly web: number;
+	readonly open: number;
+}
+
+/** The latest and earliest time a date holds, in milliseconds. */
+const MOST_TIME = 8.64e15;
+
+/**
+ * The line a starving `flow` said to `said.session` at `said.at` is
+ * kept as, or no line where the flow is not starving or the time is
+ * one no date holds.
+ */
+export function flowLine(
+	flow: OwnFlow,
+	said: {
+		readonly session: string;
+		readonly cell: string;
+		/** When, in milliseconds. */
+		readonly at: number;
+	},
+): FlowLine | undefined {
+	const stretch = stretchNow(flow);
+	if (stretch === undefined || !starving(flow)) return undefined;
+	if (!Number.isFinite(said.at) || Math.abs(said.at) > MOST_TIME) {
+		return undefined;
+	}
+	return {
+		kind: "flow",
+		session: said.session,
+		cell: said.cell,
+		at: new Date(said.at).toISOString(),
+		quiet_hours: hoursOf(flow.quietMs),
+		stretch_hours: hoursOf(stretch),
+		told: whole(flow.told),
+		web: flow.web.length,
+		open: whole(flow.open),
+	};
+}
+
+/** The file of `dir` a line said at `at` is kept in: its UTC day's. */
+export function flowFile(dir: string, at: string): string {
+	return join(dir, `${at.slice(0, "2026-12-16".length)}.jsonl`);
+}
+
+/**
+ * Append `line` to its day's file in `dir`, made where it is missing,
+ * as one write of the whole line, since every session on a machine
+ * shares the file. Whether it was kept: not where it would run past
+ * the bound or the file can't be written, and what is not kept is not
+ * said.
+ */
+export function keepFlow<Line extends { readonly at: string }>(
+	dir: string,
+	line: Line,
+): boolean {
+	const text = `${JSON.stringify(line)}\n`;
+	if (Buffer.byteLength(text, "utf8") > MOST_LINE_BYTES) return false;
+	try {
+		mkdirSync(dir, { recursive: true });
+		appendFileSync(flowFile(dir, line.at), text);
+		return true;
+	} catch {
+		// A folder that can't be written keeps no line, and the caller
+		// says nothing: none is said that the record doesn't hold.
+		return false;
+	}
+}
+
+/** What a session's log says of its flow. */
+export interface LogFlow {
+	/** When its newest entry was written, in milliseconds. */
+	readonly lastAt: number | undefined;
+	/** How many flow readings it was told since something came from outside. */
+	readonly told: number;
+}
+
+/** The text a message entry carries, its parts joined. */
+function textOf(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return "";
+	return content
+		.map((part) =>
+			isRecord(part) && typeof part.text === "string" ? part.text : "",
+		)
+		.join("");
+}
+
+/**
+ * What the `entries` of a session's branch say of its flow: when the
+ * newest was written, and how many flow readings stand after the last
+ * thing written to it from outside, which is any user's message that
+ * is no flow reading: a line of the person's, or a turn a message or
+ * the harness started.
+ */
+export function flowInLog(entries: readonly unknown[]): LogFlow {
+	let lastAt: number | undefined;
+	let told = 0;
+	let counting = true;
+	for (let at = entries.length - 1; at >= 0; at--) {
+		const entry = entries[at];
+		if (!isRecord(entry)) continue;
+		if (lastAt === undefined && typeof entry.timestamp === "string") {
+			const stamped = Date.parse(entry.timestamp);
+			if (Number.isFinite(stamped)) lastAt = stamped;
+		}
+		if (!counting) {
+			if (lastAt !== undefined) break;
+			continue;
+		}
+		const message = entry.type === "message" ? entry.message : undefined;
+		if (!isRecord(message) || message.role !== "user") continue;
+		if (isFlowSaid(textOf(message.content))) told += 1;
+		else counting = false;
+	}
+	return { lastAt, told };
+}
