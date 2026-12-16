@@ -38,9 +38,11 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::Window;
-use super::NAMED;
+use super::pointing::PICKED;
+use super::{NAMED, taken};
 use crate::cells::{self, Cell};
 use crate::finder::Lists;
+use crate::looks::answer::{Tell, Unsent};
 use crate::looks::{self, Kind, Look, answer};
 use crate::modes::{Mode, Step};
 use crate::reach::Asked;
@@ -123,8 +125,17 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Asks the node what the cell shown asks him, at his `:Answer`:
-    /// the answers float once it has said.
-    pub(super) fn asks_what_it_asks(&mut self) {
+    /// the answers float once it has said. `words` after it, over
+    /// the answers of a question he reads, are his own answer to
+    /// that one; with no such list up they go nowhere, and the
+    /// question floats for him to read first.
+    pub(super) fn asks_what_it_asks(&mut self, words: &str) {
+        let over = self.finding.lists == Lists::Look && !words.is_empty();
+        let read = self.finding.look.clone().filter(|_| over);
+        if let Some(drawn) = read.filter(|look| look.kind == Kind::Asked) {
+            self.says_his_words(&drawn, words);
+            return;
+        }
         // A thread that has gone asks nothing, which is said.
         if self.gathers.send(Asked::Lines).is_ok() {
             self.beheld.asks = Some(self.cell.address.clone());
@@ -132,6 +143,40 @@ impl<Out: Write> Window<Out> {
             let unasked = format!("nothing here can ask what {} asks", self.asker());
             self.modes.note = Some(vec![unasked]);
         }
+    }
+
+    /// Tells the session that asks `drawn` his own `words`, where
+    /// it takes words and is the question he read still, as a pick
+    /// of his is held to (looks/answer.rs), and says what was done:
+    /// one told is his no more. The command put its list away.
+    fn says_his_words(&mut self, drawn: &Look, words: &str) {
+        let by = &drawn.by;
+        if !drawn.offers.words {
+            let none = format!("{by} takes no words of yours: nothing was sent");
+            self.modes.note = Some(vec![none]);
+            return;
+        }
+        let did = format!("said \"{}\"", cut(words, PICKED));
+        let stands = self.stands_now(drawn);
+        let answer = answer::worded(drawn, stands.as_ref(), words);
+        let tell = answer.map(|answer| Tell {
+            answer,
+            by: by.clone(),
+        });
+        // A thread that has gone tells nobody: the question stays.
+        let said = match tell.map(|tell| self.lowers.send(tell)) {
+            Ok(Ok(())) => {
+                let now = (self.clock)();
+                self.beheld.answers.keeps(drawn, now);
+                taken::telling(by, &did)
+            }
+            Ok(Err(_)) => format!("couldn't tell {by} you {did}"),
+            Err(Unsent::Gone) => "that question is gone: nothing was sent".to_owned(),
+            Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),
+            Err(Unsent::Unnamed) => format!("nothing here can tell {by} you {did}"),
+            Err(Unsent::Long) => "those words are too long to send from here".to_owned(),
+        };
+        self.modes.note = Some(vec![said]);
     }
 
     /// Says the node gave no answer to what the cell shown asks,

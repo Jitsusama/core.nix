@@ -9,9 +9,9 @@
 //!
 //! They're read so the list says what a look asks of him and why,
 //! and he need not go to its cell, or remember, to find out what
-//! it was about. Nothing here answers one: a pick of his is sent
-//! by what it's named by here (answer.rs), and words of his are
-//! still given in its cell.
+//! it was about. Nothing here answers one: a pick of his, and
+//! words of his own to a question, are sent by what it's named by
+//! here (answer.rs).
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;

@@ -1,6 +1,6 @@
 # Calls to mycelium in core's tree that no other check asks of the locked
 # program, for checks.nix's mycelium-takes-its-callers-words. Not yet every
-# one: elsewhere's and nix-offload's share, nix-offload's start,
+# one: nix-offload's share and its start,
 # pain-points' sessions and send, and system's machines and health have no
 # row, so a lock that refuses their words passes. Each row gives the
 # file it's in, its marks (its text, each as that file writes it, so a call
@@ -334,40 +334,6 @@ in
     "starts"
     "resume"
   ])
-  # elsewhere's run of a job, and its placing of one.
-  (holds ../elsewhere/src/main.rs [ "[\"run\", \"--need\", &need]" ".arg(\"--folder\")" ] "run" (
-    [
-      "run"
-      "--need"
-      "machine=somewhere"
-    ]
-    ++ realm
-    ++ [
-      "--folder"
-      "/home/someone/scratch"
-    ]
-  ))
-  (holds ../elsewhere/src/room.rs
-    [
-      "vec![\"place\".to_owned()]"
-      "\"--need\".to_owned()"
-      "\"--prefer\".to_owned()"
-      "\"--lasts\".to_owned()"
-    ]
-    "place"
-    (
-      [
-        "place"
-        "--need"
-        "machine=somewhere"
-        "--prefer"
-        "machine=elsewhere"
-        "--lasts"
-        "1h"
-      ]
-      ++ realm
-    )
-  )
   # The portal's joining of a session.
   (holds ../portal/src/cells.rs [ "&[\"attach\", held]" ] "attach" (
     realm

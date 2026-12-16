@@ -171,11 +171,6 @@
           "about": "heavy work, placed where it suits",
           "actions": [
             {
-              "name": "new",
-              "runs": ["elsewhere", "run"],
-              "about": "runs one wherever it's placed"
-            },
-            {
               "name": "place",
               "runs": ["mycelium", "place"],
               "about": "says which machine it should go to"

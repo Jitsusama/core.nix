@@ -15,11 +15,14 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
 let
   cfg = config.jitsusama.mycelium-keeps-up;
+  # update-to-main's settings, where the machine imports it beside this.
+  asks = config.jitsusama.update-to-main;
   inherit (lib) mkOption types;
   account = config.system.primaryUser;
   inherit (config.users.users.${account}) home;
@@ -150,10 +153,13 @@ in
       '';
       description = ''
         The command told of a check that failed here twice running, and
-        of an ask update-to-main ended badly twice, its words and then
-        the line on its standard input: the commit, the failed tests'
-        names or how the ask ended, and where the words are kept. Empty,
-        each is kept in the record alone.
+        of an ask that failed twice, its words and then the line on its
+        standard input: the commit, the failed tests' names or how the
+        ask ended, and where the words are kept. It is given a minute,
+        and what it answers is kept with the commit's words; it is
+        judged by how it ends alone, so name one that ends
+        unsuccessfully where nothing was sent, which `mycelium send`
+        by itself doesn't. Empty, each is kept in the record alone.
       '';
     };
   };
@@ -209,6 +215,19 @@ in
     {
       assertion = cfg.every > 60;
       message = "jitsusama.mycelium-keeps-up.every is the seconds between two looks, and an ask waits for nobody at the Mac for a minute less: say more than 60.";
+    }
+  ]
+  # What update-to-main must be told for an ask of this to move anything:
+  # left out, each green would be built for half an hour and its ask
+  # refused, at every look.
+  ++ lib.optionals (options.jitsusama ? update-to-main) [
+    {
+      assertion = asks.follows ? ${cfg.input} && asks.follows.${cfg.input}.asked;
+      message = "jitsusama.mycelium-keeps-up.input is ${cfg.input}, which jitsusama.update-to-main.follows has to name with asked = true: update-to-main refuses an ask for any other.";
+    }
+    {
+      assertion = lib.elem account asks.askers;
+      message = "jitsusama.mycelium-keeps-up asks as ${account}, who has to be among jitsusama.update-to-main.askers.";
     }
   ];
 }

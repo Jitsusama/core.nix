@@ -414,8 +414,8 @@ The harness mesh's messages and presence, carried between machines:
   is the one to act on nothing, or `yields_to` with the machine it
   stood down to, the first by name among those that look. It judges
   one record of each name, and of another machine only one a link
-  spoke of since the node began; of its own it judges nothing. It
-  asks no machine and no provider anything. No folder, no file and
+  spoke of since the node began; of its own it judges nothing. By
+  that word it asks no machine and no provider anything. No folder, no file and
   any other word are off, and so is a file or a folder another user
   owns or that its group or anyone may write, and a link where
   either goes; the word taken away ends its looks
@@ -428,11 +428,69 @@ The harness mesh's messages and presence, carried between machines:
   most. Nothing in mycelium lays the word and nothing passes it
   between machines: whoever can write the node's state folder can,
   a session of the node's own user among them, which is why this
-  word acts on nothing and the word that arms a node is to lie
+  word acts on nothing and the word that arms a node lies
   elsewhere. A node that looks dry says the `stops_and_starts` one
   that acted would, and each waits on the other alike: a build that
   acts is to say more than `looked` and to read one that says
   `looked` alone as a node that acts on nothing.
+  A node that looks acts only where root armed it, by a file at
+  `/etc/mycelium/stops-and-starts` that root owns and nobody else
+  may write, under one name, in a folder held to the same, each
+  opened past no link: where no session runs as root, none lays it.
+  It reads `armed` on its first line and then the machines the node
+  may stop, a line each: a name alone for a make of the node's own
+  book, or `MACHINE PLACE ASKER` for a machine the book doesn't
+  hold, as one made beside the node and reached by a line of its
+  ways, saying what a line of the book would: the place its
+  provider knows it by and whom it was made for, never the person.
+  The word alone arms it for no machine, no
+  file is off, and anything else is a file not taken, which is off.
+  It is read at each look and kept by none, so the file taken away,
+  a name taken out of it or the word `dry` taken away ends the
+  node's acts at the next look with no restart; the log says once,
+  as it changes, for which machines the node is armed, why a file
+  isn't taken, and that none arms it any more. An armed node's
+  lines say `"word": "armed"`. Where such a node is the one to act
+  and its watch would stop a machine the file names, it asks that
+  machine stopped, one machine at a time and none again inside
+  twenty minutes of its last asking's end. The asking judges anew:
+  the machine is a make the node's own book holds standing, its
+  time not up, whose provider the node still asks, or else one
+  the file says the place and asker of, which itself says this
+  node made it, stopped by the one provider the node asks; and the
+  machine's own record, said within a minute and a half, and what
+  the node holds of it say nothing is there, weighed as a link that
+  would rest is. Then its provider is asked `PROGRAM stop PLACE`,
+  told whom the machine was made for, and given five minutes. How
+  an asking ended is a line of the same day's file, as `{"at":
+  "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
+  "stop": "osprey", "ended": "stopped"}`: `ended` is `stopped`, or
+  `{"kept": [..]}` naming what keeps the machine up (`sessions`,
+  `parked`, `unheard`, `holds`, `runs`, `untold`, `leaving`,
+  `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
+  that is no worker of the node's, and `old` for a record said too
+  long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
+  its provider's words. Any doubt leaves the machine up. A machine
+  its watch would empty, and one more it would start, are still
+  only said. Known of it: the machine is judged by the record it
+  last said and by no ask it answers in the act, so work another
+  machine lands on it in the minutes between is cut by a stop that
+  keeps its disk, as is a session the node carries on off its own
+  machine, whose landing machine nothing keeps between the telling
+  and the leaving; what keeps both machines of a carry the node
+  asked is in its memory alone, so a node started again in the
+  carry weighs neither by it; an armed node says `looked` and no
+  more yet,
+  so it stands back for a node before it by name that only looks
+  dry; a machine stopped so comes back by a start its provider is
+  asked, with whatever its maker lays on a machine once it
+  answers still to lay; a machine that holds a timed job, or a
+  program its node holds parked, and no session reads as empty,
+  so one kept for such work is named in no arming file; a make of
+  the book is stopped as the asker its book says, the person
+  where they asked it; and on a machine whose sessions hold root
+  the file is any session's to lay, so no such machine's node is
+  to be armed by it.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.

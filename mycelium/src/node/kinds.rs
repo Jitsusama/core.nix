@@ -126,7 +126,7 @@ pub(super) fn live() -> BTreeMap<String, Vec<&'static str>> {
         (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
         (ties, tie::LIVE.to_vec()),
         (formed, vec!["left"]),
-        (biddings, vec!["mode", "by", "surface", "at"]),
+        (biddings, vec!["mode", "by", "surface", "at", "from"]),
         (arrangements, arrangements::LIVE.to_vec()),
         (ended, ended::LIVE.to_vec()),
         // A cell fed again is fed later, and of another kind maybe.
