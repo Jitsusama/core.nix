@@ -20,9 +20,10 @@
 // a made thing's shades and the puppy and its bag in an animal's, a frame
 // each time the screen draws while the puppy is about and none while it
 // rests. They lie where she sits, on her window or on the floor of an empty
-// workspace, drawn no further out than her top goes, so the puppy comes in
-// from behind its end; and where she's gone, in fullscreen, the overview
-// or a shared screen, they're gone with her, on the surface that draws her.
+// workspace, drawn no further out than her top goes; the puppy alone is
+// drawn past it, over the screen's edge or down from over its top on its
+// way in and out; and where she's gone, in fullscreen, the overview or a
+// shared screen, they're gone with her, on the surface that draws her.
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
@@ -96,6 +97,11 @@ Item {
     property real shut: -1
     property string pose: ""
     property real puppyAt: 0
+    // How far up off her ground the puppy is, in the air on its way in or
+    // out, and the end of her top it's drawn past then, to the screen's
+    // edge (1 the pile's side, -1 her other, 0 neither): Posts.strode.
+    property real lifted: 0
+    property int past: 0
     property int faces: -1
     property var held: null
     property real bagAt: -1
@@ -104,6 +110,12 @@ Item {
     // was planned for, so the same want plans nothing again.
     property var showing: null
     property string wantedFor: ""
+    // What's kept of the ground sliding under the row (Letters.rides),
+    // and how far into its showing the puppy was as the clock last
+    // started, in ms: held through a slide, it goes on from the drawing
+    // it was on.
+    property var rode: ({ on: false, moved: false })
+    property real since: 0
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -111,6 +123,12 @@ Item {
     // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
     readonly property bool about: stands.puppy !== null
+    // Whether the puppy has just come to her or looks up at her from its
+    // seat, the two moments her screen has her look over at it, so the
+    // two are in one scene.
+    readonly property bool hails: beat === "hails" || beat === "looks"
+    // Whether the puppy stands at rest with its bag on and the pile in it.
+    readonly property bool packed: showing === null && stands.puppy?.set === "laden"
     // The ledge as it lies on the side it's on, and as it would on
     // either, which it takes only with nothing on it.
     readonly property var lies: laid(side)
@@ -123,22 +141,29 @@ Item {
     readonly property var within: lies?.top ?? { from: 0, to: 0 }
     readonly property real lip: lies && shut >= 0
         ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
+    // The stretch the puppy is drawn within, and the letter in its jaws:
+    // her top, and on to the screen's edge past the end it bounds over.
+    readonly property var reach: ({
+        from: past * side < 0 ? 0 : within.from,
+        to: past * side > 0 ? across : within.to
+    })
 
     // Said as a letter comes to lie or goes, or the puppy changes its
     // pose, so her report says what's drawn (says()).
     signal changed()
 
     function laid(held: int): var {
-        return Letters.laid({
-            seat: drawnAt,
-            wide,
-            pixel,
-            column: Letters.bears(drawnAt, home, column, drawnOn),
-            across,
-            corner,
-            count: asked,
+        // As the ground slides it's on the column it lay on, whatever
+        // she's over by then on the workspace coming in.
+        return Letters.laid(Object.assign(laidOn(drawnAt), {
+            column: rode.on ? drawnOn : Letters.bears(drawnAt, home, column, drawnOn),
             side: held
-        });
+        }));
+    }
+
+    // What a ledge at `seat` on her window is laid from (Letters.laid).
+    function laidOn(seat: var): var {
+        return { seat, wide, pixel, column, across, corner, count: asked };
     }
 
     // What her report says of the ledge (Letters.said).
@@ -159,6 +184,8 @@ Item {
         shut = now.shut ?? -1;
         pose = puppy?.pose ?? "";
         puppyAt = puppy?.x ?? 0;
+        lifted = puppy?.lifted ?? 0;
+        past = puppy?.past ?? 0;
         faces = puppy?.faces ?? -1;
         bagAt = now.bag ?? -1;
         beat = now.beat ?? "";
@@ -168,11 +195,11 @@ Item {
     }
 
     // What the theme's motion gives a showing, and how far out her top
-    // ends where it's drawn, on the pile's side and on her other, and
-    // which of those is no end to go by.
+    // ends where it's drawn, on the pile's side and on her other, which
+    // of those is no end to go by, and how far off the screen's edges are.
     function paced(): var {
         return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
-            closed: lies?.closed };
+            closed: lies?.closed, screen: lies?.screen };
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -180,9 +207,13 @@ Item {
     // launcher's card. With the puppy about already, it's let get to its
     // next rest first, never stopped mid-gesture; under the card, or with
     // the ground gone from under it, it's taken as having got where it
-    // was going.
-    function settle(): void {
-        const now = Object.assign({ home }, doing);
+    // was going. As the ground slides under it nothing is settled, and
+    // the slide done it's settled from what she's `read` as doing
+    // (slides()).
+    function settle(read: var): void {
+        if (rode.on)
+            return;
+        const now = read ?? Object.assign({ home }, doing);
         trail = Letters.trails(trail, now);
         const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
         if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
@@ -195,21 +226,34 @@ Item {
                 trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
         }
-        if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
-            drawnAt = lay.drawn;
-        if (lay.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
+        // Her seat only moved along the top the puppy stands on: it waits
+        // there with its bag on, the ledge is drawn at her new seat once
+        // she sits and it stands there packed, with no step of its own,
+        // and it walks to her along the top (Rounds.follows).
+        const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
+            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }) : null;
+        const set = Letters.draws(lay, onward !== null && packed);
+        if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
+            drawnAt = set.drawn;
+        if (set.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
             drawnOn = column;
-        wentBy = lay.here || !up ? null : Letters.went(wentBy, lies, now, { wide, way: trail.way });
+        if (set.walks)
+            stood(Mail.relaid(stands, onward.side, onward.puppy));
+        wentBy = set.here || !up || onward !== null ? null
+            : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
-        const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now),
-            left: wentBy, came }, { held: lies, free });
+        // She's off for another window, or sat by now at a seat that isn't
+        // along its top: the puppy goes after her at once (Posts.leaves).
+        const off = now.departing || (lay.laid !== null && onward === null);
+        const wanted = Letters.wants(up, { here: set.here, waited, stands: Letters.grounded(now),
+            left: wentBy, came, off }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;
         if (showing !== null && !(carded || wanted.gone)) {
-            showing = Posts.cut(showing, clock.elapsedTime * 1000);
+            showing = Posts.cut(showing, played());
             wantedFor = "";
             return;
         }
@@ -222,8 +266,44 @@ Item {
             later();
             return;
         }
+        shows(next);
+    }
+
+    // How far into its showing the puppy is, in ms.
+    function played(): real {
+        return since + (clock.running ? clock.elapsedTime * 1000 : 0);
+    }
+
+    // Sets the puppy about a showing from its first drawing.
+    function shows(next: var): void {
         showing = next;
+        since = 0;
         clock.restart();
+    }
+
+    // The ground beginning to slide under the row, or done sliding
+    // (Letters.rides; Joel, 2026-12-16: "same with the dog & mail &etc").
+    // Sliding, the row is held as it lay, the puppy in the drawing it was
+    // on, and her screen draws it off with the workspace. Done, it's
+    // settled in the turn that says so, never a turn later, when it would
+    // be drawn once where it lay with nothing sliding it: gone, where she
+    // moved, or going on from that drawing.
+    function slides(): void {
+        const was = rode;
+        const now = Letters.rides(was, doing);
+        if (now.on === was.on && now.moved === was.moved)
+            return;
+        rode = now;
+        if (now.on === was.on)
+            return;
+        if (now.on) {
+            since = played();
+            clock.stop();
+            return;
+        }
+        settle(Letters.slid(was, Object.assign({ home }, doing)));
+        if (showing !== null)
+            clock.restart();
     }
 
     // Each change read once the turn that made it is done, so a letter
@@ -242,7 +322,10 @@ Item {
     onWaitedChanged: later()
     onVisitedChanged: later()
     onHomeChanged: later()
-    onDoingChanged: later()
+    onDoingChanged: {
+        slides();
+        later();
+    }
     onLiesChanged: later()
     onCardedChanged: {
         if (!carded || showing === null)
@@ -253,7 +336,10 @@ Item {
         wantedFor = "";
         later();
     }
-    Component.onCompleted: later()
+    Component.onCompleted: {
+        slides();
+        later();
+    }
 
     FrameAnimation {
         id: clock
@@ -263,7 +349,7 @@ Item {
             // or late shows the drawing it falls in: read on the frame's
             // edge, which is each drawing's edge too, a hold of four
             // frames would show as three on one pass and five the next.
-            const now = Posts.frame(ledge.showing, clock.elapsedTime * 1000 + Trots.TICK / 2);
+            const now = Posts.frame(ledge.showing, ledge.played() + Trots.TICK / 2);
             ledge.stood(now);
             if (now.done) {
                 clock.stop();
@@ -276,19 +362,19 @@ Item {
 
     // Sat with nothing to do, it's never still for long: a rest, then an
     // idle, at the theme's pace, and none under the launcher's card,
-    // while it's at play with her, or while nobody's there to see one.
+    // while it's at play with her, while the ground slides under it, or
+    // while nobody's there to see one.
     Timer {
         interval: Posts.rests(Math.random(), Theme.motion.slowdown)
         repeat: true
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
-            && !ledge.unwatched
+            && !ledge.unwatched && !ledge.rode.on
         onTriggered: {
             const idle = Posts.idles(ledge.stands, Math.random(), ledge.paced());
             interval = Posts.rests(Math.random(), Theme.motion.slowdown);
             if (idle === null)
                 return;
-            ledge.showing = idle;
-            clock.restart();
+            ledge.shows(idle);
         }
     }
 
@@ -303,9 +389,14 @@ Item {
         return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.within.from) : 0;
     }
 
-    // Drawn no further than her top goes either way, so the puppy comes
-    // along it from behind an end and goes out behind one, never appearing
-    // in open space.
+    // Where the puppy's drawing, or the letter in its jaws, is put that
+    // begins `out` of her pixels from her middle, within its own stretch.
+    function reached(out: real): real {
+        return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.reach.from) : 0;
+    }
+
+    // The letters and the bag, drawn no further than her top goes either
+    // way.
     Item {
         x: ledge.snapped(ledge.within.from)
         y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
@@ -339,32 +430,54 @@ Item {
             }
         }
 
+        // The bag, its mouth to her: over the pile, so a letter under its
+        // lip is hidden, and behind the puppy and the letter in its jaws,
+        // since it came down the puppy's far side and lies there (Joel,
+        // 2026-12-16: "the mailbag is smaller than the letters"; the
+        // bigger one would hide the puppy that stood behind it).
+        Drawn {
+            x: ledge.put(ledge.bagAt)
+            z: 0
+            rows: ledge.bagAt < 0 ? []
+                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
+            tones: Theme.tone
+        }
+    }
+
+    // The puppy and the letter in its jaws, over the bag and the pile:
+    // within her top too, but for its way in and out, when it's drawn
+    // from the screen's top down to her ground, and on to the screen's
+    // edge past the end it bounds over, so it comes from off the screen
+    // and never out of bare desktop at her window's corner (Joel,
+    // 2026-12-15: "i hate how he just appears when the kitty picks a
+    // spot").
+    Item {
+        id: his
+
+        readonly property real ground: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
+
+        x: ledge.snapped(ledge.reach.from)
+        width: ledge.snapped(ledge.reach.to) - x
+        height: ground + ledge.wide
+        clip: true
+        visible: ledge.lies !== null
+
         // The letter in the puppy's jaws, under the puppy, or over it as
         // it turns about with it.
         Drawn {
-            x: ledge.held ? ledge.put(ledge.held.x) : 0
-            y: ledge.held ? ledge.held.y * ledge.pixel : 0
+            x: ledge.held ? ledge.reached(ledge.held.x) : 0
+            y: his.ground + (ledge.held ? ledge.held.y * ledge.pixel : 0)
             z: ledge.held?.over ? 4 : 1
             rows: ledge.held ? Theme.pixels.letter : []
             tones: Theme.made
         }
 
         Drawn {
-            x: ledge.put(ledge.puppyAt)
+            x: ledge.reached(ledge.puppyAt)
+            y: his.ground - ledge.lifted * ledge.pixel
             z: 2
             rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
                 ledge.faces * ledge.side)
-            tones: Theme.tone
-        }
-
-        // The bag, its mouth to her, over the puppy as its nose goes in
-        // and as it goes by behind, and under the letter it sits holding
-        // out, which is his to see whole.
-        Drawn {
-            x: ledge.put(ledge.bagAt)
-            z: ledge.stands.offers ? 0 : 3
-            rows: ledge.bagAt < 0 ? []
-                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
             tones: Theme.tone
         }
     }

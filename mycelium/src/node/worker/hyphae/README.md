@@ -2,6 +2,10 @@
 
 What `../hyphae.rs` keeps apart from itself:
 
+- `chemosense.rs`: which of the node's quests say a need's words,
+  an ask of its own beside a quest's read. Who asks is judged as a
+  read of the quests is, a hold is answered so many a minute, and
+  the answer is the node's own, of this machine's records alone.
 - `machines.rs`: the asks a quest's read makes of other machines
   over this node's links. The machine a node hangs from, where it
   hangs from one, and the machines beside it: in what order and for

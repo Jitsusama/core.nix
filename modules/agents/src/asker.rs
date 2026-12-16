@@ -92,6 +92,13 @@ pub const REFUSED: &str = "only the launcher starts new work here";
 /// line says a key of the person's made it (peered.rs's `pressed_on`).
 pub const LAUNCHER: &str = "launcher";
 
+/// The surface a sprout the shell's talk line asked comes from: one of
+/// the shell's own doors. Only an ask [`the_shell`] proved the shell's
+/// may say it (sprout.rs's `door`), since what is proved is the shell's
+/// process, and which of its doors the person used is the shell's to
+/// tell and no other program's.
+pub const LINE: &str = "line";
+
 /// The surface a sprout a portal asked comes from: what the word says is
 /// that a portal's program, in a terminal window of the person's own,
 /// asked this daemon ([`a_portal`]), and no more than [`LAUNCHER`] does it

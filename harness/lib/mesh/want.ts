@@ -20,9 +20,12 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { panelFrom, type SaidPanel } from "../internal/session/said-panel.ts";
+import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
 	askFrom,
+	firstSinceOf,
 	oneLine,
 	onlyShows,
 	type WantAsk,
@@ -31,7 +34,7 @@ import {
 	wholeAsk,
 } from "../internal/session/wants.ts";
 
-export type { WantAsk, WantKind };
+export type { WantAsk, WantKind, WantParts };
 export { wantId };
 
 /** What a peer can be waiting on its person for. */
@@ -69,6 +72,14 @@ export interface Want {
 	 */
 	readonly ask?: WantAsk;
 	/**
+	 * The panel it waits on, whole, where its session's pi draws
+	 * nothing: its title and every line of its content, for a window
+	 * that reads the session from its node to draw over the choices
+	 * (lib/internal/session/said-panel.ts). Absent from a session with
+	 * a screen of pi's, and from older harnesses.
+	 */
+	readonly panel?: SaidPanel;
+	/**
 	 * Set where it is a call held while the person is away, which waits
 	 * for them to be back, rather than an approval open at a screen.
 	 * Absent from older harnesses, whose held calls read as any approval.
@@ -82,6 +93,22 @@ export interface Want {
 	 * you:".
 	 */
 	readonly answer?: true;
+	/**
+	 * When its ask first stood, as an ISO time earlier than `since`,
+	 * where the person's words ended it and it was asked again: `since`
+	 * is then that asking's start, by which the want is known, and this
+	 * is how long the ask has waited in all. Absent where it never
+	 * stood before, and from older harnesses.
+	 */
+	readonly firstSince?: string;
+	/**
+	 * What makes the ask whole, each part one line: what led to it, the
+	 * options, the one its session would choose and what it holds up,
+	 * each there only where the reply said it under its mark. Absent
+	 * where it said none, and from older harnesses; a reader shows what
+	 * is there and guesses nothing from `asked`.
+	 */
+	readonly parts?: WantParts;
 }
 
 /**
@@ -116,15 +143,25 @@ export function wantFrom(value: unknown): Want | undefined {
 		typeof one.asked === "string" && one.asked.length <= ASKED_CHARS
 			? wholeAsk(one.asked, said)
 			: undefined;
+	const firstSince = firstSinceOf(one.firstSince, began);
+	const panel = panelFrom(one.panel);
+	// A panel said and not read leaves its choices nothing to answer: no
+	// screen shows it, so they would be offered beside what nobody drew.
+	// A record that names none says null, as it says every word it lacks.
+	const unread = (one.panel ?? undefined) !== undefined && panel === undefined;
+	const parts = partsOf(one.parts);
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
 		since: began,
 		said,
 		...(asked === undefined ? {} : { asked }),
-		...(ask ? { ask } : {}),
+		...(ask && !unread ? { ask } : {}),
+		...(panel ? { panel } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
+		...(firstSince === undefined ? {} : { firstSince }),
+		...(parts === undefined ? {} : { parts }),
 	};
 }
 

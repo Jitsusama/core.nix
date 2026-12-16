@@ -20,14 +20,23 @@
  *
  * - A landing of it is kept on this machine, or its merge commit ends
  *   on the trailer `review_offer merge` writes: somebody said it,
- *   here or on another machine, and nothing more is said.
+ *   here or on another machine, and nothing more is said. A session
+ *   that hears the mesh's note of its landing, said on any machine,
+ *   keeps the same judgement before the net reads the change
+ *   (extensions/mesh-workflow/peer/landing-heard.ts).
  * - A session that still runs keeps a note of queueing it: that
  *   session says it, with its own line, so it is left for a later
  *   pass.
  * - A session that ended kept such a note: the landing is said with
  *   the line, the kind and the undoing the note kept.
+ * - A keeper's loop merged it and copied the line its writer left
+ *   (lib/internal/session/handed-landing.ts): the landing is said
+ *   with that line, as a note's is, on whichever machine finds it.
  * - Nobody said anything: the landing is said unmarked, as `untold`,
  *   with what undoes it and a fixed line where the merger's would be.
+ *   Where a loop merged it and no line of its writer's is kept, it is
+ *   `byLoop` too: the merge was taken out of its writer's hands, so it
+ *   is counted as the road's and not as a session's silence.
  *
  * Nothing is said until ten minutes past the merge, since a queue's
  * note settles within five and the true line should not follow a
@@ -42,6 +51,10 @@
  * (lib/internal/session/merge-faults.ts). It is marked beside the
  * change as its command ends clean and said untold `byFault`, so a
  * tool that fails often shows as the tool's to mend.
+ *
+ * A quest with no session left has nobody to read its changes or to
+ * say them, so the machine does both in code (left-quests.ts) and
+ * judges each by the same cases; a judgement it kept says so.
  */
 
 import { existsSync, writeFileSync } from "node:fs";
@@ -106,13 +119,25 @@ function judgedAlready(file: string): boolean {
  * Keep how the change `file` keeps was left, at `now`: true where
  * this call wrote it, and false where another session's did first or
  * it couldn't be written, so only one says the landing and a
- * judgement that can't be kept says none.
+ * judgement that can't be kept says none. `left` says the quest had
+ * no session left and the machine judged it, so the merges found
+ * past their day by that slower read can be counted apart.
  */
-export function keepJudged(file: string, how: Judged, now: number): boolean {
+export function keepJudged(
+	file: string,
+	how: Judged,
+	now: number,
+	left = false,
+): boolean {
 	try {
 		writeFileSync(
 			judgedFile(file),
-			`${JSON.stringify({ v: JUDGED_VERSION, how, at: now })}\n`,
+			`${JSON.stringify({
+				v: JUDGED_VERSION,
+				how,
+				at: now,
+				...(left ? { left: true } : {}),
+			})}\n`,
 			{ flag: "wx" },
 		);
 	} catch {
@@ -168,18 +193,27 @@ function mergedAt(change: Landed): number {
 }
 
 /**
+ * Whether `change` is on trunk, found there by a read that asked
+ * what it merged as, and not judged yet, however lately it merged.
+ */
+export function awaitsJudging(change: OwnChange): change is Landed {
+	return (
+		change.stands?.state === "merged" &&
+		change.stands.onTrunk === true &&
+		change.stands.mergeRead === true &&
+		!judgedAlready(change.file)
+	);
+}
+
+/**
  * The changes among `changes` the net has yet to judge at `now`: each
- * on trunk, found there by a read that asked what it merged as,
- * merged ten minutes ago or more, and not judged before.
+ * awaiting it ({@link awaitsJudging}) and merged ten minutes ago or
+ * more.
  */
 export function toJudge(changes: readonly OwnChange[], now: number): Landed[] {
 	return changes.filter(
 		(change): change is Landed =>
-			change.stands?.state === "merged" &&
-			change.stands.onTrunk === true &&
-			change.stands.mergeRead === true &&
-			now - mergedAt(change as Landed) >= UNTOLD_WAIT_MS &&
-			!judgedAlready(change.file),
+			awaitsJudging(change) && now - mergedAt(change) >= UNTOLD_WAIT_MS,
 	);
 }
 
@@ -240,7 +274,8 @@ function landingOf(change: Landed, label: string | undefined): SaidLanding {
 /**
  * Judge `change` at `now` by what is `known` of it (the header says
  * each case). A landing said with a kept note carries the note's line
- * and kind, and its words for the undoing where it gave some.
+ * and kind, and its words for the undoing where it gave some; one a
+ * loop merged carries the same of the line the loop copied.
  */
 export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.said || change.stands.byTool) return { judged: "said" };
@@ -248,7 +283,8 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.note?.kept) return old ? { judged: "old" } : { leave: true };
 	if (old) return { judged: "old" };
 	const landing = landingOf(change, known.label);
-	if (known.note === undefined) {
+	const byLoop = change.stands.byLoop;
+	if (known.note === undefined && !byLoop?.person) {
 		return {
 			judged: "untold",
 			landing: {
@@ -256,10 +292,15 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 				person: UNTOLD_LINE,
 				untold: true,
 				...(known.byFault ? { byFault: true as const } : {}),
+				...(byLoop ? { byLoop: true as const } : {}),
 			},
 		};
 	}
-	const { person, noticeKind, undo } = known.note.note;
+	// A session's own note first, where it kept a line: it is this
+	// machine's, and the loop's copy is whatever the merge commit says.
+	const note = known.note?.note;
+	const { person, noticeKind, undo } =
+		(note?.person || !byLoop?.person ? note : byLoop) ?? {};
 	return {
 		judged: "kept",
 		landing: {

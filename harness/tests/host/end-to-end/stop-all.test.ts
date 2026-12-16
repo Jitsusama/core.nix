@@ -179,7 +179,7 @@ it(
 				throw new Error(`${String(error)}\n${files()}`);
 			});
 			expect(toolAnswer(idle.file, "quest")).toMatch(
-				/safe word holds this quest spawn/,
+				/safe word holds this hypha inoculate/,
 			);
 			await steerInbox(
 				sealed,

@@ -41,6 +41,8 @@ describe("a reply whose last line says nothing is needed", () => {
 	for (const last of [
 		"Needs you: nothing else",
 		"Needs you: nothing more",
+		"Needs you: nothing new",
+		"Needs you: nothing new; the two above stand",
 		"Needs you: nothing further.",
 		"Needs you: nothing yet",
 		"Needs you: none for now",
@@ -203,6 +205,14 @@ describe("a reply marked as needing its person", () => {
 		"none yet (the council is out)",
 		"Nothing more; it merged.",
 		"nothing else - the rest is mine",
+		// Read from the week to 15 December 2026: six of sixty asks
+		// opened so and went on to list what already stood.
+		"nothing new",
+		"Nothing new.",
+		"nothing new; still open: the merge go and the model choice",
+		"nothing new. Still open: (1) the merge go (2) the model choice",
+		"nothing new - the two asks above stand",
+		"nothing new yet",
 		// 15 December 2026: the next was listed as a question, and rang.
 		"nothing from me; the model choice is on your list from its own session.",
 		"nothing from this session",
@@ -227,6 +237,8 @@ describe("a reply marked as needing its person", () => {
 		"nothing yet, but say go when you want it started",
 		"nothing yet unless the gate fails",
 		"nothing more. Or shall I take the first?",
+		"nothing new, but confirm the window",
+		"nothing new. Or shall I take the first?",
 		"no decision can be made until you log in",
 		"nothing until you say which of the two?",
 		"nothing until you say go",

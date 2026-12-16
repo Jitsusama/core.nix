@@ -49,6 +49,7 @@ export interface RecordRefusal {
 		| "document-removed"
 		| "journey-by-hand"
 		| "log-by-hand"
+		| "lines-by-hand"
 		| "stray"
 		| "attachment";
 	readonly reason: string;
@@ -78,6 +79,7 @@ function judgeRemoval(place: QuestRecordPath): RecordRefusal | undefined {
 		kind === "readme" ||
 		kind === "journey" ||
 		kind === "log" ||
+		kind === "lines" ||
 		kind === "folder" ||
 		kind === "quest" ||
 		(kind === "stray" && isKindFolderPattern(rel)) ||
@@ -117,6 +119,16 @@ function judgeWrite(
 			reason:
 				`This writes into ${rel}, the harness's bookkeeping for ${place.quest}, ` +
 				"which only the harness writes. Say what happened with `quest journal` instead.",
+		};
+	}
+
+	if (kind === "lines") {
+		return {
+			rule: "lines-by-hand",
+			reason:
+				`This writes into ${rel}, the lines the person typed that ${place.quest} ` +
+				"holds whole, which only the harness writes, as each is read. Set what " +
+				"stands against a line with `quest lines` instead: its words are never rewritten.",
 		};
 	}
 

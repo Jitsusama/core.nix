@@ -29,7 +29,9 @@ const PINNED = "cc08e9950df813c2da87e188690e2ae2b9b456eb";
 /** Names whose word means something the glossary doesn't replace, each with why. */
 const OTHER_SENSE: Record<string, string> = {
 	"browser_go storage": "a page's storage, not a disk",
-	"quest drive": "driving is a quest's priority, not a disk",
+	"hypha drive":
+		"once the act that made a quest's priority driving, taken and never offered; not a disk",
+	"hypha lines": "the lines the person typed, not connections between machines",
 };
 
 /** Names waiting on a rename by the harness's owner, each with the rename. */

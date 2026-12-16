@@ -15,7 +15,9 @@ The socket and who speaks on it:
 - `holding.rs`: the session a connection is present as: its names, its
   quest and the groups it hears.
 - `message.rs`: a session's message, written again by the node before
-  it is kept, each field judged.
+  it is kept, each field judged, and which refusal of one is a
+  difference from a machine made for the person, which the socket
+  counts as it refuses.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as
@@ -29,14 +31,26 @@ What a session does with the hold it runs in:
   host that asks, who is joined to a conversation it holds
   (`own/joined.rs`).
 - `stands.rs`: a session standing through its program's start-again.
+- `standing.rs`: how sessions stand here, as a worker asks it by
+  their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
 - `unheld.rs`: the parks a harness marked whose holder runs no
   more, which the node says closed and names once in its log.
+- `parks.rs`: which sessions are parked here, read once and kept
+  until a judgement, the markers' watch or the node's own mark says
+  they may have moved, by a node that watches both folders the
+  reading is made of; and the watch of those two folders.
 - `restarts.rs`: the end such a session says, held and not written
   while its hold starts it again, unless it left for a carry.
+- `unlike.rs`: what the socket counts as a difference between a
+  worker's session and one on a machine made for the person, in the
+  file of the node's realm, which kind a machine named and refused
+  is, and the ask a session's harness says a refusal of its own by,
+  each hold held to two of a kind a day.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
-  nothing said again, told once to whoever leads it.
+  nothing said again, judged not presenting inside a minute, said
+  in its record and told once to its own web.
 - `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
   lands on its room.
 
@@ -45,12 +59,17 @@ What a session reads where it can't open the node's own socket:
 - `cells.rs`: the cells of its own machine.
 - `reads.rs`, `reads/`: the realm, from a hold started looser than
   strict on a room.
-- `hyphae.rs`, `hyphae/`: the quests its node's store holds.
+- `hyphae.rs`, `hyphae/`: the quests its node's store holds, and
+  which of them say a need's words.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
+- `receptor_said.rs`: how a reader stands as a source's receptor,
+  written by the node into its own receptors' folder.
 - `wanted.rs`: the units this machine's cells are taken to sense.
-- `entries.rs`: the entries of a session it started, read to the
-  one session its hold lists, where the node's own record keeps
-  that session alone there.
+- `entries.rs`: a session's entries, read to the one session its
+  hold lists: any session's the node keeps where the node says it
+  started that hold looser than strict, and else those of a
+  session it started, where the node's own record keeps that
+  session alone there.
 
 What a session asks the node to start or carry:
 

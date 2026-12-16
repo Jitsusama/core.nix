@@ -124,6 +124,17 @@ export interface ChangesFacet {
 	 * change, where no receptor reads this backend.
 	 */
 	unit?(ref: ChangeRef): string | undefined;
+	/**
+	 * The change a node's receptors name `unit`, read from the name
+	 * alone: nothing for a name that is not this backend's, or not
+	 * wholly in the shape it says one in.
+	 *
+	 * For a watch a move carried to another machine, which is written
+	 * down as that name and nothing else: a log arrives through a
+	 * quest's handover, and a reference read from one would be bound
+	 * as it came. Absent where a change can't be found from its name.
+	 */
+	ofUnit?(unit: string): ChangeRef | undefined;
 }
 
 /** A local ref, for providers that read stacks off disk. */

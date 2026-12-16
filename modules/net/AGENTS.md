@@ -302,9 +302,9 @@ opens itself, which never took a proxy.
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
   `apps` stay those the last look answered as apps through five failed
-  looks in a row, and are none after. Such a minute reads as an input
-  does: the Apps row says nothing beside it, and each app is offered
-  to open alone. A TV
+  looks in a row, each minute read as an input, each app offered
+  alone; from the sixth, said once, none, and the Apps row says not
+  known yet. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -415,27 +415,24 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats, TVs and game consoles in the
+`home devices`, lists the thermostats, TVs, game consoles and printers in the
 record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
-devices NAME`), and that device's page on the network ends its own
-figures with the line back to its place, so each leads to the other;
+devices NAME`), whose page ends with the line back to its place, so
+each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
-other and draws as written: one two devices share in any case, one
-spelling another device's id or address, one opening with a hyphen,
-one holding a control, a character of no width, a private one or a
-blank but the space (braille's empty pattern and the Hangul fillers
-among them), or one past 32 cells quoted, is named by its id
-(`views::naming`), never a leased address, so a line an agent keeps and
-runs whole later reaches the device it was read beside. A combining
-mark counts as a character of no width, so a name in a script written
-with them (Thai, Hindi, an accent typed apart from its letter) is named
-by its id. The refusal of a name two devices share offers the first
-one's id the same way, and a mistyped name nearest one several share
-offers that name, so its refusal tells them apart. Each act is a leaf
-under it: `mode`, `heat`,
+other and draws as written. One two devices share, one spelling an id
+or address in any case or reading as one (`mac:`, `eero:`, an IP or
+hardware address), opening with a hyphen or with a space at an end,
+holding anything but printable ASCII, accented Latin, CJK, kana or
+Hangul (a control, a blank, a look-alike such as Cyrillic o), or past
+32 cells quoted, is named by its id (`views::naming`), an address only
+where another bears its id too. An id or IP address two bear is
+refused, each said by name and address. A shared name's refusal lists
+each one's id, and a mistyped name nearest one several share offers
+that name. Each act is a leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
@@ -463,12 +460,12 @@ device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
 network with `away` true, `last_on` when its source last saw it (an RFC
-3339 time, or null when it never said), its maker and model as its
-figures and a null `network`, since the network holds no entry for one
-away. `home::away` leaves out one a device on the network holds by its
+3339 time or null), its maker and model as its figures and a null
+`network`, since the network holds no entry for one away. eero's fold,
+so every reader, leaves out one a device on the network holds by its
 id, or by the hardware address its id names, in any case, as the home
-page does, and the later of one listed twice; another address the row
-was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
+page does, and the later of one listed twice; a dock's address holds
+nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -517,11 +514,11 @@ drew. What a done act changed is served before it's answered
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
-and one where eero lists the thermostat off the network, and given up
-once a round lists the device with no thermostat; an act that ends while
-the house lists no such device is kept for the next round that lists it,
-and one that ends on a device listed with no thermostat serves nothing,
-though it answers done; and a TV's power as set or an app opened or
+and one where eero lists the thermostat off the network, given up once
+a round lists the device with no thermostat; a thermostat's act ending
+while the house lists no such device is kept for the next round listing
+it, and one that ends on a device listed with no thermostat serves
+nothing, though answered done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
@@ -646,22 +643,23 @@ offers `power standby` again, never the bare key or a wake.
   ask for; instead each app's own page on 8001, which needs no token,
   answers its id with the app's name and whether it's running and on
   screen, or a 404 where it isn't installed. net asks after each id in
-  `television/apps.txt`, the community's list, four at a time, each at
-  most a second, following no redirect and read to 4 KiB, which takes
-  about a second on the home network. A name with a control in it, or
-  past 100 characters, is no app's, since it's said on a terminal. A
-  TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, is listed again, with a
-  wait shown, for up to 45 seconds, but only where its own page, giving
-  its hardware address, says it's on, since a TV just woken says nothing
-  of its apps for ten to forty seconds after its page says so. A TV in
-  standby, off or not the TV is listed once, so it fails in seconds. A
-  list is listed again only while some id went unasked or failed for a
+  `television/apps.txt`, four at a time, each at most a second,
+  following no redirect and read to 4 KiB. A name with a control in it,
+  or past 100 characters, is no app's. A TV that says no app within
+  ten seconds, or fails the first ask of each four with none
+  answered, is listed again for up to 45 seconds, but only where its
+  own page, giving its hardware address, says it's on, since a TV just
+  woken says no apps for 10 to 40 seconds after that. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds; a
+  box whose answer isn't a TV's page is refused unasked. A list is
+  listed again only while some id went unasked or failed for a
   reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
-  one refused or answered otherwise at every id. Still silent, it fails the
-  list as a TV in standby, offering `wake`; one that says some lists them, and
-  says how many ids net didn't learn either way of, refused, cut short or not
-  reached in time. Away from home nothing is asked. They're said with
+  one refused or answered otherwise at every id. Still silent, it fails as
+  its page said: on, offering `apps` again; another hardware address, as
+  maybe not the TV (a cabled TV gives its Wi-Fi one); else `wake`. One
+  that says some lists them, and says how many ids net didn't learn
+  either way of, refused, cut short or not reached in time. Away from
+  home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
   An app not in the list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
@@ -679,8 +677,10 @@ offers `power standby` again, never the bare key or a wake.
   is refused as not saying it's on, apart from one saying standby; a
   cabled TV, saying only its Wi-Fi address, is refused, as the daemon
   doesn't look at one. The app is named by its name, in any case, or
-  its id, and looked for among those the TV says it has, listed as
-  above, so only an id it owns to is sent. Ids `apps.txt` lists under
+  its id, and looked for among those the TV says it has: the ids a look
+  heard it names, with their app's others, asked once, else every app,
+  listed as above, the daemon's under the TV's turn listed once, so only
+  an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
   each id. A close of an app named by its name and found idle exits
@@ -747,11 +747,11 @@ offers `power standby` again, never the bare key or a wake.
   hardware address, broadcast and to its last address, then asks its
   page about once a second, each ask at most 2 s, until it says `on` or
   15 s pass, sending the wake again before each ask after the first,
-  since Wi-Fi sends a broadcast unacknowledged and one can be lost. A
-  TV eero gives no address is sent its wake by broadcast alone,
-  answered with `heard` false, since net can't hear it wake. A TV on
-  Wi-Fi hears it only with Power On with Mobile turned on in its
-  network settings, which the refusal says.
+  since Wi-Fi can lose an unacknowledged broadcast. A TV with no
+  address is sent it by broadcast alone, answered `heard` false. Away
+  from home nothing is sent, and another box answering at the address
+  is said as such. A TV on Wi-Fi hears a wake only with Power On with
+  Mobile on, which the refusal says.
 
 Its tests talk to a TV played on a local socket without TLS
 (`remote_tests.rs`); no real TV is reached by any check.
@@ -852,10 +852,9 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   ask at the port (`listening`). An ask is four rounds of half a
   second, or up to six where the SRV comes late, each read waiting
   only what's left of its round. A datagram is taken as the
-  accessory's by its source address alone, so a sender on the link
-  forging that address and answering before the accessory's SRV or its
-  TXT is taken for it: it can refuse a pair or miss a read, but never
-  pairs, as pair-setup and verify prove the accessory.
+  accessory's by its source address alone, so a forger on the link who
+  answers first can refuse a pair or miss a read, but never pairs, as
+  pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -866,20 +865,20 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   with another key than the one kept, is refused as `Forged`.
 - An accessory outside an Apple home takes one pairing at a time, so one
   still in a home, or holding this machine's pairing from before, refuses
-  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to disconnect it on its
-  own screen. Its maker's app, which goes through
-  the maker's servers, is untouched by either.
+  (`sf`'s lowest bit clear, or HAP's error 6) and the refusal says to
+  disconnect it on its own screen. Its maker's app is untouched.
 - The pairing, this machine's controller key and the accessory's key, is
   sealed as a TV's token is (`television/kept.rs` `keep_text`), under
   `$XDG_STATE_HOME/net/homekit/`, one file and one controller key per
   accessory, by its hardware address. The code is never kept.
+- An Apple TV pairs the same way over Companion Link (`src/companion/`),
+  its four-digit code shown once asked, kept under `net/apple-tv/`.
 - A thermostat is the `/accessories` answer's Thermostat service (`4A`),
   every type read in HAP's short form (`thermostat.rs`); an accessory
   with a temperature or occupancy sensor and no thermostat is a room
   sensor. `heat °C` writes the auto range's low end, and the one target
   too while heating; `cool °C` the high end, and the target while
-  cooling; `mode` its mode. A set point outside 5 to 35°C is refused
-  before the thermostat is reached.
+  cooling; `mode` its mode. Home holds the set points' bounds.
 
 Its tests pair with an accessory played in-process, working each step as
 HAP's accessory side does (`pairing_tests.rs`); no real accessory is

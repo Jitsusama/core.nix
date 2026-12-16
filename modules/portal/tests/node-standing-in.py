@@ -61,7 +61,12 @@ asked to start, by another ask no node has, and is answered the machine and
 the hold its session runs under: a moment later a cell named by that work
 is among the cells, every watch of cells still open is told so, and the
 list of sessions cut to each one's hold and machine names its session by
-that hold, as a session just started registers. Once a file is there beside SOCKET, named as
+that hold, as a session just started registers. One work is answered
+otherwise, by its words: it isn't answered until the walk says, by an ask
+no node has, that it starts, and no cell of it is held until the walk says
+by another that its cell has come, so the walk reads what the portal says
+of work on its way and of a cell started that isn't here; by a third the
+walk says that cell has gone, and it is held no more. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. The walk says
 here, by two more asks no node has, that the machine has just booted, from
@@ -212,6 +217,16 @@ RUNS = 6.0
 # work is present at, a moment later.
 SPROUTED = "standing-in-sprouted"
 SPROUT = "SPROUT"
+# The one work that starts only once the walk says so, the address its cell
+# is present at once the walk says that has come, and what the walk says
+# here of each: that the work starts, that its cell has come, and that the
+# cell has gone.
+STARTS_LATE = "Count What the Gate Turned Away"
+LATE = "LATEST"
+STARTS = "standing-in-starts"
+COMES = "standing-in-comes"
+GOES = "standing-in-goes"
+STARTED_LATE = threading.Event()
 FOLDERS = {"STEWRD": "/home/joel/notes"}
 # The fence the one fenced session ran under, which is the cell the check
 # closes and brings back, and how a session's record says it ran under none.
@@ -629,6 +644,7 @@ WANTS = [
     "ask.raised",
     "ask.allowOther",
     "ask.recommended",
+    "panel",
 ]
 FIELDS = ["here", "presence.strip", "presence.looks", "events"]
 LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]
@@ -675,8 +691,35 @@ def recalled(sessions: object) -> dict[str, object]:
     return {"recalled": found, "unread": unread}
 
 
+def sprouted(work: str) -> dict[str, object]:
+    """Give where some work started: at once, or once the walk says so for the one that waits."""
+    if work != STARTS_LATE:
+        return {"machine": MACHINE, "held": f"h-{SPROUT}"}
+    STARTED_LATE.wait()
+    return {"machine": MACHINE, "held": f"h-{LATE}"}
+
+
+def came() -> None:
+    """Hold the cell of the work that started late, and tell every watch of cells."""
+    CELLS.append((LATE, STARTS_LATE, "moving", ""))
+    watches_hear({"changed": [cell(CELLS[-1], needing=False)]})
+
+
+def went() -> None:
+    """Hold the cell of the work that started late no more, and tell every watch of cells."""
+    CELLS[:] = [of for of in CELLS if of[0] != LATE]
+    watches_hear({"gone": [f"cell:{LATE}"]})
+
+
 # What the walk says of the node itself, by asks no node has, and what each does here.
-TOLD = {BOOTED: HOLDS.clear, BEGUN: HOLDS.set, WANTS_AGAIN: LOOK_SEEN.clear}
+TOLD = {
+    BOOTED: HOLDS.clear,
+    BEGUN: HOLDS.set,
+    WANTS_AGAIN: LOOK_SEEN.clear,
+    STARTS: STARTED_LATE.set,
+    COMES: came,
+    GOES: went,
+}
 
 
 def besides(asked: dict[str, object]) -> dict[str, object]:
@@ -688,7 +731,7 @@ def besides(asked: dict[str, object]) -> dict[str, object]:
     if asked.get("ask") == REOPENED:
         return {"reopened": len(shut(asked.get("sessions")))}
     if asked.get("ask") == SPROUTED and isinstance(asked.get("work"), str):
-        return {"sprouted": {"machine": MACHINE, "held": f"h-{SPROUT}"}}
+        return {"sprouted": sprouted(str(asked.get("work")))}
     if (does := TOLD.get(str(asked.get("ask")))) is not None:
         does()
         return {str(asked.get("ask")): True}
@@ -803,7 +846,7 @@ def serve(stream: socket.socket, command: list[str], quiet: Path) -> None:
                 runs = threading.Timer(RUNS, reopened, args=(asked.get("sessions"), quiet))
                 runs.daemon = True
                 runs.start()
-            if "sprouted" in said:
+            if "sprouted" in said and asked.get("work") != STARTS_LATE:
                 starts = threading.Timer(RUNS, present, args=(asked.get("work"), quiet))
                 starts.daemon = True
                 starts.start()

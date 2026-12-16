@@ -16,3 +16,9 @@ that shares its helpers:
   its token stands long. One that says `every_s` has health say the
   first mint that fails, with how long the token held stands, till
   a mint stands.
+- `run_out.rs`: a token held that runs out with none minted in its
+  place. The log says its end once, however often it is asked for,
+  with why: the mint that failed, or the file that isn't taken, as
+  health says it. A token that stands a second more is not said,
+  and one minted after an end is said in its turn when it runs
+  out.

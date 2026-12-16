@@ -10,7 +10,9 @@ input pipeline or screen. No unit or running host is installed yet.
 - attach-waits.ts: what the journal says of a window's attach that
   waits past ATTACH_SLOW_MS: the step it is on, each later step that
   holds it again, how it ended (answered, or refused and why), and the
-  clock server.ts's first-frame lines share.
+  clock server.ts's first-frame lines share; and the refusal, before
+  any of those waits, of an attach to a conversation held with no
+  screen of pi's (`no-screen`), which no wake starts for a window.
 - backend.ts: the control backend over the engine's live ownership and
   the roster. Open and adopt hold durably before the engine registers;
   a start that never registered is undone, one that registered and
@@ -517,10 +519,16 @@ input pipeline or screen. No unit or running host is installed yet.
   Also cuts what a screen drew into the frames it is sent in.
 - dispatch.ts: validates before engine calls and binds targeted calls
   through core/session's withSession; forwards failures to the host journal.
+- claim-socket.ts: how a host claims the path it listens on. The
+  folder is this user's alone, and it takes over only this user's
+  socket that nothing answers, as a killed host leaves, once the caller
+  holds the roster lock; a live socket, a file or another user's socket
+  is refused. The socket is then made private.
 - server.ts: private Unix listener, bounded writes, scoped viewer input
-  and disconnect cleanup. It takes over only this user's socket that
-  nothing answers, as a killed host leaves, once the caller holds the
-  roster lock; a live socket, a file or another user's socket is refused.
+  and disconnect cleanup. A connection made between the bind and the
+  socket being made private is held and taken once it is, not ended: a
+  window that attaches as its host starts retries a socket that refuses
+  and ends at one that resets.
   A request naming a conversation a child runs is asked of the child,
   and a window attaching to one is handed to the child as bytes. A
   window whose attach names the `direct` feature (protocol.ts

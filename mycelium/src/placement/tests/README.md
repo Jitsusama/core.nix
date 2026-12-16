@@ -18,12 +18,25 @@ its length, each a module of it:
   runs there; one that says no share, holds no session or lends all is
   ranked as lending all; a run that needs cores is never refused for
   the cores kept, and a run sent is counted by the same rule.
+- `taken.rs`: a machine that costs money has taken the cores it
+  measures busy and those its runs waiting said, whatever its runs
+  running said, and one at the least while a run is in hand; at half
+  its cores busy it has none free for a run, and at five sixths none
+  for a run of one core; a run waiting there shuts out every run of
+  more than one core; a run placed there counts what it asked until
+  its use shows; and one that costs nothing has no such line.
+  `taken/asked.rs` holds where it is counted by what its runs said
+  still: lent whole, given a share of its host's cores, or measuring
+  nothing.
 - `emptied.rs`: work asked on a cloud machine that is being emptied
   goes to another cloud machine and to no machine of the person's
   own; it stays on that worker where it says it tolerates the
   emptying or the worker only would rather not, and is sent to no
   other where the worker costs nothing or refuses by a key of its
-  own; and work that names a worker itself is held to none.
+  own; and work that names a worker itself is held to none. Work
+  that needs a machine of the person's own by name goes nowhere, but
+  for the machine that made its worker, which it goes to; one that
+  would only rather that machine stays on the worker.
 - `judged.rs`: what the placements log keeps of how each machine was
   judged: no list of preferences met where the work prefers nothing,
   a line kept before the list was reads by its count, and work

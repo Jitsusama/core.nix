@@ -129,6 +129,37 @@ wanted. The records' watchers, and the cells', are told as the count
 moves or comes to be known or unknown; what waits on the receptors'
 files, the signals and the feeding, isn't.
 
+Beside `wanted`, and only where it is said, the record says what the
+node counted of the cells it reads for, so its machine shows whether
+the receptor feeds cells in place of their polling:
+
+| Field | What it is |
+| --- | --- |
+| `sensed_by` | how many cells of its machine hold a taken sense of its source, each once however many senses it holds, counted as the record is served |
+| `fed` | `{"hour": N, "today": N}`: how many times a moved unit of its source was passed to a cell in the last hour and the last day |
+
+`fed` is what the receptor's own tie counts,
+`tie:receptor:<source>@<machine>`: each cell once a minute at most, and
+of at most as many cells as a tie holds, so a source that moves every
+second weighs no more than one that moves each minute. It counts what
+senses were told, not the items a receptor's feeding passes to a cell,
+which the `fed` kind says. `sensed_by` is counted from what the node
+holds in memory. `fed` outlasts a start within a UTC day: the node
+keeps how many feedings each source's receptor counted, and no cell's
+name, in `fed.json` in a folder `sensed` beside the receptors' folder,
+written as `sensed.json` is, as a feeding counts and once a minute at
+the most. A node that starts on the UTC day that file names adds what
+it holds to what its own ties count, a feeding of the file's last hour
+from its minute and an older one from its hour. A node that starts on
+another day counts from none, and one that stops within a minute of
+its last write loses what it counted since. Like `wanted`, neither is
+a field of a receptor's file, so a file that says one is malformed and
+left out. The records' watchers, and the cells', are told as `sensed_by` moves with a
+gathering and as a feeding counts, not as one leaves its hour or its
+day. `mycelium cells` says them as `sensed by N cells, fed them H this
+hour, T today`, or `sensed by no cell` where none senses it and it fed
+none in the day.
+
 #### Signals
 
 When more is asked of its person, a receptor's node says so on the

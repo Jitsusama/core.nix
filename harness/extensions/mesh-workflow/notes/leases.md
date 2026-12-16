@@ -133,7 +133,10 @@ doing only when it is the easy thing:
   it, so any form outside it still claims: a backslash, a `#`, a
   `${`, a `[[` test, a function, a blank but space or tab, or a
   counter loop's `n=$((n+1))`. One known only by a label cut
-  short claims too. Its presence says
+  short claims too, unless its jobs' keeper took it up as work
+  any machine runs again (`waits` on `jobs:taken-up:v1`), as a
+  timer a carry left is: that only waits, whatever its label
+  reads as. Its presence says
   `leases: { background: true }`, which a node reads to tell this
   harness from an older one. Any extension can claim heavy work too, by
   emitting `mesh:lease:v1` on pi's bus with

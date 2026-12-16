@@ -8,7 +8,14 @@
 // another start's end.
 
 // The names a word of Start New Work's may fill.
-const FILLED = /\{(machine|title|minutes)\}/gu;
+const FILLED = /\{(cell|machine|minutes)\}/gu;
+
+// What a start's words say its cell by: its address, then what it's for where its
+// session names something other than the address again, as one just up, its quest
+// not yet made, may not (SessionRow.footName falls back to the address).
+function cellSaid(address, title) {
+    return title === "" || title === address ? address : `${address} \u00b7 ${title}`;
+}
 
 // `word` of Start New Work's words, `said`, with each name FILLED takes
 // filled from `fills` by a function, so a title's `$&` is only text, and a
@@ -141,6 +148,57 @@ function toldWhere(told, waits) {
         where[waits(each.one) ? "foot" : "notice"].push(each.text);
     }
     return where;
+}
+
+// How a start come up ends, as the journal's line says it after its machine: its cell
+// opened where Joel is, taking the keys, or only its address said, on its act and as a
+// notice that offers Go To, since he had moved on and nothing may move under him.
+const OPENED = "its cell is opened where he is";
+const SAID = "its address is said, nothing moved under him";
+
+// The milliseconds in a second, which the line counts in.
+const SECOND_MS = 1000;
+
+// The end a start's answer `how` is, for the journal's line, or null where it is none
+// yet: one that `goesOn`, asking where with his words kept for the folder he picks, or
+// ended by this shell's own patience, which its answer may yet end late; and one started
+// held, which ends as its cell stands or is lost.
+function endOf(how, goesOn) {
+    if (goesOn) {
+        return null;
+    }
+    if (how.started === true) {
+        return how.held === "" ? { machine: how.machine, unheld: true } : null;
+    }
+    return how.unanswered === true ? { unanswered: true } : { why: how.why };
+}
+
+// The journal's one line at a start's end, which a count of starts reads by its words
+// whatever door asked (the portal's says the same after its own name): how many seconds
+// before `now` its Return was (`asked`), then `end`: `{ address, machine, how }` for one
+// whose cell stands, `how` OPENED or SAID; `{ machine, minutes }` for one started whose
+// cell didn't stand in the minutes watched; `{ machine, unheld }` for one started that
+// gave no hold to find its cell by; `{ unanswered }`; else `{ why }`, one not started,
+// in the node's words and never Joel's. Null where there is no end to say (endOf), or
+// no Return this shell heard to count from, as for a start kept that another asked.
+function endLine(asked, now, end) {
+    if (end === null || typeof asked !== "number") {
+        return null;
+    }
+    const before = `new work asked ${Math.max(0, Math.round((now - asked) / SECOND_MS))} s before`;
+    if (typeof end.address === "string") {
+        return `${before} is ${end.address} on ${end.machine}: ${end.how}`;
+    }
+    if (typeof end.minutes === "number") {
+        return `${before} started on ${end.machine}, but no cell stood in ${end.minutes} min`;
+    }
+    if (end.unheld === true) {
+        return `${before} started on ${end.machine}, with no hold to find its cell by`;
+    }
+    if (end.unanswered === true) {
+        return `${before} went unanswered, and may yet start`;
+    }
+    return `${before} wasn't started: ${end.why}`;
 }
 
 // The word said of `one` come up and left for Go To: "upLater", naming

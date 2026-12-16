@@ -75,11 +75,11 @@
       system = macWorkstation.config.jitsusama.disk-guard.settings;
       user = (account macWorkstation).jitsusama.disk-guard.settings;
       # A Mac whose Nix the installer manages rather than nix-darwin.
-      installers =
-        (account (bareDarwin [
-          self.darwinModules.workstation
-          { nix.enable = false; }
-        ])).jitsusama.disk-guard.settings;
+      installer = bareDarwin [
+        self.darwinModules.workstation
+        { nix.enable = false; }
+      ];
+      installers = (account installer).jitsusama.disk-guard.settings;
       # Homebrew comes with the graphical role.
       brewing =
         (account (bareDarwin [
@@ -107,6 +107,13 @@
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.sources.tmp.path == "/private/tmp"
+        &&
+          system.sources.nix-builds == {
+            kind = "nix-builds";
+            path = "/nix/var/nix/builds";
+          }
+        && !(user.sources ? nix-builds)
+        && installer.config.jitsusama.disk-guard.settings.sources.nix-builds.path == "/nix/var/nix/builds"
         && system.sources.time-machine.leaves_files
         && user.sources.trash.path == "/Users/someone/.Trash"
         && user.sources.derived-data.kind == "cache"
@@ -369,7 +376,7 @@
         && !((given [ ]).account ? chunks_short)
       );
 
-  # The two ways the guide gives a machine out of core's classes: all of
+  # The two ways the README gives a machine out of core's classes: all of
   # them forced to none, which turns its nightly count off, and one set
   # to null, which the guard then never reads. Each is read from the
   # config as the guard is given it.
@@ -467,6 +474,127 @@
         && builtins.elemAt shared 1 == "${further}/shared"
         && alone == [ (builtins.head shared) ]
       );
+
+  # The marks the guard reads as a carry's are the going mark mycelium's
+  # carry writes and the done file a session writes, and a machine's
+  # folder of handovers goes by the name its writers give it: a session
+  # by what the node recorded, else its hostname's first label, and the
+  # node by its hostname's first label. The guard repeats each, in
+  # another language than one writer and another crate than the other,
+  # so a changed ending or naming on either side would leave it holding
+  # nothing for a carried quest, whose scratch then goes by age, and no
+  # test of either side would see it, each being right alone. The
+  # sources are read by their lines and nothing is run: a writer that
+  # came to say the same another way fails here, each line by a clause
+  # of its own that names it, and is then read anew; one that keeps its
+  # lines and files its marks another way passes. That it can fail is
+  # seen on an ending nothing writes, and on a name the carry gives to
+  # nothing.
+  disk-guard-reads-the-marks-a-carry-writes =
+    let
+      # A source's lines, none where it isn't there: a file moved then
+      # fails this check by name and doesn't stop every evaluation.
+      lines =
+        file: if builtins.pathExists file then lib.splitString "\n" (builtins.readFile file) else [ ];
+      carried = lines ./src/carried.rs;
+      through = lines ../../mycelium/src/carry/through.rs;
+      records = lines ../../mycelium/src/place/records.rs;
+      session = lines ../../harness/lib/internal/machine/machine.ts;
+      handed = lines ../../harness/lib/internal/carry/handover.ts;
+      bare = line: builtins.head (builtins.match "[[:space:]]*(.*)" line);
+      # What the one line of `source` that starts with `head` gives
+      # between its quotes, where there is one such line.
+      given =
+        head: source:
+        let
+          found = builtins.filter (lib.hasPrefix head) source;
+        in
+        if builtins.length found != 1 then
+          null
+        else
+          lib.removeSuffix "\";" (lib.removePrefix head (builtins.head found));
+      said = ending: if ending == null then "none it gives on one line" else ending;
+      # The guard's endings, however many: one more than is written
+      # keeps more and never less, as while an ending is renamed.
+      marks = builtins.filter (lib.hasPrefix "const MARKS: [&str; ") carried;
+      read = ending: ending != null && builtins.any (lib.hasInfix "\"${ending}\"") marks;
+      going = given "pub const GOING: &str = \"" through;
+      done = given "pub const DONE: &str = \"" through;
+      written = given "const DONE = \"" handed;
+      times = text: source: builtins.length (builtins.filter (line: bare line == text) source);
+      # Whether the lines after the one that opens `function` are those
+      # of `body`, in its order.
+      runs =
+        function: body: source:
+        let
+          at = lib.lists.findFirstIndex (lib.hasInfix function) null source;
+          line = n: bare (builtins.elemAt source (at + n));
+        in
+        at != null
+        && builtins.length source > at + builtins.length body
+        && lib.imap1 (n: _: line n) body == body;
+      reshaped = file: what: "${file} no longer ${what}";
+      wrong =
+        lib.optional (builtins.length marks != 1) (
+          reshaped "modules/disk-guard/src/carried.rs" "gives its marks on one line, `const MARKS`"
+        )
+        ++
+          lib.optional (!(read going))
+            "the guard reads no mark ending as mycelium's carry writes its going mark, GOING in mycelium/src/carry/through.rs, which is ${said going}"
+        ++
+          lib.optional (!(read done))
+            "the guard reads no mark ending as mycelium's carry reads a done file, DONE in mycelium/src/carry/through.rs, which is ${said done}"
+        ++
+          lib.optional (!(read written))
+            "the guard reads no mark ending as a session writes its done file, DONE in harness/lib/internal/carry/handover.ts, which is ${said written}"
+        ++
+          lib.optional (read ".nowhere" || given "pub const NOWHERE: &str = \"" through != null)
+            "this check reads an ending nothing writes as a mark, or finds a name mycelium's carry gives to nothing, so it can no longer fail"
+        ++ lib.optional (times "let handover = workspace.join(\"handover\");" carried != 1) (
+          reshaped "modules/disk-guard/src/carried.rs" "looks for marks in a workspace's handover folder"
+        )
+        ++ lib.optional (given "export const HANDOVER = \"" handed != "handover") (
+          reshaped "harness/lib/internal/carry/handover.ts" "names a session's handover folder handover, HANDOVER"
+        )
+        ++
+          lib.optional (times "scratch.join(quest).join(\"handover\").join(short_host(host))" through != 1)
+            (
+              reshaped "mycelium/src/carry/through.rs" "files a machine's marks under handover and its short hostname, in handover"
+            )
+        ++ lib.optional (
+          !(runs "fn short_host(host: &str) -> &str {" [
+            "host.split('.')"
+            ".next()"
+            ".filter(|short| !short.is_empty())"
+            ".unwrap_or(host)"
+          ] through)
+        ) (reshaped "mycelium/src/carry/through.rs" "takes a hostname to its first label as short_host did")
+        ++ lib.optional (times ''return kept ?? (system.split(".")[0] || system);'' session != 3) (
+          reshaped "harness/lib/internal/machine/machine.ts" "names a machine by its node's record, else its hostname's first label, in each of thisMachine, thisMachineOff and thisMachineRead"
+        )
+        ++
+          lib.optional
+            (!(runs "fn machine_record(state: &Path) -> PathBuf {" [ ''state.join("machine")'' ] records))
+            (
+              reshaped "mycelium/src/place/records.rs" "keeps a node's record of its machine's name in its state's machine file, machine_record"
+            )
+        ++
+          lib.optional
+            (
+              !(runs "fn label(name: &str) -> Option<String> {" [
+                "let whole = name.trim();"
+                "let first = whole.split('.').next().unwrap_or(whole);"
+                "let plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';"
+                "(!first.is_empty() && first.bytes().all(plain)).then(|| first.to_ascii_lowercase())"
+              ] carried)
+            )
+            (
+              reshaped "modules/disk-guard/src/carried.rs" "takes a name to its first label, lower-cased, as label did"
+            );
+    in
+    holds "disk-guard-reads-the-marks-a-carry-writes"
+      "The disk guard keeps a carried quest's scratch by the marks a carry leaves in its handover, and this check holds the guard's reading of them to the lines that write them: ${lib.concatStringsSep "; and " wrong}. Where a writer changed what it writes, make the guard read it too, keeping an ending it read before for as long as marks of it may stand on a disk. Where a line only moved or was reshaped with its meaning kept, change the line this check quotes, in modules/disk-guard/checks.nix."
+      (wrong == [ ]);
 
   # The account's GitHub predicate calls a checkout finished only when a
   # merged pull request's head is exactly its own, built as home.nix builds

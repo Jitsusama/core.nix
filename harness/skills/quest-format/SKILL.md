@@ -215,6 +215,12 @@ Field semantics:
   Context section stands in its sessions' prompts after any
   orchestrator's rules, and an edit to it is said once. For a
   session whose whole work is its Context, such as the void.
+- `works-to`: optional quest id, the quest whose Context
+  section this quest's sessions read in their prompt, in
+  place of any orchestrator's. The quest's own choice of any
+  quest at all, which is told nothing of it. Set with the
+  quest tool's `config` (`ref` `works-to=QEST-…`, cleared
+  with `works-to=`), never by hand.
 - `realm`: optional, the realm the quest was made in, such
   as `work`. `quest create` writes it from the session's
   `MYCELIUM_REALM`, or a subquest from its parent's.
@@ -307,7 +313,10 @@ Field semantics:
   `mission-changes` say who stated it last, when and how often
   anew. Set all of them with the quest tool's `mission` (`note`
   the purpose, `until` or `role` the end), never by hand: a
-  statement in part reads as none. It is not the README's
+  statement in part reads as none. A cell changes the one it
+  stated only with `reason`, the new word from who asked for it,
+  as it was said; one holding an id, an address, a path or code
+  is said again in words that read cold on no word. It is not the README's
   Purpose section, which says why the quest exists.
 
 Documents under a quest carry their own smaller

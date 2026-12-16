@@ -23,7 +23,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Exec } from "../../../lib/core/exec/index.ts";
-import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	askShare,
 	quotedShare,
@@ -63,7 +63,7 @@ export async function sharedSaid(
 	if (copy === undefined || !sharesFromHere(how.env ?? process.env)) return "";
 	const quest = copy.quest;
 	// It goes to the command as an argument.
-	if (!isId(quest) || prefixOf(quest) !== "QEST") return "";
+	if (!isHyphaId(quest)) return "";
 	const asked = await askShare(how.asking ?? shareAsker(signal), quest);
 	const again = ` \`mycelium share ${quest}\` asks again; where it answers the same, a${NEED}`;
 	const unknown =
@@ -73,7 +73,7 @@ export async function sharedSaid(
 			// A look's file is kept beside its quest's README, never as it.
 			// The node's own words come last, after what the session is to do.
 			if (asked.how === "above")
-				return ` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Say to your orchestrator, as a finding, that ${quest} is shared on this machine only as a quest above another. The node's words: ${quotedShare(asked.said)}.`;
+				return ` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: quest share) that ${quest} is shared on this machine only as a quest above another. The node's words: ${quotedShare(asked.said)}.`;
 			// A word says when a share was made, never with whom: the
 			// sentence still says that, and a word not known here is
 			// trusted for nothing.

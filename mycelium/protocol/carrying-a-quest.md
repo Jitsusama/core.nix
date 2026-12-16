@@ -629,6 +629,28 @@ parked hold, a refusal, a node too old for the ask, no link or no
 answer, leaves the step to fail as it does, and so does the four
 hours' end. A node that has stopped asks none, and a command's own
 carry, which has no link to ask by, asks none.
+Where that machine is one asked each start first, which takes the
+quest's handover only once it let an arrival of the carry, an arrival
+that still runs so may have nothing whole to begin from: the machine
+has not said it holds the session's done file, and nothing of the
+quest crossed for those 5 minutes. The carry then looks once more at
+what runs there and, where that look reads and shows the session
+neither running nor parked under its start's hold, asks that
+machine's node to end the hold, as a start this node relayed
+(`"End"`, A Link). Ended, the step fails, its line saying `NAME
+started on THERE, but THERE never said it holds its done file and
+nothing of QUEST crossed to it for the length of this wait, so its
+arrival there had nothing whole to begin from and was ended at HERE's
+asking; HERE's node starts it on HERE again once THERE's node says
+that arrival began no session`, and the node asks after it as after
+any carry failed at this step (below). Not ended, the 5 minutes begin
+again as for any arrival that still runs, and the `doing` line ends
+`; THERE hasn't said it holds the done file of NAME, but its arrival
+there wasn't ended: WHY`. An arrival whose done file that machine
+holds, or of which what it holds can't be told, is ended by no carry:
+it is fetching its trees. A session that begins in the hold between
+that last look and the end is ended with it, and rests closed on both
+machines until a person opens it.
 A `doing` line of `answer` says what has yet to cross, at most, at
 first sight and no more than every half minute it moves, while a
 start may still come up; the step fails after 5 minutes of nothing
@@ -1619,13 +1641,19 @@ weren't carried on.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
 The Socket). A program in that unit, typing the carry with `--why`
-where the quest's one session stands on that machine and `to` is a
-machine made for agents, has that machine's own node carry it: the
-node tells the session an ordered carry under its own name,
-`node@<machine>`, the reason opening `asked by <unit> on <machine>:`,
-keeps it with `askedBy`, and carries it on, answering step `handed`
-as a worker machine's node does where a program on its maker asks.
-The session is judged as one an orchestrator orders carried is, and
+where the quest's sessions stand on that machine and `to` is a
+machine made for agents, has that machine's own node carry them
+together: the node tells each session an ordered carry under its
+own name, `node@<machine>`, the reason opening `asked by <unit> on
+<machine>:`, keeps each with `askedBy` in a line of its own, and
+carries them on as one carry, answering step `handed` with each
+address as a worker machine's node does where a program on its
+maker asks. Every session of the quest there is judged first, with
+nothing written, and one that stays keeps them all there, in its
+own words; where one can't be told once another was, those told
+are carried on and the answer says which went and which stays
+(The Socket, `"CarryAsked"`).
+Each session is judged as one an orchestrator orders carried is, and
 its quest holds a turn of the pair of machines as a carry between
 two machines made for agents does. It stays, told nothing, where
 its presence says the person wrote in it inside a day (`spoken_at`),
@@ -2007,7 +2035,7 @@ since nothing then says by whose word the quest is here; the log
 says so, and the carry is asked all the same. The
 mark made stands while the seat does, and after: a later gift of
 the quest to that machine answers it no gate either, and it counts
-among the 64 of that machine's that stand here. Only the carry
+among the 1,024 of that machine's that stand here. Only the carry
 whose ask made it takes it away, as its mark as asked says: with
 the seat it takes back where it landed nowhere, or where that seat
 couldn't be marked. One that stood before the ask is left, as is
@@ -2063,6 +2091,81 @@ asked it over the link, as it takes any steer a link carries, then
 steers its own sessions through its own socket, where it is the
 person's own login. A steer a link carries to an inbox keeps no line,
 since that end knows no sessions or quests.
+
+### Only a Session Shown to Be Work Is Carried
+
+A session leaves a person's own machines only where it is shown to
+be the realm's work. Such a machine keeps sessions that are none:
+a session presents to its machine's first realm unless it is told
+another, so a person's own, on no quest or on one of another realm,
+stand in the same node's list as the realm's work does, and that a
+node lists a session says nothing of whose it is. So each carry a
+node keeps and tells there, one an orchestrator orders, one a session
+asks of itself, one the node makes to ease itself and one a program
+asks by the unit its machine declares, and the person's own typed
+carry, which the node only tells, is put to the one judge that
+answers a read across a link (`EntriesAs`, The Daemon Interface): the
+node's record lists the session on a quest, that quest's README names
+this node's own realm, read to the letter as a read's is, and the
+quest is one whose documents this node sends by name. Any other, a
+session on no quest, one on a quest that names no realm or another's
+or keeps its documents home, one whose quest's README can't be read
+and any session of a node that keeps no store to show it by, is
+refused as `MACHINE doesn't carry ADDRESS: its node finds it on no
+quest its realm shares, so nothing shows its words may leave: start a
+new session on TO instead`, `elsewhere` for `on TO` where the carry
+names no machine, one line for every reason, 238 characters where the
+address is 36 and each machine's name 34. The reason is kept on the
+machine and never sent, a line of the day's file in the folder
+`leaves` whose `road` is `carry`, beside one that says `may-leave`
+for each session that went.
+
+The person's own typed carry is judged with the rest, so a slip takes
+nothing of theirs off their machines, but its refusal is no dead end:
+many a quest that is work never said its realm. One word carries
+such a session all the same, and it is the person's alone. `mycelium
+carry QUEST --to MACHINE --though-unshown` says it, never with
+`--why`, as the key `"though_unshown": true` beside each carry the
+command asks its node to tell: `{"act": "carry", "to", "from":
+"person", "though_unshown": true}`. The key is no word of a steer, so
+it is written to no session's inbox and crosses no link. The node
+takes it only where the judge refused and the node itself judged the
+process that asks the person's own login. In an orchestrator's
+order, a session's own asking, a program's, an agent's steer and a
+steer a link's end vouches for, it is passed over and the refusal
+stands. One carry is one use: nothing is kept that lets the next
+carry by. Each session so carried is a line of the day's file whose
+`answer` is `persons-word`, every use of it, and the log says each.
+To their own login the refusal ends on that door, `MACHINE doesn't
+carry ADDRESS: its node finds it on no quest its realm shares, so
+nothing shows its words may leave: ask again with --though-unshown to
+carry it all the same`, 233 characters at those lengths.
+
+It is the last thing a carry is judged by, after every refusal that
+names something its asker can mend, and before anything is kept or
+told, so a line of that record is a carry that would have been made;
+of a quest carried whole, one session refused keeps them all.
+
+It is asked only of a carry from a machine nothing made to one
+something made, the one carry that takes a session off a person's
+own machines. The machine a session runs on is one made only where
+its store names the machine that made it and it declares itself a
+worker; a record of a maker alone doesn't make it one, since an end
+that says first that it made a person's machine writes that record,
+and where either can't be read the carry is judged. A machine made
+to work runs what the realm's own nodes started there and what was
+judged as it left another, and its store holds a quest's README only
+once its share has crossed, so a judge there would refuse the carries
+that empty it, for a file that is seconds late. And a carry to
+another of the person's own machines passes, whoever asks it, since
+nothing leaves them by it. The machine it goes to is one of theirs
+only by what the node itself holds of it, never by a record alone: a
+link spoke of it since the node began, so the node holds how it was
+reached, and that was not as a worker; the node holds it for no
+agents to share; and it declares nothing a worker is held by, a cost,
+an end or a network this node guards. One the node keeps nothing of,
+one no link spoke of this run and one that declares nothing is
+judged.
 
 ### A Session Carrying Itself
 

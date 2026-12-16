@@ -870,7 +870,7 @@ its way in, or that declares itself one, begins a quest. One served
 as a worker for speaking of a quest undeclared, as below, begins none
 while that link stands, even once it declares itself a worker: the
 mark is for good, and its node may yet answer that it is none. At most
-64 quests one worker began
+1,024 quests one worker began
 stand here at once, each marked in `begun` for good: one stands while
 this machine shares it, and for a day after it was begun, so a worker
 ending each it began begins no more for that. The next is refused and
@@ -947,7 +947,8 @@ comes to no other; a link whose maker says nothing of what it shares,
 and that stands under ten minutes, never walks. After eight shared the
 next walk begins at the newest, so quests refused that are newer than
 a backlog are judged again between each eight shared, sixteen a walk.
-The maker takes up 64 quests a worker began that stand there at once,
+The maker takes up 1,024 quests a worker began that stand there at
+once,
 and a place frees only as such a quest ends: a worker keeping more
 live quests than that has the newest at its first walks taken up, and
 each quest made after waits, one a session asks for among them. A
@@ -1272,7 +1273,15 @@ of its node whose judging begins within two seconds after judges
 by too, and so does one that was waiting its turn since before
 that judging began; so a node with many links reads each about
 once in two seconds, and again as a look first says a quest, and
-not once a link. What a worker is told can so rest on a mark read
+not once a link. The marks of the quests workers began it lists
+once for all that judge so, every worker's, as the first quest
+asked of wants them, and it asks the disk again only of a mark that
+listing names and of a worker's marks it couldn't list. One written
+after is read by the round that follows, and sooner where the round
+has yet to list the gifts of the machine whose mark it is: that
+machine's marks are listed again as its gifts are, so a gift so
+listed is weighed with the mark written before it. What a worker
+is told can so rest on a mark read
 up to two seconds before its own judging began: at its oldest it
 is two seconds older than it was, twelve seconds and that
 judging's length where it was ten and that. A look that first

@@ -25,6 +25,7 @@ import type { Judge } from "../../../lib/mesh/routing.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
 import type { DoneProbes } from "../../../lib/orchestration/done-acts.ts";
 import type { Waiting } from "../wait.ts";
+import type { NeedStartAsked, NeedStarted } from "./need-start.ts";
 
 /** What the tools act through, once the session has started. */
 export interface Local {
@@ -67,6 +68,18 @@ export interface Local {
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
 	) => Promise<NeedRecord | undefined>;
+	/**
+	 * Keep a need's line where it went by no routing: straight to the
+	 * cell another named as holding it (tools/need-sent-on.ts). Without
+	 * it such a sending is kept nowhere.
+	 */
+	readonly needKept?: (record: NeedRecord) => Promise<void>;
+	/**
+	 * Ask a cell for a need no live cell holds (tools/need-start.ts), and
+	 * say what it came to. Given only where the node itself knows which
+	 * cell asks, as on a room; without it such a need starts nothing.
+	 */
+	readonly startForNeed?: (asked: NeedStartAsked) => Promise<NeedStarted>;
 	/**
 	 * Which messages the node serves, which vouches for one under a
 	 * receptor's name (lib/mesh/receptor.ts). Without it, none is vouched.
@@ -111,6 +124,8 @@ export interface Local {
 	readonly asks?: string;
 	/** Where each group's bearing is kept on this machine (lib/mesh/bearing.ts). */
 	readonly bearings?: string;
+	/** The folder whose recalls/ keeps a day's recalls each (lib/mesh/recall-kept.ts). */
+	readonly recalls?: string;
 	/**
 	 * What this session remembers of telling its asks for as long as it
 	 * runs (tools/ask.ts): whose turn it is to tell of each thing, so a

@@ -9,6 +9,8 @@ use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
 mod passed_kept;
+mod read_unopened;
+mod shared_parts;
 
 const QUEST: &str = "QEST-20261216-SINCE1";
 
@@ -100,23 +102,25 @@ fn every_map(tag: &str) -> Ledger {
                 len: count(held),
                 modified: 9,
             }),
-        }),
+        })
+        .into(),
         journey: None,
         apart: None,
         scratch: BTreeSet::new(),
         clones: keyed(tag, |held| Clone {
             remote: held.to_owned(),
             branch: Some(format!("{held}-branch")),
-        }),
-        theirs: BTreeMap::from([("tern".to_owned(), keyed(tag, state))]),
-        forgotten: keyed(tag, version),
-        away: keyed(tag, state),
+        })
+        .into(),
+        theirs: BTreeMap::from([("tern".to_owned(), keyed(tag, state))]).into(),
+        forgotten: keyed(tag, version).into(),
+        away: keyed(tag, state).into(),
         readme_alone: BTreeSet::new(),
-        read: by_machine(tag, state),
-        held_by: by_machine(tag, str::to_owned),
-        cut_by: by_machine(tag, |held| format!("cut-{held}")),
-        sent: by_machine(tag, |held| vec![held.to_owned(), "older".to_owned()]),
-        written: by_machine(tag, count),
+        read: by_machine(tag, state).into(),
+        held_by: by_machine(tag, str::to_owned).into(),
+        cut_by: by_machine(tag, |held| format!("cut-{held}")).into(),
+        sent: by_machine(tag, |held| vec![held.to_owned(), "older".to_owned()]).into(),
+        written: by_machine(tag, count).into(),
         above: false,
         aside: false,
         waits_for: None,
@@ -124,8 +128,9 @@ fn every_map(tag: &str) -> Ledger {
         landed: keyed(tag, |held| Landed {
             hash: held.to_owned(),
             named: vec![held.len()],
-        }),
-        weighed: keyed(tag, count),
+        })
+        .into(),
+        weighed: keyed(tag, count).into(),
     }
 }
 

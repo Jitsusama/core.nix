@@ -4,6 +4,8 @@ The files of `../main.rs`, the command, kept apart from it. Each
 file of code here is a module of the program alone, named there by
 its path, since the crate's own modules sit beside `../main.rs`.
 
+- `acting.rs`: `mycelium act`, the act asked of this machine's node,
+  or of the worker socket by a session that has no node's socket.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -12,16 +14,25 @@ its path, since the crate's own modules sit beside `../main.rs`.
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
+- `helped.rs`: what `mycelium --help` and each command's own help
+  print, laid in the one order docs/commands.md gives a help, the
+  root's commands set under headings that name what each set holds,
+  and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
   shares, as `--ssh-keeps-copies` names it.
+- `keeps.rs`: what a node keeps going for as long as it runs, beside
+  what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
+- `refused.rs`: how the refusal a command ends on is said, its one
+  line where a program reads it and, at a terminal, what was refused
+  with the rest of the sentence under it.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
@@ -30,10 +41,16 @@ its path, since the crate's own modules sit beside `../main.rs`.
   starts.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
+- `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
+  `mycelium health` draw for a person at a terminal, a table, a list
+  and a table, in place of the line of JSON a pipe still gets, and the
+  writing of that line.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
+- `vita.rs`: what `mycelium vita` takes and prints, and what
+  `mycelium unanswered` prints, the whole of its row of questions.
 - `tests/`: the command's cases that stand in files of their own.

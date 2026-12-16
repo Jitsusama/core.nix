@@ -1,7 +1,10 @@
 //! A session's entries asked at this node's own socket by a
-//! session. The node proves which session asks and reads it the
-//! entries of a session it started, judged as an ask made as a
-//! session over a link is, and of no other; a session the record
+//! session. The node proves which session asks. One it judges to
+//! run looser than strictly fenced is read the entries of any
+//! session the node keeps; a strictly fenced one, as each case's
+//! is unless it says otherwise, those of a session it started,
+//! judged as an ask made as a session over a link is, and of no
+//! other; a session the record
 //! shows on another machine is asked of that machine as the session
 //! that asks. Sessions' asks take turns of their own, a few for all
 //! of them and fewer for any one, so agents that ask at once refuse
@@ -15,6 +18,8 @@ use super::super::entries_afar::as_session::{
     ANOTHER, HOLD, HOSTED, NO_HOLD, NO_WORD, SHARED, booked_as, refused, seen_with,
 };
 use super::*;
+
+mod afar;
 
 /// The session skiff's pi [`P7001`] runs, which each case's book
 /// says asked the start of [`HOLD`].
@@ -87,13 +92,25 @@ fn follow_of(session: &str) -> Value {
 }
 
 /// Stands `session` on skiff as one the pi `pid` owns, that pi
-/// holding its log open, and has this process ask below that pi
-/// from here on.
+/// holding its log open, strictly fenced by its own word, and has
+/// this process ask below that pi from here on.
 fn stands(node: &Shared<Memory>, dir: &Path, session: &str, pid: i32) {
+    stands_as(node, dir, (session, "strict", &[]), pid);
+}
+
+/// [`stands`], the session saying it runs in the fence `fence` and
+/// goes by `addresses`: the node lists no session of its own
+/// machine that says no address.
+fn stands_as(
+    node: &Shared<Memory>,
+    dir: &Path,
+    (session, fence, addresses): (&str, &str, &[&str]),
+    pid: i32,
+) {
     let owner = json!({"pid": pid, "startTicks": started_at(pid)});
     let at = jiff::Timestamp::now().to_string();
-    let says = json!({"session": session, "addresses": [], "groups": [], "busy": false,
-                      "state": "listening", "fence": "strict", "at": at, "owner": owner});
+    let says = json!({"session": session, "addresses": addresses, "groups": [], "busy": false,
+                      "state": "listening", "fence": fence, "at": at, "owner": owner});
     node.store.start_here(session, says, true);
     let socket = socket_in(dir);
     asks_below(&socket, pid);
@@ -191,9 +208,76 @@ async fn a_session_is_read_the_entries_of_a_session_it_started_here() {
     );
 }
 
+// Where sessions run as the node's own account the node keeps no
+// record of which session each hold is for, so every session's
+// ask for another's talk was refused there, and anywhere a session
+// was read only what it had started: never one the person started
+// himself, which is the one he asked why no cell could read. A
+// session the node judges to run in the agent fence is one of his
+// own in this realm, and is read the entries of any session the
+// node keeps: one another session started, one a start with no
+// asker began, one the node saw begin in no hold, and its own.
+// An id the node keeps no session of is refused, saying so, since
+// a reader reads a log by its id whatever realm wrote it.
+#[tokio::test]
+async fn a_session_in_the_agent_fence_is_read_any_session_the_node_keeps_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    reader_saying(dir.path(), &entry("e1", 5), "true");
+    let node = skiff_unserved(dir.path());
+    started(&node, OSPREY, BEGUN, HOLD);
+    booked_as(&node, "0b0e11ed", None, None);
+    seen_with(&node, &[("s-kite-07", false)], "0b0e11ed");
+    stands_as(&node, dir.path(), (GULL, "strict", &["9GULL9"]), P7003);
+    stands_as(&node, dir.path(), (HERON, "fence", &["4HERON"]), P7002);
+    node.read_sessions();
+
+    // Each answer is read to its end before the next is asked,
+    // so none waits on a turn another holds.
+    let mut first = Vec::new();
+    for session in [BEGUN, "s-kite-07", GULL, HERON] {
+        let mut said = asked(&node, &entries_of(session)).await;
+        first.push(next(&mut said).await);
+        if first.last() == Some(&read_on("skiff")) {
+            rest(&mut said).await;
+        }
+    }
+    let mut unkept = asked(&node, &entries_of("s-wren-77")).await;
+
+    assert_eq!(
+        first[0],
+        read_on("skiff"),
+        "wanted a session another session here started read to one in the agent fence"
+    );
+    assert_eq!(
+        first[1],
+        read_on("skiff"),
+        "wanted a session a start with no asker began, as the person's is, read too"
+    );
+    assert_eq!(
+        first[2],
+        read_on("skiff"),
+        "wanted a session the node saw begin in no hold read by its listing alone"
+    );
+    assert_eq!(
+        first[3],
+        read_on("skiff"),
+        "wanted the session that asks read its own"
+    );
+    assert_eq!(
+        next(&mut unkept).await,
+        refused(
+            HERON,
+            "s-wren-77",
+            "skiff",
+            "node keeps no session of that id"
+        ),
+        "wanted an id this node keeps no session of refused, saying so"
+    );
+}
+
 // The book keeps who asked a start as a pair, the machine that
-// relayed it and the session, so a session here is the one that
-// asked only where the line says its id and no machine. Another
+// relayed it and the session, so a strictly fenced session here is
+// the one that asked only where the line says its id and no machine. Another
 // session of this machine is refused, and so is this one of a
 // start that says no asker, of a session the node saw begin in no
 // hold, and of a start a session of its very id asked on another
@@ -353,7 +437,7 @@ async fn a_session_elsewhere_is_asked_of_its_machine_as_the_session_that_asks() 
     (saying.send(crate::wire::Entered::Ended).await).expect("the ask waits on its end");
 
     assert_eq!(
-        asker.as_deref(),
+        asker.as_ref().map(|one| one.session.as_str()),
         Some(OSPREY),
         "wanted the ask to say which session asks, and never to go as the person's"
     );

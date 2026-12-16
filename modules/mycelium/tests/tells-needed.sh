@@ -32,22 +32,22 @@ cat "$work/says"
 EOF
 chmod +x "$work/mycelium"
 
-# Two hours of fifty-one machines of 96 cores, whose busiest minute's 512
-# busy cores fill nine and whose 118 sessions fill three: eleven needed
-# with the two beside, forty more than that; the newest reading a minute
-# old.
+# Two hours of fifty-one machines of 96 cores, whose busiest minute's 432
+# busy cores fill nine at half of 96 and whose 118 sessions fill three:
+# eleven needed with the two beside, forty more than that; the newest
+# reading a minute old.
 newest=$(date -u -d '-1 minute' +%FT%TZ)
 jq -cn --arg to "$newest" '{
 	measures: "paid-1", hours: 2, readings: 118,
 	from: "2026-12-15T02:17:03Z", to: $to,
 	mean: { machines: 102, ready: 51, stopped: 51, measured: 51,
-		cores: 4896, cores_busy: 256, holding: 51, sessions: 118 },
+		cores: 4896, cores_busy: 216, holding: 51, sessions: 118 },
 	used: 0.1,
-	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 512 }
+	busiest: { at: "2026-12-15T03:41:07Z", cores: 4896, cores_busy: 432 }
 }' >"$work/many"
 
 count='51 paid machines were up and the work needed 11 (40 more than needed)'
-over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 512 of 4896'
+over=' · over the last 2 hours, 118 readings, the busiest minute (03:41Z) had 432 of 4896'
 over+=' cores busy and there were 118 sessions on average; 2 of the 11 are kept spare'
 
 # More than needed, with no rent kept: the line whole, the count for an

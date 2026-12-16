@@ -41,6 +41,14 @@
 # one whose signed-in account, as Google says it, isn't the one
 # jitsusama.google.receptorAccount declares for the realm, so a personal
 # account is never counted into the work realm.
+#
+# And the calendar is read for the realm's cells that sense it, where the
+# machine gives the account a word (senses.nix): a meeting's times, how it
+# stands and how many are on it, from what the daemon holds, so a cell
+# waiting on one is told when it moves and asks Google nothing. The mail
+# is read the same way where the machine opens a unit of it: how many
+# pieces want Joel, when the newest came and which conversation it is
+# of, never who sent it or a word of it.
 {
   mycelium,
   people,
@@ -102,6 +110,12 @@ in
     people
     quickshell
     ../keys/home.nix
+    # Given the mycelium this was, with the identity a path import has,
+    # as flake.nix gives a module what it takes.
+    {
+      key = toString ./senses.nix;
+      imports = [ (lib.modules.importApply ./senses.nix { inherit mycelium; }) ];
+    }
   ];
 
   options.jitsusama.google.receptorAccount = lib.mkOption {

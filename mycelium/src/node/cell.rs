@@ -12,17 +12,19 @@
 //! build within 32 MB with every session woven in a network of ties, in
 //! time that grows with them, as `tests/cells.rs` shows.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use super::json_of;
 use super::network::{self, Holding, Made, Standing};
 use crate::daemon;
-use crate::networks::{self, Is};
+use crate::networks::{self, Is, Mycelium};
+use crate::record::Session;
 
 /// The kind of a cell's records.
 pub const KIND: &str = "cell";
 
 /// The fields of a cell that change while it lives.
-pub const LIVE: [&str; 41] = [
+pub const LIVE: [&str; 43] = [
     "title",
     "window",
     "footer",
@@ -56,6 +58,8 @@ pub const LIVE: [&str; 41] = [
     "paused_by",
     "counts",
     "wanted",
+    "sensed_by",
+    "fed",
     "networks",
     "started_by",
     "started_by_from",
@@ -103,6 +107,46 @@ pub(super) fn heard_again(
         let latest = heard.get(name).copied().unwrap_or_default();
         network::heard_at(record, latest);
     }
+}
+
+/// The fields of a session's cell that say words no other record
+/// reads: what it is doing, by its step; its footer; and what it has
+/// used ([`network::reads_the_same_but_own`]).
+const OWN: [&str; 3] = ["doing", "footer", "usage"];
+
+/// Sets in `session`'s record among `cells` the words only its own
+/// cell reads ([`OWN`]), as a making would say them of it running
+/// on the node of `machine` and `standing` so: its cell made alone,
+/// and those fields of it put in the record kept or taken from it.
+/// False where it makes no cell or none is kept by its address, so
+/// nothing here says what a making would.
+pub(super) fn said_again(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    session: &Session,
+    machine: &str,
+    standing: Option<&str>,
+) -> bool {
+    let lean = network::lean(session, machine, standing);
+    let alone = Mycelium::of_records("", &[], [lean], &[], &[], &[], &BTreeSet::new());
+    let its = |cell: &networks::Cell| cell.is == Is::Session && cell.name == session.address;
+    let Some(made) = alone.cells.iter().find(|cell| its(cell)).map(json_of) else {
+        return false;
+    };
+    let Some(record) = cells.get_mut(&daemon::key(KIND, &session.address)) else {
+        return false;
+    };
+    let mut said = record.value();
+    let Some(fields) = said.as_object_mut() else {
+        return false;
+    };
+    for word in OWN {
+        match made.get(word) {
+            Some(says) => fields.insert(word.to_owned(), says.clone()),
+            None => fields.remove(word),
+        };
+    }
+    *record = daemon::Record::from(said);
+    true
 }
 
 /// Each of `cells` but a builder's as its record, by key, heard when

@@ -9,9 +9,43 @@ use super::SENT_WITHIN;
 use super::holding::{GROUP_SHOWN, Holding};
 use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
+use crate::unlike::Kind;
 // The one reading of an id's shape, which the store's tidy shares: a
 // message is kept only where a tidy will later move it and let it go.
 pub(super) use crate::store::folders::id_parts;
+
+/// Why a worker's message isn't kept: what its session is told, and
+/// which difference from a machine made for the person the refusal is
+/// counted as, where it is one and no fault of the message's own shape
+/// ([`Kind`]).
+#[derive(Debug)]
+pub(super) struct Unsaid {
+    pub(super) why: String,
+    pub(super) unlike: Option<Kind>,
+}
+
+impl Unsaid {
+    /// A refusal a session on a machine made for the person wouldn't
+    /// meet, counted as `kind`.
+    const fn unlike(kind: Kind, why: String) -> Self {
+        Self {
+            why,
+            unlike: Some(kind),
+        }
+    }
+}
+
+impl From<String> for Unsaid {
+    fn from(why: String) -> Self {
+        Self { why, unlike: None }
+    }
+}
+
+impl From<&str> for Unsaid {
+    fn from(why: &str) -> Self {
+        why.to_owned().into()
+    }
+}
 
 /// `message`, as a worker's session `holding` sent it at `now` (in
 /// milliseconds), written again by the node with only the fields the mesh
@@ -36,7 +70,7 @@ pub(super) fn rebuilt(
     holding: &Holding,
     pid: i32,
     now: i64,
-) -> Result<(String, Value), String> {
+) -> Result<(String, Value), Unsaid> {
     let words = |field: &str| -> Result<Option<&str>, String> {
         match message.get(field) {
             None | Some(Value::Null) => Ok(None),
@@ -48,30 +82,25 @@ pub(super) fn rebuilt(
     let (millis, named, _) =
         id_parts(id).ok_or_else(|| format!("{id} isn't of the mesh's shape"))?;
     if (now - millis).abs() > SENT_WITHIN {
-        return Err(format!(
-            "{id} was stamped more than a minute from the node's clock"
-        ));
+        return Err(format!("{id} was stamped more than a minute from the node's clock").into());
     }
     let at = words("at")?.ok_or("a message says when it was sent")?;
     let stamped = at
         .parse::<jiff::Timestamp>()
         .map_err(|error| format!("its time {at:?}: {error}"))?;
     if stamped.as_millisecond() != millis {
-        return Err(format!("its time {at} isn't its id's"));
+        return Err(format!("its time {at} isn't its id's").into());
     }
     let from = words("from")?.ok_or("a message names its sender")?;
     if from != named {
-        return Err(format!("{id} names {named} as its sender, not {from}"));
+        return Err(format!("{id} names {named} as its sender, not {from}").into());
     }
     if !holding
         .names
         .iter()
         .any(|name| name.eq_ignore_ascii_case(from))
     {
-        return Err(format!(
-            "{from} isn't a name of {}, present here",
-            holding.session
-        ));
+        return Err(format!("{from} isn't a name of {}, present here", holding.session).into());
     }
     let to = targets(message.get("to"))?;
     let text = words("text")?.ok_or("a message says something")?;
@@ -81,10 +110,14 @@ pub(super) fn rebuilt(
     match words("intent")? {
         None => {}
         Some(intent @ ("fyi" | "question" | "finding")) => body["intent"] = json!(intent),
-        Some(intent) => return Err(format!("a worker can't say a {intent}")),
+        Some(intent) => {
+            let why = format!("a worker can't say a {intent}");
+            return Err(Unsaid::unlike(Kind::SayIntent, why));
+        }
     }
     if message.get("endsHold").and_then(Value::as_bool) == Some(true) {
-        return Err("a worker can't end a hold".to_owned());
+        let why = "a worker can't end a hold".to_owned();
+        return Err(Unsaid::unlike(Kind::EndHold, why));
     }
     if let Some(answered) = words("re")? {
         body["re"] = json!(answered);
@@ -99,18 +132,15 @@ pub(super) fn rebuilt(
             return Err(format!(
                 "a worker withdraws only what it said under the same name, and {shown:?} \
                  isn't from {from}"
-            ));
+            )
+            .into());
         }
     }
     if message.get("hosted").and_then(Value::as_bool) == Some(true) {
         body["hosted"] = json!(true);
     }
     if let Some(invite) = words("invite")? {
-        if !own_quest(invite, holding) {
-            return Err(format!(
-                "a worker invites only to its own quest, not {invite}"
-            ));
-        }
+        invited(invite)?;
         body["invite"] = json!(invite);
     }
     if let Some(omni) = mesh::omni_said(message.get("omni"))? {
@@ -133,7 +163,7 @@ pub(super) fn rebuilt(
 /// peer's address. A message goes to at most [`MOST_GROUPS`], as a
 /// presence lists at most, each once: every one is judged against
 /// every member by each link and watch that carries it.
-fn targets(to: Option<&Value>) -> Result<Vec<String>, String> {
+fn targets(to: Option<&Value>) -> Result<Vec<String>, Unsaid> {
     let to = to
         .and_then(Value::as_array)
         .filter(|to| !to.is_empty())
@@ -142,7 +172,8 @@ fn targets(to: Option<&Value>) -> Result<Vec<String>, String> {
         return Err(format!(
             "a worker says to at most {MOST_GROUPS} groups and peers at once, not {}",
             to.len()
-        ));
+        )
+        .into());
     }
     let mut written: Vec<String> = Vec::with_capacity(to.len());
     for target in to {
@@ -156,7 +187,7 @@ fn targets(to: Option<&Value>) -> Result<Vec<String>, String> {
 
 /// `target`, one a worker's message goes to, as the mesh writes it,
 /// when a worker may say to it ([`targets`]).
-fn one_target(target: &Value) -> Result<String, String> {
+fn one_target(target: &Value) -> Result<String, Unsaid> {
     let target = target.as_str().ok_or("each group it goes to is words")?;
     let peer = target.strip_prefix('@').is_some_and(|address| {
         !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
@@ -168,29 +199,51 @@ fn one_target(target: &Value) -> Result<String, String> {
             "the {what} starting {shown:?} is {} bytes long, and a worker says to one of \
              at most {LONGEST_GROUP}",
             target.len()
-        ));
+        )
+        .into());
     }
     if peer {
         return Ok(target.to_owned());
     }
     if let Some(group) = group_said(target) {
         return match mesh::beyond_a_worker(&group) {
-            Some(why) => Err(format!("{target} is {why}")),
+            Some(why) => Err(Unsaid::unlike(beyond(&group), format!("{target} is {why}"))),
             None => Ok(group),
         };
     }
     if mesh::machine_wide(target) {
-        return Err(format!(
+        let why = format!(
             "{target} is the whole machine's, which a worker hears and can't say to: \
              answer what is said there with a message of its own, by address"
-        ));
+        );
+        return Err(Unsaid::unlike(Kind::SayToMachine, why));
     }
-    Err(format!(
-        "{target} is no group of the mesh's, nor a peer by address"
-    ))
+    Err(format!("{target} is no group of the mesh's, nor a peer by address").into())
 }
 
-/// Whether `target` is `holding`'s own quest's group.
-fn own_quest(target: &str, holding: &Holding) -> bool {
-    holding.quest.is_some() && mesh::group_for(target) == holding.quest
+/// Which of the two groups beyond a worker ([`mesh::beyond_a_worker`])
+/// `group` is, as the mesh writes it: the receptors' network or one
+/// under it, or else a whole kind named alone.
+fn beyond(group: &str) -> Kind {
+    if mesh::within(group, &format!("#{}", crate::receptor::OUTSIDE)) {
+        Kind::SayToReceptors
+    } else {
+        Kind::SayToKind
+    }
+}
+
+/// Refuses `invite`, the group a worker's message asks those it
+/// names to join, where it is none a worker may say to, in the words
+/// its `to` is refused in ([`one_target`]). A session gathers cells
+/// of other quests around one piece of work, so it invites wherever
+/// it says. A peer's address is no group to join, and an invite
+/// nobody can join would mislead its sender. One refused as beyond a
+/// worker is the difference its `to` would be.
+fn invited(invite: &str) -> Result<(), Unsaid> {
+    if invite.starts_with('@') {
+        return Err(
+            format!("a worker invites to a group, and {invite} is a peer's address").into(),
+        );
+    }
+    one_target(&json!(invite)).map(drop)
 }

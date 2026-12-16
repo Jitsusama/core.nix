@@ -30,6 +30,7 @@
 mod awake;
 mod collect;
 mod commands;
+mod companion;
 mod daemon;
 mod figures;
 mod history;
@@ -195,7 +196,9 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "apps", act, app @ ..] => {
             let network = record()?;
             let app = app.join(" ");
-            television::apps::open::act(context, &network, named(&network, name)?, act, &app)
+            let device = named(&network, name)?;
+            let patience = television::apps::open::Patience::Shown;
+            television::apps::open::act(context, &network, device, (act, &app), patience).map(drop)
         }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
@@ -208,7 +211,11 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;
             let device = named(&network, name)?;
-            homekit::pair(context, device, code.first().copied())
+            if companion::is_apple_tv(device) {
+                companion::pair(context, device, code.first().copied())
+            } else {
+                homekit::pair(context, device, code.first().copied())
+            }
         }
         ["devices" | "device", name, "forget", rest @ ..] => {
             let here = homekit::here(rest).ok_or_else(unknown_home)?;

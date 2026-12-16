@@ -20,13 +20,13 @@ import {
 import type { ClaimSaid } from "../../../lib/core/work/node-frees.ts";
 import type { NodeStands } from "../../../lib/core/work/node-stands.ts";
 import { sweepEndedTrees } from "../../../lib/core/work/sweep.ts";
+import { recordLeft } from "../../core/work/support/sessions-kept.ts";
 import {
 	disposeAll,
 	exec,
 	machine,
 	setUp,
 } from "../../core/work/support/sweep-live.ts";
-import { recordLeft } from "../../support/sessions-kept.ts";
 
 // One process, at the root, is all this machine is stood in to run:
 // the real reading answers only where the test sees every process.

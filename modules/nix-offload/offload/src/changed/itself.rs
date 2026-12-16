@@ -30,7 +30,8 @@
 //! hook carries; a folder of the run's own for its checkout, since the
 //! sessions of one machine share `/tmp` and each may count its processes
 //! from 1; and output read as bytes. A fourth is its caller's to take: a
-//! turn at evaluating, of the machine's four (`turns.rs`).
+//! turn at evaluating, of the machine's four (`turns.rs`), which the
+//! run gives back once it says it has evaluated (`turns/back.rs`).
 //!
 //! A lent builder's sshd ended the shell's session when the link went,
 //! and its sweep took the checkout. Here a process of the run's own
@@ -52,6 +53,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::Failure;
 
+use super::turns::back::{self, Back};
 use crate::ended::usage;
 use crate::there::{self, Sending};
 
@@ -452,6 +454,7 @@ fn shell(sending: &Sending, gone: Gone) -> io::Result<Shell> {
     for name in GITS {
         command.env_remove(name);
     }
+    untold(&mut command);
     match &sending.bundle {
         Some(bundle) => command.stdin(
             fs::File::open(bundle)
@@ -477,11 +480,17 @@ pub fn ran(sending: &Sending) -> io::Result<i32> {
 /// each line it prints as it comes, and gives its status and what it
 /// printed. A line is passed on as the bytes it is and kept with what
 /// isn't UTF-8 replaced: read as text, one such byte ended the reading
-/// with the shell still running.
-pub fn run(sending: &Sending) -> io::Result<(i32, String)> {
+/// with the shell still running. Its `turn` here is given back once the
+/// run says it has evaluated, on a pipe in its own folder, and as this
+/// returns where it says nothing.
+pub fn run(sending: &Sending, turn: Vec<fs::File>) -> io::Result<(i32, String)> {
     let mut shell = shell(sending, Gone::Now)?;
+    // Held to the end of this, whatever the run says: dropped sooner,
+    // the turn would be back before the shell had evaluated anything.
+    let mut turn = told(&mut shell.command, &shell.apart.folder, turn);
     shell.command.stdout(Stdio::piped());
     let mut running = shell.started()?;
+    turn.began();
     let mut printed = Vec::new();
     if let Some(out) = running.shell.stdout.take() {
         let (mut out, mut here) = (BufReader::new(out), io::stdout());
@@ -500,6 +509,26 @@ pub fn run(sending: &Sending) -> io::Result<(i32, String)> {
         running.ended()?,
         String::from_utf8_lossy(&printed).into_owned(),
     ))
+}
+
+/// Takes from `command` the pipe this process was told of. No shell
+/// here is told of it, a `--run`'s no more than a gate's: a letter
+/// written there would be read as another run's, and give back a turn
+/// that run still evaluates under. One whose own turn is watched is
+/// told of its own pipe after this ([`told`]).
+fn untold(command: &mut Command) {
+    command.env_remove(back::NAMED);
+}
+
+/// `turn`, watched for the word of the run `command` starts, which is
+/// told where to say it on a pipe made in `folder`. A run with no turn
+/// watched is told of no pipe, as its shell was made ([`shell`]).
+fn told(command: &mut Command, folder: &Path, turn: Vec<fs::File>) -> Back {
+    let turn = Back::watched(folder, turn);
+    if let Some(pipe) = turn.named() {
+        command.env(back::NAMED, pipe);
+    }
+    turn
 }
 
 #[cfg(test)]
@@ -537,6 +566,58 @@ mod tests {
         let mut said: Vec<&str> = said.lines().collect();
         said.sort_unstable();
         assert_eq!(said, GITS, "git names other variables than the shell loses");
+    }
+
+    #[test]
+    fn a_run_that_says_it_has_evaluated_gives_its_turn_back_before_it_ends() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = folder.path().join("turn");
+        let held = fs::File::create(&at).unwrap();
+        held.try_lock().expect("a turn nobody holds yet");
+        let asked = fs::File::open(&at).unwrap();
+        // It says so by the name it is told, then goes on until the case
+        // writes to its gate, so the turn is asked after while it still
+        // runs. The gate is a pipe this case holds open both ways: what
+        // it writes there waits on no reader, so a run that never reads
+        // fails the case rather than holding it.
+        let gate = folder.path().join("gate");
+        let made = Command::new("mkfifo").arg(&gate).status().unwrap();
+        assert!(made.success(), "the gate's pipe");
+        let mut gate_held = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&gate)
+            .unwrap();
+        let mut command = Command::new(SHELL);
+        command.arg("-c").arg(format!(
+            "printf e > \"${}\"; read -r word < '{}'; test \"$word\" = build",
+            back::NAMED,
+            gate.display()
+        ));
+        let turn = told(&mut command, folder.path(), vec![held]);
+        let mut going = command.spawn().unwrap();
+        let given = crate::testing::soon(|| !there::taken_elsewhere(&asked));
+        let still = going.try_wait().unwrap().is_none();
+        gate_held.write_all(b"build\n").unwrap();
+        assert!(going.wait().unwrap().success(), "the run's own end");
+        assert!(given, "the turn was held until the run ended");
+        assert!(still, "the run ended before its turn was asked after");
+        drop(turn);
+    }
+
+    #[test]
+    fn a_run_with_no_turn_is_told_of_no_pipe() {
+        // That a starter's own pipe never reaches the run is `shell()`'s,
+        // held by `a_run_here_gets_a_builders_shell_rather_than_its_callers`
+        // (tests/there.rs); this holds only that none is named here.
+        let folder = tempfile::tempdir().unwrap();
+        let mut command = Command::new(SHELL);
+        let turn = told(&mut command, folder.path(), Vec::new());
+        assert_eq!(turn.named(), None, "a pipe for a turn nobody holds");
+        let named = command
+            .get_envs()
+            .any(|(name, value)| name == back::NAMED && value.is_some());
+        assert!(!named, "a run nobody watches was told of a pipe");
     }
 
     #[test]

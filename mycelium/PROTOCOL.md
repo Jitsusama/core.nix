@@ -25,6 +25,7 @@ Its pages, one for each subject, read in this order:
   - [Receptors](protocol/the-socket/receptors.md)
   - [Forages](protocol/the-socket/forages.md)
   - [Hyphae](protocol/the-socket/hyphae.md)
+  - [Chemosense](protocol/the-socket/chemosense.md)
   - [Biddings](protocol/the-socket/biddings.md)
   - [Arrangements](protocol/the-socket/arrangements.md)
 - [A Held Session](protocol/a-held-session.md)
@@ -32,3 +33,4 @@ Its pages, one for each subject, read in this order:
   - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)
   - [A Session's Agent](protocol/coming-next/a-sessions-agent.md)
   - [The Person's Answer](protocol/coming-next/the-persons-answer.md)
+  - [An Ask That Outlasts Its Session](protocol/coming-next/an-ask-that-outlasts-its-session.md)

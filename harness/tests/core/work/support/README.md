@@ -10,6 +10,8 @@ and last-look cases take, with a snapshot record's identity, the
 store and the tree borrowing its objects that the borrowed-tree
 bundling cases stand on, with a git that can be stopped at one
 question, the judge of whether git's words turn its file monitor off,
-with an exec that notes each read of an index that left it on, and a
+with an exec that notes each read of an index that left it on, a
 stand-in provider of trees that imports nothing that runs, for cases on
-fake timers.
+fake timers, and a session's record and a host's roster written under a
+test's own state, which the cases of a session its node says ended
+share with the work extension's.

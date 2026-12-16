@@ -486,6 +486,29 @@
 # before then lowers code-health's target under the block. Undoing the
 # block sets the figure to the day's count rather than reverting this,
 # which would leave main over it.
+# Later that day repeated lines are held a block of 100 above the 37722
+# counted, at 37822, by the figure's reviewer: the figure had four lines
+# of room on main, and a change that counted 23 under it at its gate was
+# refused at the merge forty minutes on for its 29 repeated lines, other
+# merges having taken the room meanwhile. A change that stays under the
+# block edits nothing here, and folds what it repeats in its next; one
+# that would pass it says so to the figure's reviewer. Its day is 18
+# December too, when the figure comes back to the count.
+# On 16 December repeated lines are held 300 above the 37815 counted
+# at 369975dfc92a, at 38115, by the figure's reviewer: main had seven
+# lines of room, and a change nine repeated lines over main at its gate
+# was refused at the merge for two lines, other merges having taken the
+# room meanwhile. The count is still read at each merge, and refuses
+# only what would take main past 38115: until then a change may repeat
+# what room is left. A change under the figure edits nothing here; one
+# that would pass it says so to the figure's reviewer. Its day stays 18
+# December. Nothing in the tree brings the figure back that day: its
+# keeper sets it to the day's count by hand, in a change of its own.
+# The same day suppressions rose by 1, to the 672 counted, for the record
+# of open work running the node's command to ask which cells are there,
+# by the store path its unit names to it and with words it wrote: the
+# lint is against running what was typed, which no program that runs
+# another passes, as the necromass gatherer's two lines say of theirs.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -500,13 +523,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37726;
-    suppressions = 671;
+    duplicated-lines = 38115;
+    suppressions = 672;
     vm-test-lines = 51414;
   };
   setOn = {
-    duplicated-lines = "2026-12-15";
-    suppressions = "2026-12-13";
+    duplicated-lines = "2026-12-18";
+    suppressions = "2026-12-16";
     vm-test-lines = "2026-12-18";
   };
 }

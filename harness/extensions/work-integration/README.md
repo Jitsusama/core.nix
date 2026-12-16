@@ -518,6 +518,73 @@ runs git in a tree set aside, nor should a person: a command in
 the sandbox may have written the settings and hooks git, or a
 repository inside it, would run.
 
+Every sweep that has its turn and keeps it counts the trees set
+aside, in its own line, under `setAside`: how many `folders`, and
+their `files` and `mb` to 20,000 entries between them, marked
+`more` past those, and the `days` one stands. A sweep that paces
+its removals, which is the one that runs outside every host and,
+where none starts, a host's own, also takes one back once nothing
+has been written in it for those days and nothing works in it, by
+a read that runs no git (`lib/core/work/set-aside/`). It takes
+last of all, after its line is written and its holders are told,
+and says what it took in a line of its own after that one, written
+only where a tree stands, so a long take holds no sweep's line
+back. A cut
+writes a tree's `.git` first, and that file, kept as `.git-was`,
+dates the checkout. A file is the checkout's only where both hold:
+it was written from that date to two minutes on, and, where the
+repository the tree was cut from can be read, that repository
+holds its blob, found in its loose objects and pack indexes. Every
+other file is moved out, under its own path, to `stranded-kept/`
+beside `stranded/`, on the trees' own volume so that a move is a
+rename, in a folder of the tree's name with a copy of its
+`.git-was`: one written before the checkout began, as
+where `git worktree repair` wrote the `.git` again, one written
+after its minutes, though committed, and one the repository
+doesn't hold. The line names the first twenty by path and counts
+the rest (`took`, with `keptOut`). The tree is then looked at once
+more, and goes only where nothing began to work in it and no file
+changed since the read. It is moved into `.going/` in that folder
+before it is removed, so a removal that stops is finished by the
+next run, and no tree's own name can pass for one half removed. So
+nothing a checkout didn't write is removed, and the line says what
+stands moved out (`keptOut`: its `folders`, its `files` and `mb`
+by the record each take writes beside the folder it filled, and
+`oldestDays`); no sweep takes that. A tree that can't be read so
+stays whole, the line saying why (`kept`, its first twenty, and
+`keptMore`): one with no `.git-was` file, one that still holds a
+`.git`, one that is or holds a repository of its own, one whose
+repository stands and couldn't be read, one something works in,
+and every one where the machine can't say.
+
+One run reads three trees whole, whether or not each goes, and
+says how many it `left`; which it begins with turns with the hour,
+so a tree that always stays holds no other back. It begins no tree
+after five minutes, and gives up one it is hashing or moving out
+of when those pass or it is told to stand down; a later run takes
+that up. One sweep takes at a time: `.taking/` in the kept-out
+folder marks a take, and a run that finds it says so and takes
+nothing, unless the mark is an hour old, left by a take that died.
+
+Known wrong: where no repository can be read, the dates alone
+decide (`unproven`), so a file written or changed in such a tree's
+first two minutes goes with it; and a checkout that took longer
+than two minutes has its later files moved out though they are its
+own, so a tree of World's size is mostly moved, not removed. A
+tree too large to read inside a run's five minutes is read again
+each time its turn comes, and stays.
+
+The same line names, under `unknownFolders`, each folder in the
+work state folder, or beside the trees where a room keeps them
+apart, that the harness never wrote, with its `files` and `mb`,
+and takes nothing of it: on 26 November a session moved a tree of
+6,122 MiB into a folder of its own naming there, and no sweep said
+so for twenty days. They are walked to 20,000 entries between
+them and no further, and one not counted whole is marked `more`.
+The names the harness
+does write there are the rows of `lib/core/work/work-names.ts`,
+and a writer that makes a new folder adds its row.
+
 ## Trees Whose Sessions Have Ended
 
 When a session starts in a pi host, the records of the trees it holds
@@ -572,32 +639,94 @@ what a sweep takes, have no branch to drop.
 A tree a session's folder lies in is kept while that session may work
 there again: one on the mesh, one nobody closed, one a host keeps
 for its resume, and one parked, which a wake takes up where it left.
-A parked session's record counts its folder for seven days from its
-park, and not at all once its quest is concluded or retired. It had
-no clock: on 16 December a Mac's records still named three sessions
-parked 17, 21 and 28 November. No boot starts the seven days again,
-as one does the day a parked session keeps the trees its record
-names, or a machine booted each week would free nothing. The days
-bound the record alone. A park the mesh still shows counts its
-folder through that with no clock: its marker stands until the next
-boot, and for good on a machine that won't say when it booted. A Mac
-says so since 16 December 2026 (`lib/internal/machine/booted.ts`):
-until then its markers stood for good, and 43 of the 48 one Mac held
-that day were of earlier boots, each keeping every tree its session
-had cut. So does one a host's roster keeps. A quest's sealing reads the
-records itself and keeps its own day for a parked one. A tree freed
-this way goes by the rules above, so work is put aside, never
-removed. A session woken after that finds its folder gone: reopening
-its quest starts a session afresh in place of it, and its tree is
-cut again at its branch when asked for, without what its builds
-left there. The log line's `parkedFolders` says the days, how many
-parked sessions' folders counted for nothing by being past them
-(`aged`) or on a finished quest (`sealed`), and the first five of
-those `sessions` by id. Its `booted` says when the machine says it
+A parked session's folder counts for seven days from its park, and
+not at all once its quest is concluded or retired. It had no clock:
+on 16 December a Mac's records still named three sessions parked 17,
+21 and 28 November, and its mesh showed 47 parked more than seven
+days. No boot starts the seven days again, as one does the day a
+parked session keeps the trees its record names, or a machine booted
+each week would free nothing. The days bound its record and its
+presence on the mesh alike: a park the mesh shows, by a marker that
+stands until the next boot, and for good on a machine that won't say
+when it booted, is timed by that marker, so one whose
+marker isn't read here, as another machine's, is never aged. A Mac
+says when it booted since 16 December 2026
+(`lib/internal/machine/booted.ts`): until then its markers stood for
+good, and 43 of the 48 one Mac held that day were of earlier boots,
+each keeping every tree its session had cut. One a
+host's roster keeps counts its folder through that with no clock. A
+quest's sealing reads the records itself and keeps its own day for a
+parked one. A tree freed this way goes by the rules above, so work
+is put aside, never removed. The log line's `parkedFolders` says the
+days, how many parked sessions' folders counted for nothing by being
+past them (`aged`) or on a finished quest (`sealed`), and the first
+five of those `sessions` by id; then, where the mesh still showed
+any of them parked, how many (`shownParked`) and the first five
+(`shownSessions`). Its `booted` says when the machine says it
 booted, the boot the run judged every marker by, or null where it
 says none: a run with none keeps every park marker and every parked
 session's trees, as a Mac did until that day and does again while
 its `sysctl` gives no answer.
+
+Only the keeping by its folder ends so. A tree whose record names a
+parked session is kept as before, since every session the mesh
+shows counts as live, parked or not: what goes after the seven days
+is a tree another session cut, or one whose record names nobody,
+that the park only stood in.
+
+A park past its days may still be woken, and a pi can't begin in a
+folder that is gone, so the sweep that takes a tree such a park
+stood in makes the park's folder again as its run ends, empty but
+for one file, `.pi-tree-taken`: what took the tree, where its work
+is (its branch, the remote or the ref it was put aside under) and
+how to cut it again. A run also makes the folder of an aged park it
+finds gone among the work tool's own trees, under a name the tool
+gives one, with no tree cut there since: a run that ended between
+its take and its line, a reclaim or a release leaves that, and its
+file says that nothing recorded what took the tree and names the
+sweep's log. A session that starts there is told the file's words
+before its first turn, under a line saying they were read from that
+file, in a message that starts no turn, steered into the run where
+one began before the start was reached; no more of a file is told
+than a sweep writes, 24 lines each short of 240 characters. Its
+name is struck from the file, which goes with the last name.
+
+A finished quest's park gets no folder. Sealing a quest wakes each
+session parked with it, which ends itself while its tree stands
+(`../quest-workflow/ends-with-quest.ts`), so one still shown parked
+has no wake left to start it there, and reopening its quest starts
+a session afresh. Nor does a park left out by its record alone,
+whose marker a boot cleared.
+
+The folder is the sweep's to take away, kept as a row of
+`tree-taken.json` beside the log. It goes once no session its file
+names can still be woken there (its park ended or cleared, or its
+log gone), no park of any age stands in the tree's place, so a
+session told and parked there again keeps it, and nothing stands in
+it. What a hand put there stays, with its row, so the pass that
+finishes stopped removals, which leaves a row's folder be, never
+takes it. The work tool's cut at the tree's path clears the folder
+first and cuts into the top that stays; while a session stands in a
+folder below the top, which a cut removes, it refuses and says so.
+The log line's `treeTaken` counts the folders a run `made`, naming
+the first five, those it couldn't make (`unmade`, `unmadeAt`: a
+link or a file on the way, or the trees' folder gone), how many
+`stand` and the trees whose place `went`.
+
+Where it stops. Between a take and the end of its run the folder is
+not there, and a wake in those minutes fails as it did before. A
+cut by another provider, as World's, does not clear the folder; its
+file says to cut under another name or remove it first. A cut at
+the tree's path before its park is woken clears the file unread:
+the session then wakes in the tree cut there, and where its work
+was put aside under a ref only the sweep's log names that ref. A
+park not yet woken below a tree's top loses its folder to such a
+cut, and the next run makes it again only if the tree has gone
+again. A finished quest's park whose wake at the sealing failed
+starts where its tree was and fails. A revert of this change leaves
+the folders and `tree-taken.json` where they are: the rows name
+each one, and the code before it refuses a cut over one until its
+stopped-removals pass takes it a day on.
 
 A host's own sweep paces its takes where no sweeper outside the hosts
 has said it starts on the machine (`host-paced.ts`). That sweeper is
@@ -630,11 +759,22 @@ it loads, a host's sweep is as it was.
 The numbers these newer rules go by are rows of one table
 (`lib/core/work/sweep-numbers.ts`):
 
-| Row                     | Number | What it bounds                                     |
-| ----------------------- | ------ | -------------------------------------------------- |
-| `parkedFolderDays`      | 7      | Days a parked session's folder keeps its tree      |
-| `hostPacedTakes`        | 5      | Tries a run of a host's sweep at work or no remote |
-| `hostPacedPauseSeconds` | 2      | Seconds a host's own sweep waits between two takes |
+| Row                     | Number | What it bounds                                         |
+| ----------------------- | ------ | ------------------------------------------------------ |
+| `parkedFolderDays`      | 7      | Days a parked session's folder keeps its tree          |
+| `hostPacedTakes`        | 5      | Tries a run of a host's sweep at work or no remote     |
+| `hostPacedPauseSeconds` | 2      | Seconds a host's own sweep waits between two takes     |
+| `setAsideDays`          | 7      | Days a tree set aside stands, from its newest write    |
+| `checkoutMinutes`       | 2      | Minutes from its start a checkout's file is written in |
+| `hashedFileMb`          | 100    | MiB of one file hashed; a longer one is moved out      |
+| `setAsideTakes`         | 3      | Trees set aside one sweep reads whole to take back     |
+| `setAsideTakeMinutes`   | 5      | Minutes one sweep spends taking trees set aside        |
+| `setAsideMarkMinutes`   | 60     | Minutes a take's mark holds another sweep off          |
+| `packIndexesRead`       | 64     | Pack indexes of one repository a take holds open       |
+| `keptOutPathsSaid`      | 20     | Paths moved out of one tree that a line names          |
+| `countedEntries`        | 20,000 | Entries walked for each count a sweep's line carries   |
+| `takenLineChars`        | 240    | A line told of a taken tree runs short of this         |
+| `takenLinesMost`        | 24     | Lines of a folder's file a session is told             |
 
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was

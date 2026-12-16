@@ -90,16 +90,15 @@ feed speaks.
   none, which no watch follows, waits for the walk of every folder,
   up to six hours (`SWEEP`, `src/ingest.rs`), and the instant vouches
   for no session begun there since. A folder the walk can't list, a
-  folder's entry it can't read and a log it can't look at, among this
-  machine's own sessions and under an agents' pattern alike, are each
-  passed over and counted, so such a read is not whole; only where
-  nothing is there, or what is there is no folder, is there nothing
-  to count. A folder passed over is said in the journal once while it
-  stands so, and never settles, so every read counts it until it
-  lists. A read that can't list this machine's own sessions is no
-  read at all, though it still reads every other log it found. The
-  instant is at the status's top, and
-  beside it `logsUnread`, how many logs and folders the last read
+  folder's entry it can't read and a log it can't look at, wherever
+  it looks, are each passed over and counted, so such a read is not
+  whole; only where nothing is there, or what is there is no folder,
+  is there nothing to count, or a link's own text leads out of its
+  pattern's root. One passed over is journalled once while it stands
+  so and after each sweep, and its run never settles, so every read
+  counts it. A read that can't list this machine's own sessions is no
+  read, though every other log is read. The instant is at the
+  status's top, and beside it `logsUnread`, how many logs and folders the last read
   passed over, left out where no read has ended or the last couldn't
   list this machine's own sessions: the status is written every pass
   and its beats carry both. The collection says neither: a stamp there
@@ -129,9 +128,9 @@ feed speaks.
   session named none in it, and then none stands though an earlier
   hour named one. A run with no recorded starter is on none. A run's
   agent billed in an hour it has no turn in is on the quest its own
-  log served by then, and on its run's where it served none. Spend on
-  no quest is no quest's, so the quests'
-  sum can be under the sessions'; it can be over too, by a run no
+  log named in its last hour spent, else its run's. Spend on no
+  quest, or an empty id, is no quest's, so the quests' sum can be
+  under the sessions', or over, by a run no
   session is recorded as starting whose agent's log names a quest.
   `questsOverNames` says `month`: each quest that spent a cent this
   month in a log this watch reads is named. It vouches for less than
@@ -274,7 +273,8 @@ feed speaks.
   else the one the nearest budget entry among its ancestors names, which
   the harness writes as a session's budget changes; else the default. A
   run's agent whose log names none draws on what its session did at that
-  hour. A name nobody declared counts as itself, shown as undeclared, so
+  hour, the default where none started its run. A name nobody declared
+  counts as itself, shown as undeclared, so
   the budgets always sum to the whole. A feed's bill and caps are its
   budget's unless a record names another; a budget no feed bills is
   estimated from the logs; a plan's turns cost nothing but its price,

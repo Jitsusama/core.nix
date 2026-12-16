@@ -65,7 +65,6 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.cadence
           core.homeModules.chrome
           core.homeModules.code-health
-          core.homeModules.elsewhere
           core.homeModules.health
           core.homeModules.local-sites
           core.homeModules.lock-follows
@@ -75,6 +74,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.passwords
           core.homeModules.people
           core.homeModules.pineapple
+          core.homeModules.quest-backup
           core.homeModules.secret-asks
           core.homeModules.session-backup
           core.homeModules.slack
@@ -84,6 +84,12 @@ nixpkgs.lib.nixosSystem {
         ];
         # A throwaway item made for trying the release line, as a machine names its own.
         jitsusama.secret-asks.item = "op://Private/Release Test/password";
+        # Where its quest records are backed up and who can open them, as a
+        # machine names its own.
+        jitsusama.quest-backup = {
+          remote = "https://git.example/joel/quests.git";
+          recipients = [ "age1example" ];
+        };
         # The origin its agents' model requests are relayed to, as a machine
         # names its own.
         jitsusama.model-relay.origin = "https://models.example";

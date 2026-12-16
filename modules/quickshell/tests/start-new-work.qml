@@ -1,14 +1,18 @@
 // Start New Work, Agents' act that begins new work from a link or words, run
 // in Qt's own JavaScript engine, the one the shell runs it in. The
 // `start-new-work-asks-only-a-sprout` check copies
-// modules/quickshell/launcher/Sprouting.js, Openings.js and StartSaid.js,
-// tests/lib/Expect.js
+// modules/quickshell/launcher/Sprouting.js, Openings.js, StartSaid.js and
+// StartsLeft.js, tests/lib/Expect.js
 // and Agents' words, as words.json, beside this file and runs it offscreen.
+// Long because one copy of Agents' words and one set of made answers stand
+// under every case of a start, from its ask to its end, and a second file
+// would make both again.
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Openings.js" as Openings
 import "launcher/Sprouting.js" as Sprouting
 import "launcher/StartSaid.js" as StartSaid
+import "launcher/StartsLeft.js" as StartsLeft
 
 QtObject {
     // A case that doesn't hold throws, and ends the test as a failure.
@@ -430,22 +434,78 @@ QtObject {
         const opened = ["opening", "up", "upLater", "unopened", "lost"];
         Expect.same("each word an opening says is written",
             opened.filter(key => String(written[key] ?? "").trim() === ""), []);
-        Expect.same("each said once it's up names its session",
-            ["up", "upLater"].filter(key => !String(written[key]).includes("{title}")), []);
-        const full = { machine: "kestrel", title: "Olga's access", minutes: "15" };
-        // Agents.qml's said() gives every word a title, empty until the session is up, so
-        // only the up words may name one, or a word said before would show it blank.
-        Expect.same("only an up word names the title it's given", opened.filter(key =>
-            String(written[key]).includes("{title}")), ["up", "upLater"]);
+        const upSaid = ["opening", "up", "upLater"];
+        Expect.same("each said once it's up opens with its cell, so its address is read first",
+            upSaid.filter(key => !String(written[key]).startsWith("{cell} ")), []);
+        // The row keeps these words after the notice has gone, so they name the act that
+        // is there whenever he reads them.
+        Expect.same("one left for him says which act opens it, wherever he reads it",
+            ["up", "upLater"].filter(key => !String(written[key])
+                .includes("Go To in Agents opens it")), []);
+        const cell = Openings.cellSaid("TIDE01", "Olga's keys");
+        const full = { cell: cell, machine: "kestrel", minutes: "15" };
+        // Agents.qml's said() gives every word a cell, empty until the session is up, so
+        // only the words said then may name one, or a word said before would show it blank.
+        Expect.same("only a word said once it's up names the cell it's given",
+            opened.filter(key => String(written[key]).includes("{cell}")), upSaid);
+        Expect.same("a cell is said by its address, then what it's for", cell,
+            "TIDE01 \u00b7 Olga's keys");
+        Expect.same("one whose session names only its address again says it once",
+            [Openings.cellSaid("TIDE01", "TIDE01"), Openings.cellSaid("TIDE01", "")],
+            ["TIDE01", "TIDE01"]);
         Expect.same("each is filled whole", opened.filter(key =>
             Openings.filled(written, key, full).includes("{")), []);
 
         // How an opening's words are filled and where they're said.
-        Expect.same("a title is only text, its $ patterns kept", Openings.filled(
-            { up: "{title} is up on {machine}" }, "up", { machine: "k", title: "a $& b $$" }),
+        Expect.same("a cell's name is only text, its $ patterns kept", Openings.filled(
+            { up: "{cell} is up on {machine}" }, "up", { machine: "k", cell: "a $& b $$" }),
             "a $& b $$ is up on k");
         Expect.same("a name not given is filled with nothing",
             Openings.filled({ lost: "{minutes} min" }, "lost", {}), " min");
+        Expect.same("an up word says its session's address before what it's for", Openings.filled(
+            written, "up", full).startsWith("TIDE01 \u00b7 Olga's keys started on kestrel"), true);
+
+        // Which end a start's answer is, if any yet, so each start is journalled once.
+        const startedBy = held => ({ started: true, machine: "kestrel", held: held });
+        const silent = { started: false, unanswered: true, why: "nothing answered" };
+        Expect.same("one started held has no end until its cell stands or is lost",
+            Openings.endOf(startedBy("h1"), false), null);
+        Expect.same("one started with no hold ends there, nothing to watch it by",
+            Openings.endOf(startedBy(""), false), { machine: "kestrel", unheld: true });
+        Expect.same("one refused ends in the node's why",
+            Openings.endOf({ started: false, why: "no" }, false), { why: "no" });
+        Expect.same("one the daemon heard go unanswered ends so",
+            Openings.endOf(silent, false), { unanswered: true });
+        Expect.same("one that asks where, or that may yet be answered, has not ended",
+            [Openings.endOf({ started: false, why: "no" }, true), Openings.endOf(silent, true)],
+            [null, null]);
+
+        // The journal's line at a start's end: the seconds since his Return, and which end.
+        const endOf = Openings.endLine;
+        Expect.same("no end, or no Return this shell heard, is no line",
+            [endOf(1000, 2000, null), endOf(undefined, 2000, { why: "no" })], [null, null]);
+        Expect.same("one started with no hold says so after its machine",
+            endOf(0, 2000, { machine: "kestrel", unheld: true }),
+            "new work asked 2 s before started on kestrel, with no hold to find its cell by");
+        Expect.same("one unanswered says it may yet start", endOf(0, 50000, { unanswered: true }),
+            "new work asked 50 s before went unanswered, and may yet start");
+        const stands = how => ({ address: "TIDE01", machine: "kestrel", how: how });
+        Expect.same("a start whose cell opened where he is says its address, its machine and so",
+            endOf(1000, 5400, stands(Openings.OPENED)),
+            "new work asked 4 s before is TIDE01 on kestrel: its cell is opened where he is");
+        Expect.same("one he had left says its address was said and nothing moved",
+            endOf(1000, 61000, stands(Openings.SAID)),
+            "new work asked 60 s before is TIDE01 on kestrel: "
+                + "its address is said, nothing moved under him");
+        Expect.same("one started whose cell never stood is a line of its own, not silence",
+            endOf(0, 900000, { machine: "kestrel", minutes: 15 }),
+            "new work asked 900 s before started on kestrel, but no cell stood in 15 min");
+        Expect.same("one not started says why, in the node's words",
+            endOf(2000, 2400, { why: "nowhere: skiff is out of reach" }),
+            "new work asked 0 s before wasn't started: nowhere: skiff is out of reach");
+        Expect.same("a clock set back since his Return counts no time before it",
+            endOf(5000, 1000, { why: "its node's answer couldn't be read" }),
+            "new work asked 0 s before wasn't started: its node's answer couldn't be read");
         Expect.same("an act unpressed since says", Openings.saysOnAct({ a: 100 }, "a", 200),
             true);
         Expect.same("an act never pressed says", Openings.saysOnAct({}, "a", 200), true);
@@ -767,5 +827,42 @@ QtObject {
         Expect.same("then minutes and seconds", StartSaid.waited(began, began + 65000),
             "1 min 05 s");
         Expect.same("never less than nothing", StartSaid.waited(began, began - 5000), "0 s");
+
+        // A cell he started and left is held for For You until he's been to it.
+        const leftBar = { address: "Ab12Cd", title: "fix the bar", machine: "laptop", at: began };
+        const leftOne = StartsLeft.left([], leftBar);
+        Expect.same("a cell he left is held as it was said, its address as its session's",
+            leftOne, [leftBar]);
+        const leftTwo = StartsLeft.left(leftOne,
+            { address: "EF34GH", title: "", machine: "cloud", at: began + minute });
+        Expect.same("a second is held after it, the oldest first",
+            leftTwo.map(one => one.address), ["Ab12Cd", "EF34GH"]);
+        Expect.same("one left again at an address is held once, as it was last said",
+            StartsLeft.left(leftTwo, { address: "AB12CD", title: "mend the bar",
+                machine: "laptop", at: began + minute }).map(one => one.title),
+            ["", "mend the bar"]);
+        Expect.same("a start that names no cell is none to hold, and the list is the same one",
+            StartsLeft.left(leftTwo, { address: "", title: "x", machine: "laptop", at: began })
+                === leftTwo, true);
+        Expect.same("nor is one with no time it came up",
+            StartsLeft.left(leftTwo, { address: "IJ56KL", title: "x", machine: "laptop" })
+                === leftTwo, true);
+        Expect.same("he's been to one, in either case of its address, and it's held no more",
+            StartsLeft.without(leftTwo, "ab12cd").map(one => one.address), ["EF34GH"]);
+        Expect.same("been to a cell that isn't held, the list is the same one, so nothing "
+            + "bound to it is made again", StartsLeft.without(leftTwo, "ZZ99ZZ") === leftTwo, true);
+        Expect.same("a cell that has ended is held no more",
+            StartsLeft.standing(leftTwo, ["ef34gh", "MN78OP"]).map(one => one.address),
+            ["EF34GH"]);
+        Expect.same("while each still stands the list is the same one",
+            StartsLeft.standing(leftTwo, ["AB12CD", "EF34GH"]) === leftTwo, true);
+        Expect.same("what's written is read back whole by the next shell",
+            StartsLeft.read(JSON.stringify(leftTwo)), leftTwo);
+        Expect.same("a file that holds no list holds none",
+            [StartsLeft.read(""), StartsLeft.read("{"), StartsLeft.read("{\"address\":\"A\"}")],
+            [[], [], []]);
+        Expect.same("and one out of shape in a list is left out of it",
+            StartsLeft.read(JSON.stringify([{ address: "QR90ST" }, leftBar, null, 4]))
+                .map(one => one.address), ["Ab12Cd"]);
     }
 }

@@ -30,6 +30,11 @@
  * takes the answer with it, so the session sweeps all of it again until
  * the next one is asked.
  *
+ * While the node holds the presence, each refusal this harness makes
+ * the session because its machine is a cloud room is said on the same
+ * connection, by its kind's name, for the node to count
+ * (`worker-unlike.ts`). It is written and never waited on.
+ *
  * The node judges everything a worker says (who it may write to, as
  * whom, which intents), so nothing here decides what reaches it. What
  * it hands over is judged here only as far as keeping it safely: an id
@@ -51,6 +56,11 @@ import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
 import { uncountedIn, uncountedText } from "./worker-uncounted.ts";
+import {
+	createUnlikeSayer,
+	type UnlikeKind,
+	unlikeSaidBy,
+} from "./worker-unlike.ts";
 
 /** How long a dropped connection waits before it is first opened again. */
 export const FIRST_RETRY_MS = 1000;
@@ -195,6 +205,7 @@ type Awaited =
 	| { readonly kind: "presence"; readonly groups: readonly string[] }
 	| { readonly kind: "leases" }
 	| { readonly kind: "tidies" }
+	| { readonly kind: "unlike"; readonly said: UnlikeKind }
 	| { readonly kind: "send"; readonly message: Message };
 
 /** Opens a session's link to its node's worker socket. */
@@ -308,6 +319,20 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		write(held, { Tidies: {} });
 	};
 
+	/**
+	 * Say a refusal this harness made to the node, where it holds the
+	 * presence: one made while it holds none is not counted, since the
+	 * node refuses the ask on a connection with no presence.
+	 */
+	const unlike = createUnlikeSayer();
+	const sayUnlike = (kind: UnlikeKind) => {
+		if (closed || !holding || !unlike.says(kind)) return;
+		if (held === undefined || held.connecting) return;
+		awaited.push({ kind: "unlike", said: kind });
+		write(held, { Unlike: { kind } });
+	};
+	unlikeSaidBy(sayUnlike);
+
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
 		write(socket, { Send: { message } });
@@ -340,6 +365,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			tidying = kinds.length > 0;
 			return tell(() => options.tidies?.(kinds));
 		}
+		if (asked.kind === "unlike") return unlike.answered(asked.said, line);
 		if (asked.kind === "presence") {
 			if (reply.ok) {
 				retries.hold = firstRetry;
@@ -447,6 +473,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 				tell(() => options.tidies?.([]));
 			}
 			leases.dropped();
+			unlike.dropped();
 			watching?.destroy();
 			const unanswered = awaited
 				.splice(0)
@@ -609,6 +636,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		close() {
 			if (closed) return;
 			closed = true;
+			unlikeSaidBy(undefined, sayUnlike);
 			leases.close();
 			clearTimeout(again);
 			clearTimeout(watchAgain);
@@ -683,6 +711,10 @@ export function refusalText(refusal: Refused): string {
  * The watch (`skipsOverlong`) drops that one line through its end and
  * reads on: hung up, it would ask again from where it took up and hear
  * the same line, again and again, and nothing after it.
+ *
+ * A line comes in pieces, each searched for its end alone and all
+ * joined once: joined and searched whole at every piece, a line near
+ * the most would cost the square of its length (`hearAt`, node.ts).
  */
 function lines(
 	socket: Socket,
@@ -695,47 +727,63 @@ function lines(
 	},
 ): (chunk: string) => void {
 	const { what, most } = reads;
-	let said = "";
+	// The line that hasn't ended yet, as it came, and how long it is.
+	let pieces: string[] = [];
+	let length = 0;
 	// Whether what comes until the next end of line belongs to one dropped.
 	let skipping = false;
+	const forget = () => {
+		pieces = [];
+		length = 0;
+	};
+	/** Tells a line past the most, answering whether the reading goes on. */
+	const overlong = (): boolean => {
+		forget();
+		if (reads.skipsOverlong === true) {
+			refuse({
+				what: "unkept",
+				why: `the node said it in a line over ${most} characters, which was dropped`,
+			});
+			return true;
+		}
+		refuse({ what, why: `it said a line over ${most} characters` });
+		socket.destroy();
+		return false;
+	};
+	const hear = (line: string) => {
+		if (line.trim() === "") return;
+		try {
+			each(line);
+		} catch (error) {
+			refuse({ what, why: `a line it heard failed: ${String(error)}` });
+		}
+	};
 	return (chunk) => {
 		if (socket.destroyed) return;
-		said += chunk;
-		for (;;) {
-			const end = said.indexOf("\n");
+		let from = 0;
+		for (
+			let end = chunk.indexOf("\n");
+			end >= 0;
+			end = chunk.indexOf("\n", from)
+		) {
+			const ended = length + end - from;
+			pieces.push(chunk.slice(from, end));
+			from = end + 1;
 			if (skipping) {
-				said = end < 0 ? "" : said.slice(end + 1);
-				if (end < 0) return;
 				skipping = false;
-				continue;
-			}
-			if ((end < 0 ? said.length : end) > most) {
-				if (reads.skipsOverlong === true) {
-					refuse({
-						what: "unkept",
-						why: `the node said it in a line over ${most} characters, which was dropped`,
-					});
-					skipping = true;
-					continue;
-				}
-				refuse({ what, why: `it said a line over ${most} characters` });
-				said = "";
-				socket.destroy();
-				return;
-			}
-			if (end < 0) return;
-			const line = said.slice(0, end);
-			said = said.slice(end + 1);
-			if (line.trim() !== "") {
-				try {
-					each(line);
-				} catch (error) {
-					refuse({
-						what,
-						why: `a line it heard failed: ${String(error)}`,
-					});
-				}
+				forget();
+			} else if (ended > most) {
+				if (!overlong()) return;
+			} else {
+				const line = pieces.join("");
+				forget();
+				hear(line);
 			}
 		}
+		if (skipping || from >= chunk.length) return;
+		pieces.push(chunk.slice(from));
+		length += chunk.length - from;
+		// Past the most with no end yet: held no longer, its tail no line.
+		if (length > most) skipping = overlong();
 	};
 }

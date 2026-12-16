@@ -303,7 +303,10 @@ export async function startHostProgram(
 		},
 		// One conversation's throw ends only it, never the host's other conversations.
 		faults: process,
-		contain: (sessionId, error) => screens.faulted(sessionId, error),
+		// One with no screen has none to contain it in, so it is contained as it is.
+		contain: (sessionId, error) =>
+			screens.faulted(sessionId, error) ||
+			(engine?.faulted(sessionId, error) ?? false),
 		// Loaded only as it runs, since it reads the quests the start never needs.
 		keepsStanding: async (say) => {
 			const { keepStandingHere } = await import("./keep-standing.ts");

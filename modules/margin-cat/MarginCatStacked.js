@@ -36,6 +36,8 @@ const GRABS = 34;
 const AWAY = 120;
 // How far across a corner it reaches as it drops past one, in its widths.
 const REACHES = 1;
+// A move begun with no slide under way: what ranBefore() says of none.
+const REST = { off: 0, net: 0 };
 // How much of itself it puts over the screen's edge as it peeks in: half,
 // its ears and its eyes, which sit low in its face, a cell and a drawing
 // of its paws each CREEPS 60 Hz frames, so the first is seen as long as
@@ -193,19 +195,27 @@ function comesIn(from, at, holds) {
     return { way, side };
 }
 
-// A move between workspaces, `at.way` 1 to the one below and -1 to the
-// one above, from `from` on `at.was`'s tiles to its seat `to` on
-// `at.now`'s, as MarginCatPaths.js's moves() takes it. It's walked as
-// one screen; with nowhere to go yet it rides its window off the top, or
-// up off the bottom, on niri's spring. With no way it can find, it's
-// MarginCatPaths.js's move.
+// A move between workspaces, `at.way` how many down (1 to the one below)
+// or, under nought, up (-1 to the one above), from `from` on `at.was`'s
+// tiles to its seat `to` on `at.now`'s, as MarginCatPaths.js's moves()
+// takes it. It's walked as one screen; with nowhere to go yet it rides
+// its window off the top, or up off the bottom, on niri's spring. With
+// no way it can find, it's MarginCatPaths.js's move.
+//
+// A jump of several, by a workspace's number, is one slide of niri's
+// past all between (its monitor.rs), so the one it leaves goes that many
+// times as far in the same while, and it with it (Joel, 2026-12-16:
+// "stays fixed on the screen when moving workspaces").
 function moves(from, to, at) {
     const down = at.way > 0;
     if (at.way === 0 || at.was === undefined) {
         return Paths.moves(from, to, at);
     }
     const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
-    const lift = down ? apart(at) : -apart(at);
+    // Begun before another's slide was done, the one it left has what was
+    // left of that to go too (ranBefore).
+    const before = at.before ?? REST;
+    const lift = (before.net + at.way) * apart(at) + before.off;
     // Told of the slide late by about `at.ahead`, it errs where an error
     // falls in the gap between the workspaces: down a frame further on, so
     // the window it stands on never rises over it, and up no further, as
@@ -226,14 +236,59 @@ function moves(from, to, at) {
             { facing: coming.way.facing }));
         return Object.assign(Ways.timed(way), { way: at.way, ahead: told.ahead, from });
     }
-    if (to === null) {
+    // Moved back to the one it rode off before that slide was done, it
+    // rides home on it and walks on from there, as any walk.
+    if (to === null || before.net + at.way === 0) {
         const way = Ways.begun(at, { x: from.x, y: from.y - lift });
         Ways.leg(way, "rides", way, { ms: MarginCat.slides(spring), slide: () => 0,
             posed: () => null });
+        if (to !== null && !Paths.there(way, to, at)) {
+            Paths.onward(way, to, Object.assign({}, at, { cols: Paths.columns(at.now, 0),
+                hurried: false }));
+        }
         return Object.assign(Ways.timed(way), told);
     }
     const route = crosses(from, to, Object.assign({}, at, { spring, lift }));
     return route === null ? Paths.moves(from, to, at) : Object.assign(route, told);
+}
+
+// How far down the screen niri's slide has carried the workspace a move
+// left, `t` ms in, in pixels: up, under nought, on a move down. What lay
+// or stood beside it there rides off that far with its window rather than
+// staying on the glass (Joel, 2026-12-16: "same with the dog & mail
+// &etc"). Null once the slide's done: all of it is out of sight, or home
+// (backHome). A move begun before another's was goes on from where that had the
+// workspaces (`at.before`, ranBefore), as niri's spring does, from rest
+// there (its monitor.rs, activate_workspace_with_anim_config): what rode
+// off is drawn on from there, never put back on the glass.
+function leftBy(route, t, at) {
+    const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
+    const slid = MarginCat.slid(t + (route.ahead ?? 0), spring);
+    return slid >= 1 - spring.epsilon ? null : between(route, slid, at);
+}
+
+// How far down it is with `route`'s slide `slid` of the way through, from
+// where the move before had it to its place past the one in front now.
+function between(route, slid, at) {
+    const before = at.before ?? REST;
+    return before.off - ((before.net + route.way) * apart(at) + before.off) * slid;
+}
+
+// What a move begun `t` ms into the move `route` goes on from: how far
+// `off` the workspace first left was then, and how many down from it
+// (`net`) `route` was going; null, from rest, once that slide was done. niri
+// set the next off as early as it did `route`, so it's `t` in, no `ahead` more.
+function ranBefore(route, t, at) {
+    const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
+    const slid = MarginCat.slid(t, spring);
+    return slid >= 1 - spring.epsilon ? null
+        : { off: between(route, slid, at), net: (at.before ?? REST).net + route.way };
+}
+
+// Whether the workspace first left is in front again as `route`'s slide
+// ends: what rode off with it is home where it stood, not out of sight.
+function backHome(route, at) {
+    return (at.before ?? REST).net + route.way === 0;
 }
 
 // The quickest way down or up from `from` to `to`, each foot it can drop
@@ -331,7 +386,7 @@ function catches(x, now, at) {
         for (const side of [-1, 1]) {
             const corner = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.rows[0].top - at.tall, row: 0, how: "grabs" };
-            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.onScreen(corner.x, at)
+            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.hangs(column, side, at)
                 && Falls.within(corner, now, at) === null) {
                 corners.push(corner);
             }
@@ -363,7 +418,7 @@ function sides(now, at) {
         for (const side of [-1, 1]) {
             const foot = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.bottom - at.tall, row: column.rows.length - 1, how: "grabs" };
-            if (Routes.onScreen(foot.x, at) && Falls.within(foot, now, at) === null) {
+            if (Routes.hangs(column, side, at) && Falls.within(foot, now, at) === null) {
                 feet.push(foot);
             }
         }
@@ -373,12 +428,12 @@ function sides(now, at) {
 
 // From out of sight beyond `foot`'s side, the drop or the leap up onto
 // what it `lands` on, and on to its seat `to`, timed: null where there's
-// no way on from there.
+// no way on from there. Down, it hangs as on the side it came down by, never the screen's edge.
 function below(foot, lands, to, at) {
     const now = Paths.columns(at.now, 0);
     const up = at.lift < 0;
     const facing = Math.sign(lands.x - foot.x) || Math.sign(to.x - foot.x) || at.facing || 1;
-    const way = peeks(foot.x, up, facing, at);
+    const way = peeks(foot.x, up, foot.side ?? facing, at);
     way.facing = facing;
     Ways.leap(way, lands, 0, up ? "springs" : "drops");
     if (lands.kind === "side") {

@@ -92,16 +92,13 @@ shipped and tested.
   presence as `orchestratedBy`, with nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
-  once when that section changes. A quest whose README says
-  `context-stands: true` adds its own Context after them.
-  Until Monday 16 November 2026, half of WCJQSG's builders
-  (an odd second-to-last hex digit in the session id, all
-  but WCJQSG and 16V6F4) also hear one habit line, sending
-  independent looks in one step, as a trial
-  (`batching-trial.ts`). A quest id on its own line in
-  `mission/trials/batching-out` under the state folder takes
-  that quest's sessions out at their next turn, and
-  `PI_BATCHING_TRIAL=off` ends it everywhere. Every
+  once when that section changes, unless its own quest names
+  a Context to work to (Works to, below), which it reads in
+  their place. One that names none is told, after the rules,
+  that they are there by the mark, a road being taken out,
+  and how to keep them by naming that quest itself. A quest
+  whose README says `context-stands: true` adds its own
+  Context after them. Every
   open marked quest is listed, parents first, in
   `orchestrators.json` in quest-workflow's state folder (its
   id, address, short name, title and parent), looked at again
@@ -121,13 +118,51 @@ shipped and tested.
   it reads what is stated and says how to state one. It asks
   nothing of a quest that states none, and takes parameters the
   tool already declared, which every session sends each turn.
+  A cell's own mission resists change: the cell that stated one
+  changes it only with `reason` the new word that changes it, as
+  it was said. With none, nothing is written and the cell is
+  told to put work beyond its mission to the network as a need.
+  The word is looked for in what came in to its session since
+  (a line the person wrote, a peer's message;
+  `lib/internal/session/word-came-in.ts`), and the change is
+  written either way: the Journey keeps the word beside it,
+  with who said it, or as one this session's log does not
+  hold. Nothing is refused on a word not found, since one
+  really said can lie where the look doesn't reach. A session
+  the quest's record doesn't name states it freely, and a cell
+  takes one so stated as its own once. One that holds a name
+  its cell coined (an id, an address, a path, code) is said
+  again in words that read cold on no word, once, since what
+  it is said into reads cold. A `create` that
+  puts its session on the new quest answers with how to state
+  its mission before other work, and a peer's works-on line
+  says the stated purpose in the summary's place.
+- **Lines**: `lines` reads the lines the person typed that the
+  quest `id` names, else the loaded one, holds whole
+  (`lib/internal/quest/documents/person-lines-said.ts`): how many, how
+  many have nothing live against them, and each as he typed it,
+  those with nothing live first (`limit`, default 10). The
+  harness keeps them as each is read
+  (`extensions/line-needs-workflow`); the quest's cell sets only
+  what stands against one, named by `query`, the start of its
+  sha256, with `status`: live, which is refused unless it names
+  the `machine` a behaviour was read on, when (`since`) and the
+  check that read it (`note`), or dropped, with why (`reason`)
+  and whose word (`name`). Merged is no state. A state is
+  journaled by the line's sum, never its words, and `show` says
+  the count under the quest's page. It takes parameters the tool
+  already declared.
 - **Told its mission**: a session with a quest loaded is told
   what the quest's cell is for and what ends it, or that the
   quest states neither and how to state it, as a standing
   context (`wiring/mission-told.ts`): in its prompt where it has not
   yet talked, once as a message at its next turn where it has,
   and once more when the mission is stated or stated anew. It
-  refuses nothing, and says so. Only the session whose own work
+  refuses nothing, and says so. A cell's own is told as what it
+  weighs everything that comes in against: what a peer's message
+  or a need asks beyond it goes to the network as a need, a line
+  of the person's beyond it too, done here where no cell takes
+  it. Only the session whose own work
   the quest is is asked to state one; one stated from outside
   the quest is said as that session's ask. Each text is quoted,
   and a character nobody sees is said by its number. A session
@@ -143,6 +178,16 @@ shipped and tested.
   orders their work; while a live session signs with its
   address, each of those sessions names it in presence as
   `stewardedBy`, and the mesh's `person` reaches it.
+- **Works to**: `config` with `ref` `works-to=QEST-…` names,
+  in the README of the quest `id` names, the quest whose
+  Context section its sessions read in their prompt as
+  standing rules (`orchestration/standing-rules.ts`), and
+  `works-to=` clears it. Any quest may be named, marked or
+  not, above it or not: it is the quest's own pull, the
+  quest it names is told nothing and orders nothing by it,
+  and it stands whatever mark is set or cleared. One this
+  machine holds no README of is refused, and a carry takes
+  that README with the quest's own.
 
 - **The node's record of an orchestration**: a session with an
   open marked quest loaded tells the mycelium node it heads that
@@ -884,6 +929,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   quest's directory tree.
+- The first quest a session makes on a machine with a worker
+  socket, with no quest loaded, says in its front matter's
+  `split-from` the cell its node counted the session's start
+  toward (`sessions/split-at-birth.ts`), as a quest made from a
+  sprout's seed says the cell the seed names. A lane a cell
+  sprouts there is handed no seed and makes its quest by calling
+  create. It says none where the node names no cell or doesn't
+  answer within three seconds, and in a conversation a host runs.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
@@ -892,7 +945,9 @@ while it waits its turn leaves without running.
   nothing. A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
-  plan unchecked, child quests live, changes it proposed open
+  plan unchecked, child quests live, changes it proposed open,
+  changes it merged that no machine they work at yet holds
+  (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
   the act is held on a row of the session's own, answered
   Conclude It (or Retire It) or Keep It Open, and the session

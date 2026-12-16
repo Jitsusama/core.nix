@@ -88,6 +88,16 @@ It is off until one of these turns it on:
   usual time, since the person may be reading it and would wait out
   its wake at their next key. On macOS every conversation keeps the
   usual limit until a Mac's host survives a park.
+- **On a worker machine** the switch is the machine's own, and until
+  16 December it parked none there but a session it named. A line
+  `on` now parks every session on it by the same rules: half an hour
+  idle, ten minutes once its pi is over a day old, two where the
+  switch names it. No switch written parks none, so it is turned on
+  a machine at a time: on 15 December the 24 sessions of one worker
+  machine rested 407 hours between them and every one held its
+  process, and no session had yet parked there by the clock. What
+  else holds the clock there is said below, with how a session
+  there parks through its node.
 - **A line its person wrote,** typed to it or sent from the
   launcher, has a background host's conversation wait as one a
   window views does for the hour after it: its usual half hour idle
@@ -219,10 +229,67 @@ a worker socket (`MYCELIUM_WORKER_SOCKET`). Its hold may name a wake
 file all the same, and runs the seat through the room's fence program
 in a pid space of its own, so the holder's record never names it: a
 wake file counts only where its holder runs this very pi. There its
-person's Park parks it, and the idle rule only where the switch names
-that seat's session, which is how a wake is proved on one seat; `on`
-alone parks none, since nothing but a steer wakes a seat parked on a
-room yet, and its awake note says so. Asked, it has its node
+person's Park parks it, and so does the idle rule where the switch
+says `on` or names it: on 16 December a session parked on a worker
+machine was woken by a question to its address in 20.2 s and 11.4 s
+and by an answer to a question it had asked in 16.3 s, with what it
+was told kept, and a line that gives no turn left it parked and was
+read at its next wake.
+
+The idle rule parks unasked, with nobody at the machine, so more
+holds it there than holds its person's Park, which asks none of
+this. Its awake note says which:
+
+- **A wake that would not come back as itself**
+  ([`worker-clock.ts`](worker-clock.ts)), read each look from the
+  machine alone: a flag its starter named that a wake drops, a
+  folder gone, a sprout's tree moved off the branch its worker
+  machine cut, and a wake nothing says begins in the folder its
+  conversation was made in (`PI_ROOM_BEGINS_WHERE_HELD`, a carry's
+  own launcher or its sprout's tree). Its holder starts a wake as
+  it starts one made again, and pi stops at a question nobody
+  answers where it finds the conversation among another folder's.
+  A wake names the session with its model flags alone, and the
+  machine's launcher adds its own words again as at its start
+  (`--no-extensions`, `--no-approve`, `--session-dir`, each `-e`,
+  `--skill` and one `--tools`), so those are not lost: read as
+  lost, they kept all 50 idle sessions of the first machine
+  switched on awake, on 16 December. A flag beyond them, such as
+  `--no-tools` or a second `--tools`, is its starter's, and holds
+  the park.
+- **A sense it holds,** which the mesh refuses: its node wakes a
+  parked session each time what it senses moves, and that wake is a
+  turn, where the same word reaching it awake starts none. It holds
+  until a day's count says what those turns cost. One with a job out
+  stays awake as anywhere, so a job's report always finds it.
+- **A node that wouldn't wake it for a message**
+  ([`node-wakes.ts`](../../lib/mesh/node-wakes.ts)): the session
+  asks `mycelium machines <its machine> -o json` and stays awake
+  where the row's `revision` is absent, unread or from before
+  13 December 2026, 18:12:11 UTC, the first build held to wake a
+  parked session for a message. The answer is kept half an hour.
+- **A window joined to it**
+  ([`own-joined.ts`](../../lib/mesh/own-joined.ts)), by its own
+  hold's count of joins in `mycelium holds`: a join is the only
+  sight there is of it, and a window in sight never parks. A hold
+  that says no count is not known, never nobody, and stays awake.
+  The answer is kept five minutes while it holds.
+
+The two that start a program are asked last, once nothing else holds
+it, and each stops the session's own work until it answers, ten
+seconds at the most. A park its node has marked and not yet made is
+still held by a sense said or a window joined meanwhile.
+
+What is read as it parks is not read again at a wake days on. A node
+put back to a build from before the wake leaves what is parked
+unwoken by any message, and a launcher put back to one that begins a
+wake elsewhere wakes it at pi's question: whoever puts either back
+wakes the parked sessions first, by the markers in the park folder.
+Nor is a session parked there woken to end when its quest is
+concluded, as one at home is: its marker names no wake file, so its
+hold stays parked until a message wakes it or it is ended by hand.
+
+Asked, it has its node
 name `pi --session <its id>`, with the model flags, as what the
 hold's next wake starts, then runs `mycelium holds self park`, and
 only then says `parked`, writes its marker and exits

@@ -304,6 +304,57 @@ fn rows_of(network: &Network) -> Vec<Value> {
     rows(network, &Words::launchers())
 }
 
+const PRINTER: &str = "row:home:mac:02:00:00:00:00:70";
+
+#[test]
+fn a_printer_says_what_its_doing_its_ink_and_pages_with_nothing_to_set() {
+    let rows = made();
+    let printer = row(&rows, PRINTER);
+    assert_eq!(
+        (&printer["kind"], &printer["glyph"], side(&printer)),
+        (
+            &json!("printer"),
+            &json!("printer"),
+            vec!["out of paper", "saving power"]
+        ),
+        "a printer isn't a printer, drawn as one, saying what it's doing"
+    );
+    assert_eq!(
+        printer["acts"],
+        json!([{"key": "verb:details", "step": "drawer"}]),
+        "a printer offers more than its details"
+    );
+    assert_eq!(
+        printer["drawer"]["facts"],
+        json!([
+            {"name": "Ink", "said": "colour, 60% left"},
+            {"name": "Ink", "said": "black, 50% left"},
+            {"name": "Pages", "said": "1900 printed"},
+            {"name": "Model", "said": "OfficeJet 3830 All-in-One Printer series"},
+            {"name": "Address", "said": "10.0.0.70"},
+        ]),
+        "a printer's drawer isn't each cartridge, its pages, its model and its address"
+    );
+    let mut network = network();
+    let block = network
+        .devices
+        .iter_mut()
+        .find_map(|device| device.printer.as_mut())
+        .expect("the record's printer");
+    block.state = vec!["ready".to_owned(), "jammed".to_owned()];
+    block.ink[1].state = Some("low".to_owned());
+    let printer = row(&rows_of(&network), PRINTER);
+    assert_eq!(
+        printer["side"],
+        json!([
+            {"said": "ready"},
+            {"said": "jammed"},
+            {"said": "black ink low", "hue": "warning"},
+        ]),
+        "a printer's own word wasn't said as it is, or a low cartridge wasn't said to act on"
+    );
+}
+
 #[test]
 fn each_value_asks_its_change_and_draws_its_control_as_it_will_stand() {
     let rows = made();
@@ -522,33 +573,58 @@ fn a_tv_showing_no_known_app_offers_each_to_open_alone() {
 }
 
 /// A TV owning only to apps the act refuses offers none of them, so its
-/// Apps row says they aren't known, as for a TV owning to none, and
-/// still names the one on screen, by its name, with nothing to close.
+/// Apps row says they aren't known, as for a TV owning to none, or that
+/// they're known once it's on in standby, and still names the one on
+/// screen by its name, with nothing to close. Beside an app the act
+/// takes, a refused one leaves the row saying nothing, or its name while
+/// on screen; and one on screen the TV doesn't list is said only by an
+/// id the act takes, so no unvetted id reaches the launcher as text.
 #[test]
 fn a_tv_owning_only_to_apps_the_act_refuses_says_so_and_names_the_one_on_screen() {
-    let odd = ScreenApp {
-        id: "a:b".to_owned(),
-        name: "Odd".to_owned(),
+    let app = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
     };
+    let (odd, netflix) = (app("a:b", "Odd"), app("3201907018807", "Netflix"));
     let apps = format!("{TELEVISION}:apps");
-    let mut said = Vec::new();
-    for on_screen in [None, Some(odd.clone())] {
+    let (on, standby) = (Some("on"), Some("standby"));
+    let cases = [
+        (on, vec![odd.clone()], None, "not known yet", 0),
+        (on, vec![odd.clone()], Some(&odd), "Odd", 0),
+        (standby, vec![odd.clone()], None, "known once it's on", 0),
+        (on, vec![netflix.clone(), odd.clone()], None, "", 1),
+        (on, vec![netflix.clone(), odd.clone()], Some(&odd), "Odd", 1),
+        (on, Vec::new(), Some(&odd), "not known yet", 0),
+        (on, vec![odd.clone()], Some(&netflix), "3201907018807", 0),
+    ];
+    for (power, owned, on_screen, wanted, rows) in cases {
         let mut network = with_apps(true);
         for device in &mut network.devices {
             if let Some(television) = device.television.as_mut() {
-                television.apps = vec![odd.clone()];
-                television.app.clone_from(&on_screen);
+                television.power = power.map(str::to_owned);
+                television.apps.clone_from(&owned);
+                television.app = on_screen.cloned();
             }
         }
-        let rows = rows_of(&network);
-        let offered = rows.iter().filter(|one| one["parent"] == apps.as_str());
-        said.push((side(&row(&rows, &apps)).join(" "), offered.count()));
+        let listed = rows_of(&network);
+        let offered = listed.iter().filter(|one| one["parent"] == apps.as_str());
+        let asked_odd = listed
+            .iter()
+            .flat_map(|one| one["acts"].as_array().into_iter().flatten());
+        let odd_asks = asked_odd
+            .filter(|act| act["ask"]["app"] == odd.id.as_str())
+            .count();
+        assert_eq!(
+            (
+                side(&row(&listed, &apps)).join(" "),
+                offered.count(),
+                odd_asks
+            ),
+            (wanted.to_owned(), rows, 0),
+            "a TV {power:?} owning to {owned:?} with {on_screen:?} on screen said otherwise, \
+             or offered an app the act refuses"
+        );
     }
-    assert_eq!(
-        said,
-        [("not known yet".to_owned(), 0), ("Odd".to_owned(), 0)],
-        "an app the act refuses was offered, or the Apps row left it unsaid"
-    );
 }
 
 /// The launcher keys each row it makes by its thing, so a house of two

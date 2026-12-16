@@ -9,7 +9,9 @@
 // what is only to read; the pile holds still while the launcher is open, a
 // newcomer joining at its end; ending a letter opens the next, and ]b and [b
 // step and leave it lying; only what can say all six parts opens as a
-// letter; and one whose session left out what led to it says so.
+// letter; and one whose session left out what led to it says so. Then
+// the head an opened letter says above its rows: what led to it, how it
+// stands and since when, and nothing a letter doesn't have.
 import QtQuick
 import "Letters.js" as Letters
 
@@ -28,10 +30,12 @@ QtObject {
     // them.
     readonly property var said: ({
             count: "{at} of {of}",
-            next: "{count} \u00b7 {chord} next",
+            onPath: "\u00b7 {count}",
+            next: "next",
             holds: "holds up {name}",
+            holdsOwn: "holds up its own work",
+            by: "with {names}",
             began: "began {ago}",
-            from: "{kind} \u00b7 from {from}",
             ledLeftOut: "{name} didn't say what led to this"
         })
 
@@ -112,12 +116,17 @@ QtObject {
             + "another a space apart",
             [chord, Letters.chordSaid([{ text: "g" }, { text: "t", after: true }]),
                 Letters.chordSaid(undefined)], ["Super+N", "g t", ""]);
-        check(failures, "said as the place says it, with the key that opens the next while "
-            + "one stands after it",
-            [Letters.countSaid(Letters.placed(first, "a"), said, chord),
-                Letters.countSaid(Letters.placed(first, "d"), said, ""),
-                Letters.countSaid(null, said, chord)],
-            ["1 of 4 \u00b7 Super+N next", "4 of 4", ""]);
+        check(failures, "said after the letter's name on the path, and not at all for one "
+            + "the pile doesn't hold",
+            [Letters.countSaid(Letters.placed(first, "a"), said),
+                Letters.countSaid(Letters.placed(first, "d"), said),
+                Letters.countSaid(null, said)],
+            ["\u00b7 1 of 4", "\u00b7 4 of 4", ""]);
+        check(failures, "the foot names the key that opens the next only while one stands "
+            + "after it, and only where a chord opens it",
+            [Letters.nextKey(chord, said, true), Letters.nextKey(chord, said, false),
+                Letters.nextKey("", said, true)],
+            [["Super+N", "next"], null, null]);
     }
 
     function steps(failures) {
@@ -168,43 +177,10 @@ QtObject {
 
         const noon = Date.parse("2026-12-15T12:00:00Z");
         const ago = at => `${Math.round((noon - at) / 60000)} min ago`;
-        check(failures, "it says what it holds up and since when",
-            Letters.holdsSaid({ holds: "Receipts Filed by Trip", since: "2026-12-15T11:48:00Z" },
-                said, ago), "holds up Receipts Filed by Trip \u00b7 12 min ago");
-        check(failures, "one holding nobody up names nobody, one saying no time says no time, "
-            + "and one saying neither says nothing",
-            [Letters.holdsSaid({ since: "2026-12-15T11:48:00Z" }, said, ago),
-                Letters.holdsSaid({ holds: "The Cloud Machines" }, said, ago),
-                Letters.holdsSaid({}, said, ago)],
-            ["12 min ago", "holds up The Cloud Machines", ""]);
-        check(failures, "what began says when and who is in it, never what it holds up",
-            [Letters.holdsSaid({ began: true, holds: "Ana Lima and 2 others",
-                since: "2026-12-15T11:58:00Z" }, said, ago),
-                Letters.holdsSaid({ began: true, since: "2026-12-15T11:58:00Z" }, said, ago)],
-            ["began 2 min ago \u00b7 Ana Lima and 2 others", "began 2 min ago"]);
-        check(failures, "and what says what he's to do says only that",
-            Letters.holdsSaid({ does: "plug in to keep going", holds: "Reef Quest",
-                since: "2026-12-15T11:48:00Z" }, said, ago), "plug in to keep going");
         check(failures, "since when is said with how long ago",
             Letters.sinceSaid(Date.parse("2026-12-15T11:48:00Z"), () => "11:48", ago),
             "11:48 \u00b7 12 min ago");
-        const names = { holds: "Holds Up", since: "Waiting Since", by: "With", began: "Began" };
-        check(failures, "a drawer's facts are what it holds up and since when, a meeting's who "
-            + "it's with and when it began, and a part it lacks no fact",
-            [Letters.factsSaid({ holds: "Reef Quest" }, names, "11:48 \u00b7 12 min ago"),
-                Letters.factsSaid({ began: true, holds: "Ana Lima" }, names, "11:58"),
-                Letters.factsSaid({ began: true }, names, "11:58"),
-                Letters.factsSaid({}, names, "")],
-            [[{ label: "Holds Up", value: "Reef Quest" },
-                    { label: "Waiting Since", value: "11:48 \u00b7 12 min ago" }],
-                [{ label: "With", value: "Ana Lima" }, { label: "Began", value: "11:58" }],
-                [{ label: "Began", value: "11:58" }], []]);
-        check(failures, "its small line names what triggered it, but not a second time",
-            [Letters.fromSaid({ triggered: "Battery", is: "8% left" }, "yours to do", said),
-                Letters.fromSaid({ triggered: "Design Review", is: "Design Review now" },
-                    "yours to do", said),
-                Letters.fromSaid({ is: "8% left" }, "yours to do", said)],
-            ["yours to do \u00b7 from Battery", "yours to do", "yours to do"]);
+        heads(failures);
 
         const letter = { triggered: "Receipts Filed by Trip", is: line, led: "Eleven name two." };
         check(failures, "a letter saying what led to it says nothing was left out",
@@ -217,6 +193,51 @@ QtObject {
             [Letters.leftSaid({ triggered: "Sign In", is: "Sign In" }, said),
                 Letters.leftSaid({ is: "Sign In" }, said), Letters.leftSaid(null, said)],
             ["", "", ""]);
+    }
+
+    // What a letter says above its rows (Letters.headSaid).
+    function heads(failures) {
+        const since = "11:48 \u00b7 12 min ago";
+        const asked = { triggered: "Receipts Filed by Trip", is: "Which trip?",
+            led: "Eleven of March's receipts\nname two trips.\n\n  Nothing says which paid.",
+            holds: "March's other 140 receipts" };
+        check(failures, "a letter's head says what led to it as one run of words, its lines "
+            + "the head's to break, what it holds up and since when",
+            Letters.headSaid(asked, said, since),
+            { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
+                left: "", stands: "holds up March's other 140 receipts", when: since,
+                hung: [false], apart: [false] });
+        check(failures, "one holding up only the thing its path names says its own work "
+            + "waits, never that name again",
+            Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
+                said, since).stands, "holds up its own work");
+        check(failures, "one whose session left out what led to it says so in that place, "
+            + "and one saying no time says none",
+            Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
+                said, ""),
+            { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
+                when: "", hung: [], apart: [] });
+        check(failures, "what began says who is in it and when it began, never what it "
+            + "holds up",
+            [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
+                Letters.headSaid({ began: true }, said, since)],
+            [{ led: "", left: "", stands: "with Ana Lima and 2 others",
+                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: [] },
+                { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago", hung: [],
+                    apart: [] }]);
+        check(failures, "what says what he's to do leaves that to its row, and says here "
+            + "only what happens otherwise",
+            Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
+                does: "plug in to keep going", led: "left unplugged, the machine stops" },
+                said, ""),
+            { led: "left unplugged, the machine stops", left: "", stands: "", when: "",
+                hung: [false], apart: [false] });
+        check(failures, "a head saying nothing takes no room, and one saying any part does",
+            [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
+                Letters.headSays(null),
+                Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, since)),
+                Letters.headSays(Letters.headSaid(asked, said, ""))],
+            [false, false, true, true]);
     }
 
     function ways(failures) {
@@ -238,10 +259,136 @@ QtObject {
                 Letters.wayOf("machine", [{ name: "Stop" }, { name: "Show", into: "timers" }]),
                 Letters.wayOf("machine", [])],
             [null, { name: "Show", into: "timers" }, null]);
+        const cell = { key: "verb:agent:cell:AB12CD" };
+        check(failures, "under what it is a letter lists what he chooses among: never its "
+            + "way in, which is Return there, nor the door to its cell's page",
+            [Letters.listed("session", [key("answer:0"), key("deal"), cell, key("go"),
+                key("notNow")]),
+                Letters.listed("meeting", [{ name: "Join" }, { name: "Open in Calendar" }]),
+                Letters.listed("machine", [{ name: "Save Power", into: "" }])],
+            [[key("answer:0"), key("deal"), key("notNow")], [{ name: "Open in Calendar" }],
+                [{ name: "Save Power", into: "" }]]);
+        const long = "It counts in both totals, which doubles March's spend in the summary "
+            + "until the split is mended.";
+        check(failures, "what follows an answer is said on one line, as a row says it",
+            [Letters.oneLine("it counts in that trip alone"),
+                Letters.oneLine(`  ${long.replace("which", "\n which")} `),
+                Letters.oneLine(""), Letters.oneLine(undefined)],
+            ["it counts in that trip alone", long, "", ""]);
+        const labels = { options: "Options: {part}.", chooses: "I'd choose: {part}." };
+        const apart = { options: "the first trip; both trips", recommended: "the first trip" };
+        const line = (words, hung) => ({ said: words, hung: hung === true,
+            apart: hung !== true });
+        check(failures, "an ask that serves no answers says the one its session would choose "
+            + "and then the options it listed, each apart under its label; options parted "
+            + "with a semicolon each take a line under the label's, hung, begun with a "
+            + "capital and without the semicolon, and one alone stays on the label's, ended "
+            + "as a sentence",
+            [Letters.labelled(apart, labels),
+                Letters.labelled({ options: " keep it; drop it? " }, labels),
+                Letters.labelled({ options: "keep it" }, labels),
+                Letters.labelled(null, labels), Letters.labelled({}, labels)],
+            [[line("I'd choose: the first trip."), line("Options:"),
+                    line("The first trip", true), line("Both trips", true)],
+                [line("Options:"), line("Keep it", true), line("Drop it?", true)],
+                [line("Options: keep it.")], [], []]);
+        const asks = { led: "Eleven name\n\ntwo trips. ",
+            labelled: Letters.labelled(apart, labels) };
+        const head = Letters.headSaid(asks, {}, "");
+        const bare = Letters.headSaid({ labelled: asks.labelled }, {}, "");
+        check(failures, "its head says each on a line of its own under what led to it, "
+            + "whose own lines are the head's to break, the choice half a line under that, "
+            + "the options' label half a line under the choice and the options hung; whole, "
+            + "they're a paragraph under what led to it",
+            [head.led, head.hung, head.apart, Letters.ledWhole(asks), bare.led, bare.hung,
+                bare.apart, Letters.ledWhole({ led: " Eleven. " })],
+            ["Eleven name two trips.\nI'd choose: the first trip.\nOptions:\nThe first trip\n"
+                + "Both trips", [false, false, false, true, true],
+                [false, true, true, false, false],
+                "Eleven name\n\ntwo trips.\n\nI'd choose: the first trip.\nOptions:\n"
+                + "The first trip\nBoth trips",
+                "I'd choose: the first trip.\nOptions:\nThe first trip\nBoth trips",
+                [false, false, true, true], [false, true, false, false], "Eleven."]);
+    }
+
+    // The choice he may agree to at a press (Letters.goesWith): only of a want that
+    // lists no answer, takes his own words and says the one it would choose.
+    function agrees(failures) {
+        const yes = "Yes, go with your choice: {part}.";
+        const worded = { want: "question@1", choices: [], own: true };
+        const asks = (answers, recommended) => Letters.goesWith({ answers,
+            parts: recommended === undefined ? undefined : { recommended } }, yes);
+        check(failures, "an ask that lists no answer, takes his words and says the one it "
+            + "would choose is agreed to in words that say the choice as its session wrote "
+            + "it, ended once",
+            [asks(worded, " the first trip "), asks(worded, "Keep both."),
+                asks(worded, "keep it\u2026")],
+            [{ choice: "the first trip", words: "Yes, go with your choice: the first trip." },
+                { choice: "Keep both.", words: "Yes, go with your choice: Keep both." },
+                { choice: "keep it\u2026", words: "Yes, go with your choice: keep it\u2026" }]);
+        const listing = Object.assign({}, worded,
+            { choices: [{ value: "first", label: "The First Trip" }] });
+        check(failures, "and no other is: one saying no choice, one that takes no words of "
+            + "his, one listing answers, whose choice is a row, one serving none at all, "
+            + "and none where the words that agree are gone",
+            [asks(worded, " "), asks(worded), asks(Object.assign({}, worded, { own: false }),
+                "the first trip"), asks(listing, "the first trip"), asks(null, "the first trip"),
+                Letters.goesWith({ answers: worded, parts: { recommended: "x" } }, undefined),
+                Letters.goesWith(null, yes)],
+            [null, null, null, null, null, null, null]);
+    }
+
+    // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's
+    // band 48 with 12 over one set apart, a line of what led to it 24, with 12 over and
+    // under them all and one line under them saying how it stands.
+    function rooms(failures) {
+        const head = lines => ({ lines, more: 1, pad: 24, pitch: 24, least: 3 });
+        const row = (tall, below) => ({ tall, below });
+        // What it is, its answers, then Deal With It set apart, In Your Own Words and
+        // Put It Off.
+        const asks = answers => [row(48, false)]
+            .concat(Array.from({ length: answers }, () => row(48, false)))
+            .concat([row(60, true), row(48, true), row(48, true)]);
+        const laid = (answers, lines, most) =>
+            Letters.laid(asks(answers), head(lines), { home: 444, most });
+        check(failures, "a letter whose words and rows the card holds as it opened stands "
+            + "as tall as it opened, all of both on the glass",
+            [laid(2, 3, 600), laid(1, 1, Infinity)],
+            [{ tall: 444, lines: 3, rows: 6 }, { tall: 444, lines: 1, rows: 5 }]);
+        check(failures, "one they don't fit makes the card taller by what is missing, up to "
+            + "what its screen gives, before anything is cut: three answers, then four, "
+            + "then four under six lines",
+            [laid(3, 3, 600), laid(4, 3, 600), laid(4, 6, 600)],
+            [{ tall: 468, lines: 3, rows: 7 }, { tall: 516, lines: 3, rows: 8 },
+                { tall: 588, lines: 6, rows: 8 }]);
+        check(failures, "where the screen's room ends first its other acts go below the "
+            + "fold, the last first, the card at whole rows and its words still whole",
+            [laid(4, 7, 600), laid(4, 9, 600), laid(4, 11, 600)],
+            [{ tall: 564, lines: 7, rows: 7 }, { tall: 564, lines: 9, rows: 6 },
+                { tall: 552, lines: 11, rows: 5 }]);
+        check(failures, "only then are its words cut, to the lines its question and answers "
+            + "leave them, and never under three",
+            [laid(4, 14, 600), laid(4, 14, 380), laid(0, 30, 600)],
+            [{ tall: 600, lines: 13, rows: 5 }, { tall: 360, lines: 3, rows: 5 },
+                { tall: 600, lines: 21, rows: 1 }]);
+        check(failures, "on a screen too small even for three lines over them the lines "
+            + "stay and an answer scrolls, what it is never; fewer than three are whole",
+            [laid(4, 14, 300), laid(4, 14, 100), laid(4, 2, 300)],
+            [{ tall: 264, lines: 3, rows: 3 }, { tall: 168, lines: 3, rows: 1 },
+                { tall: 288, lines: 2, rows: 4 }]);
+        const piece = [row(48, false), row(48, false)];
+        check(failures, "a letter none of whose rows may go below keeps them all, its words "
+            + "cut first, and one with nothing over its rows takes no room for it",
+            [Letters.laid(piece, head(9), { home: 96, most: 240 }),
+                Letters.laid(piece, { lines: 0, more: 0, pad: 24, pitch: 24, least: 3 },
+                    { home: 444, most: 600 })],
+            [{ tall: 240, lines: 4, rows: 2 }, { tall: 444, lines: 0, rows: 2 }]);
     }
 
     function run() {
         const failures = [];
+        rooms(failures);
+        agrees(failures);
         ways(failures);
         kinds(failures);
         order(failures);

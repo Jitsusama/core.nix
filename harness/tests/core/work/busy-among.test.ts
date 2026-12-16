@@ -14,7 +14,7 @@ import {
 	listsFirstProcess,
 	type ProcessReads,
 } from "../../../lib/core/work/busy-among.ts";
-import { recordLeft } from "../../support/sessions-kept.ts";
+import { recordLeft } from "./support/sessions-kept.ts";
 
 /** The link the machine's own process namespace has. */
 const HOST = "pid:[4026531836]";

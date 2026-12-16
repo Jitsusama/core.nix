@@ -412,10 +412,13 @@
         "toTry": "{count} to try",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
+        "answerOwn": "needs your answer \u00b7 in your own words",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
+        "bidPosts": "posts in your name on {change}",
+        "bidDeclines": "posts nothing in your name on {change}",
         "nobody": "nobody's watching this",
         "boot": "after the next boot",
         "switch": "after the next switch",
@@ -611,6 +614,16 @@
       "name": "Recommended"
     },
     {
+      "id": "on:waiting:bidPost",
+      "in": "on:waiting",
+      "name": "Post It in Your Name"
+    },
+    {
+      "id": "on:waiting:bidDecline",
+      "in": "on:waiting",
+      "name": "Post Nothing"
+    },
+    {
       "id": "on:waiting:answers",
       "in": "on:waiting",
       "name": "Answers"
@@ -635,6 +648,33 @@
       "id": "on:waiting:item",
       "in": "on:waiting",
       "name": "Item"
+    },
+    {
+      "id": "on:waiting:waiters",
+      "in": "on:waiting",
+      "name": "Waiting on It"
+    },
+    {
+      "id": "on:waiting:node-says",
+      "in": "on:waiting",
+      "name": "Its Node Says"
+    },
+    {
+      "id": "on:waiting:stands",
+      "in": "on:waiting",
+      "name": "Find Out Why It Isn't Answering",
+      "said": {
+        "atHome": "{name} isn't answering",
+        "session": "{count} session",
+        "sessions": "{count} sessions",
+        "andMore": "{names} and {count} more",
+        "untilAnew": "until it stops answering again"
+      },
+      "tells": {
+        "why": "Its program is still running, but the session in it stopped answering. It may be standing at a question only its own terminal shows.",
+        "go": "Press Return to go to its terminal and read what it waits at.",
+        "clears": "Answer it there. This clears by itself once the session answers again."
+      }
     },
     {
       "id": "for-you:kind:do",
@@ -761,14 +801,13 @@
       "glyph": "forYou",
       "said": {
         "count": "{at} of {of}",
-        "next": "{count} \u00b7 {chord} next",
+        "onPath": "\u00b7 {count}",
+        "next": "next",
         "holds": "holds up {name}",
+        "holdsOwn": "holds up its own work",
+        "by": "with {names}",
         "began": "began {ago}",
         "ledLeftOut": "{name} didn't say what led to this",
-        "from": "{kind} \u00b7 from {from}",
-        "answer": "needs your answer",
-        "do": "yours to do",
-        "read": "to read",
         "noWay": "nowhere to go for this \u00b7 what you can do is below",
         "noAct": "nothing to press for this",
         "first": "nothing waits before this",
@@ -776,22 +815,19 @@
         "past": "that was the last of them",
         "none": "nothing more needs you"
       },
+      "tells": {
+        "options": "Options: {part}.",
+        "chooses": "I'd choose: {part}."
+      },
       "empty": "Nothing needs you."
     },
     {
-      "id": "on:waiting:next:holds",
-      "in": "on:waiting:next",
-      "name": "Holds Up"
-    },
-    {
-      "id": "on:waiting:next:with",
-      "in": "on:waiting:next",
-      "name": "With"
-    },
-    {
-      "id": "on:waiting:next:began",
-      "in": "on:waiting:next",
-      "name": "Began"
+      "id": "on:waiting:goWith",
+      "in": "on:waiting",
+      "name": "Go With Its Choice",
+      "tells": {
+        "yes": "Yes, go with your choice: {part}."
+      }
     },
     {
       "id": "for-you:source:passwords",

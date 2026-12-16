@@ -331,7 +331,22 @@ const REVIEW_IT =
 const OWN_CHANGE_INSTEAD = `The person reviews no change his sessions put up (Joel, 24 November: review it yourself, take it out of draft and ask for review when you are comfortable with it). What only he can decide goes to him in words, never as the change on his look list: call mesh_send with intent question, to person, saying what to decide. For the change itself, ${REVIEW_IT}`;
 
 /** An owner's folder that is a quest's, rather than a session's. */
-const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]+$/;
+const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
+
+/**
+ * The quests that keep a record of what they proposed on this
+ * machine, by id: none where no record is kept yet.
+ */
+export function questsKept(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => QUEST_FOLDER.test(name))
+			.sort();
+	} catch {
+		// No record yet on this machine: no quest proposed anything here.
+		return [];
+	}
+}
 
 /**
  * The one quest whose record keeps `url` as proposed, or none where no

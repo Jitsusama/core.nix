@@ -42,6 +42,11 @@ const ASKED_IN = [
 	"pull request",
 	"PR",
 	"Slack thread",
+	"meeting",
+	"calendar",
+	"call",
+	"transcript",
+	"branch",
 ] as const;
 
 /** Whether `text` holds `word` whole, whatever its case. */
@@ -103,7 +108,7 @@ describe("the words mesh_sense is found by", () => {
 		const always = started.tools.get("mesh_send")?.promptSnippet ?? "";
 
 		expect(always).toMatch(
-			/mesh_sense sets up a receptor that watches \(monitors\) a pull request \(PR\) or Slack/u,
+			/mesh_sense sets up a receptor that watches \(monitors\) a pull request \(PR\), Slack, a meeting on the calendar, a call or a main branch's head/u,
 		);
 	});
 });

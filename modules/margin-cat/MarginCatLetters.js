@@ -35,18 +35,24 @@ const MOST = 4;
 // a full pile from the bag's mouth, and the bag from the puppy as it sits.
 const AIR = 2;
 // Where the mailbag's ink lies in its drawing (modules/theme/animals.nix),
-// its mouth on her side: a body 12 across and 8 tall on the ground line,
-// and its strap slack over the far end, two more.
-const BAG_INK = { left: 10, right: 23, tall: 8 };
+// its mouth on her side: a satchel 22 across, its body 13 tall on the
+// ground line and its carrying loop three more, wider and taller than a
+// letter (Joel, 2026-12-16: "the mailbag is smaller than the letters").
+const BAG_INK = { left: 5, right: 26, tall: 16 };
 // The lip of the bag's mouth, its first ink on her side: AIR past a full
 // pile's last ink, fixed there however many lie, so nothing shifts as
 // letters come. A letter is drawn only on her side of it, so one going
-// in under it is hidden a column at a time though the bag is narrower
-// than a letter. The bag's drawing begins BAG out.
+// in under it is hidden a column at a time. The bag's drawing begins BAG
+// out. And where a letter begins as its ink meets the lip (MEETS), and
+// where it's wholly under it (UNDER).
 const LIP = FIRST + (MOST - 1) * FAN + INK.right + 1 + AIR;
 const BAG = LIP - BAG_INK.left;
-// The first and last column a sitting puppy is inked in.
-const SITS = { left: 6, right: 27 };
+const MEETS = LIP - INK.right - 1;
+const UNDER = LIP - INK.left;
+// The first and last column a sitting puppy is inked in: side on and
+// turned to her (Mail.DRAWN.sits), its chest two columns nearer the bag
+// than when it sat square on.
+const SITS = { left: 4, right: 27 };
 // Where the puppy's drawing begins as it sits: AIR past the bag's last
 // ink. And how far everything on the ledge reaches from her middle: to
 // the sitting puppy's last ink, which is the room a ledge needs.
@@ -117,7 +123,11 @@ function most(room) {
 // nothing is drawn, so the puppy comes in from behind an end and goes out
 // behind one, and which of the two is `closed`, the corner's line and no
 // end of her top, on the pile's side (`ends`) or her other (`back`), so
-// the puppy goes by the other (Posts.way); the `y` they share with her;
+// the puppy goes by the other (Rounds.way); how far past each of those
+// ends the `screen`'s edge is and how far over her ground its `top`, in
+// drawing pixels, since the puppy comes over the one or down from the
+// other and never out of bare desktop at her window's corner (Joel,
+// 2026-12-15: "i hate how he just appears"); the `y` they share with her;
 // and the stretch the ledge `spans` across the screen, SHY short of its
 // ink, which nothing she plays with crosses; null where she has no seat.
 function laid(at) {
@@ -140,6 +150,7 @@ function laid(at) {
     const fit = Math.min(asked, most(room[side]));
     const far = Math.min(REACH, room[side]);
     const near = FIRST + INK.left - SHY;
+    const edge = { "1": walled ? 0 : (at.across - ends) / at.pixel, "-1": low / at.pixel };
     return {
         side,
         fit,
@@ -149,6 +160,7 @@ function laid(at) {
         back: room[-side],
         closed: { ends: walled && side > 0, back: walled && side < 0 },
         top: { from: low, to: high },
+        screen: { ends: edge[side], back: edge[-side], top: (at.seat.y + at.wide) / at.pixel },
         y: at.seat.y,
         spans: fit === 0 ? null : side > 0
             ? { from: middle + near * at.pixel, to: middle + far * at.pixel }
@@ -162,6 +174,62 @@ function laid(at) {
 function put(lies, out) {
     return lies.side > 0 ? lies.middle + out * lies.pixel
         : lies.middle - (out + SQUARE) * lies.pixel;
+}
+
+// Where the puppy stands on the ledge as it lies at her new seat, `next`
+// (laid()), from where it stands on the one that `lies`, without a step:
+// how far out from her middle there its drawing begins (`x`) and the way
+// it `faces`, as the ledge counts both from her and the pile's side. Null
+// where her new top doesn't hold it whole on the same ground line, as
+// another window's doesn't: only where her seat moved along its own top
+// does it walk to her along it, its bag on, rather than go out behind an
+// end and come in again (Joel, 2026-12-15: "follow after the kitty").
+function along(lies, next, puppy) {
+    if (!lies || !next || !puppy || !next.side || Math.abs(lies.y - next.y) >= 0.5) {
+        return null;
+    }
+    const at = put(lies, puppy.x);
+    const whole = top => at >= top.from - 0.5 && at + SQUARE * next.pixel <= top.to + 0.5;
+    // Past the end of the top it stood on it was drawn for nobody, and
+    // would appear from nothing on one that holds it.
+    if (!whole(lies.top) || !whole(next.top)) {
+        return null;
+    }
+    const out = next.side > 0 ? (at - next.middle) / next.pixel
+        : (next.middle - at) / next.pixel - SQUARE;
+    return { x: Math.round(out), faces: puppy.faces * lies.side * next.side };
+}
+
+// The ledge as it's laid next once her seat has moved along the top it
+// `lies` on with the `puppy` stood there, its bag on and the pile in it:
+// `at` as laid() takes it, her seat there the one she's bound for. It
+// gives the `side` the pile lies on next, the one the puppy stands on
+// already where that has room for it, so it walks the shorter way and
+// not round behind her, and the `puppy` as it stands there (along());
+// null where it has no way to her along one top.
+function onward(lies, at, puppy) {
+    if (!lies || !puppy || !at.seat) {
+        return null;
+    }
+    const stands = put(lies, puppy.x) + (SQUARE * lies.pixel) / 2;
+    const beside = laid(Object.assign({}, at, { side: stands < at.seat.x + at.wide / 2 ? -1 : 1 }));
+    const next = beside.ends >= REACH ? beside : laid(Object.assign({}, at, { side: 0 }));
+    const stood = along(lies, next, puppy);
+    return stood === null ? null : { side: next.side, puppy: stood };
+}
+
+// Where the ledge is drawn once this turn is done, from where it's laid
+// and drawn (`lay`, lays()) and whether the puppy `walks` to her along
+// its top: stood packed, her seat moved along the top it stands on
+// (onward()), and her sat. Walked to, it's drawn at her new seat in the
+// turn the puppy is counted from there, so nothing is seen to jump, and
+// it's laid `here` from then; anywhere else it's drawn where lays() says,
+// here or not, as at her seat when nothing is up yet. Kept as a rule, and
+// not as the view's own lines, since a slip in it there once left every
+// ledge undrawn with no case to say so (2026-12-16).
+function draws(lay, walks) {
+    const walked = walks && lay.laid !== null;
+    return { walks: walked, drawn: walked ? lay.laid : lay.drawn, here: lay.here || walked };
 }
 
 // Which way she's going across the screen, from the `trail` she left
@@ -262,14 +330,20 @@ function floor(place, at) {
 // her go, `riding` her window as niri scrolls it, or her seat moved under
 // her, which she walks to before it's laid again.
 function holds(laidAt, now) {
-    const gone = now.departing || now.moving || now.held || now.landed || now.riding;
-    if (!now.home || !now.place || gone) {
+    if (bound(now) === null) {
         return null;
     }
     if (laidAt && there(laidAt, now.home)) {
         return laidAt;
     }
     return now.sitting && there(now.place, now.home) ? { x: now.home.x, y: now.home.y } : null;
+}
+
+// The seat she sits at or is walking to on the window she's on, from what
+// she does `now`; null as she leaves it (holds()).
+function bound(now) {
+    const gone = now.departing || now.moving || now.held || now.landed || now.riding;
+    return now.home && now.place && !gone ? now.home : null;
 }
 
 // Whether the ground the ledge lay on is still where it was as she leaves
@@ -280,6 +354,31 @@ function holds(laidAt, now) {
 // left in the air.
 function grounded(now) {
     return Boolean(now.home && now.place) && !(now.moving || now.riding);
+}
+
+// What's kept of the ground sliding under the row, from what was kept
+// (`rode`) and what she does `now`: whether it slides `on`, niri taking
+// her workspace off by a key or holding it between two under his fingers
+// (Joel, 2026-12-16: "the cat still stays fixed on the screen when moving
+// workspaces instead of staying fixed on the window it is perched on,
+// same with the dog & mail &etc"), and whether she `moved` to another
+// workspace while it did. For as long as it's on, the row is held just
+// as it lay, the puppy in the drawing it was on: her screen draws it as
+// far off as the workspace has gone, so no step of the round is taken,
+// nothing new is laid and nothing is taken off it.
+function rides(rode, now) {
+    const on = Boolean(now.sliding);
+    return { on, moved: on && (rode.moved || Boolean(now.moving)) };
+}
+
+// What she's read as doing `now`, the slide done, from what was kept of
+// it (`rode`). Moved with it, she's moving yet, whatever she does by
+// then, so what lay on the workspace she left is gone at once
+// (grounded()), and is never found lying on the next one for her seat
+// there being where her last was. A swipe let go back where it began is
+// no move, and the row goes on as it lay.
+function slid(rode, now) {
+    return rode.moved ? Object.assign({}, now, { moving: true }) : now;
 }
 
 // Whether two places are one, to half a pixel.
@@ -312,8 +411,10 @@ function lays(was, now) {
 // her top has room for the puppy that holds it (REACH): on a shorter one
 // the letter stays on the pile, where he sees it, rather than held out
 // past the top's end, where he wouldn't; the side, whether the ground is
-// `gone` from under what lay there, and the ends the puppy `leaves` by
-// and `enters` by, as they were given. With something up it keeps the
+// `gone` from under what lay there, the ends the puppy `leaves` by and
+// `enters` by, as they were given, and whether it's to go `after` her at
+// once: she's `off` for another window, or sat there by now, and not
+// along the top it stands on. With something up it keeps the
 // side it's on, as it's laid there (`rows.held`, laid() on that side);
 // with nothing, it's laid afresh (`rows.free`, laid() on either).
 function wants(up, now, rows) {
@@ -322,7 +423,7 @@ function wants(up, now, rows) {
     const shown = count > 0 && lay.ends >= REACH;
     return { laid: now.here, count, waited: now.waited && shown, side: lay?.side ?? 0,
         gone: !(now.here || now.stands), leaves: now.here ? null : now.left ?? null,
-        enters: now.came ?? 0 };
+        enters: now.came ?? 0, after: !now.here && (now.off ?? false) };
 }
 
 // What her report says of the ledge as it `stands` (Mail.frame()), `lies`

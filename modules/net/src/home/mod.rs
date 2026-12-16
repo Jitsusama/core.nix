@@ -3,7 +3,7 @@
 //! network's views are (../views). The network keeps what is about the
 //! network: links, addresses and traffic. Home keeps what a device is for:
 //! a thermostat's mode and set points, a TV's power, keys and apps, whether
-//! a game console is here or away. Each place
+//! a game console is here or away, a printer's ink and pages. Each place
 //! names its device's id, its entry on the network, so the two link both
 //! ways.
 //!
@@ -17,7 +17,7 @@
 //! home devices NAME mode WORD      set a thermostat's mode (homekit/)
 //! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
 //! home devices NAME read           ask a thermostat now (homekit/)
-//! home devices NAME pair|forget    pair a HomeKit accessory, or unpair it
+//! home devices NAME pair|forget    pair a HomeKit accessory or Apple TV; unpair an accessory
 //! home devices NAME press KEY      press a key on a TV's remote (television/)
 //! home devices NAME apps ...       a TV's apps, or open or close one
 //! home devices NAME wake           wake a TV from standby
@@ -47,7 +47,7 @@ use terminal_kit::failure::shell_word;
 
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
-use crate::model::{Device, Network, Offline, Role, ScreenApp};
+use crate::model::{Device, Ink, Network, Offline, Role, ScreenApp};
 use crate::views::answered;
 
 /// How far a set point moves at a step, in °C: half a degree, as a
@@ -64,6 +64,10 @@ pub enum Kind {
     /// with no control yet: a Switch or a Steam Deck says only whether
     /// it's here.
     GameConsole,
+    /// A printer, with no control yet: it says what it's doing, its ink
+    /// and the pages it has printed, read from its own pages (hp).
+    /// Printing or changing a setting waits on Joel's yes.
+    Printer,
 }
 
 impl Kind {
@@ -74,6 +78,7 @@ impl Kind {
             Self::Thermostat => "thermostat",
             Self::Television => "TV",
             Self::GameConsole => "game console",
+            Self::Printer => "printer",
         }
     }
 }
@@ -150,9 +155,9 @@ pub struct Place<'a> {
     pub last_on: Option<u64>,
 }
 
-/// The device as a place in the house, a thermostat, a TV or a game
-/// console, or none for one that is only on the network, as an eero or a
-/// laptop is.
+/// The device as a place in the house, a thermostat, a TV, a game
+/// console or a printer, or none for one that is only on the network, as
+/// an eero or a laptop is.
 #[must_use]
 pub fn place(device: &Device) -> Option<Place<'_>> {
     let (kind, answering, read_at, controls) = if let Some(thermostat) = &device.thermostat {
@@ -210,6 +215,10 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
         )
     } else if device.roles.contains(&Role::GameConsole) {
         (Kind::GameConsole, true, device.read_at, Vec::new())
+    } else if device.roles.contains(&Role::Printer) {
+        // A printer's block is there only where it answered this minute.
+        let answering = device.printer.is_some();
+        (Kind::Printer, answering, device.read_at, Vec::new())
     } else {
         return None;
     };
@@ -237,15 +246,14 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 
 /// Every game console away from the network, in the record's order, each
 /// with when it was last on, so one put away reads as away rather than
-/// gone (src/model/offline.rs). One a device on the network holds is on,
-/// whatever eero's list of those off still says: by its id, or by the
-/// hardware address its id names, in any case, as the home page and net's
-/// finder take them, and never by another address the row was given, as
-/// a dock's. The holder needn't be a place, so on a doubt a console is
-/// hidden rather than listed twice. One listed twice is away once, the
-/// first, which the record puts last on first: each place is one row of
-/// one key in the launcher, which would keep only the last of two. The
-/// rest of net reads the record's list as it stands.
+/// gone (src/model/offline.rs). One a device on the network is
+/// (`Offline::is`) is on, whatever eero's list of those off still says.
+/// The holder needn't be a place, so on a doubt a console is hidden
+/// rather than listed twice. One listed twice is away once, the first,
+/// which the record puts last on first: each place is one row of one key
+/// in the launcher, which would keep only the last of two. eero's fold
+/// drops both where the record is made, so every reader of it agrees;
+/// these hold for a record an older net wrote.
 #[must_use]
 pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
     let mut listed: Vec<&str> = Vec::new();
@@ -253,7 +261,12 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
         .offline
         .iter()
         .filter(|off| off.roles.contains(&Role::GameConsole))
-        .filter(|off| !network.devices.iter().any(|device| holds(device, off)))
+        .filter(|off| {
+            !network
+                .devices
+                .iter()
+                .any(|device| off.is(&device.id, &device.macs))
+        })
         .filter(|off| {
             let first = !listed.iter().any(|id| id.eq_ignore_ascii_case(&off.id));
             listed.push(&off.id);
@@ -273,23 +286,6 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
             (place, off)
         })
         .collect()
-}
-
-/// Whether `device`, on the network, is the one `off` lists away: by its
-/// id, or by the hardware address that id names, each in any case.
-fn holds(device: &Device, off: &Offline) -> bool {
-    let named = off
-        .id
-        .get(..4)
-        .filter(|kind| kind.eq_ignore_ascii_case("mac:"))
-        .and_then(|_| off.id.get(4..));
-    device.id.eq_ignore_ascii_case(&off.id)
-        || named.is_some_and(|address| {
-            device
-                .macs
-                .iter()
-                .any(|mac| mac.eq_ignore_ascii_case(address))
-        })
 }
 
 /// The line that shows `device`'s place in the house, or none for a
@@ -323,10 +319,19 @@ fn said(network: &Network, place: &Place, device: &Device) -> Value {
         Kind::Thermostat => json!(device.thermostat),
         Kind::Television => json!(device.television),
         Kind::GameConsole => console_figures(device.vendor.as_deref(), device.model.as_deref()),
+        Kind::Printer => json!(device.printer),
     };
     answer["figures"] = figures;
     answer["network"] = json!(entry(network, device));
     answer
+}
+
+/// Whether a printer judges a cartridge low, as it says low or very low,
+/// the one thing of a printer's both the rows and the views say to act on.
+fn ink_low(ink: &Ink) -> bool {
+    ink.state
+        .as_deref()
+        .is_some_and(|state| state.ends_with("low"))
 }
 
 /// A game console's figures: who made it and what model it is, which is

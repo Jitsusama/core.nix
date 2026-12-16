@@ -798,7 +798,7 @@ impl Modes {
                 vec![Does::Record(numbered(after))]
             }
             Some(Runs::Steps { back }) => self.rounds(back, None, after),
-            Some(_) if !after.is_empty() => {
+            Some(runs) if !after.is_empty() && runs != Runs::Answers => {
                 // Vim's own words for it.
                 self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
                 vec![]
@@ -821,11 +821,11 @@ impl Modes {
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
             Some(Runs::Looks) => self.floated(Does::Looks),
-            // Over a list it takes the finder away: its answers
-            // float over the cell shown, once the node says them.
+            // Over a list it takes the finder away: its answers float
+            // over the cell shown, and what follows it is his words.
             Some(Runs::Answers) => {
                 self.mode = Mode::Normal;
-                vec![Does::Answers]
+                vec![Does::Answers(after.to_owned())]
             }
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
@@ -980,8 +980,8 @@ mod tests {
         assert_eq!(ran(&mut modes, "Sprout! mend it"), [], "started unasked");
         assert!(modes.places(), "a ! asked for no place");
         assert_eq!(noted(&modes)[1], "for: mend it");
-        let placed = "Sp! //system/reef mend it";
-        let within = sprouts("//system/reef mend it", Some("//system/reef"));
+        let placed = "Sp! //strait/reef mend it";
+        let within = sprouts("//strait/reef mend it", Some("//strait/reef"));
         assert_eq!(ran(&mut normal(), placed), within, "asked for one named");
         let mut modes = listing();
         assert_eq!(ran(&mut modes, "Sp! mend it"), sprouts("mend it", None));
@@ -993,16 +993,16 @@ mod tests {
         let dashed = "Sprout --join it ++in=x # | !";
         let whole = sprouts("--join it ++in=x # | !", None);
         assert_eq!(ran(&mut normal(), dashed), whole);
-        let placed = "Sprout ++in=//system/reef  mend it";
-        let within = sprouts("mend it", Some("//system/reef"));
+        let placed = "Sprout ++in=//strait/reef  mend it";
+        let within = sprouts("mend it", Some("//strait/reef"));
         assert_eq!(ran(&mut normal(), placed), within);
         // A zone said first is where the work begins, and the words
         // are the work whole, the zone among them.
-        let zoned = "//system/reef review the hinge";
-        let within = sprouts(zoned, Some("//system/reef"));
+        let zoned = "//strait/reef review the hinge";
+        let within = sprouts(zoned, Some("//strait/reef"));
         assert_eq!(ran(&mut normal(), &format!("Sprout {zoned}")), within);
-        let alone = sprouts("//system/reef", Some("//system/reef"));
-        assert_eq!(ran(&mut normal(), "Sprout //system/reef"), alone);
+        let alone = sprouts("//strait/reef", Some("//strait/reef"));
+        assert_eq!(ran(&mut normal(), "Sprout //strait/reef"), alone);
         // A folder of his home said first is where it begins too,
         // with nothing before it to remember, and no `!` asks for
         // a place he named so.
@@ -1021,7 +1021,7 @@ mod tests {
             "// mend it",
             "///reef mend it",
             "//reef?x=1 mend it",
-            "mend //system/reef",
+            "mend //strait/reef",
             "~ mend it",
             "~/ mend it",
             "~tern/src mend it",

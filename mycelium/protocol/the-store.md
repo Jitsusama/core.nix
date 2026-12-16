@@ -505,7 +505,7 @@ account's file is taken only where all of these hold:
 - no session held elsewhere answers to that sender too, by a presence
   copy that names a machine, as the home end of a link takes such a
   name;
-- it says an `invite` only to the quest its session's presence names, as
+- it says an `invite` only to a group a worker's session may say to, as
   a worker's socket lets a session invite.
 
 So a harness's line for its own session is read, and it speaks as no

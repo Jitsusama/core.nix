@@ -32,6 +32,10 @@ mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod business;
+pub use business::{Business, Linked};
+mod chemosense;
+pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -52,6 +56,7 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+pub mod relayed_ended;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -68,6 +73,10 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+mod unbegun;
+pub use unbegun::Unbegun;
+mod watch;
+pub use watch::Watch;
 
 /// How a session stands on the machine asked, as its node can say
 /// it of an id: exactly one of these. Whoever reads it purges what
@@ -258,13 +267,13 @@ pub enum Request {
         from: String,
         /// What it was asked to start.
         start: Start,
-        /// Whether the link's key proved `from` the machine asking, or,
-        /// of a sibling room's start, this node's own dial of a line of
-        /// its SSH file reached it, said by the link's end. Only a room's
-        /// node takes it: one where no person works, or a worker's that
-        /// keeps which machine made it, of a relay its end doesn't say
-        /// that maker sent. It takes it only of an asker that speaks for a
-        /// link, where its sessions run as an account of their own,
+        /// Whether the link's key proved `from` the machine asking, or
+        /// this node's own dial reached it, a sibling by a line of its SSH
+        /// file or a worker that sprouts here by its provider's program,
+        /// said by the link's end. A node where no person works takes it,
+        /// or a worker's that keeps which machine made it, of a relay its
+        /// end doesn't say that maker sent, only of an asker that speaks
+        /// for a link, where its sessions run as an account of their own,
         /// so only its own account, as the link's end runs, opens its
         /// socket. Left out when not, so an older node still reads the
         /// start.
@@ -349,6 +358,12 @@ pub enum Request {
     /// answers where it is short enough by now for one answer or is
     /// kept. A node from before it reads this as no request.
     HyphaPiece(HyphaPiece),
+    /// Which of this node's quests say a need's words ([`Chemosense`]):
+    /// answered with [`Response::Chemosense`] of this node's own
+    /// records, and refused whole past a bound. It asks the swarm's
+    /// own records and watches nothing. A node from before it reads
+    /// this as no request.
+    Chemosense(Chemosense),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -560,6 +575,20 @@ pub enum Request {
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
     Unbegun(Unbegun),
+    /// How the holds that one machine's relayed starts began on this
+    /// one ended ([`relayed_ended::Asked`]), answered
+    /// [`Response::RelayedEnded`] by this node's own book of starts.
+    /// A node answers it only to the end of its link with that
+    /// machine, which says the machine as `from`; a client that says
+    /// no `from` is refused: how another session's hold ended is no
+    /// session's to read.
+    RelayedEnded(relayed_ended::Asked),
+    /// How holds ended on the machine `from`, as that machine's node
+    /// answered them ([`relayed_ended::Told`]), for this node's book
+    /// to keep each by the start it counted; answered
+    /// [`Response::Noted`]. A node takes it only from the end of its
+    /// link with that machine, and refuses one past its bounds whole.
+    EndedFrom(relayed_ended::Told),
     /// A secret's value the person released at the machine that
     /// made this one, with the one command he approved for it
     /// ([`Secret`]). A node takes it only from the end of its link
@@ -971,16 +1000,7 @@ pub enum Request {
         within: u32,
     },
     /// The whole state, then each change, for as long as the client stays.
-    Watch {
-        /// Which groups' messages to send, or none when not given; sessions
-        /// are always sent.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        groups: Option<Pattern>,
-        /// How many of the latest messages the first state holds, none when
-        /// not given.
-        #[serde(default)]
-        recent: usize,
-    },
+    Watch(Watch),
     /// What the node reads of itself, cells and machines, sensed by a
     /// place that is no cell: how each unit beneath `senses` stands,
     /// then a line as one moves, for as long as the place stays.
@@ -1416,43 +1436,6 @@ pub struct CarryAsked {
     pub unit: String,
     /// Why it asks.
     pub why: String,
-}
-
-/// An arrival asked after ([`Request::Unbegun`]): whose it was, the
-/// hold its start was answered with where the asker kept that, and
-/// which machine asks. What is answered is the asked node's own
-/// reading of its own holds and sessions, never the arrival's words
-/// nor a session's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Unbegun {
-    /// The session the arrival would have run.
-    pub session: String,
-    /// The hold the asked machine answered the arrival's start with,
-    /// where the node that asked the start kept it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub held: Option<String>,
-    /// The machine that asks, as the end of its link with this one
-    /// says; absent where a client asks, which is refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-}
-
-impl Unbegun {
-    /// The longest session an ask after an arrival may name, in
-    /// bytes; a session's id is 36. What it gives: what a link's end
-    /// and a node say and keep of an ask is bounded, whoever asks.
-    pub const SESSION_MOST: usize = 128;
-
-    /// The longest hold an ask after an arrival may name, in bytes;
-    /// a hold's id is 8.
-    pub const HELD_MOST: usize = 64;
-
-    /// Whether an ask that names `session` and `held` names no more
-    /// than those bounds.
-    #[must_use]
-    pub fn named_within(session: &str, held: Option<&str>) -> bool {
-        session.len() <= Self::SESSION_MOST && held.is_none_or(|held| held.len() <= Self::HELD_MOST)
-    }
 }
 
 /// A secret's value on its way to the one command the person
@@ -2132,6 +2115,9 @@ pub enum Response {
     /// The quest's record asked for, with the document asked for of it if
     /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
+    /// What each machine asked said of its own quests' words
+    /// ([`Request::Chemosense`]).
+    Chemosense(Chemosensed),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.
@@ -2216,6 +2202,9 @@ pub enum Response {
     /// how they stand there after it, or which of the ways it wasn't
     /// answered.
     StartsOf(crate::starts_of::Answered),
+    /// How the holds a machine's relayed starts began here ended
+    /// ([`Request::RelayedEnded`]), by this node's book of starts.
+    RelayedEnded(relayed_ended::Answered),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or
@@ -2278,8 +2267,9 @@ pub enum Response {
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
-    /// or an arrival asked after began no session
-    /// ([`Request::Unbegun`]).
+    /// an arrival asked after began no session
+    /// ([`Request::Unbegun`]), or how holds ended on another machine
+    /// is kept ([`Request::EndedFrom`]).
     Noted,
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
@@ -2342,62 +2332,6 @@ pub enum Response {
     /// let as it was asked, by all its end reads: nothing was
     /// marked, handed on or started for it.
     Weighed,
-}
-
-/// What a node has on the machines it links itself
-/// ([`Request::Business`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Business {
-    /// The whole in a line a person reads.
-    pub says: String,
-    /// What the node weighed of each machine, by the names [`Linked`]
-    /// says them under. What a node doesn't name here it never asked
-    /// of any machine, so a machine said with nothing is one with
-    /// none of these, and unknown in all else.
-    #[serde(default)]
-    pub weighs: Vec<String>,
-    /// Each machine whose claim the node's own process holds now, in
-    /// the order of their names: a link holds its machine's claim
-    /// while it runs, so these are the machines the node links
-    /// itself, and never one whose link another machine dialled,
-    /// which a process apart serves. What puts a machine away as its
-    /// link ends holds the claim for that moment too, so a row is no
-    /// proof a link stands.
-    pub linked: Vec<Linked>,
-}
-
-/// A machine a node links itself, and what the node has there. Each
-/// is left out where there is none, and a reader built before a word
-/// said here passes that word over.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Linked {
-    /// Its name.
-    pub machine: String,
-    /// How many sessions the node holds under it that haven't ended:
-    /// each busy or idle by that machine's word, and each held out of
-    /// reach. A stub another machine tells counts under its teller.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sessions: Option<usize>,
-    /// How many the node holds under it that read as ended and stand
-    /// still, as a parked one does for its address: a line to that
-    /// address wakes it, so a machine with these alone isn't empty.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parked: Option<usize>,
-    /// Whether it is no worker of the node's, as a person's other
-    /// machine: a link never ended for having nothing on it. Read
-    /// from the mark a link sets as it is let in, so a machine whose
-    /// first link of this run is yet to be let in reads as one.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lasting: bool,
-}
-
-impl Linked {
-    /// What this build weighs of a machine and reads of one, by the
-    /// names it is said under ([`Business::weighs`]). A reader that
-    /// reads an answer into this passes over a word said under any
-    /// other name, so one that prints it again checks the node
-    /// weighed none but these first.
-    pub const WEIGHS: [&'static str; 3] = ["sessions", "parked", "lasting"];
 }
 
 /// A node's answer to what asks its turn to dial a machine
@@ -2708,10 +2642,12 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod chemosense;
     mod entries_as;
     mod event;
     mod folders;
     mod made_said;
+    mod relayed_ended;
     mod senses;
     mod steer;
     mod watch;

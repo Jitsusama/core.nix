@@ -11,3 +11,21 @@ Cases that share the helpers of `../kept_since.rs`:
   first doesn't read are kept so whole; a file passed over later
   takes the place of the one kept; and an end takes it away with
   the ledger.
+- `read_unopened.rs`: a ledger read where its whole stands as
+  this process last read or kept it. A look, a read and a hold
+  are each answered the copy kept and open no whole; a line
+  added since is read from the lines alone; a whole another
+  process wrote is opened once and read; one never read here is
+  opened by its first look and by none after; one taken away is
+  found gone by its path; and a path that can't be asked of
+  fails the look.
+- `shared_parts.rs`: the parts a copy of a ledger shares with
+  the ledger it was made of. One held to change holds every
+  part of the one kept as read; a word of what one machine
+  holds copies that machine's column alone, and a change of a
+  file the files alone; the ledger a keep leaves as read, and
+  one read on from a line, share what was left alone; bounding
+  what machines hold copies no column it keeps whole;
+  forgetting a file copies only the columns that held it;
+  letting a machine go copies no column of one kept; and a
+  walk of the disk that finds each file as held copies none.

@@ -24,7 +24,8 @@ onLinux {
   # and the plays that cover ground, as tests/margin-cat-chases.qml holds
   # them, the puppy's visit, as tests/margin-cat-puppy.qml holds it, and
   # the letters beside it and the puppy's round with the mail, as
-  # tests/margin-cat-letters.qml holds them, in Qt's own engine.
+  # tests/margin-cat-letters.qml holds them, and how it follows the cat
+  # with them, as tests/margin-cat-rounds.qml holds it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -36,6 +37,7 @@ onLinux {
           ./MarginCatChases.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
+          ./MarginCatFollows.js
           ./MarginCatGames.js
           ./MarginCatLedges.js
           ./MarginCatLetters.js
@@ -45,6 +47,7 @@ onLinux {
           ./MarginCatPosed.js
           ./MarginCatPosts.js
           ./MarginCatPuppy.js
+          ./MarginCatRounds.js
           ./MarginCatRoutes.js
           ./MarginCatRuns.js
           ./MarginCatShown.js
@@ -52,7 +55,9 @@ onLinux {
           ./MarginCatTiles.js
           ./MarginCatTrots.js
           ./MarginCatWays.js
+          ./MarginCatYarn.js
           ./tests/Cases.js
+          ./tests/Ledge.js
           ./tests/Seated.js
           ./tests/margin-cat.qml
           ./tests/margin-cat-chases.qml
@@ -64,6 +69,7 @@ onLinux {
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
           ./tests/margin-cat-rides.qml
+          ./tests/margin-cat-rounds.qml
           ./tests/margin-cat-scenes.qml
           ./tests/margin-cat-shown.qml
           ./tests/margin-cat-tiles.qml
@@ -86,13 +92,19 @@ onLinux {
         var pixels = ${
           builtins.toJSON (
             pkgs.lib.genAttrs [
+              "butterfly"
+              "butterflyFanned"
+              "butterflyHalf"
+              "butterflyOpen"
+              "butterflyUp"
               "yarn"
               "yarnRollingA"
               "yarnRollingB"
               "yarnRollingC"
+              "yarnUnwindingA"
+              "yarnUnwindingB"
+              "yarnUnwindingC"
               "yarnThread"
-              "butterfly"
-              "butterflyUp"
             ] (name: glyphs.${name}.pixels)
           )
         };

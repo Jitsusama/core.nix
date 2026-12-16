@@ -45,11 +45,15 @@ use super::{Book, HOUR, KEPT_MOST, Kept, NODE_AN_HOUR, RESUMED_AN_HOUR, Starts};
 mod began;
 mod ended;
 mod first;
+mod first_session;
 mod listed;
 mod names;
+mod relayed;
 
 pub use began::Began;
 pub use ended::Ended;
+pub use first_session::FirstSession;
+pub(in crate::node) use first_session::Stood;
 pub use listed::{KIND, LIVE};
 
 /// How long the newest start of a hold is held past the bound after
@@ -105,6 +109,10 @@ pub(super) struct Past {
     /// The sessions the log was told named a hold later than the
     /// one they are kept on, each while the node holds its presence.
     later: BTreeSet<String>,
+    /// Each hold a start kept a first session of at a judgement,
+    /// with that session, until the node has it kept with the
+    /// session's address ([`first_session`]).
+    first: Vec<(Hold, String)>,
     /// What it holds of how holds ended beside its starts
     /// ([`ended`]).
     ends: ended::Ends,

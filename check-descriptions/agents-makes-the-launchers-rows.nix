@@ -55,9 +55,12 @@
   when the node has taken them, a window, a file, an inbox or the starts that moved made at
   once and lifting nothing after, a batch lifting what the most of it lifts, and tells the
   journal each hour what the makings took of its thread and how many the second would have
-  held; and an answer of his naming a talk is steered with it, one naming a talk that's no
-  answer's refused, and how its session says its newest answers went is served beside its
-  talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
+  held; a question that lists no choice and whose session says it takes his own words
+  offers them under its want's id, who it is and its sum as they were before, a pick or no
+  words to it refused, and unheard it is kept as any line that lists none, his words going
+  as the talk they are; and an answer of his naming a talk is steered with it, one naming a
+  talk that's no answer's refused, and how its session says its newest answers went is
+  served beside its talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
   in one order, coloured only where something is wrong: needing Joel only where its want is
   his to answer now and not put off, stuck and out of reach only as the node says, his own
   pause paused and never taken for stuck, one whose job waits its turn moving, one out of
@@ -241,6 +244,12 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
+  what the node itself takes of each machine said from its record's own word: summed
+  on Footprint over the machines that say all of it, as floors with how many were
+  read while that's short of those reached, led by how many at rest are over the bar
+  their record carries, a row a machine in a list of fifty at most, the furthest over
+  first, a node with a session busy held to no bar, a key left out said unread and
+  never as nought, and the same figures on the machine's own page,
   a machine's boot said as a moment where its node says one and reaches it,
   a network's and a machine's cells' spend summed today, by the hour, the week and
   the month, a sum over cells the watch has read only some of said as a floor, one

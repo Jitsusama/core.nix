@@ -29,6 +29,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import "Reading.js" as Reading
+import "Crumbs.js" as Crumbs
 import "Measures.js" as Measures
 import "MarkSize.js" as MarkSize
 import "Editing.js" as Editing
@@ -124,6 +125,15 @@ Item {
     // Said in the voice while nothing's typed, as the desktop speaking:
     // the launcher's question, or the lock's "try again".
     property string hint
+    // Whether the hint stands whole whatever the path's length, the path
+    // giving way to it past its least, from its root and then its last
+    // name from its end: where it counts the place he's in among others,
+    // as a letter among those waiting (E6N55C's brief, 2026-12-15: "A
+    // path too long is cut from its root first, then the name from its
+    // end; never the category or the count").
+    property bool hintKept: false
+    // Whether the hint is drawn whole, for the launcher's report.
+    readonly property bool hintWhole: !hintText.truncated
     // Said in muted type at the right end of the line.
     property string aside
     // How far a find narrows the rows, as "3 found", said after what's
@@ -1371,7 +1381,7 @@ Item {
             + betweenWide * (chips.length - 1) + pathGap - Theme.space.rung.apart
 
     // The path's steps as they're drawn, given way at whole names where
-    // they don't fit (Reading.crumbs): a folder's path a folder at a time,
+    // they don't fit (Crumbs.crumbs): a folder's path a folder at a time,
     // then the middle steps folded into one mark, so no name is cut. What's
     // typed takes room from the path only down to its least, the ask and
     // where Joel is whole; past it, what's typed scrolls in what's left, as
@@ -1380,7 +1390,7 @@ Item {
         void crumbsMade;
         const width = text => Math.ceil(Measures.drawnWidth(crumbsFace, text)
             ?? titleMeasure.widthOf(text)) + 1;
-        return Reading.crumbs(crumbSteps, pathRoom, width, betweenWide);
+        return Crumbs.crumbs(crumbSteps, pathRoom, width, betweenWide);
     }
     // The room the path is given way into. A last step too long for it
     // whole, whose name is all that's left to give, is cut there, so no
@@ -1391,13 +1401,15 @@ Item {
         const line = end - Theme.space.rung.inset - ledWidth - pathGap;
         const width = text => Math.ceil(Measures.drawnWidth(crumbsFace, text)
             ?? titleMeasure.widthOf(text)) + 1;
-        const least = Reading.crumbsLeast(crumbSteps, width, betweenWide);
+        const least = Crumbs.crumbsLeast(crumbSteps, width, betweenWide);
+        // A hint that's kept has its room before the path has its least.
+        const hinted = hintKept ? Math.ceil(hintWide.implicitWidth) + caretWidth : 0;
         // Composed, what's typed is on lines of its own, so the path has the line.
         return composes ? Math.max(0, line)
-            : Math.max(0, line - typingRoom, Math.min(least, line));
+            : Math.max(0, line - typingRoom, Math.min(least, line - hinted));
     }
     readonly property var crumbSteps: chips.map(chip =>
-        ({ text: chip.text, yields: chip.yields === true }))
+        ({ text: chip.text, yields: chip.yields === true, keeps: chip.keeps === true }))
     // Every way the path's steps may be said, each as a Text draws it: a
     // face's metrics leave out the title's axes, and a face hinted fully
     // draws in whole pixels, so a width scaled from the face's measure
@@ -1413,7 +1425,7 @@ Item {
 
     Repeater {
         id: crumbsDrawn
-        model: Reading.crumbTexts(prompt.crumbSteps)
+        model: Crumbs.crumbTexts(prompt.crumbSteps)
             .filter(text => Measures.drawnWidth(prompt.crumbsFace, text) === undefined)
 
         Text {

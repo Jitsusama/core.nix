@@ -3,6 +3,8 @@
 //! and not at all where it doesn't. And, after it, its mission, which
 //! its cell says whole as its session's record does, and what it is
 //! answered by, which its cell says of the want that record keeps.
+//! Last, that a session's own words are said again only in a record
+//! kept for it.
 //!
 //! Most cases read the footer by [`said_of`], which answers null for a
 //! cell that says none, so they would pass a cell saying `footer` as
@@ -474,4 +476,18 @@ fn a_cell_says_what_its_session_is_answered_by_and_is_made_again_when_that_moves
         network::reads_the_same(&wanting(&asking(2)), &wanting(&asking(2))),
         "and the same ask said again is the same"
     );
+}
+
+// A session's own words are set in the record kept by its address.
+// Where the records keep none for it, nothing is said again, so
+// whoever asked makes the model, which says its cell.
+#[test]
+fn a_session_no_record_is_kept_for_has_none_of_its_words_said_again() {
+    let session = saying(&with_left(&[part("a branch", 2)]));
+    let mut cells = BTreeMap::new();
+
+    let said = said_again(&mut cells, &session, "kestrel", Some("running"));
+
+    assert!(!said, "no record of REEF01 is kept to say them in");
+    assert!(cells.is_empty(), "and none is made for it here");
 }

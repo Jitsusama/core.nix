@@ -181,6 +181,7 @@ fn held() -> LinkStatus {
         straight: false,
         capped: Some(true),
         uncapped: None,
+        held_for: None,
         heard: Some(crate::live::Heard {
             why: Some(
                 "Upload 10.8 Mb/s: the VPN waited 89 ms inside its tunnel, so its own \
@@ -264,6 +265,33 @@ fn agents_download_cap_is_said_as_it_stands() {
         ],
         "a cap that wouldn't go on was said to be switched off"
     );
+    // Why the cap holds is said with it (agents' cap round 2's F25).
+    let held_to = "  agents' downloads here are held to 13.3 Mb/s";
+    for (why, said_why) in [
+        (HeldFor::Call, " while a call is on"),
+        (
+            HeldFor::Silent,
+            ": calls-heard went silent in a call, so one may still be on",
+        ),
+        (
+            HeldFor::Unanswered,
+            ": calls-heard can't answer, so a call may be on",
+        ),
+        (
+            HeldFor::Ending,
+            " a few seconds past a call's end, in case it starts again",
+        ),
+    ] {
+        let link = LinkStatus {
+            held_for: Some(why),
+            ..held()
+        };
+        let lines = said(&link, Room::Unbounded);
+        assert!(
+            lines.contains(&format!("{held_to}{said_why}")),
+            "a cap held for {why:?} said {lines:#?}"
+        );
+    }
     assert!(
         said_of(None, None).is_empty(),
         "a shaper from before the cap was said to hold one or not"
