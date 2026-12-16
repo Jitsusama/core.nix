@@ -146,6 +146,10 @@ name = "presences"
 harness = false
 
 [[bench]]
+name = "shared"
+harness = false
+
+[[bench]]
 name = "unanswered"
 harness = false
 
