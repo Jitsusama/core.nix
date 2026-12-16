@@ -65,6 +65,12 @@ node's again only where its `get` still serves it. On a worker
 one asked before a reload is read as a peer's from then on, unless
 the watch tells it again.
 
+The count of a day's questions put to named cells
+(`lib/mesh/waits-on-one.ts`) still leaves out one signed as a
+machine or its node by that name alone. It reads records long after
+a node could vouch for one, and a name written falsely there only
+leaves a question out of a count: nothing is said or done on it.
+
 This holds against whoever can only lay a message in the folder or
 sign one over a link. The record of the machine's name is the
 account's to write, as the path its node's socket is found at is,
