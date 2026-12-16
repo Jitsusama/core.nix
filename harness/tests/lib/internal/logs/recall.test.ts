@@ -179,8 +179,8 @@ describe("searching the log", () => {
 		);
 		gc();
 		expect(process.memoryUsage().heapUsed - before).toBeLessThan(8 * mib);
-		expect(marks.every((mark) => mark.snippet?.startsWith("needle"))).toBe(
-			true,
+		expect(marks.map((mark) => mark.snippet?.slice(0, 6))).toEqual(
+			marks.map(() => "needle"),
 		);
 	});
 });

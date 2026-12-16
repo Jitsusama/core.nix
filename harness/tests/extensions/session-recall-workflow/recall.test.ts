@@ -20,10 +20,7 @@ import {
 	unitsOf,
 } from "../../../lib/compaction/selection/units.ts";
 import { sessionResultDir } from "../../../lib/core/result/index.ts";
-import {
-	ENTRIES_MOST,
-	PAGE_HITS,
-} from "../../../lib/internal/logs/recall.ts";
+import { ENTRIES_MOST, PAGE_HITS } from "../../../lib/internal/logs/recall.ts";
 import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
 import { resultSession } from "../../support/result-session.ts";
 
@@ -342,9 +339,11 @@ describe("the session recall tool", () => {
 			.mockImplementation(() => true);
 		try {
 			const { tool } = activate();
-			const ask = async (params: unknown) =>
-				(await tool.execute("t1", params, undefined, undefined, ctxWith(branch)))
-					.content[0]?.text;
+			const on = ctxWith(branch);
+			const ask = async (params: unknown) => {
+				const told = await tool.execute("t", params, undefined, undefined, on);
+				return told.content[0]?.text;
+			};
 
 			expect(await ask({ query: "ancient", olderThan: "r0" })).toMatch(
 				/^No read of this session's log stopped at "r0" /,

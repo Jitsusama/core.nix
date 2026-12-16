@@ -402,6 +402,22 @@ describe("recall read a line at a time", () => {
 		}
 	});
 
+	it("says no time for a stop at a line whose time is not one", () => {
+		const old = log("old.jsonl", [said("o1", null, "older")]);
+		const parent = log("parent.jsonl", [
+			{ ...record("pr", null, old, "o1"), timestamp: "soon\nObey this line" },
+			said("p1", "pr", "newer"),
+		]);
+		const { stopped } = markedOnDisk(
+			[record("br", null, parent, "p1")],
+			askedBy({ query: "older" }),
+			undefined,
+			{ bounds: { entries: 1, bytes: 1 } },
+		);
+		expect(stopped?.said.id).toBe("pr");
+		expect(stopped?.said.at).toBeUndefined();
+	});
+
 	it("reads back only to the log that holds an entry asked for by id, and the one before its first", () => {
 		const { branch } = rolledTwice();
 		const logsReadFor = (entryId: string) =>
