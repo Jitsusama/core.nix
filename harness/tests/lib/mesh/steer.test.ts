@@ -463,12 +463,14 @@ describe("the steer inbox", () => {
 			answer({ from: "P9R1KI" }),
 			"a peer answers nothing",
 		).toBeUndefined();
+		// One that names its program is the machine's whomever it claims,
+		// so these two name none.
 		expect(
-			answer({ from: "joel" }),
+			answer({ from: "joel", by: undefined }),
 			"how it ended isn't the person's to say",
 		).toBeUndefined();
 		expect(
-			answer({ from: undefined }),
+			answer({ from: undefined, by: undefined }),
 			"nor a steer's that names nobody",
 		).toBeUndefined();
 		expect(

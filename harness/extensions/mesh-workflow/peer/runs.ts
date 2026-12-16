@@ -8,9 +8,9 @@ import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
-import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
+import { personSpeaksNow } from "../../../lib/internal/session/person-behind.ts";
 import {
 	leaveInParentLog,
 	ROLLOVER_CARRY,
@@ -156,8 +156,9 @@ export function onRuns(
 	// what they typed is the run, never ended as it starts.
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
-		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
+		// prompt is a person's too, and a line pi's command line handed
+		// this start is whoever started pi's.
+		if (personSpeaksNow(event.text)) m.peer?.setDriven(Date.now());
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {
