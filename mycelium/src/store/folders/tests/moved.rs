@@ -354,3 +354,27 @@ fn a_file_a_look_couldnt_read_is_tried_by_the_next_though_nothing_names_it() {
         "each by its name, the folder not listed"
     );
 }
+
+// A pin: with no watch standing nothing names a file, so each reading
+// lists the folder, as a command's store and a dialled link's do.
+#[test]
+fn with_no_watch_standing_each_reading_lists_the_folder() {
+    let (dir, store) = store();
+    let presence = dir.path().join("mesh/presence");
+    put(&store, "s-own", "first");
+    assert_eq!(sessions(&store), ["s-own"], "the first reading");
+    let listed = store.presence_listings();
+    write_over(&presence, "s-far", &far("s-far"));
+    assert_eq!(
+        sessions(&store),
+        ["s-far", "s-own"],
+        "a file another process wrote is read at once"
+    );
+    fs::remove_file(presence.join("s-far.json")).expect("taken away");
+    assert_eq!(sessions(&store), ["s-own"], "and one taken away");
+    assert_eq!(
+        store.presence_listings() - listed,
+        2,
+        "each reading lists the folder while none watches it"
+    );
+}
