@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod minute;
+
 /// How many findings of idle lanes `store` holds.
 pub(super) fn told_idle(store: &Memory) -> usize {
     store
