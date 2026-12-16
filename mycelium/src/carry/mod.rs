@@ -3002,6 +3002,9 @@ mod tests {
         Kept(String),
     }
 
+    /// More asks after an arrival than any case's carry makes.
+    const ASKED_MOST: usize = 64;
+
     /// What the carry's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
@@ -3010,7 +3013,8 @@ mod tests {
         Stops,
         /// It stops while the carry waits for done files to be held.
         StopsHolding,
-        /// It stops once the carry has asked after an arrival.
+        /// It stops in the wait begun afresh once the carry has asked
+        /// after an arrival, a look into that wait.
         StopsAsked,
     }
 
@@ -3644,6 +3648,12 @@ mod tests {
         fn arrival_said(&mut self, _to: &str, one: &Arrived) -> Option<String> {
             let asked = (one.session.clone(), one.held.clone());
             self.asked_arrival.push(asked);
+            // A carry that asks without end fails its case, where it
+            // would keep it from ending.
+            assert!(
+                self.asked_arrival.len() <= ASKED_MOST,
+                "a carry asked after an arrival over {ASKED_MOST} times, and waits on"
+            );
             if self.arrival_said.len() > 1 {
                 self.arrival_said.remove(0)
             } else {
@@ -3719,7 +3729,7 @@ mod tests {
                 Node::Stays => false,
                 Node::Stops => self.waiting == Waiting::ForAnswer,
                 Node::StopsHolding => self.holds_afresh > 0,
-                Node::StopsAsked => !self.asked_arrival.is_empty(),
+                Node::StopsAsked => !self.asked_arrival.is_empty() && self.patience < self.afresh,
             }
         }
         fn clock(&self) -> Clock {

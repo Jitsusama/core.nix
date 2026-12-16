@@ -189,7 +189,8 @@ fn a_start_whose_pi_ended_there_is_asked_after_by_no_carry() {
 
 #[test]
 fn a_carry_whose_node_stopped_asks_after_no_arrival() {
-    // The node stops in the wait its first ask began afresh.
+    // The node stops a look into the wait its first ask began afresh,
+    // while tern's node would still say the arrival runs.
     let mut realm = Realm {
         node: Node::StopsAsked,
         ..slow(&[true])
