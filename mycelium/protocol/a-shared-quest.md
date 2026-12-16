@@ -50,7 +50,15 @@ a numbered whole holds already: lines that follow another whole
 are passed over, and of those the log says nothing. A last line
 with no end, as a machine that stopped while writing it leaves,
 is passed over, and the next keep writes the whole and the keep
-after it begins the lines anew. And a mycelium older than lines
+after it begins the lines anew. A whole line that doesn't read as
+what moved is passed over with every line after it, since each
+line is what moved from the ledger the lines before it made: the
+ledger is read as the keep before that line left it, the next
+keep writes the whole, and the file the lines stood in is kept
+beside it as `<QUEST>.passed`, one a quest, a later one taking
+its place, until the ledger ends; the log says once how many
+lines were passed over and where that file is. And a mycelium
+older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
 whole is lost, up to half its size, or 65,536 bytes where that is
