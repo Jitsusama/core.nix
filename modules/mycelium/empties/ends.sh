@@ -114,7 +114,7 @@ closes() {
 		exit 1
 	fi
 	if [[ -n "$short" ]]; then
-		say "stopped short for a turn the node keeps: ask again $short"
+		say "stopped short for $short"
 		exit 75
 	fi
 	if ((unlisted == 1 || full == 1)); then

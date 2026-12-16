@@ -51,7 +51,7 @@ ends 64 "with a wait that is no number"
 [[ ! -e "$WORK/calls" ]] || fail "asked wrongly: the node was asked"
 bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "USAGE" "its help"
-says "the person wrote in that can't say" "its help"
+says "the person spoke to inside a day, or" "its help"
 
 # Kept without a part of its own, it ends 69 naming the part and asks
 # the node nothing; its help needs none.
@@ -115,15 +115,15 @@ closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone;
 [[ ! -s "$WORK/read" ]] || fail "two sessions: a call read the sessions to come as its input"
 
 # Asked for every session, one the person wrote in that can't say when
-# is passed over, since it may have been inside the day; named, it is
-# asked, as the case after this holds.
+# is passed over for that never, though it may have been inside the
+# day: it is asked after the others, and said so once.
 fresh
 listing "$driven"
 run --all
 ends 0 "one that can't say when the person wrote"
-closes "passes over gull: it can't say when the person last wrote in it, so only --only moves it" \
+closes "asks gull after the others: it can't say when the person last wrote in it" \
 	"one that can't say when the person wrote"
-asked_nothing "one that can't say when the person wrote"
+says "moved gull to osprey" "one that can't say when the person wrote"
 
 # So is one whose presence doesn't say whether the person wrote in it.
 fresh
@@ -131,9 +131,9 @@ unsaid=$(session gull kestrel Q-DRIVEN '{"presence":{"driven":null}}')
 listing "$unsaid"
 run --all
 ends 0 "one that doesn't say whether the person wrote"
-closes "passes over gull: it can't say when the person last wrote in it, so only --only moves it" \
+closes "asks gull after the others: it can't say when the person last wrote in it" \
 	"one that doesn't say whether the person wrote"
-asked_nothing "one that doesn't say whether the person wrote"
+says "moved gull to osprey" "one that doesn't say whether the person wrote"
 
 # A session named that isn't on the machine is said, and nothing asked.
 fresh
