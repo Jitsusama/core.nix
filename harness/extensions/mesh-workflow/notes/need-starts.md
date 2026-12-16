@@ -6,7 +6,7 @@ was told to ask the cell above who owns it, so the need died or
 climbed a hub: on 15 December 2026 one person's cells put 7 needs to
 the network and 536 questions to two named cells. Now such a need
 starts a cell of its own, with nobody's word
-([`tools/need-start.ts`](../tools/need-start.ts),
+([`extensions/mesh-workflow/tools/need-start.ts`](../tools/need-start.ts),
 [`lib/mesh/need-start.ts`](../../../lib/mesh/need-start.ts)).
 
 - **Which need:** a question or a finding whose `about` says what it
