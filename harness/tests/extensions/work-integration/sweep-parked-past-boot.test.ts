@@ -19,6 +19,7 @@ import {
 } from "../../../extensions/work-integration/use-signs.ts";
 import { sessionFolders } from "../../../lib/core/work/busy-among.ts";
 import { clearDiscoveryCache } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { questIn } from "../../lib/internal/quest/support/discovery-tree.ts";
 import { presence } from "../../support/worker-node.ts";
 
 let root: string;
@@ -72,38 +73,8 @@ function ended(
 }
 
 /** Writes a quest's README under the stubbed data folder, at `status`. */
-function quest(id: string, status: string): void {
-	const folder = join(
-		root,
-		"data",
-		"pi",
-		"agentic-harness.pi",
-		"quest-workflow",
-		"quests",
-		id,
-	);
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(
-		join(folder, "README.md"),
-		[
-			"---",
-			`id: ${id}`,
-			"kind: quest",
-			"parent: null",
-			`status: ${status}`,
-			"priority: active",
-			"rank: 1",
-			"started: 2026-12-01",
-			"updated: 2026-12-01",
-			"aliases: []",
-			"sessions: []",
-			"---",
-			"",
-			"# A Quest",
-			"",
-		].join("\n"),
-	);
-}
+const quest = (id: string, status: string) =>
+	questIn(join(root, "data"), id, status);
 
 const HOUR_MS = 60 * 60 * 1000;
 

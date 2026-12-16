@@ -4,7 +4,7 @@
  * realm knows, and read a realm once by a reader that is asked of many.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,7 @@ import {
 	questSealed,
 	sealedReader,
 } from "../../../../../lib/internal/quest/discovery/sealed.ts";
+import { questIn } from "../support/discovery-tree.ts";
 
 let root: string;
 
@@ -31,38 +32,8 @@ afterEach(() => {
 });
 
 /** Writes a quest's README under the stubbed data folder, at `status`. */
-function quest(id: string, status: string): void {
-	const folder = join(
-		root,
-		"data",
-		"pi",
-		"agentic-harness.pi",
-		"quest-workflow",
-		"quests",
-		id,
-	);
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(
-		join(folder, "README.md"),
-		[
-			"---",
-			`id: ${id}`,
-			"kind: quest",
-			"parent: null",
-			`status: ${status}`,
-			"priority: active",
-			"rank: 1",
-			"started: 2026-12-01",
-			"updated: 2026-12-01",
-			"aliases: []",
-			"sessions: []",
-			"---",
-			"",
-			"# A Quest",
-			"",
-		].join("\n"),
-	);
-}
+const quest = (id: string, status: string) =>
+	questIn(join(root, "data"), id, status);
 
 const CONCLUDED = "QEST-20261201-AAAAAA";
 const RETIRED = "QEST-20261201-BBBBBB";
@@ -75,10 +46,17 @@ describe("whether a quest is finished", () => {
 		quest(RETIRED, "retired");
 		quest(UNDER_WAY, "active");
 
-		expect(questSealed(CONCLUDED)).toBe(true);
-		expect(questSealed(RETIRED)).toBe(true);
-		expect(questSealed(UNDER_WAY)).toBe(false);
-		expect(questSealed(UNKNOWN), "one no realm knows").toBe(false);
+		expect({
+			concluded: questSealed(CONCLUDED),
+			retired: questSealed(RETIRED),
+			underWay: questSealed(UNDER_WAY),
+			noRealmKnows: questSealed(UNKNOWN),
+		}).toEqual({
+			concluded: true,
+			retired: true,
+			underWay: false,
+			noRealmKnows: false,
+		});
 	});
 
 	it("reads a realm's quests once for a reader asked of many", () => {
