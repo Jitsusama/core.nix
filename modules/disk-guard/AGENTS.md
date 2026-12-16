@@ -1598,11 +1598,7 @@ or launchd, and [`home.nix`][2] the account's.
   `db/db.sqlite-shm` beside the temp roots, since that writer, a build
   or an evaluation, would then wait on the delete and read "database is
   busy". The writer is asked again before each of a delete's reruns for
-  what came alive, and one found stops it, keeping what's left. A path
-  come alive is known by the path Nix names after "Cannot delete path",
-  whatever words follow: Nix says it is still alive, and a later
-  Determinate Nix says what refers to it or has it in use, which the
-  guard once took for a failure of the whole delete. Garbage
+  what came alive, and one found stops it, keeping what's left. Garbage
   kept for either is looked at again once it's over, whatever pass kept
   it, under the garbage's own rest, and a pass reaching for room that
   kept it ends `waiting` rather than taking what costs more to lose in
