@@ -130,9 +130,11 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
-The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
-"the mailbag is smaller than the letters"). Worn, it hides none of the
-puppy; it comes down the puppy's far side as its head goes down, and
+The bag is a canvas pack, laid wider and taller than a letter (Joel,
+2026-12-16: "the mailbag is smaller than the letters"). Worn, it hangs
+across the puppy's trunk under its back's line, its head, back, tail
+and legs its own (19:24Z: "the bag on his back doesn't look great");
+it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. A letter in its jaws is drawn
 over the puppy, whole: under it the end at its chest was hidden, up to
