@@ -26,4 +26,6 @@ its length, each a module of it:
   own; and work that names a worker itself is held to none.
 - `judged.rs`: what the placements log keeps of how each machine was
   judged: no list of preferences met where the work prefers nothing,
-  and a line kept before the list was reads by its count.
+  a line kept before the list was reads by its count, and work
+  that prefers keeps which preferences each machine met, in the
+  order they weigh.
