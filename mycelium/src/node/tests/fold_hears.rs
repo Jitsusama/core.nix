@@ -145,3 +145,55 @@ async fn a_receptors_feeding_has_no_message_read_again() {
         "and no message is read again for it"
     );
 }
+
+// A message may come late that was sent before one already folded: a
+// machine away brings what it kept. It answers to an hour the fold
+// has passed, so the day is folded anew and says what it would have
+// said had the message come in its turn.
+#[tokio::test]
+async fn a_message_sent_before_the_last_folded_has_the_day_folded_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _asked, ticks, _before) = skiff_of_three(dir.path());
+    let early = ticks.next();
+    says(&store, ticks.next(), ("TERN01", "REEF01"), None);
+    shared.read_messages();
+    shared.tie_records();
+
+    says(&store, early, ("KELP01", "TERN01"), None);
+    shared.read_messages();
+    let before = FOLDS.get();
+    shared.tie_records();
+
+    assert_eq!(
+        FOLDS.get() - before,
+        1,
+        "a message sent before the last one folded has the day folded anew"
+    );
+    let kept = shared.ties_named(&shared.who(), jiff::Timestamp::now().as_millisecond());
+    assert_eq!(
+        kept.ties,
+        folded_whole(&shared),
+        "and the ties say what a fold of the day whole says"
+    );
+}
+
+// A minute moves what no message says: one may have left its hour or
+// its day. The node's own minute has the day folded anew at the next
+// ask, whatever came since.
+#[tokio::test]
+async fn the_nodes_minute_has_the_day_folded_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, _asked, _ticks, _before) = skiff_of_three(dir.path());
+    shared.tie_records();
+
+    let before = FOLDS.get();
+    shared.each_minute();
+    shared.tie_records();
+    shared.tie_records();
+
+    assert_eq!(
+        FOLDS.get() - before,
+        1,
+        "the day is folded once more after the node's minute, and once only"
+    );
+}
