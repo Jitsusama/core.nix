@@ -9,18 +9,28 @@
  * broke, in the result it is about to read. Before the run settles, it
  * asks the agent to continue once with whatever it broke and left.
  *
+ * One thing a call leaves is mended rather than told: a file under a
+ * quest's attachments that its group can't read, where the folder is
+ * shared by group, is given that read, since the machine's node reads
+ * the record as that group and would never carry the file on
+ * (`lib/internal/quest/group-read.ts`).
+ *
  * Only breakage a call introduced is ever reported. A quest broken
  * before the session started stays quiet until its migration, rather
  * than repeating itself after every command.
  */
 
 import { join } from "node:path";
-import { questRecordPath } from "../../lib/core/internal/quest/record.ts";
+import {
+	ATTACHMENTS_FOLDER,
+	questRecordPath,
+} from "../../lib/core/internal/quest/record.ts";
 import {
 	auditQuestRecord,
 	type RecordAudit,
 	recordStamp,
 } from "../../lib/core/internal/quest/record-audit.ts";
+import { giveTheGroupItsRead } from "../../lib/internal/quest/group-read.ts";
 import { noteWriteMadeElsewhere } from "../../lib/internal/quest/io.ts";
 import { recordWritesOf } from "./enforce.ts";
 import type { QuestState } from "./state.ts";
@@ -122,6 +132,9 @@ export class RecordWatch {
 		let stamp: string;
 		let audit: RecordAudit;
 		try {
+			// Before the stamp, which a changed mode moves: mended after
+			// it, every call that laid a file would cost a second audit.
+			giveTheGroupItsRead(join(questDir, ATTACHMENTS_FOLDER));
 			stamp = recordStamp(questDir);
 			const before = this.audited.get(quest);
 			if (before?.stamp === stamp) return before.found;
