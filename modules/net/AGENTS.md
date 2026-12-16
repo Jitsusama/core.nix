@@ -244,11 +244,16 @@ opens itself, which never took a proxy.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. Such a look makes, in what's left of it, the
-  asks a sweep cut short left, and every sixtieth asks the apps it
-  answered as its own too; it asks nothing else. The first look after
-  it wakes and the
-  sixtieth look since ask after every app net knows, which says the
+  app costs an ask or two once nothing is held. Such a look makes, in
+  what's left of it, the asks a sweep cut short left, which after a
+  first sweep cut short can be a hundred or more, until each answers;
+  it asks nothing else. One it makes that fails, or doesn't reach in
+  time, stays held and is made again the next minute, and its failures
+  don't stop the rest, since the TV has just answered the app on its
+  screen; one the TV says it hasn't leaves its apps until the hour's
+  look. The first look after it wakes and the
+  sixtieth look since, whatever is on its screen, ask after every app
+  net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
   it first says it has none, or while it owns to none and holds only
   asks a sweep left to make again, so a TV that owns to its apps only
@@ -503,10 +508,12 @@ journals its line, `net: home: ID: LINE`, so a standby that pressed
 nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps all the round said, its power too, and one that answered nothing is
-served as the round had it. What a done act
-changed is served
-before it's answered (`Served::mended`): a thermostat as it read just
+hear it at keeps all the round said, its power too, and one whose page
+went unanswered when a standby asked, so nothing was pressed, is served
+as not answering with no power or app, rather than as the round had it,
+so its row doesn't go back to on once the launcher stops holding what it
+drew. What a done act changed is served before it's answered
+(`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none

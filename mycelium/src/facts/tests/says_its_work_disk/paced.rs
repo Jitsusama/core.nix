@@ -3,12 +3,13 @@
 //! between counted and their ends untold. The time a read is asked
 //! at is made by each case, so none waits ten minutes; a read that
 //! is held is waited for not at all, and is held until its case
-//! frees it.
+//! frees it; one that half a minute frees of nothing gives up and
+//! fails its case by name.
 
 use std::path::Path;
-use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
+use super::gives_up::{Frees, until_freed};
 use crate::facts::work_disk::in_time::Reads;
 
 /// What the log knows the disk these cases read as.
@@ -23,12 +24,12 @@ const NO_WAIT: Duration = Duration::ZERO;
 const ANSWERS: Duration = Duration::from_secs(30);
 
 /// A read that answers only once what it gives beside is dropped,
-/// as a case does when it ends and as it fails.
-fn held() -> (Sender<()>, impl FnOnce() -> u8 + Send + 'static) {
-    let (free, freed) = mpsc::channel::<()>();
+/// as a case does when it ends and as it fails, and that gives up
+/// aloud where half a minute frees it of nothing ([`until_freed`]).
+fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
+    let (free, wait) = until_freed();
     let read = move || {
-        // Nothing is sent: it is freed as what frees it is dropped.
-        let _ = freed.recv();
+        wait();
         0
     };
     (free, read)

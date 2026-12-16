@@ -615,6 +615,20 @@ minutes begin again only while a start may still come up: once each
 start not seen to run has a pi that ended there, nothing that crosses
 is waited for, and the step fails when the minutes it has left run
 out, saying it ended.
+A carry the node carries on asks before it fails so: as those minutes
+run out with a start unseen whose pi hasn't ended there, it asks the
+node of that machine whether the arrival began no session there
+(`"Unbegun"`, The Socket), by the session and the hold its start was
+answered with. Where that node's no says a hold of its own that runs
+is that arrival's or names the session, the arrival still runs: the 5
+minutes begin again, and a `doing` line of `answer` says `NAMES still
+arriving on THERE, as THERE's node says of its own holds, so the wait
+to see each run there begins again`. It is that node's reading of its
+own holds, never the arrival's words. Any other answer, a yes, a
+parked hold, a refusal, a node too old for the ask, no link or no
+answer, leaves the step to fail as it does, and so does the four
+hours' end. A node that has stopped asks none, and a command's own
+carry, which has no link to ask by, asks none.
 A `doing` line of `answer` says what has yet to cross, at most, at
 first sight and no more than every half minute it moves, while a
 start may still come up; the step fails after 5 minutes of nothing
