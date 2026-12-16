@@ -296,6 +296,7 @@
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
         repos = moduleFrom ./modules/repos/home.nix { inherit mycelium; };
+        rests-on-battery = ./modules/rests-on-battery/home.nix;
         rhythm = ./modules/rhythm/home.nix;
         ripgrep = ./modules/ripgrep/home.nix;
         sccache = ./modules/sccache/home.nix;

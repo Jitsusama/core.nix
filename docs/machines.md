@@ -123,6 +123,25 @@ home-manager.users.jitsusama.jitsusama.niri.outputs."eDP-1" = [
 ];
 ```
 
+A laptop's account names the timed units that rest while it's on battery,
+since a battery is the person's, each by the service its timer starts:
+
+```nix
+home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
+  repos-count = { };
+  night-shift-repack = {
+    longestHours = 72;
+    ran = "%S/night-shift/repack.done";
+  };
+};
+```
+
+A run due off the charger is skipped and never made up, and the timer keeps
+its beat. A unit naming `longestHours` runs anyway once it has rested that
+long, on a battery over half. The condition is the service's, so a start by
+hand is skipped too: a unit something starts and waits on isn't named. The
+option's own words in `modules/rests-on-battery/home.nix` say the rest.
+
 An unfree package is allowed only by name, so a machine that installs one of
 its own names it in its system configuration, even when its home
 configuration installs it, since home-manager uses the system's nixpkgs. The

@@ -764,6 +764,7 @@ gather {
     ./modules/ready-rows/checks.nix
     ./modules/receptor-say/checks.nix
     ./modules/repos/checks.nix
+    ./modules/rests-on-battery/checks.nix
     ./modules/rhythm/checks.nix
     ./modules/ripgrep/checks.nix
     ./modules/sccache/checks.nix
