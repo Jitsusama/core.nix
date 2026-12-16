@@ -519,17 +519,9 @@ impl Guard {
         let running = crate::garbage::runtime_roots(&self.processes, &self.config.nix.store);
         roots.extend(running.paths);
         let offered_with = |met_out: bool| {
-            let mut roots = roots.clone();
-            roots.extend(self.alive_held(now, met_out).into_iter().cloned());
-            let held = listing.held_back(&roots);
+            let out = self.left_out(listing, roots.clone(), now, met_out);
             let mut batches = listing.batches(
-                |dead| {
-                    !held.contains(dead.path.as_str())
-                        && !self.refused.contains(&dead.path)
-                        && Path::new(&dead.path)
-                            .symlink_metadata()
-                            .is_ok_and(|meta| !written_since(&meta, listing.listed_at))
-                },
+                |dead| !out.contains(dead.path.as_str()),
                 now,
                 keep,
                 garbage.budget.of(space.total),
