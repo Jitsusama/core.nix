@@ -124,6 +124,70 @@ fn read(answer: &str) -> Option<(u64, Instant)> {
     Some((moved, Instant::now()))
 }
 
+/// A watch of each of `holds`'s kinds, each sent its kind whole.
+async fn watching_both(holds: &Arc<Paired>) -> [Running; 2] {
+    let mut running = [watch_paired(holds, 0, 0), watch_paired(holds, 1, 1)];
+    for (seen, _when) in &mut running {
+        let first = seen.wait_for(Option::is_some).await;
+        first.expect("its first answer");
+    }
+    running
+}
+
+// A node of 349 sessions, as a profile reads it: its watches of
+// the sessions, the teams, the cells and the networks each say a
+// line 1.28 s after its last, each at a moment of its own, and meet
+// within 50 ms two times in five. A watch that waits its own window
+// from its own waking has its kind built at its own moment, of its
+// own reading of the node: the teams are made for their own build
+// and again for the cells' and the networks', and the model of the
+// cells and the networks for each of those two.
+#[tokio::test(start_paused = true)]
+async fn kinds_whose_words_fall_apart_are_built_at_one_moment() {
+    let holds = Paired::new();
+    let _running = watching_both(&holds).await;
+    // A team's word falls a third of a window after a session's, and
+    // the session's next well under a window after that, over and over.
+    for _ in 0..12 {
+        holds.moves(0);
+        tokio::time::sleep(Duration::from_millis(330)).await;
+        holds.moves(1);
+        tokio::time::sleep(Duration::from_millis(440)).await;
+    }
+    let (sessions, teams) = (holds.built_at(0), holds.built_at(1));
+    assert!(
+        sessions.len() > 5,
+        "the sessions are built window after window: {sessions:?}"
+    );
+    assert_eq!(
+        sessions[1..],
+        teams[1..],
+        "past each kind's first build, a moment that builds one builds the other"
+    );
+}
+
+// The same node: a watch woken while another kind's already waits
+// out its window waits a whole window of its own, so its change is
+// sent as much later as its word came.
+#[tokio::test(start_paused = true)]
+async fn a_kind_woken_while_another_waits_is_sent_its_change_at_the_others_moment() {
+    let holds = Paired::new();
+    let mut running = watching_both(&holds).await;
+    let began = Instant::now();
+    holds.moves(0);
+    tokio::time::sleep(BETWEEN_SENDS / 2).await;
+    let moved = holds.moves(1);
+    let (seen, _when) = &mut running[1];
+    let sent = seen.wait_for(|now| now.is_some_and(|(far, _)| far == moved));
+    let (_, came) = (*sent.await.expect("its change")).expect("an answer");
+    assert_eq!(
+        came - began,
+        BETWEEN_SENDS,
+        "the team's word, said half a window into the session's, is sent at that \
+         window's end, not half a window past it"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn no_kind_is_built_twice_in_a_window_however_two_kinds_words_fall() {
     let holds = Paired::new();
