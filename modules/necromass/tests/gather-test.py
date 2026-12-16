@@ -1218,6 +1218,57 @@ def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Rea
     assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
 
 
+def a_run_that_answered_is_left_to_end_by_itself(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1)
+    far.closed(1)
+    # A node's command that is a moment ending once its run has answered, as one that
+    # hears of the run's end from another machine is, and keeps each run it saw end.
+    node, ended = realm.root / "node-ends-slowly", realm.root / "ended"
+    keeps = f'[ "$1" != run ] || {{ sleep {PAUSE}; echo "$ended" >> {ended}; }}'
+    lines = [f"#!{shutil.which('sh')}", f'{realm.node} "$@"', "ended=$?", keeps, "exit $ended"]
+    node.write_text("".join(f"{line}\n" for line in lines))
+    node.chmod(0o755)
+    realm.node = str(node)
+    assert realm.became() == {("far-one", session(1)): "wrote"}
+    # Each of its asks ended as its run did, none stopped as it said its last word.
+    assert realm.asked_of("far-one") == ["lists", "about", "reads"]
+    kept = ended.read_text().split() if ended.exists() else []
+    assert kept == ["0", "0", "0"], f"of three runs that answered, {kept} ended by themselves"
+
+
+def an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone(
+    realm: Realm,
+) -> None:
+    realm.machine("far-one").log(1)
+    # A node's command whose run never answers, and starts what holds its answer open in
+    # a session of its own, where stopping the run doesn't reach, for as long as the
+    # case's realm stands.
+    node = realm.root / "node-holds-open"
+    holds = [
+        f"#!{sys.executable}",
+        "import os, sys, time",
+        "if sys.argv[1] != 'run':",
+        f"    os.execv({realm.node!r}, sys.argv)",
+        "if os.fork() == 0:",
+        "    os.setsid()",
+        f"    while os.path.exists({str(realm.root)!r}):",
+        f"        time.sleep({PAUSE})",
+        "    os._exit(0)",
+        f"time.sleep({LONG})",
+    ]
+    node.write_text("".join(f"{line}\n" for line in holds))
+    node.chmod(0o755)
+    realm.node = str(node)
+    # The watch says the machine out of reach for its time, and watches on.
+    with watched(realm, "--json", "--gives-a-machine=4", "--stops-after=30") as watching:
+        [whole] = watching.passed()
+        assert (whole["reached"], whole["why"]) == (False, "it took longer than 5 seconds"), whole
+        with watching.hears({"records": []}):
+            watching.said.line_with("the node is watched")
+        assert watching.process.poll() is None, "the watch ended on an answer held open"
+
+
 def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None:
     # One machine out of reach is said as itself, and is no pass that reached none.
     realm.machine("far-one", reached=False)
@@ -1796,6 +1847,8 @@ def main() -> None:
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
         a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
+        a_run_that_answered_is_left_to_end_by_itself,
+        an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone,
         a_pass_of_every_machine_that_reaches_none_is_said_once,
         a_start_before_the_node_answers_gathers_once_it_does,
         what_the_watch_cant_finish_is_tried_so_often_and_said,
