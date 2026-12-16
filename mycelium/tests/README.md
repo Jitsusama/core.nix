@@ -282,8 +282,12 @@ reader.
 - `hyphae_listed.rs`: `mycelium hyphae list` to each of its readers,
   against a stand-in node: through a pipe every quest a row in the
   order of its id, and with `-o json` the page's one line, each byte
-  for byte, on a machine and through a worker socket, and one line
-  where the node lists none
+  for byte, on a machine and through a worker socket, with `--all`
+  as without it, and one line where the node lists none; at a
+  terminal a table under its heads, of the quests that haven't ended,
+  the one changed last at its end, the rest counted in a closing line
+  and listed with `--all`, when it changed going first at a narrow
+  one, and what a worker machine read elsewhere in a table of its own
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut

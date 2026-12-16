@@ -1,7 +1,9 @@
 //! `mycelium hyphae list` to each of its readers, run as its own
 //! process against a stand-in node: a program, through a pipe or
 //! asking for JSON by name, every quest the node holds, a row or the
-//! page's one line, byte for byte.
+//! page's one line, byte for byte; and a person at a terminal a table
+//! set to its width, of the quests that haven't ended, the one
+//! changed last at its end and the rest counted under it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -274,4 +276,176 @@ fn through_a_pipe_a_worker_machine_s_page_says_how_many_more_and_what_it_read_el
 
     assert_eq!(code, Some(0), "{said}");
     assert_eq!(listed, WORKER_ROWS, "each line as it always was");
+}
+
+/// The quests of [`RECORDS`] that have ended.
+const ENDED: [&str; 2] = [RECORDS[2], RECORDS[3]];
+
+/// The closing line that counts those two.
+const TWO_MORE: &str = "2 more concluded or retired: mycelium hyphae list --all\n";
+
+#[test]
+fn at_a_terminal_the_quests_that_have_not_ended_are_a_table_the_one_changed_last_at_its_end() {
+    let (code, shown) = at_a_terminal(&RECORDS, &["list"], 100);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        format!(
+            "ID                    STATUS   PRIORITY  CHANGED  TITLE\n\
+             QEST-20261105-OSPREY  paused   -          20 Nov  Ospreys \\u{{1b}}[2JDive\n\
+             QEST-20261114-HARBOR  blocked  bench      25 Nov  Mend the Harbour Wall Before the \
+             Winter Storms…\n\
+             QEST-20261101-KESTRL  active   driving     1 Dec  Teach Kestrel to Hover\n\
+             \n\
+             {TWO_MORE}"
+        )
+    );
+    let widest = shown.lines().map(|line| line.chars().count()).max();
+    assert!(widest <= Some(100), "no line runs past the terminal's edge");
+}
+
+#[test]
+fn as_a_terminal_narrows_when_it_changed_goes_first_then_its_priority_then_its_status() {
+    for (columns, heads) in [
+        (70, "ID                    STATUS   PRIORITY  TITLE"),
+        (60, "ID                    STATUS   TITLE"),
+        (50, "ID                    TITLE"),
+    ] {
+        let (code, shown) = at_a_terminal(&RECORDS, &["list"], columns);
+
+        assert_eq!(code, Some(0), "{shown}");
+        assert_eq!(shown.lines().next(), Some(heads), "at {columns}: {shown}");
+        let widest = shown.lines().map(|line| line.chars().count()).max();
+        assert!(
+            widest <= Some(usize::from(columns)),
+            "no line runs past the edge at {columns}: {shown}"
+        );
+        assert_eq!(
+            shown
+                .lines()
+                .filter(|line| line.starts_with("QEST-"))
+                .count(),
+            3,
+            "each quest that hasn't ended keeps its line at {columns}: {shown}"
+        );
+    }
+}
+
+#[test]
+fn asked_for_all_a_terminal_lists_the_ended_too_and_counts_none() {
+    let (code, shown) = at_a_terminal(&RECORDS, &["list", "--all"], 100);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        "ID                    STATUS     PRIORITY  CHANGED  TITLE\n\
+         QEST-20261110-SKIFFS  concluded  someday    12 Nov  Skiffs Mended\n\
+         QEST-20261112-TERNSS  retired    queued     13 Nov  Count the Terns' Nests\n\
+         QEST-20261105-OSPREY  paused     -          20 Nov  Ospreys \\u{1b}[2JDive\n\
+         QEST-20261114-HARBOR  blocked    bench      25 Nov  Mend the Harbour Wall Before the \
+         Winter Storms…\n\
+         QEST-20261101-KESTRL  active     driving     1 Dec  Teach Kestrel to Hover\n"
+    );
+}
+
+#[test]
+fn asked_for_all_a_pipe_and_json_get_what_they_get_without_it() {
+    let (code, listed, said) = piped(&RECORDS, &["list", "--all"]);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, ROWS, "a pipe got every row already");
+
+    let (code, listed, said) = piped(&RECORDS, &["list", "--all", "-o", "json"]);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, page_of(&RECORDS), "and JSON every record");
+}
+
+#[test]
+fn where_every_quest_has_ended_a_terminal_says_how_many_and_how_to_list_them() {
+    let (code, shown) = at_a_terminal(&ENDED, &["list"], 100);
+    assert_eq!((code, shown.as_str()), (Some(0), TWO_MORE));
+
+    let many: Vec<String> = (0..1001)
+        .map(|at| {
+            format!(r#"{{"documents":[],"heard":1794477600000,"id":"QEST-20261110-S{at:05}","#)
+                + r#""kind":"hypha","parent":null,"priority":"someday","status":"concluded","#
+                + r#""title":"Skiffs Mended"}"#
+        })
+        .collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let (code, shown) = at_a_terminal(&many, &["list"], 100);
+    assert_eq!(
+        (code, shown.as_str()),
+        (
+            Some(0),
+            "1,001 more concluded or retired: mycelium hyphae list --all\n"
+        ),
+        "a count past 999 is parted by a comma"
+    );
+}
+
+#[test]
+fn a_quest_changed_today_says_the_hour_and_minute_it_changed() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past 1970");
+    let today = format!(
+        concat!(
+            r#"{{"documents":[],"heard":{},"id":"QEST-20261116-TODAYS","kind":"hypha","#,
+            r#""parent":null,"priority":"driving","status":"active","title":"Row Out"}}"#
+        ),
+        now.as_millis()
+    );
+    let minutes = now.as_secs() / 60;
+    let said = format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60);
+
+    let (code, shown) = at_a_terminal(&[RECORDS[0], &today], &["list"], 100);
+
+    assert_eq!(code, Some(0), "{shown}");
+    let last = shown.lines().last().unwrap_or_default();
+    // Where the day turned between this reading of the clock and the
+    // command's, the day's name stands before the time.
+    assert!(
+        last.starts_with("QEST-20261116-TODAYS  active  driving ")
+            && last.ends_with(&format!(" {said}  Row Out")),
+        "the one changed last closes the list, said by its time, {said}: {shown}"
+    );
+}
+
+#[test]
+fn at_a_terminal_a_worker_machine_s_page_sets_what_it_read_elsewhere_in_a_table_of_its_own() {
+    let (home, socket) = worker();
+    let command = asking_a_worker(home.path(), &socket, &["list"]);
+
+    let (code, shown) = terminal::ran(command, Some(100), PATIENCE);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        "ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
+         QEST-20261101-KESTRL  active  driving     1 Dec  Teach Kestrel to Hover\n\
+         \n\
+         3 more: mycelium hyphae list --after QEST-20261101-KESTRL\n\
+         \n\
+         Read from other machines, each as it was last read:\n\
+         MACHINE  ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
+         tern     QEST-20261105-OSPREY  paused  -          20 Nov  Ospreys \\u{1b}[2JDive\n\
+         \n\
+         1 more concluded or retired: mycelium hyphae list --all\n"
+    );
+}
+
+#[test]
+fn the_list_s_help_says_what_a_terminal_leaves_out_and_that_a_pipe_gets_every_row() {
+    let (home, socket) = node_with(&[]);
+
+    let (code, helped, said) = ran(asking(home.path(), &socket, &["list", "--help"]));
+
+    assert_eq!(code, Some(0), "{said}");
+    let words = helped.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(words.contains("--all"), "it names the flag: {helped}");
+    assert!(
+        words.contains("a pipe gets every row"),
+        "and says what a pipe gets: {helped}"
+    );
 }
