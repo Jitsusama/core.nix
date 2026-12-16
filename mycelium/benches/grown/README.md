@@ -103,7 +103,10 @@ may write, since a node refuses a mesh that one may.
   asks once its harness says the word; with none it asks for every
   session too, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
-  launcher and the terminal make, asked each minute and timed.
+  launcher and the terminal make, asked each minute and timed. The
+  swarm's health is followed meanwhile as its service does, a count
+  each minute kept for the person's node to serve, and both the count
+  afresh and the one kept are held to two seconds.
 - `bounds.rs`: a measure, its bound and where the bound is from, the
   table, the count and the result file.
 
