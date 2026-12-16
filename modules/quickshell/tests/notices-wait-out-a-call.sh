@@ -46,8 +46,8 @@ stops() {
 keeps
 qs -p "$shell" > "$said" 2>&1 &
 drawing=$!
-# shellcheck disable=SC2064 # The shell's pid is known now, and is what's ended.
-trap "kill $drawing 2> /dev/null || true; rm -f '$heard.kept'" EXIT
+# Read as the script ends: both names stand from here to its end.
+trap 'kill "$drawing" 2> /dev/null || true; rm -f "$heard.kept"' EXIT
 
 says "Configuration Loaded"
 says "report[a call is on]"
