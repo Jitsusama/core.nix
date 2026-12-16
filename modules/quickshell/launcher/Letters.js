@@ -31,6 +31,10 @@ const OPENED = ["session", "todo", "meeting", "machine"];
 const LINE_END = /\s+$/u;
 const GAPS = /\n{3,}/gu;
 
+// Every run of blanks, a line's end among them, which a letter's head
+// says as one space: its lines are the head's to break.
+const BLANKS = /\s+/gu;
+
 // What a thing wants of him: his answer where somebody waits on his word
 // (`asks`), an act where only he can do it (`does`), and otherwise only to
 // be read.
@@ -184,17 +188,23 @@ function chordSaid(keys) {
         : `${key.after === true ? " " : "+"}${key.text}`)).join("");
 }
 
-// Where he is in the pile, in words, "1 of 4", and while a letter stands
-// after it the key that opens that one, "1 of 4 \u00b7 Super+N next": going
+// Where he is in the pile, as the path says it after the letter's name,
+// "\u00b7 1 of 4" (E6N55C's brief for this build, 2026-12-15: "For You \u203a
+// Needs You \u203a Receipts Filed by Trip \u00b7 1 of 4"); "" for a letter
+// the pile doesn't hold.
+function countSaid(place, said) {
+    return place === null ? "" : filled(said.onPath, { count: filled(said.count, place) });
+}
+
+// The key that opens the letter after this one, as the foot says a key,
+// its chord as it's drawn and its word, ["Super+N", "next"]: going
 // through them is one press he can see, where ]b is one he'd have to know
 // (E6N55C, 2026-12-15: "the way to the next one is nowhere on the
-// screen"). `more` is that chord as it's drawn, or "" with none after.
-function countSaid(place, said, more) {
-    if (place === null) {
-        return "";
-    }
-    const count = filled(said.count, place);
-    return String(more ?? "") === "" ? count : filled(said.next, { count, chord: more });
+// screen"). Null with no chord, or with none standing after it (`more`
+// false), since a key that would only close says nothing here.
+function nextKey(chord, said, more) {
+    return more === true && String(chord ?? "") !== "" ? [String(chord), String(said.next ?? "")]
+        : null;
 }
 
 // A time with how long ago it was, as a drawer's fact says since when:
@@ -203,46 +213,50 @@ function sinceSaid(at, clock, ago) {
     return `${clock(at)} \u00b7 ${ago(at)}`;
 }
 
-// A letter's drawer's small line: which kind it is and what triggered it,
-// "yours to do \u00b7 from Battery"; the kind alone where its line already
-// names that, as a meeting's "Design Review now" does, so nothing is said
-// twice.
-function fromSaid(letter, kind, said) {
-    const from = String(letter.triggered ?? "");
-    return from === "" || String(letter.is ?? "").includes(from) ? kind
-        : filled(said.from, { from, kind });
-}
-
-// A letter's drawer's facts, each under its name: what it holds up and
-// since when it has waited, or for what began, as a meeting, who it's
-// with and when it began. `since` is that time said, "" with none; a
-// part it doesn't have is no fact.
-function factsSaid(letter, names, since) {
-    const began = letter.began === true;
-    const who = String(letter.holds ?? "");
-    return (who === "" ? [] : [{ label: began ? names.by : names.holds, value: who }])
-        .concat(since === "" ? [] : [{ label: began ? names.began : names.since, value: since }]);
-}
-
-// What a letter says after its line, the one thing that tells him how it
-// stands: what he's to do, where it says (`does`), as a battery's "plug in
-// to keep going"; for what began (`began`), as a meeting, when and who is
-// in it, "began 2 min ago \u00b7 Ada Lovelace and 2 others"; and else what
-// it holds up and since when, "holds up Receipts Filed by Trip \u00b7 12 min
-// ago". A part it doesn't have isn't said, never as "nobody" or by naming
-// the thing again (E6N55C, 2026-12-15: "no part says a thing twice or
-// says nothing"). `ago` says a time as the launcher does (Ago.js's ago).
-function holdsSaid(letter, said, ago) {
-    if (String(letter.does ?? "") !== "") {
-        return String(letter.does);
-    }
+// How a letter stands, on the one line under what led to it: who is in
+// what began, as a meeting, "with Ada Lovelace and 2 others"; else what
+// it holds up, "holds up March's other 140 receipts", or, where that is
+// only the thing its path already names, that its own work waits. ""
+// where it says what he's to do instead (`does`), which its row says, or
+// has none of these: a part it doesn't have isn't said, never as
+// "nobody" or by naming the thing again (E6N55C, 2026-12-15: "no part
+// says a thing twice or says nothing").
+function standsSaid(letter, said) {
     const waits = String(letter.holds ?? "");
-    const since = when(letter.since);
-    const aged = since === null ? "" : ago(since);
-    const parts = letter.began === true
-        ? [aged === "" ? "" : filled(said.began, { ago: aged }), waits]
-        : [waits === "" ? "" : filled(said.holds, { name: waits }), aged];
-    return parts.filter(part => part !== "").join(" \u00b7 ");
+    if (String(letter.does ?? "") !== "" || waits === "") {
+        return "";
+    }
+    if (letter.began === true) {
+        return filled(said.by, { names: waits });
+    }
+    return waits === String(letter.triggered ?? "") ? String(said.holdsOwn ?? "")
+        : filled(said.holds, { name: waits });
+}
+
+// What a letter says of itself above its rows, in the card, so it stays
+// while he moves over its answers (Joel, 2026-12-14: "it is also super
+// important if I am given a choice dialog that I have the context needed
+// to handle it in that dialog"): what `led` to it, its lines the head's
+// to break; where its source left that out, that it did (`left`); how it
+// `stands`; and `when`, the time it has waited since with how long ago,
+// which what began says it began. `since` is that time said as the
+// launcher says one (sinceSaid), "" with none.
+function headSaid(letter, said, since) {
+    const led = String(letter.led ?? "").replace(BLANKS, " ").trim();
+    const began = letter.began === true && since !== "";
+    return {
+        led,
+        left: led === "" ? leftSaid(letter, said) : "",
+        stands: standsSaid(letter, said),
+        when: began ? filled(said.began, { ago: since }) : since
+    };
+}
+
+// Whether a letter's head says anything: one that says nothing takes no
+// room above its rows.
+function headSays(head) {
+    return [head?.led, head?.left, head?.stands, head?.when]
+        .some(part => String(part ?? "") !== "");
 }
 
 // What a letter says in place of what led to it, where its source left

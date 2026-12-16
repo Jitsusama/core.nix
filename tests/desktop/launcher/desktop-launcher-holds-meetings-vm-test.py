@@ -1134,11 +1134,18 @@ BEGAN = "/run/design-review-began"
 
 
 def letter_opened(desktop: Desktop, name: str, says: str, shot: str = "") -> Json:
-    """Wait for Super+N's letter of this name, where it is in the pile, on what it is; shoot it."""
+    """Wait for Super+N's letter of this name, its path saying where it is; shoot it.
+
+    The cursor is on what it is, and its keys name the one for the next while one stands
+    after it: read from the row's keys, since the foot may still say what the last answer did.
+    """
 
     def opened(shown: Json) -> bool:
-        on = str((shown["selected"] or {}).get("is", "")).startswith("on:waiting:next:is:")
-        return shown["held"][-1:] == [name] and shown["placeSays"] == says and on
+        row = shown["selected"] or {}
+        on = str(row.get("is", "")).startswith("on:waiting:next:is:")
+        last = says.split()[1] == says.split()[3]
+        keyed = ("Super+N next" in row.get("told", [])) != last
+        return shown["held"][-1:] == [name] and shown["hint"] == says and on and keyed
 
     since = desktop.machine.succeed(f"echo $(( $(date +%s) - $(cat {BEGAN}) ))").strip()
     desktop.machine.log(f"{name} {says!r} is waited for {since} s after the meeting began")
@@ -1160,6 +1167,27 @@ def answer_reached(desktop: Desktop, says: Json) -> None:
     if desktop.values["shots"]:
         shot = "letter-session-asks-on-an-answer"
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
+
+
+def context_stands(shown: Json) -> str:
+    """Hold the ask's letter to what its card says over its rows, and give what led to it."""
+    head = shown["letter"]
+    assert head["led"].startswith("Eleven of the March receipts"), head
+    assert head["led"].endswith("so the other 140 wait."), head
+    assert not head["cut"], head
+    assert head["stands"].startswith("holds up "), head
+    assert not shown["drawer"]["out"], shown["drawer"]
+    assert "Super+N next" in shown["hints"], shown["hints"]
+    assert shown["gutter"]["numbers"][:2] == ["1", "2"], shown["gutter"]
+    return str(head["led"])
+
+
+def a_count_goes_by_the_numbers_drawn(desktop: Desktop) -> None:
+    """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is."""
+    desktop.machine.send_chars("2G")
+    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Both Trips")
+    desktop.machine.send_chars("gg")
+    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKED)
 
 
 def return_held_once(desktop: Desktop, name: str) -> None:
@@ -1228,7 +1256,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     is; and past the last it opens For You, where it closes. The chord is the real one and the
     machine says nothing of what it opens, so this is the default Joel lives with.
     """
-    first = "1 of 3 \u00b7 Super+N next"
+    first = "\u00b7 1 of 3"
     machine = desktop.machine
     session = three_need_joel
 
@@ -1238,26 +1266,29 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
         desktop.launcher_ready()
         shown = desktop.showing()
         # Said in the run's log, so a pile that never holds the three says what it held.
-        machine.log(f"Super+N opened {shown['held']}, {shown['placeSays']!r}: {shown['rows']}")
-        if shown["held"][-1:] == [session] and shown["placeSays"] == first:
+        machine.log(f"Super+N opened {shown['held']}, {shown['hint']!r}: {shown['rows']}")
+        if shown["held"][-1:] == [session] and shown["hint"] == first:
             return True
         desktop.close_launcher()
         return False
 
     retry(all_three, timeout=dt.timedelta(seconds=60))
     shown = letter_opened(desktop, session, first, "letter-session-asks")
-    acts = ["Deal With It", "Its Cell", "Go To", "Put It Off"]
+    # Go To isn't listed: it's the Return of the row he stands on. What led to the ask
+    # stands whole in the card over its rows, with no drawer, so it stays as he moves
+    # onto an answer, and the answers count from one under a row with no number.
+    acts = ["Deal With It", "Its Cell", "Put It Off"]
     assert shown["rows"] == [ASKED, "The First Trip", "Both Trips", *acts], shown
     assert shown["held"][:2] == ["now", "For You"], shown
     assert shown["selected"]["verb"] == "go to", shown
-    drawer = desktop.launcher_until(lambda shown: shown["drawer"]["out"])["drawer"]
-    assert drawer["body"].startswith("Eleven of the March receipts"), drawer
+    led = context_stands(shown)
+    a_count_goes_by_the_numbers_drawn(desktop)
     # ]b steps to the meeting begun, which people wait on him in, and [b back, the ask
     # left lying.
     machine.send_chars("]b")
-    shown = letter_opened(desktop, "Design Review", "2 of 3 \u00b7 Super+N next", "letter-meeting")
-    assert shown["rows"][1:] == ["Join the Meeting", "Open in Calendar"], shown
-    assert shown["selected"]["note"].startswith("began "), shown
+    shown = letter_opened(desktop, "Design Review", "\u00b7 2 of 3", "letter-meeting")
+    assert shown["rows"][1:] == ["Open in Calendar"], shown
+    assert shown["letter"]["when"].startswith("began "), shown
     machine.send_chars("[b")
     letter_opened(desktop, session, first)
     # Return on what it is goes to its session, and nothing is sent.
@@ -1277,6 +1308,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     letter_opened(desktop, session, first)
     machine.send_chars("j")
     answer_reached(desktop, {"name": "The First Trip", "note": "it counts in that trip alone"})
+    assert desktop.showing()["letter"]["led"] == led, led
     machine.send_key("ret")
     machine.wait_until_succeeds(
         desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"value":"first"\''),
@@ -1287,14 +1319,14 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     sent = desktop.as_account(f"cat {INBOX}/*.json")
     assert sent.count('"from":"joel"') == 1, sent
     desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-    letter_opened(desktop, "Design Review", "1 of 2 \u00b7 Super+N next", "letter-meeting-next")
+    letter_opened(desktop, "Design Review", "\u00b7 1 of 2", "letter-meeting-next")
     # It opened under him by no key of his, so a Return meant for the ask joins no call.
     return_held_once(desktop, "Design Review")
     # Super+N on a letter opens the one after: the battery's, the last, with nothing to
     # press, since a machine off its charger saves power already
     # (modules/power-profiles-daemon), so it says what to do instead.
     machine.send_key("meta_l-n")
-    shown = letter_opened(desktop, "Battery", "2 of 2", "letter-machine")
+    shown = letter_opened(desktop, "Battery", "\u00b7 2 of 2", "letter-machine")
     assert len(shown["rows"]) == 1, shown
     assert shown["selected"]["note"] == "plug in to keep going", shown
     past_the_last(desktop)

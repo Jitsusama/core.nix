@@ -5,6 +5,6 @@
   opened; Google signed out wants a sign-in, the transcripts list each call written down and
   open it in the reader, and Meet joins a call by its code; Super+N opens what a session asks,
   a meeting begun and a battery about to go each by itself and pressed again the one after,
-  Return going to the session unanswered, an answer moved to sent by one Return and the next
+  what led to the ask standing in its card as he moves onto an answer, Return going to the session unanswered, an answer moved to sent by one Return and the next
   then opening, counted without the one answered
 ''
