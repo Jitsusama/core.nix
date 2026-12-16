@@ -172,7 +172,7 @@ function restoreDotGit(
 export const STOPPED_REMOVAL_MS = 24 * 60 * 60 * 1000;
 
 /** The names the broker gives the trees it cuts. */
-const CUT_NAME = /^(snapshot|worktree)-/;
+export const CUT_NAME = /^(snapshot|worktree)-/;
 
 /**
  * What a sweep names a tree it has moved aside to remove: its name, then

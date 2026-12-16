@@ -182,6 +182,9 @@ it("counts a park the mesh shows for seven days from its marker's park and not o
 		["shown-on-a-finished-quest", parkedDaysAgo(1, done)],
 		["shown-with-no-date", { parkedAt: "some time ago" }],
 	]);
+	// A session that parked has a record ended so beside its marker,
+	// and is said once, with the folder its presence names.
+	ended("shown-eight-days", "parked", 8);
 	const passed: string[] = [];
 
 	const folders = await sessionFolders(

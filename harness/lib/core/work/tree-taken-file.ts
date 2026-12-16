@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { readPlain, writePlain } from "./plain-file.ts";
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
 import type { WORK_NAMES } from "./work-names.ts";
 
 /** The one file a folder made again holds, a name of `WORK_NAMES`. */
@@ -58,7 +59,11 @@ export function removed(remove: () => void): boolean {
 	}
 }
 
-/** The file a folder made again holds, or nothing where none reads. */
+/**
+ * The file a folder made again holds, or nothing where none reads. Its
+ * words are held to the lines and the length a sweep writes, whatever
+ * wrote the file.
+ */
 export function readTakenNote(folder: string): TakenNote | undefined {
 	try {
 		const note: unknown = JSON.parse(
@@ -72,7 +77,14 @@ export function readTakenNote(folder: string): TakenNote | undefined {
 			typeof tree === "string" &&
 			strings(sessions) &&
 			strings(words)
-			? { at, tree, sessions, words }
+			? {
+					at,
+					tree,
+					sessions,
+					words: words
+						.slice(0, SWEEP_NUMBERS.takenLinesMost)
+						.map((line) => line.slice(0, SWEEP_NUMBERS.takenLineChars - 1)),
+				}
 			: undefined;
 	} catch {
 		// No file, or one that isn't the sweep's: nothing to tell.
@@ -106,16 +118,23 @@ export function strikeReader(
 	return note;
 }
 
+/** What a sweep left at a tree's path: its files, and the folders below. */
+export interface LeftAt {
+	/** Each file of the sweep's own name, at the top or below it. */
+	files: string[];
+	/** Each folder below the top, one listed before what it holds. */
+	folders: string[];
+}
+
 /**
- * Clear what a sweep left at `path` so a tree can be cut there, and
- * answer whether one now can: a folder with no `.git` that held
- * nothing but folders and the sweep's own file, and so holds nothing
- * now. The folder itself stays, as git cuts into an empty one, and a
- * session started in it keeps a folder that stands. Anything else
- * there is somebody's, and nothing is touched.
+ * What a sweep left at `path`, or nothing where it is not the sweep's
+ * to clear: a folder with no `.git` that holds nothing but folders and
+ * the sweep's own file. Anything else there is somebody's.
  */
-export function clearLeftAt(path: string): boolean {
-	if (!isPlainFolder(path) || existsSync(join(path, ".git"))) return false;
+export function leftAt(path: string): LeftAt | undefined {
+	if (!isPlainFolder(path) || existsSync(join(path, ".git"))) {
+		return undefined;
+	}
 	const files: string[] = [];
 	const folders: string[] = [];
 	const ours = (folder: string): boolean => {
@@ -136,10 +155,20 @@ export function clearLeftAt(path: string): boolean {
 		}
 		return true;
 	};
-	if (!ours(path)) return false;
-	const gone = files.map((file) => removed(() => unlinkSync(file)));
+	return ours(path) ? { files, folders } : undefined;
+}
+
+/**
+ * Clear what a sweep `left` at a tree's path so a tree can be cut
+ * there, and answer whether one now can. The top folder stays, as git
+ * cuts into an empty one, and a session started in it keeps a folder
+ * that stands; the folders below it go, so whoever cuts asks first
+ * that nothing stands in one.
+ */
+export function clearLeft(left: LeftAt): boolean {
+	const gone = left.files.map((file) => removed(() => unlinkSync(file)));
 	// Each folder was listed before what it holds, so the last goes first.
-	for (const folder of folders.reverse()) {
+	for (const folder of [...left.folders].reverse()) {
 		gone.push(removed(() => rmdirSync(folder)));
 	}
 	return gone.every((went) => went);

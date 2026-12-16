@@ -94,9 +94,11 @@ export function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
 
 /**
  * The parks of `passed` past their days that the mesh showed standing
- * in a folder: those a sweep makes the folder again for, where it
- * took the tree that folder lay in. A finished quest's park is not
- * among them, as reopening its quest starts a session afresh.
+ * in a folder: those a sweep makes the folder again for, where the
+ * tree that folder lay in has gone. A finished quest's park is not
+ * among them: sealing a quest wakes each session parked with it, which
+ * ends itself while its tree still stands, and reopening the quest
+ * starts a session afresh.
  */
 export function agedParks(passed: ParkedPassed): AgedPark[] {
 	return [...passed].flatMap(([session, { why, stoodIn, stood }]) =>
@@ -137,12 +139,12 @@ export function useSigns(
 					// As first heard: a later asking may come once its tree has
 					// gone, when neither its links nor its HEAD read as they stood.
 					if (parkedPassed === undefined || parkedPassed.has(session)) return;
-					const stood = stoodIn === undefined ? undefined : stoodAt(stoodIn);
+					const folder =
+						stoodIn === undefined ? undefined : resolvedPath(stoodIn);
+					const stood = folder === undefined ? undefined : stoodAt(folder);
 					parkedPassed.set(session, {
 						why,
-						...(stoodIn === undefined
-							? {}
-							: { stoodIn: resolvedPath(stoodIn) }),
+						...(folder === undefined ? {} : { stoodIn: folder }),
 						...(stood === undefined ? {} : { stood }),
 					});
 				},

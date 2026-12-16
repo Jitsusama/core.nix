@@ -26,12 +26,14 @@ import { STOPPED_REMOVAL_MS } from "../../../lib/core/work/sweep-orphan.ts";
 import { ENDED_ON_BRANCH } from "../../../lib/core/work/sweep-why.ts";
 import {
 	type AgedPark,
+	type LeftAsks,
 	leaveFolders,
 	leftTrees,
 	takeAwayLeft,
 } from "../../../lib/core/work/tree-taken.ts";
 import {
-	clearLeftAt,
+	clearLeft,
+	leftAt,
 	readTakenNote,
 	strikeReader,
 	TREE_TAKEN,
@@ -123,9 +125,10 @@ describe("a tree only an aged park stood in", () => {
 			rows,
 		});
 
-		expect(left, "the folders it made again").toEqual([
-			{ folder: stoodIn, tree, sessions: [PARKED] },
-		]);
+		expect(left, "the folders it made again").toEqual({
+			made: [{ folder: stoodIn, tree, sessions: [PARKED] }],
+			unmade: [],
+		});
 		expect(readdirSync(tree), "the tree's place holds the way alone").toEqual([
 			"docs",
 		]);
@@ -180,7 +183,10 @@ describe("a tree only an aged park stood in", () => {
 			outcome.taken.map((one) => one.path),
 			"the tree taken",
 		).toEqual([tree]);
-		expect(left, "a folder left for a finished quest's park").toEqual([]);
+		expect(left, "a folder left for a finished quest's park").toEqual({
+			made: [],
+			unmade: [],
+		});
 		expect(existsSync(tree), "anything at the tree's place").toBe(false);
 	});
 });
@@ -245,14 +251,21 @@ describe("the folder made again where a tree stood", () => {
 		]);
 	});
 
+	/** A machine on which no park waits and nothing stands in any tree. */
+	const quiet: LeftAsks = {
+		waits: () => false,
+		parkedIn: () => false,
+		stoodIn: async () => new Set<string>(),
+	};
+
 	it("stands while a session parked there has yet to read its file, and goes once it has", async () => {
 		const { tree, rows } = await leftWhereParked();
-		const parkStands = { waits: () => true, stoodIn: () => false };
+		const parkStands = { ...quiet, waits: () => true };
 
-		expect(takeAwayLeft(rows, parkStands), "with its park standing").toEqual({
-			stand: 1,
-			went: [],
-		});
+		expect(
+			await takeAwayLeft(rows, parkStands),
+			"with its park standing",
+		).toEqual({ stand: 1, went: [] });
 
 		// The session starts there and reads the file: its name is struck.
 		expect(strikeReader(tree, PARKED)?.sessions, "whom it was for").toEqual([
@@ -260,57 +273,133 @@ describe("the folder made again where a tree stood", () => {
 		]);
 		expect(strikeReader(tree, PARKED), "read a second time").toBe(undefined);
 		expect(
-			takeAwayLeft(rows, { waits: () => true, stoodIn: () => true }),
+			await takeAwayLeft(rows, {
+				...parkStands,
+				stoodIn: async (trees) => new Set(trees),
+			}),
 			"while the session it woke stands in it",
 		).toEqual({ stand: 1, went: [] });
-		expect(takeAwayLeft(rows, parkStands), "once nothing stands in it").toEqual(
-			{ stand: 0, went: [tree] },
-		);
+		expect(
+			await takeAwayLeft(rows, {
+				...parkStands,
+				stoodIn: async () => undefined,
+			}),
+			"on a machine that can't say who stands in it",
+		).toEqual({ stand: 1, went: [] });
+		expect(
+			await takeAwayLeft(rows, parkStands),
+			"once nothing stands in it",
+		).toEqual({ stand: 0, went: [tree] });
 		expect(existsSync(tree), "the folder").toBe(false);
 		expect(leftTrees(rows), "its row").toEqual([]);
+	});
+
+	it("stands while the session it told is parked there again", async () => {
+		// Told and parked again, its name is struck and it stands in no
+		// process's folder, yet its next wake starts here all the same.
+		const { tree, rows } = await leftWhereParked();
+		strikeReader(tree, PARKED);
+		const asked: string[][] = [];
+
+		const tended = await takeAwayLeft(rows, {
+			...quiet,
+			parkedIn: (one) => one === tree,
+			stoodIn: async (trees) => {
+				asked.push([...trees]);
+				return new Set<string>();
+			},
+		});
+
+		expect(tended, "with a park standing in it again").toEqual({
+			stand: 1,
+			went: [],
+		});
+		expect(existsSync(tree), "the folder its wake starts in").toBe(true);
+		expect(asked, "the machine asked who stands in a parked folder").toEqual(
+			[],
+		);
 	});
 
 	it("goes unread once its park has ended or its session's log is gone", async () => {
 		const { tree, rows } = await leftWhereParked();
 
 		expect(
-			takeAwayLeft(rows, { waits: () => false, stoodIn: () => false }),
+			await takeAwayLeft(rows, quiet),
 			"with no park left to wake there",
 		).toEqual({ stand: 0, went: [tree] });
 		expect(existsSync(tree), "the folder").toBe(false);
 	});
 
-	it("keeps what a hand put beside its file, and lets its row go", async () => {
-		const { tree, rows } = await leftWhereParked();
+	it("keeps what a hand put beside its file, and its row, so no later pass takes it", async () => {
+		const { state, tree, rows, sweep } = await leftWhereParked();
 		writeFileSync(join(tree, "notes.txt"), "mine\n");
+		const madeAt = leftTrees(rows);
 
 		expect(
-			takeAwayLeft(rows, { waits: () => false, stoodIn: () => false }),
+			await takeAwayLeft(rows, quiet),
 			"a folder holding somebody's file",
-		).toEqual({ stand: 0, went: [] });
+		).toEqual({ stand: 1, went: [] });
 		expect(readdirSync(tree), "what stands there").toEqual(["notes.txt"]);
-		expect(leftTrees(rows), "its row").toEqual([]);
+		expect(leftTrees(rows), "its row").toEqual(madeAt);
+
+		// A day untouched, the pass that finishes stopped removals would
+		// take a folder so named with no `.git`: the row keeps it.
+		const then = new Date(Date.now() - 2 * STOPPED_REMOVAL_MS);
+		for (const one of [join(tree, "notes.txt"), tree]) {
+			utimesSync(one, then, then);
+		}
+		const later = await sweep([], undefined, {
+			treesDir: state,
+			betweenIdleTakes: async () => {},
+			busyAmong: async () => new Set<string>(),
+			leftForParks: () => leftTrees(rows),
+		});
+
+		expect(later.taken, "taken by a later run").toEqual([]);
+		expect(readdirSync(tree), "the hand's file").toEqual(["notes.txt"]);
+		expect(
+			await takeAwayLeft(rows, quiet),
+			"tended again, as every run tends it",
+		).toEqual({ stand: 1, went: [] });
 	});
 
 	it("is cleared for a cut at the same path, which git then makes", async () => {
 		const { main, tree } = await leftWhereParked();
+		const left = leftAt(tree);
 
-		expect(clearLeftAt(tree), "whether it was the sweep's to clear").toBe(true);
+		expect(left, "what the sweep left there").toEqual({
+			files: [join(tree, TREE_TAKEN)],
+			folders: [],
+		});
+		expect(left && clearLeft(left), "whether it cleared").toBe(true);
 		await git(main, "worktree", "add", "-q", tree, "worktree-parked");
 
 		expect(existsSync(join(tree, ".git")), "the tree cut again").toBe(true);
 		expect(existsSync(join(tree, TREE_TAKEN)), "the file").toBe(false);
 	});
 
-	it("is not cleared where a hand's file stands in it", async () => {
+	it("is not the sweep's to clear where a hand's file stands in it", async () => {
 		const { tree } = await leftWhereParked();
 		mkdirSync(join(tree, "src"));
 		writeFileSync(join(tree, "src", "draft.md"), "mine\n");
 
-		expect(clearLeftAt(tree), "a folder holding somebody's file").toBe(false);
+		expect(leftAt(tree), "a folder holding somebody's file").toBe(undefined);
 		expect(readdirSync(tree).sort(), "what stands there").toEqual([
 			TREE_TAKEN,
 			"src",
 		]);
+	});
+
+	it("lets its row go, touching nothing, once a tree is cut there again", async () => {
+		const { main, tree, rows } = await leftWhereParked();
+		const left = leftAt(tree);
+		if (left !== undefined) clearLeft(left);
+		await git(main, "worktree", "add", "-q", tree, "worktree-parked");
+
+		expect(await takeAwayLeft(rows, quiet), "with a tree in its place").toEqual(
+			{ stand: 0, went: [] },
+		);
+		expect(existsSync(join(tree, ".git")), "the tree cut there").toBe(true);
+		expect(leftTrees(rows), "its row").toEqual([]);
 	});
 });

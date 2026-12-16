@@ -496,7 +496,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			return "rested";
 		}
 		// A run that had its turn makes again the folder of each aged park
-		// whose tree it took, and tends those made before (tree-taken.ts).
+		// whose tree has gone, and tends those made before (tree-taken.ts).
 		const left =
 			outcome.skipped === undefined
 				? await tendLeftFolders(

@@ -34,7 +34,6 @@ import type {
 	TreeHandle,
 	TreeProvider,
 } from "../../../tree/types.ts";
-import { clearLeftAt } from "../../../work/tree-taken-file.ts";
 
 const PROVIDER_ID = "git-worktree";
 const DEFAULT_PRIORITY = 100;
@@ -433,9 +432,7 @@ export function createGitWorktreeProvider(
 			}
 			const repoRoot = resolve(input.repoRoot);
 			const treePath = join(repoRoot, WORKTREES_DIR, input.name);
-			// What a sweep left there for a parked session is cleared, and
-			// git cuts into the empty folder that stays.
-			if (existsSync(treePath) && !clearLeftAt(treePath)) {
+			if (existsSync(treePath)) {
 				throw new Error(
 					`A tree already exists at ${treePath}. Pick a different name or release the existing one first.`,
 				);

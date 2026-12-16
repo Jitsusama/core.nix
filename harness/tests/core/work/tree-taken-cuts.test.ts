@@ -1,10 +1,12 @@
 /**
- * A cut at a path where a sweep left a folder for a parked session
- * clears it and cuts, by either of the two that cut trees: the work
- * tool's git provider and the quest's worktree provider.
+ * The work tool's cut at a path where a sweep left a folder for a
+ * parked session clears it and cuts, unless a session stands in a
+ * folder below the top, which the cut would remove from under it.
  *
  * Over a real repository, since what is asked is whether git then
- * makes a tree in the folder that stays.
+ * makes a tree in the folder that stays. A quest's own trees are cut
+ * by another provider and never taken by the sweep, so none of this
+ * reaches them.
  */
 
 import {
@@ -17,7 +19,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { createGitWorktreeProvider } from "../../../lib/core/internal/tree/providers/git-worktree.ts";
 import { createGitTreeProvider } from "../../../lib/core/work/providers/git.ts";
 import { type TreeRequest, treeIdentity } from "../../../lib/core/work/tree.ts";
 import {
@@ -84,27 +85,53 @@ it("keeps the work tool from cutting over a hand's file beside the one left", as
 	expect(existsSync(join(path, "draft.md")), "the hand's file").toBe(true);
 });
 
-it("lets a quest's tree be cut again where a folder was left for a park", async () => {
-	const path = join(repo, ".worktrees", "quest-tree");
+it("cuts at the top a woken session stands in, asking nobody, since that folder stays", async () => {
+	const path = join(trees, treeIdentity(asked()).key);
 	leftAt(path);
+	const askedOf: string[][] = [];
 
-	const handle = await createGitWorktreeProvider().create({
-		name: "quest-tree",
-		repoRoot: repo,
-	});
+	await createGitTreeProvider({
+		exec,
+		stateDir: trees,
+		standsIn: async (folders) => {
+			askedOf.push([...folders]);
+			return true;
+		},
+	}).ensure(asked());
 
-	expect(handle.path, "the tree's place").toBe(path);
 	expect(existsSync(join(path, ".git")), "a tree cut there").toBe(true);
-	expect(existsSync(join(path, TREE_TAKEN)), "the file left there").toBe(false);
+	expect(askedOf, "who was asked of a folder that stays").toEqual([]);
 });
 
-it("keeps a quest's tree from being cut over a hand's file beside the one left", async () => {
-	const path = join(repo, ".worktrees", "quest-tree");
-	leftAt(path);
-	writeFileSync(join(path, "draft.md"), "mine\n");
+it("refuses to cut while a session stands in a folder below the top, which a cut removes", async () => {
+	const path = join(trees, treeIdentity(asked()).key);
+	const below = join(path, "docs", "guide");
+	leftAt(below);
+	const askedOf: string[][] = [];
+	const provider = (stands: boolean) =>
+		createGitTreeProvider({
+			exec,
+			stateDir: trees,
+			standsIn: async (folders) => {
+				askedOf.push([...folders]);
+				return stands;
+			},
+		});
 
-	await expect(
-		createGitWorktreeProvider().create({ name: "quest-tree", repoRoot: repo }),
-	).rejects.toThrow(/already exists/);
-	expect(existsSync(join(path, "draft.md")), "the hand's file").toBe(true);
+	await expect(provider(true).ensure(asked())).rejects.toThrow(
+		"a session stands in a folder below it that a sweep made again",
+	);
+
+	expect(askedOf, "the folders asked of").toEqual([
+		[join(path, "docs"), below],
+	]);
+	expect(existsSync(join(below, TREE_TAKEN)), "the file it starts by").toBe(
+		true,
+	);
+
+	// Once it has ended, the same cut clears the way and is made.
+	const held = await provider(false).ensure(asked());
+
+	expect(existsSync(join(held.path, ".git")), "a tree cut there").toBe(true);
+	expect(existsSync(join(path, "docs")), "the folders left below").toBe(false);
 });

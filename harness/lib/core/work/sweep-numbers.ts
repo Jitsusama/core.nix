@@ -33,6 +33,12 @@ export const SWEEP_NUMBERS = {
 	 * a line its window shows whole, and a model reads as one thing.
 	 */
 	takenLineChars: 240,
+	/**
+	 * The most lines of a folder's file a session is told: a sweep
+	 * writes under twenty, and a file by that name that something else
+	 * wrote is told no further than this.
+	 */
+	takenLinesMost: 24,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
