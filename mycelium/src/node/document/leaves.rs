@@ -54,6 +54,10 @@
 //! ([`Shared::judge_line`]): its session's harness lays it where
 //! the links read it, so the node marks its answer in the store
 //! and a link sends the message only once it is marked to leave.
+//!
+//! And a run a session asks that its node sends on to another
+//! machine carries its command, and what it is fed, off this one
+//! ([`Shared::run_may_leave`]).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -93,6 +97,9 @@ pub(in crate::node) enum Road {
     /// A message that bears a line its person typed, sent on as a
     /// need ([`Shared::judge_line`]).
     TypedLine,
+    /// A run it asked, sent on to another machine with its command
+    /// and what it is fed ([`Shared::run_may_leave`]).
+    Run,
 }
 
 impl Road {
@@ -102,6 +109,7 @@ impl Road {
             Self::Entries => "entries",
             Self::Carry => "carry",
             Self::TypedLine => crate::mesh::TYPED_LINE,
+            Self::Run => "run",
         }
     }
 
@@ -111,6 +119,7 @@ impl Road {
             Self::Entries => "a read across a link",
             Self::Carry => "a carry",
             Self::TypedLine => "a typed line sent on as a need",
+            Self::Run => "a run sent on to another machine",
         }
     }
 }
@@ -174,7 +183,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn words_may_leave(&self, road: Road, session: &str) -> Result<(), Stays> {
         let answered = match road {
             Road::Entries => self.said_anothers(session),
-            Road::Carry | Road::TypedLine => self.shown_to_leave(session),
+            Road::Carry | Road::TypedLine | Road::Run => self.shown_to_leave(session),
         };
         self.judged_once(road, session, answered.err());
         answered
@@ -230,6 +239,49 @@ impl<S: Store> Shared<S> {
         self.is_made()
             || self.is_the_persons_own(to)
             || self.words_may_leave(Road::Carry, session).is_ok()
+    }
+
+    /// Whether a run asked `by` whoever the node judged, of this
+    /// node where `from` is none, may be sent on to the machine
+    /// `to` with its command and what it is fed, and the run's
+    /// refusal where not: one line for every reason, as a carry's
+    /// is. The judge is asked of the `session` this node proved
+    /// asks the run, and only where a session's own words would
+    /// leave a person's machines by it: of a run an agent asked
+    /// here, on a machine nothing made ([`Self::is_made`]), for a
+    /// machine that is none of the person's own
+    /// ([`Self::is_the_persons_own`]). The person's own run is no
+    /// session's words, and one another machine asked left that
+    /// machine before it came here. An agent no session is proved
+    /// of is shown on no quest, so its run stays.
+    ///
+    /// # Errors
+    ///
+    /// What the run is refused with.
+    pub(in crate::node) fn run_may_leave(
+        &self,
+        (by, from): (By, Option<&str>),
+        session: Option<&str>,
+        to: &str,
+    ) -> Result<(), String> {
+        if by == By::Person || from.is_some() || self.is_made() || self.is_the_persons_own(to) {
+            return Ok(());
+        }
+        let shown = if let Some(session) = session {
+            self.words_may_leave(Road::Run, session).is_ok()
+        } else {
+            self.judged_once(Road::Run, "", Some(Stays::NoQuest));
+            false
+        };
+        if shown {
+            return Ok(());
+        }
+        Err(format!(
+            "{here} sends {to} no run of this session: its node finds it on no quest its realm \
+             shares, so its words stay: run it on {here} instead",
+            here = self.machine,
+            to = to.escape_debug()
+        ))
     }
 
     /// Whether this machine is one made to work: its store names

@@ -163,7 +163,12 @@ impl Book {
 
     /// `start`, about to be kept, saying the end the book was told of
     /// its hold before it landed, where it was told one. No end is
-    /// held on once no start is landing.
+    /// held on once no start is landing. Where `start` began a hold
+    /// the `start` kind's watchers are told here too
+    /// ([`super::listed`]), since every start a running node keeps
+    /// comes through here: before the book holds it, and under the
+    /// one hold of the book it is kept in, so the reading a telling
+    /// wakes waits for the start.
     pub(in crate::node::starts) fn ended_early(&mut self, mut start: Kept) -> Kept {
         let early = &mut self.past.ends.early;
         let told = |(hold, _): &(Hold, Ended)| landed(&start) == Some((&hold.0, &hold.1));
