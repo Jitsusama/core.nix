@@ -91,7 +91,7 @@ fn a_count_begun_again_forgets_who_was_left_out_before_it() {
 }
 
 // Nothing goes abreast with a start, or where one alone may go, and
-// a line then holds no such key.
+// a line then holds no such key, as one where two may go does.
 #[test]
 fn none_goes_abreast_with_a_start_or_where_one_alone_may_go() {
     let more = Pack {
@@ -100,14 +100,19 @@ fn none_goes_abreast_with_a_start_or_where_one_alone_may_go() {
         ..pack(Some(Verdict::OneMore), None, 0)
     };
     let alone = vec![fronted(&["skiff", "osprey"], 1); 21];
-    let said = [said(&[more]).remove(0), said(&alone).remove(20)];
+    let both = vec![fronted(&["skiff", "osprey"], 2); 21];
+    let said = [&[more][..], &alone[..], &both[..]].map(|lines| said(lines).pop().flatten());
     let keys = said.map(|would| {
         let line = serde_json::to_value(would).expect("a line");
         (line["act"].clone(), line.get("abreast").cloned())
     });
     assert_eq!(
         keys,
-        [(json!("start"), None), (json!("empty"), None)],
-        "neither names a machine to go with it"
+        [
+            (json!("start"), None),
+            (json!("empty"), None),
+            (json!("empty"), Some(json!(["osprey"])))
+        ],
+        "neither of the first two names a machine to go with it, and the last does"
     );
 }
