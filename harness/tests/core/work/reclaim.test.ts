@@ -14,6 +14,7 @@ import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
 import { orphanedTrees } from "../../../lib/core/work/tidy.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { emptiedSnapshot } from "./support/emptied-snapshot.ts";
 
 const exec = (command: string, args: readonly string[]) =>
 	new Promise<{ code: number; stdout: string; stderr: string }>((done) =>
@@ -45,26 +46,8 @@ async function repoWithTree(
 	return { local, tree };
 }
 
-/**
- * A repo with a snapshot detached at a commit that holds one file,
- * which is then deleted from the snapshot and not staged.
- */
-async function repoWithEmptiedSnapshot(): Promise<{
-	local: string;
-	tree: string;
-	commit: string;
-}> {
-	const local = await freshRepo("reclaim");
-	dirs.push(local);
-	await writeFile(`${local}/test_module.js`, "// tracked\n");
-	await git(local, "add", "test_module.js");
-	await git(local, "commit", "-q", "-m", "a fixture");
-	const commit = (await git(local, "rev-parse", "HEAD")).trim();
-	const tree = `${realpathSync(local)}/.wt/read`;
-	await git(local, "worktree", "add", "-q", "--detach", tree, commit);
-	await rm(`${tree}/test_module.js`);
-	return { local, tree, commit };
-}
+/** A repo with a snapshot holding only a file deleted and not staged. */
+const repoWithEmptiedSnapshot = () => emptiedSnapshot("reclaim", dirs);
 
 describe("taking back a snapshot whose only changes are files deleted and not staged", () => {
 	it("is offered where its pin is known, and taken though git would refuse", async () => {

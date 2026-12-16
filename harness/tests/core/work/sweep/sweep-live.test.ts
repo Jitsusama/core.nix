@@ -55,9 +55,9 @@ import {
 	endedByProvider,
 	stoppedRemoval,
 } from "../../../../lib/core/work/sweep-why.ts";
-import { treeIdentity } from "../../../../lib/core/work/tree.ts";
 import { guardedExec } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { snapshotAt } from "../support/emptied-snapshot.ts";
 import {
 	disposeAll,
 	ENDED,
@@ -123,12 +123,7 @@ describe("sweeping the trees whose sessions have ended", () => {
 		const commit = (await git(main, "rev-parse", "main")).trim();
 		await git(main, "worktree", "add", "-q", "--detach", tree, commit);
 		memory.remember({
-			identity: treeIdentity({
-				intent: "snapshot",
-				repo: { key: "local:repo" },
-				purpose: "review",
-				commit,
-			}),
+			identity: snapshotAt(commit),
 			path: tree,
 			providerId: "git-worktree",
 			owners: [ENDED],

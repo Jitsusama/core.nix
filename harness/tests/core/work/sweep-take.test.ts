@@ -4,50 +4,22 @@
  * after it asks git whether the tree may be removed.
  */
 
-import { execFile } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { rm, writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { whyGitKeeps } from "../../../lib/core/work/sweep-take.ts";
-import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { disposeRepo, git } from "../../support/git-fixture.ts";
+import { emptiedSnapshot as emptiedIn } from "./support/emptied-snapshot.ts";
+import { exec } from "./support/sweep-live.ts";
 
-const exec = (command: string, args: readonly string[]) =>
-	new Promise<{ code: number; stdout: string; stderr: string }>((done) =>
-		execFile(command, [...args], (error, stdout, stderr) =>
-			done({
-				code:
-					error === null ? 0 : typeof error.code === "number" ? error.code : 1,
-				stdout: stdout ?? "",
-				stderr: stderr ?? "",
-			}),
-		),
-	);
-
-let dirs: string[] = [];
+const made: string[] = [];
 afterEach(() => {
-	for (const dir of dirs) disposeRepo(dir);
-	dirs = [];
+	for (const dir of made.splice(0)) disposeRepo(dir);
 });
 
 /** What git's remove would say of a tree holding a change. */
 const CHANGED = "it contains modified or untracked files";
 
-/**
- * A snapshot detached at a commit that holds one file, which is then
- * deleted from the snapshot and not staged.
- */
-async function emptiedSnapshot(): Promise<{ tree: string; commit: string }> {
-	const local = await freshRepo("sweep-take");
-	dirs.push(local);
-	await writeFile(`${local}/test_module.js`, "// tracked\n");
-	await git(local, "add", "test_module.js");
-	await git(local, "commit", "-q", "-m", "a fixture");
-	const commit = (await git(local, "rev-parse", "HEAD")).trim();
-	const tree = `${realpathSync(local)}/.wt/read`;
-	await git(local, "worktree", "add", "-q", "--detach", tree, commit);
-	await rm(`${tree}/test_module.js`);
-	return { tree, commit };
-}
+/** A snapshot holding only a file deleted and not staged. */
+const emptiedSnapshot = () => emptiedIn("sweep-take", made);
 
 describe("why git would keep a snapshot holding only files deleted and not staged", () => {
 	it("says nothing while it stands detached at the pin it was offered at", async () => {

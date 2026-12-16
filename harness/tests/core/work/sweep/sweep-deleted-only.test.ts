@@ -19,8 +19,8 @@ import {
 	IDLE_EMPTIED,
 } from "../../../../lib/core/work/sweep-why.ts";
 import { KEPT_UNCOMMITTED } from "../../../../lib/core/work/tidy.ts";
-import { treeIdentity } from "../../../../lib/core/work/tree.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { snapshotAt } from "../support/emptied-snapshot.ts";
 import {
 	IDLE,
 	leaveAlone,
@@ -58,12 +58,7 @@ async function snapshotHolding(
 	const tree = join(setup.state, name);
 	await git(setup.main, "worktree", "add", "-q", "--detach", tree, commit);
 	setup.memory.remember({
-		identity: treeIdentity({
-			intent: "snapshot",
-			repo: { key: "local:repo" },
-			purpose: "review",
-			commit,
-		}),
+		identity: snapshotAt(commit),
 		path: tree,
 		providerId: "git-worktree",
 		owners: [owner],

@@ -22,7 +22,6 @@ import { GLYPH } from "../../../extensions/work-integration/render.ts";
 import { seesEveryProcess } from "../../../lib/core/work/busy-among.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { GUARD_WORDS, strandedDir } from "../../../lib/core/work/stranded.ts";
-import { treeIdentity } from "../../../lib/core/work/tree.ts";
 import { gitRules } from "../../../lib/internal/sandbox/sandbox.ts";
 import { gitRun } from "../../../lib/internal/sandbox/tree-git.ts";
 import {
@@ -30,6 +29,7 @@ import {
 	treeRecordDir,
 } from "../../../lib/internal/work-records.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
+import { snapshotAt } from "../../core/work/support/emptied-snapshot.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import {
 	checkout,
@@ -247,12 +247,7 @@ describe("reclaim", () => {
 			pid: 2_147_483_646,
 		}));
 		memory.remember({
-			identity: treeIdentity({
-				intent: "snapshot",
-				repo: { key: "local:repo" },
-				purpose: "review",
-				commit,
-			}),
+			identity: snapshotAt(commit),
 			path,
 			providerId: "git-worktree",
 			owners: ended,
