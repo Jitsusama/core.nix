@@ -2,10 +2,17 @@
 
 State and processes while the package runs: session state is keyed by
 session rather than held for the process, a turn's end has one listener,
-and a reviewer's run gets one grace to flush, one way to be stopped, and
-a journal bound on disk.
+a reviewer's run gets one grace to flush, one way to be stopped, and
+a journal bound on disk, and every clock, pace and bound has its row in
+one table.
 
 `session-state.ts` finds the sites the keyed-state test counts.
 `session-state-waiting.txt` lists the sites still to be keyed, and only
 shrinks; `session-state-exempt.txt` lists those that are process
 infrastructure, with why.
+
+`clocks.ts` reads the number each constant of a file says and weighs
+the code against `data/clocks.json`, the table
+`every-clock-has-its-row.test.ts` holds it to. `clocks-waiting.txt`
+lists the constants named like a clock that have no row yet, and only
+falls.
