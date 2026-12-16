@@ -4,15 +4,7 @@
  * sweep's file, and that it drops no record on the way.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sweepLockPath } from "../../../extensions/work-integration/sweep.ts";
@@ -30,16 +22,16 @@ import {
 	cutTreeDir,
 	treeRecordDir,
 } from "../../../lib/internal/work-records.ts";
+import { namesUnder, scratchFolder } from "../../support/firings-scratch.ts";
 
-let root = "";
+const scratch = scratchFolder("sweep-folders-");
 beforeEach(() => {
-	root = realpathSync(mkdtempSync(join(tmpdir(), "sweep-folders-")));
+	const root = realpathSync(scratch());
 	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
 	vi.stubEnv("XDG_DATA_HOME", join(root, "data"));
 });
 afterEach(() => {
 	vi.unstubAllEnvs();
-	rmSync(root, { recursive: true, force: true });
 });
 
 /** A tree's folder where the broker cuts them, and the record it would write of it. */
@@ -160,7 +152,7 @@ it("drops no record of a tree gone from the disk, as the broker's own recall wou
 	const gone = cut("gone");
 	createTreeMemory(treeRecordDir()).remember(gone);
 	rmSync(gone.path, { recursive: true });
-	const before = readdirSync(treeRecordDir());
+	const before = namesUnder(treeRecordDir());
 	expect(before, "the record written").toHaveLength(1);
 
 	const listed = await listFolders({
@@ -169,5 +161,5 @@ it("drops no record of a tree gone from the disk, as the broker's own recall wou
 	});
 
 	expect(listed.ending, "the line it ends on").toContain("Listed 0 folders");
-	expect(readdirSync(treeRecordDir()), "the records after").toEqual(before);
+	expect(namesUnder(treeRecordDir()), "the records after").toEqual(before);
 });

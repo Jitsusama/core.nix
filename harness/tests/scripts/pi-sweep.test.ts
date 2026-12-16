@@ -9,7 +9,6 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readdirSync,
 	readFileSync,
 	rmSync,
 	utimesSync,
@@ -23,6 +22,7 @@ import {
 	listsFirstProcess,
 	seesEveryProcess,
 } from "../../lib/core/work/busy-among.ts";
+import { namesUnder } from "../support/firings-scratch.ts";
 
 const run = promisify(execFile);
 // The script fails before sweeping where it can't see every process, as
@@ -503,7 +503,7 @@ everywhere(
 				kept: [{ path: kept, why: "it has uncommitted changes" }],
 			}),
 		);
-		const before = readdirSync(work, { recursive: true }).sort();
+		const before = namesUnder(work);
 
 		const { code, stdout } = await askedIn(home, ["--folders"]);
 
@@ -524,7 +524,7 @@ everywhere(
 			`Listed 2 folders under ${join(work, "trees")} and took nothing: 2 sized whole. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". It reached everything it reads.`,
 		);
 		expect(
-			readdirSync(work, { recursive: true }).sort(),
+			namesUnder(work),
 			"the work folder after: no lock, no log, no word of a sweeper",
 		).toEqual(before);
 	},

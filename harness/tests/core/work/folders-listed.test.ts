@@ -9,28 +9,24 @@ import {
 	linkSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
-	readdirSync,
 	realpathSync,
-	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import {
 	type FoldersAsk,
 	foldersListed,
 } from "../../../lib/core/work/folders-listed.ts";
 import { bytesOf } from "../../../lib/core/work/set-aside/folders.ts";
 import { writeTakenNote } from "../../../lib/core/work/tree-taken-file.ts";
+import { namesUnder, scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("folders-listed-");
+// As the disk resolves it, which is how a listing names each folder.
 let dir = "";
 beforeEach(() => {
-	dir = realpathSync(mkdtempSync(join(tmpdir(), "folders-listed-")));
-});
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = realpathSync(scratch());
 });
 
 /** A folder named `name` under the trees, holding `files` files of 5,000 bytes. */
@@ -251,13 +247,10 @@ it("ends on each reading it did not have, calling no folder held by nothing on a
 it("lists and takes nothing: every entry stands as it did", () => {
 	const kept = tree("worktree-kept", 2);
 	tree("worktree-moved.going-0a1b2c3d");
-	const before = readdirSync(dir, { recursive: true }).sort();
+	const before = namesUnder(dir);
 
 	const listed = foldersListed(ask({ recorded: [kept] }));
 
 	expect(listed.lines, "a line for each folder").toHaveLength(2);
-	expect(
-		readdirSync(dir, { recursive: true }).sort(),
-		"what the trees' folder holds after",
-	).toEqual(before);
+	expect(namesUnder(dir), "what the trees' folder holds after").toEqual(before);
 });
