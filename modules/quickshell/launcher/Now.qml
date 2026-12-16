@@ -3918,11 +3918,11 @@ Provider {
     // which its drawer still says: when he answered, that it was lost
     // before its session got it, and to answer again (VV0WMB's ruling,
     // 2026-12-16). The moment is said as For You says every moment, so it
-    // is kept by what that reads as, a day turning making it anew.
+    // is kept by what that reads as, a day turning making it anew; a mark
+    // that is no time is said as none (ForYou.js's when).
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        const before = Number.isFinite(record.answeredAt)
-            ? forYouSaid(Date.now()).clock(record.answeredAt) : "";
+        const before = forYouSaid(Date.now()).clock(record.answeredAt);
         return keptAlike(unheardKept, address, [JSON.stringify(record), before],
             () => madeUnheardRow(record, address, before));
     }
