@@ -414,10 +414,12 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 		// A head cut on another is gated while that one lands. The check
 		// the head carries moves origin's main to the commit under it, so
 		// the first two gates judge beside the main of before and the last
-		// beside one that holds what lay under the head.
-		it("writes the pass against the main it began on, where what lay under the head lands while its gates run", {
-			timeout: 60_000,
-		}, async () => {
+		// beside one that holds what lay under the head. A head cut on
+		// main, gated while another's change lands, is judged so too, and
+		// what it makes with that change is a merged run's to weigh.
+		const standsFrom = async (
+			cutOn: (under: string) => string,
+		): Promise<void> => {
 			const on = await judging();
 			const main = await git(on.checkout, "rev-parse", "origin/main");
 			const under = await changed(
@@ -437,7 +439,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 					].join("\n"),
 				},
 				"work",
-				under,
+				cutOn(under),
 			);
 			const out = join(folder(made, "out"), "pass");
 
@@ -468,18 +470,31 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			expect(answered.said).toContain(
 				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
 			);
-		});
+		};
+
+		it.each([
+			["what lay under the head lands", (under: string) => under],
+			[
+				"main takes a change to the package the head doesn't hold",
+				() => "origin/main",
+			],
+		])(
+			"writes the pass against the main it began on, where %s while its gates run",
+			{ timeout: 60_000 },
+			(_, cutOn) => standsFrom(cutOn),
+		);
 
 		// The same gates, handed down what merge-gate.sh itself hands,
 		// where the check the head carries moves origin's main to a commit
-		// the head doesn't hold.
-		it("ends 1, writing none, where main takes a change to the package the head doesn't hold while its gates run", {
+		// the head doesn't hold, which changes a script main's gate judges
+		// by its own copy.
+		it("ends 1, writing none, where main takes a script its gate judges by that the head doesn't hold while its gates run", {
 			timeout: 60_000,
 		}, async () => {
 			const on = await judging();
 			const beside = await changed(
 				on,
-				{ [`${PKG}/lib/beside.ts`]: "export const beside = 1;\n" },
+				{ [`${PKG}/scripts/beside.sh`]: "echo beside\n" },
 				"beside",
 			);
 			await git(on.checkout, "push", "-q", "origin", "beside");
