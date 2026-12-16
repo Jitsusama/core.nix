@@ -176,6 +176,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					...(m.paths.quests ? { quests: m.paths.quests } : {}),
 					asks: join(m.paths.mesh, "asks"),
 					bearings: bearingsIn(m.paths.mesh),
+					recalls: m.paths.mesh,
 					asksRun,
 					...(m.waiting ? { waiting: m.waiting } : {}),
 				}

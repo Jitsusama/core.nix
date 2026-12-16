@@ -179,15 +179,14 @@ let
     pkgs.websocat
   ];
   # Each realm's kit as one folder, and the words that give a node its
-  # own (kits.nix). The home realm's is named last, so no further realm
+  # own (kits/given.nix). The home realm's is named last, so no further realm
   # of its name, which is refused below, stands in for it.
-  kits = import ./kits.nix {
+  kits = import ./kits/given.nix {
     inherit
       config
       lib
       pkgs
       osConfig
-      isLinux
       ;
     made = kitMade;
     tools = lib.mapAttrs (_: joined: joined.kit) cfg.alsoJoins // {
@@ -209,10 +208,10 @@ let
   # when a node is named, which starts the node again anyway. Core's
   # own commit alone is never said: it moves at every pin of core,
   # whatever the commit touched, and written into the kit it moves
-  # the kit's path, a word of each node, so a Mac's node would start
-  # again at every switch that moved core; a machine whose node is
-  # named ahead of core pays that at each pin until core passes the
-  # node. Never a build's clock. A count from before 2020 began is no
+  # the kit's path, a word of each node given its kit by the folder,
+  # so such a Mac's node would start again at every switch that moved
+  # core; a machine whose node is named ahead of core pays that at
+  # each pin until core passes the node. Never a build's clock. A count from before 2020 began is no
   # date, as a tree with edits says 0 or 1, and is left out; where
   # none counts no file is laid and the node says none.
   kitMade =
@@ -395,12 +394,13 @@ let
     kit holds it. It holds the tools every machine shares, and a machine's
     own configuration adds to it, such as an account's cloud tools, a
     tool given as `lib.hiPrio` winning over a shared one of the same name;
-    empty, the node is given no kit. A Linux node whose system links its
-    account's packages is given the kit by a link the system lays, which a
-    switch repoints, so a session the node holds finds a kit changed since
-    without the node starting again; a run it starts, and its machine's
-    record, keep the kit as the node found it when it started. Any other
-    node is given the kit's own folder, and holds its sessions to it.
+    empty, the node is given no kit. A node whose system links its
+    account's packages, a Mac's as a Linux machine's, is given the kit by
+    a link the system lays, which a switch repoints, so a session the node
+    holds finds a kit changed since without the node starting again; a run
+    it starts, and its machine's record, keep the kit as the node found it
+    when it started, which its service roots then. Any other node is given
+    the kit's own folder, and holds its sessions to it.
   '';
   # What a machine may say of itself, and the flows between realms
   # (declares.nix).
@@ -848,9 +848,10 @@ in
         count of a hundred billion or more is refused: no seconds of
         this age count so many, and one in milliseconds would rank
         its kit over every other. A
-        later date moves each kit's path, one of its node's words: on
-        Linux it takes hold at the node's next start, and on a Mac the
-        switch starts the node again.
+        later date moves each kit's path: a node given its kit by a link
+        says it at its next start, and one given the folder, of whose
+        words it is one, takes it at its next start on Linux and is
+        started again by the switch on a Mac.
       '';
     };
     nodeFrom = lib.mkOption {
@@ -1057,6 +1058,25 @@ in
     # run's folder and the account's temporary folder. For one release the
     # node's socket is there too, beside the cache folder's, for a session
     # that still looks there, so a fenced run can reach it.
+    laidAt = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = kits.laid;
+      defaultText = lib.literalExpression ''
+        "/etc/profiles/per-user/\''${config.home.username}/share/mycelium" where the
+        system links the account's packages and that folder of them, else null
+      '';
+      internal = true;
+      readOnly = true;
+      description = ''
+        The folder the system lays what this home's packages hold under
+        share/mycelium at, every folder and link on its way root's alone,
+        or null where no system lays it. What a node is told by a path
+        under it, as its kit is, follows what each switch lays there and
+        moves no word of the node: a module that hands a node a program,
+        as pi's hands it a reader of its sessions' logs, lays a link to
+        it there and names the link.
+      '';
+    };
     fenceRuns = lib.mkOption {
       type = lib.types.nullOr (lib.types.listOf lib.types.str);
       default = [
@@ -1303,8 +1323,8 @@ in
       # Ahead of any other package holding a program of its name, so the
       # link the launcher names is never another's unsaid.
       ++ lib.optional isDarwin (lib.hiPrio fenceRunPackage)
-      # The links a Linux node is given its kits by, where the system
-      # lays the account's packages (kits.nix).
+      # The links a node is given its kits by, where the system lays
+      # the account's packages (kits/given.nix).
       ++ kits.packages;
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;

@@ -1497,14 +1497,28 @@ describe("writeInTool", () => {
 	it("reads a spawn, a council or a fleet as a start of agents", () => {
 		const start = (tool: string, input: unknown) =>
 			writeInTool(tool, input, HERE, TREES);
-		expect(start("quest", { action: "spawn-tab" })).toEqual({
-			action: "quest spawn-tab",
+		const inoculation = { action: "hypha inoculate", kind: "start" };
+		// The tool's name and the one it had, in the word said now, the
+		// word kept and the three the tool rewords: a stop holds each.
+		expect(
+			[
+				start("hypha", { action: "inoculate" }),
+				start("hypha", { action: "inoculate", layout: "tab" }),
+				start("quest", { action: "inoculate" }),
+				start("quest", { action: "spawn" }),
+				start("quest", { action: "spawn-tab" }),
+				start("hypha", { action: "spawn-window" }),
+			],
+			"every way a session says an inoculation",
+		).toEqual(Array.from({ length: 6 }, () => inoculation));
+		expect(start("hypha", { action: "reopen-sessions", force: true })).toEqual({
+			action: "hypha reopen-sessions",
 			kind: "start",
 		});
-		expect(start("quest", { action: "reopen-sessions", force: true })).toEqual({
-			action: "quest reopen-sessions",
-			kind: "start",
-		});
+		expect(
+			start("hypha", { action: "inoculate", dryRun: true }),
+		).toBeUndefined();
+		expect(start("hypha", { action: "germinate" })).toBeUndefined();
 		expect(start("quest", { action: "reopen-sessions" })).toBeUndefined();
 		expect(start("quest", { action: "spawn", dryRun: true })).toBeUndefined();
 		expect(start("quest", { action: "journal" })).toBeUndefined();
