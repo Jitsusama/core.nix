@@ -24,6 +24,19 @@ const NOON = Date.parse("2026-12-08T12:00:00Z");
 const PULL = "https://github.com/acme/widgets/pull/7";
 const OID = "0123456789abcdef0123456789abcdef01234567";
 
+/** A change merged onto trunk by `review_offer merge`, with all a read keeps of it. */
+const BY_TOOL: Stands = {
+	state: "merged",
+	readAt: NOON,
+	onTrunk: true,
+	base: "main",
+	title: "Count the Widgets Twice",
+	commit: OID,
+	mergeCommit: true,
+	byTool: true,
+	mergeRead: true,
+};
+
 let dir: string;
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "own-landed-merge-"));
@@ -70,17 +83,7 @@ describe("GitHub's word of a pull request found merged", () => {
 				parents: { totalCount: 2 },
 			}),
 			"a merge commit review_offer made",
-		).toEqual({
-			state: "merged",
-			readAt: NOON,
-			onTrunk: true,
-			base: "main",
-			title: "Count the Widgets Twice",
-			commit: OID,
-			mergeCommit: true,
-			byTool: true,
-			mergeRead: true,
-		});
+		).toEqual(BY_TOOL);
 	});
 
 	it("says a merge commit typed in a shell is no tool's", () => {
@@ -150,21 +153,10 @@ describe("another host's word of a change found merged", () => {
 describe("what is kept of a merge beside the change", () => {
 	it("is read back whole", () => {
 		keepProposed(dir, QUEST, [PULL]);
-		const stands: Stands = {
-			state: "merged",
-			readAt: NOON,
-			onTrunk: true,
-			base: "main",
-			title: "Count the Widgets Twice",
-			commit: OID,
-			mergeCommit: true,
-			byTool: true,
-			mergeRead: true,
-		};
 
-		keepStands(kept(), stands);
+		keepStands(kept(), BY_TOOL);
 
-		expect(kept().stands).toEqual(stands);
+		expect(kept().stands).toEqual(BY_TOOL);
 	});
 
 	// A settled change is never read again, so what a version before
