@@ -1,0 +1,7 @@
+{
+	"name": "SOON_FIRST_MS",
+	"where": "lib/internal/shell/spawner.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How long after a spawner's first word to its node is refused or goes unanswered the word is said again, counted from when that first saying ended: the first of three sooner sayings before the pace falls back to RESAY_MS."
+}

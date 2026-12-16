@@ -1,0 +1,139 @@
+//! This machine's own folders, opened a folder at a time and never
+//! through a link, and the count of a disk that walks them. What a
+//! folder holds is read as the machine's kind reads it: a Mac's in
+//! `bulk`, a Linux machine's in `stat`.
+
+#[cfg(target_os = "macos")]
+use super::bulk as reader;
+#[cfg(target_os = "linux")]
+use super::stat as reader;
+use super::{Entry, Folders, Walked};
+use crate::accounting::Counted;
+use crate::config::Class;
+use rustix::fs::{AtFlags, FileType, Mode, OFlags};
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::io;
+use std::os::fd::OwnedFd;
+use std::path::{Component, Path};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+/// This machine's folders.
+struct Here;
+
+/// One held open, and the filesystem it is on.
+pub(super) struct Folder {
+    pub(super) fd: OwnedFd,
+    pub(super) device: u64,
+}
+
+/// A folder is opened to be listed, and never through a link: whoever
+/// owns a folder on the way could aim one anywhere.
+const LISTED: OFlags = OFlags::RDONLY
+    .union(OFlags::DIRECTORY)
+    .union(OFlags::NOFOLLOW)
+    .union(OFlags::CLOEXEC);
+
+fn held(fd: OwnedFd) -> io::Result<Folder> {
+    let device = reader::device(&rustix::fs::fstat(&fd)?);
+    Ok(Folder { fd, device })
+}
+
+/// What opening `name` in `within` as a folder failed with: for a link
+/// a kernel may say only that it is no folder, as it says of a file, so
+/// a link is asked after and said as one.
+fn unopened(within: &OwnedFd, name: &OsStr, error: rustix::io::Errno) -> io::Error {
+    let found = rustix::fs::statat(within, name, AtFlags::SYMLINK_NOFOLLOW);
+    let linked =
+        found.is_ok_and(|found| FileType::from_raw_mode(found.st_mode) == FileType::Symlink);
+    if linked {
+        io::Error::from_raw_os_error(libc::ELOOP)
+    } else {
+        error.into()
+    }
+}
+
+impl Folders for Here {
+    type Folder = Folder;
+
+    fn root(&self, path: &Path) -> io::Result<Folder> {
+        // A folder at a time from the top, so that no link on the way
+        // is followed either.
+        let mut at = rustix::fs::open("/", LISTED, Mode::empty())?;
+        for part in path.components() {
+            if let Component::Normal(name) = part {
+                at = rustix::fs::openat(&at, name, LISTED, Mode::empty())
+                    .map_err(|error| unopened(&at, name, error))?;
+            }
+        }
+        held(at)
+    }
+
+    fn open(&self, parent: &Folder, name: &OsStr) -> io::Result<Folder> {
+        held(rustix::fs::openat(&parent.fd, name, LISTED, Mode::empty())?)
+    }
+
+    fn device(&self, folder: &Folder) -> u64 {
+        folder.device
+    }
+
+    fn disk(&self, folder: &Folder) -> io::Result<u64> {
+        crate::pool::pool_held(&folder.fd)
+    }
+
+    fn list(&self, folder: &Folder) -> io::Result<Vec<Entry>> {
+        reader::list(folder)
+    }
+
+    fn says(&self) -> &'static str {
+        reader::SAYS
+    }
+}
+
+/// Counts the disk `path` is on by walking each of `declared`'s roots
+/// that lie on it, as `who`: none where `stop` said to stop before the
+/// walk's end. A class with no root on this disk is another disk's,
+/// and a disk no class has a root on isn't counted: a walk of nothing
+/// learns nothing, and kept it would read as a count made.
+pub fn disk(
+    path: &Path,
+    declared: &BTreeMap<String, Class>,
+    who: &str,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Counted>> {
+    let began = Instant::now();
+    let disk = crate::pool::pool(path)?;
+    let Some(Walked {
+        classes,
+        notes,
+        files,
+        roots,
+        read,
+    }) = super::count(&Here, declared, disk, who, stop)
+    else {
+        return Ok(None);
+    };
+    if roots == 0 {
+        let said = format!(
+            "no class declares a root on the disk {} is on, so a walk has nothing to count",
+            path.display()
+        );
+        return Err(io::Error::new(io::ErrorKind::Unsupported, said));
+    }
+    Ok(Some(Counted {
+        disk,
+        at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |since| since.as_secs_f64()),
+        classes,
+        between: 0,
+        unread: None,
+        runs: files,
+        subvolumes: roots,
+        read,
+        seconds: began.elapsed().as_secs_f64(),
+        disk_read: None,
+        kept_bytes: 0,
+        notes,
+    }))
+}

@@ -9,7 +9,6 @@
  */
 
 import {
-	createEventBus,
 	type ExtensionContext,
 	initTheme,
 	type Theme,
@@ -24,8 +23,6 @@ import {
 	answerWant,
 	forgetWants,
 	type GivenAnswer,
-	onWants,
-	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../../lib/internal/session/wants.ts";
@@ -34,6 +31,7 @@ import { closeEveryPanel } from "../../../../lib/ui/panel/panel-registry.ts";
 import { promptSingle } from "../../../../lib/ui/panel.ts";
 import { HSCROLL_CONTENT_WIDTH } from "../../../../lib/ui/scroll-region.ts";
 import type { SinglePromptConfig } from "../../../../lib/ui/types.ts";
+import { hearWants } from "../../../support/heard-wants.ts";
 import { pinStdout } from "../pi-screen.ts";
 
 /** A theme that colours as a terminal's would, in escape sequences. */
@@ -101,12 +99,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-	forgetWants();
-	forgetNoScreen();
-	const bus = createEventBus();
-	heard = [];
-	onWants(bus, (want) => heard.push(want));
-	sessionWants().bind(bus);
+	heard = hearWants();
 });
 
 afterEach(() => {

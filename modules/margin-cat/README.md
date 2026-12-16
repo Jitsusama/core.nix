@@ -166,7 +166,7 @@ its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
 getting there; a forepaw flicks the others out of the bag, drawn back
 and then reached, and they slide out all together inside a third of a
-second as it goes to sit (`MarginCatPosts.js`'s `sweeps`). Those that
+second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
 come later, as it sits holding one out, still slide out by themselves
 as it wags. Come by her other side, it turns to her where the
 bag goes with both, the letter laid over it for the one drawing square
@@ -179,7 +179,30 @@ gesture of its nose closes the pile up to her side, once its jaws are
 free. With no letter left it takes its bag up and trots out by the
 pile's end.
 
-When she leaves her seat for another window it packs up: the pile slid in
+When she sets off for another window it goes after her, so it reads as
+following and not as leaving and coming back (Joel, 2026-12-15: "follow
+after the kitty when I move windows"; `MarginCatFollows.js`). It packs
+the moment she sets off: up off its seat and to the bag at its trot, a
+pixel a frame, where beside the pile it steps at half that; one rake of
+its forepaw takes the pile in; the bag goes on, and it springs from
+where the bag was with no turn and no wag, gone in about 1.7 seconds
+(1.3 with the letter somebody waits on in its jaws, 2.1 under the
+longest spring). It waits over the screen's top, unseen, and drops at
+the bag's place beside her new seat so its feet touch down a quarter of
+a second after she sits; its landing is its hail, which she glances at.
+The bag comes off at once, the pile comes out in one tug, two for a
+fan, and one shove of its nose takes it home: laid about 1.8 seconds
+after she sat, and then it goes to its seat as ever. With a letter
+waited on it lands with that in its jaws, flicks the rest out and
+hurries to its seat with it: held out inside two seconds of her
+sitting. On a hop of about a second it's still packing as she sits, so
+the pile is back three to four seconds after she set off; on a long
+walk of hers it's away for her walk and two seconds more. The ledge
+asks for this (`Letters.wants`' `after`) as she's off for another
+window or sat there, and not along the top it stands on.
+
+Where there's no room over her top under the screen's, or she's lifted
+off her seat in his hand, it packs the slow way: the pile slid in
 under the lip one letter after another under its lowered head, the bag
 taken up onto its back. The letter somebody waits on stays in its jaws
 (Joel, 2026-12-14: "i need to have some indication that something needs
@@ -188,9 +211,8 @@ the lip with a forepaw, reached and drawn back, twice for a long way,
 so the pile is gathered up by a puppy that came for it and never by
 itself; it shrugs the bag on with its jaws
 never letting go, and it goes, comes and walks along her top with both,
-so that letter is out of his sight only for as long as the puppy is. A
-change to another window still takes the pile off the ledge for some ten
-seconds while it packs, goes out, comes in and lays out again. It stands
+so that letter is out of his sight only for as long as the puppy is. It
+stands
 with the bag on until she's off its top, so it never passes her, and goes out by the end on the
 side she left by. At her new top it comes in by the end on the side she
 came from, once she has sat, passing behind her where the pile lies on her

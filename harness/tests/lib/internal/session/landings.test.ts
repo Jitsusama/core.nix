@@ -460,6 +460,19 @@ describe("a landing nobody who merged it said", () => {
 			false,
 		);
 	});
+
+	// A keeper's loop merged it and found no line of its writer's: the
+	// road's silence, counted apart from a session's.
+	it("says a loop merged it only where it is untold", () => {
+		const merge = { ref: "core.nix#1", what: "x", byLoop: true } as const;
+
+		const untold = sayLanded(bus(), { ...merge, untold: true }, noon);
+
+		expect(untold).toMatchObject({ untold: true, byLoop: true });
+		expect(isLanding(untold), "a landing still").toBe(true);
+		expect(sayLanded(bus(), merge, noon)).not.toHaveProperty("byLoop");
+		expect(isLanding({ ...untold, byLoop: 1 }), "a number for it").toBe(false);
+	});
 });
 
 // Joel, 15 December, of the page that says only what waits on him
