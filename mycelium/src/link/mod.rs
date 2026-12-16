@@ -8134,6 +8134,7 @@ mod tests {
     mod watched;
     mod ways_counted;
     mod weighed;
+    mod worker_runs;
     mod worker_sprouts;
 
     use std::cell::Cell;
@@ -24062,10 +24063,11 @@ mod tests {
             "a worker can't start, steer, update, carry or end anything on the machine that \
              dialled it, even said as the person"
         );
+        let no_node = Ran::Failed("skiff runs nothing over this link".to_owned());
         assert_eq!(
             ran,
-            Some((4, Ran::Failed("skiff runs nothing for a worker".to_owned()))),
-            "nor run anything there"
+            Some((4, no_node)),
+            "nor run there, its link reaching no node"
         );
         assert!(
             !said.iter().any(|frame| matches!(frame, Frame::Share(_))
@@ -42449,12 +42451,6 @@ mod tests {
                 "{word:?}, {reached:?}: and why a record couldn't be read, there alone"
             );
         }
-        // A machine skiff borrowed is a worker by its way in, never a
-        // sibling, though both declare themselves workers.
-        let run = vec![packed(Some(GIVEN))];
-        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, run).await;
-        assert_eq!(failed, ["skiff runs nothing for a worker"]);
-        assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
     }
 
     // Our council 000018 (F12, F21, F29), 6 December 2026: each run
