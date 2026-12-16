@@ -1,21 +1,22 @@
 /**
  * A peer's asks of its person, taken back as its session ends for
- * good (lib/mesh/asks-ended.ts): each is settled while the peer still
- * stands, so the presence before its end and the one that says it
- * ended both say no want, and its hypha's Journey keeps one line of
- * what was asked.
+ * good by its own choice (lib/mesh/asks-ended.ts): each is settled
+ * while the peer still stands, so the presence before its end and the
+ * one that says it ended both say no want, and its hypha's Journey
+ * keeps one line of what was asked. An end a signal made, or one its
+ * record can't tell from that, leaves every ask as it stood.
  */
 
 import { join } from "node:path";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
-import { asksEndedLine } from "../../../lib/mesh/asks-ended.ts";
+import { asksEndedLine, endWasChosen } from "../../../lib/mesh/asks-ended.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
  * Take back what `peer` asks its person, as its session ends for
- * good. The emptied presence is written before anything says the
+ * good, where its record says it chose that end. The emptied presence is written before anything says the
  * session ended, so a reader that only lists presences sees it once
  * without its asks. A session on no hypha, or one whose Journey can't
  * be written, still takes them back: an ask nothing can answer is
@@ -24,6 +25,7 @@ import type { MeshState } from "./mesh.ts";
 export function endAsks(m: MeshState, peer: Peer): void {
 	const asks = peer.asks;
 	if (asks.length === 0) return;
+	if (!endWasChosen(peer.session, m.paths.sessions)) return;
 	for (const { kind } of asks) {
 		m.wanting.delete(kind);
 		peer.settle(kind);

@@ -61,6 +61,16 @@ function startedSoFar(m: MeshState): { readonly started?: boolean } {
 	}
 }
 
+/** Whether a shutdown is pi quitting, by a person's ask or a signal. */
+function quitting(event: unknown): boolean {
+	return (
+		typeof event === "object" &&
+		event !== null &&
+		"reason" in event &&
+		event.reason === "quit"
+	);
+}
+
 /** Follow this peer's session through its runs and its end. */
 export function onRuns(
 	m: MeshState,
@@ -275,6 +285,12 @@ export function onRuns(
 	});
 
 	m.pi.on("session_shutdown", async (event) => {
+		// pi reports a signal that takes the session away as a quit, and
+		// its record is stamped signalled in the dispatch the signal
+		// arrives in (quest-workflow's signal-stamp.ts). One turn of the
+		// microtask queue ends that dispatch, before anything here is put
+		// down, so the record read below says which end this is.
+		if (quitting(event)) await Promise.resolve();
 		// Its close has landed, so a carry that carried lets the session go:
 		// a host's process outlives the conversation and may open it again.
 		// A reload keeps the conversation, so its close is still to come.
@@ -307,10 +323,10 @@ export function onRuns(
 		if (m.waiting && !(m.peer && isParked(m.peer.session))) {
 			markOwnerRunning(m.waiting, false);
 		}
-		// Ending for good moves on from its replies and takes back what it
-		// asks its person, since nothing is left to take the answer; a
-		// reload, a park, a restart in place or a rollover carries on with
-		// both (85PKB2).
+		// Ending for good moves on from its replies and, where the session
+		// chose the end, takes back what it asks its person, since nothing
+		// is left to take the answer; a reload, a park, a restart in place
+		// or a rollover carries on with both (85PKB2).
 		if (
 			m.peer &&
 			endsForGood(event, {
