@@ -53,20 +53,20 @@ const SETTLED: [&str; 2] = ["done", "unchanged"];
 /// The words of a machine's own health that ask for a person's look.
 const AILING: [&str; 2] = ["watch", "bad"];
 
-/// What each machine's row says, column by column.
+/// What each machine's row says, column by column, its heads in capitals.
 const MACHINE_COLUMNS: [&str; 7] = [
-    "machine",
-    "state",
-    "busy",
-    "memory free",
-    "disk free",
-    "power",
-    "updated",
+    "MACHINE",
+    "STATE",
+    "BUSY",
+    "MEMORY FREE",
+    "DISK FREE",
+    "POWER",
+    "UPDATED",
 ];
 
 /// What the column of how many machines each links itself is headed,
 /// drawn only where a machine in reach says it links one.
-const LINKS: &str = "links";
+const LINKS: &str = "LINKS";
 
 /// Where that column stands: after a machine's name and state, so a
 /// terminal too narrow for a whole row still shows it.
@@ -77,7 +77,7 @@ const LINKS_AT: usize = 2;
 const OLDER_NAMED: usize = 4;
 
 /// What each builder's row says, column by column.
-const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
+const BUILDER_COLUMNS: [&str; 4] = ["BUILDER", "STATE", "JOBS", "SYSTEMS"];
 
 /// `machines`, this machine's own first as its node answers them, then
 /// `builders`, drawn as `look` says: a heading, a row each, the net's
