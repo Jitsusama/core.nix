@@ -93,9 +93,8 @@ that ended, with how many were over a bar and its `peak` hour;
 and `last`, the day before, whole. It carries across a reload
 and a restart. It is said with the next presence written, its
 count at the pace of a presence's words (up to 30 seconds late
-while a run goes on, [Presence](presence.md)), and
-at once when the hour passes a bar or a new hour puts the cell
-back within them. A presence reaches every machine of the
+while a run goes on, [Presence](presence.md)), and at once at
+the edges named below. A presence reaches every machine of the
 realm, so any cell reads any other's load there.
 
 A session's log says the same, since it keeps each note: a
@@ -109,7 +108,8 @@ is said when it tells a reader something it acts on: a cell's
 first word of a load, an hour that turned, its room run out or
 back, a bar passed or come back within. Between those, `now`
 is as it stood at the last record laid, which any other change
-to the presence brings up to the minute. On 16 December a cell
+to the presence brings up to the minute, a change of its words
+alone when their pace lets it go. On 16 December a cell
 at rest laid its whole record again for each message it heard,
 and every session on its machine parsed it again: 87 of 225
 records at rest on one machine moved that way in 65 seconds.

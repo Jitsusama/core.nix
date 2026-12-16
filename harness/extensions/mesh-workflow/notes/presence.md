@@ -359,12 +359,14 @@ run goes on. Whoever holds another key to this pace, or judges a
 running session by its usage, has that to keep.
 
 The count of a `load` goes at this pace too: it moves at each
-model call and each note handed over, so told as it moved it
-would be a telling for every step of a run. Which bars its hour
-is over does not wait, since a sender reads that before it sends
-the next: a load that passes a bar, or a new hour that puts it
-back within them, is told at once
-(`overNow` in `lib/mesh/load.ts`).
+model call and each note handed over, starts no telling of its
+own, and rides the next one made, so with words alone it waits
+as they do. What of a load a reader acts on does not wait, since
+a sender reads a cell's room before it sends the next: a cell's
+first word of a load, an hour that turned, its room run out or
+back, and a bar passed or come back within are told at once
+(`tellsAnew` in `lib/mesh/load.ts`, which the pace asks of the
+load last told and the load to tell).
 
 Not all of a footer waits. Who draws the line (`drawn`), each
 part's rank and tone, and which parts there are, are told at
@@ -476,7 +478,7 @@ minute old while a run goes on, and current once it ends.
 of its UTC hour under way, of the day's hours before it and of
 the day before, as [Damping](damping.md) counts a load; its count
 is told as usage is, with the next write and at the pace of the
-words, and at once when the hour passes a bar.
+words, and at once at each edge a reader acts on.
 `waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running

@@ -30,10 +30,13 @@
  * has that to keep.
  *
  * A load is counted at each model call and each note handed over
- * (load.ts), so its count is words as usage is. Which bars its hour
- * is over is not: a sender reads that before it sends the next, so
- * a load that passes a bar, or an hour that puts it back within
- * them, is told at once.
+ * (load.ts), so its count is words as usage is, and a count that
+ * only moved starts no telling at all. What of it a reader acts on
+ * is not: a sender reads a cell's room before it sends the next, so
+ * its first word of a load, an hour that turned, its room run out
+ * or back and a bar passed or come back within are told at once.
+ * Which those are is load.ts's to say (`tellsAnew`), asked here of
+ * the load last told and the load to tell.
  *
  * A footer is not all words. Who draws the line, each part's rank
  * and tone and which parts there are, are read back by the session
@@ -53,7 +56,7 @@
  */
 
 import type { SaidFooter } from "../internal/session/footer.ts";
-import { overNow } from "./load.ts";
+import { type SaidLoad, tellsAnew } from "./load.ts";
 import type { Presence } from "./presence.ts";
 import type { Footer, FooterPart } from "./presence-footer.ts";
 
@@ -102,16 +105,12 @@ function partActedOn(byHand: ReadonlySet<number>) {
 
 /**
  * `said` with its words taken out: what is told at once when it
- * moves. Of its load that is the bars its hour is over at `at`.
+ * moves. Its load is left out whole, and judged beside it.
  */
-function actedOn(
-	said: SaidPresence,
-	byHand: ReadonlySet<number>,
-	at: number,
-): string {
+function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
 	const {
 		footer,
-		load,
+		load: _load,
 		usage: _usage,
 		step: _step,
 		stepDetail: _stepDetail,
@@ -126,8 +125,15 @@ function actedOn(
 	return JSON.stringify({
 		...rest,
 		...(footer ? { footer: shape(footer) } : {}),
-		over: overNow(load, at),
 	});
+}
+
+/** Whether the load `next` tells a reader something `told`, the load last told, does not. */
+function loadTellsAnew(
+	told: SaidLoad | undefined,
+	next: SaidLoad | undefined,
+): boolean {
+	return next === undefined ? told !== undefined : tellsAnew(told, next);
 }
 
 /**
@@ -140,21 +146,26 @@ export function wordsPace(
 	byHand: () => ReadonlySet<number>,
 ): WordsPace {
 	let acted: string | undefined;
+	// The load last told, which the next is judged against.
+	let load: SaidLoad | undefined;
 	// When a telling was last made for words alone: none yet, so a
 	// session's first goes at once.
 	let wordsAt = Number.NEGATIVE_INFINITY;
+	const movesMore = (said: SaidPresence, next: string) =>
+		next !== acted || loadTellsAnew(load, said.load);
 	return {
 		holdsFor(said) {
-			if (actedOn(said, byHand(), now()) !== acted) return 0;
+			if (movesMore(said, actedOn(said, byHand()))) return 0;
 			const since = now() - wordsAt;
 			// A clock set back reads as a time before any telling.
 			return since < 0 ? 0 : Math.max(0, WORDS_EVERY_MS - since);
 		},
 		told(said) {
-			const next = actedOn(said, byHand(), now());
+			const next = actedOn(said, byHand());
 			// One that moved more than words is no telling of theirs.
-			if (next === acted) wordsAt = now();
+			if (!movesMore(said, next)) wordsAt = now();
 			acted = next;
+			load = said.load;
 		},
 	};
 }
