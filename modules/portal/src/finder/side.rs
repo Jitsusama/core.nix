@@ -151,6 +151,9 @@ fn fitted(words: &str, room: usize) -> String {
 fn kind(look: &Look) -> &'static str {
     let (picks, words) = (!look.offers.choices.is_empty(), look.offers.words);
     match (look.kind, look.cut) {
+        (Kind::Asked, _) if answer::offered(look) && words => {
+            "asks you to pick, or :Answer and your words"
+        }
         _ if answer::offered(look) && words => "asks you to pick, or wants your words in its cell",
         _ if answer::offered(look) => "asks you to pick",
         _ if picks && words => "asks you to pick or wants your words, in its cell",
@@ -519,6 +522,23 @@ mod tests {
         let uncalled = look(&json!({"asks": true, "choices": [{"label": "Keep It"}]}));
         let opens = "Return: open it||Keep It";
         assert_eq!(does(&uncalled, On::Within(None)).as_deref(), Some(opens));
+    }
+
+    #[test]
+    fn a_question_that_takes_his_words_says_how_they_re_given_here() {
+        let told = json!({"asks": true, "words": true, "choices": [{"label": "Keep It"}]});
+        let mut pointed = look(&told);
+        pointed.ago = String::new();
+        let mut asked = pointed.clone();
+        asked.kind = Kind::Asked;
+        let side = read(&said(&asked, On::Listed, 60));
+        let how = "W asks you to pick, or :Answer and your words";
+        assert_eq!(side[1], how, "a session's own question");
+        // A look among what cells point him at takes them in its
+        // cell still.
+        let side = read(&said(&pointed, On::Listed, 60));
+        let there = "W asks you to pick, or wants your words in its cell";
+        assert_eq!(side[1], there, "a look");
     }
 
     #[test]

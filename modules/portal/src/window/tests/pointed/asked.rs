@@ -160,6 +160,19 @@ fn answer_and_his_words_over_a_question_he_reads_tell_its_session_those_words() 
         &opened,
         &["telling Gate on a Room you said \"wait for the tide\""],
     );
+    // Once the node has handed them on the line says them still
+    // as words he said, and never as a choice he picked.
+    let handed = answer::Lowered {
+        by: "Gate on a Room".to_owned(),
+        went: Ok("t-7".to_owned()),
+        picked: Some("wait for the tide".to_owned()),
+    };
+    let heard = Told::Opened(Pointed::Said(handed));
+    opened.window.hear(heard).expect("it hears");
+    notes(
+        &opened,
+        &["telling Gate on a Room you said \"wait for the tide\""],
+    );
     // The question he answered is his no more.
     answers(&mut opened, gate_asks_words(2));
     assert!(!floats(&opened), "an answered question floated again");
