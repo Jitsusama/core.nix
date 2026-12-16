@@ -496,25 +496,27 @@ impl Places {
     /// now. The loop's, at each making of the rows. A portal
     /// turned to a cell is kept as his being with it, as is each cell
     /// he wrote in: by the harness's record of his lines here, and by
-    /// what a presence says of when he last spoke.
+    /// what a presence says of when he last spoke. Answers whether it
+    /// told a watch anything, which the minute's line counts (turns.rs).
     ///
     /// Where all that is watched is watched at a pace, as Home's row is
     /// while the launcher is shut, the making rests that pace apart
     /// (rested.rs), unless something only the places read has moved.
-    pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) {
-        self.serve_at(shared, inputs, Instant::now());
+    pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
+        self.serve_at(shared, inputs, Instant::now())
     }
 
     /// The same at `at`, the loop's moment.
-    fn serve_at(&mut self, shared: &Shared, inputs: &Inputs, at: Instant) {
+    fn serve_at(&mut self, shared: &Shared, inputs: &Inputs, at: Instant) -> bool {
         // Whatever moved is made here.
         let moved = self.watching.moved() | self.asks.moved();
-        self.made_at(shared, inputs, moved, at);
+        self.made_at(shared, inputs, moved, at)
     }
 
     /// Makes what is watched at `at` and tells the watches, resting
-    /// only where nothing is `owed` a making now.
-    fn made_at(&mut self, shared: &Shared, inputs: &Inputs, owed: bool, at: Instant) {
+    /// only where nothing is `owed` a making now. Answers whether it
+    /// told a watch anything, which a making that rests never does.
+    fn made_at(&mut self, shared: &Shared, inputs: &Inputs, owed: bool, at: Instant) -> bool {
         let now = clock::now_ms();
         let ms = i64::try_from(now).unwrap_or(i64::MAX);
         let shown = portals::open(&inputs.portals_open, &inputs.processes);
@@ -540,11 +542,12 @@ impl Places {
             paced.filter(|_| !keys.contains(key))
         };
         if !owed && self.rested.rests(&watched, pace, at) {
-            return;
+            return false;
         }
         self.measures.made(inputs.measured.tellings(), at);
         self.rested.made(at);
         let makers = kept(&self.ready).makers();
+        let mut told = false;
         if !(watched.is_empty() && kept(&self.ready).is_empty()) {
             let desk = self.asks.desk();
             // Made with nothing kept held, so a watch beginning keeps
@@ -562,13 +565,15 @@ impl Places {
             // tells, so what is told last is what was kept last.
             let mut ready = kept(&self.ready);
             let moved = ready.taken(&watched, places, keyed);
-            if !moved.is_empty() {
+            told = !moved.is_empty();
+            if told {
                 shared.mend(moved.changed, &moved.gone, json!({}));
             }
         }
         // Said once the watches are told, so one waiting is answered
         // with the rows.
         self.watching.made(&watched);
+        told
     }
 
     /// The same, only where a watch began or ended, a place's own

@@ -401,6 +401,13 @@ pub fn may_name(folder: &str) -> bool {
         && !BUILT.contains(&folder)
 }
 
+/// The prefixes a document's name opens with: each kind's from before the
+/// mycelium's words, and beside it the one the harness reads as the same
+/// kind, so a document renamed into them is still shared.
+const KINDS: [&str; 8] = [
+    "PLAN", "RHIZ", "RSCH", "HAUS", "BRIF", "INOC", "RPRT", "PRNT",
+];
+
 /// Whether a name is a quest document's: a kind, a date and an id.
 fn is_document(name: &str) -> bool {
     let Some(stem) = name.strip_suffix(".md") else {
@@ -410,7 +417,7 @@ fn is_document(name: &str) -> bool {
     matches!(
         parts.as_slice(),
         [kind, date, id]
-            if ["PLAN", "RSCH", "BRIF", "RPRT"].contains(kind)
+            if KINDS.contains(kind)
                 && date.len() == 8
                 && date.bytes().all(|byte| byte.is_ascii_digit())
                 && id.len() == 6
@@ -686,6 +693,8 @@ mod tests {
             "JOURNEY.md",
             "harness.log",
             "plans/PLAN-20261026-IZH11J.md",
+            "plans/RHIZ-20261026-IZH11J.md",
+            "plans/RHIZOME-20261026-IZH11J.md",
             "attachments/map.md",
             "plans/notes.md",
             ".quest.lock",
@@ -721,7 +730,8 @@ mod tests {
                 "README.md",
                 "attachments/map.md",
                 "harness.log",
-                "plans/PLAN-20261026-IZH11J.md"
+                "plans/PLAN-20261026-IZH11J.md",
+                "plans/RHIZ-20261026-IZH11J.md"
             ],
             "the record is its README, journey, log, documents and attachments"
         );
