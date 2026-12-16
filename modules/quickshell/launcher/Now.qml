@@ -4074,7 +4074,10 @@ Provider {
             // ask once he took Agents out is ForYouAsks.js's to say.
             is: ForYouAsks.wantNamed(session.address, session.presence?.wants?.kind,
                 session.presence?.wants?.since),
-            thing: { kind: "todo", blocks: 1, since: session.presence?.wants?.since ?? null },
+            // Weighed from when it was first asked, where it says so, as
+            // each ask below is (ForYouAsks.js's waitedSince).
+            thing: { kind: "todo", blocks: 1, since: ForYouAsks.waitedSince(
+                session.presence?.wants?.kind, session.presence?.wants) },
             cell: () => session,
             make: () => {
                 const agents = provider.source("agents");
@@ -4088,7 +4091,8 @@ Provider {
             kind: "agent",
             wants: each.one.wants,
             is: ForYouAsks.wantNamed(each.session.address, each.one.wants, each.one.since),
-            thing: { kind: "todo", blocks: 1, since: each.one.since || null },
+            thing: { kind: "todo", blocks: 1,
+                since: ForYouAsks.waitedSince(each.one.wants, each.one) },
             cell: () => each.session,
             make: () => {
                 const agents = provider.source("agents");
@@ -4102,7 +4106,8 @@ Provider {
             kind: "agent",
             wants: record.wants,
             is: ForYouAsks.wantNamed(record.address, record.wants, record.since),
-            thing: { kind: "todo", blocks: 1, since: record.since || null },
+            thing: { kind: "todo", blocks: 1,
+                since: ForYouAsks.waitedSince(record.wants, record) },
             // No session is heard behind it, so what reads an ask's session
             // reads its record instead (LetterPile.qml's wantOf).
             cell: () => null,

@@ -6,8 +6,9 @@
 //! window, so the launcher runs no command for it and both ask the same
 //! code. Only the shell and a portal may ask (asker.rs), since the node
 //! takes this daemon for Joel, and the node is told which of the two it
-//! was, a word this daemon writes from what it proved of its asker and
-//! never from what the ask says.
+//! was, a word this daemon writes from what it proved of its asker. The
+//! one word an ask may say of its door is the shell's of its own talk
+//! line (`surface`, as the node's key is named); no other is sent.
 //!
 //! A portal asks the same ask. What the node says is passed whole:
 //! where it started the work (`sprouted`), and a refusal its judging
@@ -42,6 +43,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+
+use crate::asker;
 
 /// The launcher's ask for it.
 pub const ASK: &str = "sprout";
@@ -266,6 +269,7 @@ fn answered(
         Ok(surface) => surface,
         Err(why) => return coded(UNPROVED, &why),
     };
+    let surface = door(said, surface);
     if let Some(elsewhere) = elsewhere_realm(said, node) {
         return elsewhere;
     }
@@ -307,6 +311,19 @@ fn answered(
         },
         Err(Unanswered::Unreached(why)) => refused(&format!("the node couldn't be reached: {why}")),
         Err(Unanswered::Silent) => silent(),
+    }
+}
+
+/// The door a sprout is said to the node as asked from: the surface
+/// `proved` of what asked, or the talk line's where that is the shell
+/// and its ask says so (`surface`). No other word an ask says of its
+/// door is sent, a portal's least of all, so a start names no door its
+/// asker wasn't proved to hold.
+fn door<'a>(said: &Value, proved: &'a str) -> &'a str {
+    if proved == asker::LAUNCHER && said["surface"] == asker::LINE {
+        asker::LINE
+    } else {
+        proved
     }
 }
 

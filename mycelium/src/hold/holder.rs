@@ -6,6 +6,7 @@
 //! the program runs on.
 
 mod record;
+mod twice;
 
 use std::fs;
 use std::io;
@@ -41,6 +42,7 @@ use super::{
 use crate::node;
 use crate::timings::{self, Act, Log, Took, millis};
 use record::{Joined, Record, Sat};
+use twice::{keeps, keeps_twice};
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -1014,7 +1016,7 @@ pub async fn hold(
         None
     };
     let code = last.and_then(|(status, _)| status.code());
-    let mut ended = Outcome {
+    let ended = Outcome {
         id: holding.id.to_owned(),
         command,
         since: held.since,
@@ -1030,30 +1032,20 @@ pub async fn hold(
     // Kept before the record goes, so nobody asking after the hold finds
     // neither, saying its last output unread, and again once that is
     // read, with its last words among it.
-    keeps(holding, &ended);
-    // The terminal's other end goes with the program, so its last output
-    // ends as it did, then whoever is joined is let go.
-    drop(end);
-    drop(socket);
-    // The record goes first, so the node stops naming this hold before
-    // its files go and nothing aims a wake at it in between.
-    record.end();
-    drop(files);
-    if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
-        reader.abort();
-    }
-    let first = ended.clone();
-    ended.tail = shown.last_words();
-    ended.typed = shown.typed_in();
-    // Only over what it kept first, as a hold started again as its id
-    // since keeps its own; and whether or not the tail moved, since
-    // the file then says it is whole.
-    if let Err(error) = outcome::rewrite(holding.dir, &first, &ended) {
-        logs(&format!(
-            "mycelium: {} ended, but its last words weren't kept: {error}",
-            holding.id.as_bytes().escape_ascii(),
-        ));
-    }
+    let last_output = async {
+        // The terminal's other end goes with the program, so its last
+        // output ends as it did, then whoever is joined is let go.
+        drop(end);
+        drop(socket);
+        // The record goes first, so the node stops naming this hold
+        // before its files go and nothing aims a wake at it in between.
+        record.end();
+        drop(files);
+        if tokio::time::timeout(LAST_WORDS, &mut reader).await.is_err() {
+            reader.abort();
+        }
+    };
+    keeps_twice(holding, ended, &shown, last_output).await;
     // Each window holds what is shown as long as it's joined, so it is
     // told the program is over rather than left to find out, which it
     // never would: a holder told to end would wait out its windows'
@@ -1073,16 +1065,6 @@ pub async fn hold(
 /// started.
 fn asked_of(last: Option<(ExitStatus, bool)>, marked: bool) -> bool {
     last.map_or(marked, |(_, asked)| asked)
-}
-
-/// Keeps how the hold `holding` ended, saying on its log where it can't.
-fn keeps(holding: &Holding<'_>, ended: &Outcome) {
-    if let Err(error) = outcome::write_unread(holding.dir, ended) {
-        logs(&format!(
-            "mycelium: {} ended, but how wasn't kept: {error}",
-            holding.id.as_bytes().escape_ascii(),
-        ));
-    }
 }
 
 /// Waits until the node at `node` gives `session` its turn, or a key typed

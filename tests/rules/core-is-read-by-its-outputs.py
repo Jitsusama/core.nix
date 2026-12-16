@@ -12,13 +12,17 @@ output for. TREE is the repository's tree. SETTINGS is a JSON file of:
     waiting  how many such lines each file held before the rule
 
 A line counts when it follows an input by a path, as `${core}/`, `core +
-"/` or `core.outPath` do, the `+` on its own line or the next, the input
-bare or through `toString` or its `sourceInfo`; a comment's line doesn't.
-A path built another way is unseen, as one through a name the input was
-bound to, so `inputs` lists every name core goes by. A file holding more
-than it waits with fails, and one holding fewer fails until its count is
-lowered, so a count only falls. Every failure is printed before the check
-exits 1.
+"/` or `core.outPath` do: the `+` on its own line or the next, the string
+after it of either kind, the input bare, in brackets, as `inputs.core`,
+through `toString` or by its `sourceInfo`. A comment's own line doesn't
+count, nor a comment after a line's semicolon, nor `''${core}/`, which is
+a shell's own words in an indented string, nor a name that only ends in an
+input's, as `pkgs.core` does. These are the usual spellings and no more: a
+path built another way is unseen, as one through a name the input was
+bound to, so `inputs` lists every name core goes by, and with none given
+the rule fails before judging. A file holding more than it waits with
+fails, and one holding fewer fails until its count is lowered, so a count
+only falls. Every failure is printed before the check exits 1.
 """
 
 import json
@@ -30,15 +34,21 @@ from pathlib import Path
 def reads(inputs: list[str]) -> re.Pattern[str]:
     """Give what finds a path into one of `inputs` in Nix."""
     named = "|".join(re.escape(name) for name in inputs)
-    # An input may be reached through a set, as `inputs.core` is, and its
-    # source through `sourceInfo`.
-    reached = rf"(?<![\w'-])(?:[\w'-]+\.)*(?:{named})(?:\.sourceInfo)?"
-    spliced = rf"\$\{{\s*(?:toString\s+)?{reached}(?:\.outPath)?\s*\}}"
+    # An input stands bare or as the flake's `inputs` holds it, never as
+    # the last name of another set, and its source may be its `sourceInfo`.
+    reached = rf"(?<![\w'.-])(?:(?:[\w'-]+\.)*inputs\.)?(?:{named})(?:\.sourceInfo)?"
+    # `''${` is an indented string's way to write a shell's `${`.
+    spliced = rf"(?<!'')\$\{{\s*(?:(?:builtins\.)?toString\s+)?{reached}(?:\.outPath)?\s*\}}"
+    opens = r"(?:\"|'')"
     return re.compile(
-        rf"{spliced}(?:\"\s*\+\s*\")?/"
-        rf"|{reached}(?:\.outPath)?\s*\+\s*\"/"
+        rf"{spliced}(?:\"\s*\+\s*{opens})?/"
+        rf"|{reached}(?:\.outPath)?\)*\s*\+\s*{opens}/"
         rf"|{reached}\.outPath(?![\w'-])"
     )
+
+
+# A comment after a statement, which often keeps the path a line read before.
+TRAILING = re.compile(r";\s+#.*$")
 
 
 def lines_reading(text: str, found: re.Pattern[str]) -> list[int]:
@@ -46,7 +56,10 @@ def lines_reading(text: str, found: re.Pattern[str]) -> list[int]:
 
     A read laid over two lines, its `+` on the second, is the first's.
     """
-    code = "\n".join("" if line.lstrip().startswith("#") else line for line in text.splitlines())
+    code = "\n".join(
+        "" if line.lstrip().startswith("#") else TRAILING.sub(";", line)
+        for line in text.splitlines()
+    )
     return sorted({code.count("\n", 0, match.start()) + 1 for match in found.finditer(code)})
 
 
@@ -57,6 +70,8 @@ def counted(lines: int) -> str:
 
 def judge(tree: Path, inputs: list[str], waiting: dict[str, int]) -> tuple[list[str], int]:
     """Give each failure, and how many lines read inside an input."""
+    if not inputs:
+        return ["no name is given for core, so no line could read inside it: name its input."], 0
     found = reads(inputs)
     holding: dict[str, list[int]] = {}
     for path in sorted(tree.rglob("*.nix")):
