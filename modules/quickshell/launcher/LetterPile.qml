@@ -239,12 +239,15 @@ QtObject {
         const stood = thing === null ? null : own(thing);
         if (stood === null)
             return [];
-        const follows = thing.from === "session"
-            ? wantOf(thing).want?.answers?.choices ?? [] : [];
+        // Each choice as its row says it, so one that bids is followed by the launcher's
+        // words and never by what its session wrote under a label like it (Now's bidWorded).
+        const follows = (thing.from === "session"
+            ? wantOf(thing).want?.answers?.choices ?? [] : []).map(one => now.bidWorded(one));
         const inside = thing.fact ? now.acts(thing.fact)
             : typeof stood.verbs === "function" ? stood.verbs() : [];
         const acts = inside.filter(row => row !== null).map(row => {
-            const answer = follows.find(one => one.label === row.copies);
+            const answer = follows.find(one => one.label === row.copies && one.side === row.side)
+                ?? follows.find(one => one.label === row.copies && one.side === undefined);
             const leads = Letters.oneLine(answer?.description);
             if (thing.from === "session" && answer === undefined)
                 return Object.assign({}, row, { below: true });
