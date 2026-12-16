@@ -241,6 +241,62 @@ fn a_quest_a_worker_began_is_served_what_it_names_above_once_its_readme_is_here(
     );
 }
 
+// What serving a README a worker names must not widen to: a worker
+// that only reads a quest names nothing above it.
+#[test]
+fn a_worker_given_a_quest_only_to_read_is_served_nothing_it_names_above_it() {
+    let skiff = Machine::new("skiff");
+    let tern = Machine::new("tern");
+    shared(&skiff, QUEST, "---\nparent: null\n---\n# Read there\n");
+    shared(&skiff, OTHER, "---\nparent: null\n---\n# Another's\n");
+    skiff
+        .places
+        .offer_to("tern", QUEST, &[])
+        .expect("shared with tern, to read");
+    let mut near = skiff.exchange(&tern).for_worker();
+    let mut far = tern.exchange(&skiff);
+    talk(&mut near, &mut far);
+    written(&tern, QUEST, &under(OTHER, ""));
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, QUEST, "README.md").as_deref(),
+        Some("---\nparent: null\n---\n# Read there\n"),
+        "what a reader wrote of the quest's README stays there"
+    );
+    assert_eq!(
+        there(&tern, OTHER, "README.md"),
+        None,
+        "and the quest it named above there is served it by nothing"
+    );
+}
+
+// Writes stay shut as they were: a README served for the quest above
+// is read there, and what the worker makes of it stays there.
+#[test]
+fn nothing_a_worker_writes_of_a_readme_above_a_quest_it_began_comes_here() {
+    let skiff = Machine::new("skiff");
+    let tern = Machine::new("tern");
+    let quests = &skiff.places.quests;
+    put(quests, &format!("{TWO_ABOVE}/README.md"), TOP_README);
+    shared(&tern, BEGAN, &under(TWO_ABOVE, ""));
+    let mut near = skiff.exchange(&tern).for_worker();
+    let mut far = tern.exchange(&skiff);
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    written(&tern, TWO_ABOVE, "# Rewritten there\n");
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the README above stands here as this machine wrote it"
+    );
+}
+
 #[test]
 fn a_quest_that_keeps_its_documents_home_ends_what_is_served_above() {
     let skiff = Machine::new("skiff");
