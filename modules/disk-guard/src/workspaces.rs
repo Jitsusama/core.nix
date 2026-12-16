@@ -38,8 +38,6 @@ pub struct Workspace {
 // offer_workspaces).
 pub(crate) static QUEST_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:QEST-\d{8}-)?[0-9A-Z]{6}$").unwrap());
-static FIELD: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^(status|updated|priority):[ \t]*(\S+)[ \t]*$").unwrap());
 static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4})-(\d{2})-(\d{2})$").unwrap());
 
 /// The end of a `YYYY-MM-DD` day in local time. A README has no
@@ -83,13 +81,13 @@ pub fn find(root: &Path, quests: &Path) -> Vec<Workspace> {
             continue;
         };
         let (mut status, mut updated) = (None, None);
-        for field in FIELD.captures_iter(frontmatter) {
-            let slot = match &field[1] {
+        for (name, value) in quests::fields(frontmatter) {
+            let slot = match name {
                 "status" => &mut status,
                 "updated" => &mut updated,
                 _ => continue,
             };
-            *slot = Some(field[2].to_owned());
+            *slot = Some(value.to_owned());
         }
         let (Some(status), Some(updated)) = (status, updated) else {
             continue;
