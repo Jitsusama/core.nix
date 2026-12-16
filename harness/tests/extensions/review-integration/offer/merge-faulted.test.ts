@@ -45,7 +45,7 @@ const MERGE = {
 	action: "merge",
 	change: "438",
 	expectedHead: HEAD,
-	person: "Panels cover what they're drawn over.",
+	person: "The bar keeps its branch.",
 } as const;
 
 const FAULT: FaultedMerge = {

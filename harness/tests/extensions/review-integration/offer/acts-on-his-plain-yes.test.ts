@@ -25,10 +25,7 @@ import {
 import { HEADLESS } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = {
-	action: "merge",
-	person: "Panels cover what they're drawn over.",
-} as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const UNASKED =
 	/^⊘ morgan wrote this change, and no line the person typed in this session's window asks for this of it/;

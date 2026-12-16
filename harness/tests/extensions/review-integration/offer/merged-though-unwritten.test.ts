@@ -37,10 +37,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = {
-	action: "merge",
-	person: "Panels cover what they're drawn over.",
-} as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const KEY = "delta:quay/world";
 const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;

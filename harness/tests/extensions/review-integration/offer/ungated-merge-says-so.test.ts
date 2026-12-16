@@ -38,10 +38,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = {
-	action: "merge",
-	person: "Panels cover what they're drawn over.",
-} as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
@@ -313,7 +310,7 @@ describe("a merge handed to another, where the repo's gate would refuse", () => 
 		const { text } = await merged({ handed: true }, { ctx: turningBack() });
 
 		expect(text).toContain(
-			"merges nothing: written under its description for whoever merges it\n> Landing line: Panels cover what they're drawn over.",
+			"merges nothing: written under its description for whoever merges it\n> Landing line: The bar keeps its branch.",
 		);
 		expect(edits, "the description is as it was").toEqual([]);
 		expect(merges).toEqual([]);
