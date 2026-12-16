@@ -386,8 +386,11 @@ the head, a commit made by a recipe that names it the same anywhere, and
 leaves `join.txt` beside its pass. `ready` holds that file to git (the
 head asked about, a main on origin's main's line that doesn't hold it, the
 tree git makes of the two, and the same tree landing either way), makes
-the commit again and reads the pass, and any merged run, as that commit's
-in the head's place; all else it asks stays at the head
+the commit again and reads the pass, whose log names that main as its
+base, and any merged run, which is told `MERGED=1` and that main as
+`MAIN_SHA`, as that commit's in the head's place; a refusal there is
+worded for the head and names no command at the commit, which is on no
+branch; all else it asks stays at the head
 (`tools/merge-net/src/ready/harness/join.rs`). A head that owes both gates
 hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry

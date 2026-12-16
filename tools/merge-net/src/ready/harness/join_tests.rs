@@ -237,8 +237,97 @@ fn a_join_main_has_since_moved_a_file_of_is_laid_again() {
     fs::remove_dir_all(&repo).unwrap();
     assert!(
         said.as_ref()
-            .is_err_and(|why| why.contains("lay the gate again at a join with origin's main")),
+            .is_err_and(|why| why.contains("git makes no one tree of origin's main and the head")),
         "a join made before main moved a file of the head's wasn't told to be laid \
          again: {said:?}"
+    );
+}
+
+#[test]
+fn a_join_that_would_land_another_tree_than_the_head_is_laid_again() {
+    // Main takes the head's own change by itself, the join is made
+    // over that, and main then takes the change back: over the
+    // join's main git keeps main's taking back, and over the commit
+    // the head left main at it keeps the head's change.
+    let (repo, [_, head, _]) = parted("join-lands-other");
+    let older = laid(&repo, "harness/heads.ts", "b\n");
+    let tree = tree_of(&repo, &older, &head);
+    let text = word(&older, &head, &tree);
+    let main = laid(&repo, "harness/heads.ts", "a\n");
+    let lands = [tree_of(&repo, &main, &head), {
+        let join = commit_of(&repo, &tree, &older, &head).unwrap();
+        tree_of(&repo, &main, &join)
+    }];
+    let said = asked("lands-other", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_ne!(
+        lands[0], lands[1],
+        "the case makes no two trees of main with the head and with the join"
+    );
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("isn't what it makes of origin's main and the head")),
+        "a join whose landing is another tree than the head's wasn't refused as \
+         that: {said:?}"
+    );
+}
+
+#[test]
+fn a_main_origins_main_took_in_by_a_side_is_none_of_its_first_parents() {
+    let (repo, [left, head, _]) = parted("join-side");
+    git_in(&repo, &["checkout", "-q", "-b", "side", &left]);
+    let side = laid(&repo, "harness/sides.ts", "a\n");
+    git_in(&repo, &["checkout", "-q", "main"]);
+    git_in(&repo, &["merge", "-q", "--no-ff", "-m", "m", "side"]);
+    let main = git_in(&repo, &["rev-parse", "HEAD"]);
+    let within = git_in(&repo, &["merge-base", "--is-ancestor", &side, &main]);
+    let tree = tree_of(&repo, &side, &head);
+    let said = asked(
+        "side",
+        &repo,
+        Some(&word(&side, &head, &tree)),
+        &head,
+        &main,
+    );
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(within, "", "the case's main doesn't hold its side");
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("which is none of origin's main's first parents")),
+        "a main origin's main holds by a side alone was taken for one of its first \
+         parents: {said:?}"
+    );
+}
+
+#[test]
+fn two_that_moved_one_file_apart_are_joined_as_git_joins_them() {
+    let repo = scratch("join-one-file");
+    fs::write(repo.join("w"), "").unwrap();
+    git_in(&repo, &["add", "w"]);
+    let lines = |first: &str, last: &str| format!("{first}\n2\n3\n4\n5\n6\n7\n8\n{last}\n");
+    laid(&repo, "harness/both.ts", &lines("1", "9"));
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let head = laid(&repo, "harness/both.ts", &lines("1", "head"));
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = laid(&repo, "harness/both.ts", &lines("main", "9"));
+    let tree = tree_of(&repo, &main, &head);
+    let said = asked(
+        "one-file",
+        &repo,
+        Some(&word(&main, &head, &tree)),
+        &head,
+        &main,
+    );
+    let both = said.as_ref().ok().and_then(Option::as_ref).map(|join| {
+        git_in(
+            &repo,
+            &["show", &format!("{}:harness/both.ts", join.commit)],
+        )
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        both,
+        Some(lines("main", "head").trim_end().to_owned()),
+        "the join of two that moved one file apart doesn't hold both moves: {said:?}"
     );
 }

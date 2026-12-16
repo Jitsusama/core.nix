@@ -26,9 +26,12 @@
 //! for tree, what it makes of origin's main and the head, so what
 //! lands when the head merges is what the join's runs judged. The
 //! commit is then made here by the run's recipe, and everything the
-//! harness's gate asks of a head is asked of it: its pass over the
-//! main named, and, where origin's main has moved `harness/` since
-//! that main, a merged run of the join's own (`merged.rs`).
+//! harness's gate asks of a head is asked of it: its pass, whose log
+//! names the main the join names as its base, and, where origin's
+//! main has moved `harness/` since that main, a merged run of the
+//! join's own (`merged.rs`), which a kept run told `MERGED=1` and
+//! that main as `MAIN_SHA` leaves. A refusal is worded for the head
+//! and names no command at the join's commit, which is on no branch.
 //!
 //! Every other thing `ready` asks stays at the head, which no push
 //! moved, so the changed checks built there stand.
@@ -41,6 +44,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use super::owed;
 use crate::state::short;
 
 /// The file a gate's run at a join leaves beside its pass.
@@ -88,15 +92,34 @@ impl Join {
         format!("{told}; {}", self.named(head))
     }
 
-    /// What `head`, refused at this join for `why`, is told: a join
-    /// is laid again by its run's word and no push of its writer's.
-    pub fn refused(&self, head: &str, why: &str) -> String {
+    /// What `head`, whose change `moved` what asks for a pass, is
+    /// told where this join's has none for `why`: a join is laid
+    /// again by its run's word and no push of its writer's, and it is
+    /// the head that is asked about again.
+    pub fn refused(&self, head: &str, moved: &str, why: &str) -> String {
         format!(
-            "{why}; {}, so the head isn't made again by its writer for this: a kept run \
+            "{}; {}, so the head isn't made again by its writer for this: a kept run \
              told `MAIN_SHA` origin's main (`harness/scripts/hgate-run.sh`) gates the \
-             head joined with it",
-            self.named(head)
+             head joined with it, and the `out` it leaves is asked of the head as \
+             before; a run told `MERGED=1` weighs this join only where it is told \
+             `MAIN_SHA` {} too",
+            owed(head, moved, why),
+            self.named(head),
+            self.main
         )
+    }
+
+    /// Whether the pass's log names `base`, the main this join was
+    /// made over, as its base: why not, where it names another.
+    pub fn over(&self, base: &str) -> Result<(), String> {
+        if base == self.main {
+            return Ok(());
+        }
+        Err(format!(
+            "its log names the base {}, and the join was made over main {}",
+            short(base),
+            short(&self.main)
+        ))
     }
 }
 
@@ -181,6 +204,23 @@ fn on_the_line(repo: &Path, main: &str, tip: &str) -> Result<bool, String> {
     Ok(line.lines().any(|commit| commit == main))
 }
 
+/// Whether `main` holds `head` already, in the repository at `repo`:
+/// what git said where it answered neither way.
+fn holds(repo: &Path, main: &str, head: &str) -> Result<bool, String> {
+    let failed = |why: &str| format!("git merge-base --is-ancestor {head} {main} failed: {why}");
+    let ran = crate::gits::git()
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-base", "--is-ancestor", head, main])
+        .output()
+        .map_err(|error| failed(&error.to_string()))?;
+    match ran.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => Err(failed(String::from_utf8_lossy(&ran.stderr).trim())),
+    }
+}
+
 /// The join the folder `folder` says its gate ran at, for `commit` on
 /// origin's `main` in the repository at `repo`: none where the folder
 /// holds no such file, and why the file is no join of this head's
@@ -215,7 +255,7 @@ pub fn left_in(
             short(joined)
         ));
     }
-    if crate::git_at(repo, &["merge-base", "--is-ancestor", head, joined]).is_ok() {
+    if holds(repo, joined, head).map_err(unread)? {
         return Err(format!(
             "its {FILE} names the main {}, which holds the head already",
             short(joined)
