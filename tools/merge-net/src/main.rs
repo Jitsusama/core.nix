@@ -308,6 +308,10 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ready::handed::on(commit, main, &said));
     }
     ready::stands::forewarn(commit);
+    if let Some(crosses) = ready::meets::crossing(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {crosses}");
+        return Ok(ExitCode::FAILURE);
+    }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
@@ -394,7 +398,8 @@ fn may_merge_with(
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
-    let yes = |marked| ready::stands::merges(commit, files, said, marked);
+    let merges = |marked| ready::stands::merges(commit, files, said, marked);
+    let yes = |marked| ready::meets::host::then(commit, || merges(marked));
     ready::stands::yes(commit, &|| draft.then(&own, &yes))
 }
 

@@ -436,6 +436,17 @@ commits, or no one address stands in more than half of their fields,
 `ready` refuses on no guess
 (`tools/merge-net/src/ready/address.rs`).
 
+A head that meets origin's main at more than one commit, as one that took
+main in while main took in a commit under it, is refused before anything
+else is asked of it and told to take origin's main in by one merge. Git
+here merges such a head with no conflict, and on 16 December GitHub refused
+one as a conflict after `ready`'s yes, its whole gate run for a merge that
+couldn't come (`tools/merge-net/src/ready/meets.rs`). As the yes is said,
+GitHub is asked whether the head's pull request merges as it stands, and a
+head it calls conflicting is refused. Where GitHub hasn't said after a
+second asking, or can't be asked, the yes is said without its word and the
+head is told so (`tools/merge-net/src/ready/meets/host.rs`).
+
 ## A Head Behind Main
 
 A head behind origin's main merges as it stands where
