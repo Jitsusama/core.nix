@@ -190,7 +190,32 @@ pub fn asked_until(
     for (ask, rounds) in asks.iter().zip(&mut asked) {
         measures.extend(ask_measures(ask, rounds));
     }
+    measures.push(count_kept(home));
     measures
+}
+
+/// Whether the count the follower last kept in `home` holds numbers:
+/// a minute the node gave it no count is kept as one with none
+/// (`src/vita/followed.rs`), which the node then serves as fast as any
+/// and which says nothing of the swarm.
+fn count_kept(home: &Home) -> Measure {
+    let kept = std::fs::read(home.count_kept())
+        .map_err(|error| format!("no count was kept ({error})"))
+        .and_then(|said| {
+            serde_json::from_slice::<Value>(&said)
+                .map_err(|error| format!("the count kept is no JSON ({error})"))
+        });
+    let unread = match &kept {
+        Ok(count) => count["unread"].as_str().map(str::to_owned),
+        Err(why) => Some(why.clone()),
+    };
+    let none = f64::from(u8::from(unread.is_some()));
+    Measure::said("views", "the count last kept, with no numbers", none, "")
+        .within(
+            0.0,
+            "a count kept with no numbers says nothing of the swarm, however fast it is said",
+        )
+        .noted(first_line(&unread.unwrap_or_default()))
 }
 
 /// The asks made of the node in the daemon interface, each as its

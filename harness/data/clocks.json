@@ -23,6 +23,13 @@
 			"why": "How long before a cell's start its maker may have been told its work had outgrown one cell and that telling still be the one the start came after, written in the new hypha as split-told. It is the day the signs are counted over, so an older telling is no reason for today's start and the hypha says none."
 		},
 		{
+			"name": "COPY_LEFT_MS",
+			"where": "lib/core/web/cookies/extract.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How old a copy of Chrome's cookie file in pi's sealed folder must be before the next query removes it as one a killed pi left. A query lasts well under a second, so an hour never takes a copy another pi is still reading, and bounds how long every site's cookies lie in a second file."
+		},
+		{
 			"name": "BOOT_TOKEN_TIMEOUT_MS",
 			"where": "lib/internal/boot-token.ts",
 			"number": 3,

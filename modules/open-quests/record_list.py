@@ -36,6 +36,9 @@ MOST_READ = 4 * 1024 * 1024
 MOST_WORDS = 1024 * 1024
 # A list names a few parts; one naming more than this is no list.
 MOST_PARTS = 64
+# A list counts a thousand lines or so; a count past this is no list's, and one long
+# enough could not be written as a figure at all.
+MOST_COUNTED = 1_000_000
 # The seconds a node may take to say its cells; it answers in under one.
 NODE_WAIT = 30
 # The oldest a list may be, in seconds, and how far ahead of this clock one may be dated.
@@ -46,11 +49,17 @@ AHEAD = 10 * 60
 # How long a cell out of reach holds its quest, in seconds: a machine drops off the network
 # for a minute far more often than it goes for good. A node keeps a mark dated up to a day
 # ahead of its clock; one further ahead of this clock than a list may be holds nothing.
+# A node that starts dates the mark from when the machine was last linked, which may be
+# days back, and a cell's line says no later time: so until a link is back a cell there
+# reads as long gone. open-work-record.py writes nothing while no other machine is in
+# reach; with some links back and some not, a quest held only on a machine not yet
+# linked is named unheld until the next pass.
 OUT_OF_REACH = 30 * 60
 # How much of one line a node or a list said is kept.
 MOST_OF_A_LINE = 240
 INDEX = "open-quests.json"
-QUEST = re.compile(r"QEST-\d{8}-[0-9A-Z]{6}")
+# A quest's id, under the prefix it has and the one it is to take.
+QUEST = re.compile(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}")
 PART = re.compile(r"open-quests-(?:left-|lines-)?[ab]-\d\d+\.json")
 # A cell's address as the node takes one, which it compares without regard to case.
 ADDRESS = re.compile(r"[0-9A-Za-z]{1,32}")
@@ -78,6 +87,8 @@ class Cell:
     machine: str
     quest: str
     up: bool
+    # Whether its node sees it now, however it stands there.
+    reached: bool
 
 
 @dataclass(frozen=True)
@@ -92,6 +103,10 @@ class Listed:
     unread: int
     cut_short: int
     more: int
+    # What the list left out of the person's lines: lines it had no room for, and files
+    # of a day's lines it couldn't read.
+    said_left_out: int
+    said_unread: int
 
 
 def plain(value: object) -> str:
@@ -170,8 +185,13 @@ def parts(folder: pathlib.Path, named: object, counts: str) -> list[Json]:
 
 
 def number(value: object) -> int:
-    """Give a count the list's index holds, or none for what is no count."""
-    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+    """Give a count the list holds, or none for what is no count, and refuse one past any."""
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        return 0
+    if value > MOST_COUNTED:
+        why = "the list counts more than any list holds, so its figures can't be trusted"
+        raise UnwrittenError(why)
+    return value
 
 
 def so_many(value: object) -> int:
@@ -220,9 +240,9 @@ def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
     if not isinstance(left, dict):
         why = f"{INDEX} names no list of the quests that ended"
         raise UnwrittenError(why)
-    lines = None
+    lines, short = None, {}
     if isinstance(said, dict) and said.get("there") is True:
-        lines = parts(folder, said.get("parts"), "lines")
+        lines, short = parts(folder, said.get("parts"), "lines"), said
     quests = parts(folder, index.get("parts"), "quests")
     ended = parts(folder, left.get("parts"), "quests")
     return Listed(
@@ -233,6 +253,8 @@ def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
         unread=so_many(index.get("unread")),
         cut_short=number(index.get("unread_documents")) + number(left.get("unread_documents")),
         more=number(left.get("more")),
+        said_left_out=number(short.get("left_out")),
+        said_unread=number(short.get("unread")),
     )
 
 
@@ -270,6 +292,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
         up=not parked and (standing in UP or far),
+        reached=standing != FAR,
     )
 
 

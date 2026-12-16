@@ -3,7 +3,7 @@
 //! count's row of questions.
 
 use std::io::{self, Write as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mycelium::lines::tell;
@@ -27,6 +27,10 @@ pub(super) struct VitaAsked {
     /// a day as 2026-12-16, by the clock every machine shares.
     #[arg(long, value_name = "DAY")]
     day: Option<jiff::civil::Date>,
+    /// Reads how the realm's sessions ended from this folder of their
+    /// necromass, rather than the humus beside this machine's state.
+    #[arg(long, value_name = "FOLDER", conflicts_with_all = ["kept", "day"])]
+    humus: Option<PathBuf>,
     #[command(flatten)]
     output: Output,
 }
@@ -55,8 +59,11 @@ pub(super) fn vita(socket: &Path, realm: &str, asked: &VitaAsked) -> io::Result<
     if asked.kept {
         return print(&kept(socket)?);
     }
+    let humus = asked.humus.clone().unwrap_or_else(place::humus);
     if !asked.follow {
-        return print(&mycelium::vita::read(socket, realm, SWARM_WITHIN)?);
+        let mut count = mycelium::vita::read(socket, realm, SWARM_WITHIN)?;
+        mycelium::vita::ends_said(&mut count, &humus);
+        return print(&count);
     }
     let folder = place::state().join(mycelium::vita::KIND);
     std::fs::create_dir_all(&folder)?;
@@ -71,6 +78,11 @@ pub(super) fn vita(socket: &Path, realm: &str, asked: &VitaAsked) -> io::Result<
             mycelium::vita::unanswered(realm, jiff::Timestamp::now(), &error.to_string())
         });
         let took = began.elapsed();
+        // A minute the node gave no count holds no numbers, and the
+        // humus's are no exception: it reads as one thing not known.
+        if count["unread"].is_null() {
+            mycelium::vita::ends_said(&mut count, &humus);
+        }
         // Asked before this count is kept, so what the node says is the
         // count a surface was showing as it began.
         let served = mycelium::vita::served(socket, SWARM_WITHIN);

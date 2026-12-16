@@ -21,11 +21,14 @@ import {
 	heardBy,
 	keepStrain,
 	medianHeard,
+	notOffered,
+	OFFERED_UNDER,
 	OVERLOADED_BY,
 	OVERLOADED_FROM,
 	OVERLOADED_TIMES,
 	overloadedKey,
 	overloadSaid,
+	putToEach,
 	type StrainLine,
 	standsIn,
 	standsOverloaded,
@@ -195,6 +198,48 @@ describe("where a cell stands overloaded", () => {
 	it("eases only under half the floor", () => {
 		expect(easedFrom(OVERLOADED_FROM / 2), "at half the floor").toBe(false);
 		expect(easedFrom(OVERLOADED_FROM / 2 - 1), "one under half").toBe(true);
+	});
+});
+
+describe("which cell found is offered an overloaded cell's load", () => {
+	it("is one that shares two words of the work and is put under half the bar", () => {
+		expect(
+			notOffered({ cell: "SKIFF1", by: ["funnel", "web"], heard: 29 }),
+		).toBeUndefined();
+	});
+
+	it("is none that shares one word alone, or none, and says which", () => {
+		expect(notOffered({ cell: "SKIFF1", by: ["work"], heard: 0 })).toBe(
+			"SKIFF1 shares one word alone of this cell's work (work), too little to offer its load by",
+		);
+		expect(notOffered({ cell: "SKIFF1", by: [], heard: 0 })).toBe(
+			"SKIFF1 shares no word, too little to offer its load by",
+		);
+	});
+
+	it("is none that was itself put half the bar in the hour", () => {
+		expect(
+			notOffered({
+				cell: "SKIFF1",
+				by: ["funnel", "web"],
+				heard: OFFERED_UNDER,
+			}),
+		).toBe(
+			`SKIFF1 was itself sent ${OFFERED_UNDER} messages by address in the last hour, too many to offer more to`,
+		);
+	});
+
+	it("is weighed by what each cell was put by its own realm's cells", () => {
+		const each = putToEach([
+			sent("HARBOR", ["@SKIFF1"]),
+			sent("TERN01", ["@SKIFF1", "@KESTRL"]),
+			sent("OSPREY", ["@SKIFF1"], { fromRealm: "home" }),
+		]);
+
+		expect([...each]).toEqual([
+			["SKIFF1", 2],
+			["KESTRL", 1],
+		]);
 	});
 });
 

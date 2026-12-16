@@ -129,6 +129,11 @@ pub enum Heard {
     /// at all. Its ask stands as one whose session came back without
     /// it, from now.
     Anew,
+    /// A presence under the address names the ask as one its session
+    /// holds for its wake (the harness's `heldAsks`), that session
+    /// `parked` or on its way back: the ask stands, silent, however
+    /// long, and his answer to it goes at once, which wakes it.
+    Holding { parked: bool },
 }
 
 /// One ask kept.
@@ -161,6 +166,29 @@ struct Stood {
     out: Out,
     /// How many times it was handed the node as words.
     words: u8,
+    /// How it stands by a park of its session.
+    park: Park,
+    /// Since when its session says it again after holding it so, his
+    /// answer handed at his pick and taken by the node: that copy is
+    /// given `GIVEN_AGAIN_MS` from then to be read, past which the
+    /// answer is handed once more. None once it was.
+    woke_at: Option<i64>,
+}
+
+/// How an ask stands by a park of its session: never held through
+/// one; held now, a presence naming it as held for its session's wake
+/// as last weighed, that session `parked` or on its way back; or held
+/// before, so it rang before its park and rings no more for being
+/// said again. Not written to the file, so one said again after the
+/// daemon started anew rings once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Park {
+    #[default]
+    Never,
+    Held {
+        parked: bool,
+    },
+    Past,
 }
 
 /// Which way an answer owed is in the node's hands: as an answer to
@@ -263,6 +291,17 @@ fn shows_alike(kept: &Value, made: &Value) -> bool {
         && ["choices", "own"]
             .iter()
             .all(|part| kept["answers"][*part] == made["answers"][*part])
+}
+
+impl Park {
+    /// As it stands once no presence names the ask held: one held
+    /// until now was held before, and any other as it was.
+    fn past(self) -> Self {
+        match self {
+            Self::Held { .. } => Self::Past,
+            other => other,
+        }
+    }
 }
 
 impl Stood {
@@ -445,6 +484,23 @@ impl Kept {
                 return true;
             }
             let stands = heard(&one.address);
+            if let Heard::Holding { parked } = stands {
+                one.park = Park::Held { parked };
+                one.unheard = true;
+                one.back_at = None;
+                one.woke_at = None;
+                // His answer goes now, which wakes its session, and
+                // again a minute on where the node missed it.
+                let due = one
+                    .tried_at
+                    .is_none_or(|tried| now_ms - tried >= WORDS_AGAIN_MS);
+                if one.owed() && due {
+                    one.tried_at = Some(now_ms);
+                    one.out = Out::Answer;
+                }
+                return true;
+            }
+            one.park = one.park.past();
             if stands == Heard::Unheard {
                 one.unheard = true;
                 one.back_at = None;
@@ -581,6 +637,8 @@ impl Kept {
                 lost_at: None,
                 out: Out::No,
                 words: 0,
+                park: Park::Never,
+                woke_at: None,
             });
             return None;
         };
@@ -592,6 +650,22 @@ impl Kept {
         one.record = record.clone();
         one.unheard = false;
         one.back_at = None;
+        let held = matches!(one.park, Park::Held { .. });
+        one.park = one.park.past();
+        if another {
+            one.park = Park::Never;
+            one.woke_at = None;
+        } else if held && one.taken {
+            // Its session says it again at its wake: the copy handed at
+            // his pick is its to read first.
+            one.woke_at = Some(now_ms);
+        } else if one
+            .woke_at
+            .is_some_and(|woke| now_ms - woke >= GIVEN_AGAIN_MS)
+        {
+            one.woke_at = None;
+            one.taken = false;
+        }
         if one.taken && another {
             one.answer = None;
             one.taken = false;
@@ -693,12 +767,21 @@ impl Kept {
             });
             kept.and_then(|one| one.lost_at)
         };
+        // One said again that stood held through a park rang before it.
+        let quiet = |record: &Value| {
+            let stood = |one: &&Stood| one.address == address(record) && same(&one.record, record);
+            let rang = |one: &Stood| one.park != Park::Never;
+            self.asks.iter().find(stood).is_some_and(rang)
+        };
         let mut all: Vec<Value> = made
             .into_iter()
             .filter(|record| !answered(record))
             .map(|mut record| {
                 if let Some(at) = lost(&record) {
                     record["answeredAt"] = json!(at);
+                }
+                if quiet(&record) {
+                    record["rings"] = json!(false);
                 }
                 record
             })
@@ -707,6 +790,11 @@ impl Kept {
             if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
+                // Whether its session is parked now, where a presence
+                // names it held: the record says it as it was made.
+                if let Park::Held { parked } = one.park {
+                    record["parked"] = json!(parked);
+                }
                 if let Some(own) = own_words(&record) {
                     record["answers"] = own;
                 }
@@ -743,6 +831,24 @@ impl Kept {
         one.lost_at = None;
         self.unwritten = true;
         true
+    }
+
+    /// Whether an ask kept under `address` is one of `names`, each the
+    /// `{ want, raised }` a presence names an ask its session holds
+    /// for its wake by (the harness's `heldAsks`): the id its session
+    /// knows the want by and the count of its raising. One raised with
+    /// no count is named by none.
+    #[must_use]
+    pub fn holds(&self, address: &str, names: &[Value]) -> bool {
+        let address = capitals(address);
+        let listed = |one: &Stood| {
+            let (want, count) = (&one.record["answers"]["want"], raised(&one.record));
+            let same = |name: &Value| name["want"] == *want && name["raised"] == *count;
+            want.is_string() && count.is_number() && names.iter().any(same)
+        };
+        self.asks
+            .iter()
+            .any(|one| one.address == address && listed(one))
     }
 
     /// Says put off the ask the daemon knows as `known`, where its
@@ -911,6 +1017,15 @@ impl Kept {
         self.asks
             .iter()
             .filter_map(|one| {
+                if matches!(one.park, Park::Held { .. }) || one.woke_at.is_some() {
+                    // His answer to an ask held through a park: due the
+                    // node now, again a minute on where it missed it,
+                    // and once more where its wake leaves the ask said.
+                    let woke = one.woke_at.map(|woke| woke + GIVEN_AGAIN_MS);
+                    let handed = one.tried_at.filter(|_| one.owed());
+                    let again = handed.map(|tried| tried + WORDS_AGAIN_MS);
+                    return woke.or(again).or_else(|| one.owed().then_some(now_ms));
+                }
                 let back = one.back_at? + BACK_FOR_MS;
                 let again = one.tried_at.filter(|_| one.owed());
                 Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
@@ -1023,6 +1138,8 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
         out: Out::No,
         words: 0,
+        park: Park::Never,
+        woke_at: None,
     };
     Some((stood, held.is_some()))
 }
@@ -1071,6 +1188,120 @@ mod tests {
             "the answer wasn't kept"
         );
         kept
+    }
+
+    /// What a parked session's presence names SKIFF's ask by.
+    const PARKED: Heard = Heard::Holding { parked: true };
+
+    /// An ask its session holds for its wake stands while a presence
+    /// names it so, however long, said unheard and parked and ringing
+    /// for nothing; said again at the wake it is the ask it was and
+    /// rings no more, having rung before the park. One no presence
+    /// names is let go at once, as a taking back is.
+    #[test]
+    fn an_ask_a_parked_session_holds_for_its_wake_stands_silent_until_it_is_said_again() {
+        let made = [asks("SKIFF", AT, "aa")];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Without, NOON);
+        let _ = served(&mut kept, &[], PARKED, NOON + 1_000);
+        let hours = served(&mut kept, &[], PARKED, NOON + 7_200_000);
+        let said = |stood: &[Value]| {
+            let parts = ["unheard", "parked", "rings"];
+            stood.first().map(|one| parts.map(|part| one[part].clone()))
+        };
+        assert_eq!(
+            said(&hours),
+            Some([json!(true), json!(true), json!(false)]),
+            "an ask its parked session holds for its wake left his list, or isn't said \
+             unheard, parked and silent, two hours into the park"
+        );
+        let waking = Heard::Holding { parked: false };
+        let woken = served(&mut kept, &[], waking, NOON + 7_201_000);
+        assert_eq!(
+            said(&woken),
+            Some([json!(true), json!(false), json!(false)]),
+            "an ask held by a session on its way back isn't said unheard, silent and no \
+             longer parked"
+        );
+        let again = served(&mut kept, &made, Heard::Without, NOON + 7_202_000);
+        assert_eq!(
+            said(&again),
+            Some([Value::Null, Value::Null, json!(false)]),
+            "the ask said again at the wake isn't the one ask, heard, or it rings anew"
+        );
+        let mut taken = Kept::default();
+        let _ = served(&mut taken, &made, Heard::Without, NOON);
+        assert!(
+            served(&mut taken, &[], Heard::Held, NOON + 1_000).is_empty(),
+            "an ask a parked session names no more stood on his list"
+        );
+    }
+
+    /// His pick for an ask held through a park goes to the node at
+    /// once, which wakes its session, and the row leaves. The ask said
+    /// again at the wake is shown him no more, and the copy handed is
+    /// its session's to read for `GIVEN_AGAIN_MS`: lowered within it,
+    /// nothing more is handed; said still past it, the answer is
+    /// handed once more and never a third time.
+    #[test]
+    fn his_pick_for_an_ask_held_through_a_park_is_handed_at_once_and_once_more_at_most() {
+        let made = [asks("SKIFF", AT, "aa")];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Without, NOON);
+        let _ = served(&mut kept, &[], PARKED, NOON + 1_000);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2_000),
+            "his pick for an ask held through a park wasn't kept"
+        );
+        assert_eq!(
+            kept.wait(NOON + 2_000),
+            Some(Duration::ZERO),
+            "his pick for a parked session's ask isn't due the node at once"
+        );
+        let left = served(&mut kept, &[], PARKED, NOON + 2_001);
+        let handed: Vec<Value> = kept
+            .to_give(NOON + 2_001)
+            .into_iter()
+            .map(|give| give.ask)
+            .collect();
+        let pick = json!({"ask": "answer", "address": "SKIFF",
+            "want": format!("question@{AT}"), "value": "yes"});
+        assert_eq!(
+            (left, handed),
+            (Vec::new(), vec![pick]),
+            "the row he answered stood on, or his pick wasn't handed the node as the \
+             answer it is"
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let woke = NOON + 3_000;
+        let shown = served(&mut kept, &made, Heard::Without, woke);
+        assert_eq!(
+            (shown, kept.to_give(woke), kept.wait(woke)),
+            (Vec::new(), Vec::new(), Some(Duration::from_millis(5_000))),
+            "the ask said again at the wake was shown him again, or his answer was handed \
+             a second time before its session could read the first"
+        );
+        let mut read = kept.clone();
+        let _ = served(&mut read, &[], Heard::Without, woke + 2_000);
+        assert_eq!(
+            (read.to_give(woke + 2_000), read.asks.len()),
+            (Vec::new(), 0),
+            "an ask its session took the answer for was handed it again, or stands kept"
+        );
+        let late = woke + GIVEN_AGAIN_MS;
+        let _ = served(&mut kept, &made, Heard::Without, late);
+        assert_eq!(
+            kept.to_give(late).len(),
+            1,
+            "an ask still said five seconds past its wake wasn't handed his answer once more"
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let _ = served(&mut kept, &made, Heard::Without, late + 60_000);
+        assert!(
+            kept.to_give(late + 60_000).is_empty(),
+            "his answer was handed a third time"
+        );
     }
 
     /// An ask kept of an unheard session keeps when it was first asked

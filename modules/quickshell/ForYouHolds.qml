@@ -40,8 +40,8 @@ Singleton {
     property int needs: 0
     // How many of those are somebody waiting on his answer, as Now last
     // banded them (launcher/Now.qml's asksNow): what a session asks him,
-    // and what blocks one. The puppy on the ledge stands for these
-    // (pieces/ForYou.qml).
+    // what blocks one, and a look that takes his answer. The puppy on the
+    // ledge stands for these (pieces/ForYou.qml).
     property int asks: 0
     // The program, in lower case, of each critical notice put away unread
     // that `needs` counts (launcher/Now.qml's criticalShown), so the margin
