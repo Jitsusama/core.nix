@@ -215,8 +215,8 @@ async function openText(at: Local, now = Date.now()): Promise<string> {
 	// A node's question waits on nobody, and is the node's only where it
 	// vouches: one this session wasn't told is asked of it now, once.
 	const messages =
-		at.nodeWord && at.served
-			? await vouchedNow(read, at.nodeWord, at.served)
+		at.nodeWord && at.nodeWordServed
+			? await vouchedNow(read, at.nodeWord, at.nodeWordServed)
 			: read;
 	const everyone = at.presences.all();
 	const aliases = aliasesIn(everyone);

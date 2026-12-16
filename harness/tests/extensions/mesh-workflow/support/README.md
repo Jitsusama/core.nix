@@ -19,4 +19,5 @@ loaded on, and one holding a snapshot whose checkout is gone. The
 tests of a look said as a want share `looks.ts`: a look at a page,
 and a session's wants with all they said and were told. The tests of
 what a node bears out share `daemon.ts`: a node's daemon socket that
-lists the sessions and serves the messages a test gives it.
+lists the sessions and serves the messages a test gives it, and the
+name a test's machine goes by, as its node records it.

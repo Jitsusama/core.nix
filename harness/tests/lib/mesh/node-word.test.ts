@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Message } from "../../../lib/mesh/message.ts";
+import { nodeGroupOf } from "../../../lib/mesh/node-group.ts";
 import {
 	createNodeWord,
 	NODE_WORDS_KEPT,
@@ -40,6 +41,7 @@ const servedAs = (one: Message): Said => ({
 	text: one.text,
 	at: one.at,
 	intent: one.intent,
+	groups: one.to.map(nodeGroupOf),
 });
 
 const onOsprey = () => createNodeWord(() => "osprey");
@@ -58,6 +60,29 @@ describe("a name that reads as a node's", () => {
 		expect(readsAsNode("github@osprey"), "a receptor").toBe(false);
 		expect(readsAsNode("machine"), "the name a steer goes by").toBe(false);
 		expect(readsAsNode("mycelium"), "no machine").toBe(false);
+		expect(readsAsNode("mycelium@"), "an empty machine").toBe(false);
+	});
+
+	// It only narrows, so it errs towards reading a name as a node's:
+	// whatever follows the `@` is its machine, and letters alone are read
+	// before it.
+	it.each([
+		["xmycelium@osprey", false],
+		["myceliums@osprey", false],
+		["machines", false],
+		["MACHIN", false],
+		["mycelium@osprey and more", true],
+		["m.y.c.e.l.i.u.m@osprey", true],
+	])("reads the look-alike %s as a node's: %s", (from, reads) => {
+		expect(readsAsNode(from)).toBe(reads);
+	});
+
+	it("names no machine's node past its machine's name", () => {
+		expect(
+			namesNodeOf("mycelium@osprey and more", "osprey"),
+			"a name with more after its machine",
+		).toBe(false);
+		expect(namesNodeOf("mycelium@", ""), "an empty machine").toBe(false);
 	});
 
 	it("names a machine's node whichever of dash and underscore spells it", () => {
@@ -94,6 +119,16 @@ describe("what this machine's node said at a socket", () => {
 		expect(word.vouches(asked), "the line served").toBe(true);
 	});
 
+	it("vouches for no line its get served without saying who it went to", () => {
+		const word = onOsprey();
+		const asked = message();
+		const { groups: _, ...unaddressed } = servedAs(asked);
+
+		word.served(asked.id, unaddressed);
+
+		expect(word.vouches(asked), "a line served to nobody named").toBe(false);
+	});
+
 	it("vouches for no line it was never told, whatever name it is signed with", () => {
 		const word = onOsprey();
 
@@ -107,6 +142,8 @@ describe("what this machine's node said at a socket", () => {
 		["another intent", { intent: "hold" as const }],
 		["an answer to something", { re: "1-WCJQSG-7-aa" }],
 		["a withdrawal of something", { supersedes: "1-WCJQSG-7-aa" }],
+		["another reader", { to: ["@WCJQSG"] }],
+		["a reader more", { to: ["@5FWIUS", "#machine"] }],
 	])("vouches for no file laid under a told id with %s", (_, over) => {
 		const word = onOsprey();
 		word.told(message());

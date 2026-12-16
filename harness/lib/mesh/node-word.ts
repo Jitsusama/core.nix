@@ -32,6 +32,13 @@
  * planted. A line the node said before this process started is vouched
  * for again only when a watch tells it again or a `get` serves it.
  *
+ * Which machine is this one is read as the harness reads it everywhere
+ * (`thisMachine`): the record its node writes, else the hostname. That
+ * is the account's to write, as the path its node's socket is found at
+ * is, so this holds against whoever can only lay a message or sign one
+ * over a link, and no further. A socket that said its node's name
+ * would let the name rest on the node too; none does yet.
+ *
  * One edge is the node's to close (VTE40Q, dc9530bd): a watch tells a
  * line's body as its file reads at the telling, not as it read when the
  * node judged it, so a file rewritten under the id between the two is
@@ -41,6 +48,7 @@
 import { thisMachine } from "../internal/machine/machine.ts";
 import type { Message } from "./message.ts";
 import { isUnread, type Unread } from "./message-file.ts";
+import { nodeGroupOf } from "./node-group.ts";
 import type { Said, Served } from "./receptor.ts";
 import type { Transport } from "./transport.ts";
 
@@ -57,7 +65,7 @@ export const NODE_WORDS_KEPT = 1024;
 /** The machine `from` names a node of, or nothing where it names none. */
 function nodeOf(from: string): string | undefined {
 	const at = from.indexOf("@");
-	if (at < 0) return undefined;
+	if (at < 0 || at === from.length - 1) return undefined;
 	const letters = from
 		.slice(0, at)
 		.replace(/[^A-Za-z]/g, "")
@@ -68,8 +76,9 @@ function nodeOf(from: string): string | undefined {
 /**
  * Whether `from` reads as some machine's node's name: `mycelium` before
  * its `@` with case, digits and punctuation set aside, as mycelium's
- * `speaks_as_node` reads one. It says who a line claims to be from, and
- * nothing of who wrote it.
+ * `speaks_as_node` reads one, and anything at all after it. It is read
+ * widely since it only ever narrows: it says who a line claims to be
+ * from, and nothing of who wrote it.
  */
 export function readsAsNode(from: string): boolean {
 	return nodeOf(from) !== undefined;
@@ -86,10 +95,27 @@ export function namesNodeOf(from: string, machine: string): boolean {
 	return named !== undefined && spelled(named) === spelled(machine);
 }
 
-/** What the node said of a line at a socket, to tell it from another under its id. */
-type Told = Pick<Said, "from" | "text" | "at" | "intent" | "re" | "supersedes">;
+/**
+ * What the node said of a line at a socket, to tell it from another
+ * under its id: its words, and who it went to as the node names them.
+ */
+type Told = Pick<
+	Said,
+	"from" | "text" | "at" | "intent" | "re" | "supersedes" | "groups"
+>;
 
-/** Whether `message` is the line `told` was, as written. */
+/** Who a line went to, as one word however often and in whatever order they were named. */
+function wentTo(groups: readonly string[] | undefined): string | undefined {
+	return groups === undefined
+		? undefined
+		: [...new Set(groups)].sort().join(" ");
+}
+
+/**
+ * Whether `message` is the line `told` was, as written, and put to
+ * those it was put to: the node's own question re-aimed in its file is
+ * a question the node never asked of whoever it now names.
+ */
 function asTold(message: Message, told: Told | undefined): boolean {
 	return (
 		told !== undefined &&
@@ -98,7 +124,8 @@ function asTold(message: Message, told: Told | undefined): boolean {
 		told.at === message.at &&
 		told.intent === message.intent &&
 		told.re === message.re &&
-		told.supersedes === message.supersedes
+		told.supersedes === message.supersedes &&
+		wentTo(told.groups) === wentTo(message.to.map(nodeGroupOf))
 	);
 }
 
@@ -145,7 +172,8 @@ export function createNodeWord(
 		}
 	};
 	return {
-		told: (message) => hold(message.id, message),
+		told: (message) =>
+			hold(message.id, { ...message, groups: message.to.map(nodeGroupOf) }),
 		served: (id, served) => hold(id, served),
 		claims: (message) => vouchable(message.from, message.intent),
 		vouches: (message) =>

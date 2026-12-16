@@ -33,7 +33,9 @@ export const GLANCE = "mesh-glance";
 /**
  * The customType of the log entry for a message under a name only the
  * node speaks as that the node didn't vouch for: a receptor's, dropped
- * unshown, and a node's own, read as any peer's (peer/vouched.ts).
+ * unshown, a node's own question, read as any peer's, and a line that
+ * a session elsewhere holds an address, which moved nothing
+ * (peer/vouched.ts).
  */
 export const UNVOUCHED = "mesh-unvouched";
 

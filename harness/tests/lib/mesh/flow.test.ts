@@ -8,12 +8,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	crossAt,
-	flowsAt,
-	meshGroupOf,
-	nodeGroupOf,
-} from "../../../lib/mesh/flow.ts";
+import { crossAt, flowsAt } from "../../../lib/mesh/flow.ts";
 
 let root: string;
 let servers: Server[];
@@ -91,19 +86,5 @@ describe("sending across through the node", () => {
 			code: "unanswered",
 			why: "no mycelium node answered this realm's socket",
 		});
-	});
-});
-
-describe("naming groups as the node does", () => {
-	it("writes a peer's home and a named group the node's way, and back", () => {
-		expect(nodeGroupOf("@4UHC5Q")).toBe("peer.4uhc5q");
-		expect(nodeGroupOf("#quest/wcjqsg")).toBe("quest.wcjqsg");
-		expect(meshGroupOf("peer.4uhc5q")).toBe("@4UHC5Q");
-		expect(meshGroupOf("quest.wcjqsg")).toBe("#quest/wcjqsg");
-	});
-
-	it("writes the machine's group as itself, and a dotted peer group as a path", () => {
-		expect(meshGroupOf("all"), "the machine's").toBe("#all");
-		expect(meshGroupOf("peer.a.b"), "not a peer's own").toBe("#peer/a/b");
 	});
 });

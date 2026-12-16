@@ -107,7 +107,12 @@ import {
 	STOPPED,
 } from "./mesh.ts";
 import { ownWindowNow } from "./own-window.ts";
-import { heedHeldElsewhere, sayUnvouched, vouchedArrivals } from "./vouched.ts";
+import {
+	heedHeldElsewhere,
+	sayUnvouched,
+	vouchedArrivals,
+	vouchedSince,
+} from "./vouched.ts";
 
 /** Wakes kept to tell a later ask from a first, before they are let go. */
 const MOST_ASKED = 1000;
@@ -1055,7 +1060,13 @@ export function createHearing(m: MeshState, f: Handing) {
 		// turn to answer in, and what it owes is read with his next line.
 		const again =
 			(m.ctx?.isIdle?.() ?? true) && !ownWindowNow(m)
-				? m.owing.due(undefined, askerGone, owedNoMore)
+				? m.owing.due(
+						undefined,
+						// One the node has vouched for since is owed nothing.
+						(message, held) =>
+							vouchedSince(m, message) || askerGone(message, held),
+						owedNoMore,
+					)
 				: [];
 		if (again.length > 0) {
 			const minutes = Math.round(ASK_AGAIN_MS / 60_000);

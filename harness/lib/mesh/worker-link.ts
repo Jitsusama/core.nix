@@ -499,8 +499,8 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			// A receptor's signal heard so reads as misshapen (receptor.ts wants
 			// no hosted mark), which holds while a worker can't have the node
 			// vouch for one; a link that vouches must mark these another way.
+			tell(() => options.told?.(message));
 			try {
-				options.told?.(message);
 				options.keep({ ...message, hosted: true });
 			} catch (error) {
 				refuse({ what: "unkept", id: message.id, why: String(error) });

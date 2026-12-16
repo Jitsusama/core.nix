@@ -17,6 +17,12 @@
  *   the session. A worker's node takes no such ask yet, so there, and
  *   only there, the line is still taken at its name, and the log says
  *   so (`answersElsewhere`).
+ *
+ * A worker's node is asked nothing here. A session reaches it by its
+ * worker socket alone, which serves no `get` and lists no sessions, so
+ * whatever answered at the path a node's own socket has at home would
+ * be no node: the lanes' own account can bind it. There the node's
+ * say is what its watch tells.
  */
 
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
@@ -30,6 +36,7 @@ import {
 import { readsAsNode, vouchedNow } from "../../../lib/mesh/node-word.ts";
 import {
 	readsAsReceptor,
+	type Served,
 	type Unvouched,
 	unvouched,
 	VOUCH_AGAIN_MS,
@@ -44,6 +51,19 @@ export interface Vouched {
 	readonly drops: readonly (readonly [Message, Unvouched])[];
 }
 
+/** A node that serves nothing, as a worker's serves a session nothing. */
+const SERVES_NOTHING: Served = async () => undefined;
+
+/**
+ * What serves the node's own word to this session: its node's `get`,
+ * and on a worker nothing, where the path asked would be no node's.
+ */
+export function nodeWordServed(m: MeshState): Served {
+	return m.workerLink === undefined
+		? (ids) => servedAt(nodeSocket(m.env), ids)
+		: SERVES_NOTHING;
+}
+
 /**
  * `arrived` as the node vouches for it: less each under a receptor's
  * name it doesn't serve, and with each it said under its own name
@@ -53,35 +73,57 @@ export interface Vouched {
  * A catch-up (`starting`) asks again once only, since what it reads
  * was written before this session started, so the node has long had
  * it, and a planted file holds back its first turn no longer than it
- * must.
+ * must. That holds of what a node serves. On a worker the node's say
+ * is its watch's, which this process opens only once its link holds
+ * its presence, so a start there waits each of the waits for the watch
+ * to tell a question the node woke it with.
  */
 export async function vouchedArrivals(
 	m: MeshState,
 	arrived: readonly Message[],
 	starting: boolean,
 ): Promise<Vouched> {
-	const again = starting ? VOUCH_AGAIN_MS.slice(0, 1) : VOUCH_AGAIN_MS;
-	const served = (ids: readonly string[]) => servedAt(nodeSocket(m.env), ids);
+	const once = starting ? VOUCH_AGAIN_MS.slice(0, 1) : VOUCH_AGAIN_MS;
 	const drops: [Message, Unvouched][] = [];
 	const shown = arrived.some((one) => readsAsReceptor(one.from))
 		? await vouchedOnly(
 				arrived,
-				served,
+				(ids) => servedAt(nodeSocket(m.env), ids),
 				(message, why) => drops.push([message, why]),
-				again,
+				once,
 			)
 		: arrived;
-	// A worker's node serves nothing a session can ask for, and tells
-	// what it said on the watch its link keeps, so there the wait is for
-	// the watch.
+	const onWorker = m.workerLink !== undefined;
 	const messages = await vouchedNow(
 		shown,
 		m.nodeWord,
-		served,
-		again,
-		m.workerLink !== undefined,
+		nodeWordServed(m),
+		onWorker ? VOUCH_AGAIN_MS : once,
+		onWorker,
 	);
 	return { messages, drops };
+}
+
+/**
+ * Asks the node, off this call, for each of `messages` that could be
+ * its own word and isn't vouched for yet, so a later read of one it
+ * serves is marked: a reader that can't wait, as the session's own
+ * reading can't, asks so once a message.
+ */
+export function askNodeFor(m: MeshState, messages: readonly Message[]): void {
+	// What it serves is held by the word; nothing here waits on it.
+	void vouchedNow(messages, m.nodeWord, nodeWordServed(m));
+}
+
+/**
+ * Whether the node has come to vouch for `message` since it was handed
+ * over as a peer's, as for one read from its file a moment before the
+ * node told it. It is then owed no answer, and is asked again no more.
+ */
+export function vouchedSince(m: MeshState, message: Message): boolean {
+	if (!m.nodeWord.vouches(message)) return false;
+	m.owing.withdrawn(message.id);
+	return true;
 }
 
 /**
@@ -129,7 +171,14 @@ interface Elsewhere {
  * (VTE40Q, 16 December 2026) and holds no session of another machine
  * to answer it from, and a lane whose quest's cell runs elsewhere
  * would be heard by nobody if the line moved nothing, so on a worker
- * the line is still taken at its name until the node takes the ask.
+ * the line is still taken at its name until the node takes the ask,
+ * whatever answers at the path a node's own socket would have.
+ *
+ * A session the node lists as ended bears nothing out: a quest that
+ * moved machines leaves one behind, and it holds no address. One it
+ * can't reach now still does, as a machine asleep holds its sessions'
+ * addresses. This machine is the one the node lists this session on,
+ * where it lists it, so both names are the node's own.
  */
 async function answersElsewhere(
 	m: MeshState,
@@ -137,20 +186,24 @@ async function answersElsewhere(
 	from: string,
 ): Promise<Elsewhere> {
 	const said = `a line signed ${from} says a session on another machine answers to ${address}`;
+	if (m.workerLink !== undefined) {
+		return {
+			moves: true,
+			on: `${said}, which rests on that name alone, since a worker's node can't be asked who does`,
+		};
+	}
 	const sessions = await nodeSessionsAt(nodeSocket(m.env));
 	if (sessions === undefined) {
-		return m.workerLink === undefined
-			? { moves: false, on: `${said}, and no node here says who does` }
-			: {
-					moves: true,
-					on: `${said}, which rests on that name alone, since a worker's node can't be asked who does`,
-				};
+		return { moves: false, on: `${said}, and no node here says who does` };
 	}
-	const here = thisMachine(m.env);
+	const own = m.peer?.session;
+	const here =
+		sessions.find((one) => one.id === own)?.machine ?? thisMachine(m.env);
 	const other = sessions.find(
 		(one) =>
 			one.address?.toUpperCase() === address &&
-			one.id !== m.peer?.session &&
+			one.id !== own &&
+			one.state !== "ended" &&
 			one.machine !== undefined &&
 			one.machine !== here,
 	);
@@ -176,17 +229,22 @@ async function answersElsewhere(
  * node's refusal of a presence, state.ts). Either way the session's
  * log says so, once an address: nothing else would show why it no
  * longer signs with it, or why its words signed so reach nobody.
+ * The node is asked once an address for the messages heard together,
+ * so a run of such lines costs it one listing, not one each.
  */
 export async function heedHeldElsewhere(
 	m: MeshState,
 	messages: readonly Message[],
 ): Promise<void> {
+	const asked = new Map<string, Elsewhere>();
 	for (const message of messages) {
 		const peer = m.peer;
 		if (!peer) return;
 		const held = heldElsewhereIn(message, sessionAddress(peer.session));
 		if (held === undefined || peer.signature.toUpperCase() !== held) continue;
-		const elsewhere = await answersElsewhere(m, held, message.from);
+		const elsewhere =
+			asked.get(held) ?? (await answersElsewhere(m, held, message.from));
+		asked.set(held, elsewhere);
 		if (m.peer !== peer) return;
 		if (!elsewhere.moves) {
 			if (!m.unmovedSaid.has(held)) {

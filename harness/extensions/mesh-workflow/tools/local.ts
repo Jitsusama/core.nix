@@ -93,6 +93,11 @@ export interface Local {
 	 */
 	readonly nodeWord?: NodeWord;
 	/**
+	 * What serves the node's own word to this session, which on a worker
+	 * is nothing (peer/vouched.ts). Without it, the node is asked for none.
+	 */
+	readonly nodeWordServed?: Served;
+	/**
 	 * One message as it lies, a receptor's name and all, for a reader that
 	 * vouches for what it shows, read off the thread. Without it,
 	 * `transport` reads it.

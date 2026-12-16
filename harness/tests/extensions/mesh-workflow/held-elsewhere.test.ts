@@ -15,9 +15,8 @@ import {
 	HELD_ELSEWHERE,
 	UNVOUCHED,
 } from "../../../extensions/mesh-workflow/delivery.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
-import { daemon } from "./support/daemon.ts";
+import { daemon, onMachine } from "./support/daemon.ts";
 import {
 	fromElsewhere,
 	markedRead,
@@ -47,12 +46,12 @@ const told = (text = refused) =>
 	});
 
 /** This test's session as its machine's node lists it. */
-const own = (env: NodeJS.ProcessEnv) => ({
+const own = {
 	id: session,
 	address: "7M6JKG",
-	machine: thisMachine(env),
+	machine: "osprey",
 	state: "idle",
-});
+};
 
 /** A session on another machine that signs with the quest's address. */
 const elsewhere = {
@@ -62,8 +61,12 @@ const elsewhere = {
 	state: "idle",
 };
 
+/** The machine osprey, whose node lists `sessions`. */
+const osprey = async (sessions: readonly object[]) =>
+	onMachine(await daemon({ sessions }), "osprey");
+
 /** A machine whose node lists the session on another machine. */
-const listing = () => daemon({ sessions: [own({}), elsewhere] });
+const listing = () => osprey([own, elsewhere]);
 
 describe("a line that a session elsewhere holds this one's address, which this machine's node lists", () => {
 	it("leaves it signing as its session, and answering to its quest's address still", async () => {
@@ -198,18 +201,41 @@ describe("a line that a session elsewhere holds this one's address, which this m
 // a file laid in the folder, or a session elsewhere over a link.
 describe("a line that a session elsewhere holds this one's address, which no node here bears out", () => {
 	it.each([
-		["no node answers", async () => noNode(), "and no node here says who does"],
+		[
+			"no node answers",
+			async () => onMachine(noNode(), "osprey"),
+			"and no node here says who does",
+		],
 		[
 			"its node lists no session elsewhere that does",
-			async () => daemon({ sessions: [own({})] }),
+			() => osprey([own]),
 			"and this machine's node lists none that does",
 		],
 		[
 			"its node lists one that does on this machine alone",
+			() => osprey([own, { ...elsewhere, machine: "osprey" }]),
+			"and this machine's node lists none that does",
+		],
+		// A quest that moved machines leaves its old session listed, ended.
+		[
+			"its node lists one elsewhere that did, and has ended",
+			() => osprey([own, { ...elsewhere, state: "ended" }]),
+			"and this machine's node lists none that does",
+		],
+		// The machine is the one the node lists this session on, whatever
+		// name the session would read for it.
+		[
+			"its node lists one that does on the machine it lists this session on",
 			async () =>
-				daemon({
-					sessions: [own({}), { ...elsewhere, machine: thisMachine({}) }],
-				}),
+				onMachine(
+					await daemon({
+						sessions: [
+							{ ...own, machine: "kestrel" },
+							{ ...elsewhere, machine: "kestrel" },
+						],
+					}),
+					"tern",
+				),
 			"and this machine's node lists none that does",
 		],
 	])("moves nothing, and says so once, where %s", async (_, env, why) => {
@@ -248,13 +274,36 @@ describe("a line that a session elsewhere holds this one's address, which no nod
 	});
 });
 
+describe("lines that a session elsewhere holds this one's address, heard together", () => {
+	it("cost its node one listing of its sessions, however many they are", async () => {
+		const asks: unknown[] = [];
+		const env = onMachine(await daemon({ sessions: [own], asks }), "osprey");
+		// Laid before it starts, so its catch-up hears them as one.
+		const words = [told(), told(), told()];
+		const { entries } = await startSession(env, { isIdle: () => true });
+
+		await vi.waitFor(() =>
+			expect(markedRead("7M6JKG"), "each was read").toBe(words.at(-1)?.id),
+		);
+
+		expect(
+			entries.filter((one) => one.type === UNVOUCHED),
+			"what it left unmoved went unsaid",
+		).toHaveLength(1);
+		expect(
+			asks.filter((ask) => ask === "Sessions"),
+			"its node was asked once a line",
+		).toHaveLength(1);
+	});
+});
+
 // A worker's node holds no session of another machine and takes no ask
 // of who answers to an address, and the line is said only to a session
 // on a worker. Left unheeded there, a lane whose quest's cell runs on
 // another machine would be heard by nobody.
 describe("a line that a session elsewhere holds this one's address, on a worker", () => {
-	const onAWorker = (): NodeJS.ProcessEnv => ({
-		...noNode(),
+	const onAWorker = (env = noNode()): NodeJS.ProcessEnv => ({
+		...env,
 		MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
 	});
 	/** A worker's node that takes a presence and tells nothing. */
@@ -290,5 +339,24 @@ describe("a line that a session elsewhere holds this one's address, on a worker"
 				}),
 			},
 		]);
+	});
+
+	// The path a node's own socket has at home is the lanes' account's to
+	// bind on a worker, so what lists sessions there is no node.
+	it("signs as its session whatever lists its sessions at a node's daemon path, which it never asks", async () => {
+		await quiet();
+		const asks: unknown[] = [];
+		await startSession(
+			onAWorker(onMachine(await daemon({ sessions: [own], asks }), "osprey")),
+			{ isIdle: () => true },
+		);
+		await vi.waitFor(() => expect(published()?.[0]).toBe("7M6JKG"));
+
+		told();
+
+		await vi.waitFor(() => expect(published()).toEqual(["24B025FE", "7M6JKG"]));
+		expect(asks, "it asked what answers at a node's daemon path").not.toContain(
+			"Sessions",
+		);
 	});
 });

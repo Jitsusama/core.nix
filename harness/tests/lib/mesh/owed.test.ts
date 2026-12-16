@@ -64,19 +64,6 @@ describe("whether a message owes its sender an answer", () => {
 		},
 	);
 
-	it.each([
-		"MACHIN",
-		"machines",
-		"xmycelium@osprey",
-		"mycelium@osprey and more",
-		"mycelium@",
-	])(
-		"does as one signed %s, a name that only holds or looks like the node's",
-		(from) => {
-			expect(owesAnswer(question({ from })), from).toBe(true);
-		},
-	);
-
 	it("does as one signed node@osprey, which signs a carry the node chose and no question of its own", () => {
 		expect(owesAnswer(question({ from: "node@osprey" })), "node@").toBe(true);
 	});
