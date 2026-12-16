@@ -326,7 +326,7 @@ const NO_END: &str = "no bidding is kept: a bidding a link heard is handed this 
 // Any client could else bid a post in the person's name on any change
 // by saying a link heard it.
 #[tokio::test]
-async fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
+async fn a_bidding_a_link_heard_is_taken_from_a_links_end_alone() {
     let (mut skiff, _, _dir) = proving(By::Person);
     let post = told(Mode::Post, jiff::Timestamp::now());
     let said = serde_json::to_value(&post).expect("a bidding writes");
