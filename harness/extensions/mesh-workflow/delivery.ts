@@ -3,6 +3,7 @@
  * glances, one line each.
  */
 
+import { homeOf } from "../../lib/mesh/group.ts";
 import {
 	clock,
 	INTENTS,
@@ -13,6 +14,7 @@ import {
 	sender,
 	shortId,
 } from "../../lib/mesh/message.ts";
+import { needAsks, needPutIn } from "../../lib/mesh/need-onward.ts";
 import { BREAK } from "../../lib/mesh/one-line.ts";
 import { RECEPTOR_SIGNAL, readsAsReceptor } from "../../lib/mesh/receptor.ts";
 import type { StandingContextWording } from "../../lib/prompt/standing.ts";
@@ -453,7 +455,15 @@ export function noted(
 		const signal = readsAsReceptor(message.from)
 			? `${RECEPTOR_SIGNAL}\n\n`
 			: "";
-		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${message.to.join(", ")} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}`;
+		// A need found for this peer by shared words says so, and how it
+		// is sent on where it is no work of this peer's (need-onward.ts).
+		const put = needPutIn(message);
+		const need =
+			put !== undefined &&
+			addresses.some((address) => message.to.includes(homeOf(address)))
+				? `\n\n${needAsks(put, shortId(message))}`
+				: "";
+		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${message.to.join(", ")} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}${need}`;
 	});
 	const asks = INTENTS.filter((intent) =>
 		messages.some((message) => message.intent === intent),

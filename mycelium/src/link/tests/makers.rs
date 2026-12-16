@@ -35,6 +35,33 @@ pub(in crate::link) fn bare_start() -> Start {
     }
 }
 
+/// What skiff answers a worker its node dialled that asks a start
+/// it takes none of, which names the one start of a worker's it takes.
+pub(in crate::link) const ONLY_A_SPROUT: &str =
+    "skiff starts only a sprout with no repository for a worker";
+
+/// The start of a lane a session on tern sprouts on skiff with no
+/// repository, as tern's node sends it: a sprout's own command,
+/// declaring the strict fence, begun strictly in a folder of the
+/// sprout's own.
+pub(in crate::link) fn a_sprout() -> Start {
+    use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
+    let fence = DeclaredFence {
+        kind: FenceKind::Strict,
+        from: FenceFrom::Spawn,
+    };
+    Start {
+        work: Work {
+            fence: Some(fence),
+            ..bare_start().work
+        },
+        folder: Some(crate::sprout::own_folder(&crate::sprout::sprout_id())),
+        strict: true,
+        command: crate::sprout::command("hello", None),
+        ..bare_start()
+    }
+}
+
 /// How kestrel's end starts on a link skiff dialled, apart from
 /// kestrel's node on `node`, as SSH starts it.
 pub(in crate::link) fn dialled_starting(dir: &std::path::Path, node: PathBuf) -> Starting {

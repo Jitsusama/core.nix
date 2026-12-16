@@ -5,8 +5,8 @@ held and what fired, and the rules read from it.
 
 - **`kept.test.ts`**: the file itself: a line for each holding, what
   is read back since a time, the bound past which it moves aside,
-  what of a reason is kept, and that nothing is thrown where its
-  folder can't be made.
+  what of a reason and of a reference is kept, and that nothing is
+  thrown where its folder can't be made.
 - **`silence.test.ts`**: when a day's holdings with none fired are a
   silence, and that one is raised once, ends at a firing and is
   raised again where nobody could be told of it.
@@ -17,3 +17,6 @@ held and what fired, and the rules read from it.
   classifier's count, judged on the records the selection's own
   contributor leaves: fired, not fired with the selection's reason
   or none, or holding nothing.
+- **`line-need.test.ts`**: what is said on the bus of a line the
+  person typed, its judge's holding and its need's, heard as said,
+  and that nothing else said there is taken for one.

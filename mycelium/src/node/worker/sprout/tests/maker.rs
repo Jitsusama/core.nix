@@ -14,7 +14,9 @@ use crate::placement::FenceKind;
 /// the person's own: its node says a person works there, its record
 /// declares no worker and no way to cut a tree, and its agent fence
 /// opens a forge skiff's opens none of.
-fn skiff_made_by_a_persons(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(in crate::node::worker) fn skiff_made_by_a_persons(
+    dir: &Path,
+) -> (Shared<Memory>, PathBuf, PathBuf) {
     let (skiff, given, book) = skiff_beside_machines(dir);
     declares_a_worker(&skiff);
     let mut kestrel = (skiff.store.machines().into_iter())
@@ -36,7 +38,7 @@ fn skiff_made_by_a_persons(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
 
 // The machine that made a worker is no worker beside it, whatever
 // this node reads of it: a refusal that says which machines a sprout
-// could name names it among none, and a run names it never.
+// could name names it among none.
 #[tokio::test]
 async fn the_machine_that_made_this_one_is_among_no_machines_a_sprout_could_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");

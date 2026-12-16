@@ -36,9 +36,15 @@ let
     lib.concatStrings (lib.mapAttrsToList (path: count: "${path}:${toString count}\n") waiting)
   );
 in
-pkgs.runCommandLocal "stands-alone-waits" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-  ${lib.getExe pkgs.bash} ${./stands-alone-waits-test.sh} ${./stands-alone-waits.sh}
-  ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${../..} ${kept} \
-    ${lib.escapeShellArgs leaving}
-  touch $out
-''
+pkgs.runCommandLocal "stands-alone-waits"
+  {
+    nativeBuildInputs = [ pkgs.ripgrep ];
+    # For stands-alone-holds, which counts no line these spellings are on.
+    passthru = { inherit leaving; };
+  }
+  ''
+    ${lib.getExe pkgs.bash} ${./stands-alone-waits-test.sh} ${./stands-alone-waits.sh}
+    ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${../..} ${kept} \
+      ${lib.escapeShellArgs leaving}
+    touch $out
+  ''

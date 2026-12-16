@@ -26,21 +26,18 @@
 //! one let go as another session presents, is each said once a minute
 //! a node, the rest by their count ([`Holdings::say_paced`]). One let
 //! go as its hold ends or parks is said each time.
-//!
-//! How a session stands is also what a worker asks by its id
-//! ([`asked`]): the node's own answer, through this socket.
 
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use serde_json::Value;
 
 use super::super::Shared;
 use super::unsaid::{Became, Closed};
 use super::watch::Leaving;
-use super::{Holdings, Present, Processes, Reply, Said, reads};
+use super::{Holdings, Present, Processes};
 use crate::store::{Reading, Store};
 
 /// The wake files of the holds kept in `held` whose holders run and
@@ -179,7 +176,7 @@ fn parked(body: &Value) -> bool {
 /// program, so the mark of an end asked of it names none and is
 /// empty, as its holder reads it; one naming a run there was left
 /// from before the park.
-fn ending(held: &Path, one: &crate::hold::Held) -> bool {
+pub(super) fn ending(held: &Path, one: &crate::hold::Held) -> bool {
     crate::hold::read_small(&crate::hold::ending(held, &one.id)).is_some_and(|said| {
         let said = said.trim();
         if one.parked {
@@ -337,18 +334,36 @@ impl Holdings {
     /// them nothing is read where none stands, and a held folder
     /// that can't be read ends nothing, since every hold would read
     /// as gone. And tells what a pace held back of a seat not said
-    /// again ([`Self::tell_held_back`]), whether or not any stands.
+    /// again ([`Self::tell_held_back`]), whether or not any stands,
+    /// and has the judge of what presents nothing count the holds
+    /// nothing presented in and settle what it keeps
+    /// ([`Self::sees_unnamed`], [`Self::settle`]). One look is made
+    /// at a time ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
+        let looking = self.looking();
+        let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
         self.take_up_kept(shared, None);
         self.tell_held_back(shared);
         self.settle_ends(shared);
+        self.sees_unnamed(shared);
         let standing: Vec<(u64, i32, Option<String>)> = (self.lock().connections.iter())
             .filter(|(_, connection)| connection.stands)
             .map(|(id, connection)| (*id, connection.pid, connection.wake.clone()))
             .collect();
-        if standing.is_empty() || !crate::hold::can_be_read(&shared.held) {
-            return;
+        if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
+            self.let_go_stood(shared, standing);
         }
+        self.settle(shared);
+    }
+
+    /// Judges each of `standing`, a connection that stands, its
+    /// process and its hold's wake, as a look is made
+    /// ([`Self::let_go_ended`]).
+    fn let_go_stood<S: Store>(
+        &self,
+        shared: &Shared<S>,
+        standing: Vec<(u64, i32, Option<String>)>,
+    ) {
         let (living, parked) = wakes(&shared.held);
         let (mut read, mut away) = (None, None);
         for (id, pid, wake) in standing {
@@ -360,10 +375,10 @@ impl Holdings {
                 started: None,
             };
             if wake.as_ref().is_some_and(|wake| living.contains(wake)) {
-                // One nothing said again is told once its wait is
+                // One nothing said again is judged once its wait is
                 // over, and stands as it did, unless it was carried.
                 if !stood.goes_carried(&mut away) {
-                    stood.tell(&Became::Unsaid, &mut read);
+                    stood.judge(&mut read);
                 }
                 continue;
             }
@@ -699,6 +714,7 @@ impl<S: Store> Present<'_, S> {
              the hold it ran in lives"
         );
         self.holdings.say_paced(Paced::Stood, &session, &line);
+        self.holdings.settle(self.shared);
     }
 
     /// Settles what stands for the hold `wake` names, as this
@@ -769,30 +785,6 @@ impl<S: Store> Present<'_, S> {
                 self.holdings.say_paced(Paced::Presented, &last, &line);
             }
         }
+        self.holdings.settle(self.shared);
     }
-}
-
-/// How each session of `asked` stands on this machine, as the node's
-/// own socket answers it ([`Shared::stands`]), to any process the
-/// worker socket admits, in a hold or in none: what purges the trees
-/// cut for a room's sessions runs in no hold. It says which of five
-/// ways an id its asker names stands, and nothing a presence holds.
-/// The log says that it was asked, never of which sessions nor of
-/// how many: a line is left unsaid for a minute by its whole text
-/// ([`reads::told`]), and whoever asks picks the count, so a line
-/// that said it was written at every ask of another count.
-pub(super) fn asked<S: Store>(shared: &Shared<S>, asked: &[String]) -> Reply {
-    let stands = shared.stands(asked)?;
-    reads::told("the worker's account asked how sessions stand here".to_owned());
-    Ok(Said::Stands(stands))
-}
-
-/// Answers a connection whose first ask is how `asked` stand
-/// ([`asked`]). One that hung up already hears nothing.
-pub(super) async fn tell<S: Store>(
-    shared: &Shared<S>,
-    asked: &[String],
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    let _ = super::write(&mut writing, &self::asked(shared, asked)).await;
 }

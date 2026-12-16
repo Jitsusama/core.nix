@@ -68,6 +68,25 @@ pub enum Mode {
     Decline,
 }
 
+/// What picking one answer of an ask bids of a post in the person's
+/// name: the change and the mode of the bidding that pick makes, and
+/// no more of one. Who bids, at which surface and when are what the
+/// node that takes the pick proves, never what a session says.
+///
+/// It is read as a bidding is: whole or none, so one that says more
+/// than this node reads, a mode it doesn't know or a change past a
+/// bidding's bound is no offer of a bidding at all.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pick {
+    /// The change a pick bids on, held as a bidding's is: never
+    /// empty, and at most [`CHANGE_MOST`] letters.
+    #[serde(deserialize_with = "change")]
+    pub change: String,
+    /// What a pick bids of a post there.
+    pub mode: Mode,
+}
+
 impl Bidding {
     /// The change and the person it is kept by: a node holds one
     /// bidding of a person on a change.
