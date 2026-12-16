@@ -282,6 +282,9 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             moved: 0,
             lanes_alone: false,
             here: None,
+            // Nothing read it while no node ran ([`super::unsensed`]).
+            unsensed: true,
+            said_anew: 0,
         };
         Some((said.unit, kept))
     };
