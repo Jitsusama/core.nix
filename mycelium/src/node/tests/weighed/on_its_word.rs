@@ -151,3 +151,29 @@ async fn a_no_from_the_machine_asked_on_its_neighbours_word_tells_the_session_no
     );
     assert!(untold(dir.path()), "and nothing is told or kept");
 }
+
+// A machine that doesn't say its launcher makes an arrival a session
+// is carried no session, on the word of the machine beside it or any
+// other: the session would end on skiff and start nowhere.
+#[tokio::test]
+async fn a_machine_that_declares_no_arrival_is_carried_no_session_on_its_neighbours_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
+    quest_reads(dir.path(), OF_THE_REALM);
+    let mut heron = (store.machines().into_iter())
+        .find(|one| one.name == "heron")
+        .expect("skiff holds heron's facts");
+    let mut declares = serde_json::to_value(heron.declared.take()).expect("written");
+    if let Some(declares) = declares.as_object_mut() {
+        declares.remove("arrives_fenced");
+    }
+    heron.declared = Some(serde_json::from_value(declares).expect("read again"));
+    store.put_machine(&heron).expect("what it says now is kept");
+    let mut asks = weighs_beside(&machine, "heron", Some(WEIGHED)).await;
+    let said = session_asks(&machine, carry_to("heron")).await;
+    stopped(&machine);
+    assert!(said["Err"].is_string(), "it is refused: {said}");
+    assert!(asks.try_recv().is_err(), "heron is asked nothing");
+    assert!(untold(dir.path()), "and nothing is told or kept");
+}
