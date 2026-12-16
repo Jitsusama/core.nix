@@ -66,10 +66,16 @@ import {
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
 import {
+	partsOf,
+	sameParts,
+	type WantParts,
+} from "../../lib/internal/session/want-parts.ts";
+import {
 	cutShows,
 	type OwnWants,
 	oneLine,
 	type WantKind,
+	type WantMore,
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
 import { clearWriting } from "../../lib/internal/write-whole.ts";
@@ -170,6 +176,18 @@ export function onlyClosingAsked(kept: KeptWant): boolean {
 /** A want's line as it is kept: with no credential in it. */
 const keptLine = (said: string): string => scrubSecrets(said).text;
 
+/** What a want says beside its line, or nothing where it says none of it. */
+function moreOf(
+	firstSince: string | undefined,
+	parts: WantParts | undefined,
+): WantMore | undefined {
+	if (firstSince === undefined && parts === undefined) return undefined;
+	return {
+		...(firstSince === undefined ? {} : { firstSince }),
+		...(parts === undefined ? {} : { parts }),
+	};
+}
+
 /** Where a session's kept wants are read and written. */
 export interface KeptStore {
 	/** The session whose wants these are, once someone can read one. */
@@ -209,9 +227,10 @@ export interface KeptWants extends OwnWants {
 	standing(kind: KeptKind): KeptWant | undefined;
 	/**
 	 * Whether this kind stands, unanswered, saying `said` as it is
-	 * kept: the line compared is the one a say of it would write.
+	 * kept, and the parts `more` says as they are: the line compared
+	 * is the one a say of it would write, and so is each part.
 	 */
-	says(kind: KeptKind, said: string): boolean;
+	says(kind: KeptKind, said: string, more?: WantMore): boolean;
 	/**
 	 * End this kind on the session's own word that nothing is left for
 	 * its person. Unlike a settle, which their word or their look
@@ -417,11 +436,13 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		answered: boolean,
 		look?: KeptLook,
 		writes = true,
-		first?: string,
+		more?: WantMore,
 	) => {
 		if (!isKept(kind) || session() === undefined) return;
 		const before = held.get(kind);
-		const firstSince = before === undefined ? first : before.firstSince;
+		const firstSince =
+			before === undefined ? more?.firstSince : before.firstSince;
+		const parts = partsOf(more?.parts, keptLine);
 		const line = keptLine(said);
 		// Against the line as it is shown, cut: a long one-line ask is
 		// kept whole, as the session's own memory keeps it.
@@ -435,12 +456,14 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			...(whole === undefined ? {} : { asked: whole }),
 			since: before?.since ?? now.toISOString(),
 			...(firstSince === undefined ? {} : { firstSince }),
+			...(parts === undefined ? {} : { parts }),
 			...(answered ? { answered } : {}),
 			...(look === undefined ? {} : { look }),
 		};
 		if (
 			before?.said === next.said &&
 			before.asked === next.asked &&
+			sameParts(before.parts, next.parts) &&
 			before.answered === next.answered &&
 			before.look?.kind === look?.kind &&
 			before.look?.target === look?.target
@@ -472,7 +495,15 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		return sameAsk(taken.said, keptLine(said)) ? taken : undefined;
 	};
 	return {
-		say(kind, said, now = new Date(), asked = undefined, heldCall = false) {
+		say(
+			kind,
+			said,
+			now = new Date(),
+			asked = undefined,
+			heldCall = false,
+			_answer = false,
+			more = undefined,
+		) {
 			// An ask in the place of an answer nobody read is a want begun
 			// anew: a launcher knows a want by its kind and when it began,
 			// so one that kept the answer's start would be the answer still.
@@ -500,17 +531,11 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					? undefined
 					: firstOf(before);
 			const forgot = forget();
-			wants.say(
-				kind,
-				said,
-				began,
-				asked,
-				heldCall,
-				false,
-				first === undefined ? undefined : { firstSince: first },
-			);
+			// Its parts are this saying's; when it first stood is the ask's.
+			const saying = moreOf(first, more?.parts);
+			wants.say(kind, said, began, asked, heldCall, false, saying);
 			const wrote = held.get(kind);
-			keep(kind, said, began, asked, false, undefined, true, first);
+			keep(kind, said, began, asked, false, undefined, true, saying);
 			if (before) {
 				if (quiet) again.set(kind, now.getTime());
 				store.askedAgain?.({ asked: keptLine(said), taken: before });
@@ -592,13 +617,14 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			session();
 			return held.get(kind);
 		},
-		says(kind, said) {
+		says(kind, said, more = undefined) {
 			session();
 			const kept = held.get(kind);
 			return (
 				kept !== undefined &&
 				kept.answered !== true &&
-				kept.said === keptLine(said)
+				kept.said === keptLine(said) &&
+				sameParts(kept.parts, partsOf(more?.parts, keptLine))
 			);
 		},
 		all() {
@@ -616,7 +642,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					kept.asked,
 					false,
 					kept.answered === true,
-					kept.firstSince ? { firstSince: kept.firstSince } : undefined,
+					moreOf(kept.firstSince, kept.parts),
 				);
 			}
 			if (held.size > 0) save();
