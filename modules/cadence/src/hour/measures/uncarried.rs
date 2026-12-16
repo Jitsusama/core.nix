@@ -269,7 +269,7 @@ pub fn lines(counts: Result<&str, String>, now: i64, owner: &str) -> Vec<Measure
         says = format!("{says}, on {quests} hyphae");
     }
     if let Some(pressing) = number(open, "driving_or_active") {
-        says = format!("{says}, {pressing} of it on driving or active ones");
+        says = format!("{says}, {pressing} of it on apical or vegetative ones");
     }
     if let Some(skipped) = number(&read, "quests_unread").filter(|n| *n > 0) {
         says = format!("{says}, {skipped} hyphae unread");
@@ -380,8 +380,8 @@ mod tests {
             [
                 (
                     OPEN_WORK,
-                    "open work no live session carries, on 74 hyphae, 58 of it on driving or \
-                     active ones, 65 hyphae unread",
+                    "open work no live session carries, on 74 hyphae, 58 of it on apical or \
+                     vegetative ones, 65 hyphae unread",
                     390.0
                 ),
                 (

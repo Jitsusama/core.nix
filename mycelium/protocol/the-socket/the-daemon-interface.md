@@ -2101,29 +2101,34 @@ it is read the entries of a session this node keeps, whoever
 started it and whichever machine made which, by this machine's
 reader, and an id the node keeps no session of is refused as
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node keeps no session of that id; ask its quest for them`. What a
-session wrote leaves its machine so only where the session is
-shown to be the realm's work: the node's record lists it on a
-quest, that quest's README names this node's own realm as its
-realm, and the quest is one whose documents this node sends by
-name (`documents: home`, One Document of a Quest). The realm is
-read to the letter: what follows `realm:` on the one line that
-begins so, in a front matter that opens on the README's first
-line and closes, and a README that says it on no line, on more
-than one, quoted or with a note after it names none. A node keeps
-sessions that are no work of its realm, since a session presents
-to its machine's first realm unless it is told another, and a
-store holds quests that name no realm, few of them marked to keep
-their documents home. So a session on no quest, one the record
-doesn't list, one on a quest that names no realm or another's,
-one on a quest that keeps its documents home and one whose
-quest's README can't be read are each refused, read as staying,
-as `session ASKER reads none of session SESSION's entries:
-MACHINE's node finds it on no quest of its realm that sends its
-documents; ask its quest for them`, one line for each so that an
-asker learns nothing of which, 239 characters where both ids are
-the 36 a harness makes and the machine's name is 34, and such a
-session is read on its own machine alone. Which it was is kept
+node keeps no session of that id; ask its quest for them`. The
+realm is the bound of such a read: a session a node keeps is of
+that node's realm, on a quest or on none, and is read by any
+session of that realm on any machine. Only a session whose quest
+says it is none of this realm's stays: the quest's README says a
+realm that is not this node's, or the quest is one whose
+documents this node keeps home (`documents: home`, One Document
+of a Quest). The realm is read to the letter: what follows
+`realm:` on any line that begins so, in a front matter that
+opens on the README's first line, closed or not, and a line that
+says this node's realm quoted, with a note after it or with
+nothing after the key is read as another's. A README that says
+the key on no such line, one that can't be read, a quest the
+store holds none of, a session on no quest, one the record
+doesn't list and a node that keeps no store of quests each say
+nothing against, and the session is read. So a session begun
+with no realm named, which presents to its machine's first
+realm, is read across that realm though it be a person's own,
+until it is on a quest that names another realm or keeps its
+documents home. One that stays is refused as `MACHINE's node
+gives ASKER none of SESSION's entries: its quest names another
+realm or keeps its documents home; ask a session of that quest`,
+one line for both so that an asker learns nothing of which, 227
+characters where both ids are the 36 a harness makes and the
+machine's name is 34, and such a session is read on its own
+machine alone. A node from before this refuses it so still,
+and with it every session its quest doesn't show to be its
+realm's work, in that node's own words. Which it was is kept
 on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
@@ -2131,7 +2136,8 @@ the folder `leaves` beside `carries.jsonl`, saying `at`, the
 the machine: Carrying a Quest; `typed-line` for a message that
 bears a line the person typed: The Socket), the `session` by its
 id and the `answer`, `may-leave` or why its words stayed:
-`no-quest`, `no-store`, `not-shown` or `kept-home`. A line of the
+`no-quest`, `no-store`, `not-shown` or `kept-home`, and of the
+road `entries` `another-realm` or `kept-home` alone. A line of the
 road `typed-line` says the `message` too, by its id, is kept for
 every message and not once a day, and names an empty `session`
 where no session of the machine holds the message's sender's

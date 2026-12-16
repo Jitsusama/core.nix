@@ -1,13 +1,16 @@
 /**
- * Which of a command's steps walk World's git objects, read by following
- * the folder each step runs in through its `cd`s and the variables set
- * on the way. It changes with what the shell does to a folder; what a
- * walk then does, and the searches beside it, are world-walk.ts's.
+ * Which of a command's steps walk a heavy checkout's git objects, read
+ * by following the folder each step runs in through its `cd`s and the
+ * variables set on the way. It changes with what the shell does to a
+ * folder; what a walk then does, and the searches beside it, are
+ * heavy-walks.ts's. Which folders hold a heavy checkout is the
+ * machine's config's to tell (told.ts).
  */
 
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
+import type { Where } from "./heavy-walks.ts";
 import { type RunStep, throughSubshells } from "./steps.ts";
-import type { Where } from "./world-walk.ts";
+import { checkoutFolders, isUnder } from "./told.ts";
 
 /**
  * The words that open a step's subshell, group or branch, which the
@@ -16,27 +19,14 @@ import type { Where } from "./world-walk.ts";
  */
 export const OPENING = /^(?:\(+\s*|\{\s+|(?:then|do|else|!)\s+)+/;
 
-/** World's checkouts, its git and its trees, as a folder of the home. */
-export const WORLD_FOLDER = "world";
-
-/**
- * Where a cloud room keeps World in World's own layout, its git and
- * its trees: the room's base folder for World's tools is `/world/home`,
- * not the home of the room's worker (lib/internal/sandbox/tree-git.ts's
- * `ROOM_ROOT`). Its git is the one whose pre-push runs the LFS hook;
- * the trees the work tool cuts under `/world/trees` come from a git
- * that keeps no hooks.
- */
-export const ROOM_WORLD = "/world/home/world";
-
 /**
  * A git command that walks a repository's objects, past options such as
  * `-C <dir>` and `-c <key>=<value>`: a push (the LFS pre-push hook runs
  * `git rev-list --objects` over what it sends), a fetch or pull, a
  * clone, the repacks, and what merges trees or fills a sparse checkout:
- * a rebase, a cherry-pick, a revert, a merge and `sparse-checkout`. Two World
- * rebases held 3.8 and 3.9 GB each beside other walks at 06:08 on 21
- * November, with no turn (80ECO2). What only steers one of those or
+ * a rebase, a cherry-pick, a revert, a merge and `sparse-checkout`. Two
+ * rebases of one large repository held 3.8 and 3.9 GB each beside other
+ * walks at 06:08 on 21 November, with no turn (80ECO2). What only steers one of those or
  * reads where it stands walks nothing, and goes free, so a checkout
  * stuck mid-rebase can be put back while memory is pressed: `--abort`,
  * `--quit`, `--show-current-patch` and `--edit-todo`, `sparse-checkout`
@@ -53,42 +43,43 @@ export const ROOM_WORLD = "/world/home/world";
 export const GIT_WALK =
 	/(?<![\w.-])git((?:\s+(?:-C\s+\S+|-c\s+\S+|--(?:git-dir|work-tree|namespace)(?:=\S+|\s+\S+)|--(?!(?:git-dir|work-tree|namespace|help)(?![\w-]))\w[\w-]*(?:=\S+)?|-(?![cCh](?:\s|$))\w[\w-]*(?:=\S+)?))*)\s+(push|fetch|pull|clone|gc|repack|pack-objects|(?:rebase|cherry-pick|revert|merge)(?!\s+--(?:abort|quit|show-current-patch|edit-todo)(?![\w-]))|sparse-checkout(?!\s+(?:list|check-rules)(?![\w-])|\s*$))(?!\s+(?:--help|-h)(?![\w-]))(?![\w.=-])(.*)$/;
 
-/** A variable set as a step's first word, as `T=~/world/trees/a/src`. */
+/** A variable set as a step's first word, as `T=~/big/trees/a/src`. */
 const SETS = /^(?:export\s+)?([A-Za-z_]\w*)=(\S*)(?:\s+|$)/;
 
 /** A variable, as `$T` or `${T}`. */
 const VARIABLE = /\$(?:\{(\w+)\}|(\w+))/g;
 
 /**
- * The walks of World's git objects a command's steps run: each step
- * running {@link GIT_WALK} in a World checkout, by the folder it runs in, a `cd`
- * before it or its own `-C`, or naming a path in one, as a fetch from
- * or a clone of `~/world/git` does. Each step's folder is followed from
- * the command's own, through each `cd` and the variables set on the
- * way; a folder named through any other variable is unknown, so it
- * counts only for the paths the step names outright. Every other
- * repository's git is left alone.
+ * The walks of a heavy checkout's git objects a command's steps run:
+ * each step running {@link GIT_WALK} in one, by the folder it runs in, a
+ * `cd` before it or its own `-C`, or naming a path in one, as a fetch
+ * from or a clone of the git under its folder does. Each step's folder
+ * is followed from the command's own, through each `cd` and the
+ * variables set on the way; a folder named through any other variable
+ * is unknown, so it counts only for the paths the step names outright.
+ * Every other repository's git is left alone, and on a machine told no
+ * heavy checkout, every repository's.
  */
-export function worldWalks(
+export function heavyWalks(
 	steps: readonly RunStep[],
 	where: Where,
 ): RegExpExecArray[] {
-	return worldWalkSteps(steps, where).map(({ walk }) => walk);
+	return heavyWalkSteps(steps, where).map(({ walk }) => walk);
 }
 
 /**
- * The walks {@link worldWalks} reads, each with the place among the
+ * The walks {@link heavyWalks} reads, each with the place among the
  * steps of the step that runs it, read in one pass over the steps.
  */
-export function worldWalkSteps(
+export function heavyWalkSteps(
 	steps: readonly RunStep[],
 	where: Where,
 ): { readonly at: number; readonly walk: RegExpExecArray }[] {
-	const world = where.world ?? join(where.home, WORLD_FOLDER);
-	const within =
-		where.inside ??
-		((path: string) => path === world || path.startsWith(`${world}/`));
-	const inWorld = (path: string | undefined) =>
+	const folders = where.heavyAt ?? checkoutFolders(where);
+	// No folder is a heavy checkout's, so no step walks one.
+	if (where.inside === undefined && folders.length === 0) return [];
+	const within = where.inside ?? ((path: string) => isUnder(folders, path));
+	const inHeavy = (path: string | undefined) =>
 		path !== undefined && within(path);
 	const start: Walking = {
 		folder: where.cwd,
@@ -151,12 +142,12 @@ export function worldWalkSteps(
 				return [undefined, { ...went, variables }] as const;
 			}
 			// A body that may never run, as `if false; then cd /tmp; fi` has,
-			// moves the walk only into World, so a push that may be World's
-			// is read as one (F76 of ce03a6df's round on #2506), and so does
-			// one behind a test, as `[ -d x ] && cd /tmp` has. The folder it
-			// may have gone to is kept too, so a relative cd after it into
-			// World is read from both (F2, F23 of 63969155's round).
-			const stays = inWorld(folder) ? folder : walking.folder;
+			// moves the walk only into a heavy checkout, so a push that may be
+			// one's is read as one (F76 of ce03a6df's round on #2506), and so
+			// does one behind a test, as `[ -d x ] && cd /tmp` has. The folder
+			// it may have gone to is kept too, so a relative cd after it into
+			// one is read from both (F2, F23 of 63969155's round).
+			const stays = inHeavy(folder) ? folder : walking.folder;
 			const also = [...walking.also, ...others, walking.folder, folder];
 			return [
 				undefined,
@@ -179,13 +170,13 @@ export function worldWalkSteps(
 				const dir = /^--(?:git-dir|work-tree)=(.+)$/.exec(option)?.[1];
 				if (dir !== undefined) named.push(pathOf(dir, at));
 			});
-			// A path named by position is one of World's own where World is
-			// asked of; of a caller's checkout it is the remote a push names.
+			// A path named by position is a heavy checkout's own where one
+			// is asked of; of a caller's checkout it is the remote a push names.
 			const words = where.inside ? [] : (walk[3] ?? "").trim().split(/\s+/);
 			for (const word of words) {
 				if (/^(?:[/~.$]|file:\/\/)/.test(word)) named.push(pathOf(word, at));
 			}
-			return inWorld(at) || named.some(inWorld);
+			return inHeavy(at) || named.some(inHeavy);
 		};
 		const walks = [walking.folder, ...walking.also].some(walksFrom);
 		return [walks ? walk : undefined, after] as const;
@@ -231,7 +222,7 @@ const DRY_PUSH =
 	/^git(?: -C [\w./@+,~-]+)?(?: -c core\.abbrev=no)? push((?: (?:--dry-run|-n|--porcelain|--no-verify))+) -- [\w][\w.@+-]*(?: \+?[\w][\w./:@^~-]*)+$/;
 
 /**
- * What {@link worldWalkSteps} carries from step to step: the folder the
+ * What {@link heavyWalkSteps} carries from step to step: the folder the
  * shell is in, when known, and the variables set on the way.
  */
 interface Walking {

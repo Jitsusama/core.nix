@@ -15,6 +15,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
@@ -53,9 +54,11 @@ import { roomConfinement, stateDir } from "../../lib/internal/paths.ts";
 import {
 	QUEUED_LIMIT_MS,
 	queuedExec,
-	runsInWorld,
+	runsInCheckout,
 	WORLD_PUSH_TURN,
 } from "../../lib/internal/priority/queued-exec.ts";
+import { checkoutFolders } from "../../lib/internal/priority/told.ts";
+import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
@@ -106,8 +109,8 @@ export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
 /**
  * The tree provider's git, and the push's: unattended, queued when it is
  * heavy (`treeExecOver`). One the queue doesn't take runs on the
- * unattended clock, which stands still while World's push gate holds a
- * push of a World tree behind another; only a line that starts with the
+ * unattended clock, which stands still while a heavy checkout's push
+ * gate holds a push of one of its trees behind another; only a line that starts with the
  * gate's name and says the push waits its turn holds it. It ends git only once a whole clock passes in which git
  * read and wrote nothing: on 1 December two pushes of four commits,
  * starved of disk, read the repository for over ten minutes and were
@@ -125,7 +128,7 @@ export function treeExec(signal?: AbortSignal): Exec {
  * fetch that can fall back on the start it has runs on a short clock
  * either way (`fresh-start.ts`): a branch or a replay whose fetch
  * waited five hours for a walk's turn held the call that long, where
- * the start it had would do. A fetch behind World's turn waits on the
+ * the start it had would do. A fetch behind such a checkout's turn waits on the
  * clock too, since the turn says no line that holds it, so past it the
  * start stands as it was and the answer says the fetch ran out of time.
  */
@@ -136,7 +139,7 @@ export function fetchExec(
 	{ whileWorking = false }: { whileWorking?: boolean } = {},
 ): Exec {
 	const stoppedBy = signal ? { signal } : {};
-	const inWorld = gitInEnglish({
+	const inCheckout = gitInEnglish({
 		...stoppedBy,
 		timeoutMs,
 		turn: WORLD_PUSH_TURN,
@@ -144,13 +147,23 @@ export function fetchExec(
 	});
 	const elsewhere = gitInEnglish({ ...stoppedBy, timeoutMs, whileWorking });
 	return treeExecOver(
-		(command, args) =>
-			(command === "git" && runsInWorld(args) ? inWorld : elsewhere)(
-				command,
-				args,
-			),
+		async (command, args) =>
+			(command === "git" &&
+				args.includes("-C") &&
+				runsInCheckout(args, await heavyCheckoutsNow())
+				? inCheckout
+				: elsewhere)(command, args),
 		gitInEnglish({ ...stoppedBy, timeoutMs: queuedMs }),
 	);
+}
+
+/**
+ * The heavy checkouts' folders as the machine's config tells them now.
+ * It is read here, not taken from the session's queue: a checkout's
+ * push gate holds a push on a machine that keeps no queue too.
+ */
+async function heavyCheckoutsNow(): Promise<string[]> {
+	return checkoutFolders({ ...(await toldByConfig()), home: homedir() });
 }
 
 /**
