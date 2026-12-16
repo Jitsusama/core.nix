@@ -243,7 +243,9 @@ export function presenceAtStart(
 	// the senses of an entry naming no session stand nowhere but in
 	// those words, so where it can't be told this runtime keeps none
 	// and the next start tells them. What it took up stands in its
-	// presence, told or not.
+	// presence, told or not. A send throws at once only on a runtime
+	// gone stale or not yet bound, as said of its groups below, so no
+	// runtime lives on keeping none of what it says later.
 	if (
 		carried &&
 		sensesSaid !== undefined &&

@@ -99,6 +99,15 @@ export function isSessionNamed(value: unknown): value is string {
 /** The longest name an entry's machine is read by: a host name's. */
 const LONGEST_MACHINE = 253;
 
+/**
+ * Whether `value` names a machine as a log's entry may name the one
+ * that kept it: by a machine's name, held to a host name's length,
+ * since a session is told it.
+ */
+export function isKeptMachine(value: unknown): value is string {
+	return isMachineName(value) && value.length <= LONGEST_MACHINE;
+}
+
 /** What a {@link HEARD_KEPT} entry holds. */
 export interface KeptHeard {
 	/** The groups it joined itself, set aside or not. */
@@ -306,8 +315,7 @@ function saidIn(entry: { readonly data?: unknown }): Said | undefined {
 	const data = entry.data;
 	if (
 		!isRecord(data) ||
-		!isMachineName(data.machine) ||
-		data.machine.length > LONGEST_MACHINE ||
+		!isKeptMachine(data.machine) ||
 		!Array.isArray(data.joined) ||
 		!Array.isArray(data.stops)
 	) {

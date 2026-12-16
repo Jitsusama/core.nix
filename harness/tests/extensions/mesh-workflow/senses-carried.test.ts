@@ -12,6 +12,7 @@ import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { type Sense, sensesIn } from "../../../lib/mesh/sense.ts";
 import { SENSES_KEPT, sensesToKeep } from "../../../lib/mesh/senses-kept.ts";
 import {
+	fixture,
 	noNode,
 	ownPresence,
 	type Sent,
@@ -207,7 +208,7 @@ describe("a session's senses, carried in its log", () => {
 			{
 				message: expect.objectContaining({
 					content: expect.stringContaining(
-						`none was taken up: a session forked from another starts with that one's log, and they may be that one's. It holds 1 sense that doesn't stand in its presence:\n${SAID.id}: ${SAID.said}\n`,
+						`none was taken up: a session forked from another starts with that one's log, and they may be that one's. Its log holds 1 sense that doesn't stand in its presence:\n${SAID.id}: ${SAID.said}\n`,
 					),
 				}),
 				options: { deliverAs: "steer" },
@@ -224,6 +225,53 @@ describe("a session's senses, carried in its log", () => {
 		]);
 
 		expect(toldOf(again.sent)).toEqual([]);
+	});
+
+	// An empty entry naming it, written over the old one untold, would
+	// have no later start say which senses it had.
+	it("have no entry of its own written over one naming no session until it was told, and are told at its next start", async () => {
+		const env = noNode();
+		const unnamed = [keptOn(thisMachine(env))];
+		fixture.unsent = (message) => message.customType === SENSES_CARRIED;
+		const first = await startSession(env, {}, unnamed);
+		expect(keptOf(first.entries), "kept before it was told").toEqual([]);
+		fixture.unsent = undefined;
+
+		const again = await startSession(env, {}, [
+			...unnamed,
+			...asLogged(first.entries),
+		]);
+
+		expect(
+			toldOf(again.sent),
+			"though the first start's presence stands",
+		).toEqual([
+			expect.objectContaining({
+				message: expect.objectContaining({
+					content: expect.stringContaining(`${SAID.id}: ${SAID.said}`),
+				}),
+			}),
+		]);
+		expect(keptOf(again.entries), "kept once told").toEqual([
+			expect.objectContaining({ senses: [], session }),
+		]);
+	});
+
+	// What it took up stands in its presence whether or not it could be
+	// told, so the log says so at once and no later start takes it twice.
+	it("stand and are kept as said here where it took them up and couldn't be told", async () => {
+		const env = noNode();
+		fixture.unsent = (message) => message.customType === SENSES_CARRIED;
+
+		const { sent, entries } = await startSession(env, {}, [
+			keptOn("elsewhere"),
+		]);
+
+		expect(toldOf(sent)).toEqual([]);
+		expect(ownPresence()?.wanting).toEqual([SAID]);
+		expect(keptOf(entries)).toEqual([
+			expect.objectContaining({ senses: [SAID], machine: thisMachine(env) }),
+		]);
 	});
 
 	// pi forks a session by copying its log under a new id, and the fork

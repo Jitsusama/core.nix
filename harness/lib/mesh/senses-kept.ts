@@ -33,13 +33,22 @@
  * than a carry happens. Where a node keeps the presences, it removes a
  * session's as its connection closes, and the session's log keeps what
  * it last said only as its runtime ends, for one start to take
- * (worker-presences.ts). So a runtime killed with no shutdown, as an
- * uncaught error or a kill nothing catches ends one, a second such end
- * after a presence was taken, or a presence older than a file of it
- * would have stood, started again holding no sense, and its start kept
- * that it held none over the only copy of them. The groups it had
- * joined were read from its log by then (heard-kept.ts), and this file
- * reads an entry kept here as that one does.
+ * (worker-presences.ts). So each of these started again holding no
+ * sense, and its start kept that it held none over the only copy of
+ * them:
+ *
+ * - a runtime killed with no shutdown, as an uncaught error or a kill
+ *   nothing catches ends one, and a second such end after a kept
+ *   presence was taken;
+ * - a hosted conversation closed and opened again, or begun again in
+ *   its host, whose presence goes with it on any machine (runs.ts);
+ * - a session started again after its ended presence lapsed.
+ *
+ * The groups it had joined were read from its log by then
+ * (heard-kept.ts), and this file reads an entry kept here as that one
+ * does. So a sense now outlasts its session's end as its groups do:
+ * the session holds it from its next start until it lowers it, and is
+ * told so at each start that reads one from its log.
  *
  * An entry is its session's alone, as there: pi forks a session by
  * copying its log under a new id, and a fork runs beside the session
@@ -67,10 +76,9 @@
  * never read stays there: this tells nothing of it.
  */
 
-import { isMachineName } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { count, verb } from "../ui/count.ts";
-import { isSessionNamed, type StartedOn } from "./heard-kept.ts";
+import { isKeptMachine, isSessionNamed, type StartedOn } from "./heard-kept.ts";
 import { type Sense, sensesIn } from "./sense.ts";
 
 /** The log entry that keeps the senses a session's conversation said. */
@@ -217,8 +225,9 @@ interface Said {
 
 /**
  * What the newest {@link SENSES_KEPT} entry says: nothing where it
- * names no machine a machine can be named by, or names a session by
- * anything but a plain id.
+ * names no machine a machine can be named by, at a host name's length
+ * at most since the session is told it, or names a session by anything
+ * but a plain id.
  */
 function newestKept(entries: readonly unknown[]): Said | undefined {
 	for (let at = entries.length - 1; at >= 0; at--) {
@@ -229,7 +238,7 @@ function newestKept(entries: readonly unknown[]): Said | undefined {
 			entry.customType === SENSES_KEPT
 		) {
 			const data = entry.data;
-			if (!isRecord(data) || !isMachineName(data.machine)) return undefined;
+			if (!isRecord(data) || !isKeptMachine(data.machine)) return undefined;
 			const senses = sensesIn(data.senses).filter((one) => one.watch !== true);
 			const said = { senses, machine: data.machine };
 			if (data.session === undefined) return said;
@@ -262,7 +271,7 @@ export function carriedSaid(
 	if (many === 0) return undefined;
 	const listed = told.map((one) => `${one.id}: ${one.said}`).join("\n");
 	if (!takesSensesUp(carried)) {
-		return `This session's log last kept its senses on this machine without naming the session that kept them, so none was taken up: a session forked from another starts with that one's log, and they may be that one's. It holds ${count(many, "sense")} that ${verb(many, "doesn't", "don't")} stand in its presence:\n${listed}\nmesh_sense want says one again, in the words after its id here, and its first word then says where what it names stands, not that it moved.`;
+		return `This session's log last kept its senses on this machine without naming the session that kept them, so none was taken up: a session forked from another starts with that one's log, and they may be that one's. Its log holds ${count(many, "sense")} that ${verb(many, "doesn't", "don't")} stand in its presence:\n${listed}\nmesh_sense want says one again, in the words after its id here, and its first word then says where what it names stands, not that it moved.`;
 	}
 	const there = carried.from === "carried";
 	const senses = many === 1 ? "sense" : `${many} senses`;

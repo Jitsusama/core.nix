@@ -832,7 +832,8 @@ export function localPeer(at: Surroundings): Peer {
 	const forPerson = (want: Want) => wantsThePerson(want.kind);
 	const personal = () => [...wanting.values()].filter(forPerson);
 	// What it wants word of from outside, as its last presence said it,
-	// or as its log kept it on the machine it was carried from.
+	// or as its log kept it: on the machine it was carried from, or
+	// here where no presence of it is left.
 	const senses = new Map<string, Sense>(
 		(at.carriedSenses ?? sensesIn(before?.wanting)).map((one) => [one.id, one]),
 	);
