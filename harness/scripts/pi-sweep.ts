@@ -119,6 +119,7 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import { livingHyphae } from "../extensions/quest-workflow/sessions/living-hyphae.ts";
 import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
 	judgedProviders,
@@ -135,6 +136,10 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import {
+	noteAsides,
+	takeKeptWorkAndLog,
+} from "../extensions/work-integration/sweep-kept-work.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
@@ -460,8 +465,10 @@ export async function sweepOutside({
 			...liveQuestClaims(questsRoot),
 			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
 		}),
-		swept: (paths, branchesGone, asides) =>
-			forgetTrees(questsRoot, paths, branchesGone, asides),
+		swept: (paths, branchesGone, asides) => {
+			noteAsides(asides);
+			return forgetTrees(questsRoot, paths, branchesGone, asides);
+		},
 		fencedGit: true,
 		...readsAsked(env, { told: (why) => tell(`sweep ${why}`) }),
 		...(restsAfterASweep(env) ? { restMs: SWEEP_REST_MS } : {}),
@@ -487,6 +494,14 @@ export async function sweepOutside({
 	// Last, once every take of a run that had its turn is made, so no
 	// tree goes by a row ended this run (sweep-rows.ts).
 	if (end === "ran" || end === "partly") {
+		// Work kept for ended sessions goes once past its days, paced as
+		// an idle take is (sweep-kept-work.ts).
+		const kept = await takeKeptWorkAndLog({
+			living: () => livingHyphae(questsRoot),
+			between: () => pauseBetweenIdleTakes(ioPressure),
+			standsDownFor: () => standsDownNow(call, env),
+		});
+		for (const line of kept) tell(line);
 		const rows = await endRowsAndLog();
 		for (const line of rows.lines) tell(line);
 		if (rows.trouble !== undefined) troubles.push(rows.trouble);
