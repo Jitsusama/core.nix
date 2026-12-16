@@ -33,7 +33,7 @@ use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Te
 mod bulk_asked;
 mod looks;
 mod mark_named;
-mod may_be_given;
+pub(crate) mod may_be_given;
 mod named_in;
 mod pi_carry_said;
 
