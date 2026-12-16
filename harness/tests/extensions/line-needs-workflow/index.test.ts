@@ -47,7 +47,7 @@ const { lineNeedIn, lineNeedText, lineSha } = await import(
 const { readLines } = await import(
 	"../../../lib/internal/quest/documents/person-lines.ts"
 );
-const { announceNeedDoor } = await import("../../../lib/mesh/need-door.ts");
+const { announceNeedRoad } = await import("../../../lib/mesh/need-road.ts");
 const { sessionAddress } = await import("../../../lib/mesh/address.ts");
 
 const SESSION = "019b2f1e-0000-7000-8000-00000000000a";
@@ -119,16 +119,16 @@ function config(body: object): void {
 	);
 }
 
-/** A session on the workflow, on the mesh unless `door` is false, with what it did. */
-function session(over: { hasUI?: boolean; door?: boolean } = {}) {
+/** A session on the workflow, on the mesh unless `road` is false, with what it did. */
+function session(over: { hasUI?: boolean; road?: boolean } = {}) {
 	const pi = fakePi();
 	const counted: Held[] = [];
 	const put: { about: string; text: string }[] = [];
 	onLineCounted(pi.events, async (row) => {
 		counted.push(row);
 	});
-	if (over.door !== false) {
-		announceNeedDoor(pi.events, () => async (need) => {
+	if (over.road !== false) {
+		announceNeedRoad(pi.events, () => async (need) => {
 			put.push(need);
 			return { sent: true, message: "9c41d2aa", reached: ["T3RN01"], said: "" };
 		});
@@ -257,7 +257,7 @@ describe("a line typed to a session on the workflow", () => {
 			release = resolve;
 		});
 		answers["deep-1"] = BEYOND;
-		const { pi, reads, ends, rests } = session({ door: false });
+		const { pi, reads, ends, rests } = session({ road: false });
 		rests();
 
 		await reads(WORDS);

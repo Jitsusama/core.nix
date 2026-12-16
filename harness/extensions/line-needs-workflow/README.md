@@ -42,8 +42,8 @@ listens, and nothing system-wide is kept.
 3. **It is carried** where it asks beyond: `lib/mesh/line-need.ts`
    builds the need's text from the record (the words whole between
    two marks, when, the session and quest typed to, the machine, how
-   it came, the sha256 of the words) and the mesh's door
-   (`lib/mesh/need-door.ts`) sends it as a finding to the one live
+   it came, the sha256 of the words) and the need's road
+   (`lib/mesh/need-road.ts`) sends it as a finding to the one live
    cell that works on what it is about, the road `mesh_send` takes
    for a need. It goes once: the same words that went already, from
    this session at any time or from any session of the machine in the

@@ -8,7 +8,7 @@
  * carried line already: a need that comes back as a cell's first words
  * is not judged again, so one line makes one need. It is judged against
  * the session's mission, and where it asks beyond, its need is built
- * from the record and put through the mesh's door, once: the same
+ * from the record and put on the need's road, once: the same
  * words that went already, from this session at any time or from any
  * session of the machine in the last day, are held back.
  *
@@ -37,7 +37,7 @@ import {
 	lineNeedText,
 	lineSha,
 } from "../../lib/mesh/line-need.ts";
-import type { NeedDoor } from "../../lib/mesh/need-door.ts";
+import type { NeedRoad } from "../../lib/mesh/need-road.ts";
 import {
 	type Complete,
 	type JudgeModel,
@@ -126,10 +126,10 @@ export interface Ports {
 	/** The session's mission, read as the line arrives. */
 	mission(): Mission;
 	readonly complete: Complete;
-	/** The mesh's door now, or none while the session is off the mesh. */
-	door(): NeedDoor | undefined;
+	/** The need's road now, or none while the session is off the mesh. */
+	road(): NeedRoad | undefined;
 	/**
-	 * The sums of this session's lines on their way through the door
+	 * The sums of this session's lines on the need's road
 	 * now, one set for the session's life. A line is in the session's log
 	 * as sent only once the mesh has answered, so lines judged at once
 	 * would each read the log as it was and pass the cap together; these
@@ -190,14 +190,14 @@ export function holdsSecret(words: string): boolean {
 	return scrubSecrets(words).text !== words;
 }
 
-/** Put a need through `door`, a throw read as a refusal. */
+/** Put a need on `road`, a throw read as a refusal. */
 async function put(
-	door: NeedDoor,
+	road: NeedRoad,
 	about: string,
 	text: string,
-): ReturnType<NeedDoor> {
+): ReturnType<NeedRoad> {
 	try {
-		return await door({ about, text });
+		return await road({ about, text });
 	} catch (error) {
 		return {
 			sent: false,
@@ -304,7 +304,7 @@ export async function carryLine(
 		return;
 	}
 	const before = await ports.wentBefore(sha);
-	// Nothing waits from here to the door, so lines judged at once each
+	// Nothing waits from here to the send, so lines judged at once each
 	// see the ones before them on their way.
 	const under = ports.sending;
 	const sent = sentIn(typed.log());
@@ -327,15 +327,15 @@ export async function carryLine(
 		);
 		return;
 	}
-	const door = ports.door();
-	if (door === undefined) {
+	const road = ports.road();
+	if (road === undefined) {
 		stays("this session is not on the mesh");
 		return;
 	}
 	under.add(sha);
 	try {
 		const went = await put(
-			door,
+			road,
 			about,
 			lineNeedText({
 				at,

@@ -23,7 +23,7 @@ import {
 	lineNeedText,
 	lineSha,
 } from "../../../lib/mesh/line-need.ts";
-import type { NeedPut, NeedWent } from "../../../lib/mesh/need-door.ts";
+import type { NeedPut, NeedWent } from "../../../lib/mesh/need-road.ts";
 
 const AT = Date.parse("2026-12-16T04:25:10.000Z");
 const NOW = AT + 2_300;
@@ -39,7 +39,7 @@ function world(
 	over: {
 		answers?: Record<string, string | undefined>;
 		went?: NeedWent | Error;
-		door?: boolean;
+		road?: boolean;
 		carries?: Ports["carries"];
 		home?: boolean;
 		branch?: unknown[];
@@ -111,8 +111,8 @@ function world(
 			home: over.home ?? false,
 		}),
 		complete,
-		door: () =>
-			over.door === false
+		road: () =>
+			over.road === false
 				? undefined
 				: async (need) => {
 						put.push(need);
@@ -435,7 +435,7 @@ describe("a line that asks beyond and goes nowhere", () => {
 	});
 
 	it("stays where the session is off the mesh", async () => {
-		const { told, counted, read } = world({ door: false });
+		const { told, counted, read } = world({ road: false });
 
 		await read();
 
@@ -447,7 +447,7 @@ describe("a line that asks beyond and goes nowhere", () => {
 		expect(told).toMatchObject([{ act: true }]);
 	});
 
-	it("stays where the door itself fails", async () => {
+	it("stays where the road itself fails", async () => {
 		const { counted, read } = world({ went: new Error("the node hung up") });
 
 		await read();
@@ -614,7 +614,7 @@ describe("a line that stays with its session's quest", () => {
 		["judged the quest's own", { answers: { "light-1": WITHIN } }, "within"],
 		["nothing could judge", { answers: {} }, "unjudged"],
 		["its session has no model for", { own: null }, "unjudged"],
-		["the mesh refused", { door: false }, "stayed"],
+		["the mesh refused", { road: false }, "stayed"],
 		[
 			"the hour's cap held back",
 			{

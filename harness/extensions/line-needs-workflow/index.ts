@@ -7,7 +7,7 @@
  * session's own loop (`judge.ts`) against the session's mission
  * (`mission.ts`), and one that asks beyond is carried (`carry.ts`): its
  * need is built from the record, never written by a model, put through
- * the mesh's door, and the session is told where it went (`told.ts`).
+ * the need's road, and the session is told where it went (`told.ts`).
  * Which sessions' lines may leave their machine is the machine's to
  * say (`settings.ts`), read afresh at each line. A line that stays
  * with its session's quest, and a carried line that reaches a session
@@ -38,7 +38,7 @@ import { lineWords } from "../../lib/internal/session/said-behind.ts";
 import { isSaidLine } from "../../lib/internal/session/said-line.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
-import { findNeedDoor } from "../../lib/mesh/need-door.ts";
+import { findNeedRoad } from "../../lib/mesh/need-road.ts";
 import { carryLine, LINE_JUDGED, type Typed } from "./carry.ts";
 import { type Carried, carriedIn, holdCarried, holdTyped } from "./held.ts";
 import { missionOf, questOf } from "./mission.ts";
@@ -99,7 +99,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 	if (isSubagent(env) || !bus) return;
 	/** The lines still on their road, waited on as the session ends. */
 	const going = new Set<Promise<void>>();
-	/** The sums of the lines on their way through the mesh's door now. */
+	/** The sums of the lines on the need's road now. */
 	const sending = new Set<string>();
 	/** Whether a run is under way, which a note can be steered into. */
 	let running = false;
@@ -170,7 +170,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 						ctx.sessionManager.getSessionName() ?? `a session in ${ctx.cwd}`,
 					),
 				complete: runSideCompletion,
-				door: () => findNeedDoor(bus),
+				road: () => findNeedRoad(bus),
 				sending,
 				wentBefore: (sha) => wentBefore(sha, Date.now()),
 				count: (row) => {
