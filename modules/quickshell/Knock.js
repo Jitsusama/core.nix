@@ -207,11 +207,14 @@ function knock(alarms, held) {
 // 2026-12-16). It says which notices it was for, `ids`, by their
 // numbers and no word of theirs, so a knock is counted by what it was
 // for against each notice's own record.
+// His safe word's line names none and reads none, so it is said
+// whatever came with it.
 function said(became, alarms, since, ids) {
+    if (became === "knocked" && alarms) {
+        return "notices: knocked for Joel's safe word";
+    }
     const those = ids.length === 1 ? `notice ${ids[0]}, which needs Joel`
         : `notices ${ids.join(", ")}, which need Joel`;
-    if (became !== "knocked") {
-        return `notices: held the knock for ${those}, ${since}`;
-    }
-    return alarms ? "notices: knocked for Joel's safe word" : `notices: knocked for ${those}`;
+    return became === "knocked" ? `notices: knocked for ${those}`
+        : `notices: held the knock for ${those}, ${since}`;
 }

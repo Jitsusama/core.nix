@@ -180,14 +180,14 @@ Singleton {
             // remakes no reader's row of it.
             const card = cardOf(daemon.held[key]);
             const now = LiveNotice.past(notice, card);
-            let came = false;
+            let arrived = false;
             made[id] = was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
             if (notice.live) {
                 nowLive[id] = LiveNotice.kept(live[id], LiveNotice.of(notice,
                     said => daemon.ask(said), then => Quickshell.activationToken(then), card));
                 if (!(id in heardOpen)) {
                     heardOpen[id] = true;
-                    came = arriving;
+                    arrived = arriving;
                     if (arriving)
                         arrivals.push(id);
                 }
@@ -202,7 +202,7 @@ Singleton {
             // Raised since it was last heard, not as the shell first
             // hears it, so a restart raises none; and what knocks is one
             // that came or was raised (Knock.js's heard).
-            const heard = Knock.heard(was, now, came);
+            const heard = Knock.heard(was, now, arrived);
             if (heard.raised)
                 raises.push({ id: id, at: notice.raisedAt });
             if (heard.chimes)
@@ -271,7 +271,7 @@ Singleton {
         for (const id of arrivals)
             came(live[id], made[id]);
         // One that needs Joel, or his safe word, knocks (Knocks.qml).
-        Knocks.chime(chimes.length > 0, alarms, chimes);
+        Knocks.chime(alarms, chimes);
         daemon.noted("saying", saying);
     }
 

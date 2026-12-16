@@ -58,7 +58,7 @@ ShellRoot {
     function chimed(chimes, alarms, after) {
         const before = Niri.spawns.length;
         root.time += after ?? 2000;
-        Knocks.chime(chimes, alarms, chimes ? [7] : []);
+        Knocks.chime(alarms, chimes ? [7] : []);
         return Niri.spawns.slice(before);
     }
 

@@ -229,7 +229,7 @@ QtObject {
         Expect.same("a knock is said for whom it was, by each notice's number, and one "
             + "held with why",
             [Knock.said("knocked", false, "", [7]), Knock.said("knocked", false, "", [7, 9]),
-                Knock.said("knocked", true, "", [7]), Knock.said("knocked", true, "", []),
+                Knock.said("knocked", true, "", [7]), Knock.said("knocked", true, ""),
                 Knock.said("locked", false, "since his screen is locked", [7])],
             ["notices: knocked for notice 7, which needs Joel",
                 "notices: knocked for notices 7, 9, which need Joel",

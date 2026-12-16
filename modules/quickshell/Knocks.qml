@@ -85,10 +85,12 @@ Singleton {
             SessionLines.shellSays(Sessions.behindTheLock, Sessions.stillAnHour));
     }
 
-    // `ids` are the notices that chime, which the journal's line names.
-    function chime(chimes, alarms, ids) {
+    // `ids` are the notices that chime, none where none does, which the
+    // journal's line names: whether one chimes is read from them, so the
+    // line never names a notice the knock wasn't for, nor none.
+    function chime(alarms, ids) {
         const sound = Options.sounds.addressed ?? "";
-        if (!Knock.due({ chimes: chimes, alarms: alarms, sound: sound }))
+        if (!Knock.due({ chimes: ids.length > 0, alarms: alarms, sound: sound }))
             return;
         const became = Knock.knock(alarms, held(sound));
         const kind = Knock.kind(alarms, became);
