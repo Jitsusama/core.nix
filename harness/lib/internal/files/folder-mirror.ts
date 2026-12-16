@@ -105,10 +105,10 @@ const FOLDER_SETTLED_MS = 1000;
 export interface MirroredFiles<T> {
 	/** The ending of a file the mirror keeps, such as `.json`. */
 	readonly suffix: string;
-	/** The file at a path, parsed on the thread; none when unreadable. */
-	read(path: string): T | undefined;
-	/** The file at a path, parsed off the thread; none when unreadable. */
-	readOff(path: string): Promise<T | undefined>;
+	/** A path's file parsed on the thread, handed what it read as (reread.ts); none unreadable. */
+	read(path: string, was?: T): T | undefined;
+	/** A path's file parsed off the thread, handed what it read as; none when unreadable. */
+	readOff(path: string, was?: T): Promise<T | undefined>;
 	/**
 	 * Follow the folder `dir` through what already follows it once for
 	 * every process, telling `events` each file; none when nothing does,

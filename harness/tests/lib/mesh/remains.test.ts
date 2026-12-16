@@ -96,6 +96,28 @@ describe("a cell's remains as they are said", () => {
 		expect(said).toContain("It left no words of its own.");
 	});
 
+	it("names what it asks the person, gone from their list as it ends", () => {
+		const said = remainsSaid({
+			...REMAINS,
+			asks: [
+				{
+					kind: "approval",
+					said: "Held for your word: conclude the tide table",
+					since: "2026-12-16T16:36:30.000Z",
+				},
+			],
+		});
+		expect(said).toContain(
+			"It asks the person 1 thing that only it could take an answer to, gone from their list as it ends: «Held for your word: conclude the tide table» (asked 2026-12-16T16:36Z).",
+		);
+		expect(said, "before what an answer means").toMatch(
+			/asks again what still needs their word\. ONE ANSWER:/u,
+		);
+		expect(remainsSaid(REMAINS), "nothing where it asks nothing").not.toContain(
+			"It asks the person",
+		);
+	});
+
 	it("says a count it could not read as not known, never as none", () => {
 		const said = remainsSaid({
 			...REMAINS,

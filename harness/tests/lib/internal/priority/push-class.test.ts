@@ -7,6 +7,7 @@ import {
 	markedStepsOf,
 	valuesAtSteps,
 } from "../../../../lib/internal/priority/step-variable.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 
 /** The class each step of a command sees, as the queue reads it. */
 function classesAtSteps(command: string, inherited?: string) {
@@ -15,7 +16,11 @@ function classesAtSteps(command: string, inherited?: string) {
 
 describe("the class a walk of World's objects gives World's push gate", () => {
 	const home = "/home/j";
-	const inWorld = { cwd: `${home}/world/trees/w-main/src`, home };
+	const inWorld = {
+		...BEFORE_TOLD,
+		cwd: `${home}/world/trees/w-main/src`,
+		home,
+	};
 
 	it("reads the class set before the walk's own command", () => {
 		// 27 November, 17:24: a class-0 fetch written this way waited
@@ -104,7 +109,7 @@ describe("the class a walk of World's objects gives World's push gate", () => {
 		expect(
 			pushClassOf(
 				`export WORLD_PUSH_CLASS=1; cd ${home}/world/trees/a/src && git fetch origin main`,
-				{ home },
+				{ ...BEFORE_TOLD, home },
 			),
 		).toBe(1);
 		expect(

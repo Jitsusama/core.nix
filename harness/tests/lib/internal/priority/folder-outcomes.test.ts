@@ -43,7 +43,7 @@ describe("the machine's queue folder", () => {
 			undefined,
 			file,
 			undefined,
-			world,
+			() => world,
 		);
 		const fetch = (id: string, over: Partial<Job> = {}) =>
 			job(id, {
@@ -124,7 +124,7 @@ describe("the machine's queue folder", () => {
 			undefined,
 			file,
 			undefined,
-			world,
+			() => world,
 		);
 		const fetch = (id: string, over: Partial<Job> = {}) =>
 			job(id, {
