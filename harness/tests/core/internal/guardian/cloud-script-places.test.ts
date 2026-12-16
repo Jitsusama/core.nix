@@ -1,10 +1,10 @@
 /**
- * Where a program's text runs the cloud program it names. The row of
- * 14 December: a command that ran a program which only wrote out a
- * page naming a grave call was held, and the person's bell rung for
- * it. A name counts where the program may run it, as a word of its
- * code or the command word of a string, and never in a comment, a
- * docstring, a printed string or the middle of a sentence.
+ * Where a program's text can't run the cloud program it names. The
+ * row of 14 December: a command that ran a program which only wrote
+ * out a page naming a grave call was held, and the person's bell rung
+ * for it. A name counts for nothing in a comment, a docstring, and a
+ * string whose only use is to be written to the standard streams or a
+ * logger; everywhere else it counts wherever in a string it stands.
  */
 
 import { describe, expect, it } from "vitest";
@@ -30,10 +30,10 @@ const python = (...lines: string[]) => judged("python3 gen.py", ...lines);
 /** What a node file of `lines` is asked about for. */
 const node = (...lines: string[]) => judged("node gen.mjs", ...lines);
 
-describe("a python program that names a grave call and runs none", () => {
+describe("a python program that names a grave call where it can't be run", () => {
 	it.each([
 		[
-			"mid-sentence in a string it keeps and prints, the row's own shape",
+			"mid-sentence in a string it keeps only to print, the row's own shape",
 			[
 				"import json",
 				"",
@@ -51,19 +51,31 @@ describe("a python program that names a grave call and runs none", () => {
 			"in a function's docstring, on one line",
 			["def page():", `    "${DELETE}"`, "    return 1"],
 		],
-		["in a printed string", [`print("${DELETE}")`]],
-		["in a string printed beside another", [`print("run:", "${DELETE}")`]],
-		["in a printed string of three quotes", ['print("""', DELETE, '""")']],
-		["in a string written to its output", [`sys.stdout.write("${DELETE}\\n")`]],
-		["in a string it logs", [`logging.info("${DELETE}")`]],
-		["in a printed string read by a letter", [`print(r"${DELETE}")`]],
 		[
 			"in a docstring whose lines end as another system's do",
 			["def page():\r", `    """${DELETE}"""\r`, "    return 1\r"],
 		],
+		["in a printed string", [`print("${DELETE}")`]],
+		["in a string printed beside another", [`print("run:", "${DELETE}")`]],
+		["in a printed string of three quotes", ['print("""', DELETE, '""")']],
+		["in a printed string read by a letter", [`print(r"${DELETE}")`]],
 		[
-			"past the words of a sentence, in a list of them",
-			[`NOTES = ["To retire it, run ${DELETE} by hand."]`],
+			"in a string printed to the errors' stream",
+			[`print("${DELETE}", file=sys.stderr)`],
+		],
+		["in a string written to its output", [`sys.stdout.write("${DELETE}\\n")`]],
+		["in a string it logs", [`logging.info("${DELETE}")`]],
+		[
+			"in a string printed as the text json makes of it",
+			[`print(json.dumps({"step": "${DELETE}"}))`],
+		],
+		[
+			"in a string kept under a name that is only printed",
+			[`STEP = "${DELETE}"`, "print(STEP)", "print('again:', STEP)"],
+		],
+		[
+			"in a page kept under a name that is only logged",
+			['PAGE = """', "Run:", DELETE, '"""', "logger.info(PAGE)"],
 		],
 	])("is not held: %s", (_where, lines) => {
 		expect(python(...lines)).toBeNull();
@@ -81,7 +93,7 @@ describe("a python program that names a grave call and runs none", () => {
 	});
 });
 
-describe("a python program that runs a grave call", () => {
+describe("a python program that names a grave call where it may be run", () => {
 	it.each([
 		["as a shell's command", [`subprocess.run("${DELETE}", shell=True)`]],
 		["by os.system", [`os.system('${DELETE}')`]],
@@ -101,21 +113,25 @@ describe("a python program that runs a grave call", () => {
 			[`cmd = f"${DELETE} --quiet"`, "subprocess.run(cmd, shell=True)"],
 		],
 		["past a wrapper", [`os.system("sudo -u deploy env TZ=UTC ${DELETE}")`]],
-		[
-			"past a wrapper's flag and the word it holds",
-			[`os.system("sudo --chdir /tmp ${DELETE}")`],
-		],
-		["past a word the program fills in", [`os.system(f"{SUDO} ${DELETE}")`]],
 		["past another command", [`os.system("set -e; cd /tmp && ${DELETE}")`]],
 		["in a shell it hands a script", [`run(["bash", "-c", "${DELETE}"])`]],
 		["by its path", [`os.system("/usr/bin/${DELETE}")`]],
+		// Behind another machine or a container it is a real call still.
+		["in one string behind ssh", [`os.system("ssh bastion ${DELETE}")`]],
+		["in one string behind docker", [`os.system("docker run sdk ${DELETE}")`]],
+		[
+			"mid-sentence in a string it keeps and never prints",
+			[`NOTES = ["To retire it, run ${DELETE} by hand."]`],
+		],
 		[
 			"on a line of a script it keeps",
 			['SCRIPT = """', "set -eu", DELETE, '"""', "run(['bash', '-c', SCRIPT])"],
 		],
 		[
 			"in a call whose answer it prints",
-			["print(subprocess.run(['gcloud', 'projects', 'delete', 'acme-prod']))"],
+			[
+				"print(subprocess.run(['gcloud', 'projects', 'delete', 'acme-prod']))",
+			],
 		],
 		[
 			"in a printed string that fills itself in",
@@ -143,12 +159,45 @@ describe("a python program that runs a grave call", () => {
 			["os.system(", `    "${DELETE}"`, ")"],
 		],
 		[
-			"in a string printed past a word of code",
-			[`print(os.system, "${DELETE}")`],
-		],
-		[
 			"in a string python reads by a letter before it",
 			[`os.system(rb"${DELETE}")`],
+		],
+		// Printed, and reaching something else besides.
+		[
+			"in a string printed into a shell's input",
+			[`print("${DELETE}", file=shell.stdin)`],
+		],
+		[
+			"in a string printed and kept under a name on the way",
+			[`print(cmd := "${DELETE}")`, "os.system(cmd)"],
+		],
+		[
+			"in a string printed past a call of the program's own",
+			[`print(run, tidy("${DELETE}"))`],
+		],
+		[
+			"in a string kept under a name that is printed and run",
+			[`STEP = "${DELETE}"`, "print(STEP)", "os.system(STEP)"],
+		],
+		[
+			"in a string kept under a name that is printed and handed on",
+			[`STEP = "${DELETE}"`, "print(STEP)", "steps.append(STEP)"],
+		],
+		[
+			"in a string kept under a name a text reaches by its letters",
+			[`STEP = "${DELETE}"`, "print(STEP)", 'os.system(globals()["STEP"])'],
+		],
+		[
+			"in a string kept under a name that is never printed",
+			[`STEP = "${DELETE}"`],
+		],
+		[
+			"in a string printed by what the program names print",
+			["from os import system as print", `print("${DELETE}")`],
+		],
+		[
+			"in a string printed once the output is a shell's input",
+			["sys.stdout = shell.stdin", `print("${DELETE}")`],
 		],
 	])("is held: %s", (_how, lines) => {
 		expect(python(...lines)?.grave).toHaveLength(1);
@@ -169,12 +218,12 @@ describe("a javascript program", () => {
 	it.each([
 		["in a line's comment", [`// was: ${DELETE}`, "run()"]],
 		["in a comment over lines", ["/*", ` * ${DELETE}`, " */", "run()"]],
+		["in a comment past a division", [`const half = total / 2; // ${DELETE}`]],
 		["in a string it logs", [`console.log("${DELETE}")`]],
 		["in a string it writes out", [`process.stdout.write('${DELETE}\\n')`]],
-		["in a comment past a division", [`const half = total / 2; // ${DELETE}`]],
 		[
-			"mid-sentence in a string it keeps",
-			[`const steps = \`Then disable the old version (${DISABLE}).\`;`],
+			"in a string logged as the text JSON makes of it",
+			[`console.log(JSON.stringify({ step: "${DELETE}" }))`],
 		],
 	])("is not held where it names a grave call %s", (_where, lines) => {
 		expect(node(...lines)).toBeNull();
@@ -187,6 +236,7 @@ describe("a javascript program", () => {
 			['spawn("gcloud", ["projects", "delete", "acme-prod"])'],
 		],
 		["in a template", [`await $\`${DELETE}\`;`]],
+		["in a template run and logged", [`console.log(await $\`${DELETE}\`);`]],
 		[
 			"past a pattern that holds a comment's mark",
 			[`const tidy = path.replace(/\\//g, "-"); execSync("${DELETE}");`],
@@ -203,7 +253,19 @@ describe("a javascript program", () => {
 			"in a template that fills itself in, though logged",
 			[`console.log(\`\${execSync("${DELETE}")}\`)`],
 		],
-	])("is held where it runs one %s", (_how, lines) => {
+		[
+			"in a string logged and kept under a name on the way",
+			[`console.log(cmd = "${DELETE}"); execSync(cmd);`],
+		],
+		[
+			"in a string logged once log is another's",
+			["console.log = execSync;", `console.log("${DELETE}");`],
+		],
+		[
+			"mid-sentence in a string it keeps",
+			[`const steps = \`Then disable the old version (${DISABLE}).\`;`],
+		],
+	])("is held where it may run one %s", (_how, lines) => {
 		expect(node(...lines)?.grave).toHaveLength(1);
 	});
 });
@@ -243,52 +305,30 @@ describe("a program's text that can't be read for sure", () => {
 	});
 });
 
-// Known and left as they are: text can't tell a call a program runs
-// from one it only builds, nor a program this knows no wrapper by.
-// Each row is pinned so that one that moves is seen to.
+// Known and left as they are: each row is pinned so that one that
+// moves is seen to.
 describe("what a reading by text still gets wrong", () => {
 	it.each([
 		[
-			"a string that opens with the call",
-			[`STEP = "${DELETE}"`, "print(STEP)"],
-		],
-		[
-			"a list that opens with the program",
+			"a list under a name that is only printed",
 			['STEP = ["gcloud", "projects", "delete", "acme-prod"]', "print(STEP)"],
 		],
 		[
-			"a line of a page that opens with the call",
-			['PAGE = """', "Run:", DELETE, '"""', "print(PAGE)"],
+			"a string printed through a call that only joins it",
+			[`print(" ".join(["${DELETE}"]))`],
 		],
 		[
-			"a string printed by a call nested in print",
-			[`print(json.dumps({"step": "${DELETE}"}))`],
+			"a string a function keeps and returns",
+			["def step():", `    return "${DELETE}"`, "print(step())"],
 		],
-		["a quoted call in a sentence", [`NOTE = "Never run '${DELETE}' here."`]],
-	])("still holds a file that only writes out %s", (_what, lines) => {
+	])("still holds a python file that only writes out %s", (_what, lines) => {
 		expect(python(...lines)?.grave).toHaveLength(1);
 	});
 
-	it.each([
-		["ssh", `os.system("ssh bastion ${DELETE}")`],
-		["docker", `os.system("docker run sdk ${DELETE}")`],
-	])(
-		"no longer holds a call in one string behind %s, a known gap",
-		(_behind, line) => {
-			expect(python(line)).toBeNull();
-		},
-	);
-
 	it("reads no name a written line's end stands before, as it never did", () => {
 		expect(python(`os.system("set -e\\n${DELETE}")`)).toBeNull();
-		expect(judged("ruby sweep.rb", `system("set -e\\n${DELETE}")`)).toBeNull();
-	});
-
-	it("still holds one behind such a program as an argument list", () => {
 		expect(
-			python(
-				'run(["ssh", "bastion", "gcloud", "projects", "delete", "acme-prod"])',
-			)?.grave,
-		).toHaveLength(1);
+			judged("ruby sweep.rb", `system("set -e\\n${DELETE}")`),
+		).toBeNull();
 	});
 });

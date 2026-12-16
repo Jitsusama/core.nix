@@ -5,8 +5,8 @@
  * person a walk to the session to learn which command, and a
  * session told only the file's name could not tell a slip from a
  * wrong reading of text the file only writes out. A file that names
- * a call only mid-sentence, in a comment, a docstring or a printed
- * string is no longer held at all.
+ * a call only in a comment, a docstring or a string it does nothing
+ * with but print is no longer held at all.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -160,11 +160,11 @@ describe("what a session is told of a change found in a program's script", () =>
 		);
 	});
 
-	it("says why a call a file only builds is held, what is not, and whose it is to tell which", async () => {
+	it("says why words a file only keeps are held, what is not, and whose it is to tell which", async () => {
 		const line = await told("python3 rotate.py");
 
 		expect(line).toContain(
-			"A program's file is read by its text: a call it builds as a command's first words is held as one it runs is, and words in a comment, a docstring, a printed string or the middle of a sentence are not; which of the two this is, is the person's to tell.",
+			"A program's file is read by its text, so words it only keeps or builds are held as a call it runs is, though not a comment's, a docstring's or a plain print's; which of the two this is, is the person's to tell.",
 		);
 		// Nobody is shown anything where a session has no screen and
 		// its person is not away, as here.
