@@ -35949,20 +35949,21 @@ mod tests {
     }
 
     // A worker is a machine others may administer, so what it may begin
-    // here has a bound: the sixty-fifth of its own standing is refused
-    // and said. One stands while it is shared here and for a day after
-    // it was begun, since a quest whose README says it ended is shared
-    // here no longer within a look, and a worker ending each it began
-    // would else begin any number. And none is begun on the link that
-    // refused one: a worker says a quest whole only when it is new to the
-    // link, so one taken up later on the same link would come in part.
+    // here has a bound, as many as it names on one link: the next is
+    // refused and said. One stands while shared here and a day after it
+    // was begun, or a worker ending each it began would begin any number.
+    // The worker ends it too, naming no more on a link than may stand. None
+    // is begun on a link that refused one: it says a quest whole only once.
     #[test]
-    fn a_worker_begins_no_more_than_sixty_four_quests_standing_here() {
+    fn a_worker_begins_no_more_quests_standing_here_than_it_names_on_a_link() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
-        let ids: Vec<String> = (0..65)
-            .map(|n| format!("QEST-20261204-ROOK{n:02}"))
-            .collect();
+        for n in 1..MOST_NAMED {
+            let id = format!("QEST-20261204-R{n:05}");
+            let begun = skiff.places.begin_for("tern", &id).ok();
+            assert_eq!(begun, Some(Begun::Taken), "quest {n} is taken up");
+        }
+        let ids = ["QEST-20261204-ROOK00", "QEST-20261204-ROOK01"].map(str::to_owned);
         for id in &ids {
             shared(&tern, id, "# Begun there\n");
         }
@@ -35976,7 +35977,7 @@ mod tests {
         talk(&mut near, &mut far);
 
         let taken = begun();
-        assert_eq!(taken.len(), 64, "sixty-four are taken up");
+        assert_eq!(taken.len(), 1, "one more is taken up, the last of the most");
         let refused = ids.iter().find(|id| !taken.contains(id)).expect("one");
         assert_eq!(readme(&skiff, refused), None, "the next is refused");
         assert!(
@@ -35984,12 +35985,11 @@ mod tests {
             "and isn't shared here"
         );
         let said = crate::lines::said()[before..].join("\n");
-        assert!(
-            said.contains(&format!("tern, a worker, began {refused} past the 64")),
-            "and said: {said}"
-        );
+        let past = format!("tern, a worker, began {refused} past the {MOST_NAMED}");
+        assert!(said.contains(&past), "and said: {said}");
 
         skiff.places.ledgers().stop(&taken[0]).expect("stopped");
+        tern.places.ledgers().stop(&taken[0]).expect("ended");
         talk(
             &mut skiff.exchange(&tern).for_worker(),
             &mut tern.exchange(&skiff),
