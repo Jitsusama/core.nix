@@ -2,8 +2,11 @@
  * A hosted conversation with no screen, bound as pi's RPC mode binds
  * one: its extensions get no interface, and what they ask of pi's
  * command context (a new session, a fork, a reload, an end) goes to the
- * runtime or the host that holds it.
+ * runtime or the host that holds it. Its session is marked as drawing
+ * nothing, so what it would have drawn is said where its machine's
+ * node reads it (lib/internal/session/no-screen.ts).
  */
+import { boundWithNoScreen } from "../../lib/internal/session/no-screen.ts";
 import type { AgentSessionRuntime } from "./pi-session.ts";
 import type { SessionHost } from "./session-host.ts";
 
@@ -33,6 +36,8 @@ export async function bindHeadless(
 ): Promise<void> {
 	const session = runtime.session;
 	const sessionId = session.sessionId;
+	// Before its extensions are bound, so the first panel one raises is said.
+	boundWithNoScreen(sessionId);
 	await session.bindExtensions({
 		mode: "rpc",
 		commandContextActions: {

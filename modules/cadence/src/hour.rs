@@ -60,7 +60,8 @@ use measures::{Class, Measure, nones_reader};
 use moved::moved;
 use owing::{ask_claims, file_asking};
 pub use owing::{
-    closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, withdrawn,
+    closed_together, held_to_a_fix, held_when_fixed, hold_forgotten_by, hold_holder, unasked_now,
+    withdrawn,
 };
 use records::{RECORD_READ, tail};
 
@@ -1375,7 +1376,8 @@ fn spend_watch_read(
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
 /// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
 /// budgets, and the one of the machines' list, left out only where a pass's collection, under a
-/// heartbeat within the quarter hour of `now`, says it rents nothing.
+/// heartbeat no more than a quarter hour behind `now` or five minutes ahead of it, says it
+/// rents nothing.
 fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
     let mut judged = vec![
@@ -1803,6 +1805,9 @@ mod tests {
             (None, Some(status.as_str())),
             (Some(rentless), Some(stopped.as_str())),
             (Some(rentless), None),
+            // A status that reads and says no heartbeat vouches for
+            // nothing (round 20261216T041313, F17).
+            (Some(rentless), Some("{}")),
         ] {
             let unread = spend_watch_judged(collection, status, now);
             assert_eq!(
@@ -1846,6 +1851,15 @@ mod tests {
                 (_, true) => priced.clone(),
             })
         });
+        // The pair itself: a status handed back as the collection, or
+        // one file asked twice, leaves all three unjudged too, so the
+        // measures alone hold neither (round 20261216T041313, F1, F5).
+        assert_eq!(
+            (collection.as_deref(), status.as_deref()),
+            (Some(priced.as_str()), Some(beat(16 * 60).as_str())),
+            "the hour's read gave other than the collection a pass left under the status \
+             that stood before it"
+        );
         let judged = spend_watch_judged(collection.as_deref(), status.as_deref(), now);
         assert_eq!(
             judged

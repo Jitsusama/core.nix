@@ -143,10 +143,18 @@ the receptor feeds cells in place of their polling:
 of at most as many cells as a tie holds, so a source that moves every
 second weighs no more than one that moves each minute. It counts what
 senses were told, not the items a receptor's feeding passes to a cell,
-which the `fed` kind says. Both are held in memory and start again from
-none when the node does. Like `wanted`, neither is a field of a
-receptor's file, so a file that says one is malformed and left out. The
-records' watchers, and the cells', are told as `sensed_by` moves with a
+which the `fed` kind says. `sensed_by` is counted from what the node
+holds in memory. `fed` outlasts a start within a UTC day: the node
+keeps how many feedings each source's receptor counted, and no cell's
+name, in `fed.json` in a folder `sensed` beside the receptors' folder,
+written as `sensed.json` is, as a feeding counts and once a minute at
+the most. A node that starts on the UTC day that file names adds what
+it holds to what its own ties count, a feeding of the file's last hour
+from its minute and an older one from its hour. A node that starts on
+another day counts from none, and one that stops within a minute of
+its last write loses what it counted since. Like `wanted`, neither is
+a field of a receptor's file, so a file that says one is malformed and
+left out. The records' watchers, and the cells', are told as `sensed_by` moves with a
 gathering and as a feeding counts, not as one leaves its hour or its
 day. `mycelium cells` says them as `sensed by N cells, fed them H this
 hour, T today`, or `sensed by no cell` where none senses it and it fed

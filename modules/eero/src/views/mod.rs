@@ -21,6 +21,7 @@ mod internet;
 mod json;
 mod marks;
 mod mesh;
+mod missed;
 pub mod names;
 mod nodes;
 mod profiles;
@@ -31,6 +32,7 @@ pub mod theme;
 mod traffic;
 
 pub use clock::{Clock, changes_in, span_on_desktop};
+pub use missed::Missed;
 pub use text::Ink;
 
 /// A rate given in Mb/s as plain text, as every view sets one, for a line
@@ -130,7 +132,7 @@ pub fn text(
     clock: &Clock,
     ink: &Ink,
     room: Room,
-) -> Result<String, String> {
+) -> Result<String, Missed> {
     let page = match view {
         View::Status => home::page(model, clock),
         View::Nodes => nodes::all(model, clock),
@@ -168,8 +170,8 @@ pub fn text(
 
 /// A view as JSON: the record's own slice of it, under the record's own
 /// names, with when it was read and whether eero was answering.
-pub fn json(view: &View, model: &HomeNetwork) -> Result<String, String> {
-    match view {
+pub fn json(view: &View, model: &HomeNetwork) -> Result<String, Missed> {
+    let slice = match view {
         View::Status => home::json(model),
         View::Nodes => nodes::all_json(model),
         View::Node(name) => nodes::one_json(model, find_node(model, name)?),
@@ -192,7 +194,8 @@ pub fn json(view: &View, model: &HomeNetwork) -> Result<String, String> {
         }
         View::Sqm => internet::sqm_json(model),
         View::Events => events::json(model),
-    }
+    };
+    Ok(slice?)
 }
 
 /// The record as one node holds it: that node alone, and the devices on
@@ -422,14 +425,16 @@ fn shown(name: &str) -> String {
 /// The one of `things` (a `kind`, such as a node, its plural `kinds`)
 /// whose id is `asked`, or else whose name is, as `is_named` reads it.
 /// Two whose names read the same once drawn are refused, each by its id,
-/// rather than one picked for the other.
+/// rather than one picked for the other. A name that finds none is
+/// refused with the names there are, and the line that shows the nearest
+/// of them, or else lists them: `eero` and the kind's plural.
 fn named_one<'a, T>(
     things: &'a [T],
     asked: &str,
     [kind, kinds]: [&str; 2],
     id: impl Fn(&T) -> &str,
     name: impl Fn(&T) -> &str,
-) -> Result<&'a T, String> {
+) -> Result<&'a T, Missed> {
     if let Some(thing) = things.iter().find(|thing| id(thing) == asked) {
         return Ok(thing);
     }
@@ -453,23 +458,22 @@ fn named_one<'a, T>(
                 })
                 .collect();
             let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            Err(format!(
-                "no {kind} is called {asked}; the {kinds} are {}",
-                listed(&names)
-            ))
+            Err(Missed::new(format!("no {kind} is called {asked}"))
+                .because(format!("the {kinds} are {}", listed(&names)))
+                .try_nearest(&format!("eero {kinds}"), asked, &names))
         }
         many => {
             let ids: Vec<&str> = many.iter().map(|thing| id(thing)).collect();
-            Err(format!(
-                "{} {kinds} are called {asked}: {}; name one by its id",
-                many.len(),
-                listed(&ids)
-            ))
+            Err(
+                Missed::new(format!("{} {kinds} are called {asked}", many.len()))
+                    .because(format!("{}; name one by its id", listed(&ids)))
+                    .try_this(format!("eero {kinds}")),
+            )
         }
     }
 }
 
-fn find_node<'a>(model: &'a HomeNetwork, name: &str) -> Result<&'a Node, String> {
+fn find_node<'a>(model: &'a HomeNetwork, name: &str) -> Result<&'a Node, Missed> {
     named_one(
         &model.nodes,
         name,
@@ -488,7 +492,7 @@ fn profile_name(profile: &Profile) -> &str {
         .unwrap_or(&profile.id)
 }
 
-fn find_profile<'a>(model: &'a HomeNetwork, name: &str) -> Result<&'a Profile, String> {
+fn find_profile<'a>(model: &'a HomeNetwork, name: &str) -> Result<&'a Profile, Missed> {
     named_one(
         &model.profiles,
         name,
@@ -500,12 +504,14 @@ fn find_profile<'a>(model: &'a HomeNetwork, name: &str) -> Result<&'a Profile, S
 
 /// The device on now that a name or hardware address names. One not on now
 /// is refused with where and when it last was: by the clock when there is
-/// one, as every page says a time, and as eero's own time when not.
+/// one, as every page says a time, and as eero's own time when not. A
+/// name no device answers to is refused with the line that shows the
+/// nearest device on now, or else lists them all.
 fn find_device<'a>(
     model: &'a HomeNetwork,
     name: &str,
     clock: Option<&Clock>,
-) -> Result<&'a Device, String> {
+) -> Result<&'a Device, Missed> {
     if let Some(device) = model
         .devices
         .iter()
@@ -520,44 +526,60 @@ fn find_device<'a>(
         .iter()
         .any(|device| device.mac.eq_ignore_ascii_case(name))
     {
-        return Err(off_now(model, name, clock).unwrap_or_else(|| format!("{name} isn't on now")));
+        return Err(off_now(model, name, clock).unwrap_or_else(|| isnt_on_now(name)));
     }
     let called =
         |device: &&Device| answers_to(name, [&device.name, &device.nickname, &device.hostname]);
     let matches: Vec<&Device> = model.devices.iter().filter(called).collect();
     match matches.as_slice() {
         [one] => Ok(one),
-        [] => Err(off_now(model, name, clock)
-            .unwrap_or_else(|| format!("no device on now is called {name}"))),
+        [] => Err(off_now(model, name, clock).unwrap_or_else(|| {
+            let names: Vec<Cow<'_, str>> = model.devices.iter().map(device_name).collect();
+            let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+            Missed::new(format!("no device on now is called {name}")).try_nearest(
+                "eero devices",
+                name,
+                &names,
+            )
+        })),
         many => {
             let each: Vec<String> = many
                 .iter()
                 .map(|d| format!("{} on {}", d.mac, shown(location(model, d.node.as_deref()))))
                 .collect();
             let each: Vec<&str> = each.iter().map(String::as_str).collect();
-            Err(format!(
-                "{} devices are called {name}: {}; name one by its hardware address",
-                many.len(),
-                listed(&each)
-            ))
+            Err(
+                Missed::new(format!("{} devices are called {name}", many.len()))
+                    .because(format!(
+                        "{}; name one by its hardware address",
+                        listed(&each)
+                    ))
+                    .try_this("eero devices"),
+            )
         }
     }
 }
 
+/// A device eero knows that isn't on now, where the record says no more
+/// of it, with the line that lists those that aren't.
+fn isnt_on_now(name: &str) -> Missed {
+    Missed::new(format!("{name} isn't on now")).try_this("eero devices")
+}
+
 /// Why a device eero knows isn't shown: it isn't on now, and where and
 /// when it last was.
-fn off_now(model: &HomeNetwork, name: &str, clock: Option<&Clock>) -> Option<String> {
+fn off_now(model: &HomeNetwork, name: &str, clock: Option<&Clock>) -> Option<Missed> {
     let off = match off_devices(model, name).as_slice() {
         [] => return None,
         [one] => *one,
         many => {
             let macs: Vec<&str> = many.iter().map(|device| device.mac.as_str()).collect();
-            return Some(format!(
-                "{} devices that aren't on now are called {name}: {}; name one by its \
-                 hardware address",
-                many.len(),
-                listed(&macs)
-            ));
+            let what = format!(
+                "{} devices that aren't on now are called {name}",
+                many.len()
+            );
+            let why = format!("{}; name one by its hardware address", listed(&macs));
+            return Some(Missed::new(what).because(why).try_this("eero devices"));
         }
     };
     let mut last = Vec::new();
@@ -570,10 +592,11 @@ fn off_now(model: &HomeNetwork, name: &str, clock: Option<&Clock>) -> Option<Str
             None => at.to_string(),
         });
     }
+    let missed = isnt_on_now(name);
     Some(if last.is_empty() {
-        format!("{name} isn't on now")
+        missed
     } else {
-        format!("{name} isn't on now; it was last on {}", last.join(", "))
+        missed.because(format!("it was last on {}", last.join(", ")))
     })
 }
 

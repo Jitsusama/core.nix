@@ -8,3 +8,8 @@ What `../says_what_it_starts_under.rs` keeps apart from itself:
   the machine's whole measure; and the link read anew once it ends,
   the log told once that it did. The held reading is freed by its
   case and by no clock.
+- `read_where_looked.rs`: a build's file read at the place its look
+  found, the link, or a link among the build's folders, pointed
+  anew between the look and the read not followed anew. Each case
+  moves the way itself at that step, by no clock, and asks after
+  that the way did move.

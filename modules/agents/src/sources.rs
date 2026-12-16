@@ -445,10 +445,19 @@ impl Inputs {
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
+        // The addresses a presence names a kept ask under as held for
+        // its session's wake, and whether every such session is parked.
+        let mut holding: HashMap<String, bool> = HashMap::new();
         for one in &live {
             let Some(presence) = one.presence() else {
                 continue;
             };
+            let names = presence.get("heldAsks").and_then(Value::as_array);
+            if names.is_some_and(|names| self.kept_wants.holds(one.address(), names)) {
+                let parked = one.lives() == session::Lives::Parked;
+                let stands = holding.entry(capitals(one.address())).or_insert(parked);
+                *stands &= parked;
+            }
             let wanting = presence.get("wanting").and_then(Value::as_array);
             let quiet = one.lives() == session::Lives::Running
                 && one.reachable()
@@ -486,6 +495,9 @@ impl Inputs {
             .map(|(address, _)| address.clone())
             .collect();
         let stands = |address: &str| {
+            if let Some(parked) = holding.get(address) {
+                return wants::kept::Heard::Holding { parked: *parked };
+            }
             if anew.iter().any(|one| one == address) {
                 return wants::kept::Heard::Anew;
             }
@@ -1874,6 +1886,52 @@ pub(crate) mod tests {
             paths,
             (Instant::now(), ms),
         )
+    }
+
+    /// What SKIFF asks stands through its session's park where its
+    /// presence names the ask as held for its wake (the harness's
+    /// `heldAsks`), said parked and silent well past the time one
+    /// taken back has; a parked session that names none has taken its
+    /// ask back, and one naming another raising holds another ask.
+    #[test]
+    fn what_a_parked_session_holds_for_its_wake_stands_while_its_presence_names_it() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-park-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut asking = skiff_asking();
+        asking["presence"]["wants"]["ask"]["raised"] = json!(2);
+        let parked = |names: Value| {
+            let mut inputs = Inputs::default();
+            let said = json!({"records": [asking.clone()]});
+            let _ = heard_at(&mut inputs, &paths, Heard::Sessions(said), NOON);
+            let mut resting = skiff_anew();
+            resting["key"] = json!("session:a");
+            resting["standing"] = json!("parked");
+            if !names.is_null() {
+                resting["presence"]["heldAsks"] = names;
+            }
+            let later = NOON + 10 * wants::kept::BACK_FOR_MS;
+            for at in [NOON + 1_000, later] {
+                let said = json!({"records": [resting.clone()]});
+                let _ = heard_at(&mut inputs, &paths, Heard::Sessions(said), at);
+            }
+            let stood = skiff_want(&inputs, later)?;
+            Some(["unheard", "parked", "rings"].map(|part| stood[part].clone()))
+        };
+        let named =
+            |raised: u8| json!([{"want": "question@2026-12-15T12:00:00.000Z", "raised": raised}]);
+        assert_eq!(
+            parked(named(2)),
+            Some([json!(true), json!(true), json!(false)]),
+            "an ask its parked session names as held for its wake left his list, or isn't \
+             said unheard, parked and silent"
+        );
+        assert_eq!(
+            (parked(Value::Null), parked(named(1))),
+            (None, None),
+            "an ask its parked session names no more, or names another raising of, stood on"
+        );
+        let _ = fs::remove_dir_all(&folder);
     }
 
     /// A session started anew under SKIFF's address, as the node says

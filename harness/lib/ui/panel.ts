@@ -7,13 +7,15 @@
  *
  * Delegates to prompt/prompt-single.ts and prompt/prompt-tabbed.ts
  * for the interactive implementations. Shared layout helpers live in
- * panel/panel-layout.ts.
+ * panel/panel-layout.ts. A single prompt that names its choices, in a
+ * session whose pi draws nothing, is said rather than drawn, by
+ * panel/panel-said.ts.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
+import { drawsNothing } from "../internal/session/no-screen.ts";
 import {
-	type GivenAnswer,
 	sessionWants,
 	WANT_AFTER_MS,
 	type WantAsk,
@@ -22,7 +24,7 @@ import {
 import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
-import { optionValue } from "./option-list.ts";
+import { pickedOf, promptSaid, UNTITLED_WANT } from "./panel/panel-said.ts";
 import { elsewhereVerdict, showSinglePrompt } from "./prompt/prompt-single.ts";
 import { showTabbedPrompt } from "./prompt/prompt-tabbed.ts";
 import { showWorkspacePrompt } from "./prompt/prompt-workspace.ts";
@@ -44,9 +46,6 @@ import type {
 	WorkspacePromptConfig,
 	WorkspaceResult,
 } from "./types.ts";
-
-/** The line a prompt with no title is waited on with. */
-const UNTITLED_WANT = "Waiting for your answer";
 
 /** How long after a sign of the person they count as at the window. */
 const AT_IT_MS = 60_000;
@@ -87,16 +86,23 @@ function wantAfter(): number {
  * or null on cancel (Escape). Left unanswered it says the session
  * wants its person (see `lib/internal/session/wants.ts`): after a
  * glance's wait where somebody may be at its window, at once where
- * its window says nobody is.
+ * its window says nobody is. With no interface it answers as
+ * cancelled, but where it is a question whose asker named its choices
+ * and its session's host bound it with no screen: there it is said
+ * whole with its want, and answered by the want's id
+ * (`panel/panel-said.ts`).
  */
 export async function promptSingle(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 ): Promise<PromptResult | null> {
-	if (!ctx.hasUI) return null;
+	const ask = config.want?.ask;
+	if (!ctx.hasUI) {
+		const said = ask && config.want?.kind === "question" && drawsNothing(ctx);
+		return said ? promptSaid(ctx, config, ask) : null;
+	}
 	const kind = config.want?.kind ?? "approval";
 	const said = config.want?.said ?? config.title ?? UNTITLED_WANT;
-	const ask = config.want?.ask;
 	const asked = config.want?.asked;
 	if (!ask) {
 		return waitedOn(
@@ -140,28 +146,13 @@ async function askedElsewhereToo(
 			...ask,
 			take: (answer) => {
 				if (given) return;
-				given = resultOf(config, answer);
+				given = pickedOf(config, answer);
 				if (given) away.abort();
 			},
 		},
 		config.want?.asked,
 	);
 	return given ?? result;
-}
-
-/** What picking `answer` in this prompt would have answered, if it can. */
-function resultOf(
-	config: SinglePromptConfig,
-	answer: GivenAnswer,
-): PromptResult | undefined {
-	if ("value" in answer) return { type: "option", value: answer.value };
-	const editor = config.options?.find((one) => one.opensEditor);
-	if (!editor) return undefined;
-	return {
-		type: "option",
-		value: optionValue(editor),
-		editorText: answer.other,
-	};
 }
 
 /**

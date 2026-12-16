@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import {
 	MAC_HIDDEN,
 	MAC_PROGRAMS,
@@ -11,6 +12,8 @@ import {
 	MACH_ALLOWED,
 	seatbeltProfile,
 } from "../../../../lib/internal/fence/fence-seatbelt.ts";
+
+import { deciding } from "./support/mac-profile.ts";
 
 const same = (path: string) => path;
 
@@ -452,5 +455,75 @@ describe("what a fenced command reaches beyond its files", () => {
 				`${hidden} is hidden after the mounts`,
 			).toBeGreaterThan(mounted);
 		}
+	});
+
+	// The Mac's own list closes the browsers' profiles. The key pi caches
+	// to open Chrome's sealed cookies lies outside them, so the row in
+	// the package's list is what closes it here, where the key is there.
+	it("hides the key that opens Chrome's sealed cookies by the package's own row, after every mount", () => {
+		const home = "/Users/j";
+		const key = `${home}/.config/agentic-harness/chrome-cookie-key`;
+		const mounts = fenceArgs(
+			{ home, runtimeDir: undefined },
+			{
+				kind: (path) => {
+					if (path === key) return "file";
+					return key.startsWith(`${path}/`) ? "folder" : undefined;
+				},
+				entries: (folder) => (folder === home ? [".config"] : []),
+			},
+		);
+		const { profile } = seatbeltProfile(mounts, {
+			sockets: [],
+			real: same,
+			home,
+		});
+
+		// Read as sandbox-exec reads it, from where a run's text hands it over.
+		expect(deciding(`\nexec ${profile}`, key, "file-read*")).toBe(
+			`(deny file-read* file-write* (literal "${key}"))`,
+		);
+		expect(
+			deciding(
+				`\nexec ${profile}`,
+				`${home}/.config/pi/settings.json`,
+				"file-read*",
+			),
+			"the settings beside it still read",
+		).toMatch(/^\(allow /);
+
+		// Strict refuses every read in the home but a file's metadata, so
+		// there the row is what keeps the key's name and size.
+		const { profile: strict } = seatbeltProfile(mounts, {
+			sockets: [],
+			real: same,
+			home,
+			homeReads: [],
+		});
+		expect(deciding(`\nexec ${strict}`, key, "file-read-metadata")).toBe(
+			`(deny file-read-metadata (literal "${key}"))`,
+		);
+	});
+
+	// Each a folder beside the one Chrome's own channel keeps, which a
+	// rule on that one doesn't reach: a rule matches whole names.
+	it.each([
+		"Library/Application Support/Google/Chrome Beta",
+		"Library/Application Support/Google/Chrome Dev",
+		"Library/Application Support/Google/Chrome Canary",
+		"Library/Application Support/Chromium",
+	])("hides the profile a Mac's browser keeps at %s", (kept) => {
+		const home = "/Users/j";
+		const { profile } = seatbeltProfile(["--bind", home, home], {
+			sockets: [],
+			real: same,
+			home,
+		});
+
+		const cookies = `${home}/${kept}/Default/Cookies`;
+
+		expect(deciding(`\nexec ${profile}`, cookies, "file-read*")).toBe(
+			`(deny file-read* file-write* (subpath "${home}/${kept}"))`,
+		);
 	});
 });

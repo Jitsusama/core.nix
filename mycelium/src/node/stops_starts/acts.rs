@@ -116,18 +116,23 @@ impl Acting {
 /// machine, and that machine is another than its own that the
 /// arming file names.
 pub(super) fn due<'a>(line: &'a Line, may: &May) -> Option<&'a str> {
+    due_to(line, may, Act::Stop)
+}
+
+/// The machine a look's `line` has an armed node `act` on, where it
+/// `may`: the node is the one to act, its watch would do that with
+/// a machine, and that machine is another than its own that the
+/// arming file names.
+pub(super) fn due_to<'a>(line: &'a Line, may: &May, act: Act) -> Option<&'a str> {
     let would = line.would.as_ref().filter(|_| line.acts)?;
-    let machine = would
-        .machine
-        .as_deref()
-        .filter(|_| would.act == Act::Stop)?;
+    let machine = would.machine.as_deref().filter(|_| would.act == act)?;
     (machine != line.machine && may.contains_key(machine)).then_some(machine)
 }
 
 /// How a machine is stopped: the program asked, the place it knows
 /// the machine by, and whom it is told asks.
 #[derive(Debug, PartialEq, Eq)]
-struct ToStop {
+pub(super) struct ToStop {
     provider: String,
     place: String,
     asker: String,
@@ -151,7 +156,7 @@ pub(super) enum Ended {
 
 impl Ended {
     /// What the node's log is told of `machine`'s asking.
-    fn said(&self, machine: &str) -> String {
+    pub(super) fn said(&self, machine: &str) -> String {
         match self {
             Self::Stopped => format!(
                 "stopped {machine} by its look: its watch held one fewer of it, the machine's \
@@ -227,7 +232,7 @@ impl<S: Store> Shared<S> {
     /// the one provider the node asks, and only of a machine whose
     /// own record says this node made it: the file's word and the
     /// machine's must meet, though neither alone is believed.
-    async fn how_to_stop(
+    pub(super) async fn how_to_stop(
         &self,
         machine: &str,
         outside: Option<&Outside>,
@@ -322,7 +327,7 @@ impl<S: Store> Shared<S> {
         acting: Acting,
         folder: PathBuf,
     ) {
-        let ended = self.stop_held_nothing(&machine, outside.as_ref()).await;
+        let ended = (self.stop_left_nothing(&machine, outside.as_ref(), &folder)).await;
         acting.end(&machine, Instant::now());
         said!("{}", ended.said(&machine));
         let at = Timestamp::now().to_string();
