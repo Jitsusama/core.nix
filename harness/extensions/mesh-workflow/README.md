@@ -65,10 +65,9 @@ Pieces, so a change to one piece touches that piece's note.
   waiting to cross elsewhere (`forRealm`) is shown to nobody.
 - **Scope:** a group a peer is in because of its work rather
   than because it joined: its quest's, named down the parent
-  chain from the root (`#quest/5gv2ah/luq49e`), each
-  repository's its work is in (`#repo/agentic-harness-pi`),
-  and each orchestration's it is in
-  (`#orchestration/wcjqsg`). A message to `#quest/5gv2ah`
+  chain from the root (`#quest/5gv2ah/luq49e`), and each
+  repository's its work is in (`#repo/agentic-harness-pi`).
+  A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
 - **Orchestration:** a quest marked `orchestrator: true`, played

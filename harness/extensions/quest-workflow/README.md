@@ -90,8 +90,8 @@ shipped and tested.
   the loaded one, still carries from before 16 December. While
   one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
-  those sessions join `#orchestration/<address>` and name it in
-  presence as `orchestratedBy`, with nothing else wired. Each
+  those sessions name it in presence as `orchestratedBy`, with
+  nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
   once when that section changes, unless its own quest names

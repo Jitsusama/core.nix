@@ -171,28 +171,14 @@ describe("routeByRule", () => {
 		]);
 	});
 
-	it("stays in the sender's orchestration before its quest when nobody hears either", () => {
-		const orchestrated = {
-			...sender,
-			scopes: [...sender.scopes, "#orchestration/5gv2ah"],
-		};
-		expect(routeByRule("fyi", orchestrated, everyone).to).toEqual([
-			"#orchestration/5gv2ah",
-		]);
-	});
-
-	it("goes to the orchestration when another peer in it hears", () => {
-		const orchestrated = {
-			...sender,
-			scopes: ["#orchestration/wcjqsg", "#quest/wcjqsg/luq49e"],
-		};
-		const head = presence(
-			"s-head",
-			["WCJQSG"],
-			["#orchestration/wcjqsg", "#quest/wcjqsg"],
-		);
-		expect(routeByRule("fyi", orchestrated, [...everyone, head]).to).toEqual([
-			"#orchestration/wcjqsg",
+	// A session under a marked quest is in its quest's group and no
+	// other for that mark, so what it sends nowhere reaches the head of
+	// that quest as it reaches any peer on a quest above: by the quest.
+	it("goes to the nearest quest above when the only peer that hears is on it, marked or not", () => {
+		const below = { ...sender, scopes: ["#quest/wcjqsg/luq49e"] };
+		const head = presence("s-head", ["WCJQSG"], ["#quest/wcjqsg"]);
+		expect(routeByRule("fyi", below, [...everyone, head]).to).toEqual([
+			"#quest/wcjqsg",
 		]);
 	});
 

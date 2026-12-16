@@ -3,9 +3,8 @@
 **Orchestration:** a quest marked `orchestrator: true` (the
 quest tool's `orchestrate`) is played by the session with it
 loaded, which orchestrates every quest below it up to the
-next marked one. Those sessions are in
-`#orchestration/<address>`, and their presence names it as
-`orchestratedBy`; `to: orchestrator` reaches it without its
+next marked one. The presence of those sessions names it as
+`orchestratedBy`, and they are put in no group for it; `to: orchestrator` reaches it without its
 address. On a quest with no orchestrator above it,
 `orchestrator` reaches its hub from use instead: the live
 cell on a quest above its own that it talks with most, each
