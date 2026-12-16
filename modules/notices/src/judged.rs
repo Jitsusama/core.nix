@@ -55,7 +55,8 @@ const BEGUN: &str = "x-meeting-begun";
 /// since they're waiting on him; any other told of is important, a
 /// reminder before its start, an invitation he hasn't answered and one
 /// he holds alone, since nobody is stuck but he asked to be reminded.
-/// None where it says neither, as any other notice.
+/// None where it says neither as a yes or a no, so one whose hints
+/// came in another shape is placed as before, never as what needs him.
 fn meeting(notice: &Notice) -> Option<Kind> {
     let says = |name: &str| notice.hints.get(name).and_then(Value::as_bool);
     let (others, begun) = (says(WITH_OTHERS), says(BEGUN));
@@ -125,10 +126,14 @@ pub struct Senders {
     pub stopping: BTreeSet<String>,
     /// Those whose notices the daemon can't tell the kind of, so it says
     /// none and the shell places them as it did: a call's, which says
-    /// neither that it rings nor that it was missed, and the calendar's
-    /// where one doesn't say how its meeting stands.
+    /// neither that it rings nor that it was missed.
     #[serde(default)]
     pub unsaid: BTreeSet<String>,
+    /// Those whose notice is a meeting's, judged by what it says of how
+    /// the meeting stands and by nothing else, so no other sender
+    /// becomes what needs him by saying the same: the calendar's.
+    #[serde(default)]
+    pub meetings: BTreeSet<String>,
 }
 
 /// What every arrival is judged by.
@@ -223,17 +228,14 @@ impl Judge {
     /// is said for those the shell places itself: its own that For You
     /// lists as what they ask, and a sender's the daemon can't tell the
     /// kind of (`unsaid`). A meeting's is the kind its own hints make it
-    /// ([`meeting`]).
+    /// ([`meeting`]), and none where it says none.
     fn kind_as(&self, notice: &Notice, to: Option<To>) -> Option<Kind> {
         let name = notice.app.to_lowercase();
-        if notice.listed() {
+        if notice.listed() || self.senders.unsaid.contains(&name) {
             return None;
         }
-        if let Some(kind) = meeting(notice) {
-            return Some(kind);
-        }
-        if self.senders.unsaid.contains(&name) {
-            return None;
+        if self.senders.meetings.contains(&name) {
+            return meeting(notice);
         }
         let critical = notice.urgency == Urgency::Critical;
         let stops = self.senders.stopping.contains(&name) || notice.category == SAFE_WORD;
@@ -479,16 +481,22 @@ mod tests {
         assert_eq!(kind_of("Tuple", Urgency::Normal, ""), None);
     }
 
-    /// The kind a meeting's notice is judged, saying whether Joel is in
-    /// it with `others` and whether it has `begun`, where it says each.
-    fn kind_of_meeting(others: Option<bool>, begun: Option<bool>) -> Option<Kind> {
-        let mut one = from("Calendar", Urgency::Normal);
-        for (name, said) in [(WITH_OTHERS, others), (BEGUN, begun)] {
-            one.hints
-                .extend(said.map(|yes| (name.to_owned(), Value::Bool(yes))));
+    /// The kind a notice from `app` is judged that says of a meeting
+    /// whether Joel is in it with `others` and whether it has `begun`,
+    /// where it says each, by the names the shell's piece says them.
+    fn kind_saying(app: &str, others: Option<Value>, begun: Option<Value>) -> Option<Kind> {
+        let mut one = from(app, Urgency::Normal);
+        for (name, said) in [("x-meeting-others", others), ("x-meeting-begun", begun)] {
+            one.hints.extend(said.map(|said| (name.to_owned(), said)));
         }
         addressing().judge(&mut one, false);
         one.notice_kind
+    }
+
+    /// The kind the calendar's notice is judged, saying each as a yes or
+    /// a no where it says it.
+    fn kind_of_meeting(others: Option<bool>, begun: Option<bool>) -> Option<Kind> {
+        kind_saying("Calendar", others.map(Value::Bool), begun.map(Value::Bool))
     }
 
     #[test]
@@ -501,14 +509,14 @@ mod tests {
         assert_eq!(kind_of_meeting(no, no), important, "one he was asked to");
         assert_eq!(kind_of_meeting(None, yes), important, "who's in it unsaid");
         assert_eq!(kind_of_meeting(None, None), None, "how it stands unsaid");
-        // Said again in place as it starts, it's what needs him by then.
-        let judge = addressing();
-        let mut told = from("Calendar", Urgency::Normal);
-        told.hints.insert(WITH_OTHERS.into(), Value::Bool(true));
-        told.hints.insert(BEGUN.into(), Value::Bool(false));
-        assert_eq!(judge.kind(&told), important, "before its start");
-        told.hints.insert(BEGUN.into(), Value::Bool(true));
-        assert_eq!(judge.kind(&told), Some(Kind::Needs), "as it starts");
+        // Said in any other shape, neither is a yes: it's placed as before.
+        let word = || Some(Value::String("true".into()));
+        assert_eq!(kind_saying("Calendar", word(), word()), None, "as words");
+        // No other sender becomes what needs him by saying the same.
+        let says = || Some(Value::Bool(true));
+        let passes = Some(Kind::NoReaction);
+        assert_eq!(kind_saying("mail", says(), says()), passes, "any other's");
+        assert_eq!(kind_saying("Tuple", says(), says()), None, "a call's");
     }
 
     #[test]
