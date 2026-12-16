@@ -103,6 +103,22 @@ describe("a wake of a worker machine's session the clock would park", () => {
 		},
 	);
 
+	it("comes back as itself once the file its machine lays says where a wake begins", () => {
+		const says = join(root, "says");
+		expect(wakeAstray(seat(root), {}, says)).toBe(WAKE_BEGINS_UNTOLD);
+
+		writeFileSync(says, "begins-where-held\n");
+
+		expect(wakeAstray(seat(root), {}, says)).toBeUndefined();
+	});
+
+	it("does not where that file says nothing of it, though its environment does", () => {
+		const says = join(root, "says");
+		writeFileSync(says, "keeps-sessions\n");
+
+		expect(wakeAstray(seat(root), TOLD, says)).toBe(WAKE_BEGINS_UNTOLD);
+	});
+
 	it("does not where the folder it runs in is gone", () => {
 		expect(wakeAstray(seat(join(root, "removed")), TOLD)).toBe(FOLDER_GONE);
 	});

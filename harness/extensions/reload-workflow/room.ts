@@ -68,17 +68,23 @@ import {
 	type AgainAnswer,
 	againCommand,
 	askAgain,
-	BEGINS_CARRIED_ENV,
+	BEGINS_CARRIED,
 	type BeginsCarried,
 	folderMisses,
 	fromBeforeAgain,
-	KEEPS_SESSIONS_ENV,
+	KEEPS_SESSIONS,
+	keepsUnsaid,
 	LAID_HARNESS,
 	laidElsewhere,
 	roomStartReads,
 	startMisses,
 	takeBackAgain,
 } from "../../lib/internal/reload/laid.ts";
+import {
+	launcherFile,
+	launcherReadFrom,
+	launcherSays,
+} from "../../lib/internal/reload/launcher-says.ts";
 import type { Loaded } from "../../lib/internal/reload/loaded.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
@@ -183,6 +189,11 @@ export interface RoomOptions {
 	/** The node's harness link. */
 	readonly link?: string;
 	/**
+	 * The file this machine lays of what its launcher says, read at
+	 * each judgement; `env` says it only where no file is laid.
+	 */
+	readonly saysAt?: string;
+	/**
 	 * The folder a start made again reads its conversation from: pi's
 	 * sessions folder itself, as a room's launcher names it.
 	 */
@@ -247,6 +258,7 @@ export function followLaid(
 	{
 		env = process.env,
 		link = LAID_HARNESS,
+		saysAt = launcherFile(),
 		startReads = roomStartReads(),
 		sitsRemoved = sitsInRemoved,
 		asksBegins = askBegins,
@@ -283,9 +295,12 @@ export function followLaid(
 	const session = ctx.sessionManager.getSessionId();
 	// Only a launcher that says it begins a carried session's start
 	// where it arrived is asked where; a look keeps its answer a while.
+	// Whether it says so is read at each judgement, as each of its
+	// words is: one laid since the session began may say another.
 	const begins = (asks: BeginsCarried["asks"]): BeginsCarried | undefined =>
-		env[BEGINS_CARRIED_ENV] === "1" ? { session, asks } : undefined;
-	const lookBegins = begins(askedWithin(asksBegins, BEGINS_KEPT_MS, now));
+		launcherSays(BEGINS_CARRIED, env, saysAt) ? { session, asks } : undefined;
+	const keptBegins = askedWithin(asksBegins, BEGINS_KEPT_MS, now);
+	const lookBegins = () => begins(keptBegins);
 	const place = spreadOf(session, spreadMs);
 	// When this runtime first saw another harness laid, the start of an
 	// idle seat's place in the spread.
@@ -482,7 +497,7 @@ export function followLaid(
 				}
 				// And the tree, which a run may have moved to another branch
 				// while the node was asked.
-				const moved = treeMoved(runsIn, env);
+				const moved = treeMoved(runsIn, env, saysAt);
 				if (moved !== undefined) {
 					clear = (await takeBack(socket)).ok;
 					retryAt = now() + heldMs;
@@ -503,6 +518,7 @@ export function followLaid(
 						begins: afresh,
 					},
 					env,
+					saysAt,
 				);
 				if (elsewhere !== undefined) {
 					clear = (await takeBack(socket)).ok;
@@ -617,18 +633,17 @@ export function followLaid(
 			return { laid, why };
 		};
 		if (olderFor === laid) return { laid, why: OLDER };
-		if (env[KEEPS_SESSIONS_ENV] !== "1") {
-			return keeps("its room keeps no conversation across a start");
+		if (!launcherSays(KEEPS_SESSIONS, env, saysAt)) {
+			return keeps(keepsUnsaid(launcherReadFrom(saysAt)), { says: saysAt });
 		}
 		try {
 			// One a carry brought, whose start made again would find no
 			// conversation: it would quit and nothing would come back.
 			// One with no record named yet is held below, for its log.
 			const lies = ctx.sessionManager.getSessionFile();
+			const begun = lookBegins();
 			const misses =
-				lies === undefined
-					? undefined
-					: startMisses(lies, startReads, lookBegins);
+				lies === undefined ? undefined : startMisses(lies, startReads, begun);
 			if (misses !== undefined) {
 				return keeps(misses, { lies, reads: startReads });
 			}
@@ -639,7 +654,7 @@ export function followLaid(
 			if (nowhere !== undefined) return keeps(nowhere, { folder: runsIn });
 			// One a sprout started whose tree has left its sprout's branch:
 			// its room would refuse to take the tree and begin outside it.
-			const moved = treeMoved(runsIn, env);
+			const moved = treeMoved(runsIn, env, saysAt);
 			if (moved !== undefined) {
 				return keeps(moved, { folder: runsIn }, { roads: roadsOf(moved) });
 			}
@@ -650,9 +665,10 @@ export function followLaid(
 					folder: runsIn,
 					record: lies,
 					reads: startReads,
-					begins: lookBegins,
+					begins: begun,
 				},
 				env,
+				saysAt,
 			);
 			if (elsewhere !== undefined) {
 				return keeps(elsewhere, { folder: runsIn }, { roads: BEGINS_ROADS });

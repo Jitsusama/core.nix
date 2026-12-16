@@ -32,6 +32,7 @@ import {
 	type BeginsCarried,
 	folderMisses,
 } from "../../lib/internal/reload/laid.ts";
+import { launcherFile } from "../../lib/internal/reload/launcher-says.ts";
 import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
 import { flagsLost } from "../../lib/internal/session/park.ts";
 
@@ -93,18 +94,21 @@ export function wakeDrops(args: readonly string[]): string[] {
  * Why a wake of `seat` would not come back as the session it is, or
  * nothing where everything read here says it would. Read from the
  * machine alone, starting no program, so a look asks it each minute.
+ * What its launcher says is read now, from the file at `saysAt` or,
+ * where none is laid, from `env`.
  */
 export function wakeAstray(
 	seat: Woken,
 	env: NodeJS.ProcessEnv = process.env,
+	saysAt: string = launcherFile(),
 ): string | undefined {
 	const lost = wakeDrops(seat.args);
 	if (lost.length > 0) return `its wake would drop ${lost.join(", ")}`;
 	const nowhere = folderMisses(seat.folder);
 	if (nowhere !== undefined) return nowhere;
-	const moved = treeMoved(seat.folder, env);
+	const moved = treeMoved(seat.folder, env, saysAt);
 	if (moved !== undefined) return moved;
-	return beginsElsewhere(seat, env) === undefined
+	return beginsElsewhere(seat, env, saysAt) === undefined
 		? undefined
 		: WAKE_BEGINS_UNTOLD;
 }

@@ -32,6 +32,7 @@ import { recordSays } from "../carry/begins.ts";
 import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
+import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
 
 /** The link a room's node lays its harness under, read as a session starts. */
 export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
@@ -45,6 +46,37 @@ export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
 export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
 
 /**
+ * Why a session stays where its launcher did not say so: what it is
+ * told is what was said as it began, since a launcher laid since may
+ * say it and this process still began without the word.
+ */
+export const LAUNCHER_UNSAID =
+	"this machine's launcher did not say, as this session began, that it keeps a conversation across a start";
+
+/**
+ * That it keeps a conversation across a start, as a launcher says it:
+ * in the file its machine lays, read as a session judges, and in the
+ * variable above only where no file is laid (launcher-says.ts).
+ */
+export const KEEPS_SESSIONS: LauncherWord = {
+	laid: "keeps-sessions",
+	began: KEEPS_SESSIONS_ENV,
+};
+
+/**
+ * Why a session stays where nothing says its launcher keeps a
+ * conversation across a start, by where its words were read `from`.
+ * Only one that read no file is told of how it began: where a file
+ * is laid, a launcher that says so later is read at the next look.
+ */
+export function keepsUnsaid(from: ReadFrom): string {
+	if (from === "began") return LAUNCHER_UNSAID;
+	return from === "file"
+		? "this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start"
+		: "the file this machine's launcher lays can't be read, which leaves unsaid that it keeps a conversation across a start";
+}
+
+/**
  * The variable a room's launcher sets to `1` where it begins a start
  * made again in the folder a carried session arrived in: it asks
  * `pi-carry begins` which folder the record of the id it is given
@@ -53,6 +85,12 @@ export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
  * alone, so a carried seat that doesn't read it never asks.
  */
 export const BEGINS_CARRIED_ENV = "PI_ROOM_BEGINS_CARRIED";
+
+/** That, as a launcher says it in the file its machine lays too. */
+export const BEGINS_CARRIED: LauncherWord = {
+	laid: "begins-carried",
+	began: BEGINS_CARRIED_ENV,
+};
 
 /** What a seat on such a room puts the launcher's question with. */
 export interface BeginsCarried {

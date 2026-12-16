@@ -105,7 +105,9 @@ no caller reads by.
   or end it (`laid.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that
-  start would take (`sprout-tree.ts`). The package may be its own
+  start would take (`sprout-tree.ts`). What a worker machine's
+  launcher says of such a start is read as it is asked, from the
+  file the machine lays (`launcher-says.ts`). The package may be its own
   checkout or one folder of a larger one (`head.ts` `repositoryOf`),
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror

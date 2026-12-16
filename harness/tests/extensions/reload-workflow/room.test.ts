@@ -149,6 +149,8 @@ interface Seat {
 	 * begins; no file is laid where nothing is given.
 	 */
 	says?: string;
+	/** A folder lies where that file would, which can't be read as one. */
+	saysFolder?: boolean;
 }
 
 /**
@@ -179,6 +181,7 @@ function seat({
 	sproutHead,
 	sproutBranch = false,
 	says,
+	saysFolder = false,
 }: Seat = {}) {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-")));
 	made.push(root);
@@ -201,6 +204,7 @@ function seat({
 	const saysAt = join(root, "launcher-says");
 	const laysSays = (words: string) => writeFileSync(saysAt, words);
 	if (says !== undefined) laysSays(says);
+	if (saysFolder) mkdirSync(saysAt);
 	const cut = join(root, `w-${SPROUT}`, "src");
 	const runs =
 		sproutHead === undefined
@@ -410,7 +414,6 @@ function seat({
 		ctx,
 		lay,
 		laysSays,
-		saysAt,
 		writeLog,
 		laid: join(root, "now"),
 		was: join(root, "was"),
@@ -592,7 +595,7 @@ describe("a room's seat that stays on the code it runs", () => {
 
 			expect(room.asked).toEqual([]);
 			expect(room.whys()).toEqual([
-				"another harness is laid, and its room keeps no conversation across a start, so it keeps the code it runs",
+				"another harness is laid, and this machine's launcher did not say, as this session began, that it keeps a conversation across a start, so it keeps the code it runs",
 			]);
 			expect(room.entries[0]?.data.laid).toBe(room.laid);
 		},
@@ -1790,9 +1793,9 @@ describe("a room's seat asked to start again now", () => {
 
 	it.each([
 		[
-			"its room keeps no conversation across a start",
+			"its launcher did not say it keeps a conversation across a start",
 			{ env: { PI_ROOM_KEEPS_SESSIONS: undefined } },
-			"its room keeps no conversation across a start",
+			"this machine's launcher did not say, as this session began, that it keeps a conversation across a start",
 		],
 		[
 			"the folder it runs in is gone",
@@ -2027,7 +2030,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 		await until("it to tell its session", () => room.told.length > 0);
 
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: its room keeps no conversation across a start.`,
+			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: this machine's launcher did not say, as this session began, that it keeps a conversation across a start.`,
 		]);
 	});
 
@@ -2062,7 +2065,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 					display: false,
 					details: {
 						laid,
-						of: "its room keeps no conversation across a start",
+						of: "this machine's launcher did not say, as this session began, that it keeps a conversation across a start",
 					},
 				},
 			],
@@ -2193,7 +2196,7 @@ describe("a room's seat asked where it stands as its run ends", () => {
 
 		expect(room.follower?.atRunsEnd()).toEqual({
 			laid: room.laid,
-			why: "its room keeps no conversation across a start",
+			why: "this machine's launcher did not say, as this session began, that it keeps a conversation across a start",
 		});
 	});
 
@@ -2404,8 +2407,7 @@ describe("a session whose machine's launcher lays a file of what it says", () =>
 	});
 
 	it("stays where what is laid there can't be read, though its environment says it keeps one", async () => {
-		const session = seat();
-		mkdirSync(session.saysAt);
+		const session = seat({ saysFolder: true });
 
 		await quietFor(LOOK_MS * 3);
 
