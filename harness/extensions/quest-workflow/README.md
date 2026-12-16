@@ -995,7 +995,8 @@ while it waits its turn leaves without running.
   cell that asked its start and nobody behind it, and its log
   holds no line of the person's: a start they asked, one whose
   asking cell said they were behind it, and one no node vouches
-  for all leave it standing. A reload, a park, a swap and a
+  for all leave it standing, as does a close of it that waits on
+  their word, held on a row or left by them to stay open. A reload, a park, a swap and a
   signal that takes the session away close nothing, nor does a
   session with no record of how it ended; a pi that is killed
   runs none of this, and no sweep takes what it leaves.
