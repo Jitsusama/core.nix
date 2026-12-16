@@ -215,6 +215,12 @@ Field semantics:
   Context section stands in its sessions' prompts after any
   orchestrator's rules, and an edit to it is said once. For a
   session whose whole work is its Context, such as the void.
+- `works-to`: optional quest id, the quest whose Context
+  section this quest's sessions read in their prompt, in
+  place of any orchestrator's. The quest's own choice of any
+  quest at all, which is told nothing of it. Set with the
+  quest tool's `config` (`ref` `works-to=QEST-…`, cleared
+  with `works-to=`), never by hand.
 - `realm`: optional, the realm the quest was made in, such
   as `work`. `quest create` writes it from the session's
   `MYCELIUM_REALM`, or a subquest from its parent's.

@@ -136,20 +136,23 @@ puppy; it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
-in and comes out, its head down at the bag's mouth: a letter slides out
-from under the lip to the ground under its nose, two pixels a drawing.
+in and comes out, its head down at the bag's mouth: it tugs a letter out
+from under the lip to the ground under its nose, two pixels a frame.
 The cost is that it hides most of the bag while it packs and unpacks.
 
-The letters it has brought come out from under the bag's lip under its
-lowered head, one behind another as they'll lie, and stop once the last
-is clear of the lip: none goes further by itself, and none is lifted
-only to be set down where it lies. Then the puppy sinks back off them
+The letters it has brought come out from under the bag's lip by a tug:
+its head goes right down to the lip and it draws back over planted
+legs, and they come only while it draws, in one tug for a letter and
+two for a fan of them (`MarginCatMail.js`'s `tugs`). They come one
+behind another as they'll lie, and stop once the last is clear of the
+lip: none goes further by itself, and none is lifted only to be set
+down where it lies. Then the puppy sinks back off them
 into its crouch, eight pixels as it goes down, with no trot run
 backwards, and shoves them home together with its nose on the last: to
 her side where none lay, and else under the pile's outer edge until a
 sliver of each shows, so the pile never looks like toppling. It's two or
 three shoves of unequal length, the longest first, its nose gliding with
-the letter, a breath between (Joel, 2026-12-16: "the puppy needs more
+the letter, and it eases off it for a breath after each (Joel, 2026-12-16: "the puppy needs more
 attention on the quality of its animations and natural flow of what it
 does"). Once it's in, no laying takes over seven seconds.
 
@@ -161,9 +164,11 @@ sits side on, turned to her and the pile, wags, and looks up at her.
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
-getting there; the others spill out of the bag as it lands, all
-together and inside a third of a second, and those that come later
-slide out as it wags. Come by her other side, it turns to her where the
+getting there; a forepaw flicks the others out of the bag, drawn back
+and then reached, and they slide out all together inside a third of a
+second as it goes to sit (`MarginCatPosts.js`'s `sweeps`). Those that
+come later, as it sits holding one out, still slide out by themselves
+as it wags. Come by her other side, it turns to her where the
 bag goes with both, the letter laid over it for the one drawing square
 on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
@@ -178,10 +183,10 @@ When she leaves her seat for another window it packs up: the pile slid in
 under the lip one letter after another under its lowered head, the bag
 taken up onto its back. The letter somebody waits on stays in its jaws
 (Joel, 2026-12-14: "i need to have some indication that something needs
-me"): it gets up and goes to the bag with it, and the pile goes in by
-itself over its last strides there, the last letter under the lip on the
-drawing it arrives on, so the pile is gathered up by a puppy that came
-for it and never by one sat still; it shrugs the bag on with its jaws
+me"): it gets up, goes to the bag with it and rakes the pile in under
+the lip with a forepaw, reached and drawn back, twice for a long way,
+so the pile is gathered up by a puppy that came for it and never by
+itself; it shrugs the bag on with its jaws
 never letting go, and it goes, comes and walks along her top with both,
 so that letter is out of his sight only for as long as the puppy is. A
 change to another window still takes the pile off the ledge for some ten
@@ -419,6 +424,19 @@ she walked the floor from there a quarter turn round, as she had hung:
 she drops on her feet now. And a seat on the floor was taken for one on
 the tops, so she walked the top to over it and then straight down the
 window's face; she goes round by a side.
+
+Two more moments had her paws to the screen's edge on the right side.
+Come along the floor to under it, she walked into the strip with her
+back to the window, crouched and sprang as she stood, and was drawn
+reared against the screen's edge for a tenth of a second before she
+twisted round to climb. She turns to the window first now, a turn of
+its own as at a route's start, then crouches and springs paws to it
+(`MarginCatPaths.js`'s `ontoSide()`). And come in from the workspace
+above she peered in over the screen's top, by a top's corner, hung as
+her last heading had her, which at a corner by the screen's edge was
+with her feet to that edge, for more than a second before she dropped.
+She hangs there as on the side she came down by
+(`MarginCatStacked.js`'s `below()`).
 
 ## A Workspace Going Up or Down Under Her
 

@@ -38,6 +38,13 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `node_before.rs`: a session the node before this one left in a
+  hold that still runs a program, whether that node saw its close
+  or ended with it connected. The node that starts counts it from
+  its own first look: one whose hold presents nothing is taken up,
+  judged inside a minute of the start and told once, one that
+  comes back before that draws nothing, and a park the node before
+  kept is judged once woken.
 - `left_unsaid.rs`: what the telling of a session nothing said again
   said untruly or to the session itself: the reason the log gives
   where a session this node can not read is told to nobody, and a
