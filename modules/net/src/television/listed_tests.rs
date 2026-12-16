@@ -235,21 +235,43 @@ fn a_tv_silent_to_its_time_keeps_what_it_last_said_and_no_list_starts_past_it() 
     );
 }
 
+// Before any app is asked: only a TV whose page says it's on is waited
+// on; a box whose page isn't a TV's, or this machine unable to ask the
+// page, is refused with nothing asked; the rest are listed once.
 #[test]
-fn only_a_tv_whose_page_says_its_on_is_waited_on() {
-    let gateway = Stands::Stranger(Some("a gateway".to_owned()));
+fn only_a_tv_whose_page_says_its_on_is_waited_on_and_a_stranger_is_asked_nothing() {
+    let tv = device("Living Room", &["television"], &["10.0.0.90"]);
+    let gateway = Stands::Stranger(Some("it answered a page that isn't a TV's".to_owned()));
+    let once = Ok(Duration::ZERO);
     let every = [
-        (Stands::On, WARMS),
-        (Stands::Standby, Duration::ZERO),
-        (Stands::Silent("timed out".to_owned()), Duration::ZERO),
-        (Stands::Unsent("no route".to_owned()), Duration::ZERO),
-        (Stands::Stranger(None), Duration::ZERO),
-        (gateway, Duration::ZERO),
-        (Stands::Unpowered, Duration::ZERO),
+        (Stands::On, Ok(WARMS)),
+        (Stands::Standby, once),
+        (Stands::Silent("timed out".to_owned()), once),
+        (Stands::Stranger(None), once),
+        (Stands::Unpowered, once),
+        (gateway, Err("a page that isn't a TV's")),
+        (
+            Stands::Unsent("no route".to_owned()),
+            Err("no route, which is this machine's"),
+        ),
     ];
-    let waits: Vec<_> = every.iter().map(|(stands, _)| warms_for(stands)).collect();
-    let wanted: Vec<_> = every.iter().map(|(_, warms)| *warms).collect();
-    assert_eq!(waits, wanted, "a TV not on was waited on, or one on wasn't");
+    for (stands, wanted) in every {
+        let said = format!("{stands:?}");
+        let listed = listing(&tv, &stands).map_err(|failure| failure.json(false));
+        match (listed, wanted) {
+            (Ok(warms), Ok(want)) => assert_eq!(warms, want, "a TV that stands {said} waited so"),
+            (Err(failure), Err(why)) => {
+                let reason = failure["why"].as_str().unwrap_or_default();
+                assert!(
+                    failure["exit"] == json!(Exit::Unavailable.code()) && reason.contains(why),
+                    "a TV that stands {said} was refused otherwise: {failure}"
+                );
+            }
+            (listed, _) => {
+                panic!("a TV that stands {said} was listed or refused wrongly: {listed:?}")
+            }
+        }
+    }
 }
 
 #[test]
@@ -270,28 +292,78 @@ fn a_list_stops_asking_at_its_own_time_the_wait_s_end_or_the_first_list_s() {
     }
 }
 
-// A TV silent of its apps fails as its own page said it stands: one on is
-// tried again, since a wake would change nothing; one giving another
-// hardware address is said as maybe not the TV; one in standby is woken.
+// A TV silent of its apps fails as its own page said it stands when net
+// began: one on is tried again, since a wake would change nothing, unless
+// it refused every app for good; one giving another hardware address, as
+// a TV on a cable, or in standby, or silent, is woken; one giving no power
+// is looked at; one not a TV's is said so; and this machine unable to ask
+// says it's its own network. Each keeps the list's own reason but the two
+// that never reached the TV's apps.
 #[test]
 fn a_tv_silent_of_its_apps_fails_as_its_page_said_it_stands() {
     let tv = device("Living Room", &["television"], &["10.0.0.90"]);
-    let (again, gone) = (Exit::TryAgain, Exit::Unavailable);
+    let (again, gone, no) = (Exit::TryAgain, Exit::Unavailable, Exit::Refused);
+    let gateway = Stands::Stranger(Some("it answered a page that isn't a TV's".to_owned()));
     let cases = [
-        (Stands::On, again, " apps", "says it's on; timeout"),
-        (Stands::Standby, gone, " wake", "in standby; timeout"),
-        (Stands::Stranger(None), gone, "", "on a cable"),
+        (
+            Stands::On,
+            false,
+            again,
+            Some(" apps"),
+            "timeout; said it was on",
+        ),
+        (
+            Stands::On,
+            true,
+            no,
+            None,
+            "global, at each app; answers the same",
+        ),
+        (
+            Stands::Standby,
+            false,
+            gone,
+            Some(" wake"),
+            "timeout; in standby",
+        ),
+        (
+            Stands::Silent("x".to_owned()),
+            false,
+            gone,
+            Some(" wake"),
+            "timeout; in standby",
+        ),
+        (
+            Stands::Stranger(None),
+            false,
+            gone,
+            Some(" wake"),
+            "timeout; on a cable",
+        ),
+        (
+            Stands::Unpowered,
+            false,
+            gone,
+            Some(""),
+            "timeout; no power",
+        ),
+        (gateway, false, gone, Some(""), "a page that isn't a TV's"),
+        (
+            Stands::Unsent("no route".to_owned()),
+            false,
+            gone,
+            Some(" apps"),
+            "no route",
+        ),
     ];
-    for (stands, exit, then, whys) in cases {
-        let said = format!("{stands:?}");
-        let failure = unlisted(&tv, stands, "timeout: global").json(false);
+    for (stands, refused, exit, then, whys) in cases {
+        let said = format!("{stands:?}, refused {refused}");
+        let failure = unlisted(&tv, stands, "timeout: global", refused).json(false);
         let reason = failure["why"].as_str().unwrap_or_default();
+        let offered = then.map(|then| format!("home devices mac:02:00:00:00:00:90{then}"));
         assert_eq!(
-            (&failure["exit"], &failure["try"]),
-            (
-                &json!(exit.code()),
-                &json!(format!("home devices mac:02:00:00:00:00:90{then}"))
-            ),
+            (&failure["exit"], failure["try"].as_str()),
+            (&json!(exit.code()), offered.as_deref()),
             "a TV that stands {said} failed otherwise or offered otherwise"
         );
         assert!(
@@ -299,6 +371,69 @@ fn a_tv_silent_of_its_apps_fails_as_its_page_said_it_stands() {
             "a TV that stands {said} was given another reason: {reason}"
         );
     }
+}
+
+#[test]
+fn a_list_is_refused_only_where_every_app_asked_was_answered_for_good() {
+    let refused_by = |whys: &[&str]| refused(&silent_for(whys));
+    let no = format!("{REFUSED}: 403");
+    let cases = [
+        (
+            refused_by(&[no.as_str(), OTHERWISE]),
+            true,
+            "refused and answered otherwise",
+        ),
+        (
+            refused_by(&[no.as_str(), "timeout: global"]),
+            false,
+            "refused beside a timeout",
+        ),
+        (
+            refused_by(&["it refused to say: 429"]),
+            false,
+            "put off with a 429",
+        ),
+        (refused(&Sweep::default()), false, "nothing asked"),
+    ];
+    for (judged, wanted, case) in cases {
+        assert_eq!(judged, wanted, "a list {case} was judged refused: {judged}");
+    }
+}
+
+#[test]
+fn the_wait_ends_on_what_the_tv_said_and_says_its_seconds_as_a_person_would() {
+    let no = format!("{REFUSED}: 403");
+    let secs = Duration::from_secs;
+    let cases = [
+        (heard(), secs(3), Ok("TV said its apps".to_owned())),
+        (
+            silent(&no),
+            secs(3),
+            Err("TV said it's on but won't say its apps".to_owned()),
+        ),
+        (
+            silent("timeout: global"),
+            secs(1),
+            Err("TV said it's on but said none of its apps in 1 second".to_owned()),
+        ),
+        (
+            silent("timeout: global"),
+            secs(47),
+            Err("TV said it's on but said none of its apps in 47 seconds".to_owned()),
+        ),
+    ];
+    for (sweep, took, wanted) in cases {
+        assert_eq!(
+            ended("TV", &sweep, took),
+            wanted,
+            "a wait of {took:?} ended otherwise"
+        );
+    }
+    assert_eq!(
+        seconds(WARMS),
+        "45 seconds",
+        "the wait's own time was said otherwise"
+    );
 }
 
 #[test]

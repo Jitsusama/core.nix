@@ -15,7 +15,7 @@ import {
 	outgrownRecord,
 	tellOutgrown,
 } from "../../../extensions/standing-widget/outgrown.ts";
-import type { ReadingPlaces } from "../../../extensions/standing-widget/reading.ts";
+import type { LandingPlaces } from "../../../extensions/standing-widget/reading.ts";
 import {
 	isOwnOnMeshAsk,
 	OWN_ON_MESH_ASK,
@@ -48,7 +48,7 @@ export const HEADER =
 /** What a test's sessions stand on, laid anew before each test. */
 export const world = {} as {
 	/** Where the machine keeps what the signs are counted from. */
-	places: ReadingPlaces;
+	places: LandingPlaces;
 	/** What the mesh answers of the session, or nothing where no mesh is loaded. */
 	mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
 	/** The quests the machine holds. */
@@ -76,6 +76,10 @@ export function useOutgrownWorld(): void {
 			readings: join(base, "readings"),
 			ownChanges: join(base, "own-changes"),
 			waiting: join(base, "waiting"),
+			trunkHeld: join(base, "trunk-held"),
+			// No node says a build here, so no host is asked of one.
+			built: async () => undefined,
+			gh: async () => undefined,
 			questOf: async () => QUEST,
 			questsOf: async () => world.questState().questsRoot,
 		};

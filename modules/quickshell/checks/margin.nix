@@ -373,6 +373,7 @@
         ../Margin.qml
         ../MarginSays.qml
         ../Marks.js
+        ../../margin-cat/MarginCatFollows.js
         ../../margin-cat/MarginCatLedge.qml
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js

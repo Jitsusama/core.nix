@@ -1008,6 +1008,11 @@ naming anything else, a document with no quest, or a quest beside
 `after` is refused, as is one asked after a presence. Nothing asked
 so starts, ends or steers anything.
 
+`{"Chemosense": {"words", "most"}}`, a connection's first and only
+ask, asks which of those quests say a need's words, and is answered
+as the node's own socket answers it, to a hold that reads the quests
+and to no other ([Chemosense](chemosense.md#chemosense)).
+
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
 in and to the fence this node said it started that hold in, judged as
@@ -1402,7 +1407,12 @@ of its first say, and at most thirty-two sources within one; the next
 is refused at once and nothing waits. Only a node started with
 `--worker-senses` takes it, as it takes what was found; a node from
 before it refuses it as no ask it knows, which a reader notes once
-and goes on.
+and goes on. A say tells that the reader's rounds are made, never
+which units they read: a node that asks the machine that made it of
+what its cells sense goes on asking of each unit of the source that
+no line said on this machine told, or told beneath, within three of
+the reader's rounds before its last say, so a unit the reader refuses
+stays that machine's to read.
 
 `{"Sensed": {"cell", "after"}}` and `{"SensedWithin": {"cell", "after",
 "within"}}`, each a connection's first and only ask, read what the
@@ -2931,7 +2941,7 @@ a word it doesn't know, reads the sentence in its place, which beside
 any word holds `is shared here` after the quest's id. Of one shared by
 the ask the sentence says
 that the machine that made the worker machine takes it up at its next
-look where it holds no quest of that id and fewer than 64 quests this
+look where it holds no quest of that id and fewer than 1,024 quests this
 worker machine began stand there, which the worker machine can't count,
 and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of

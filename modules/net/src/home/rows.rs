@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use super::act::{ASK, PRESSED};
 use super::words::Words;
-use super::{Control, Kind, POWER, Place, away, places};
-use crate::model::{Device, Network, Offline, ScreenApp};
+use super::{Control, Kind, POWER, Place, away, ink_low, places};
+use crate::model::{Device, Network, Offline, Printer, ScreenApp};
 use crate::television::apps::plain_id;
 
 /// The place Home's rows are in, as the launcher watches it.
@@ -50,6 +50,8 @@ const HUMIDITY: &str = "home:thermostat:humidity";
 const ADDRESS: &str = "home:address";
 /// The thing a game console's model is labelled by in its drawer.
 const MODEL: &str = "home:model";
+const INK: &str = "home:printer:ink";
+const PAGES: &str = "home:printer:pages";
 
 /// Every row of the house, each device's followed by those inside it,
 /// then each game console away from the network.
@@ -112,6 +114,7 @@ const fn thing(kind: Kind) -> &'static str {
         Kind::Thermostat => "home:thermostat",
         Kind::Television => "home:television",
         Kind::GameConsole => "home:game-console",
+        Kind::Printer => "home:printer",
     }
 }
 
@@ -132,6 +135,7 @@ fn device_row(place: &Place, device: &Device, words: &Words) -> Value {
         Kind::Thermostat => thermostat_side(place, device, words),
         Kind::Television => television_side(device, words),
         Kind::GameConsole => vec![json!({"said": words.said(thing, "on", &[])})],
+        Kind::Printer => printer_side(device, words),
     };
     if !place.answering {
         side.insert(
@@ -272,6 +276,60 @@ fn television_side(device: &Device, words: &Words) -> Vec<Value> {
     .collect()
 }
 
+/// A printer's side: what it's doing, then each cartridge it judges low,
+/// in the warning hue, since that's the one thing to act on.
+fn printer_side(device: &Device, words: &Words) -> Vec<Value> {
+    let thing = thing(Kind::Printer);
+    let Some(printer) = &device.printer else {
+        return Vec::new();
+    };
+    let doing = printer.state.iter().map(|state| {
+        let phrase = DOING
+            .iter()
+            .find(|(word, _)| *word == state.as_str())
+            .map(|(_, phrase)| *phrase);
+        let said = phrase.map_or_else(|| state.clone(), |phrase| words.said(thing, phrase, &[]));
+        json!({"said": said})
+    });
+    let short = printer.ink.iter().filter(|ink| ink_low(ink)).map(|ink| {
+        let said = words.said(thing, "inkLow", &[("colour", &ink.colour)]);
+        json!({"said": said, "hue": "warning"})
+    });
+    doing.chain(short).collect()
+}
+
+/// A printer's facts: each cartridge, what's left in it, and the pages it
+/// has printed in its life.
+fn printer_facts(printer: &Printer, words: &Words) -> Vec<Value> {
+    let thing = thing(Kind::Printer);
+    let ink = printer.ink.iter().map(|ink| {
+        let said = match (ink.left_percent, &ink.state) {
+            (Some(n), _) => words.said(
+                thing,
+                "ink",
+                &[("colour", &ink.colour), ("n", &n.to_string())],
+            ),
+            (None, Some(state)) => format!("{}, {state}", ink.colour),
+            (None, None) => ink.colour.clone(),
+        };
+        json!({"name": words.name(INK, &[]), "said": said})
+    });
+    let pages = printer.pages.map(|n| {
+        let said = words.said(thing, "pages", &[("n", &n.to_string())]);
+        json!({"name": words.name(PAGES, &[]), "said": said})
+    });
+    ink.chain(pages).collect()
+}
+
+/// What a printer says it's doing, as its reader words it (hp), and the
+/// phrase of the launcher's each is said as; any other is said as it is.
+const DOING: [(&str, &str); 4] = [
+    ("ready", "ready"),
+    ("printing", "printing"),
+    ("saving power", "saving"),
+    ("out of paper", "noPaper"),
+];
+
 /// The words a thermostat runs by, each a phrase of its thing's.
 const RUNNING: [&str; 3] = ["idle", "heating", "cooling"];
 
@@ -320,7 +378,10 @@ fn drawer(place: &Place, device: &Device, words: &Words) -> Value {
             facts.push(json!({"name": sensor.name, "said": said.join(", ")}));
         }
     }
-    if place.kind == Kind::GameConsole {
+    if let Some(printer) = &device.printer {
+        facts.extend(printer_facts(printer, words));
+    }
+    if matches!(place.kind, Kind::GameConsole | Kind::Printer) {
         facts.extend(device.model.clone().map(|model| fact(MODEL, model)));
     }
     if let Some(address) = device.addresses.first() {

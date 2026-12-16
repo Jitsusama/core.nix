@@ -24,6 +24,8 @@
 //! failure is told. No failure names anything a call holds.
 
 mod sense;
+#[cfg(test)]
+mod tests;
 
 use std::io::{BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -152,8 +154,7 @@ fn asked(socket: &Path) -> std::io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
-    let ask = json!({"id": "senses", "ask": "list", "kind": "call"});
-    writeln!(stream, "{ask}")?;
+    put(&mut stream)?;
     // Whatever else the daemon says first is passed over.
     let answers = BufReader::new(stream.take(MOST));
     for said in serde_json::Deserializer::from_reader(answers).into_iter::<Value>() {
@@ -163,4 +164,14 @@ fn asked(socket: &Path) -> std::io::Result<Value> {
         }
     }
     Err(std::io::Error::other("it hung up before it answered"))
+}
+
+/// Writes the ask for the daemon's calls to `daemon`, its line whole in
+/// one write. Written a piece at a time, as formatting it straight to a
+/// socket does, the daemon could answer at the closing brace and hang up
+/// before the line's end was sent, and that last write then fails the
+/// round as though no daemon were there.
+fn put(daemon: &mut impl Write) -> std::io::Result<()> {
+    let ask = json!({"id": "senses", "ask": "list", "kind": "call"});
+    daemon.write_all(format!("{ask}\n").as_bytes())
 }

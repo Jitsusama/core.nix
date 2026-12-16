@@ -194,16 +194,30 @@ impl<S: Store> End<S> {
     /// the session unseen here. One record goes here: the word of a
     /// machine long out of reach that stands in the way of a stub
     /// the machine that made this one tells ([`Self::left_behind`]).
+    ///
+    /// With it goes what the other end last said its node holds the
+    /// session stuck on ([`Heard::stuck_of`]), whole and
+    /// unread, for the store to keep beside the presence or let go
+    /// as past what it keeps of one: none where the other end's last
+    /// whole word of the session said none, which takes back what
+    /// was kept. It is the word last said and not the one that came
+    /// with `body`, so a presence held unkept, or kept again as a
+    /// name comes free, is put with what the other end's node says
+    /// now.
+    ///
+    /// [`Heard::stuck_of`]: crate::link::presence::told::patch::Heard::stuck_of
     pub(in crate::link) fn keep_presence(
         &mut self,
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
     ) -> io::Result<()> {
-        let mut put = self.store.put_presence(session, &self.other, &body);
+        let stuck = self.heard_bodies.stuck_of(session).cloned();
+        let stuck = stuck.as_ref();
+        let mut put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
         let went = put.as_ref().is_err_and(anothers_to_say) && self.left_behind(session, &body);
         if went {
-            put = self.store.put_presence(session, &self.other, &body);
+            put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
         }
         match &put {
             Ok(()) => {
