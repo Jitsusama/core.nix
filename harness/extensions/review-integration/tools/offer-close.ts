@@ -39,6 +39,9 @@ function closedChange(
 	return {
 		...endedChange(bound, change, read),
 		keptUnder: keptUnder(bound, change),
+		...(bound.capabilities.authoring?.keepsClosedHead === true
+			? { keptByHost: true as const }
+			: {}),
 	};
 }
 

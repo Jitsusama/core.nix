@@ -276,7 +276,7 @@ async function readAgain(bound: BoundTarget): Promise<Change | null> {
  * change is proposed (lib/mesh/looks/own-changes.ts), so a session
  * with nothing keeping it ends no branch, and says so.
  */
-async function endBranchOf(
+export async function endBranchOf(
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	read: Change | null,
@@ -637,7 +637,9 @@ export async function merge(
 	if (unkept !== undefined) return refuse(unkept);
 	// Another merges it: the line is left for them, and no gate of a
 	// merge is run for a merge this doesn't make.
-	if (params.handed) return handOver(ctx, bound, change, authoring, params);
+	if (params.handed) {
+		return handOver(ctx, bound, change, authoring, params, gating?.cwd);
+	}
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -717,7 +719,11 @@ export async function merge(
 		// written is said after that, never in place of it.
 		let unnoted = "";
 		try {
-			noteQueued(change, params);
+			// With the checkout, where its branch is ended once it lands.
+			noteQueued(change, {
+				...params,
+				...(gating === undefined ? {} : { checkout: gating.cwd }),
+			});
 		} catch (error) {
 			unnoted = ` It couldn't be noted as queued here (${messageOf(error)}), so nothing here says when it lands: read the change to see.`;
 		}

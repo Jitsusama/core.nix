@@ -133,6 +133,8 @@ interface Forge {
 	readonly keepsNone?: true;
 	/** It fails when asked which ref it keeps. */
 	readonly keptThrows?: true;
+	/** It keeps a change's head itself, under no ref the remote shows. */
+	readonly keepsHead?: true;
 	/** It refuses to open a change again, whatever its branch. */
 	readonly opensNone?: true;
 	/** Where the change stands at first; open, unless said. */
@@ -176,9 +178,11 @@ function forge(more: Forge = {}) {
 			label: `acme/tern#${input}`,
 		}),
 		capabilities: {
-			authoring: more.endsNone
-				? { ...CAN_CLOSE, endsMergedBranch: false }
-				: CAN_CLOSE,
+			authoring: {
+				...CAN_CLOSE,
+				...(more.endsNone ? { endsMergedBranch: false } : {}),
+				...(more.keepsHead ? { keepsClosedHead: true } : {}),
+			},
 		},
 		facets: {
 			conversation: signedInAs("somebody"),
@@ -204,7 +208,9 @@ function forge(more: Forge = {}) {
 					}
 					state = "open";
 				},
-				...(more.keepsNone ? {} : { keptHead: () => keptBy(more) }),
+				...(more.keepsNone || more.keepsHead
+					? {}
+					: { keptHead: () => keptBy(more) }),
 			},
 		},
 	});
@@ -312,6 +318,53 @@ describe("closing a change through the tool", () => {
 		expect(said).toContain("acme/tern#7 closed.");
 		expect(said).not.toContain("Its branch");
 		expect(details).not.toHaveProperty("branchEnded");
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(true);
+	});
+});
+
+describe("a change whose forge keeps its head itself, under no ref the remote shows", () => {
+	it("loses its branch on origin as it closes, with no ref of the forge's read", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		registerReviewProvider(forge({ keepsHead: true }).provider);
+
+		const { said, details } = await did("close");
+
+		expect(said).toContain("acme/tern#7 closed.");
+		expect(said).toContain(
+			`Its branch ${BRANCH} (${head.slice(0, 12)}) went from origin, whose host keeps the head it closed at; a reopen through this tool puts it back. This checkout's own stays, since nothing merged it.`,
+		);
+		expect(details).toMatchObject({
+			branchEnded: { remote: true, local: false },
+		});
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(false);
+	});
+
+	it("has its branch put back from that head before it is opened again", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		const { provider, seen } = forge({ keepsHead: true });
+		registerReviewProvider(provider);
+		await did("close");
+
+		const { said } = await did("reopen");
+
+		expect(said).toContain("acme/tern#7 reopened.");
+		expect(said).toContain(
+			`Its branch ${BRANCH} was put back on origin at ${head.slice(0, 12)}, from the head its host keeps.`,
+		);
+		expect(seen.opened, "asked once, and not refused").toBe(1);
+		expect(git("-C", origin, "rev-parse", `refs/heads/${BRANCH}`)).toBe(head);
+	});
+
+	it("keeps its branch where the forge says neither a ref nor that it keeps the head", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		registerReviewProvider(forge({ keepsNone: true }).provider);
+
+		const { said } = await did("close");
+
+		expect(said).toContain(`Its branch ${BRANCH} stays, since `);
 		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(true);
 	});
 });
