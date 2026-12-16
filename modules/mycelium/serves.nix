@@ -5,12 +5,13 @@
 # its sessions landed in the last 30 days, and the talks in its sessions'
 # steer inboxes, a record each of its lines; and on the home realm's node the
 # machine's waiting, verdicts and queue, every answer the void has heard, a
-# line each, and the balance service's latest reading, which no realm owns,
-# so nothing is heard twice. The queue is in the login's runtime folder,
-# which the node finds, as a Mac's differs by account: each job, and the
-# queue whole as how the machine stands, named for it. A file not written yet
-# is served as holding nothing. Its own file, as what a node serves changes
-# for its own reasons, apart from how the node runs.
+# line each, and the balance service's latest reading and the vita
+# service's latest count, which no realm owns, so nothing is heard twice.
+# The queue is in the login's runtime folder, which the node finds, as a
+# Mac's differs by account: each job, and the queue whole as how the machine
+# stands, named for it. A file not written yet is served as holding nothing.
+# Its own file, as what a node serves changes for its own reasons, apart from
+# how the node runs.
 {
   config,
   cfg,
@@ -84,6 +85,13 @@ in
   # each minute, so the map draws each machine's share of it.
   balance = {
     file = "${state}/mycelium/balance/now.json";
+    whole = true;
+  };
+  # The vita service's latest count of the swarm's health, kept whole each
+  # minute, so every surface that says whether the swarm is well reads this
+  # one record, however many cells there are, and none counts for itself.
+  vita = {
+    file = "${state}/mycelium/vita/now.json";
     whole = true;
   };
 }

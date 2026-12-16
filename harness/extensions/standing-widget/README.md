@@ -175,6 +175,35 @@ left Landed naming the change before.
     and none is said that the record doesn't hold. It is not named
     for what flows, since a flow is what a machine opens between two
     realms.
+
+- The answer to a call that newly says a wait on one cell or machine
+  for a merge ends with when that merge is the session's own to make
+  (`roadOf` in `lib/mesh/waits-on-one.ts`): where the change is its
+  own, by the rule on merging a change it put up itself, through the
+  repository's own gate with `review_offer merge`. On 14 December
+  Joel asked «why is there a merge machine? why can't every cell
+  merge?», and in the seven days to 16 December the sessions of one
+  cloud machine said 166 waits on a cell or machine for a merge and
+  stood 118 hours in them, one strip saying «the merge is the
+  orchestrator's to give» five times, for eighteen hours in all.
+  - It is read from the line's words by the patterns that sort such
+    waits for a count, and words can't tell whose change a merge is
+    of. So it quotes the words it read, says when the merge is the
+    session's rather than that it is, and ends by leaving the line as
+    said where the wait is on another cell's change, a hold or the
+    person's leave. The line is kept either way.
+  - It is said once for a line: a call that says the same words again
+    is answered without it.
+  - It says nothing of a thing that names the person or a hold, of a
+    wait on a program or a time, or of a cell named only by its
+    address, which this reads no record to know. Nor of an act whose
+    road isn't open to every cell yet (a cell's yes, a build laid on a
+    machine, a read at home, a restart, a key), of a cell's read of a
+    change, whose words named another kind of read in 13 of 22 lines
+    read, or of who holds a thing, where the road is the need that
+    may itself have named the cell.
+  - It rides the tool's answer and nothing else, so it starts no turn
+    and the strip and the call's row show none of it.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.
