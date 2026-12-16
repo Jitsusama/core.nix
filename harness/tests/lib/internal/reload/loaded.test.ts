@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -159,7 +160,7 @@ describe("the commit a build says it was made from", () => {
 	}
 
 	/** A build whose file holds `text`. */
-	function buildSaying(text: string | Buffer): string {
+	function buildSaying(text: string): string {
 		const build = folder();
 		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
 		writeFileSync(join(build, FILE), text);
@@ -200,6 +201,8 @@ describe("the commit a build says it was made from", () => {
 			["two line's ends", `${SHA}\n\n`],
 			["a second line", `${SHA}\n${SHA}\n`],
 			["a carriage return", `${SHA}\r\n`],
+			// The node that lays a build takes forty letters and no longer name.
+			["a commit of sixty-four letters", `${SHA}${SHA.slice(0, 24)}\n`],
 		] as const;
 		for (const [what, text] of said) {
 			const build = buildSaying(text);
@@ -233,6 +236,14 @@ describe("the commit a build says it was made from", () => {
 		const nowhere = folder();
 		mkdirSync(join(nowhere, "share", "agentic-harness"), { recursive: true });
 		symlinkSync(join(nowhere, "gone"), join(nowhere, FILE));
+		// A folder beside the build whose name begins with the build's own.
+		const byName = folder();
+		const beside = `${byName}-beside`;
+		made.push(beside);
+		mkdirSync(beside);
+		writeFileSync(join(beside, "commit"), `${SHA}\n`);
+		mkdirSync(join(byName, "share", "agentic-harness"), { recursive: true });
+		symlinkSync(join(beside, "commit"), join(byName, FILE));
 
 		expect(await readLoaded(byFile, undefined), "the file a link out").toEqual({
 			root: byFile,
@@ -244,6 +255,57 @@ describe("the commit a build says it was made from", () => {
 		expect(await readLoaded(nowhere, undefined), "a link onto nothing").toEqual(
 			{ root: nowhere },
 		);
+		expect(
+			await readLoaded(byName, undefined),
+			"a link out to a folder named as the build's begins",
+		).toEqual({ root: byName });
+	});
+
+	// A pipe opened to read waits for a writer, and every conversation a
+	// host starts asks this on the host's own loop.
+	it("is nothing where a pipe lies in the file's place, and waits on none", async () => {
+		const build = folder();
+		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
+		execFileSync("mkfifo", [join(build, FILE)]);
+
+		expect(await readLoaded(build, undefined)).toEqual({ root: build });
+	});
+
+	// The reading says what this load runs. A machine's store is trimmed
+	// under its sessions (16 December), and one that then said its
+	// folder's name would be counted as another code than it said before.
+	it("is kept once read, so a file that goes after it leaves what was said", async () => {
+		const build = buildSaying(`${SHA}\n`);
+		expect(runsOf(await readLoaded(build, undefined))).toBe(SHA);
+
+		rmSync(join(build, "share"), { recursive: true });
+
+		expect(await readLoaded(build, build)).toEqual({
+			root: build,
+			install: build,
+			built: SHA,
+		});
+	});
+
+	// A read that failed as many sessions started at once must not leave
+	// the folder's name for good.
+	it("is asked again where the build said none, so no miss is kept", async () => {
+		const build = folder();
+		expect(await readLoaded(build, undefined)).toEqual({ root: build });
+
+		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
+		writeFileSync(join(build, FILE), `${SHA}\n`);
+
+		expect(runsOf(await readLoaded(build, undefined))).toBe(SHA);
+	});
+
+	it("is said before the commit its folder is named by, where both say one", async () => {
+		const named = SHA.replaceAll("0", "f");
+		const build = join(folder(), "versions", named);
+		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
+		writeFileSync(join(build, FILE), `${SHA}\n`);
+
+		expect(runsOf(await readLoaded(build, undefined))).toBe(SHA);
 	});
 
 	it("is read where the file's way ends at a file in the build itself", async () => {
@@ -265,6 +327,7 @@ describe("the commit a build says it was made from", () => {
 		const loaded = await readLoaded(within, undefined);
 
 		expect(loaded.head).toBe(head);
+		expect(loaded, "the file is not read").not.toHaveProperty("built");
 		expect(runsOf(loaded), "the checkout's commit, not the file's").toBe(head);
 	});
 });
