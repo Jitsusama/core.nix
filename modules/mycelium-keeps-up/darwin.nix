@@ -155,9 +155,10 @@ in
         The command told of a check that failed here twice running, of
         an ask that failed twice or was given up, and of a pass given
         up because the green was set back behind it, its words and then
-        the line on its standard input: the commit, the failed tests'
-        names or how the ask ended, and where the words are kept. It is
-        given a minute,
+        the line on its standard input: the commit and what became of
+        it, which is the failed tests' names, how the ask ended or that
+        the green was set back behind it, and for the first two where
+        the words are kept. It is given a minute,
         and what it answers is kept with the commit's words; it is
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
