@@ -150,6 +150,7 @@ src/placement.rs roomiest of a machine: with the most space for more work
 src/placement.rs rooms how much more a machine can take
 src/placement.rs roomy of a machine: with space for more work
 src/placement/fill.rs headroom how far a machine is from full, which placement ranks by
+src/placement/judgement.rs headroom how far a machine is from full, which placement ranks by
 src/placement/saturation.rs Room how much more a machine can take
 src/placement/saturation.rs room how much more a machine can take
 src/placements.rs headroom how far a machine is from full, which placement ranks by
