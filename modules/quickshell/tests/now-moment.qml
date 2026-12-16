@@ -5695,7 +5695,7 @@ ShellRoot {
         // of another year, which reads the same whenever this runs.
         const lostAt = Date.parse("2025-11-13T19:12:00.000Z");
         const lostSaid = now.forYouSaid(Date.now()).clock(lostAt);
-        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredBefore: lostAt })];
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt })];
         const lostGone = goneRow();
         const lostFacts = (lostGone?.drawer().facts ?? []).map(one => [one.label, one.value]);
         expect("one whose answer was lost with its daemon says when he gave it, to answer again",
@@ -5703,13 +5703,13 @@ ShellRoot {
                 && lostGone.side === `answered ${lostSaid} \u00b7 lost before its session got it`
                     + " \u00b7 answer again"
                 && JSON.stringify(lostFacts.slice(-2)) === JSON.stringify([["Your Answer",
-                    `given ${lostSaid} \u00b7 it went with the daemon that held it, before its`
+                    `given ${lostSaid} \u00b7 lost when the agents daemon stopped, before its`
                         + " session got it \u00b7 answer again"],
                     ["Session", "its session isn't heard just now"]])
                 && JSON.stringify(actsOf(lostGone)) === JSON.stringify(actsOf(gone)),
             JSON.stringify([lostSaid, lostGone?.side, lostFacts, actsOf(lostGone)]));
         // A mark that is no time is no mark: the row reads as one never answered.
-        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredBefore: "soon" })];
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: "soon" })];
         const unmarked = goneRow();
         expect("a mark that is no time says nothing of an answer",
             unmarked.side === "its session isn't heard just now"

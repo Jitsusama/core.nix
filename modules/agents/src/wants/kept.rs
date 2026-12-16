@@ -1249,14 +1249,14 @@ mod tests {
             "an answer lost wasn't said in one line: {lines:?}"
         );
         assert!(
-            lines[0].contains("SKIFF") && lines[0].contains(AT),
-            "the line names neither its address nor its since: {}",
+            lines[0].contains("SKIFF") && lines[0].contains(AT) && lines[0].contains("was lost"),
+            "the line names no loss, or neither its address nor its since: {}",
             lines[0]
         );
         let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
         let first = stood.first().cloned().unwrap_or_default();
         assert_eq!(
-            (stood.len(), &first["answeredBefore"], &first["unheard"]),
+            (stood.len(), &first["answeredAt"], &first["unheard"]),
             (1, &json!(NOON + 2), &json!(true)),
             "the ask didn't come back saying when he answered it: {stood:?}"
         );
@@ -1272,7 +1272,7 @@ mod tests {
         // goes with them and no answer is handed the node.
         let mut anew = asks("SKIFF", "2026-12-15T12:05:00.000Z", "aa");
         let again = served(&mut twice, &[anew.clone()], Heard::Unheard, NOON + 9);
-        anew["answeredBefore"] = json!(NOON + 2);
+        anew["answeredAt"] = json!(NOON + 2);
         assert_eq!(
             again,
             vec![anew],
@@ -1320,7 +1320,7 @@ mod tests {
             .unwrap_or_else(|why| panic!("the file wasn't written: {why}"));
         let (mut forged, lines) = Kept::read(&path);
         let stood = served(&mut forged, &[], Heard::Unheard, NOON + 5);
-        let marked = stood.iter().any(|one| one.get("answeredBefore").is_some());
+        let marked = stood.iter().any(|one| one.get("answeredAt").is_some());
         assert!(
             lines.is_empty() && stood.len() == 1 && !marked,
             "a mark that is no time was read as one: {lines:?} {stood:?}"
