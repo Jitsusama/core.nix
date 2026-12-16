@@ -64,7 +64,6 @@ import {
 	writeSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import { isRecord } from "../record.ts";
 import type { Handover } from "./handover.ts";
@@ -125,9 +124,10 @@ export interface Laying {
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
 	/**
-	 * What its done file says went beside the archive and didn't
-	 * come ({@link partsNotLaid}): said with what stayed, and the
-	 * scratch then isn't laid whole whatever the archive held.
+	 * What its done file says went beside the archive and wasn't
+	 * laid, as parts it names too (scratch-parts-laid.ts): said with
+	 * what stayed, and the scratch then isn't laid whole whatever the
+	 * archive held.
 	 */
 	readonly unlaid?: readonly Stayed[];
 }
@@ -160,37 +160,6 @@ export function noneToLay(handover: Handover): ScratchLaid | undefined {
 	if (file !== undefined || files !== 0 || stayedNeeded !== 0) return undefined;
 	if (!Array.isArray(stayed) || stayed.length > 0) return undefined;
 	return { laid: true, files: 0, bytes: 0, ...saidOf([]) };
-}
-
-/**
- * The scratch as one that stayed, where `handover` says it went in
- * parts, or none where it names none. A scratch past one archive's
- * bounds goes in parts by a road of the node's own, which a later
- * harness packs and lays; this one lays none, and a session told
- * nothing would take its labs for come. So the scratch is named
- * whole and needed, whatever else its done file says of it, an
- * archive beside the parts too: no carry writes both, and a fenced
- * command can write a done file.
- */
-export function partsNotLaid(handover: Handover): readonly Stayed[] {
-	const { scratch } = handover;
-	if (!isRecord(scratch) || scratch.parts === undefined) return [];
-	const { parts } = scratch;
-	if (Array.isArray(parts) && parts.length === 0) return [];
-	const counted = Array.isArray(parts) ? count(parts.length, "part") : "parts";
-	const why = `it went in ${counted}, which this machine's harness lays none of`;
-	return [{ path: "./", why }];
-}
-
-/**
- * What an arrival says of a scratch `handover` says went in parts
- * and names no archive of: not laid ({@link partsNotLaid}). Nothing
- * where it names no parts.
- */
-export function partsUnlaid(handover: Handover): ScratchLaid | undefined {
-	const unlaid = partsNotLaid(handover);
-	if (unlaid.length === 0) return undefined;
-	return { laid: false, files: 0, bytes: 0, ...saidOf(unlaid) };
 }
 
 /**
@@ -252,10 +221,9 @@ const PATH_SAID = 120;
 /** How many bytes of a file are read from the archive at once. */
 const READ_AT_ONCE = 1024 * 1024;
 
-/** An archive held open: the name it is said by, and its bytes. */
+/** An archive held open, and the bytes it holds. */
 interface Opened {
 	readonly fd: number;
-	readonly name: string;
 	readonly size: number;
 }
 
@@ -264,6 +232,20 @@ interface Into {
 	readonly scratch: string;
 	readonly now: number;
 	readonly bounds: Bounds;
+}
+
+/** A scratch being laid into, an archive at a time. */
+interface LaidInto {
+	/**
+	 * Lays the archive held open as the next of the scratch's;
+	 * answers why it ended before its end.
+	 */
+	readonly lay: (archive: Opened) => string | undefined;
+	/**
+	 * Lets the scratch go and says what was laid and what stayed,
+	 * `ended` with it: laid whole only where nothing ended it.
+	 */
+	readonly said: (ended: readonly Stayed[]) => ScratchLaid;
 }
 
 /** A file's bytes, where they lie in an archive held open. */
@@ -311,19 +293,49 @@ interface Laid {
  * why; an arrival is never stopped by one.
  */
 export function layScratch(laying: Laying): ScratchLaid {
+	const { scratch, now } = laying;
+	const bounds = laying.bounds ?? BOUNDS;
+	const into = layingInto({ scratch, now, bounds });
+	const why = readInto(laying, bounds, into);
+	const ended =
+		why === undefined ? [] : [{ path: basename(laying.archive), why }];
+	return into.said([...ended, ...(laying.unlaid ?? [])]);
+}
+
+/**
+ * The scratch `into` names, to lay archives into as one scratch:
+ * the session's list is the first archive's first entry, and a
+ * folder a tag marked in one is passed over in each after it. An
+ * archive that can't be laid is answered with why and stops
+ * nothing.
+ */
+export function layingInto(into: Into): LaidInto {
 	const laid = nothingLaid();
-	const ended = readInto(laying, laid);
-	if (ended !== undefined) {
-		laid.stayed.push({ path: basename(laying.archive), why: ended });
-	}
-	const unlaid = laying.unlaid ?? [];
-	laid.stayed.push(...unlaid);
-	return {
-		laid: ended === undefined && unlaid.length === 0,
-		files: laid.files,
-		bytes: laid.bytes,
-		...saidOf(laid.stayed),
+	const reading: Reading = { archive: 0, keep: KEEPS_NONE, caches: [] };
+	const lay = (archive: Opened) => {
+		try {
+			if (!laid.held.has("")) {
+				const root = heldAt(into.scratch);
+				if (root === undefined) return "the scratch here is no folder";
+				laid.held.set("", root);
+			}
+			reading.archive += 1;
+			return readEntries(archive, into, laid, reading);
+		} catch (error) {
+			return `the laying failed (${messageOf(error)})`;
+		}
 	};
+	const said = (ended: readonly Stayed[]) => {
+		letGo(laid, true);
+		laid.stayed.push(...ended);
+		return {
+			laid: ended.length === 0,
+			files: laid.files,
+			bytes: laid.bytes,
+			...saidOf(laid.stayed),
+		};
+	};
+	return { lay, said };
 }
 
 /** A laying that has laid nothing yet. */
@@ -338,9 +350,12 @@ function nothingLaid(): Laid {
 	};
 }
 
-/** Reads the archive into `laid`; answers why it ended before its end. */
-function readInto(laying: Laying, laid: Laid): string | undefined {
-	const bounds = laying.bounds ?? BOUNDS;
+/** Lays the archive `into` names; answers why it ended before its end. */
+function readInto(
+	laying: Laying,
+	bounds: Bounds,
+	into: LaidInto,
+): string | undefined {
 	let archive: number;
 	try {
 		archive = openSync(laying.archive, READ_AS_FILE);
@@ -355,39 +370,12 @@ function readInto(laying: Laying, laid: Laid): string | undefined {
 		if (stood.size > bounds.archiveBytes) {
 			return `the archive is ${WHY.pastBytes(bounds)}`;
 		}
-		const name = basename(laying.archive);
-		const opened = { fd: archive, name, size: stood.size };
-		return readEach([opened], { ...laying, bounds }, laid)?.why;
+		return into.lay({ fd: archive, size: stood.size });
 	} catch (error) {
 		return `the laying failed (${messageOf(error)})`;
 	} finally {
 		closeSync(archive);
-		letGo(laid, true);
 	}
-}
-
-/**
- * Reads each of `archives` in turn into `laid` as one scratch;
- * answers the archive the laying ended at before its end, and why.
- */
-function readEach(
-	archives: readonly Opened[],
-	into: Into,
-	laid: Laid,
-): Stayed | undefined {
-	const root = heldAt(into.scratch);
-	if (root === undefined) {
-		const path = archives[0]?.name ?? "./";
-		return { path, why: "the scratch here is no folder" };
-	}
-	laid.held.set("", root);
-	const reading: Reading = { archive: 0, keep: KEEPS_NONE, caches: [] };
-	for (const archive of archives) {
-		reading.archive += 1;
-		const why = readEntries(archive, into, laid, reading);
-		if (why !== undefined) return { path: archive.name, why };
-	}
-	return undefined;
 }
 
 /** Reads each entry of `archive` and lays it; answers why it ended early. */

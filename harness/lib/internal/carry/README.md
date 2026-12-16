@@ -20,6 +20,11 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-parts.ts` for the parts a scratch past one archive's
+bounds goes in, as its done file names them (`scratch.parts`, each
+a name, its bytes and their SHA-256; they lie under
+`bulk/<the machine left>/` right in the scratch, which the node
+takes by a road of its own),
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
 `scratch-keep.ts` for the list a session writes of what it keeps
@@ -73,6 +78,10 @@ for the two forms of pi-carry that only read), arriving
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
+
+`scratch-parts-laid.ts` for its parts laid from where the node
+brought them, each counted against its done file's sum before any
+is laid and taken away once it is,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the quest's record of a tree that came, written
