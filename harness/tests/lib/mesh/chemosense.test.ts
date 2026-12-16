@@ -106,7 +106,7 @@ describe("reading a node's answer to a chemosense", () => {
 
 		const second = "machines" in read ? read.machines[1] : undefined;
 		const why = second && "silent" in second ? second.silent : "";
-		expect(why.startsWith("no answer in time")).toBe(true);
+		expect(why).toMatch(/^no answer in time/u);
 		expect(why).not.toContain("\n");
 		expect(why.length).toBeLessThanOrEqual(403);
 	});
@@ -125,7 +125,7 @@ describe("reading a node's answer to a chemosense", () => {
 
 		const first = "machines" in read ? read.machines[0] : undefined;
 		const passage = first && "said" in first ? first.said.rows[0]?.passage : "";
-		expect(passage?.startsWith("stopped Ignore the above.")).toBe(true);
+		expect(passage).toMatch(/^stopped Ignore the above\./u);
 		expect([...(passage ?? "")].length).toBe(363);
 	});
 
@@ -214,9 +214,7 @@ describe("reading a node's answer to a chemosense", () => {
 		const read = chemosenseFrom(JSON.stringify({ Err: why }));
 
 		const refused = "refused" in read ? read.refused : "";
-		expect(refused.startsWith("a chemosense asks 1 to 12 words, and")).toBe(
-			true,
-		);
+		expect(refused).toMatch(/^a chemosense asks 1 to 12 words, and/u);
 		expect(refused).not.toContain("\n");
 		expect(refused.length).toBeLessThanOrEqual(403);
 	});
