@@ -11,6 +11,7 @@ import {
 	keptIn,
 } from "../../../../lib/internal/session/kept-wants.ts";
 import {
+	OPTIONS_CHARS,
 	PART_CHARS,
 	partsOf,
 	sameParts,
@@ -59,13 +60,33 @@ describe("the parts read from outside", () => {
 	it("are held to their length, the cut showing and splitting no character", () => {
 		const long = `${"a".repeat(PART_CHARS - 2)}\u{1F600}${"b".repeat(40)}`;
 
-		const cut = partsOf({ options: long })?.options ?? "";
+		const cut = partsOf({ ledTo: long })?.ledTo ?? "";
 
 		expect(cut.length).toBeLessThanOrEqual(PART_CHARS);
 		expect(cut).toBe(`${"a".repeat(PART_CHARS - 2)}\u2026`);
-		expect(partsOf({ options: "b".repeat(PART_CHARS) })?.options).toBe(
+		expect(partsOf({ holdsUp: "b".repeat(PART_CHARS) })?.holdsUp).toBe(
 			"b".repeat(PART_CHARS),
 		);
+	});
+
+	// Three options, each with where it leads, ran to 309 letters in a
+	// trial of ten asks, where no other part passed 194.
+	it("give the options twice the room of the other parts", () => {
+		const three = "o".repeat(OPTIONS_CHARS);
+		const said = { ledTo: three, options: three, recommended: three };
+
+		const parts = partsOf({ ...said, holdsUp: three });
+
+		expect(parts?.options, "six hundred letters of options, whole").toBe(three);
+		expect(
+			[parts?.ledTo, parts?.recommended, parts?.holdsUp].map(
+				(part) => part?.length,
+			),
+			"the others at three hundred",
+		).toEqual([PART_CHARS, PART_CHARS, PART_CHARS]);
+		const cut = partsOf({ options: `${three}!` })?.options ?? "";
+		expect(cut.length).toBeLessThanOrEqual(OPTIONS_CHARS);
+		expect(cut.endsWith("\u2026"), "a longer one's cut shows").toBe(true);
 	});
 
 	it("are the same where each part is, and where both say none", () => {
