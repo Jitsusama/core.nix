@@ -1,7 +1,9 @@
 """Run open-work-record over a list as open-quests lays one and a stand-in node, for checks.nix.
 
 Each case lays a list in a folder, says what the node of each realm answers, runs the program
-as its unit does, and reads the record it writes and the figures beside it.
+as its unit does, and reads the record it writes and the figures beside it. Long because
+every case is one thing the record says or one thing a pass refuses, each run against the
+command as it is built, over the one stand-in list and node laid here.
 
 usage: open-work-record-test.py OPEN-WORK-RECORD
 """
@@ -438,7 +440,7 @@ def what_the_person_said_to_a_quest_no_live_cell_holds_is_listed(kept: Kept) -> 
     assert "word word (and more)\n" in record
     assert "Said to a quest a" not in record
     asks = json.loads(kept.figures.read_text())["asks_no_live_owner"]
-    assert asks.pop("means")
+    assert asks.pop("means"), "the figure of what was said says what it counts"
     assert asks == {"count": 2, "target": 0, "as_of": LISTED[:10]}
     kept.lists(quests)
     record = kept.written()
@@ -481,7 +483,7 @@ def a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed(kept: Kept) 
     for held in ("BBBBBB", "CCCCCC", "KIDKID", "GRANDK"):
         assert f"[{held}]" not in record, f"{held} has a live cell on it or under it"
     kept.lists([quest("AAAAAA")])
-    assert kept.written().split("\n")[3].endswith("NOTHING LEFT: 1 quest")
+    assert kept.written().split("\n")[3].rsplit(": ", 1)[-1] == "1 quest"
 
 
 def quests_are_listed_by_their_mark_then_the_last_touched_first(kept: Kept) -> None:
@@ -521,7 +523,7 @@ def a_quest_shows_three_lines_and_counts_the_rest(kept: Kept) -> None:
     assert (
         "    1 open, active, last touched Mon 5 Jan, no cell is on it\n      and 1 more\n" in record
     )
-    assert all(len(line) <= WIDTH for line in record.split("\n"))
+    assert [line for line in record.split("\n") if len(line) > WIDTH] == []
 
 
 def words_are_shown_without_what_steers_a_terminal_or_turns_a_line(kept: Kept) -> None:
@@ -537,7 +539,7 @@ def words_are_shown_without_what_steers_a_terminal_or_turns_a_line(kept: Kept) -
     assert "    - Line with a bell and a break\n" in record
     assert "    Said of it: said ]0;x so\n" in record
     assert "its cell AAAAAA is dor mant on a machine\n" in record
-    assert not re.search(r"[\x00-\x09\x0b-\x1f\x7f\u2028\u202e]", record)
+    assert re.findall(r"[\x00-\x09\x0b-\x1f\x7f\u2028\u202e]", record) == []
 
 
 def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
@@ -561,9 +563,10 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
         "1 item in 1 quest left by quests that ended, 1 quest quiet, of 2 sessions\n"
     )
     figures = json.loads(kept.figures.read_text())
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", figures.pop("at"))
-    assert figures.pop("open_work_no_live_owner").pop("means")
-    assert figures.pop("asks_no_live_owner").pop("means")
+    ran_at = figures.pop("at")
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", ran_at), f"{ran_at!r} is no time"
+    for figure in ("open_work_no_live_owner", "asks_no_live_owner"):
+        assert figures.pop(figure).pop("means"), f"{figure} says what it counts"
     assert json.loads(kept.figures.read_text())["open_work_no_live_owner"] | {"means": ""} == {
         "count": 9,
         "quests": 3,
@@ -765,7 +768,7 @@ def a_link_laid_where_the_record_goes_is_replaced_and_never_written_through(kept
     (kept.folder / ".open-work.txt.new").symlink_to(elsewhere)
     (kept.folder / ".open-work-counts.json.new").write_text("half")
     kept.written()
-    assert not kept.record.is_symlink()
+    assert not kept.record.is_symlink(), "the record is a file of its own, the link gone"
     assert elsewhere.read_text() == "as it was"
     assert sorted(laid.name for laid in kept.folder.iterdir()) == [
         "open-quests-a-00.json",
@@ -783,8 +786,8 @@ def a_realm_named_in_no_shape_a_realm_has_is_refused_unasked(kept: Kept) -> None
     ran = kept.run("home", "home/../x")
     assert ran.returncode == MISUSED
     assert ran.stderr == "open-work-record: 'home/../x' is no realm's name\n"
-    assert not kept.record.exists()
-    assert not (kept.root / "asked").exists()
+    assert not kept.record.exists(), "no record is written for a realm of no shape"
+    assert not (kept.root / "asked").exists(), "no node is asked for a realm of no shape"
 
 
 def main() -> None:

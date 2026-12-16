@@ -422,7 +422,7 @@ in
   # The record of open work, asking each realm's node which cells are
   # there. The fields it reads of each line are held by no check: where
   # the nodes list sessions and name no quest on any, it writes nothing.
-  (holds ../open-quests/open-work-record.py
+  (holds ../open-quests/record_list.py
     [ "[node, \"--realm\", realm, \"cells\", \"--all\", \"--output\", \"json\"]" ]
     "cells"
     (
