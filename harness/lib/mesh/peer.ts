@@ -89,6 +89,7 @@ import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { realmChosenKept } from "./presence-realm.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
@@ -438,6 +439,11 @@ export interface Surroundings {
 	readonly history?: LandingKeeper;
 	/** How its commands are fenced, when the harness says. */
 	readonly fence?: FenceKind;
+	/**
+	 * The word the starter of this run left that it chose the session's
+	 * realm, as the start took it from its environment (presence-realm.ts).
+	 */
+	readonly realmChosenBy?: string;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
 	/** What its harness leases, when it says (see Presence's `leases`). */
@@ -645,6 +651,8 @@ export function localPeer(at: Surroundings): Peer {
 	let parked = false;
 	// When its run began, read once: the same at every write after.
 	const began = beganKept(before, at, now());
+	// Who chose its realm for this run, read once as its run began.
+	const realmChosenBy = realmChosenKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
 	// The file its holder wakes it on, while it's parked.
@@ -918,6 +926,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			began,
+			...(realmChosenBy ? { realmChosenBy } : {}),
 			...(ended ? { ended } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
