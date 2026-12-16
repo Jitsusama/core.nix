@@ -23,7 +23,6 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
 	registerReviewProvider,
@@ -31,12 +30,7 @@ import {
 import { restoreSessionModes } from "../../../../lib/guardian/policy.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
-import {
-	MERGES_ONLY,
-	signedInAs,
-	stubProvider,
-	unused,
-} from "../../../support/stub-provider.ts";
+import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -63,65 +57,16 @@ function statusWanted(named: string): string {
 /** The same, of a status named as a program and its verb. */
 const STATUS_WANTED = statusWanted("gate-tool/ready");
 
-const proposal: Change = {
-	ref: {
-		provider: "delta",
-		repo: { key: KEY },
-		id: "438",
-		label: "quay/world#438",
-	},
-	title: "Make a Panel Cover What It Is Drawn Over",
-	body: "",
-	state: "open",
-	draft: false,
-	author: { id: "Jitsusama" },
-	base: "main",
-	head: "jitsusama/validate-pr-arc",
-	headCommit: AT,
-	url: "https://example.invalid/438",
-};
-
 /**
  * A backend that merges when asked, or answers a merge with the words
  * it is given; its change lands on main, or on the `base` it is given.
  */
 function backend(how: string | { base: string } = { base: "main" }) {
-	const refusing = typeof how === "string" ? how : undefined;
-	const base = typeof how === "string" ? "main" : how.base;
-	const merges: unknown[] = [];
-	const provider = stubProvider({
-		id: "delta",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "delta",
-			repo: { key: KEY },
-			id: input,
-			label: `quay/world#${input}`,
-		}),
-		capabilities: { authoring: MERGES_ONLY },
-		facets: {
-			conversation: signedInAs("Jitsusama"),
-			changes: {
-				fetch: async () => ({ ...proposal, base }),
-				diff: unused("diff a change"),
-			},
-			authoring: {
-				propose: unused("propose a change"),
-				edit: unused("edit a change"),
-				close: unused("close a change"),
-				merge: async (
-					_change: unknown,
-					{ trailer: _trailer, ...request }: { trailer?: string },
-				) => {
-					if (refusing !== undefined) throw new Error(refusing);
-					merges.push(request);
-					return { kind: "merged" as const, commit: "deadbeefcafe" };
-				},
-			},
-		},
-	});
-	return { provider, merges };
+	const refused = typeof how === "string";
+	return mergingBackend(
+		{ ...panelChange(AT), base: refused ? "main" : how.base },
+		refused ? { refused: how } : "merged",
+	);
 }
 
 let repo: string;

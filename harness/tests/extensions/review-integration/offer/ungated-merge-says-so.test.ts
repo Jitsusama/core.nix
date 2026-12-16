@@ -15,7 +15,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
 	registerReviewProvider,
@@ -26,12 +25,7 @@ import {
 } from "../../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import {
-	MERGES_ONLY,
-	signedInAs,
-	stubProvider,
-	unused,
-} from "../../../support/stub-provider.ts";
+import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -60,61 +54,12 @@ const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}.`;
 const TOLD_LATER =
 	"The person is told when it lands, with your line and what undoes it.";
 
-const proposal: Change = {
-	ref: {
-		provider: "delta",
-		repo: { key: KEY },
-		id: "438",
-		label: "quay/world#438",
-	},
-	title: "Make a Panel Cover What It Is Drawn Over",
-	body: "### 🌐 Situation\n\nIt did not.\n",
-	state: "open",
-	draft: false,
-	author: { id: "Jitsusama" },
-	base: "main",
-	head: "jitsusama/validate-pr-arc",
-	headCommit: AT,
-	url: "https://example.invalid/438",
-};
-
-/** A backend whose merge ends as `ending` says, counting its merges. */
+/** A backend whose merge ends as `ending` says, keeping what each was asked with. */
 function backend(ending: "merged" | "enqueued") {
-	const merges: unknown[] = [];
-	const provider = stubProvider({
-		id: "delta",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "delta",
-			repo: { key: KEY },
-			id: input,
-			label: `quay/world#${input}`,
-		}),
-		capabilities: { authoring: MERGES_ONLY },
-		facets: {
-			conversation: signedInAs("Jitsusama"),
-			changes: {
-				fetch: async () => proposal,
-				diff: unused("diff a change"),
-			},
-			authoring: {
-				propose: unused("propose a change"),
-				edit: unused("edit a change"),
-				close: unused("close a change"),
-				merge: async (
-					_change: unknown,
-					{ trailer: _trailer, ...request }: { trailer?: string },
-				) => {
-					merges.push(request);
-					return ending === "merged"
-						? { kind: "merged" as const, commit: "deadbeefcafe" }
-						: { kind: "enqueued" as const };
-				},
-			},
-		},
-	});
-	return { provider, merges };
+	return mergingBackend(
+		panelChange(AT, "### 🌐 Situation\n\nIt did not.\n"),
+		ending,
+	);
 }
 
 /** Write `review` as the package config's review section. */
