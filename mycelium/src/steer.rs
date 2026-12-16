@@ -28,7 +28,7 @@ use crate::carry::ordered;
 use crate::hold;
 use crate::record::{Session, State};
 
-pub use asked::claims_the_person;
+pub use asked::{Crossed, claims_the_person};
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:

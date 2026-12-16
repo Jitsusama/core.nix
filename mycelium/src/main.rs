@@ -3617,7 +3617,7 @@ fn main() -> ExitCode {
         realm,
         socket,
         action,
-    } = match Command::try_parse() {
+    } = match helped::asked() {
         Ok(command) => command,
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
@@ -3777,7 +3777,7 @@ fn asked_of(words: &[String]) -> String {
 
 /// The names [`asked_of`] walks to, and the command it reaches.
 fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
-    let mut command = Command::command();
+    let mut command = helped::every_help_laid(Command::command());
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
     let mut words = words.iter().skip(1);
@@ -4177,7 +4177,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Say(said) => receptor_said(said, realm),
+            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
