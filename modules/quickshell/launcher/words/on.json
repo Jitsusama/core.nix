@@ -416,6 +416,8 @@
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
+        "bidPosts": "posts in your name on {change}",
+        "bidDeclines": "posts nothing in your name on {change}",
         "nobody": "nobody's watching this",
         "boot": "after the next boot",
         "switch": "after the next switch",
@@ -609,6 +611,16 @@
       "id": "on:waiting:recommended",
       "in": "on:waiting",
       "name": "Recommended"
+    },
+    {
+      "id": "on:waiting:bidPost",
+      "in": "on:waiting",
+      "name": "Post It in Your Name"
+    },
+    {
+      "id": "on:waiting:bidDecline",
+      "in": "on:waiting",
+      "name": "Post Nothing"
     },
     {
       "id": "on:waiting:answers",
