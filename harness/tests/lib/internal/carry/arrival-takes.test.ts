@@ -23,7 +23,19 @@ const ROOM = diskOf("/world/world.git/objects", "/world/trees");
 
 describe("what a pi-carry says its arrival takes", () => {
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line", () => {
-		expect(takesSaid(ROOM)).toBe('{"takes":1,"roomTrees":true,"wants":true}');
+		expect(takesSaid(ROOM)).toBe(
+			'{"takes":1,"roomTrees":true,"wants":true,"scratchParts":true}',
+		);
+	});
+
+	// A machine a session leaves packs a scratch in parts only where
+	// the machine it lands on says it lays one that came so.
+	it("says an arrival lays a scratch that came in parts, on any disk", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
+			(line) => JSON.parse(line).scratchParts,
+		);
+
+		expect(said).toEqual([true, true]);
 	});
 
 	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
@@ -35,12 +47,9 @@ describe("what a pi-carry says its arrival takes", () => {
 	});
 
 	it("says it makes none where the disk is no room's", () => {
-		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(
-			'{"takes":1,"roomTrees":false,"wants":true}',
-		);
-		expect(takesSaid(diskOf()), "neither mark").toBe(
-			'{"takes":1,"roomTrees":false,"wants":true}',
-		);
+		const none = '{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true}';
+		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
+		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});
 });
 

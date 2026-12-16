@@ -213,7 +213,15 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 			laid: true,
 			files: 4,
 			bytes: 6 + 15 + 5 + 5,
-			stayed: [{ path: "wt-target/", why: CACHE, needed: false }],
+			// The tag and the two files after it: what came and was not laid.
+			stayed: [
+				{
+					path: "wt-target/",
+					why: CACHE,
+					needed: false,
+					bytes: TAG.length + 6 + 6,
+				},
+			],
 			stayedNeeded: 0,
 		});
 		// What sorted before the tag in its folder was laid already.

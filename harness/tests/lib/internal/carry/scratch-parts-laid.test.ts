@@ -144,7 +144,14 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 		const said = laid(at, parts);
 
 		expect(said).toMatchObject({ laid: true, files: 1, stayedNeeded: 0 });
-		expect(said.stayed.map((one) => one.path)).toEqual(["out/"]);
+		expect(said.stayed, "with what every part brought of it").toEqual([
+			{
+				path: "out/",
+				why: "a cache its tag marks",
+				needed: false,
+				bytes: TAG.length + 11,
+			},
+		]);
 		expect(readdirSync(at.scratch)).toEqual(["notes.md"]);
 	});
 
