@@ -39,6 +39,11 @@ export interface Rules {
 	readonly rules: readonly TokenRule[];
 	/** What the window is told, where the section can't be taken. */
 	readonly warning?: string;
+	/**
+	 * What each read says, where the config itself can't be read: told
+	 * to no window here, since what loads the config first tells it.
+	 */
+	readonly unread?: string;
 }
 
 /** What a section that sends no token is said as. */
@@ -104,6 +109,7 @@ export function lending(
 	load: () => Promise<ConfigLoadResult> = loadPackageConfig,
 	mint: typeof minted = minted,
 	asks: Asks = "read",
+	_home: () => boolean = () => true,
 ): Lending {
 	let noted: string | undefined;
 	return {
