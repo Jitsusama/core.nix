@@ -51,13 +51,17 @@ input pipeline or screen. No unit or running host is installed yet.
   busy conversation lets go only between runs (mesh-workflow
   moving.ts), what was queued behind its run waits in its log for
   plain pi (E27), and away mode holds its send-back meanwhile (E28).
-- closed-leftovers.ts: closedLeftovers, which the backend asks once a
-  close it was asked for has committed and its hold is dropped: the
-  conversation's stored tool results and page bundles are removed, off
-  the host's thread, and the journal says which folders went and which
-  stand and why. Never at a release, which hands both on, nor at a
-  stop. A conversation that ended itself inside pi is not seen here;
-  its folders go at some session's next start, as before.
+- closed-leftovers.ts: takeLeftovers, which the backend asks once a
+  close it was asked for has committed and its hold is dropped, and
+  the children's supervisor once a child's close has let the shared
+  roster go: the conversation's stored tool results and page bundles
+  are moved aside before the close is answered, where every roster
+  reads and none holds it, then removed off the host's thread, awaited
+  by nothing, and the journal says which folders went and which stand
+  and why. Never at a release, which hands both on, nor at a stop, nor
+  in a child's own process, which ends with its conversation. A
+  conversation that ended itself inside pi is not seen here; its
+  folders go at some session's next start, as before.
 - conversation-events.ts: conversationEvents, what the engine, watched
   once before anything resumes, tells the service of a change made
   inside pi: a conversation that ended itself is dropped, and one that

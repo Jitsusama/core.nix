@@ -220,6 +220,8 @@ export function hostChildren(options: {
 	now?: () => number;
 	/** A child's conversation became another, as its supervisor heard. */
 	became?: (previousId: string, nextId: string) => void;
+	/** A child closed its conversation for good, the roster's drop tried. */
+	closed?: (sessionId: string) => Promise<void>;
 	/** For tests: the supervisor's own timings. */
 	timings?: Pick<
 		Parameters<typeof childSupervisor>[0],
@@ -237,6 +239,7 @@ export function hostChildren(options: {
 		roster,
 		report,
 		...(options.say ? { say: options.say } : {}),
+		...(options.closed ? { closed: options.closed } : {}),
 		spares: () => policy.spares?.() ?? false,
 		spareMoved: moves,
 		// Its own code moved on: a host that follows its install restarts.

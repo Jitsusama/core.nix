@@ -17,11 +17,20 @@
  * the bound goes whoever owns the folder it lies in. What that costs
  * is a manifest's path, cited over a week ago in a session still
  * open, naming a file that is gone: the page can be read again, and
- * a read of it then makes a new capture.
+ * a read of it then makes a new capture. A browser session idle for
+ * the week loses its capture's folder so too, and its sink makes the
+ * folder again at its next write.
  *
  * It takes captures only, whole, never a session's folder or a file
  * of another shape, since a folder's ownership record is what the
- * reaping of dead sessions reads, and never through a link. And it
+ * reaping of dead sessions reads. A link standing where a session's
+ * folder or a capture should is passed over, and a capture swapped
+ * for a link after it was looked at loses the link alone. A session's
+ * folder swapped for a link between the look and the removal is not
+ * guarded against: the walk goes by path, so it would take a capture
+ * of that name and age from wherever the link leads. Only what may
+ * write the harness's own state folder can lay one, which no fenced
+ * command may. And it
  * walks at most once in a while for the whole machine, by a stamp in
  * the root, as the pass over stored results does, and takes a
  * bounded amount a pass (`../../internal/files/pass.ts`).
@@ -77,6 +86,8 @@ export interface AgedBundles {
 	captures: number;
 	/** The bytes their files held. */
 	bytes: number;
+	/** Captures past the bound that wouldn't go, which the next pass meets again. */
+	stuck: number;
 	/** Said where it stopped at the most a pass takes, more left or not. */
 	full?: true;
 }
@@ -131,15 +142,16 @@ async function aged(opts: BundleAging): Promise<AgedBundles | undefined> {
 	// and the listing below says so by failing: this makes no folder.
 	await stampPass(stamp, { began }).catch(() => undefined);
 	const took: Taken = {
-		said: { folders: 0, captures: 0, bytes: 0 },
+		said: { folders: 0, captures: 0, bytes: 0, stuck: 0 },
 		entries: 0,
 	};
 	const most = opts.most ?? PASS_MOST;
 	const before = began - opts.olderThanMs;
 	for (const entry of await fs.readdir(opts.root, { withFileTypes: true })) {
 		if (reached(took, most)) break;
-		// A link is not a folder here, so a pass never leaves the root.
-		if (!entry.isDirectory()) continue;
+		// A link is not a folder here, and a name with a dot is the root's
+		// own (a stamp, what a close moved aside), no session's.
+		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
 		took.said.folders += 1;
 		await ageFolder(path.join(opts.root, entry.name), before, took, most);
 	}
@@ -179,8 +191,10 @@ async function ageFolder(
 		if (reached(took, most)) return;
 		if (!entry.isDirectory() || !CAPTURE.test(entry.name)) continue;
 		const capture = path.join(dir, entry.name);
+		let due = false;
 		try {
 			if (!(await writtenBefore(capture, before))) continue;
+			due = true;
 			const weight = await treeWeight(capture);
 			// By descriptor, off the thread a host's conversations share:
 			// a capture swapped for a link since the look loses the link,
@@ -190,8 +204,10 @@ async function ageFolder(
 			took.said.bytes += weight.bytes;
 			took.entries += weight.entries;
 		} catch {
-			// Gone already, or it will not go: either way it is not
-			// counted as taken, and the next pass meets it again.
+			// Gone before it was looked at, which is nothing to say; or past
+			// the bound and it will not go, which the stamp counts, so a
+			// machine where nothing ages doesn't read as one with nothing old.
+			if (due) took.said.stuck += 1;
 		}
 	}
 }

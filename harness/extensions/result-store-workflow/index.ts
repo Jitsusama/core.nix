@@ -16,6 +16,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { takeClosedArtifacts } from "../../lib/core/internal/artifacts/closed.ts";
 import {
 	claimArtifactDirectory,
 	prepareArtifactOwnership,
@@ -144,6 +145,9 @@ export default function resultStore(pi: ExtensionAPI) {
 			heldSessionStatus: (id, hostKey) =>
 				heldSessionStatus(id, hostKey === undefined ? {} : { hostKey }),
 		});
+		// What a host's close moved aside and its process ended before
+		// removing: nothing waits on it, and it never rejects.
+		void takeClosedArtifacts([RESULT_ROOT]);
 		// Awaited by nothing: it lists every session's folder, which is
 		// no reason to hold this session's start, and it never rejects.
 		void ageStoredResults({

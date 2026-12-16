@@ -44,9 +44,12 @@ results are reaped only when every host roster reads cleanly and none
 holds the conversation; a missing, unreadable or malformed roster keeps
 them. A conversation its host closes for good takes its results with
 it at that close, once its hold is dropped
-(`host/service/closed-leftovers.ts`); a release hands them on, and a
-conversation that ended itself inside pi leaves them to the reaping
-above.
+(`host/service/closed-leftovers.ts`): its folder is moved into the
+root's `.closed` before the close is answered, where every roster
+reads and none holds it, and removed after; a removal the host's end
+cut short is finished at a session's start. A release hands them on,
+and a conversation that ended itself inside pi leaves them to the
+reaping above.
 
 Startup copies only branch-cited handles from the old pid-only and
 pid/session layouts. Originals remain for other pre-upgrade conversations

@@ -82,6 +82,7 @@ export function storePasses(): StampedPass[] {
 			counts: [
 				["folders", "folders read"],
 				["captures", "captures removed"],
+				["stuck", "captures that wouldn't go"],
 			],
 		},
 		{

@@ -17,7 +17,7 @@ import type { HostChanges } from "../engine/session-host.ts";
 import { attachWaits, shownByPi } from "./attach-waits.ts";
 import { CHILD_SAID_UNSETTLED, leftRunning } from "./child-requests.ts";
 import { oneReadAtOnce, PSS_WAIT_MS } from "./children.ts";
-import { closedLeftovers } from "./closed-leftovers.ts";
+import { takeLeftovers } from "./closed-leftovers.ts";
 import { endedLine } from "./conversation-events.ts";
 import {
 	askedBy,
@@ -396,10 +396,13 @@ export function hostBackend(options: {
 	handOffsUnsettled?: readonly RosterEntry[];
 	/**
 	 * Takes what a conversation closed for good kept on disk for its
-	 * tools, and answers the journal's line of it; closed-leftovers.ts's
-	 * unless given.
+	 * tools, settling once it is moved aside and saying its lines to the
+	 * journal; closed-leftovers.ts's unless given.
 	 */
-	leftovers?: (sessionId: string) => Promise<string | undefined>;
+	leftovers?: (
+		sessionId: string,
+		say?: (line: string) => void,
+	) => Promise<void>;
 }): HostBackend {
 	const { host, roster, engine, children } = options;
 	const now = options.now ?? (() => new Date());
@@ -1211,16 +1214,13 @@ export function hostBackend(options: {
 			if (running) await host.close(sessionId, asked, why === "released");
 			await roster.drop(sessionId);
 			// A close for good, its hold dropped: what its tools kept goes with
-			// it. Not awaited, since a large folder's removal would hold the
-			// close's answer; a release hands both folders on with it.
-			if (why === "closed")
-				void (options.leftovers ?? closedLeftovers)(sessionId)
-					.then((line) => {
-						if (line !== undefined) options.say?.(line);
-					})
-					// A journal that can't take the line: what went is gone and
-					// what stands is some session's next start's to reap.
-					.catch(() => undefined);
+			// it, moved aside before the close is answered, so one opened again
+			// under this id finds none of it, and removed after, awaited by
+			// nothing. A release hands both folders on with it. A child's close
+			// is its supervisor's to follow, once the shared roster lets go:
+			// this process ends with its conversation.
+			if (why === "closed" && options.ownProcess !== true)
+				await (options.leftovers ?? takeLeftovers)(sessionId, options.say);
 			// A hand-off it came back from and couldn't be held again from
 			// keeps its note, which would bring it back at the next start: an
 			// end settles it (council 000013, B).

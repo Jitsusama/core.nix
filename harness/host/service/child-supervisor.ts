@@ -510,6 +510,13 @@ export function childSupervisor(options: {
 		elsewhere: boolean,
 		ending: Promise<ChildUnitEnding | undefined>,
 	) => void;
+	/**
+	 * A child closed its conversation for good, and the roster's drop of
+	 * it has been tried: what its tools kept on disk may go
+	 * (closed-leftovers.ts). Never for a release, which hands it on, nor
+	 * for a stale child's close.
+	 */
+	closed?: (sessionId: string) => Promise<void>;
 	/** A child forsaken as it ran `sessionId`, whose ending isn't heard. */
 	forsook?: (sessionId: string) => void;
 	/** A child said its conversation is not busy, its turn over. */
@@ -1699,6 +1706,10 @@ export function childSupervisor(options: {
 									!routedElsewhere
 								)
 									keep(() => roster.drop(heldAs(gone) ?? gone));
+								// After that write, so whoever takes its leftovers reads a
+								// roster that has let it go, or one that still holds it.
+								if (why === "closed" && !routedElsewhere)
+									keep(async () => options.closed?.(gone));
 								options.say?.(
 									`${sessionAddress(current)} (${current}): its process ended, ${why}`,
 								);

@@ -5,7 +5,7 @@
  * Stable session directories survive a hosted restart. Ownership records
  * distinguish a dead plain-pi process from a conversation held for resume.
  * A plain quit removes only its caller's payloads; a hosted quit retains
- * them, since it may be a host's stop, and the host itself removes them
+ * them, since it may be a host's stop, and the host itself takes them
  * once a close for good has dropped its hold (../internal/artifacts/closed.ts).
  * What neither took goes once the durable catalogue confirms that
  * conversation is unheld.

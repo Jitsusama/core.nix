@@ -39,6 +39,7 @@ import {
 import { type HostedChildren, hostChildren } from "./child-hosting.ts";
 import type { ChildPolicy } from "./child-policy.ts";
 import { slotFolder, type Units } from "./child-units.ts";
+import { takeLeftovers } from "./closed-leftovers.ts";
 import { conversationEvents } from "./conversation-events.ts";
 import type { ControlBackend } from "./dispatch.ts";
 import {
@@ -295,6 +296,9 @@ export async function serveHost(options: {
 					// A child's conversation that became another is told the backend
 					// as one the host runs is, so a repeat names the one now.
 					became: (previousId, nextId) => succeeded?.(previousId, nextId),
+					// What a child's conversation kept for its tools goes once the
+					// child has closed it and the roster has let it go.
+					closed: (sessionId) => takeLeftovers(sessionId, options.say),
 					// One whose child failed mid-turn is woken as a message wakes it.
 					wake,
 					hostRuns: (sessionId) => host?.holds(sessionId) !== undefined,
