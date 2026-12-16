@@ -15,7 +15,14 @@
 //! fixes them all. The keeper's note holds only pains no owner has and
 //! asks the keeper to steer each, so it joins their threads and the
 //! keeper's answer takes them up; a note kept from when it named every
-//! new pain, those their owners were sent too, joins none.
+//! new pain, those their owners were sent too, joins none. Nor does the
+//! word to a closer whose closing didn't hold (closer.rs): it names the
+//! pain said again, which its owner answers, and asks the closer nothing
+//! of it.
+//!
+//! A landing that closed another pain before he said this one closes it
+//! not, whoever names it: it ran on the machine as he said the pain, as
+//! the fix that didn't hold did when he said its pain again.
 //!
 //! A landing that names the pain's own entry, `#entry`, closes it whatever
 //! its thread, as its owner says outright what it fixed: the one way to
@@ -30,7 +37,7 @@
 
 use super::heard::{Heard, Landing};
 use super::route::noted_once;
-use super::{ASK_AT_MOST, DAY_MS, Ears, stalled};
+use super::{ASK_AT_MOST, DAY_MS, Ears, closer, stalled};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -189,6 +196,7 @@ pub(super) fn stand(
     let mut unclosed = unreadable(ears, core.is_some());
     let entries: Vec<String> = kept.iter().map(|h| h.entry.clone()).collect();
     let held: Vec<&str> = entries.iter().map(String::as_str).collect();
+    let ran = ran_by(kept);
     let sent: BTreeSet<&str> = batch.iter().filter_map(|(_, m)| short(&m.id)).collect();
     let mut listed: Option<BTreeSet<String>> = None;
     let mut is_id = |word: &str| {
@@ -214,7 +222,13 @@ pub(super) fn stand(
         let child = Command::new(&ears.git)
             .arg("--git-dir")
             .arg(&ears.core)
+            // Each commit read as itself, as cadence reads this clone
+            // (cadence's clone.rs): a replace ref or a commit graph left
+            // in it would have a landing's name read as other content,
+            // and close a pain by a fix the machine doesn't run.
+            .args(["-c", "core.commitGraph=false"])
             .args(["merge-base", "--is-ancestor", commit, core])
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
             // The core's own settings alone, never the user's.
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -241,7 +255,7 @@ pub(super) fn stand(
         for (_, m) in &batch {
             follow(h, asker, &held, m, &mut is_id);
         }
-        h.closed_by = closing(h, &mut on);
+        h.closed_by = closing(h, &ran, &mut on);
         if h.closed_by.is_some() {
             h.closed_at.get_or_insert(ears.at);
         }
@@ -370,6 +384,7 @@ fn follow(
         if let Some(id) = short(&m.id)
             && names(&m.text, &pain.entry)
             && !noted_once(&m.text)
+            && !closer::is_word(&m.text)
         {
             add(&mut pain.thread, id);
             pain.shared |= held.iter().filter(|e| names(&m.text, e)).count() != 1;
@@ -427,27 +442,55 @@ fn said_of(text: &str) -> String {
     first.chars().take(SAID_AT_MOST).collect()
 }
 
+/// Each landing that closed a pain of `kept`, and when a run first saw
+/// it had; a closing that is no commit is none, since an empty one
+/// would begin every commit.
+fn ran_by(kept: &[Heard]) -> Vec<(String, i64)> {
+    kept.iter()
+        .filter_map(|h| Some((h.closed_by.clone()?, h.closed_at?)))
+        .filter(|(commit, _)| commit_like(commit))
+        .collect()
+}
+
+/// Whether two commits are one, either named by a shorter form of the
+/// other.
+fn one_commit(a: &str, b: &str) -> bool {
+    a.starts_with(b) || b.starts_with(a)
+}
+
 /// The commit that closes `pain`: the first landing kept that `on` says
 /// the machine runs. A question that held other pains is closed only by a
-/// landing naming its entry, since one rarely fixes them all.
-fn closing(pain: &Heard, on: &mut dyn FnMut(&str) -> bool) -> Option<String> {
+/// landing naming its entry, since one rarely fixes them all. A landing
+/// of `ran`, each a commit that closed a pain and when, that closed one
+/// before he said this pain closes it not: it ran as he said it.
+fn closing(
+    pain: &Heard,
+    ran: &[(String, i64)],
+    on: &mut dyn FnMut(&str) -> bool,
+) -> Option<String> {
+    let ran_as_said = |commit: &str| {
+        ran.iter()
+            .any(|(closed, at)| *at < pain.at && one_commit(closed, commit))
+    };
     pain.landed
         .iter()
-        .filter(|l| l.by_entry || !pain.shared)
+        .filter(|l| (l.by_entry || !pain.shared) && !ran_as_said(&l.commit))
         .find(|l| on(l.commit.as_str()))
         .map(|l| l.commit.clone())
 }
 
 /// How a pain stands from the thread of the question `asker` sent of it.
 /// `held` are the entries of every pain kept, to tell a question that held
-/// this one alone; `messages` are in the order they were sent; `on` says
-/// whether the machine runs a commit.
+/// this one alone; `messages` are in the order they were sent; `ran` are
+/// the landings that closed other pains, and when; `on` says whether the
+/// machine runs a commit.
 #[cfg(test)]
 pub fn standing(
     pain: &Heard,
     asker: &str,
     held: &[&str],
     messages: &[Message],
+    ran: &[(String, i64)],
     on: &mut dyn FnMut(&str) -> bool,
 ) -> Standing {
     let ids: BTreeSet<&str> = messages.iter().filter_map(|m| short(&m.id)).collect();
@@ -456,7 +499,7 @@ pub fn standing(
         follow(&mut pain, asker, held, m, &mut |w| ids.contains(w));
     }
     Standing {
-        closed_by: closing(&pain, on),
+        closed_by: closing(&pain, ran, on),
         taken_by: pain.taken_by,
     }
 }
@@ -505,7 +548,7 @@ fn short(id: &str) -> Option<&str> {
 }
 
 /// Whether text is shaped as a commit, so nothing else reaches git.
-fn commit_like(text: &str) -> bool {
+pub(super) fn commit_like(text: &str) -> bool {
     (7..=40).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 

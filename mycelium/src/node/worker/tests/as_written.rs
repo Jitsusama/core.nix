@@ -151,3 +151,47 @@ async fn a_word_past_reading_costs_its_ask_its_whole_reading() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+// An ask that may name nothing and names what is no map is refused
+// by the kind of what it named. What was written is never said
+// back: a refusal is written wherever its asker logs an answer, and
+// a long word sent by mistake would go there whole.
+#[tokio::test]
+async fn an_ask_that_names_no_map_is_refused_by_its_kind_and_not_its_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, worker, stop, node) = node(dir.path());
+    let asking = tokio::task::spawn_blocking(move || {
+        let no_ask = NO_SUCH_ASK;
+        let refused = |kind: &str| {
+            let why = format!("{no_ask}: what an ask names is a map, which {kind} isn't");
+            json!({"Err": why})
+        };
+        let long = "x".repeat(4096);
+        let mut present = present_at(&worker);
+        assert_eq!(
+            asked(&mut present, &format!(r#"{{"Tidies":"{long}"}}"#)),
+            refused("text"),
+            "wanted a tidy naming 4096 letters of text refused by its kind"
+        );
+        for (named, kind) in [
+            (format!(r#""{long}""#), "text"),
+            ("[1,2]".to_owned(), "a list"),
+            ("7".to_owned(), "a number"),
+            ("true".to_owned(), "a yes or no"),
+            ("null".to_owned(), "a word that says nothing"),
+        ] {
+            for ask in ["Cells", "Wanted", "SproutedOwn"] {
+                let frame = format!(r#"{{"{ask}":{named}}}"#);
+                assert_eq!(
+                    asked(&mut Client::connect(&worker), &frame),
+                    refused(kind),
+                    "wanted the read {ask} naming {kind} refused by its kind"
+                );
+            }
+        }
+        assert_eq!(sessions(&store), ["01b2"], "no other session is held");
+    });
+    asking.await.expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}

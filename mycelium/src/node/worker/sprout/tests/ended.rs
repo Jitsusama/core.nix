@@ -399,7 +399,7 @@ async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
 
 /// What 4UHC5Q is refused of the lane it sprouted on tern while two
 /// sessions there claim it.
-const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there claims it, so \
+pub(super) const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there claims it, so \
                       this node's book can't say which of them 4UHC5Q started, and nothing is \
                       ended: only the person ends it, from a machine they work on";
 
