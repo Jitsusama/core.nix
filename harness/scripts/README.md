@@ -1,7 +1,9 @@
 # Scripts
 
 Programs run by hand, by `pnpm`, by a user's merge gate or by the
-host or a user timer: the load check, the merge and host gates, the
+host or a user timer: the load check, the check of what laying a
+head costs each running session's cache (`lay-cost.ts`, run by name
+before a lay), the merge and host gates, the
 gate run laid on a machine kept for it (`hgate-run.sh`), the rules
 such a run weighs a merged tree by (`merged-rules.sh`), the list
 of what a gate reads of main's own tree (`judged-by-main.txt`), the
