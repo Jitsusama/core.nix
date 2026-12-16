@@ -9,6 +9,7 @@ pkgs.runCommandLocal "the-said-words-are-equal-in-every-copy" { } ''
   ${lib.getExe pkgs.python3} ${./said-words.py} \
     ${../../mycelium/src/hyphae/said.json} \
     json:${../../modules/cadence/src/said.json} \
+    json:${../../harness/data/hypha-said.json} \
     python:${../../modules/open-quests/record_list.py}:SAID:priority
   touch $out
 ''
