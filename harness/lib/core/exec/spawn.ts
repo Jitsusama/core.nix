@@ -87,6 +87,13 @@ export interface SpawnExecOptions {
 	 * off Linux, the clock ends it as it would without.
 	 */
 	whileWorking?: boolean;
+	/**
+	 * End the call when the command itself exits, with all it said by
+	 * then, rather than once its output closes: for a command whose
+	 * answer is whole at its exit, which something it left running
+	 * with its output held open would otherwise keep waited on.
+	 */
+	endsAtExit?: boolean;
 	/** How long a stopped command may take to exit before it is killed. */
 	killGraceMs?: number;
 	/** How much of each stream may be held before the command is stopped. */
