@@ -53,6 +53,11 @@
  * that reached the person over the last seven days, day by day, by
  * what he did with each (ask-sensor.ts).
  *
+ * Before what the void cost, either measure says the calls this
+ * machine's sessions had refused or failed over the seven whole days
+ * before, a row a day, with how many went sore and how many of those
+ * a session put to the network (`own-pain.ts`).
+ *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
  * cells sense each source and how often one was told of a change
@@ -104,6 +109,7 @@ import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
@@ -259,6 +265,8 @@ export async function measure(opts: {
 		declared.trimEnd(),
 		"",
 		asked.trimEnd(),
+		"",
+		(await painsSection(opts.now, SENSED_DAYS)).trimEnd(),
 		"",
 		theVoid.trimEnd(),
 		"",
