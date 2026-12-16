@@ -173,28 +173,36 @@ may_name_a_day+="|[12][0-9]{3}-[01][0-9]-[0-3][0-9])"
 
 # Each such line of the Rust under the tree at $1, as `PATH:LINE:TEXT`
 # in the order of its path and line. Every file there is read, git or
-# no git, so both trees are read alike; a grep that ends above 1 could
-# not read, and ends this.
+# no git, so both trees are read alike. A grep that ends above 1, or a
+# find that can't walk a folder, could not read: a tree not read whole
+# has no sum to hold, so this says so and ends above what a refusal
+# ends on, and the run with it.
 may_be_dated() {
-  local folder under=()
+  local folder found under=()
   for folder in src tests benches; do
     if [[ -d $1/${folder} ]]; then under+=("${folder}"); fi
   done
   if ((${#under[@]} == 0)); then return 0; fi
-  (cd "$1" && find "${under[@]}" -type f -name '*.rs' \
-    -exec sh -c 'grep -a -H -n -E "$0" "$@"; [ "$?" -lt 2 ]' "${may_name_a_day}" {} +) \
-    | sort -t : -k 1,1 -k 2,2n
+  if ! found=$(cd "$1" && find "${under[@]}" -type f -name '*.rs' \
+    -exec sh -c 'grep -a -H -n -E "$0" "$@"; [ "$?" -lt 2 ]' "${may_name_a_day}" {} +); then
+    echo "counts.sh: can't read the Rust under $1 for its comments that name a day, as" \
+      "said above, so its sum is unsaid." >&2
+    return 2
+  fi
+  if [[ -n ${found} ]]; then sort -t : -k 1,1 -k 2,2n <<< "${found}"; fi
 }
 
 # The comment lines that name a day in this tree against those of the
 # tree as it was, said only where this tree holds more: the sums, then
 # each line of this tree that no line of the other's, by its words
-# alone, is left to stand for.
+# alone, is left to stand for. They are left in `dated`, this being
+# asked outside any condition so that a tree it can't read ends the run.
+dated=""
 dated_rows() {
   local before after
   before=$(may_be_dated "${was}")
   after=$(may_be_dated .)
-  awk '
+  dated=$(awk '
     BEGIN {
       month = "(January|February|March|April|May|June|July|August|September|October"
       month = month "|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
@@ -228,7 +236,7 @@ dated_rows() {
         for (one = 1; one <= some; one++) print added[one]
       }
     }
-  ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}")
+  ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}"))
 }
 
 # The way out of each refusal, as the gate and the run held to main's
@@ -245,8 +253,8 @@ if [[ ${naming} == raised ]]; then
     echo "way ${shrinks}: ${mend}"
     exit 0
   fi
-  said=$(dated_rows)
-  if [[ -n ${said} ]]; then printf '%s\n' "${said}" "way ${dated_way}"; fi
+  dated_rows
+  if [[ -n ${dated} ]]; then printf '%s\n' "${dated}" "way ${dated_way}"; fi
   exit 0
 fi
 
@@ -278,7 +286,7 @@ if [[ ${naming} == against ]]; then
       failed=1
     fi
   fi
-  dated="$(dated_rows)"
+  dated_rows
   if [[ -n ${dated} ]]; then
     printf '%s\n' "${dated}" "counts.sh: this tree ${dated_way}" >&2
     failed=1

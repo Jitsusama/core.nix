@@ -32,6 +32,15 @@ let
   spoken = (formats.toml { }).generate "language.toml" {
     inherit (builtins.fromTOML (builtins.readFile language)) timing;
   };
+  # A made-up session's log and what the harness's reader says of it
+  # lean. The harness keeps the two and holds its reader to them, and a
+  # test here reads them from where the repository has them
+  # (src/record/far.rs), so both readers are held to the one copy. The
+  # two files alone: the folder's note moves no build.
+  kept = lib.fileset.toSource rec {
+    root = ../../harness/tests/lib/internal/logs/contract;
+    fileset = lib.fileset.fileFilter (file: file.hasExt "jsonl") root;
+  };
   crates = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
@@ -70,6 +79,12 @@ rustPlatform.buildRustPackage {
     cp ${spoken} $out/keys/language.toml
   '';
   sourceRoot = "source/portal";
+  # The kept log, laid beside the source as the repository has the
+  # harness beside the modules, where the test reads it from.
+  postUnpack = ''
+    mkdir -p harness/tests/lib/internal/logs
+    cp -r ${kept} harness/tests/lib/internal/logs/contract
+  '';
   cargoLock.lockFile = ./Cargo.lock;
   # The tests join shells on pseudo-terminals and bind sockets, and have
   # only ever run on Linux, where every check's builder is. A Mac builds

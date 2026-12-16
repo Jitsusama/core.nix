@@ -224,16 +224,17 @@ Pieces, so a change to one piece touches that piece's note.
   with it.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
-- `mesh_end`: for an orchestrator, end a session of its
-  orchestration on this machine by address (`lib/mesh/end.ts`), as
-  Joel asked on 4 November: "make sure we are closing any pi
-  processes and/or kitty windows that are no longer needed". Its pi
-  gets SIGTERM, which pi takes as a closed window, and the window
-  closes with it; the pid is signalled only while its start still
-  matches the presence's. Anyone else is refused, as is a session
-  on another machine. Loaded on demand.
-  - On its own address any session ends itself, orchestrator or
-    not, with its work unfinished (`selfEndTarget`,
+- `mesh_end`: a session ends itself, by its own address
+  (`lib/mesh/end.ts`), as Joel asked on 4 November: "make sure we
+  are closing any pi processes and/or kitty windows that are no
+  longer needed". On any other address it ends nothing and says
+  so: until 16 December a session marked an orchestrator ended
+  those under its mark on its machine, each sent a pivot first
+  asking for its necromass line, and no session orders another's
+  end now. One that should end is asked, by its address, to end
+  itself. Loaded on demand.
+  - On its own address any session ends itself
+    with its work unfinished (`selfEndTarget`,
     `tools/end-self.ts`): the cell that read from its own flow
     that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
     that ends it, and no other session may. A conversation a pi
@@ -455,7 +456,7 @@ the person is shown before ending it carries its words bare.
   the mesh sends to its repository's network.
 - [Shared Hosts](notes/shared-hosts.md): each conversation in a
   shared host publishes its own presence; with how `mesh_end`
-  closes one, the move between plain pi and a host, and the
+  closes its own, the move between plain pi and a host, and the
   `/host` command.
 
 ## Where the Mesh Lives

@@ -40,7 +40,7 @@ use crate::session::{Lives, Session};
 mod bid;
 pub mod kept;
 mod own_words;
-mod parts;
+pub(crate) mod parts;
 mod summed;
 
 /// The kind of a session's want record.
@@ -157,13 +157,14 @@ impl Wants {
     /// His answer to what a session asks while it is unheard, as
     /// `{ want, value | other }`, with that session's address: kept
     /// for when it says the ask again (kept.rs), never steered at a
-    /// session nothing hears. Refused as an answer to any want is
-    /// (`answer_of`), and where it answers a thing asked beside the
-    /// first, since what is kept holds his answer to the first alone,
-    /// and where it names a value to a line that offered none to
-    /// choose, which takes his own words alone (kept.rs's `own_words`);
-    /// None for any other ask, and for an answer to a session that is
-    /// heard, which is steered (`answer_by`).
+    /// session nothing hears. It answers the thing it names, the
+    /// record's first or one beside that, what is kept holding an
+    /// answer for each thing a session asks. Refused as an answer to
+    /// any want is (`answer_of`), and where it names a value to a
+    /// thing that offered none to choose, which takes his own words
+    /// alone (kept.rs's `own_words`); None for any other ask, and for
+    /// an answer to a session that is heard, which is steered
+    /// (`answer_by`).
     pub fn kept_answer(
         &self,
         said: &Value,
@@ -178,22 +179,13 @@ impl Wants {
                     .is_some_and(|own| capitals(own) == address)
         })?;
         let steer = answer_of(said, std::slice::from_ref(record), now_ms)?;
-        // One moved up since he answered the record's first (kept.rs's
-        // `moved_up`) stood beside that first, whose answer is kept.
-        let first = |ask: &Value| {
-            ask["steer"]["want"] == record["answers"]["want"] && record["movedUp"] != true
+        // What the thing it names offers, the first or one beside it.
+        let chose = |ask: &Value| {
+            let choices = &offered(record, &ask["steer"]["want"])["choices"];
+            let unoffered = choices.as_array().is_some_and(Vec::is_empty);
+            unoffered && ask["steer"]["value"].is_string()
         };
-        if steer.as_ref().is_ok_and(|ask| !first(ask)) {
-            return Some(Err(format!(
-                "{address} isn't heard now, and only the first thing it asks is answered \
-                 from here until it is"
-            )));
-        }
-        let unoffered = record["answers"]["choices"]
-            .as_array()
-            .is_some_and(Vec::is_empty);
-        let chose = |ask: &Value| ask["steer"]["value"].is_string();
-        if unoffered && steer.as_ref().is_ok_and(chose) {
+        if steer.as_ref().is_ok_and(chose) {
             return Some(Err(format!(
                 "{address} offers no answers to choose from, so only Joel's own words are kept \
                  for it"
@@ -944,7 +936,7 @@ pub fn records(
 /// else under that name says nothing, and none is read on another
 /// kind, since a presence is another program's writing and what is
 /// served here orders and ages his list.
-fn first_since(wants: &Value) -> Option<&str> {
+pub(crate) fn first_since(wants: &Value) -> Option<&str> {
     let first = wants["firstSince"].as_str()?;
     let since = wants["since"].as_str().map(|since| json!(since))?;
     let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
@@ -957,7 +949,7 @@ fn first_since(wants: &Value) -> Option<&str> {
 /// name says nothing, and none is read on another kind, for the reason
 /// `first_since` gives: what is served here keeps an ask out of his
 /// pile.
-fn written_to(wants: &Value) -> Option<&str> {
+pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     let came = wants["writtenTo"].as_str()?;
     clock::ms_of(&json!(came))?;
     (wants["kind"] == "question").then_some(came)
@@ -1053,8 +1045,7 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         if said.len() == ALSO_AT_MOST {
             break;
         }
-        let his =
-            wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants);
+        let his = his_beside(wants);
         let who = json!(known(one.address(), wants));
         let want = want_id(wants);
         let served = want.as_ref().is_some_and(|want| wants_said.contains(want));
@@ -1064,6 +1055,13 @@ fn also(one: Session, first: &Value, put_off: (&PutOff, u128)) -> Vec<Value> {
         }
     }
     said
+}
+
+/// Whether a want its session lists beside the one it leads with
+/// (`wanting`) is Joel's to answer: put to him, no action, and no ask
+/// for a secret.
+pub(crate) fn his_beside(wants: &Value) -> bool {
+    wants["forPerson"] == true && wants["kind"] != "action" && !joels::asks_a_secret(wants)
 }
 
 /// The most of a want's whole question read, in characters, as the
@@ -1599,7 +1597,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
 /// The id a want is known to its session by: its kind and when it
 /// began, to the millisecond (`<kind>@<since>`, as the harness makes
 /// one). None where it says no time that can be read.
-fn want_id(wants: &Value) -> Option<String> {
+pub(crate) fn want_id(wants: &Value) -> Option<String> {
     let since = clock::ms_of(&wants["since"])?;
     let kind = wants["kind"].as_str().unwrap_or("");
     Some(format!("{kind}@{}", clock::text_of(since)))
@@ -4694,11 +4692,11 @@ mod tests {
     }
 
     /// What an unheard record serves first since he answered its first
-    /// (kept.rs's `moved_up`) takes no answer here until its session
-    /// is heard: what is kept holds his answer to the first alone, and
-    /// a second told kept went nowhere.
+    /// (kept.rs's `moved_up`) takes his answer as that first did, and
+    /// so does a thing it says beside its first: what is kept holds an
+    /// answer for each thing a session asks.
     #[test]
-    fn an_answer_to_one_moved_up_while_unheard_is_refused_and_says_so() {
+    fn an_answer_to_one_moved_up_or_beside_while_unheard_is_kept() {
         let want = "question@2026-11-13T05:00:00.000Z";
         let mut unheard = skiff_asks();
         unheard[0]["unheard"] = json!(true);
@@ -4706,14 +4704,28 @@ mod tests {
         let held = Wants::default();
         let _ = held.hold(unheard.iter(), 0);
         let said = json!({"ask": "answer", "address": "SKIFF", "value": "high", "want": want});
+        let mut two = skiff_asks();
+        two[0]["unheard"] = json!(true);
+        let other = "question@2026-11-13T05:00:09.000Z";
+        two[0]["also"] = json!([{"wants": "question", "since": "2026-11-13T05:00:09.000Z",
+            "answers": {"want": other, "raised": 1, "choices": [{"value": "low"}]}}]);
+        let both = Wants::default();
+        let _ = both.hold(two.iter(), 0);
+        let beside = json!({"ask": "answer", "address": "SKIFF", "value": "low", "want": other});
         assert_eq!(
-            held.kept_answer(&said, 0),
-            Some(Err(
-                "SKIFF isn't heard now, and only the first thing it asks is answered from \
-                 here until it is"
-                    .to_owned()
-            )),
-            "an answer to what an unheard record serves moved up was told kept"
+            (held.kept_answer(&said, 0), both.kept_answer(&beside, 0)),
+            (
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": want, "value": "high"})
+                ))),
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": other, "value": "low"})
+                )))
+            ),
+            "an answer to what an unheard record serves moved up, and to a thing it says \
+             beside its first, as each is kept"
         );
     }
 
