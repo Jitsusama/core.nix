@@ -12,6 +12,12 @@ module of its `tests` that shares its helpers:
   part of it can't be read. One whose hour's messages can't be listed
   stands until a keep can list them, a file of what is older that
   can't be read takes none of the hour with it, and each is said.
+- `held_since.rs`: that record as a keep moves it. What moved is added
+  as a line beside the record, naming what came to be named and what
+  is named no more, and nothing where nothing moved; the whole is
+  written where the record turns from one way of keeping to the
+  other, where the lines pass their bound, and where they follow
+  another whole or hold a line that doesn't read, which is said.
 - `laid.rs`: messages in a folder other accounts may write in. What
   the node's account wrote is read from its own copy, and a file with
   no copy speaks only by a message's mark and, another account's, only
