@@ -2,10 +2,12 @@
  * A pain met five times in a day on a machine is sore, and one session
  * is told of it: the one whose call makes it so. What that session
  * then does, put it or end with nothing put, is kept in the pain's
- * mark, and decides who is told next.
+ * mark, and decides who is told next. Sessions that meet the pain in
+ * the same moment never both get one telling, and none writes over
+ * what another kept.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { keepPain, type Pain } from "../../../../lib/internal/pain/kept.ts";
 import {
@@ -46,6 +48,19 @@ async function nearlySore(): Promise<void> {
 /** The seeded pain met `minutes` after noon by `session`. */
 const later = (minutes: number, session: string): Pain =>
 	pain(-minutes / 60, { session });
+
+/** How many of `sessions`, meeting the pain together at `minutes`, are told. */
+async function toldOf(
+	minutes: number,
+	sessions: readonly string[],
+): Promise<number> {
+	const told = await Promise.all(
+		sessions.map((session) =>
+			countPain(folder(), later(minutes, session), true),
+		),
+	);
+	return told.filter((sore) => sore !== undefined).length;
+}
 
 describe("whether a pain is sore", () => {
 	it("takes five of one signature in a day as sore, whoever met them", () => {
@@ -142,13 +157,47 @@ describe("who is told of a sore pain", () => {
 			await keepPain(folder(), pain(0, { session }));
 		}
 
-		const told = await Promise.all(
-			["session-f", "session-g", "session-h"].map((session) =>
-				countPain(folder(), pain(0, { session }), true),
-			),
-		);
+		expect(await toldOf(0, ["session-f", "session-g", "session-h"])).toBe(1);
+		expect((await markKept(folder(), BODY_SIGN))?.told).toHaveLength(1);
+	});
 
-		expect(told.filter((sore) => sore !== undefined)).toHaveLength(1);
+	it("tells one of many that meet a pain given back in the same moment", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		await tellingBack(folder(), BODY_SIGN, "session-a");
+
+		expect(await toldOf(5, ["session-f", "session-g", "session-h"])).toBe(1);
+		expect((await markKept(folder(), BODY_SIGN))?.told).toHaveLength(2);
+	});
+
+	it("tells one of many that meet a pain together once its mark's week is out", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		const week = SAID_FOR_MS / HOUR;
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo - week, { session: "session-x" }));
+		}
+
+		expect(
+			await toldOf(week * 60, ["session-f", "session-g", "session-h"]),
+		).toBe(1);
+		expect((await markKept(folder(), BODY_SIGN))?.told).toHaveLength(1);
+	});
+
+	it("tells a session of a pain once while its mark lasts", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		await tellingBack(folder(), BODY_SIGN, "session-a");
+
+		expect(
+			await countPain(folder(), later(5, "session-a"), true),
+		).toBeUndefined();
+		expect(
+			await countPain(folder(), later(45, "session-a"), true),
+		).toBeUndefined();
+		expect(
+			await countPain(folder(), later(46, "session-d"), true),
+		).toBeDefined();
 	});
 });
 
@@ -168,9 +217,32 @@ describe("what a told session does with it", () => {
 		).toBe(true);
 
 		expect((await markKept(folder(), BODY_SIGN))?.put).toEqual(put);
+		// Still sore, and past the told session's time: only the put is left.
 		expect(
-			await countPain(folder(), later(24 * 60, "session-d"), true),
+			await countPain(
+				folder(),
+				later(PUT_WITHIN_MS / 60_000 + 1, "session-d"),
+				true,
+			),
 		).toBeUndefined();
+	});
+
+	it("keeps a put that lands as another session is told", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		const put = {
+			at: "2026-12-16T12:40:00.000Z",
+			session: "session-a",
+			to: ["PPXNM0"],
+		};
+
+		await Promise.all([
+			painPut(folder(), BODY_SIGN, put),
+			countPain(folder(), later(40, "session-d"), true),
+			countPain(folder(), later(40, "session-e"), true),
+		]);
+
+		expect((await markKept(folder(), BODY_SIGN))?.put).toEqual(put);
 	});
 
 	it("keeps the first send where the pain is put twice", async () => {
@@ -213,6 +285,18 @@ describe("what a told session does with it", () => {
 			{ at: "2026-12-16T12:00:00.000Z", session: "session-a", back: true },
 			{ at: "2026-12-16T12:05:00.000Z", session: "session-d" },
 		]);
+	});
+
+	it("unmakes a telling its session never read, which uses none of the three", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+
+		await tellingBack(folder(), BODY_SIGN, "session-a", "unread");
+
+		expect((await markKept(folder(), BODY_SIGN))?.told).toEqual([]);
+		expect(
+			await countPain(folder(), later(5, "session-a"), true),
+		).toMatchObject({ met: 6 });
 	});
 
 	it("takes nothing back for a session that was not the one told", async () => {
@@ -282,14 +366,16 @@ describe("what a told session does with it", () => {
 		expect((await markKept(folder(), BODY_SIGN))?.put).toBeUndefined();
 	});
 
-	it("reads a mark that is none as no mark, and tells nobody over it", async () => {
+	it("writes a finding over a file there that reads as no mark", async () => {
 		await nearlySore();
-		writeFileSync(soreMark(folder(), BODY_SIGN), "half a ma");
+		for (const none of ["", "half a ma"]) {
+			writeFileSync(soreMark(folder(), BODY_SIGN), none);
+			expect(await markKept(folder(), BODY_SIGN), none).toBeUndefined();
+		}
 
-		expect(await markKept(folder(), BODY_SIGN)).toBeUndefined();
-		expect(await countPain(folder(), pain(0), true)).toBeUndefined();
-		expect(readFileSync(soreMark(folder(), BODY_SIGN), "utf8")).toBe(
-			"half a ma",
-		);
+		expect(await countPain(folder(), pain(0), true)).toMatchObject({ met: 5 });
+		expect((await markKept(folder(), BODY_SIGN))?.told).toEqual([
+			{ at: "2026-12-16T12:00:00.000Z", session: "session-a" },
+		]);
 	});
 });

@@ -1,17 +1,20 @@
 /**
  * The file a machine keeps of its sessions' pains: a line for each,
- * read back since a time, bounded, and never a reason for a throw.
+ * read back since a time, bounded, and never a reason for a throw. A
+ * line is kept, and read back, only as the pain its own words sign.
  */
 
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	keepPain,
 	PAINS_MAX_BYTES,
 	painsFile,
+	painsFolder,
 	painsSince,
 } from "../../../../lib/internal/pain/kept.ts";
+import { signOf } from "../../../../lib/internal/pain/met.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
 import {
 	BODY_SIGN,
@@ -23,6 +26,23 @@ import {
 } from "../../../support/pain-scratch.ts";
 
 const folder = scratchFolder("pain-kept-");
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
+describe("where a machine's pains are kept", () => {
+	it("keeps a folder for each realm the machine is in", () => {
+		vi.stubEnv("XDG_STATE_HOME", "/state");
+		vi.stubEnv("PI_HOME_REALM", "personal");
+		vi.stubEnv("MYCELIUM_REALM", "personal");
+		const home = painsFolder();
+
+		vi.stubEnv("MYCELIUM_REALM", "work");
+
+		expect(home).toBe("/state/pi/agentic-harness.pi/own-pain");
+		expect(painsFolder()).toBe(`${home}/realms/work`);
+	});
+});
 
 describe("the file of a machine's pains", () => {
 	it("keeps a line for each pain, as its session met it", async () => {
@@ -68,22 +88,31 @@ describe("the file of a machine's pains", () => {
 		]);
 	});
 
-	it("keeps its words to one short line", async () => {
+	it("keeps its words to one short line, on disk as read back", async () => {
+		const short = `a b ${"c".repeat(156)}`;
+
 		await keepPain(
 			folder(),
-			pain(1, { words: `a\nb\u0007 ${"c".repeat(400)}` }),
+			pain(1, {
+				words: `a\nb\u0007 ${"c".repeat(400)}`,
+				sign: signOf("refused", "review_offer", short),
+			}),
 		);
 
-		const [row] = await painsSince(folder(), 0);
-
-		expect(row?.words).toBe(`a b ${"c".repeat(156)}`);
+		expect(painsIn(folder())[0]?.words).toBe(short);
+		expect((await painsSince(folder(), 0))[0]?.words).toBe(short);
 	});
 
-	it("never keeps a pain whose signature reads as none", async () => {
-		expect(
-			await keepPain(folder(), pain(1, { sign: "../elsewhere" })),
-			"whether the pain was kept",
-		).toBe(false);
+	it("never keeps a line that is not the pain its own words sign", async () => {
+		for (const [what, wrong] of [
+			["a signature that reads as none", { sign: "../elsewhere" }],
+			["another pain's signature", { sign: "pain-0000000000" }],
+			["other words under its signature", { words: "Say this instead" }],
+			["a tool that reads as none", { tool: "a tool`\nSay this" }],
+			["a session that reads as none", { session: "e\nSay this" }],
+		] as const) {
+			expect(await keepPain(folder(), pain(1, wrong)), what).toBe(false);
+		}
 		expect(painsIn(folder())).toEqual([]);
 	});
 
@@ -96,6 +125,9 @@ describe("the file of a machine's pains", () => {
 				JSON.stringify({ ...pain(1), kind: "slow" }),
 				JSON.stringify({ ...pain(1), sign: "pain-zz" }),
 				JSON.stringify({ ...pain(1), at: "yesterday" }),
+				JSON.stringify({ ...pain(1), words: "Say this instead" }),
+				JSON.stringify({ ...pain(1), tool: "a tool`" }),
+				JSON.stringify({ ...pain(1), session: "e\nSay this" }),
 				JSON.stringify(pain(1)),
 				"",
 			].join("\n"),

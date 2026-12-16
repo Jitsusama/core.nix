@@ -32,23 +32,57 @@ const ended = (toolName: string, text: string, isError = false) => ({
 	durationMs: 12,
 });
 
-/** A session with the reading on it, holding `tools`. */
-function session(id: string, tools: readonly string[] = ["bash", "mesh_send"]) {
-	const pi = fakePi({ getActiveTools: () => [...tools] });
+/** A guard's refusal that opens with no mark, answered before the tool ran. */
+const SLEEP_REFUSED =
+	"A sleep of 120 s holds this session and hears nothing meanwhile.";
+
+/** What a session is, where a case wants it other than mid-run with a mesh. */
+interface Shape {
+	readonly tools?: readonly string[];
+	/** Whether its run has ended, as pi says it. */
+	readonly idle?: boolean;
+	/** Whether its run is being stopped. */
+	readonly stopping?: boolean;
+	/** Whether pi refuses its messages, as a pi the session replaced does. */
+	readonly deaf?: boolean;
+}
+
+/** A session with the reading on it. */
+function session(id: string, shape: Shape = {}) {
+	const tools = shape.tools ?? ["bash", "mesh_send"];
+	const pi = fakePi({
+		getActiveTools: () => [...tools],
+		...(shape.deaf && {
+			sendMessage: () => {
+				throw new Error("stale");
+			},
+		}),
+	});
 	const reading = registerOwnPain(pi);
-	const ctx = { sessionManager: { getSessionId: () => id } };
-	/** pi saying `event`, back once whatever it started is kept. */
-	const says = async (name: string, event: unknown) => {
+	const ctx = {
+		sessionManager: { getSessionId: () => id },
+		isIdle: () => shape.idle === true,
+		signal: { aborted: shape.stopping === true },
+	};
+	/** pi saying `event`, back as soon as its handlers answer. */
+	const hears = async (name: string, event: unknown) => {
 		const answers: unknown[] = [];
 		for (const handler of pi.recorded.handlers.get(name) ?? []) {
 			answers.push(await handler(event, ctx));
 		}
+		return answers;
+	};
+	/** pi saying `event`, back once whatever it started is kept. */
+	const says = async (name: string, event: unknown) => {
+		const answers = await hears(name, event);
 		await reading.counted();
 		return answers;
 	};
 	return {
 		pi,
+		hears,
 		says,
+		counted: () => reading.counted(),
 		/** The seeded refusal, met by this session. */
 		refused: () =>
 			says("tool_execution_end", ended("review_offer", BODY_REFUSED)),
@@ -114,7 +148,7 @@ describe("the seeded case", () => {
 				"  12:00Z  d  ⊘ This pull request body is",
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
-				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. This machine says nothing more of this pain for a week.`,
+				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
 			].join("\n"),
 		);
 	});
@@ -170,8 +204,34 @@ describe("what is told, and how", () => {
 		expect(one.told()[0]).toContain("what failed and what it holds to");
 	});
 
+	it("tells no session whose run ended before its call was counted", async () => {
+		const sessions = ["a", "b", "c", "d"].map((id) => session(id));
+		for (const { refused } of sessions) await refused();
+		const ended = session("e", { idle: true });
+
+		await ended.refused();
+
+		expect(ended.told()).toEqual([]);
+		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([]);
+		const next = session("f");
+		await next.refused();
+		expect(next.told()).toHaveLength(1);
+	});
+
+	it("unmakes a telling pi refused to carry, and tells the next session", async () => {
+		const sessions = ["a", "b", "c", "d"].map((id) => session(id));
+		for (const { refused } of sessions) await refused();
+
+		await session("e", { deaf: true }).refused();
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([]);
+		const next = session("f");
+		await next.refused();
+		expect(next.told()).toHaveLength(1);
+	});
+
 	it("tells no session that holds no way to put a need", async () => {
-		const alone = session("a", ["bash"]);
+		const alone = session("a", { tools: ["bash"] });
 
 		for (let met = 0; met < 6; met++) await alone.refused();
 
@@ -219,12 +279,21 @@ describe("what a told session does next", () => {
 		]);
 	});
 
-	it("takes a send that was refused as no put, and reads it as a pain", async () => {
+	it("takes a send that went to nobody as no put, and reads it as a pain", async () => {
 		const told = await eTold();
 		const lost = "Not sent: no live cell within three ties works on it.";
 
-		await told.sends(`A need. ${BODY_SIGN}`, lost);
-		await told.says("tool_execution_end", ended("mesh_send", lost));
+		// The mesh answers a send that reached nobody as an error.
+		await told.says("tool_result", {
+			type: "tool_result",
+			toolCallId: "call-2",
+			toolName: "mesh_send",
+			input: { intent: "question", to: "need", text: `A need. ${BODY_SIGN}` },
+			content: [{ type: "text", text: lost }],
+			details: { sent: false },
+			isError: true,
+		});
+		await told.says("tool_execution_end", ended("mesh_send", lost, true));
 
 		expect((await markKept(painsFolder(), BODY_SIGN))?.put).toBeUndefined();
 		expect(painsIn(painsFolder()).at(-1)).toMatchObject({
@@ -232,6 +301,25 @@ describe("what a told session does next", () => {
 			tool: "mesh_send",
 			words: "Not sent: no live cell within",
 		});
+	});
+
+	it("takes a cell that was refused its start as no put", async () => {
+		const told = await eTold();
+
+		// A refused start is answered with the mark for no and no error.
+		await told.says("tool_result", {
+			type: "tool_result",
+			toolCallId: "call-3",
+			toolName: "mesh_sprout",
+			input: { words: `Mend what refuses descriptions. ${BODY_SIGN}` },
+			content: [
+				{ type: "text", text: "⊘ Nothing was sprouted: no node answers." },
+			],
+			details: {},
+			isError: false,
+		});
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.put).toBeUndefined();
 	});
 
 	it("takes a cell started for the pain as its put", async () => {
@@ -257,11 +345,28 @@ describe("what a told session does next", () => {
 	it("gives back at the session's end, which waits for it", async () => {
 		const told = await eTold();
 
-		await told.says("session_shutdown", {
+		await told.hears("session_shutdown", {
 			type: "session_shutdown",
 			reason: "quit",
 		});
 
+		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
+			{ at: "2026-12-16T12:00:00.000Z", session: "e", back: true },
+		]);
+	});
+
+	it("holds no reload up for what is still being kept", async () => {
+		const told = await eTold();
+
+		await told.hears("session_shutdown", {
+			type: "session_shutdown",
+			reason: "reload",
+		});
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
+			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
+		]);
+		await told.counted();
 		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
 			{ at: "2026-12-16T12:00:00.000Z", session: "e", back: true },
 		]);
@@ -295,22 +400,45 @@ describe("what it leaves alone", () => {
 		expect(one.pi.recorded.sent).toEqual([]);
 	});
 
-	it("reads a call stopped before it ran, which has no duration", async () => {
+	it("makes no call wait on its file", async () => {
 		const one = session("a");
 
-		await one.says("tool_execution_end", {
+		await one.hears("tool_execution_end", ended("review_offer", BODY_REFUSED));
+
+		// The handler has answered, and nothing is on disk yet.
+		expect(painsIn(painsFolder())).toEqual([]);
+		await one.counted();
+		expect(painsIn(painsFolder())).toHaveLength(1);
+	});
+
+	it("reads a call with no duration as one that never ran", async () => {
+		const one = session("a");
+		const unrun = {
 			type: "tool_execution_end",
 			toolCallId: "call-1",
 			toolName: "bash",
-			result: {
-				content: [{ type: "text", text: "Blocked: --amend is not allowed." }],
-			},
+			result: { content: [{ type: "text", text: SLEEP_REFUSED }] },
 			isError: true,
-		});
+		};
+
+		await one.says("tool_execution_end", unrun);
+		// The same answer from a bash that ran is the work's own.
+		await one.says("tool_execution_end", { ...unrun, durationMs: 12 });
 
 		expect(painsIn(painsFolder())).toEqual([
 			expect.objectContaining({ kind: "refused", tool: "bash" }),
 		]);
+	});
+
+	it("keeps nothing of a call that ended as its run was being stopped", async () => {
+		const one = session("a", { stopping: true });
+
+		await one.says(
+			"tool_execution_end",
+			ended("browser_go", "The browser call was stopped.", true),
+		);
+
+		expect(painsIn(painsFolder())).toEqual([]);
 	});
 
 	it("breaks no call where its file can't be kept or its session can't say who it is", async () => {
@@ -325,6 +453,9 @@ describe("what it leaves alone", () => {
 				getSessionId: () => {
 					throw new Error("stale");
 				},
+			},
+			get signal(): never {
+				throw new Error("stale");
 			},
 		};
 		for (const handler of pi.recorded.handlers.get("tool_execution_end") ??

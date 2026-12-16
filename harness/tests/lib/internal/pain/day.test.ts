@@ -8,11 +8,7 @@ import { describe, expect, it } from "vitest";
 import { painDay } from "../../../../lib/internal/pain/day.ts";
 import { keepPain } from "../../../../lib/internal/pain/kept.ts";
 import { signOf } from "../../../../lib/internal/pain/met.ts";
-import {
-	countPain,
-	painPut,
-	tellingBack,
-} from "../../../../lib/internal/pain/sore.ts";
+import { countPain, painPut } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { BODY_SIGN, BODY_WORDS, pain } from "../../../support/pain-scratch.ts";
 
@@ -48,16 +44,31 @@ describe("a day of a machine's pains", () => {
 			await keepPain(folder(), gateway(hoursAgo, "session-c"));
 		}
 		await countPain(folder(), gateway(1, "session-d"), true);
-		await tellingBack(folder(), GATEWAY_SIGN, "session-d");
+		await painPut(folder(), GATEWAY_SIGN, {
+			at: "2026-12-16T11:10:00.000Z",
+			session: "session-d",
+			to: ["XL4N3E"],
+		});
+		// Met once more after it was put: counted, and said to nobody.
+		await countPain(folder(), pain(-0.5, { session: "session-b" }), true);
 
 		expect(await painDay(folder(), "2026-12-16")).toEqual({
 			day: "2026-12-16",
-			met: 10,
-			refused: 5,
+			met: 11,
+			refused: 6,
 			failed: 5,
 			sessions: 4,
 			signatures: 2,
+			// The most met first.
 			kinds: [
+				{
+					sign: BODY_SIGN,
+					kind: "refused",
+					tool: "review_offer",
+					words: BODY_WORDS,
+					met: 6,
+					sessions: 2,
+				},
 				{
 					sign: GATEWAY_SIGN,
 					kind: "failed",
@@ -66,15 +77,7 @@ describe("a day of a machine's pains", () => {
 					met: 5,
 					sessions: 2,
 				},
-				{
-					sign: BODY_SIGN,
-					kind: "refused",
-					tool: "review_offer",
-					words: BODY_WORDS,
-					met: 5,
-					sessions: 2,
-				},
-			].sort((a, b) => a.sign.localeCompare(b.sign)),
+			],
 			found: [
 				{
 					sign: GATEWAY_SIGN,
@@ -83,6 +86,9 @@ describe("a day of a machine's pains", () => {
 					since: "2026-12-16T08:00:00.000Z",
 					soreAt: "2026-12-16T11:00:00.000Z",
 					told: 1,
+					putAt: "2026-12-16T11:10:00.000Z",
+					to: ["XL4N3E"],
+					minutes: 3 * 60 + 10,
 				},
 				{
 					sign: BODY_SIGN,
@@ -97,8 +103,9 @@ describe("a day of a machine's pains", () => {
 					minutes: 20 * 60 + 3,
 				},
 			],
-			put: 1,
-			medianMinutes: 20 * 60 + 3,
+			put: 2,
+			// The mean of the two, there being no middle one.
+			medianMinutes: (3 * 60 + 10 + 20 * 60 + 3) / 2,
 		});
 	});
 

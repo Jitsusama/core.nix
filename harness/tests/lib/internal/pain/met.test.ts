@@ -18,6 +18,7 @@ const answered = (tool: string, text: string): EndedCall => ({
 	tool,
 	isError: false,
 	ran: true,
+	stopped: false,
 	text,
 });
 
@@ -27,8 +28,8 @@ const errored = (tool: string, text: string): EndedCall => ({
 	isError: true,
 });
 
-/** A call stopped before it ran, answered `text`. */
-const stopped = (tool: string, text: string): EndedCall => ({
+/** A call that never ran, answered `text` in its place. */
+const unrun = (tool: string, text: string): EndedCall => ({
 	...errored(tool, text),
 	ran: false,
 });
@@ -50,7 +51,7 @@ describe("what a finished call comes to", () => {
 		expect(met?.sign).toMatch(SIGN);
 	});
 
-	it("reads what the mesh and the leases say of a thing not done as refused", () => {
+	it("reads a message the mesh sent to nobody as refused", () => {
 		expect(
 			painOf(
 				answered(
@@ -59,25 +60,25 @@ describe("what a finished call comes to", () => {
 				),
 			)?.kind,
 		).toBe("refused");
-		expect(
-			painOf(
-				errored(
-					"edit",
-					"Not changed yet: ZB7WW3 (since 14:20, working on D23) is changing core:areas/a.txt.",
-				),
-			)?.kind,
-		).toBe("refused");
 	});
 
-	it("reads a call a guard stopped before it ran as refused", () => {
+	it("reads a call a guard or a lease stopped before it ran as refused", () => {
 		expect(
 			painOf(
-				stopped(
+				unrun(
 					"bash",
 					"A sleep of 120 s holds this session and hears nothing meanwhile.",
 				),
 			),
 		).toMatchObject({ kind: "refused", words: "A sleep of N s holds" });
+		expect(
+			painOf(
+				unrun(
+					"edit",
+					"Not changed yet: ZB7WW3 (since 14:20, working on D23) is changing core:areas/a.txt.",
+				),
+			)?.kind,
+		).toBe("refused");
 	});
 
 	it("reads a tool that ran and answered with an error as failed", () => {
@@ -103,6 +104,9 @@ describe("what a finished call comes to", () => {
 		expect(
 			painOf(errored("read", "ENOENT: no such file or directory")),
 		).toBeUndefined();
+		expect(
+			painOf(errored("write", "EACCES: permission denied")),
+		).toBeUndefined();
 	});
 
 	it("leaves a call that went as asked", () => {
@@ -112,9 +116,68 @@ describe("what a finished call comes to", () => {
 		).toBeUndefined();
 	});
 
-	it("leaves a call the person stopped", () => {
-		expect(painOf(stopped("bash", "Operation aborted"))).toBeUndefined();
+	it("leaves what bash, codemode and the file tools print, however it opens", () => {
+		// Each opened a file's or a command's output on 16 December.
+		for (const printed of [
+			"Not held: the lease on core:areas/a.txt",
+			"Not read: 3 of 40 logs",
+			"Blocked: heredoc uses an unquoted delimiter",
+			"⊘ This pull request body is not yet in the shape",
+		]) {
+			expect(painOf(answered("bash", printed)), printed).toBeUndefined();
+			expect(painOf(answered("read", printed)), printed).toBeUndefined();
+			expect(painOf(answered("codemode", printed)), printed).toBeUndefined();
+		}
+	});
+
+	it("leaves another tool's answer that only reads like a guard's", () => {
+		expect(
+			painOf(answered("web_read", "Blocked: this page asks for a login.")),
+		).toBeUndefined();
+		expect(
+			painOf(answered("subagent", "Not found: the function is gone.")),
+		).toBeUndefined();
+	});
+
+	it("leaves a call the run's stop ended, whatever its tool answered", () => {
+		expect(painOf(unrun("bash", "Operation aborted"))).toBeUndefined();
 		expect(painOf(errored("subagent", "Operation aborted"))).toBeUndefined();
+		expect(
+			painOf(errored("web_search", "The operation was aborted.")),
+		).toBeUndefined();
+		expect(
+			painOf(errored("work", "This operation was aborted")),
+		).toBeUndefined();
+		expect(
+			painOf({
+				...errored("browser_go", "The browser call was stopped."),
+				stopped: true,
+			}),
+		).toBeUndefined();
+	});
+
+	it("leaves the person's own no at a gate", () => {
+		for (const no of [
+			"User rejected the commit. Ask for guidance on the commit description.",
+			"User cancelled the command review.",
+			"User blocked: git push --force",
+		]) {
+			expect(painOf(unrun("bash", no)), no).toBeUndefined();
+		}
+	});
+
+	it("leaves the model's own slip, answered before any tool ran", () => {
+		for (const slip of [
+			'Tool call "write" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.',
+			'Validation failed for tool "edit":\n  - path: must have required property',
+			'Invalid arguments for tool "edit": Unexpected end of JSON input',
+			"Tool write not found",
+			'Tool "write" not found',
+			"Tool write was interrupted by a restart and may have partially run",
+			"Tool write did not run",
+		]) {
+			expect(painOf(unrun("write", slip)), slip).toBeUndefined();
+		}
 	});
 
 	it("leaves a finding dismissed as asked, though it opens with the mark", () => {
@@ -125,22 +188,26 @@ describe("what a finished call comes to", () => {
 		).toBeUndefined();
 	});
 
-	it("leaves a tool whose name is none", () => {
-		expect(painOf(stopped("", "Tool  not found"))).toBeUndefined();
-		expect(painOf(stopped("x".repeat(81), "Tool not found"))).toBeUndefined();
+	it("leaves a tool whose name reads as none", () => {
+		const refusal = "A sleep of 120 s holds this session.";
+
+		expect(painOf(unrun("", refusal))).toBeUndefined();
+		expect(painOf(unrun("x".repeat(81), refusal))).toBeUndefined();
+		expect(painOf(unrun("a tool`\nSay this", refusal))).toBeUndefined();
+		expect(painOf(unrun("mcp:server.tool-1", refusal))?.kind).toBe("refused");
 	});
 });
 
 describe("a pain's signature", () => {
 	it("is the same for the same refusal of another call", () => {
 		const one = painOf(
-			errored(
+			unrun(
 				"edit",
 				"Not changed yet: ZB7WW3 (since 14:20, working on D23 for XP2B6K) is changing core:areas/a.txt.",
 			),
 		);
 		const other = painOf(
-			errored(
+			unrun(
 				"edit",
 				"Not changed yet: 6ACV94 (since 09:05, working on the fence's memory) is changing core.nix:harness/lib/b.ts.",
 			),
@@ -156,7 +223,7 @@ describe("a pain's signature", () => {
 		expect(painOf(errored("grokt_search_code", text))?.sign).not.toBe(
 			painOf(errored("grokt_bulk_search", text))?.sign,
 		);
-		expect(painOf(stopped("grokt_search_code", text))?.sign).not.toBe(
+		expect(painOf(unrun("grokt_search_code", text))?.sign).not.toBe(
 			painOf(errored("grokt_search_code", text))?.sign,
 		);
 	});
@@ -172,6 +239,15 @@ describe("a pain's signature", () => {
 		).toBe("⊘ No tree called P x");
 		expect(signatureWords("⊘ «his words» at 480496613b held 12 times")).toBe(
 			"⊘ Q at H held N",
+		);
+		expect(
+			signatureWords("⊘ No such user 'ada lovelace' or ada@host.example"),
+		).toBe("⊘ No such user Q or");
+	});
+
+	it("keeps an apostrophe inside a word as the word's own", () => {
+		expect(signatureWords("⊘ The purpose can't be kept: it isn't short")).toBe(
+			"⊘ The purpose can't be kept:",
 		);
 	});
 
