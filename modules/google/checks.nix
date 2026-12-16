@@ -314,6 +314,7 @@ onLinux {
         (said "events" {
           events = plain.count;
           underway = 0;
+          soon = 1;
           moved = plain.time;
         })
         (said "events/ABC123DEG" (meeting "coming" "waiting"))

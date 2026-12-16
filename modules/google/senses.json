@@ -6,6 +6,7 @@
     "events": "count",
     "guests": "count",
     "moved": "time",
+    "soon": "count",
     "starts": "time",
     "state": ["coming", "gone", "on", "over"],
     "underway": "count"

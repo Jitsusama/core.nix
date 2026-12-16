@@ -218,9 +218,20 @@ fn held(answer: &Value, declared: &str) -> Result<(Vec<Event>, i64), Failure> {
     Ok((events, heard))
 }
 
-/// Keeps `marks` at `file`, whole or not at all.
+/// Keeps `marks` at `file`, whole or not at all. The file written
+/// first is made new, never opened where one lies: a fenced command may
+/// write in the folder, and a link it left there would have the marks
+/// written through it onto a file the command couldn't write itself.
 fn keep(file: &Path, marks: &Marks) -> std::io::Result<()> {
     let partial = file.with_extension("partial");
-    std::fs::write(&partial, serde_json::to_vec(marks)?)?;
+    match std::fs::remove_file(&partial) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(&partial)?
+        .write_all(&serde_json::to_vec(marks)?)?;
     std::fs::rename(&partial, file)
 }

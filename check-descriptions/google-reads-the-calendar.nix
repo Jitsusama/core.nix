@@ -37,10 +37,11 @@
   row moving told alone, midway, as the rest keep their order; and google-people watches for
   people the moment google's socket is made, past the wait it would otherwise back off to; and
   google-senses says each unit of the calendar cells want from the daemon's meetings, the
-  calendar whole as how many are to come in seven days, how many are under way and when one
-  last moved, a meeting as its times, how it stands, how many are on it and Joel's answer, one
-  said before and held no longer as gone, or over where its end had come, Google's id spelt as
-  a unit's path and back, time passing moving nothing, the marks kept whole between rounds, and
+  calendar whole as how many are to come in seven days, how many are under way, how many start
+  within ten minutes and when one last moved, a meeting as its times, how it stands, how many
+  are on it and Joel's answer, one said before and held no longer as gone, or over where its
+  end had come, Google's id spelt as a unit's path and back, time passing moving nothing, the
+  marks kept whole between rounds and never written through a link left in their folder, and
   of an account the machine didn't declare, one signed out or one unheard nothing, with no word
   of a meeting or of the account in what it says, writes or keeps
 ''

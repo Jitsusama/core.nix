@@ -200,6 +200,7 @@ fn each_wanted_unit_is_said_from_the_daemons_meetings_and_no_word_of_one() {
     assert_eq!(said[0]["unit"], wanted[0]);
     assert_eq!(said[0]["fields"]["events"], 1);
     assert_eq!(said[0]["fields"]["underway"], 0);
+    assert_eq!(said[0]["fields"]["soon"], 0);
     let moved = said[0]["fields"]["moved"].as_str().expect("when it moved");
     assert!(
         moved.ends_with('Z') && moved.len() == 20,
@@ -256,6 +257,34 @@ fn a_second_round_reads_the_marks_the_first_kept() {
     let third = lines(&read(&folder, &wanted));
     assert_eq!(third[1]["fields"], json!({"state": "gone"}));
     assert_ne!(first[0]["fields"]["moved"], third[0]["fields"]["moved"]);
+}
+
+#[test]
+fn the_marks_are_never_written_through_a_link_left_in_their_folder() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at + HOUR, at + 2 * HOUR),
+        account("ready", Some(DECLARED)),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at)));
+    let another = folder.0.join("another");
+    std::fs::write(&another, "another's own").expect("a file of another's");
+    let partial = folder.state().join("calendar.partial");
+    std::os::unix::fs::symlink(&another, &partial).expect("a link is left");
+
+    let output = read(&folder, &["calendar/work/events"]);
+
+    assert!(output.status.success(), "{}", erred(&output));
+    assert_eq!(
+        std::fs::read_to_string(&another).expect("another's file"),
+        "another's own",
+        "the marks went through the link"
+    );
+    let marks = std::fs::symlink_metadata(folder.state().join("calendar.json"))
+        .expect("the marks are kept");
+    assert!(marks.file_type().is_file(), "the marks are a link");
+    assert!(!partial.exists(), "the file written first is left behind");
 }
 
 #[test]

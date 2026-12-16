@@ -9,10 +9,11 @@
 //! days to come, which `calendar/WORD` alone names too: `events`, how
 //! many meetings are on or still to come in them, all-day ones and those
 //! Joel declined aside, `underway`, how many of those are on now (a
-//! sense's own word `on` names no field), and `moved`, when the reader
-//! last found any
-//! meeting of them added, gone or changed in its times, its people or
-//! his answer. Or it is one meeting, `calendar/WORD/events/ID`, and for
+//! sense's own word `on` names no field), `soon`, how many start within
+//! ten minutes, so a cell about to do what would break into a call
+//! holds off before the meeting has begun, and `moved`, when the reader
+//! last found any meeting of them added, gone or changed in its times,
+//! its people or his answer. Or it is one meeting, `calendar/WORD/events/ID`, and for
 //! one of a series `calendar/WORD/events/ID/STAMP` ([`tail`] says how
 //! Google's id is spelt as those): `starts` and `ends`, `state`, which
 //! is `coming`, `on` or `over` by the clock and `gone` once a meeting
@@ -49,6 +50,10 @@ pub const SOURCE: &str = "calendar";
 /// The seven days to come, in the state's milliseconds: what the
 /// calendar's own unit counts, and how far the round before could see.
 const WEEK: i64 = 7 * 24 * 3_600_000;
+
+/// How near a meeting's start counts as soon, in the state's
+/// milliseconds: ten minutes.
+const SOON: i64 = 10 * 60_000;
 
 /// The longest an id of a unit may be, as mycelium takes one.
 const LONGEST_ID: usize = 32;
@@ -323,7 +328,11 @@ fn calendar(events: &[Event], now: i64, moved: Option<i64>) -> Value {
         .filter(|event| event.end > now && event.start < now + WEEK)
         .collect();
     let underway = counted.iter().filter(|event| event.start <= now).count();
-    let mut fields = json!({"events": counted.len(), "underway": underway});
+    let soon = counted
+        .iter()
+        .filter(|event| event.start > now && event.start <= now + SOON)
+        .count();
+    let mut fields = json!({"events": counted.len(), "underway": underway, "soon": soon});
     if let Some(moved) = moved.and_then(time) {
         fields["moved"] = json!(moved);
     }
