@@ -239,10 +239,10 @@ QtObject {
         const swallowed = [];
         again.says = tells => swallowed.push(tells);
         CarryBack.carry({ row: { name: "Tides" }, shown: "agent:Q", ask, asking },
-            Object.assign({ already: "its quest is already being carried home" }, words), again);
+            Object.assign({ already: "its hypha is already being carried home" }, words), again);
         Expect.same("a carry still unanswered is not asked again, and its press is told why",
             [first.told.length, again.told, swallowed],
-            [2, [], [[["Tides", "its quest is already being carried home"]]]]);
+            [2, [], [[["Tides", "its hypha is already being carried home"]]]]);
         // The node limits no carry, so its row reads as carrying for
         // fifteen minutes, not the five seconds an act is given, and one
         // never answered can be asked again only after them.

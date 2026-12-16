@@ -20,7 +20,7 @@
         "why": "it has ended, or runs where this launcher can't see it",
         "moved": {
           "gone": "its session has moved on",
-          "why": "it works on another quest now, so the look leads nowhere; Agents lists it"
+          "why": "it works on another hypha now, so the look leads nowhere; Agents lists it"
         },
         "unheard": {
           "gone": "its session isn't heard yet",

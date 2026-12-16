@@ -706,10 +706,10 @@ mod tests {
         assert_eq!(raw(4.140_277_7, " h"), "4.14 h");
         assert_eq!(raw(20.0, " min"), "20 min");
         let untitled = row(&made, "row:spec:time-to-done:0");
-        assert_eq!(untitled["note"], "a session with no quest");
+        assert_eq!(untitled["note"], "a session with no hypha");
         assert_eq!(
             untitled["drawer"]["facts"][0]["said"],
-            "a session with no quest"
+            "a session with no hypha"
         );
         assert_eq!(untitled["drawer"]["facts"][2]["said"], "a stand-in");
         assert_eq!(

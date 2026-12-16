@@ -466,7 +466,7 @@ mod tests {
             ("reach:pr", "pull request {repo}#{number}"),
             ("reach:repo", "the {repo} repository"),
             ("reach:branch", "branch {branch} of {repo}"),
-            ("reach:quest", "quest {quest}"),
+            ("reach:quest", "hypha {quest}"),
             ("reach:realm", "the {realm} realm"),
             ("reach:named", "{name}"),
         ])
