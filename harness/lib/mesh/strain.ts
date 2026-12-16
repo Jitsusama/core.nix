@@ -143,7 +143,7 @@ export function weighed(
 ): Weighed {
 	const counted = messages.filter(countsForACell);
 	const mine = counted.filter((one) => isPutToCell(one, own));
-	const others = heardBy(counted);
+	const others = putToEach(messages);
 	for (const address of [...others.keys()]) {
 		if (own.includes(address) || !live(address)) others.delete(address);
 	}
@@ -153,6 +153,14 @@ export function weighed(
 		median: medianHeard(others),
 		cells: others.size,
 	};
+}
+
+/**
+ * What each cell was put by address in `messages`, an hour's, by the
+ * one reading every count here goes by.
+ */
+export function putToEach(messages: readonly Message[]): Map<string, number> {
+	return heardBy(messages.filter(countsForACell));
 }
 
 /** Whether a message counts toward what any cell was put. */
@@ -172,6 +180,49 @@ export function isPutToCell(message: Message, own: readonly string[]): boolean {
 		isPutTo(message, own) &&
 		!own.includes(message.from)
 	);
+}
+
+/**
+ * How many words of an overloaded cell's work another must share to
+ * be offered its load. On 16 December 2026 a cell's need went by the
+ * one word «work» to the two busiest cells of the realm, which each
+ * spent a turn saying it was none of theirs.
+ */
+export const SHARED_FROM = 2;
+
+/**
+ * What a cell may have been put in the hour and still be offered
+ * another's load: under half the bar, as a cell that stood eases.
+ */
+export const OFFERED_UNDER = OVERLOADED_FROM / 2;
+
+/** The cell routing found for an overloaded cell's need. */
+export interface Fit {
+	readonly cell: string;
+	/** The words of the need it works on. */
+	readonly by: readonly string[];
+	/** What it was itself put by address in the hour. */
+	readonly heard: number;
+}
+
+/**
+ * Why `fit` is offered no load, or nothing where it may be: it
+ * shares too few words of the work to take any of it up, or is put
+ * too much itself to be put more.
+ */
+export function notOffered(fit: Fit): string | undefined {
+	const { cell, by, heard } = fit;
+	if (by.length < SHARED_FROM) {
+		const shares =
+			by.length === 0
+				? "no word"
+				: `one word alone of this cell's work (${by[0]})`;
+		return `${cell} shares ${shares}, too little to offer its load by`;
+	}
+	if (heard >= OFFERED_UNDER) {
+		return `${cell} was itself sent ${heard} messages by address in the last hour, too many to offer more to`;
+	}
+	return undefined;
 }
 
 /** Whether a cell so weighed stands overloaded. */
@@ -254,8 +305,13 @@ export interface StrainLine {
 	readonly started?: string;
 	/** How long it stood, in seconds. */
 	readonly stood?: number;
+	/** On a cell at rest (still.ts): how long it had rested, in seconds. */
+	readonly rested?: number;
 	readonly why?: string;
 }
+
+/** Why a strain's need is held while the person has stopped the mesh. */
+export const STOPPED = "a stop of the person's stands";
 
 /** `at`, in milliseconds, as a record says a time. */
 export function strainTime(at: number): string {

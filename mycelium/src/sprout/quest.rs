@@ -10,8 +10,9 @@ use crate::flow::{Code, Refusal};
 use crate::wire::Sprout;
 
 /// What a session is told where its sprout names the `quest` it
-/// works, in place of the words that have it make one: to load that
-/// quest and make none, and, where the load is refused, to say so to
+/// works, in place of the words that have it make one: to extend that
+/// hypha, as its tool says loading it, and make none, and, where that
+/// is refused, to say so to
 /// `asker`, the cell that asked, or in its own session where no cell
 /// did, and stop. `what` is the work as the sentence before named it.
 /// Both sockets' sprouts say it by this one sentence. No node shares a
@@ -24,8 +25,8 @@ pub fn works_in(what: &str, quest: &str, asker: Option<&str>) -> String {
         None => "say so in this session, in the refusal's own words,".to_owned(),
     };
     format!(
-        "Work {what} in quest {quest}: load it now, with quest load {quest}, and make none. \
-         If that load is refused, {said} and do nothing more."
+        "Work {what} in hypha {quest}: extend it now, with hypha extend {quest}, and make none. \
+         If that is refused, {said} and do nothing more."
     )
 }
 
@@ -88,11 +89,26 @@ pub const QUEST_KEY: &str = "the key quest";
 /// answered whole and may be kept.
 const QUEST_SHOWN: usize = 80;
 
+/// The words a sprouted session is told first: to make the work its own
+/// quest at the top of the tree, seeded from the link or named by the
+/// words, and to own all of it, the cell it came `from` named beside
+/// who sprouted it ([`came_from`]) and tied by no call: no map reads
+/// a tie a session makes. Where its sprout names the `quest` it works,
+/// it is told to load that one and make none ([`works_in`]), owning
+/// no quest of its own.
+#[must_use]
+pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
+    quest.map_or_else(
+        || makes_first(seed, from),
+        |quest| told_first(seed, from, quest),
+    )
+}
+
 /// The first words of a session whose sprout names the `quest` it
-/// works ([`super::first_words`]): the work, by its link or its
+/// works ([`first_words`]): the work, by its link or its
 /// words, then to load that quest and make none ([`works_in`]),
 /// owning no quest of its own.
-pub(super) fn told_first(seed: &Seed, from: Option<&str>, quest: &str) -> String {
+fn told_first(seed: &Seed, from: Option<&str>, quest: &str) -> String {
     match seed {
         Seed::Link(link) => format!(
             "The person sprouted this session from {link}. {} What the link's page says \
@@ -119,12 +135,12 @@ pub fn came_from(from: Option<&str>) -> String {
 }
 
 /// The first words of a session whose sprout names no quest
-/// ([`super::first_words`]): the work, by its link or its words, and
+/// ([`first_words`]): the work, by its link or its words, and
 /// the cell it came `from` where it names one ([`came_from`]), to
 /// make it a quest of its own at the top of the tree, and that the
 /// whole of that quest is its own. It is told no call that ties the
 /// quest to that cell: no map reads a tie a session makes.
-pub(super) fn makes_first(seed: &Seed, from: Option<&str>) -> String {
+fn makes_first(seed: &Seed, from: Option<&str>) -> String {
     let named = came_from(from);
     let make = match seed {
         Seed::Link(link) => format!(

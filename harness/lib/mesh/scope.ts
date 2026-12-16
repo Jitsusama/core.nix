@@ -101,13 +101,19 @@ export function scopesOf(work: Work): string[] {
 }
 
 /**
- * The group an orchestrator's address once headed,
- * `#orchestration/wcjqsg`, which no peer is put in now. It names where
- * a pivot with no target went (pivot.ts), for a session on an install
- * that still hears one.
+ * The names among what a peer `owns` that are repositories its work is
+ * in, by the groups in its `scopes`: each is owned alike by every peer
+ * working there, so news naming only it is no more one peer's than
+ * another's (see attention.ts).
  */
-export function orchestrationGroup(address: string): string {
-	return `#orchestration/${part(address)}`;
+export function sharedRepositories(
+	owns: readonly string[],
+	scopes: readonly string[],
+): string[] {
+	return owns.filter((name) => {
+		const group = repositoryGroup(name);
+		return group !== undefined && scopes.includes(group);
+	});
 }
 
 /**

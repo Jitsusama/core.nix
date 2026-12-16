@@ -285,6 +285,12 @@ pub fn state() -> PathBuf {
     state_home().join("mycelium")
 }
 
+/// The humus on this machine: the folder its necromass is kept in, a
+/// line for each session that ended, and that of the machines it made.
+pub fn humus() -> PathBuf {
+    state_home().join("humus")
+}
+
 /// The quests' waiting files on this machine, one a quest, where the
 /// launcher keeps what each waits on its person for.
 pub fn waiting() -> PathBuf {

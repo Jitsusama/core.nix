@@ -7,6 +7,8 @@
 //! One device's page is device.rs, its sources' own words said.rs, what
 //! the line carried carried.rs, the game consoles off it offline.rs, the
 //! device a word names finding.rs; the rest, and the answers, are here.
+//! Long because its tests sit beside the answers they hold, and finding's
+//! cases need the whole record those tests already build.
 
 mod carried;
 mod device;
@@ -580,28 +582,61 @@ mod tests {
     }
 
     #[test]
-    fn an_id_two_devices_bear_is_refused_and_each_named_by_an_address_alone() {
+    fn an_id_two_devices_bear_is_refused_and_each_named_by_what_picks_it_out() {
         let mut network = network();
-        let second = network
-            .devices
-            .iter()
-            .position(|device| device.id == "mac:02:00:00:00:00:05")
-            .expect("the second phone");
+        let at = |network: &Network, id: &str| {
+            let found = network.devices.iter().position(|device| device.id == id);
+            found.expect("a phone")
+        };
+        let (first, second) = (
+            at(&network, "mac:02:00:00:00:00:03"),
+            at(&network, "mac:02:00:00:00:00:05"),
+        );
         let id = "mac:02:00:00:00:00:03";
         network.devices[second].id = id.to_owned();
+        network.devices[second].name = "Hall phone".to_owned();
         let failure = find(&network, id).expect_err("two phones bear the id");
         assert_eq!(
-            (failure.exit, failure.why.as_deref()),
+            (
+                failure.exit,
+                failure.why.as_deref(),
+                failure.then.as_deref()
+            ),
             (
                 Exit::Usage,
-                Some(&*format!("10.0.0.40, id {id}{ITEMS}10.0.0.23, id {id}"))
+                Some(&*format!(
+                    "phone 1 at 10.0.0.40{ITEMS}Hall phone at 10.0.0.23"
+                )),
+                Some("net devices")
             ),
-            "a shared id reached one of its bearers, or took the other's link: {failure:?}"
+            "a shared id reached one of its bearers, or said them by it: {failure:?}"
         );
+        // Each word `naming` gives is taken back to that very phone.
+        let reaches = |network: &Network, index: usize, word: &str| {
+            let device = &network.devices[index];
+            assert_eq!(
+                naming(network, device),
+                word,
+                "{} is named otherwise",
+                device.name
+            );
+            let found = find(network, word).expect("its word finds a device");
+            assert!(
+                std::ptr::eq(found, device),
+                "{word} reached the other phone"
+            );
+        };
+        reaches(&network, second, "Hall phone");
+        reaches(&network, first, "phone 1");
+        network.devices[second].name = "phone 1".to_owned();
+        reaches(&network, second, "10.0.0.23");
+        network.devices[second].addresses = network.devices[first].addresses.clone();
+        let failure = find(&network, "10.0.0.40").expect_err("two phones hold the address");
+        assert_eq!(failure.exit, Exit::Usage, "{failure:?}");
         assert_eq!(
             naming(&network, &network.devices[second]),
-            "10.0.0.23",
-            "the second phone isn't named by the address that picks it out"
+            id,
+            "an address another holds too picks nothing out"
         );
         network.devices[second].addresses.clear();
         assert_eq!(
@@ -609,6 +644,19 @@ mod tests {
             id,
             "with no address of its own, its word isn't the id find refuses"
         );
+    }
+
+    #[test]
+    fn a_device_calling_itself_an_absent_ones_handle_isnt_reached_by_it() {
+        let mut network = network();
+        for (index, handle) in ["mac:02:00:00:00:00:ee", "02:00:00:00:00:ee", "10.0.0.250"]
+            .into_iter()
+            .enumerate()
+        {
+            network.devices[index].name = handle.to_owned();
+            let failure = find(&network, handle).expect_err("no device holds it");
+            assert_eq!(failure.exit, Exit::NotFound, "{handle} was taken as a name");
+        }
     }
 
     #[test]

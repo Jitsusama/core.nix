@@ -373,6 +373,46 @@ describe("mesh_recall", () => {
 		expect(said.slice(records)).toContain(`1. ${REPACK} «Git Maintenance`);
 	});
 
+	it("says what the records hold where one word alone found the cell a need went to, and not where more did", async () => {
+		repackQuest();
+		const sentBy = async (by: readonly string[]): Promise<string> => {
+			const at = {
+				peer: { session: "session-s", addresses: ["8XK2PQ"] },
+				presences: { all: () => [] },
+				quests: fixture.paths.quests,
+				need: vi.fn().mockResolvedValue({
+					need: "8XK2PQ/1",
+					asker: "8XK2PQ",
+					words: by,
+					by,
+					path: ["5HJZ8Z"],
+					fit: "5HJZ8Z",
+					at: Date.now(),
+					cells: 3,
+				}),
+			} as unknown as Local;
+			const read = await needRead(at, {
+				to: "need",
+				intent: "question",
+				text: "Why was the night repack stopped?",
+				about: "night repack stopped",
+			});
+			return "note" in read ? (read.note ?? "") : "";
+		};
+
+		const byOne = await sentBy(["night"]);
+		const byTwo = await sentBy(["night", "repack"]);
+
+		expect(byOne).toContain("went to 5HJZ8Z");
+		const records = byOne.indexOf("The records hold it, though");
+		expect(byOne.indexOf("One word alone found that cell"), byOne).toBeLessThan(
+			records,
+		);
+		expect(byOne.slice(records)).toContain(`1. ${REPACK} «Git Maintenance`);
+		expect(byTwo).toContain("went to 5HJZ8Z");
+		expect(byTwo).not.toContain("The records hold it");
+	});
+
 	it("looks in no record for a need said by its text alone, whose words it would keep", async () => {
 		repackQuest();
 		const { tools } = await startSession(await node([asker], []));

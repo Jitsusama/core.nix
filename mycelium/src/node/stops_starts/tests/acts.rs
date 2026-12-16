@@ -26,7 +26,7 @@ use crate::store::memory::Memory;
 
 /// A look's line by skiff's node, the one to act or not, whose watch
 /// would do `act` with `machine`.
-fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
+pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
     Line {
         at: "2026-12-16T09:00:00Z".to_owned(),
         machine: "skiff".to_owned(),
@@ -46,7 +46,7 @@ fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
 }
 
 /// The machines `names` as an arming file names them.
-fn may(names: &[&str]) -> May {
+pub(super) fn may(names: &[&str]) -> May {
     names.iter().map(|&one| (one.to_owned(), None)).collect()
 }
 

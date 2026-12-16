@@ -13,3 +13,6 @@ records and does one thing more with it.
   the count took and what the node served before it, the count of no
   numbers kept for a minute the node gave none, and how many days of
   its lines stay.
+- `humus.rs`: how the realm's sessions ended in the last day, read
+  from the lines each machine's necromass leaves in the humus and
+  from no node, each session once by its last line.

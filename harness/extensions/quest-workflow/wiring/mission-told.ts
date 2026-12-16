@@ -31,6 +31,13 @@
  * December a new cell's statement was refused 11 times for its
  * length and 14 times for giving a purpose alone.
  *
+ * A mission that holds a name its cell coined (a document's id, a
+ * cell's address, an id, a path or code) is one the person can't read,
+ * and on his laptop on 16 December 61 of the 192 stated were so. The
+ * cell is asked to say it again in plain words, since stating one cold
+ * waits on no word (../verbs/mission.ts) and nothing else told a cell
+ * that its own was not.
+ *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
  * was told while the README can't be read (a hand's edit half saved),
@@ -47,7 +54,12 @@ import {
 	MISSION_MOST_BYTES,
 	missionFrom,
 	missionSaid,
+	type Stated,
 } from "../../../lib/internal/quest/fields/mission.ts";
+import {
+	type Coined,
+	coinedIn,
+} from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 
@@ -141,6 +153,30 @@ const TAKEN = {
 		`Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
 } as const;
 
+/** Each kind of coined name, as a cell is told its mission holds one. */
+const COINED_SAID: Record<Coined, string> = {
+	document: "a document's id",
+	address: "a cell's address",
+	id: "an id",
+	path: "a path",
+	code: "code",
+};
+
+const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
+
+/**
+ * What a session is told of a mission that doesn't read cold, or
+ * nothing of one that does. It names the kinds held, since a cell
+ * told only that its words are unreadable would not know which.
+ */
+function coldAsked(stated: Stated): string {
+	const end = "when" in stated.end ? stated.end.when : "";
+	const held = coinedIn(`${stated.purpose} ${end}`);
+	if (held.length === 0) return "";
+	const kinds = SAID_TOGETHER.format(held.map((kind) => COINED_SAID[kind]));
+	return ` As stated it holds ${kinds}, which nobody outside this cell can read: state it anew now in plain words that say what each is, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`;
+}
+
 /**
  * What the README at `readme` has a session on `quest` told, or
  * nothing where it can't be read or reads as no quest's.
@@ -158,5 +194,5 @@ function toldOf(quest: string, readme: string): string | undefined {
 	if (stated === undefined) {
 		return `${quest} states no mission: what this cell is for and what ends it. ${HOW}`;
 	}
-	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}`;
+	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}${coldAsked(stated)}`;
 }
