@@ -1,0 +1,286 @@
+/**
+ * Whether the repository a tree was cut from holds a file's blob, read
+ * from the repository's own files with no git run.
+ *
+ * A tree set aside whole is one git won't run in, so nothing may ask
+ * git what it holds. What a checkout wrote can still be told: git
+ * names a file's content by the SHA-1 of `blob <length>\0` and its
+ * bytes, and keeps each object either loose, at `objects/ab/cdef…`, or
+ * in a pack, whose `.idx` lists every name it holds in order. A file
+ * whose name is found either way is one the repository can write
+ * again, however late it was written in the tree.
+ *
+ * The tree's `.git-was` names the repository, and whatever ran in the
+ * tree could have written it, so every file read through it is opened
+ * without waiting and only once it proves plain, and nothing it names
+ * is ever written or removed. A repository named falsely can only make
+ * a file of the tree's own read as a checkout's, and whoever wrote the
+ * name could already write the file.
+ *
+ * Known wrong: a repository that names its objects by SHA-256, and a
+ * pack index of the first version, which git stopped writing in 2008,
+ * are read as holding nothing; a file a filter rewrote on its way out,
+ * as LFS and line-ending settings do, has other bytes than its blob
+ * and reads as held by none; and a blob only staged is held like one
+ * committed, though nothing but the repository's own pruning keeps it.
+ */
+
+import { createHash } from "node:crypto";
+import {
+	closeSync,
+	constants,
+	fstatSync,
+	lstatSync,
+	openSync,
+	readdirSync,
+	readlinkSync,
+	readSync,
+	statSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { readPlain, readPlainSaying } from "../plain-file.ts";
+
+/** How long git's name for an object is, in bytes, where it is a SHA-1. */
+const NAME_BYTES = 20;
+
+/** Where a pack index's table of counts by first byte begins. */
+const FANOUT_AT = 8;
+
+/** Where its names begin: past the header and 256 counts of four bytes. */
+const NAMES_AT = FANOUT_AT + 256 * 4;
+
+/** The four bytes a pack index of the second version opens with. */
+const IDX_MAGIC = 0xff744f63;
+
+/** The most folders of objects one repository is read through. */
+const STORES_MOST = 8;
+
+/** The most of a repository's config or list of alternates that is read. */
+const SETTINGS_LIMIT = 1024 * 1024;
+
+/** Opens a file to read, never through a link nor waiting on a pipe. */
+const READ = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+/** How much of a file is hashed at a time. */
+const CHUNK = 1024 * 1024;
+
+/** A repository's objects, as far as asking whether it holds one needs. */
+export interface HeldBlobs {
+	/** Whether the repository holds the object git names `name`. */
+	holds(name: Buffer): boolean;
+	/** Let go of the pack indexes held open. */
+	close(): void;
+}
+
+/** One pack's index, held open. */
+interface PackIndex {
+	readonly fd: number;
+	/** How many names begin with a byte no greater than each. */
+	readonly upTo: Uint32Array;
+}
+
+/**
+ * The git folder the `.git` file kept at `gitWas` names, or nothing
+ * where it is no plain file saying one by a whole path.
+ */
+export function namedGitDir(gitWas: string): string | undefined {
+	const said = /^gitdir: (.+)$/m.exec(readPlain(gitWas) ?? "")?.[1]?.trim();
+	return said !== undefined && isAbsolute(said) ? said : undefined;
+}
+
+/**
+ * The folder a worktree's git folder shares with its repository: the
+ * one its `commondir` names, or, where the folder is gone, the one two
+ * levels above an entry under `worktrees`, and else the folder itself.
+ */
+function sharedGitDir(gitDir: string): string {
+	const said = readPlain(join(gitDir, "commondir"))?.trim();
+	if (said !== undefined && said !== "") return resolve(gitDir, said);
+	const entries = dirname(gitDir);
+	return basename(entries) === "worktrees" ? dirname(entries) : gitDir;
+}
+
+/** Whether a folder stands at `path`, by whatever road leads there. */
+function isFolder(path: string): boolean {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		// Nothing there, or nothing that can be looked at: no folder to read.
+		return false;
+	}
+}
+
+/** The text of a settings file of git's, or nothing where none reads. */
+function settings(path: string): string | undefined {
+	const read = readPlainSaying(path, SETTINGS_LIMIT);
+	return read.kind === "plain" ? read.text : undefined;
+}
+
+/**
+ * Every folder of objects the repository at `shared` reads from: its
+ * own and those its alternates name, a few levels deep.
+ */
+function objectFolders(shared: string): string[] {
+	const found: string[] = [];
+	const waiting = [join(shared, "objects")];
+	while (waiting.length > 0 && found.length < STORES_MOST) {
+		const folder = waiting.shift() ?? "";
+		if (found.includes(folder) || !isFolder(folder)) continue;
+		found.push(folder);
+		const others = settings(join(folder, "info", "alternates")) ?? "";
+		for (const line of others.split("\n")) {
+			const named = line.trim();
+			if (named === "" || named.startsWith("#")) continue;
+			waiting.push(resolve(folder, named));
+		}
+	}
+	return found;
+}
+
+/** The index at `path` held open, or nothing where it reads as none. */
+function openIndex(path: string): PackIndex | undefined {
+	let fd: number | undefined;
+	try {
+		if (!lstatSync(path).isFile()) return undefined;
+		fd = openSync(path, READ);
+		const head = Buffer.alloc(NAMES_AT);
+		if (readSync(fd, head, 0, NAMES_AT, 0) !== NAMES_AT) return undefined;
+		if (head.readUInt32BE(0) !== IDX_MAGIC || head.readUInt32BE(4) !== 2) {
+			return undefined;
+		}
+		const upTo = new Uint32Array(256);
+		for (let byte = 0; byte < 256; byte++) {
+			upTo[byte] = head.readUInt32BE(FANOUT_AT + byte * 4);
+		}
+		// One that ends before its names do would be read past its end.
+		const names = (upTo[255] ?? 0) * NAME_BYTES;
+		if (fstatSync(fd).size < NAMES_AT + names) return undefined;
+		const index = { fd, upTo };
+		fd = undefined;
+		return index;
+	} catch {
+		// An index that can't be opened or read holds nothing we can show.
+		return undefined;
+	} finally {
+		if (fd !== undefined) closeSync(fd);
+	}
+}
+
+/** Whether the pack `index` lists `name`, by halving the names that share its first byte. */
+function listed(index: PackIndex, name: Buffer): boolean {
+	const first = name[0] ?? 0;
+	let low = first === 0 ? 0 : (index.upTo[first - 1] ?? 0);
+	let high = index.upTo[first] ?? 0;
+	const at = Buffer.alloc(NAME_BYTES);
+	while (low < high) {
+		const middle = Math.floor((low + high) / 2);
+		const read = readSync(
+			index.fd,
+			at,
+			0,
+			NAME_BYTES,
+			NAMES_AT + middle * NAME_BYTES,
+		);
+		if (read !== NAME_BYTES) return false;
+		const order = at.compare(name);
+		if (order === 0) return true;
+		if (order < 0) low = middle + 1;
+		else high = middle;
+	}
+	return false;
+}
+
+/** Whether a loose object named `name` stands in `folder`. */
+function loose(folder: string, name: Buffer): boolean {
+	const hex = name.toString("hex");
+	try {
+		return lstatSync(join(folder, hex.slice(0, 2), hex.slice(2))).isFile();
+	} catch {
+		// No such object here.
+		return false;
+	}
+}
+
+/**
+ * The objects of the repository the `.git` file kept at `gitWas`
+ * names, or nothing where no folder of objects stands to read or the
+ * repository says it names them by anything but SHA-1.
+ */
+export function heldBlobsOf(gitWas: string): HeldBlobs | undefined {
+	const gitDir = namedGitDir(gitWas);
+	if (gitDir === undefined) return undefined;
+	const shared = sharedGitDir(gitDir);
+	if (
+		/^\s*objectformat\s*=\s*(?!sha1\b)/im.test(
+			settings(join(shared, "config")) ?? "",
+		)
+	) {
+		return undefined;
+	}
+	const folders = objectFolders(shared);
+	if (folders.length === 0) return undefined;
+	const indexes: PackIndex[] = [];
+	for (const folder of folders) {
+		let names: string[];
+		try {
+			names = readdirSync(join(folder, "pack"));
+		} catch {
+			// A repository with no pack yet keeps every object loose.
+			continue;
+		}
+		for (const name of names) {
+			if (!name.endsWith(".idx")) continue;
+			const index = openIndex(join(folder, "pack", name));
+			if (index !== undefined) indexes.push(index);
+		}
+	}
+	return {
+		holds: (name) =>
+			name.length === NAME_BYTES &&
+			(folders.some((folder) => loose(folder, name)) ||
+				indexes.some((index) => listed(index, name))),
+		close: () => {
+			for (const index of indexes.splice(0)) closeSync(index.fd);
+		},
+	};
+}
+
+/** Git's name for a blob of `length` bytes, once `fed` its bytes. */
+function blobHash(length: number) {
+	return createHash("sha1").update(`blob ${length}\0`);
+}
+
+/**
+ * Git's name for the content of the file or link at `path`, as a
+ * checkout of it would have been written from: a file's bytes, or the
+ * path a link names. Nothing for anything else, for a file that
+ * changed length while it was read, and for one that can't be read.
+ */
+export function blobName(path: string): Buffer | undefined {
+	let fd: number | undefined;
+	try {
+		const seen = lstatSync(path);
+		if (seen.isSymbolicLink()) {
+			const named = Buffer.from(readlinkSync(path, "buffer"));
+			return blobHash(named.length).update(named).digest();
+		}
+		if (!seen.isFile()) return undefined;
+		fd = openSync(path, READ);
+		const length = fstatSync(fd).size;
+		const hash = blobHash(length);
+		const chunk = Buffer.alloc(Math.min(CHUNK, Math.max(length, 1)));
+		let read = 0;
+		for (;;) {
+			const got = readSync(fd, chunk, 0, chunk.length, read);
+			if (got === 0) break;
+			hash.update(chunk.subarray(0, got));
+			read += got;
+		}
+		return read === length ? hash.digest() : undefined;
+	} catch {
+		// Unread, so nothing can be shown to hold it.
+		return undefined;
+	} finally {
+		if (fd !== undefined) closeSync(fd);
+	}
+}

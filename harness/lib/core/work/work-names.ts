@@ -1,0 +1,44 @@
+/**
+ * The names the harness writes in the work state folder and in a
+ * tree's place, one list.
+ *
+ * A sweep names every folder beside the trees that isn't on it, since
+ * what nothing here wrote is nothing here's to take: on 26 November a
+ * session moved a tree of 6,122 MiB into a folder of its own naming
+ * there, and no line of any sweep said so for twenty days. A writer
+ * that makes a new folder there adds its row in the same change, and
+ * `tests/core/work/set-aside/folders.test.ts` holds the rows against
+ * each writer's own name for its folder.
+ *
+ * `in` says where a name is written: `state` for an entry of the work
+ * state folder, or of the folder the trees lie in where a room keeps
+ * them apart; `tree` for a name written in a tree's own place.
+ */
+export const WORK_NAMES = {
+	cut: {
+		in: "state",
+		what: "The broker's records of the trees it cut (lib/internal/work-records.ts).",
+	},
+	trees: {
+		in: "state",
+		what: "The trees the broker cuts (lib/internal/work-records.ts).",
+	},
+	stranded: {
+		in: "state",
+		what: "The trees git won't read, set aside whole (stranded.ts).",
+	},
+	"stranded-kept": {
+		in: "state",
+		what: "What a tree set aside held that was no checkout's, moved out before the rest went (set-aside/taken.ts).",
+	},
+	"kept-branches": {
+		in: "state",
+		what: "The notes of branches kept for sessions whose tree a sweep took (sweep-kept-branches.ts).",
+	},
+	".writing": {
+		in: "state",
+		what: "Where a file written whole is staged before it is renamed in (lib/internal/write-whole.ts).",
+	},
+} as const satisfies Readonly<
+	Record<string, { readonly in: "state" | "tree"; readonly what: string }>
+>;
