@@ -176,7 +176,7 @@ export function reach(
 
 /**
  * What a sender is told of each addressed peer that is its person's
- * own window, where a question, hold or pivot starts no turn
+ * own window, where a question or hold starts no turn
  * (lib/mesh/own-window.ts): that it is kept for the person to read,
  * and where to send it for an answer now: the person's path, naming
  * the steward that peer's presence names, unless that is the sender,
@@ -196,7 +196,7 @@ function ownWindows(
 	addressed: readonly string[],
 	read: Reader,
 ): string[] {
-	if (!["question", "hold", "pivot"].includes(message.intent)) return [];
+	if (!["question", "hold"].includes(message.intent)) return [];
 	const answered = message.re === undefined ? undefined : read(message.re);
 	return everyone.flatMap((one) => {
 		const address = told(one);
@@ -221,13 +221,6 @@ function ownWindows(
 	});
 }
 
-/** A peer an fyi or finding was put to that no run will read it in. */
-interface Unwoken {
-	readonly address: string;
-	/** Whether this peer orchestrates it, so a pivot would start its turn. */
-	readonly led: boolean;
-}
-
 /**
  * The idle peers an fyi or finding is addressed to that it starts no
  * turn for. On 9 November builders sat idle on fyis their orchestrator
@@ -243,7 +236,7 @@ function idleAddressed(
 	peer: Peer,
 	addressed: readonly string[],
 	read: Reader,
-): Unwoken[] {
+): string[] {
 	if (message.intent !== "fyi" && message.intent !== "finding") return [];
 	const asked = message.re === undefined ? undefined : read(message.re);
 	const asker = asked?.intent === "question" ? asked.from : undefined;
@@ -263,11 +256,7 @@ function idleAddressed(
 		const leadsThis =
 			peer.orchestratedBy !== undefined &&
 			one.addresses.includes(peer.orchestratedBy);
-		if (leadsThis) return [];
-		const led =
-			one.orchestratedBy !== undefined &&
-			peer.addresses.includes(one.orchestratedBy);
-		return [{ address, led }];
+		return leadsThis ? [] : [address];
 	});
 }
 
@@ -283,11 +272,8 @@ function stubWaits(one: Presence): boolean {
 }
 
 /** Why an fyi or finding to idle peers waits, and what would wake them. */
-function idleText(idle: readonly Unwoken[], intent: string): string {
+function idleText(idle: readonly string[], intent: string): string {
 	const one = idle.length === 1;
-	const names = idle.map((each) => each.address).join(" and ");
-	const wake = idle.every((each) => each.led)
-		? "a question or a pivot"
-		: "a question";
-	return `${names} ${one ? "is" : "are"} idle, and ${intent === "fyi" ? "an fyi" : "a finding"} starts no turn, so ${one ? "it reads" : "they read"} this only when something else starts ${one ? "its" : "their"} next. Send ${wake} if ${one ? "it" : "they"} should act on it now.`;
+	const names = idle.join(" and ");
+	return `${names} ${one ? "is" : "are"} idle, and ${intent === "fyi" ? "an fyi" : "a finding"} starts no turn, so ${one ? "it reads" : "they read"} this only when something else starts ${one ? "its" : "their"} next. Send a question if ${one ? "it" : "they"} should act on it now.`;
 }
