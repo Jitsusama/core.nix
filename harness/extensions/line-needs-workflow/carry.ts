@@ -12,6 +12,12 @@
  * words that went already, from this session at any time or from any
  * session of the machine in the last day, are held back.
  *
+ * A line that holds what reads as a secret goes to no other cell: a
+ * need lands in a mesh message on other machines and in another
+ * cell's log, where no credential of his may lie. It stays with its
+ * session, which is told it is its own to pass on with the secret
+ * left out.
+ *
  * Whatever comes of a line is said three ways and waited on by nothing:
  * to the machine's count of mechanisms that stop without a word, as a
  * custom entry in the session's own log, and, where the line asks
@@ -23,6 +29,7 @@ import type { CompletionRegistry } from "../../lib/completion/index.ts";
 import type { Held } from "../../lib/internal/firings/kept.ts";
 import { LINE_JUDGE, LINE_NEED } from "../../lib/internal/firings/line-need.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
 import { ownLineOf } from "../../lib/internal/session/own-lines.ts";
 import {
 	type CarriedHow,
@@ -39,7 +46,7 @@ import {
 } from "./judge.ts";
 import { lastSaid, type Mission } from "./mission.ts";
 import type { Carries, LineNeedsSettings } from "./settings.ts";
-import { toldHeld, toldStayed, toldWent } from "./told.ts";
+import { toldHeld, toldSecret, toldStayed, toldWent } from "./told.ts";
 
 /** The custom type of the entry a session's log keeps of each line judged. */
 export const LINE_JUDGED = "line-judged";
@@ -74,6 +81,14 @@ export interface LineJudged {
 	readonly to?: readonly string[];
 	/** Why it was not judged, or did not go. */
 	readonly why?: string;
+}
+
+/** A line that stays with the session it was typed to, whole. */
+export interface Stayed {
+	readonly at: string;
+	readonly sha: string;
+	readonly how: CarriedHow;
+	readonly words: string;
 }
 
 /** A line as the session read it. */
@@ -127,6 +142,13 @@ export interface Ports {
 	count(row: Held): void;
 	/** Keep what came of the line in the session's log. */
 	keep(entry: LineJudged): void;
+	/**
+	 * Keep a line that stays with this session's quest whole in the
+	 * quest's record, with how it came to stay. A line that went as a
+	 * need is kept by the quest it reaches, and one whose need went
+	 * before is held there already.
+	 */
+	hold(line: Stayed, came: "within" | "stayed" | "unjudged"): void;
 	/** Tell the session; `act` where it has something to do about it. */
 	tell(words: string, act: boolean): void;
 	now(): number;
@@ -158,6 +180,14 @@ function reasonOf(said: string): string {
  */
 function counted(why: string, about: string): string {
 	return why.replaceAll(about, "what it is about");
+}
+
+/** What the count says of a line that holds what reads as a secret. */
+const HOLDS_SECRET = "the line holds what reads as a secret";
+
+/** Whether `words` hold what the secret scrub would take out. */
+export function holdsSecret(words: string): boolean {
+	return scrubSecrets(words).text !== words;
 }
 
 /** Put a need through `door`, a throw read as a refusal. */
@@ -213,8 +243,10 @@ export async function carryLine(
 	// A quest kept home says none of its words elsewhere, the person's
 	// to its session included, so its lines are not read for a need.
 	if (mission.home) return;
+	const whole = { at, sha, how, words };
 	if (typed.own === undefined) {
 		ports.count(row(LINE_JUDGE, 0, "the session has no model"));
+		ports.hold(whole, "unjudged");
 		return;
 	}
 	const said = lastSaid(typed.branch());
@@ -236,12 +268,14 @@ export async function carryLine(
 	if (!judgement.judged) {
 		ports.count(row(LINE_JUDGE, 0, judgement.why));
 		ports.keep({ at, sha, how, verdict: "unjudged", why: judgement.why });
+		ports.hold(whole, "unjudged");
 		return;
 	}
 	ports.count(row(LINE_JUDGE, 1));
 	const { verdict, by } = judgement;
 	if (!verdict.beyond) {
 		ports.keep({ at, sha, how, verdict: "within", by });
+		ports.hold(whole, "within");
 		return;
 	}
 	const about = verdict.about;
@@ -249,15 +283,26 @@ export async function carryLine(
 	// Held back on purpose: the session is asked for nothing, since
 	// telling it to act would have it send what was just held back.
 	const held = (why: string, more: string, stopped: boolean) => {
-		if (stopped) ports.count(row(LINE_NEED, 0, why));
+		if (stopped) {
+			ports.count(row(LINE_NEED, 0, why));
+			ports.hold(whole, "stayed");
+		}
 		ports.keep({ ...beyond, sent: false, why });
 		ports.tell(toldHeld(at, `${why}${more}`), false);
 	};
 	const stays = (why: string) => {
 		ports.count(row(LINE_NEED, 0, counted(why, about)));
 		ports.keep({ ...beyond, sent: false, why });
+		ports.hold(whole, "stayed");
 		ports.tell(toldStayed(at, about, why), true);
 	};
+	if (holdsSecret(words)) {
+		// Kept in no quest's record either: a record travels as a need does.
+		ports.count(row(LINE_NEED, 0, HOLDS_SECRET));
+		ports.keep({ ...beyond, sent: false, why: HOLDS_SECRET });
+		ports.tell(toldSecret(at, about), true);
+		return;
+	}
 	const before = await ports.wentBefore(sha);
 	// Nothing waits from here to the door, so lines judged at once each
 	// see the ones before them on their way.

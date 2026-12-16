@@ -53,6 +53,7 @@ function world(
 	const counted: Held[] = [];
 	const kept: LineJudged[] = [];
 	const told: { words: string; act: boolean }[] = [];
+	const held: { sha: string; words: string; came: string }[] = [];
 	const put: NeedPut[] = [];
 	const asked: string[] = [];
 	const answers = over.answers ?? { "light-1": BEYOND, "deep-1": BEYOND };
@@ -130,11 +131,12 @@ function world(
 		wentBefore: async () => over.before ?? false,
 		count: (row) => counted.push(row),
 		keep: (entry) => kept.push(entry),
+		hold: ({ sha, words }, came) => held.push({ sha, words, came }),
 		tell: (words, act) => told.push({ words, act }),
 		now: () => NOW,
 	};
 	const read = (words = WORDS) => carryLine({ words, at: AT }, typed, ports);
-	return { counted, kept, told, put, asked, read };
+	return { counted, kept, told, held, put, asked, read };
 }
 
 describe("the seeded case: a line that asks beyond its session's mission", () => {
@@ -569,5 +571,81 @@ describe("one session's needs in an hour", () => {
 		await read();
 
 		expect(put).toHaveLength(1);
+	});
+});
+
+describe("a line that holds what reads as a secret", () => {
+	// Built here so no file of the repository holds a token's shape.
+	const TOKEN = `ghp_${"k".repeat(36)}`;
+	const KEYED = `every cell should sign in with ${TOKEN} from now on.`;
+
+	it("goes to no other cell, and is its session's to pass on without it", async () => {
+		const { put, counted, kept, told, held, read } = world();
+
+		await read(KEYED);
+
+		expect(put, "needs sent to the mesh").toEqual([]);
+		expect(counted.at(-1)).toMatchObject({
+			mechanism: "line-need",
+			fired: 0,
+			why: "the line holds what reads as a secret",
+		});
+		expect(kept).toMatchObject([{ verdict: "beyond", sent: false }]);
+		expect(told).toMatchObject([{ act: true }]);
+		expect(told[0]?.words).toContain("with the secret left out");
+		expect(told[0]?.words).not.toContain(TOKEN);
+		expect(held, "lines handed to the quest's record").toEqual([]);
+	});
+
+	it("is judged as any line is: one within the mission is told nothing", async () => {
+		const { told, counted, read } = world({ answers: { "light-1": WITHIN } });
+
+		await read(KEYED);
+
+		expect(told).toEqual([]);
+		expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 1 }]);
+	});
+});
+
+describe("a line that stays with its session's quest", () => {
+	const whole = (came: string) => [{ sha: SUM, words: WORDS, came }];
+
+	it.each([
+		["judged the quest's own", { answers: { "light-1": WITHIN } }, "within"],
+		["nothing could judge", { answers: {} }, "unjudged"],
+		["its session has no model for", { own: null }, "unjudged"],
+		["the mesh refused", { door: false }, "stayed"],
+		[
+			"the hour's cap held back",
+			{
+				branch: Array.from({ length: NEEDS_AN_HOUR }, (_, at) => sent(at)),
+			},
+			"stayed",
+		],
+	] as const)(
+		"is the quest's to hold whole: one %s",
+		async (_what, over, came) => {
+			const { held, read } = world(over);
+
+			await read();
+
+			expect(held).toEqual(whole(came));
+		},
+	);
+
+	it.each([
+		["went as a need, which the quest it reaches holds", {}],
+		["went before, which is held there already", { before: true }],
+		[
+			"may not be carried from this session",
+			{ carries: { carried: false, why: "switched off", counted: false } },
+		],
+		["was typed to a quest kept home", { home: true }],
+	] as const)("is not held here: one that %s", async (_what, over) => {
+		const { held, read } = world(over);
+
+		await read();
+
+		expect(held).toEqual([]);
 	});
 });

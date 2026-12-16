@@ -30,6 +30,7 @@ const PINNED = "cc08e9950df813c2da87e188690e2ae2b9b456eb";
 const OTHER_SENSE: Record<string, string> = {
 	"browser_go storage": "a page's storage, not a disk",
 	"quest drive": "driving is a quest's priority, not a disk",
+	"quest lines": "the lines the person typed, not connections between machines",
 };
 
 /** Names waiting on a rename by the harness's owner, each with the rename. */

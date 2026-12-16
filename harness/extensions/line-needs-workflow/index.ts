@@ -9,7 +9,10 @@
  * need is built from the record, never written by a model, put through
  * the mesh's door, and the session is told where it went (`told.ts`).
  * Which sessions' lines may leave their machine is the machine's to
- * say (`settings.ts`), read afresh at each line. Nothing here waits on
+ * say (`settings.ts`), read afresh at each line. A line that stays
+ * with its session's quest, and a carried line that reaches a session
+ * as a message or as the words it was started with, is kept whole in
+ * that quest's own record (`held.ts`). Nothing here waits on
  * a line's road: the session reads the line as it always did. A
  * subagent and a pi with no window and no host, as a script's run is,
  * are left alone: no person types to either.
@@ -37,9 +40,16 @@ import { sessionAddress } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
 import { findNeedDoor } from "../../lib/mesh/need-door.ts";
 import { carryLine, LINE_JUDGED, type Typed } from "./carry.ts";
+import { type Carried, carriedIn, holdCarried, holdTyped } from "./held.ts";
 import { missionOf, questOf } from "./mission.ts";
 import { carriesIn, settledLineNeeds } from "./settings.ts";
 import { LINE_TOLD } from "./told.ts";
+
+/**
+ * How many carried lines wait for their session to have a quest: a
+ * cell started for a need reads the line before it has made one.
+ */
+const MOST_WAITING = 8;
 
 /** How long a session's end waits on lines still on their road. */
 const END_WAITS_MS = 10_000;
@@ -96,11 +106,45 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 	/** Whether the session is ending, when no note may start a turn. */
 	let ending = false;
 
+	/** Carried lines read before their session had a quest to keep them. */
+	let waiting: Carried[] = [];
+	const keeps = () => ({ root: questsDir(), machine: thisMachine(env) });
+	/** The quest this session has loaded, where its record says one. */
+	const questNow = (ctx: ExtensionContext) => {
+		const loaded = questOf(
+			ctx.sessionManager.getSessionId(),
+			join(stateDir("quest-workflow"), "sessions"),
+		);
+		return loaded === "unreadable" ? undefined : loaded.quest;
+	};
+	/** Keep what waits, once the session has a quest. */
+	const keepWaiting = (ctx: ExtensionContext) => {
+		if (waiting.length === 0) return;
+		const quest = questNow(ctx);
+		if (quest === undefined) return;
+		for (const carried of waiting) holdCarried(quest, carried, keeps());
+		waiting = [];
+	};
+
 	pi.on("agent_start", async () => {
 		running = true;
 	});
-	pi.on("agent_settled", async () => {
+	pi.on("agent_settled", async (_event, ctx) => {
 		running = false;
+		keepWaiting(ctx);
+	});
+
+	// A carried line this session is handed, by the mesh or as the words
+	// it was started with, is its quest's to keep whole. One this very
+	// session sent comes back only as a peer's quoting of it.
+	pi.on("message_start", async (event, ctx) => {
+		keepWaiting(ctx);
+		const carried = carriedIn(event.message);
+		if (carried === undefined) return;
+		if (carried.line.session === ctx.sessionManager.getSessionId()) return;
+		const quest = questNow(ctx);
+		if (quest !== undefined) holdCarried(quest, carried, keeps());
+		else if (waiting.length < MOST_WAITING) waiting.push(carried);
 	});
 
 	pi.on("message_start", async (event, ctx) => {
@@ -133,6 +177,20 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 					counts.push(sayLineCounted(bus, row));
 				},
 				keep: (entry) => pi.appendEntry(LINE_JUDGED, entry),
+				hold: (line, came) => {
+					if (typed.quest === undefined) return;
+					holdTyped(
+						typed.quest,
+						{
+							...line,
+							address: typed.address,
+							session: typed.session,
+							machine: typed.machine,
+						},
+						came,
+						keeps(),
+					);
+				},
 				tell: (content, act) =>
 					pi.sendMessage(
 						{ customType: LINE_TOLD, content, display: true },

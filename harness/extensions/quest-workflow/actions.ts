@@ -23,7 +23,9 @@ import {
  * every live quest nothing ever named one for. `necromass` reads what
  * the cells on a quest left as they ended, which core's sweep writes.
  * `mission` states what a quest's cell is for and what ends it, in
- * the words a mycelium node will say of the cell.
+ * the words a mycelium node will say of the cell. `lines` reads the
+ * lines the person typed that a quest holds whole, and sets what
+ * stands against one.
  */
 const LOCAL_ACTIONS = [
 	"retitle",
@@ -37,6 +39,7 @@ const LOCAL_ACTIONS = [
 	"budget-sweep",
 	"necromass",
 	"mission",
+	"lines",
 ] as const;
 
 /** Every action the quest tool takes. */
