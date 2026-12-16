@@ -1399,11 +1399,9 @@ pub fn starting(
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     sprouted.start.unattended = asked.unattended;
-    if let Some(model) = &asked.model {
-        runs_on(&mut sprouted.start.command, model);
-        if let Some(out) = &mut sprouted.out {
-            runs_on(&mut out.command, model);
-        }
+    let out = sprouted.out.as_mut().map(|out| &mut out.command);
+    for command in std::iter::once(&mut sprouted.start.command).chain(out) {
+        runs::as_asked(command, asked);
     }
     Ok(sprouted)
 }

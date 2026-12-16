@@ -1,9 +1,10 @@
 //! The command a sprout runs: how it is made, the model it may end
-//! with, what its first words must read as, and how a command is
-//! told to be a sprout's own, word for word.
+//! with, the word that leaves its session no screen of pi's, what
+//! its first words must read as, and how a command is told to be a
+//! sprout's own, word for word.
 
 use super::{FIRST_TEXT, LINGER, SEED_VARIABLE, guards};
-use crate::wire::Model;
+use crate::wire::{Model, Sprout};
 
 /// The command a sprout starts: pi, told its first words and given its
 /// seed where there is one, behind a guard that ends it before it starts
@@ -55,15 +56,50 @@ pub fn less_its_model(words: &[String]) -> Option<&[String]> {
     }
 }
 
+/// What a sprout's command sets, just before pi, where its session
+/// has no screen of pi's: pi's own variable and its one value, which
+/// the harness there reads and draws nothing by.
+const NO_SCREEN: &str = "PI_SCREEN=none";
+
+/// Has `command`, a sprout's as [`command`] makes it, say what `asked`
+/// says of how its session runs, as [`is_a_sprouts`] reads each: that
+/// it has no screen of pi's, just before pi, and the model it names,
+/// last.
+pub(super) fn as_asked(command: &mut Vec<String>, asked: &Sprout) {
+    if asked.screen.is_absent() {
+        command.insert(command.len().saturating_sub(1), NO_SCREEN.to_owned());
+    }
+    if let Some(model) = &asked.model {
+        runs_on(command, model);
+    }
+}
+
+/// `words` less the word that leaves a session no screen of pi's,
+/// where they end with it and then pi, as [`as_asked`] has a sprout's
+/// command say it. None where they end otherwise: the word anywhere
+/// else, or with another value, is no sprout's.
+fn less_its_screen(words: &[String]) -> Option<Vec<String>> {
+    match words {
+        [rest @ .., screen, pi] if screen == NO_SCREEN && pi == "pi" => {
+            Some(rest.iter().chain([pi]).cloned().collect())
+        }
+        _ => None,
+    }
+}
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word behind either guard one is known behind
 /// ([`guards::known`]): the guard, then pi told first words that read
-/// as a prompt, and its seed where there is one; and after pi, at most the
-/// model a sprout names ([`Model`]), which chooses nothing pi loads,
-/// reads or opens.
+/// as a prompt, and its seed where there is one; just before pi, at
+/// most the one word that leaves its session no screen of pi's
+/// ([`less_its_screen`]), which pi reads to draw nothing and for
+/// nothing else; and after pi, at most the model a sprout names
+/// ([`Model`]), which chooses nothing pi loads, reads or opens.
 #[must_use]
 pub fn is_a_sprouts(asked: &[String]) -> bool {
     let asked = less_its_model(asked).unwrap_or(asked);
+    let screenless = less_its_screen(asked);
+    let asked = screenless.as_deref().unwrap_or(asked);
     let (first, seed) = match asked {
         [.., first, last] if last == "pi" && !first.starts_with(SEED_VARIABLE) => (first, None),
         [.., first, seed, last] if last == "pi" => (first, Some(seed)),
