@@ -254,8 +254,13 @@ export interface StrainLine {
 	readonly started?: string;
 	/** How long it stood, in seconds. */
 	readonly stood?: number;
+	/** On a cell at rest (still.ts): how long it had rested, in seconds. */
+	readonly rested?: number;
 	readonly why?: string;
 }
+
+/** Why a strain's need is held while the person has stopped the mesh. */
+export const STOPPED = "a stop of the person's stands";
 
 /** `at`, in milliseconds, as a record says a time. */
 export function strainTime(at: number): string {
