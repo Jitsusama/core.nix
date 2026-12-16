@@ -1370,6 +1370,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he packs in one rake and springs from his bag"
 - Held by `margin-cat-rounds.qml`: "he hurries to his bag at his trot, a pixel a frame"
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second after she sits"
+- Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove, inside two seconds"
 - Held by `margin-cat-rounds.qml`: "is held out again inside two seconds of her sitting"
 - Held by `margin-cat-rounds.qml`: "with no room over her top he packs, stands and goes"

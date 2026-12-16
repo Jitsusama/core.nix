@@ -509,6 +509,20 @@ QtObject {
                 fell[0].y, fell.every(on => on.x === Mail.OVER && on.facing === -1),
                 back.steps[1].way.map(on => [on.pose, frames(on), on.y])],
             [["comes", "hails", "unloads"], 250, 6, 32, true, [["puppyPostingLanding", 5, 0]]]);
+        // Her ink ends a column short of her square's edge, half her width
+        // from her middle; his begins where his landing's drawing does.
+        const hers = Ledge.across("sitting")[1] - Letters.SQUARE / 2;
+        const lands = (top, waited) => {
+            const under = Object.assign({}, at, { screen: { ends: 384, back: 384, top } });
+            const down = Posts.shows(Object.assign(Mail.bare(), { seen: 2 }),
+                Ledge.want(2, waited, { enters: 1 }), under);
+            return down.steps.slice(0, 2).every(step => step.way.every(on =>
+                on.x + Ledge.across(on.pose)[0] - hers >= Letters.SQUARE));
+        };
+        expect("he lands clear of her by his own width, however far he falls",
+            [[8, 32, 450, 2000].map(top => lands(top, false) && lands(top, true)),
+                Mail.OVER + Ledge.across("puppyPostingLanding")[0] - hers],
+            [[true, true, true, true], 34]);
         const shoves = showing => Ledge.drawn(showing)
             .filter(on => on.stands.puppy.pose === Mail.DRAWN.noses[0]).length;
         const tugs = showing => Ledge.drawn(showing)
