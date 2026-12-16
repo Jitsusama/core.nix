@@ -385,6 +385,58 @@ describe("what a session's log says of its flow", () => {
 		).toEqual({ lastAt: Date.parse("2026-12-15T01:09:00.000Z"), told: 0 });
 	});
 
+	/** One message of the mesh's as a log keeps its delivery. */
+	const heard = (timestamp: string, from: string, to: string[]) => ({
+		type: "custom_message",
+		customType: "mesh",
+		timestamp,
+		details: { messages: [{ from, to, intent: "fyi", text: "landed" }] },
+	});
+	const REST = "2026-12-15T01:05:00.000Z";
+	const LATER = "2026-12-15T01:09:00.000Z";
+
+	it.each<[string, string, string[]]>([
+		[
+			"a group at large, as a landing said to a repository's",
+			"KESTR1",
+			["#repo/harness"],
+		],
+		[
+			"other cells by address beside such a group",
+			"KESTR1",
+			["#repo/harness", "@TERN01"],
+		],
+		[
+			"it by its machine's node, which speaks for no cell",
+			"mycelium@skiff",
+			["@OSPREY"],
+		],
+	])("takes no time from a word put to %s", (_what, from, to) => {
+		const log = [flow("2026-12-15T00:01:00.000Z"), assistant(REST)];
+
+		expect(
+			flowInLog([...log, heard(LATER, from, to)], ["OSPREY", "AB12CD34"]),
+		).toEqual({ lastAt: Date.parse(REST), told: 1 });
+	});
+
+	it.each<[string, string[]]>([
+		["its address beside a group at large", ["#repo/harness", "@OSPREY"]],
+		["the address of its session", ["@AB12CD34"]],
+		["a hypha's group it hears", ["#quest/tern01/osprey"]],
+	])("takes the time of a word put to %s", (_what, to) => {
+		const log = [flow("2026-12-15T00:01:00.000Z"), assistant(REST)];
+
+		expect(
+			flowInLog([...log, heard(LATER, "KESTR1", to)], ["OSPREY", "AB12CD34"]),
+		).toEqual({ lastAt: Date.parse(LATER), told: 0 });
+	});
+
+	it("takes the time of any word of the mesh's where it is not told who it goes by", () => {
+		expect(
+			flowInLog([assistant(REST), heard(LATER, "KESTR1", ["#repo/harness"])]),
+		).toEqual({ lastAt: Date.parse(LATER), told: 0 });
+	});
+
 	it("counts the flow readings since anything came from outside", () => {
 		expect(
 			flowInLog([
