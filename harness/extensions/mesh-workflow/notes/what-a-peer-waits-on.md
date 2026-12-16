@@ -127,8 +127,7 @@ the person works at is told too, once a bar, to the quest's own
 web: the one line the spend ledger's extension read
 (`lib/mesh/past-the-bar.ts`) goes as an fyi to the session's
 `#quest/` group, which reaches the sessions on that quest and the
-quests under it on any machine, and nobody wider
-([`bar-notes.ts`](../bar-notes.ts)). It says the mesh read it and
+quests under it on any machine, and nobody wider. It says the mesh read it and
 the session did not write it, starts no turn, and goes neither to
 the person nor to an orchestrator. A session on no quest tells
 nobody.

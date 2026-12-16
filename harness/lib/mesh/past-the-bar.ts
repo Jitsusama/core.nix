@@ -27,16 +27,34 @@
  * is on a machine of theirs or its spend falls under the first bar,
  * and is then taken back; the bar it was said at is kept, so the next
  * line waits for a higher one.
+ *
+ * A quest's web is the group its work puts its sessions in,
+ * `#quest/<id>` (scope.ts), which reaches every session on the quest
+ * and on the quests under it, on any machine, and nobody wider. The
+ * line goes there and nowhere else: never to the person, who reads
+ * each quest's row where they already look, and never up to an
+ * orchestrator, since a quest's row is its own cell's and its web's
+ * to act on (FZ9MFJ's "A Web, Not a Funnel"). It is an fyi, so it
+ * starts no turn, and it says who did not write it: a peer reads it
+ * as a count the mesh read, not as its sender's judgement.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
+import type { PastBar } from "../internal/session/past-bar.ts";
 import type { QuestSpent } from "../internal/session/quest-spent.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { count } from "../ui/count.ts";
 import { notOnSaid, type Undelivered } from "./looks/undelivered.ts";
+import type { Message } from "./message.ts";
+import { senderIdentity } from "./message.ts";
+import type { Peer } from "./peer.ts";
+import type { Transport } from "./transport.ts";
+
+/** What every quest's group opens with (scope.ts). */
+const QUEST_GROUP = "#quest/";
 
 /** The dollars in seven days at which a line is first said. */
 export const FIRST_BAR = 100;
@@ -180,4 +198,27 @@ export function keepBar(dir: string, quest: string, kept: BarKept): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Tell the web of `peer`'s own quest the line `past` carries, as an
+ * fyi signed by `peer`: nothing where `past` is another session's, or
+ * where the peer's work puts it in no quest's group. A session on no
+ * quest has no web and tells nobody.
+ */
+export function tellQuestWeb(
+	peer: Pick<Peer, "signature" | "session" | "scopes">,
+	transport: Pick<Transport, "send">,
+	past: PastBar,
+): Message | undefined {
+	if (past.session !== peer.session) return undefined;
+	const group = peer.scopes.find((scope) => scope.startsWith(QUEST_GROUP));
+	if (!group) return undefined;
+	return transport.send({
+		from: peer.signature,
+		to: [group],
+		intent: "fyi",
+		text: `${past.said} Read by the mesh from the ledger and the node, not written by ${peer.signature}; it asks nothing.`,
+		...senderIdentity(),
+	});
 }

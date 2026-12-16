@@ -16,7 +16,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tellQuestWeb } from "../../../extensions/mesh-workflow/bar-notes.ts";
 import {
 	type BarPlaces,
 	barRead,
@@ -33,7 +32,7 @@ import {
 	SESSION_PAST_BAR,
 } from "../../../lib/internal/session/past-bar.ts";
 import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
-import { barKeptIn } from "../../../lib/mesh/past-the-bar.ts";
+import { barKeptIn, tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
 import { keepStanding } from "../../support/kept-changes.ts";
 

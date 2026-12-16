@@ -75,6 +75,7 @@ import {
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
+import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import {
@@ -83,7 +84,6 @@ import {
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-import { tellQuestWeb } from "../bar-notes.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
 import { tellAsker } from "../tells.ts";
