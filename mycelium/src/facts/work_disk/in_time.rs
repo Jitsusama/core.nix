@@ -135,4 +135,16 @@ impl<Read: Send + 'static> Reads<Read> {
             }
         }
     }
+
+    /// Notes a read of `folder` as out. A stand-in: its
+    /// cases come first, and what they ask for is laid after them.
+    pub(in crate::facts) fn note_out(
+        &self,
+        _what: &str,
+        _folder: &Path,
+        _asked: (Duration, Instant),
+        _answer: Receiver<Read>,
+    ) {
+        todo!("each of the reads late at once noted as out")
+    }
 }
