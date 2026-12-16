@@ -10,7 +10,7 @@ use crate::declared::escaped;
 use crate::forage;
 pub use crate::link::asks::chemosense::Sought;
 use crate::link::hyphae::chemosense::MOST_WRITTEN;
-use crate::wire::{Chemosense, OneSaid, Reply, Response, Row};
+use crate::wire::{Chemosense, OneMachine, OneSaid, Reply, Response, Row};
 
 /// How many letters of why a machine answered no chemosense its
 /// asker is shown.
@@ -51,7 +51,8 @@ impl Asks {
 
 /// What `machine` said of its own records in `said`, its answer to
 /// `asked`, where it keeps every bound: one machine's answer and no
-/// more, at most the rows asked, each row's quest shaped as an id,
+/// more, which says what it said and no why beside it, at most the
+/// rows asked, each row's quest shaped as an id,
 /// its title, document and passage on one line with no letter a
 /// node writes as a blank and no longer than a node writes them, as
 /// many counts of words as words were asked at the most, every
@@ -75,7 +76,7 @@ fn held_to(machine: &str, asked: &Chemosense, said: Reply) -> Result<OneSaid, St
     let past = || format!("{machine} answered a chemosense past its bounds, so none of it is said");
     let written = serde_json::to_string(&said).map_or(usize::MAX, |written| written.len());
     let mut machines = said.machines;
-    let Some(own) = machines.pop().and_then(|one| one.said) else {
+    let Some(own) = machines.pop().and_then(OneMachine::only_said) else {
         return Err(past());
     };
     let counts = [own.more, own.kept_home, own.unread, own.quests];

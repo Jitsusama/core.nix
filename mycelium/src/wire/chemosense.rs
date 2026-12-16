@@ -102,7 +102,8 @@ pub struct Chemosensed {
 
 /// One machine asked. `machine` and `silent` are the asking node's
 /// words; what stands under `said` is the answering node's. Exactly
-/// one of `said` and `silent` is there.
+/// one of `said` and `silent` is there, and one read with both or
+/// with neither is no answer: neither wins ([`Self::only_said`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OneMachine {
     /// The machine, by the name the link that answered knows it by,
@@ -127,6 +128,14 @@ impl OneMachine {
             said: Some(said),
             silent: None,
         }
+    }
+
+    /// What it said, where it says that and no why beside it. One
+    /// that says both would have its rows read as a machine's records
+    /// by the answer that calls it silent, so it says nothing here.
+    #[must_use]
+    pub fn only_said(self) -> Option<OneSaid> {
+        self.said.filter(|_| self.silent.is_none())
     }
 
     /// `machine`, which said nothing, and `why`.

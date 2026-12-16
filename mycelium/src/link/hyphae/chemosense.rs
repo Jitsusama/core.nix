@@ -362,7 +362,7 @@ fn answered(
 fn crossing(here: &str, said: Chemosensed) -> Result<Chemosensed, String> {
     let mut machines = said.machines;
     let one = machines.pop().filter(|_| machines.is_empty());
-    let Some(own) = one.and_then(|one| one.said) else {
+    let Some(own) = one.and_then(OneMachine::only_said) else {
         return Err(format!(
             "{here}'s node answered the chemosense of other than its own records alone"
         ));
