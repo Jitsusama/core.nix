@@ -167,8 +167,8 @@ describe("what a room's gate keeps of what its runs said", () => {
 	// and the gates of every checkout of an account share one home.
 	it("judges a log by the branches of the origin it was run for alone, and leaves a file no gate wrote", async () => {
 		const on = await machine();
-		await nextRun(on);
 		const here = join(gateHome(on), "here");
+		mkdirSync(here, { recursive: true });
 		const elsewhere = "gate-here: a run for origin /elsewhere/origin.git\n";
 		const others = ["a", "b", "c"].map((letter) => named(letter.repeat(40)));
 		const ages = [4 * HOUR_MS, 4 * HOUR_MS, 8 * DAY_MS];
