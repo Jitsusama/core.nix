@@ -66,6 +66,49 @@ fn say_parked(line: &mut Value, (held, untold): &(usize, Vec<PathBuf>)) {
     }
 }
 
+/// Says in a survey's `line` how many marks of a carry are over
+/// fourteen days old and how many couldn't be read, each where it isn't
+/// none, and which the first few of each were: a mark holds what its
+/// quest left for as long as it stands, so one nobody took away holds
+/// it for good, and the line is where whoever carried it sees so.
+fn say_carried(line: &mut Value, held: &crate::carried::Held) {
+    for (field, marks) in [("carried_old", &held.old), ("carried_untold", &held.untold)] {
+        if !marks.is_empty() {
+            let first = marks.iter().take(UNREAD_NAMED);
+            line[field] = json!(marks.len());
+            line[format!("{field}_first")] = first.map(|mark| mark.to_string_lossy()).collect();
+        }
+    }
+}
+
+/// What a survey counted the quests a carry's marks hold as: when the
+/// survey began, how many quests, what they hold beside their `tmp/`,
+/// how long before the survey the oldest mark was written, where one
+/// says, and whether a mark in any machine's folder held.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+    at: f64,
+    quests: usize,
+    bytes: u64,
+    oldest: Option<f64>,
+    any_folder: bool,
+}
+
+impl Carried {
+    fn json(&self) -> Value {
+        let mut line = json!({
+            "event": "carried", "at": self.at, "quests": self.quests, "bytes": self.bytes,
+        });
+        if let Some(oldest) = self.oldest {
+            line["oldest_seconds"] = json!(oldest);
+        }
+        if self.any_folder {
+            line["any_folder"] = json!(true);
+        }
+        line
+    }
+}
+
 /// Adds to a survey's `line`, where it's a guard's first whole one, how
 /// many entries were sized again that changed since the sizes it read
 /// were kept and before the guard before it last surveyed.
@@ -228,6 +271,10 @@ pub enum Line {
         /// each where it isn't none, counting those and naming the first
         /// few.
         parked: (usize, Vec<PathBuf>),
+        /// What the quests a carry's mark holds were counted as: the
+        /// line counts the marks over fourteen days old and those that
+        /// couldn't be read, naming the first few of each.
+        carried: crate::carried::Held,
         /// On a guard's first whole survey, how many entries it and the
         /// surveys before it since the start walked again that changed
         /// after the sizes read were kept and before the guard before
@@ -238,6 +285,13 @@ pub enum Line {
         /// none.
         unkept: Option<usize>,
     },
+    /// What the quests a carry's mark holds come to, as a survey
+    /// counted them: how many, what they hold beside their `tmp/`, how
+    /// long before the survey the oldest mark was written, and whether a
+    /// mark in any machine's folder held, this machine's names not told.
+    /// Scratch held for quests worked on another machine is then a class
+    /// read from rows, where it was space with no name.
+    Carried(Carried),
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
     /// enough of what it was offered ripens when `ripens`, or the longest
@@ -265,6 +319,20 @@ pub enum Line {
 }
 
 impl Line {
+    /// The line of what the quests a carry's mark holds come to, as the
+    /// survey begun at `at` counted them in `held`, where any is held.
+    #[must_use]
+    pub fn carried(at: f64, held: &crate::carried::Held) -> Option<Line> {
+        let counted = || Carried {
+            at,
+            quests: held.quests,
+            bytes: held.bytes,
+            oldest: held.oldest.map(|written| at - written),
+            any_folder: held.any_folder,
+        };
+        (held.quests > 0).then(|| Line::Carried(counted()))
+    }
+
     fn json(&self) -> Value {
         let mut line = match self {
             Line::Action {
@@ -305,11 +373,13 @@ impl Line {
                 reads,
                 unread,
                 parked,
+                carried,
                 unkept,
             } => {
                 let mut line = surveyed(*at, [*walked, *spared], reads);
                 say_unread(&mut line, unread);
                 say_parked(&mut line, parked);
+                say_carried(&mut line, carried);
                 say_unkept(&mut line, *unkept);
                 line
             }
@@ -342,6 +412,7 @@ impl Line {
             } => json!({
                 "event": "replaced", "at": at, "band": band, "count": count, "bytes": bytes,
             }),
+            Line::Carried(carried) => carried.json(),
         };
         for (key, path) in self.paths() {
             put_path(&mut line, key, path);
@@ -363,7 +434,7 @@ impl Line {
             }
             Line::Replaced { target, .. } => vec![("target", target.as_path())],
             Line::Pass(passed) => vec![("disk", passed.disk.as_path())],
-            Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
+            Line::Walk { .. } | Line::Survey { .. } | Line::Carried(_) => Vec::new(),
         }
     }
 }

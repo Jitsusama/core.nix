@@ -45,7 +45,8 @@ pub(super) fn offer_quests(
     let resting = (rosters.as_deref(), world.parks.get(name));
     let worked = Worked::read(sessions.as_deref(), resting, world);
     let here = Here::read(machine.as_deref());
-    offer_workspaces(path, quests, (&worked, &here), shared, world, offers);
+    let held = offer_workspaces(path, quests, (&worked, &here), shared, world, offers);
+    world.carried.add(held);
 }
 
 /// Which quests live sessions work on, as a survey of workspaces knows it.

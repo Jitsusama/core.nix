@@ -726,3 +726,47 @@ fn a_freeze_s_row_keeps_its_writer_s_line_break_and_escape_from_the_terminal() {
         );
     }
 }
+
+// What a carry's marks hold shows as a row of its own, with no band,
+// its size what they hold beside each quest's `tmp/`; and the survey's
+// row says how many marks are over fourteen days old and how many
+// handovers it couldn't read, since each holds a quest's scratch until
+// somebody takes it away.
+#[test]
+fn the_journal_says_what_a_carrys_marks_hold_and_how_many_are_old_or_unread() {
+    let machine = Machine::new();
+    let at = crate::daemon::wall() - 60.0;
+    let lines = [
+        serde_json::json!({
+            "event": "survey", "at": at, "walked": 0, "spared": 0, "walk_read": 0,
+            "reads": {}, "carried_old": 2, "carried_untold": 1,
+        }),
+        serde_json::json!({
+            "event": "carried", "at": at, "quests": 3, "bytes": 3_221_225_472_u64,
+            "oldest_seconds": 1_728_000.0, "any_folder": true,
+        }),
+        serde_json::json!({ "event": "carried", "at": at, "quests": 1, "bytes": 1024 }),
+    ];
+    let text = lines.map(|line| format!("{line}\n")).concat();
+    fs::write(machine.env.state.join("journal.jsonl"), text).unwrap();
+    let (code, out, _) = machine.run("journal");
+    let rows: Vec<&str> = out.lines().collect();
+    let row = |said: &str| {
+        rows.iter()
+            .any(|row| row.ends_with(said) && !row.contains('?'))
+    };
+    let all = "3 quests, the oldest mark written 20 d ago, by a mark in any machine's folder";
+    let counted = "2 of a carry's marks over fourteen days old, 1 unread of a carry's handovers";
+    assert!(
+        code == 0
+            && row(counted)
+            && row(all)
+            && row("1 quest")
+            && rows
+                .iter()
+                .any(|row| row.contains("carried") && row.contains("3.0 GiB")),
+        "the survey's row should count the old marks and the unread handovers, and the \
+         rows of what marks hold their quests, bytes, oldest mark and any folder, each \
+         with no band: {out}"
+    );
+}

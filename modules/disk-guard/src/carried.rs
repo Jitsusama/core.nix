@@ -5,6 +5,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 /// The endings of the files a carry leaves in `handover/MACHINE/` of a
 /// quest's scratch, after the name of the session carried, or of the
@@ -125,8 +126,7 @@ fn absent(error: &Error) -> bool {
 /// looked at.
 #[must_use]
 pub fn holds(workspace: &Path, here: &Here) -> bool {
-    let marked = |machine: &Path| here.owns(machine) && any(machine, stands).unwrap_or(true);
-    any(&workspace.join("handover"), marked).unwrap_or(true)
+    marks(workspace, here).hold()
 }
 
 /// Whether a carry's mark holds the quest's `workspace` at a pass, by
@@ -138,41 +138,154 @@ pub fn holds_now(workspace: &Path, here: &Here) -> bool {
     holds(workspace, here) || here.anew().is_some_and(|now| holds(workspace, &now))
 }
 
-/// Whether any entry of `folder` `holds`: none where it isn't there or
-/// is no folder, a link to one among them, and nothing where it can't
-/// be looked at or listed whole before one holds.
-fn any(folder: &Path, holds: impl Fn(&Path) -> bool) -> Option<bool> {
-    match fs::symlink_metadata(folder) {
-        Ok(meta) if meta.is_dir() => {}
-        Ok(_) => return Some(false),
-        Err(error) if absent(&error) => return Some(false),
-        Err(_) => return None,
-    }
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if absent(&error) => return Some(false),
-        Err(_) => return None,
-    };
-    for entry in entries {
-        if holds(&entry.ok()?.path()) {
-            return Some(true);
-        }
-    }
-    Some(false)
+/// How old a mark is before a survey names it, in seconds: fourteen
+/// days. A mark holds however old it is, and one this old is a carry
+/// that came back or ended with nobody taking its mark away, or one
+/// forgotten, for whoever carried it to see.
+pub const OLD: f64 = 14.0 * 86400.0;
+
+/// The marks of a carry in one quest's workspace, in the folders of
+/// handovers that are this machine's.
+#[derive(Debug, Default, PartialEq)]
+pub struct Marks {
+    /// Each mark that stands, with when it was last written, in wall
+    /// seconds, where its file says.
+    stand: Vec<(PathBuf, Option<f64>)>,
+    /// What couldn't be read, and so holds as a mark does.
+    untold: Vec<PathBuf>,
 }
 
-/// Whether `path` is a carry's mark: a file named by one of their
-/// endings after a name, or one so named that can't be looked at. One
-/// gone since it was listed is none.
-fn stands(path: &Path) -> bool {
-    let named = path.file_name().is_some_and(|name| {
+impl Marks {
+    /// Whether they hold their quest: a mark stands, or something that
+    /// may hold one can't be read.
+    #[must_use]
+    pub fn hold(&self) -> bool {
+        !self.stand.is_empty() || !self.untold.is_empty()
+    }
+}
+
+/// The marks of a carry in the quest's `workspace`, as [`holds`] reads
+/// them, each with when it was written, in the order of their paths, so
+/// the first few a line names are the same few at each survey.
+#[must_use]
+pub fn marks(workspace: &Path, here: &Here) -> Marks {
+    let mut found = Marks::default();
+    let handover = workspace.join("handover");
+    let (machines, unread) = entries(&handover);
+    found.untold.extend(unread.then_some(handover));
+    for machine in machines.into_iter().filter(|machine| here.owns(machine)) {
+        let (files, unread) = entries(&machine);
+        found.untold.extend(unread.then_some(machine));
+        for file in files.into_iter().filter(|file| named(file)) {
+            match fs::symlink_metadata(&file) {
+                Ok(meta) if meta.is_file() => found.stand.push((file, written(&meta))),
+                // One gone since it was listed is none, as is a link
+                // or a folder by a mark's name.
+                Ok(_) => {}
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                Err(_) => found.untold.push(file),
+            }
+        }
+    }
+    found.stand.sort_by(|one, other| one.0.cmp(&other.0));
+    found
+}
+
+/// When the file `meta` is of was last written, in wall seconds.
+fn written(meta: &fs::Metadata) -> Option<f64> {
+    let since = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(since.as_secs_f64())
+}
+
+/// The entries of `folder`, none where it isn't there or is no folder,
+/// a link to one among them; and whether it couldn't be looked at or
+/// listed whole, with what was listed before it wouldn't.
+fn entries(folder: &Path) -> (Vec<PathBuf>, bool) {
+    match fs::symlink_metadata(folder) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return (Vec::new(), false),
+        Err(error) => return (Vec::new(), !absent(&error)),
+    }
+    let listing = match fs::read_dir(folder) {
+        Ok(listing) => listing,
+        Err(error) => return (Vec::new(), !absent(&error)),
+    };
+    let mut listed = Vec::new();
+    for entry in listing {
+        match entry {
+            Ok(entry) => listed.push(entry.path()),
+            Err(_) => return (listed, true),
+        }
+    }
+    (listed, false)
+}
+
+/// Whether `path` is named as a carry's mark is: by one of their
+/// endings after a name.
+fn named(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| {
         let name = name.as_encoded_bytes();
         let ends = |mark: &&str| name.len() > mark.len() && name.ends_with(mark.as_bytes());
         MARKS.iter().any(ends)
-    });
-    named
-        && match fs::symlink_metadata(path) {
-            Ok(meta) => meta.is_file(),
-            Err(error) => error.kind() != ErrorKind::NotFound,
+    })
+}
+
+/// What a survey counted of the quests a carry's mark holds, for the
+/// journal: scratch held for quests worked on another machine is then
+/// a class to read from rows, not space with no name.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Held {
+    /// How many quests a mark holds.
+    pub quests: usize,
+    /// What they hold beside their `tmp/`, in bytes.
+    pub bytes: u64,
+    /// When the oldest mark that stands was written, in wall seconds,
+    /// where any says.
+    pub oldest: Option<f64>,
+    /// The marks written more than [`OLD`] before the survey.
+    pub old: Vec<PathBuf>,
+    /// What couldn't be read, and so holds as a mark does.
+    pub untold: Vec<PathBuf>,
+    /// Whether a source's machine couldn't be named, so a mark in any
+    /// machine's folder held.
+    pub any_folder: bool,
+}
+
+impl Held {
+    /// Counts a quest that `marks` hold, read as `here` names this
+    /// machine, with the `bytes` it holds beside its `tmp/`, at a
+    /// survey made at `now`.
+    pub fn count(&mut self, marks: Marks, here: &Here, (bytes, now): (u64, f64)) {
+        self.quests += 1;
+        self.bytes += bytes;
+        self.any_folder |= here.names.is_none();
+        for (mark, written) in marks.stand {
+            let Some(written) = written else { continue };
+            self.oldest = Some(self.oldest.map_or(written, |oldest| oldest.min(written)));
+            if now - written > OLD {
+                self.old.push(mark);
+            }
         }
+        self.untold.extend(marks.untold);
+    }
+
+    /// Adds what the survey of another source counted.
+    pub fn add(&mut self, more: Held) {
+        self.quests += more.quests;
+        self.bytes += more.bytes;
+        self.oldest = match (self.oldest, more.oldest) {
+            (Some(one), Some(other)) => Some(one.min(other)),
+            (one, other) => one.or(other),
+        };
+        self.old.extend(more.old);
+        self.untold.extend(more.untold);
+        self.any_folder |= more.any_folder;
+    }
+
+    /// Whether a survey's line has anything of them to name: a mark
+    /// grown old, or something that couldn't be read.
+    #[must_use]
+    pub fn named(&self) -> bool {
+        !self.old.is_empty() || !self.untold.is_empty()
+    }
 }

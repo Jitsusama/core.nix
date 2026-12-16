@@ -21,6 +21,7 @@ pub(super) fn line(world: &mut World, at: f64) -> Line {
         reads: std::mem::take(&mut world.reads),
         unread: std::mem::take(&mut world.unread),
         parked: std::mem::take(&mut world.parked),
+        carried: std::mem::take(&mut world.carried),
         unkept: None,
     }
 }
@@ -276,8 +277,11 @@ impl Guard {
     /// daemon's own survey for its passes says so; a plan's, an
     /// explanation's and a status's say nothing. One that walked no root
     /// and read nothing it can tell of has nothing to say, unless a
-    /// marker of a parked session told less than it should: that is said
-    /// whatever was walked, since nothing else says it. So is what a
+    /// marker of a parked session told less than it should, a carry's
+    /// mark is over fourteen days old or one can't be read: that is said
+    /// whatever was walked, since nothing else says it. Beside it goes
+    /// a line of what the quests a carry's mark holds come to, where
+    /// any is held. So is what a
     /// guard's first whole survey counted of sizes the guard before it
     /// never kept, none among them.
     pub(super) fn say_survey(&mut self) {
@@ -287,17 +291,28 @@ impl Guard {
         if let Line::Survey { unkept, .. } = &mut said {
             *unkept = self.sizes.unkept_walked();
         }
-        if let Line::Survey {
+        let Line::Survey {
+            at,
             walked,
             reads,
             parked,
+            carried,
             unkept,
             ..
         } = &said
-            && (*walked > 0 || !reads.none() || !parked.1.is_empty() || unkept.is_some())
-            && let Err(error) = self.journal.write(&said)
-        {
-            say!("disk-guard: journalling a survey: {error}");
+        else {
+            return;
+        };
+        let told = *walked > 0
+            || !reads.none()
+            || !parked.1.is_empty()
+            || carried.named()
+            || unkept.is_some();
+        let held = Line::carried(*at, carried);
+        for line in told.then_some(&said).into_iter().chain(&held) {
+            if let Err(error) = self.journal.write(line) {
+                say!("disk-guard: journalling a survey: {error}");
+            }
         }
     }
 

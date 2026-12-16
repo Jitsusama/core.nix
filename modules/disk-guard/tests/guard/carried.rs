@@ -7,7 +7,7 @@
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::carried::{Here, holds};
+use disk_guard::carried::{Held, Here, holds, marks};
 use disk_guard::config::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -431,4 +431,219 @@ fn what_a_carry_marked_since_its_survey_is_kept_at_the_pass() {
          did, or one of a quest marked since in another machine's folder alone; or \
          one marked in the folder a name recorded since the survey names went"
     );
+}
+
+// What two sources' marks hold is counted together: the quests and
+// their bytes summed, the oldest mark of all, each mark written more
+// than fourteen days before the survey, and whether any source's
+// machine couldn't be named. A mark fourteen days old to the second is
+// not yet named.
+#[test]
+fn what_the_marks_of_two_sources_hold_is_counted_together() {
+    let kept = tempfile::tempdir().unwrap();
+    let home = real(kept.path());
+    file(&home.join("record"), "home\n");
+    let (named, any) = (
+        Here::named(Some(&home.join("record")), "host"),
+        Here::default(),
+    );
+    let marked = |quest: &str, mark: &str| {
+        let mark = home.join(quest).join("handover/home").join(mark);
+        file(&mark, "");
+        let written = fs::metadata(&mark).unwrap().modified().unwrap();
+        let at = written.duration_since(std::time::UNIX_EPOCH).unwrap();
+        (mark, at.as_secs_f64())
+    };
+    let (young, at) = marked("young", "s-1.going");
+    let (old, _) = marked("old", "s-2.done.json");
+    written_ago(&old, 30.0 * DAY);
+    let aged = fs::metadata(&old).unwrap().modified().unwrap();
+    let aged = aged
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    let mut held = Held::default();
+    held.count(
+        marks(&home.join("young"), &named),
+        &named,
+        (10, at + 14.0 * DAY),
+    );
+    let mut other = Held::default();
+    other.count(marks(&home.join("old"), &any), &any, (5, at));
+    held.add(other);
+    let whole = Held {
+        quests: 2,
+        bytes: 15,
+        oldest: Some(aged),
+        old: vec![old],
+        untold: Vec::new(),
+        any_folder: true,
+    };
+    assert_eq!(
+        (held, young.exists()),
+        (whole, true),
+        "two quests' marks, one written as the survey began fourteen days on and one \
+         thirty days before its own, counted together"
+    );
+}
+
+/// The lines a guard of `home`, watching no source but its workspaces,
+/// by the name its node recorded, journals of the survey its first
+/// step makes: the survey's own, and those of what a carry's marks hold.
+#[cfg(target_os = "linux")]
+fn journalled(home: &crate::daemon::Home) -> [Vec<serde_json::Value>; 2] {
+    let mut config = home.config("0%", "0%");
+    let source = format!(
+        r#"{{ "kind": "workspaces", "path": "{0}/workspaces", "quests": "{0}/quests",
+              "sessions": "{0}/sessions", "machine": "{0}/machine" }}"#,
+        home.root.display()
+    );
+    config.sources.clear();
+    config.sources.insert(
+        "workspaces".to_owned(),
+        serde_json::from_str(&source).unwrap(),
+    );
+    let mut guard = home.guard(config);
+    guard
+        .step(&crate::daemon::tick(), &crate::daemon::CALM)
+        .unwrap();
+    ["survey", "carried"].map(|event| {
+        let lines = home.journal().into_iter();
+        lines.filter(|line| line["event"] == event).collect()
+    })
+}
+
+/// A home whose node recorded `machine` as its name, with a quest at
+/// work for each of `marks`, nobody working it here: what it left
+/// lately, and in its folder of handovers the file named, written so
+/// many days ago. With it, each file.
+#[cfg(target_os = "linux")]
+fn carried_from(machine: &str, marks: &[(&str, &str, f64)]) -> (crate::daemon::Home, Vec<PathBuf>) {
+    let home = crate::daemon::Home::new();
+    for folder in ["quests", "workspaces", "sessions"] {
+        dir(&home.root.join(folder));
+    }
+    file(&home.root.join("machine"), machine);
+    let lay = |(id, mark, days): &(&str, &str, f64)| {
+        going(&home.root.join("quests"), id);
+        let workspace = dir(&home.root.join("workspaces").join(id));
+        left_lately(&workspace);
+        let mark = workspace.join("handover").join(mark);
+        file(&mark, "");
+        written_ago(&mark, days * DAY);
+        mark
+    };
+    let laid = marks.iter().map(lay).collect();
+    (home, laid)
+}
+
+// The scratch a carry's mark holds is counted, where it was space with
+// no name: a survey journals, in a line of its own, how many quests
+// its marks hold, what those hold beside their `tmp/` and how long
+// before it the oldest mark was written; and the survey's own line
+// counts the marks over fourteen days old and names the first three,
+// each holding as any does, and is written whatever the survey walked.
+// A quest marked in another machine's folder alone, or by no mark,
+// isn't counted, and where none is no such line is written.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_survey_journals_what_a_carrys_marks_hold_and_names_a_mark_over_fourteen_days_old() {
+    let unheld = [
+        ("QEST-20200101-AWAYAA", "away/s-3.going", 20.0),
+        ("QEST-20200101-NOMARK", "home/s-4.started", 20.0),
+    ];
+    let lately = ("QEST-20200101-HELDAA", "home/s-1.going", 3.0);
+    let old =
+        ["s-5.going", "s-2.done.json", "s-7.going", "s-6.going"].map(|mark| format!("home/{mark}"));
+    let mut laid = vec![lately, unheld[0], unheld[1]];
+    for (mark, days) in old.iter().zip([15.0, 16.0, 18.0, 17.0]) {
+        laid.push(("QEST-20200101-OLDMRK", mark.as_str(), days));
+    }
+    let (home, marks) = carried_from("home\n", &laid);
+    let [surveys, carried] = journalled(&home);
+    let [_, one] = journalled(&carried_from("home\n", &[lately]).0);
+    let [_, none] = journalled(&carried_from("home\n", &unheld).0);
+    let each = one[0]["bytes"].as_u64().unwrap();
+    assert_eq!(
+        (
+            carried.len(),
+            &carried[0]["quests"],
+            carried[0]["bytes"].as_u64(),
+            each > 0,
+            none.len()
+        ),
+        (1, &serde_json::json!(2), Some(2 * each), true, 0),
+        "one line of what two quests' marks hold, twice what one quest's hold beside \
+         its tmp/, which is more than nothing, and no line where no mark holds: \
+         {carried:?}, of one {one:?}, of none {none:?}"
+    );
+    let ages = [&carried, &one].map(|lines| lines[0]["oldest_seconds"].as_f64().unwrap());
+    assert!(
+        (18.0 * DAY..18.0 * DAY + 3600.0).contains(&ages[0])
+            && (3.0 * DAY..3.0 * DAY + 3600.0).contains(&ages[1]),
+        "the oldest mark held was written eighteen days before one survey and three \
+         before the other, said as {ages:?} seconds"
+    );
+    let first = [&marks[4], &marks[3], &marks[6]].map(|mark| mark.display().to_string());
+    assert_eq!(
+        (
+            &surveys[0]["carried_old"],
+            &surveys[0]["carried_old_first"],
+            &surveys[0]["carried_untold"],
+            &carried[0]["any_folder"],
+        ),
+        (
+            &serde_json::json!(4),
+            &serde_json::json!(first),
+            &serde_json::Value::Null,
+            &serde_json::Value::Null,
+        ),
+        "the survey's line counts the four marks over fourteen days old, names the \
+         first three by their paths and nothing unread, and the line of what marks \
+         hold says no machine's folder held: {surveys:?} {carried:?}"
+    );
+}
+
+// What can't be read holds as a mark does, and is said: the survey's
+// line counts and names it. Where the machine's names can't be told a
+// mark in any machine's folder holds, and the line of what marks hold
+// says so, since a mark that another machine's carry left is then
+// among them.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_survey_names_a_handover_it_couldnt_read_and_says_when_any_machines_folder_held() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    for (machine, any) in [("home\n", false), ("no name\n", true)] {
+        let laid = [
+            ("QEST-20200101-SHUTAA", "home/s-1.started", 1.0),
+            ("QEST-20200101-AWAYAA", "away/s-2.going", 1.0),
+        ];
+        let (home, marks) = carried_from(machine, &laid);
+        let shut = marks[0].parent().and_then(Path::parent).unwrap().to_owned();
+        let mode = |mode: u32| fs::set_permissions(&shut, fs::Permissions::from_mode(mode));
+        mode(0o000).unwrap();
+        let [surveys, carried] = journalled(&home);
+        mode(0o755).unwrap();
+        assert_eq!(
+            (
+                &surveys[0]["carried_untold"],
+                &surveys[0]["carried_untold_first"],
+                &carried[0]["quests"],
+                carried[0]["any_folder"].as_bool(),
+            ),
+            (
+                &serde_json::json!(1),
+                &serde_json::json!([shut.display().to_string()]),
+                &serde_json::json!(1 + u8::from(any)),
+                any.then_some(true),
+            ),
+            "with the machine recorded as {machine:?}, a folder of handovers shut to \
+             all is counted and named, and a mark in another machine's folder holds \
+             only where this one's names can't be told: {surveys:?} {carried:?}"
+        );
+    }
 }

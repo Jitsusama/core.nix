@@ -10,7 +10,7 @@ use super::{
 };
 use crate::activity;
 use crate::band::Band;
-use crate::carried::Here;
+use crate::carried::{Held, Here};
 use crate::config::{CacheProtocol, Nix, Source};
 use crate::git;
 use crate::plan::{Candidate, Class};
@@ -417,7 +417,8 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// holds work, as `scratch::live_reading` reads it; what goes is read
 /// again just before it does. One a carry took a session of from this
 /// machine, as `here` names it, to another (`carried::holds`) keeps all
-/// it left beside `tmp/` and no more. Nothing a quest shares through mycelium, as
+/// it left beside `tmp/` and no more, and is counted with what that
+/// is, for the journal. Nothing a quest shares through mycelium, as
 /// its ledger in any of `ledgers`, a folder of them for each realm, names
 /// it, is offered beside `tmp/`, nor its whole workspace once it's over,
 /// and each is asked again just before it goes. A quest at work has its
@@ -430,8 +431,11 @@ pub(super) fn offer_workspaces(
     ledgers: &[PathBuf],
     world: &World,
     offers: &mut Vec<Offer>,
-) {
-    let Some(device) = device(path) else { return };
+) -> Held {
+    let mut held = Held::default();
+    let Some(device) = device(path) else {
+        return held;
+    };
     note_missing(ledgers, world);
     let places = activity::Workplaces::new(world.processes, world.me);
     let worked_in = |path: &Path| places.work_in(path);
@@ -511,12 +515,22 @@ pub(super) fn offer_workspaces(
         // with neither. Its `tmp/` goes as nobody's: held as a live
         // quest's, its build roots would never go and its old entries
         // would be read whole at each survey, while the mark stands.
-        if !live && !crate::carried::holds(&workspace.path, here) {
-            let asked = (ledgers, here);
-            offer_beside_tmp(&workspace.path, asked, &worked_in, device, world, offers);
+        let marks = (!live).then(|| crate::carried::marks(&workspace.path, here));
+        match marks {
+            Some(marks) if marks.hold() => {
+                let beside = scratch::listed_beside_tmp(&workspace.path);
+                let bytes = beside.iter().map(|entry| size(entry, world)).sum();
+                held.count(marks, here, (bytes, world.now));
+            }
+            Some(_) => {
+                let asked = (ledgers, here);
+                offer_beside_tmp(&workspace.path, asked, &worked_in, device, world, offers);
+            }
+            None => {}
         }
     }
     offer_over(over, path, ledgers, device, world, offers);
+    held
 }
 
 /// Offers what a quest at work, but not by a live session, left beside
