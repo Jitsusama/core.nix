@@ -20,9 +20,12 @@
   history wanted was read; says one done still, as it was, once started again, from a file
   its owner alone may read where it's given one to keep them in, for no longer than its day,
   and none given no file; says with what Joel set whose direct messages are a bot's, each
-  learned by its whole name as a round names it and marked so by Slack, its own bot too,
-  and known still by the daemon started after it from a file where it's given one, none
-  given no file; and says each message a search finds by
+  learned by its whole name as a round names it and marked so by Slack, none said that
+  goes by the name of a person he has a direct message with, and known still by the daemon
+  started after it, from its first answer, from a file its owner alone may read where it's
+  given one, written again at the next round where it couldn't be, none given no file,
+  and where a kept file stopped reading as what was written with none of what it held;
+  and says each message a search finds by
   where it is, who said it and its first words, the messages around one oldest first, and
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
@@ -30,7 +33,9 @@
   as the whole of one unless it ends as one cut short does, and whether a post it may be names
   Joel by his id or a group he's in, his groups read for it, and the same of a thread's
   reply, found sent to the channel too or in a thread of its newest hundred last replied
-  to near the notice, the first of three at most that holds it; says what Joel set in
+  to near the notice, the first of three at most that holds it, of several alike the one
+  the notice trailed, a wait Slack asks of reading a thread costing no post its answer;
+  says what Joel set in
   Slack, his
   names and by name each channel he set to tell him every message, or where every channel does
   those he set to less, one Slack won't name, a group's and a person's left out, each channel's

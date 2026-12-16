@@ -177,6 +177,8 @@ fn a_bot_learned_is_still_known_by_the_daemon_started_after_it() {
     // The bot's direct message is learned as it's named, and Ada's isn't.
     until("the bot was never learned", || bots() == deploys);
     until("the bot was never kept", || known.exists());
+    let mode = std::fs::metadata(&known).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "the file is his alone to read");
     program.stop();
     drop(program);
     // Slack names its direct message no more, so the next knows it from

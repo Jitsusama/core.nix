@@ -15,8 +15,8 @@
 //! one that was no post is looked for among the replies (`found`): in
 //! the channel's history where it was sent there too, and else in the
 //! threads last replied to near when it came (`threads`), each read
-//! with `conversations.replies`; found, it's told whether it names
-//! him as a post is. Known wrong: a reply in a thread whose first post
+//! with `conversations.replies` (replied.rs); found, it's told whether
+//! it names him as a post is. Known wrong: a reply in a thread whose first post
 //! is further back than the history read, or in one of more threads
 //! replied to at once than are read, isn't found, and lies with no
 //! sound as every such reply did before.
@@ -55,6 +55,10 @@ const THREADS: usize = 3;
 /// channel's newest few, and Slack answers this many in one ask.
 const FURTHER: &str = "100";
 
+/// How far past when a notice came a message may be stamped and still
+/// be taken to have come before it, in seconds, for the two clocks.
+const AHEAD: f64 = 1.0;
+
 /// How many of a thread's replies are read from shortly before a
 /// notice came: more in so short a while is rarer than the reply is
 /// worth another ask.
@@ -71,12 +75,28 @@ pub fn posts<'a>(history: &'a Value, words: &str, at: f64) -> impl Iterator<Item
     told(history, words, at).filter(|message| !replied(message))
 }
 
-/// Each reply `said` holds near `at` whose words are the notice's:
+/// The reply `said` holds near `at` whose words are the notice's:
 /// `said` is the channel's history, which holds those also sent to the
 /// channel, or a thread's `conversations.replies` answer, which holds
-/// its first post too, never taken for a reply.
-pub fn replies<'a>(said: &'a Value, words: &str, at: f64) -> impl Iterator<Item = &'a Value> {
-    told(said, words, at).filter(|message| replied(message))
+/// its first post too, never taken for a reply. Short replies repeat
+/// each other, "thanks" after "thanks", and only one of them names
+/// him, so of several alike it's the one the notice trailed: the
+/// newest that came no later than it, [`AHEAD`] allowed, and else the
+/// first after. Known wrong: one that names him and is answered in
+/// its own words before its notice comes is taken for that answer.
+#[must_use]
+pub fn reply<'a>(said: &'a Value, words: &str, at: f64) -> Option<&'a Value> {
+    let when = |reply: &&Value| field(reply, "ts").parse::<f64>().unwrap_or_default();
+    let alike = told(said, words, at).filter(|message| replied(message));
+    let (before, after): (Vec<_>, Vec<_>) = alike.partition(|reply| when(reply) <= at + AHEAD);
+    let newest = before
+        .into_iter()
+        .max_by(|one, other| when(one).total_cmp(&when(other)));
+    newest.or_else(|| {
+        after
+            .into_iter()
+            .min_by(|one, other| when(one).total_cmp(&when(other)))
+    })
 }
 
 /// The threads of `history` a reply told at `at` may be in, by their
@@ -97,10 +117,10 @@ pub fn threads(history: &Value, at: f64) -> Vec<&str> {
     replied.into_iter().map(|(_, first)| first).collect()
 }
 
-/// The replies a notice from `channel`, by its id, that was none of
-/// the posts in `history` may be: those in `history`, sent to the
-/// channel too, and else those of the first thread replied to near
-/// `at` that holds any. `read` asks Slack by a method and its query,
+/// The reply a notice from `channel`, by its id, that was none of
+/// the posts in `history` was: one in `history`, sent to the
+/// channel too, and else that of the first thread replied to near
+/// `at` that holds one. `read` asks Slack by a method and its query,
 /// none where it didn't answer: once for more of the channel's
 /// history than `history` holds, since a thread's first post is
 /// seldom among the newest few, and once for each thread read. None
@@ -112,18 +132,15 @@ pub fn found(
     words: &str,
     at: f64,
     read: impl Fn(&str, &[(&str, &str)]) -> Option<Value>,
-) -> Vec<Value> {
+) -> Option<Value> {
     if letters(&unnamed(&unmarked_notice(words))).is_empty() {
-        return Vec::new();
+        return None;
     }
-    let sent: Vec<Value> = replies(history, words, at).cloned().collect();
-    if !sent.is_empty() {
-        return sent;
+    if let Some(sent) = reply(history, words, at) {
+        return Some(sent.clone());
     }
     let further = [("channel", channel), ("limit", FURTHER)];
-    let Some(further) = read("conversations.history", &further) else {
-        return Vec::new();
-    };
+    let further = read("conversations.history", &further)?;
     let oldest = format!("{:.6}", at - NEAR);
     let of = |thread: &str| {
         let query = [
@@ -133,13 +150,9 @@ pub fn found(
             ("limit", REPLIES),
         ];
         let said = read("conversations.replies", &query)?;
-        let found: Vec<Value> = replies(&said, words, at).cloned().collect();
-        (!found.is_empty()).then_some(found)
+        reply(&said, words, at).cloned()
     };
-    threads(&further, at)
-        .into_iter()
-        .find_map(of)
-        .unwrap_or_default()
+    threads(&further, at).into_iter().find_map(of)
 }
 
 /// The messages an answer of Slack's holds, none where it refused.
@@ -330,32 +343,52 @@ mod tests {
     fn a_reply_is_found_in_its_thread_and_in_the_channel_where_sent_there_too() {
         // A thread as `conversations.replies` gives it: its first post,
         // then each reply.
+        let first = "1794149950.000100";
         let thread = history(&json!([
-            {"ts": "1794140000.000100", "thread_ts": "1794140000.000100",
-             "text": "the build failed", "latest_reply": "1794150000.000100"},
-            {"ts": "1794149990.000100", "thread_ts": "1794140000.000100",
-             "text": "looking"},
-            {"ts": "1794150000.000100", "thread_ts": "1794140000.000100",
-             "text": "<!subteam^S1> the build failed"},
+            {"ts": first, "thread_ts": first, "text": "<@U1> the build failed",
+             "latest_reply": "1794150000.000100"},
+            {"ts": "1794149960.000100", "thread_ts": first, "text": "<!subteam^S1> thanks"},
+            {"ts": "1794149990.000100", "thread_ts": first, "text": "looking"},
+            {"ts": "1794150000.000100", "thread_ts": first, "text": "thanks"},
+            {"ts": "1794150003.000100", "thread_ts": first, "text": "the build failed"},
         ]));
-        let found: Vec<_> = replies(&thread, "@devs the build failed", AT).collect();
-        assert_eq!(found.len(), 1, "its first post read as a reply: {found:?}");
-        assert!(mentions_a_group(found[0]), "not the reply");
+        // Its first post, worded alike and as near, is no reply.
+        let found = reply(&thread, "the build failed", AT).expect("the reply");
+        assert!(!names(found, "U1", &[]), "its first post read as a reply");
         assert!(!posted(&thread, "looking", AT), "a reply read as a post");
-        let none = replies(&thread, "on it", AT).next();
-        assert_eq!(none, None, "words no reply holds");
+        assert_eq!(reply(&thread, "on it", AT), None, "words no reply holds");
+        // Of two alike it's the one the notice trailed: the one that
+        // mentions his group at its own time, the plain one at its own.
+        let group = |at: f64| reply(&thread, "thanks", at).is_some_and(mentions_a_group);
+        assert!(
+            group(1_794_149_961.0),
+            "the mention's notice read as its echo's"
+        );
+        assert!(!group(AT), "an echo's notice read as the mention's");
+        // A stamp a little after the notice is the clocks', not another's.
+        assert!(
+            !group(1_794_149_999.5),
+            "an echo stamped just after its notice"
+        );
+        // And with none before the notice, the first after is it.
+        assert!(
+            group(1_794_149_955.0),
+            "none before, and the first after not taken"
+        );
         // One also sent to the channel is a reply in its history.
         let channel = history(&json!([
             {"ts": "1794150000.000100", "subtype": "thread_broadcast",
              "thread_ts": "1794140000.000100", "text": "<@U1> on it"},
             {"ts": "1794149999.000100", "text": "on it"},
         ]));
-        let sent: Vec<_> = replies(&channel, "@ada on it", AT).collect();
-        assert_eq!(sent.len(), 1, "a post read as a reply: {sent:?}");
-        assert!(names(sent[0], "U1", &[]), "not the one sent to the channel");
+        let sent = reply(&channel, "@ada on it", AT).expect("the one sent there");
+        assert!(names(sent, "U1", &[]), "a post read as a reply");
         let refused = json!({"ok": false, "messages": thread["messages"]});
-        let none = replies(&refused, "looking", AT).next();
-        assert_eq!(none, None, "a refusal held a reply");
+        assert_eq!(
+            reply(&refused, "looking", AT),
+            None,
+            "a refusal held a reply"
+        );
     }
 
     #[test]
@@ -376,28 +409,30 @@ mod tests {
                     parent("1794140002.000100", "1794150000.000100"),
                     parent("1794140003.000100", "1794149999.000100"),
                 ]))),
-                // The thread last replied to can't be read, and the
-                // next holds the reply.
+                // The thread last replied to can't be read, the next
+                // holds other words, and the third holds the reply.
                 (_, Some("1794140001.000100")) => None,
-                (_, Some(thread)) => Some(history(&json!([
-                    {"ts": thread, "thread_ts": thread, "text": "on it"},
-                    {"ts": "1794150000.000100", "thread_ts": thread,
-                     "text": "<!subteam^S1> on it"},
-                ]))),
+                (_, Some(thread)) => {
+                    let text = match thread {
+                        "1794140002.000100" => "looking",
+                        _ => "<!subteam^S1> on it",
+                    };
+                    Some(history(&json!([
+                        {"ts": thread, "thread_ts": thread, "text": "on it"},
+                        {"ts": "1794150000.000100", "thread_ts": thread, "text": text},
+                    ])))
+                }
                 _ => None,
             }
         };
         let newest = history(&json!([{"ts": "1794149000.000100", "text": "hello"}]));
-        let held = found(&newest, "C3", "@devs on it", AT, read);
-        assert_eq!(held.len(), 1, "{held:?}");
-        assert!(
-            mentions_a_group(&held[0]),
-            "the thread's first post: {held:?}"
-        );
+        let held = found(&newest, "C3", "@devs on it", AT, read).expect("the reply");
+        assert!(mentions_a_group(&held), "not the third thread's: {held:?}");
         let wanted = [
             r#"conversations.history [("channel", "C3"), ("limit", "100")]"#.to_owned(),
             thread_asked("1794140001.000100"),
             thread_asked("1794140002.000100"),
+            thread_asked("1794140003.000100"),
         ];
         assert_eq!(*asked.borrow(), wanted, "what was asked of Slack");
         // One sent to the channel too is in hand: nothing more is asked.
@@ -405,7 +440,7 @@ mod tests {
         let sent = history(&json!([{"ts": "1794150000.000100", "text": "<@U1> on it",
             "subtype": "thread_broadcast", "thread_ts": "1794140000.000100"}]));
         let held = found(&sent, "C3", "@ada on it", AT, read);
-        assert_eq!(held.len(), 1, "{held:?}");
+        assert!(held.is_some(), "one sent to the channel too wasn't found");
         assert_eq!(
             *asked.borrow(),
             Vec::<String>::new(),
@@ -413,7 +448,7 @@ mod tests {
         );
         // One with no word but a name is any reply near it, so none.
         let wordless = found(&sent, "C3", "@ada", AT, read);
-        assert_eq!(wordless, Vec::<Value>::new(), "told by its time alone");
+        assert_eq!(wordless, None, "told by its time alone");
         let none = Vec::<String>::new();
         assert_eq!(*asked.borrow(), none, "asked for no words");
     }

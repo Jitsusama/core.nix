@@ -107,7 +107,7 @@ onLinux {
         && lib.any (lib.hasSuffix "-slack-sign-in") (lib.toList unit.Service.Environment)
         && lib.elem "SLACK_DONE=${done}" (lib.toList unit.Service.Environment)
         && lib.elem "SLACK_BOTS=${bots}" (lib.toList unit.Service.Environment)
-        && !(lib.hasInfix "slack-unreads/done" unit.Service.ExecStopPost)
+        && !(lib.hasInfix "%t/slack-unreads/" unit.Service.ExecStopPost)
         && !(unit.Service ? RuntimeDirectory)
       );
   # The daemon reads Slack for cells only where the machine says both a

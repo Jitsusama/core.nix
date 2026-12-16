@@ -425,6 +425,43 @@ fn a_wait_slack_asks_of_one_notices_ask_is_kept_by_the_next_notices_alone() {
     forget(&path);
 }
 
+/// Slack as `setting`, but asking whoever reads a thread's replies to
+/// leave it alone a minute.
+fn busy_with_threads(line: &str) -> String {
+    if line.contains("conversations.replies") {
+        "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60".into()
+    } else {
+        setting(line)
+    }
+}
+
+#[test]
+fn a_wait_slack_asks_of_reading_a_thread_costs_no_post_its_answer() {
+    let stand_in = StandIn::new(busy_with_threads);
+    let path = credentials("unreads-replies-rest");
+    let run = path.with_extension("replies");
+    let mut program = unreads(&stand_in, &path, &run);
+    until("the socket never came", || socket(&run).exists());
+    // Its thread can't be read, so a reply is said a reply and no more,
+    // each time it's asked of.
+    for _ in 0..2 {
+        let reply = random_posted(&run, "@devs can you look?");
+        assert_eq!(reply["post"], false, "{reply}");
+        assert_eq!(reply["named"], false, "{reply}");
+    }
+    // A post is told all the same, and that it names him.
+    let post = random_posted(&run, "@devs lunch at noon?");
+    assert_eq!(post["post"], true, "{post}");
+    assert_eq!(post["named"], true, "{post}");
+    let heard = stand_in.heard();
+    let threads = heard
+        .iter()
+        .filter(|one| one.line.contains("conversations.replies"));
+    assert_eq!(threads.count(), 1, "asked through the wait");
+    program.stop();
+    forget(&path);
+}
+
 #[test]
 fn a_notice_from_a_channel_is_said_a_post_or_a_reply_by_its_history() {
     let stand_in = StandIn::new(posting);

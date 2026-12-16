@@ -413,7 +413,10 @@ impl Slack {
     pub fn called(&self, account: &Account, id: &str) -> Result<Name, Refused> {
         let said = self.ask(account, "conversations.info", &[("channel", id)])?;
         match called(&said)? {
-            Called::Named(name) => Ok(Name { name, bot: false }),
+            Called::Named(name) => Ok(Name {
+                name,
+                with: With::Many,
+            }),
             Called::Someone(user) => {
                 let said = self.ask(account, "users.info", &[("user", &user)])?;
                 crate::bots::whose(&said)
@@ -426,9 +429,20 @@ impl Slack {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Name {
     pub name: String,
-    /// Whether it's a direct message with a bot, by which its notices
-    /// are told from a person's (bots.rs).
-    pub bot: bool,
+    pub with: With,
+}
+
+/// Who a conversation is with, by which a bot's direct messages are
+/// told from a person's (bots.rs).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum With {
+    /// A channel's people, or a group's.
+    #[default]
+    Many,
+    /// One person, in a direct message.
+    Person,
+    /// A bot, in a direct message.
+    Bot,
 }
 
 /// What Slack refusing the sign-in asks of Joel, as For You reads it

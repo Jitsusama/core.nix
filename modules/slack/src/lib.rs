@@ -47,6 +47,7 @@ pub mod messages;
 pub mod person;
 pub mod posted;
 pub mod receptor;
+mod replied;
 pub mod rows;
 pub mod search;
 pub mod sense;

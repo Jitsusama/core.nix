@@ -8,7 +8,7 @@
 //! `posted`, whether a channel's notice was one of its posts or a reply
 //! in a thread, and `addressed`, what Joel set in Slack of what's told
 //! him and which direct messages are a bot's, as the notices daemon
-//! asks both (posted.rs, settings.rs, bots.rs), each
+//! asks both (posted.rs, replied.rs, settings.rs, bots.rs), each
 //! asked of Slack on a thread of its own, so one waiting on Slack holds
 //! up no other ask.
 //!
@@ -52,6 +52,7 @@ use serde_json::{Map, Value, json};
 use crate::bots::Bots;
 use crate::messages::People;
 use crate::posted;
+use crate::replied::Replies;
 use crate::rows::{self, Words};
 use crate::search::{self, Failed};
 use crate::settings;
@@ -249,9 +250,6 @@ pub struct Daemon {
     held: Arc<Mutex<Held>>,
     /// Who each person is, which its rounds fill and its searches read.
     people: People,
-    /// The bots that write to him, which its rounds learn and
-    /// `addressed` says.
-    bots: Bots,
 }
 
 /// What Slack's own asks are asked with.
@@ -269,6 +267,8 @@ struct Asking {
     /// in a thread he follows, so without it a busy thread would ask on
     /// through a wait, a line in the journal each time.
     rest: Rest,
+    /// Slack as it's asked for a reply's thread, apart from `rest`.
+    replies: Replies,
     /// The wait Slack asked of `addressed` and of reading his groups,
     /// apart from `posted`'s: Slack keeps each method's limit apart,
     /// so reading what he set never costs a notice its answer.
@@ -369,9 +369,10 @@ fn channel_called(slack: &Slack, account: &Account, id: &str) -> Result<Option<S
 }
 
 /// Listens on `socket`, on threads of its own, for as long as the
-/// program runs, or says why it can't and serves nothing.
-pub fn listen(socket: &Path, credentials: PathBuf, origin: String) -> Daemon {
-    let daemon = Daemon::new(credentials, origin);
+/// program runs, or says why it can't and serves nothing. `bots` are
+/// those `addressed` says, which the rounds learn.
+pub fn listen(socket: &Path, credentials: PathBuf, origin: String, bots: Bots) -> Daemon {
+    let daemon = Daemon::new(credentials, origin, bots);
     match serve::listen(socket) {
         Ok(listener) => serve::accept(Arc::clone(&daemon.shared), listener),
         Err(why) => eprintln!("<3>couldn't listen on {}: {why}", socket.display()),
@@ -380,15 +381,14 @@ pub fn listen(socket: &Path, credentials: PathBuf, origin: String) -> Daemon {
 }
 
 impl Daemon {
-    fn new(credentials: PathBuf, origin: String) -> Daemon {
+    fn new(credentials: PathBuf, origin: String, bots: Bots) -> Daemon {
         let people = People::default();
-        let bots = Bots::default();
         let held = Arc::new(Mutex::new(Held::default()));
         let asking = Asking {
             credentials,
             origin,
             people: people.clone(),
-            bots: bots.clone(),
+            bots,
             held: Arc::clone(&held),
             ..Asking::default()
         };
@@ -402,15 +402,7 @@ impl Daemon {
             shared,
             held,
             people,
-            bots,
         }
-    }
-
-    /// The bots that write to him, for the rounds to learn as they
-    /// name each direct message.
-    #[must_use]
-    pub fn bots(&self) -> Bots {
-        self.bots.clone()
     }
 
     /// Who each person is, for the rounds to name people in and fill, so
@@ -644,14 +636,10 @@ impl Asking {
                 if !posts.is_empty() {
                     return json!({"post": true, "named": self.names(&account, &posts)});
                 }
-                let read = |method: &str, query: &[(&str, &str)]| {
-                    let said = slack.ask(&account, method, query);
-                    // By its id, as the history's line below says it.
-                    said.map_err(|why| eprintln!("<4>couldn't ask {method} of {id}: {why:?}"))
-                        .ok()
-                };
-                let replies = posted::found(&history, &id, words, at, read);
-                let named = self.names(&account, &replies.iter().collect::<Vec<_>>());
+                let origin = self.origin.as_str();
+                let replies = &self.replies;
+                let reply = replies.found(origin, &account, &id, &history, words, at);
+                let named = reply.is_some_and(|reply| self.names(&account, &[&reply]));
                 json!({"post": false, "named": named})
             }
             Err(why) => {
