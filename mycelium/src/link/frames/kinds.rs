@@ -230,6 +230,19 @@ pub enum Frame {
         /// person's own; an end older than this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Which of the person's surfaces asked it, as this end's
+        /// node proved: a word of 32 bytes at the most, of lowercase
+        /// letters. Said only of a steer that node checked and
+        /// proved a surface of, and believed only as `checked` is.
+        /// Anything else said in its place, a longer word among
+        /// them, reads as none said; an end built before the word
+        /// says none and drops it unread.
+        #[serde(
+            default,
+            deserialize_with = "text_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        surface: Option<String>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -674,8 +687,18 @@ impl Frame {
             address: address.to_owned(),
             steer,
             checked,
+            surface: None,
         }
     }
+}
+
+/// The text `said` is, and none where it is anything else, so a
+/// word an end says in another shape costs its frame nothing.
+fn text_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of

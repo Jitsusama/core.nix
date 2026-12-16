@@ -103,8 +103,13 @@ folder for each thing asked.
   read too, here and in the folder above, and the writing of each
   answer that crosses as a start's does, are here as well.
 - `steered.rs`: a steer the other end carries, as this end hears
-  it. What may cross a link, the writing of it into its session's
-  inbox here, and the answer that it reached this machine.
+  it. What may cross a link, the mark this machine's node is asked
+  to lay of one the person asked on the machine that made this one,
+  by the surface its frame says, before any of it is written, the
+  writing of it into its session's inbox here, and the answer that
+  it reached this machine. A steer a page asked is held closer:
+  why one stays on this machine, and the refusal of one no mark
+  was laid of.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can

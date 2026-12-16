@@ -18,7 +18,7 @@ pub(super) mod running;
 pub(super) mod senses;
 mod sprouts;
 pub(super) mod starting;
-mod steered;
+pub(in crate::link) mod steered;
 pub(super) mod talks;
 mod unlike;
 mod unproved;

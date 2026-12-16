@@ -16019,8 +16019,8 @@ impl<S: Store> Shared<S> {
     /// that the person did ([`Self::told_by_its_link`]). Where the node
     /// proved which surface `asked` it, the line it writes into an inbox
     /// here bears who asked ([`Steer::asked_by`]) and the answer names
-    /// the surface; a steer a link takes to another machine, or a park,
-    /// bears none. One said typed is laid so or refused ([`Steer::seen`]).
+    /// the surface; one a link takes to another machine is handed on
+    /// bearing it ([`Steer::afar_as`]). A typed one: [`Steer::seen`].
     async fn steer_seen(
         &self,
         address: &str,
@@ -16096,7 +16096,8 @@ impl<S: Store> Shared<S> {
                     "{address} runs on {machine}, and a wake reaches only here"
                 ));
             }
-            let steered = self.asks.steer(&machine, steer.clone()).await;
+            let afar = steer.afar_as(asked.as_deref());
+            let steered = self.asks.steer(&machine, afar).await;
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
@@ -40547,12 +40548,7 @@ esac
                 messages: Vec::new(),
                 living: Some(Vec::new()),
             },
-            link::Frame::Steer {
-                ask: 7,
-                address: "16V6F4".to_owned(),
-                steer: json!({"text": "carry on"}),
-                checked: false,
-            },
+            link::Frame::steer(7, "16V6F4", json!({"text": "carry on"}), false),
         ]
     }
 

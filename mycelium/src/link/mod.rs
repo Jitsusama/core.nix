@@ -1384,6 +1384,7 @@ async fn run_paced<S: Store>(
         arrived,
         following: inboxes.clone().map(Following::new),
         unfollowed: Unfollowed::default(),
+        unmarked: asks::steered::Unmarked::default(),
         awaited_follow: None,
         inboxes,
         parked: parked_of(starting.as_ref()),
@@ -3013,6 +3014,8 @@ struct End<S: Store> {
     /// The talks a worker is yet to be told of
     /// ([`Self::follow_again`]).
     unfollowed: Unfollowed,
+    /// What is held of its node marking no steer ([`Self::marked`]).
+    unmarked: asks::steered::Unmarked,
     /// The talks the other end asked to follow while what it asks was
     /// refused, kept until it says what it declares
     /// ([`Self::follow_awaited`]).
