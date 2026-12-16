@@ -20,7 +20,7 @@ import {
 	mergedOnTrunk,
 	pullOfWidgets as pull,
 	questHeld,
-} from "../../../support/shared-changes.ts";
+} from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-SHARE1";
 const NOON = Date.parse("2026-12-16T12:00:00Z");

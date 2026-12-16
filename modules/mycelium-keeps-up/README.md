@@ -73,13 +73,25 @@ the commit it last asked for, on battery, with less than 30,720 MiB free
 under `/nix` or a memory level under 25, while a cargo runs or while
 another build holds its lock.
 
-It tells three things, each once: a red kept, an ask kept or given up,
-and a pass given up because the green was set back behind it. What it
+It tells four things, each once: a red kept, an ask kept or given up,
+a pass given up because the green was set back behind it, and a node
+that doesn't answer after a move, where the machine has it read. What it
 tells goes to the command the machine names, within a minute,
 and what that answers is kept beside the build's words. The telling is
 judged by how the command ends, so a machine names one that ends
 unsuccessfully where nothing was sent; `mycelium send` alone ends well
 whatever its node answers.
+
+An ask that went through started the node again, and a telling goes
+through that node, so one that didn't start would be told by nobody. A
+machine that names a command in `jitsusama.mycelium-keeps-up.reads`,
+one that ends well where its node answers, has the look run it once
+such an ask ends, and each ten seconds for a minute more while the node
+doesn't answer. What it found is a line of the record beside the ask,
+which is where a node that didn't start is read; one that doesn't
+answer is said and told too, for what a telling through it is worth.
+The look says that it asks before it does, since an ask may take as
+long as a system's build and says nothing meanwhile.
 
 The jobs and cores are all that bound the build. Nix's daemon runs it,
 at the daemon's own priority, so neither `nice` nor launchd's background
@@ -117,15 +129,24 @@ Nor does the count fall: refusals that were the machine's and days
 apart, as seven calls that each met an ask, give a good commit up as
 one refused for good is, and the green after it is built and asked for
 in its place. A person takes a giving up back by removing `refused`
-from the state: the commit is asked for again at the next look.
+from the state, while no newer green has passed here and the green
+hasn't been set back behind the commit, which gives its pass up: the
+commit is asked for again at the next look. The file keeps an ask that
+failed twice as well, so removing it has that commit asked for again
+too, its count at nothing: a failure after it is a first, asked once
+more, and each ask's words are kept over those of the earlier ask of
+its number.
 
 Two earlier builds of this, core a101f9b2 and 82437958, which no
 machine ran, kept a time in `put-off` where this keeps a count. A Mac
 taken back to either reads the count as a time and gives that commit up
-at its next refusal. So lay `held` first, which stops every look from
-writing the file again, remove `put-off` from the state, and remove
-`held` once the Mac runs the earlier build. The builds before those
-keep no such file.
+at its next refusal. So lay `held` first, which stops every look that
+opens after it, and wait while the log's last line is a look saying
+that it is asking update-to-main, which it says before its ask and
+follows with how the ask ended: one already asking writes the file as
+its ask ends, up to two hours on. Then remove
+`put-off` from the state, and remove `held` once the Mac runs the
+earlier build. The builds before those keep no such file.
 
 ## What It Keeps
 
@@ -135,13 +156,16 @@ green passed that didn't or lay a file there that git would run:
 
 - `record.jsonl`, one line of JSON for each `start` and `end` of a build
   (the commit, when, how it ended, the minutes, the disk and memory it
-  began with and the failed tests' names), each `asked`, each `waits`,
+  began with and the failed tests' names), each `asked`, each `read`
+  of the node after one (whether it `answers`, how the command ended
+  and at which of its `reads`), each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
   twice or given up, with whether its last ask said a switch began
   (`switch_began`);
-- `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log` and
-  `logs/<commit>.tell.log`, the build's words, update-to-main's and the
-  telling's answer, for thirty days;
+- `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log`,
+  `logs/<commit>.tell.log` and `logs/<commit>.read.log`, the build's
+  words, update-to-main's, the telling's answer and what the last read
+  of the node said, for thirty days;
 - `cache`, Nix's cache for the build alone: the account's own is one a
   fenced command writes, and a flake or an evaluation laid there could
   have another check read in this one's place. Nix removes nothing from
@@ -204,7 +228,8 @@ minutes are read as the ask is made, and a switch that takes ten minutes
 to build may land under someone who came back. A check that fails for
 the network's sake counts as a red, twice, as a failed test does. It
 moves forward only: a green that passes here and yet breaks the node is
-left only by a newer one. And no check here builds mycelium on a Mac,
+left only by a newer one, and the read of the node after a move only
+says so, where a machine names one: it takes nothing back. And no check here builds mycelium on a Mac,
 asks an update or runs macOS's own `find`, `ln` and `readlink`, which
 the lock rests on: the first Mac that takes it is where a look is read
 whole.

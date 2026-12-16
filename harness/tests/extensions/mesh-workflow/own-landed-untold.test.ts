@@ -304,3 +304,42 @@ describe("a queued change whose landing a session kept a line for", () => {
 		]);
 	});
 });
+
+describe("a change a keeper's loop merged for its writer", () => {
+	// No note of this machine's is in hand: the line came with the
+	// merge commit, so a session of the quest on any machine says it.
+	it("is said with the line the loop copied, and its session is told nothing", async () => {
+		merged({
+			byLoop: { person: "The writer's own line.", noticeKind: "interest" },
+		});
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			expect.objectContaining({
+				person: "The writer's own line.",
+				noticeKind: "interest",
+				undo: `git revert -m 1 ${COMMIT}`,
+			}),
+		]);
+		expect(landings[0]).not.toHaveProperty("untold");
+		expect(told, "nothing is left for its reply to say").toEqual([]);
+	});
+
+	it("is said untold as the loop's where no line came with it, and its session told", async () => {
+		merged({ byLoop: {} });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			expect.objectContaining({
+				person: UNTOLD_LINE,
+				untold: true,
+				byLoop: true,
+			}),
+		]);
+		expect(told, "its reply says what the line would have").toHaveLength(1);
+	});
+});

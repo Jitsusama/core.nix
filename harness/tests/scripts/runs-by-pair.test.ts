@@ -244,6 +244,7 @@ describe("the runs one machine asked of another", () => {
 				since === DAY && until === NEXT
 					? "a run is refused: nowhere: no machine takes it"
 					: undefined,
+			() => undefined,
 		);
 
 		expect(section).toContain("## Runs Across Machines, 2026-12-15");
@@ -294,6 +295,118 @@ describe("the runs one machine asked of another", () => {
 			],
 			"ended 1 saying nothing; ended 1 saying why; ended otherwise; never began",
 		).toEqual([true, false, false, false]);
+	});
+});
+
+// The first run a cloud session asked of the person's machine, 16
+// December 2026, ran; the same ask from a machine whose node was
+// older was refused at that machine's own socket, and the count at
+// home said of such a refusal only that it "is in no record here".
+// Each machine's node counts them by day and says the count with its
+// record, which this machine's node hears.
+describe("the runs a machine's own socket refused", () => {
+	/** A machine as `mycelium machines -o json` lists it. */
+	const machine = (name: string, unlike?: unknown) =>
+		unlike === undefined ? { name } : { name, unlike };
+	const refused = (count: number) => ({ "socket:run-there": { count } });
+	const listed =
+		(...machines: unknown[]) =>
+		() =>
+			JSON.stringify({ Ok: { Machines: machines } });
+	const ok = began(1, "skiff", MADE);
+	const record = [ok.line, ended(ok.id, { Exited: 0 })];
+	const section = (there: () => string | undefined) =>
+		runsSection(
+			NEXT + 3_600_000,
+			() => record,
+			() => "",
+			there,
+		);
+
+	it("counts them by machine for the day counted, from what each node says", () => {
+		const said = section(
+			listed(
+				// Said after midnight: the day counted is its day before.
+				machine(MADE, {
+					day: "2026-12-16",
+					bar: 3,
+					kinds: refused(40),
+					before: {
+						day: "2026-12-15",
+						kinds: { ...refused(3), "socket:sprout-there": { count: 9 } },
+					},
+				}),
+				// Last heard on the day counted itself.
+				machine("kestrel-osprey-1796442102", {
+					day: "2026-12-15",
+					bar: 3,
+					kinds: refused(2),
+				}),
+				machine("tern", { day: "2026-12-15", bar: 3, kinds: refused(1) }),
+				// Counted that day, and refused no run.
+				machine("gull", { day: "2026-12-16", before: { day: "2026-12-15" } }),
+				// A node from before the count, and one that kept no day before.
+				machine("wren"),
+				machine("skiff", { day: "2026-12-16", bar: 3, kinds: refused(7) }),
+			),
+		);
+
+		expect(said).toContain(
+			[
+				"Refused at a machine's own socket, by the machine whose node counted it:",
+				"",
+				"- 5: a made machine",
+				"- 1: tern",
+				"",
+				"Machines whose node counted that day: 4. Machines that said no count for it: 2, which is not counted, never none refused.",
+			].join("\n"),
+		);
+		expect(said).not.toContain("is in no record here");
+		expect(said).toContain(
+			"a refusal at another machine's socket is counted only where that machine's node says its day's count, as a number with no reason kept",
+		);
+	});
+
+	it("says none where every node that counted refused none", () => {
+		const said = section(
+			listed(machine("tern", { day: "2026-12-15", bar: 3 }), machine("wren")),
+		);
+
+		expect(said).toContain(
+			[
+				"Refused at a machine's own socket, by the machine whose node counted it: none.",
+				"",
+				"Machines whose node counted that day: 1. Machines that said no count for it: 1, which is not counted, never none refused.",
+			].join("\n"),
+		);
+	});
+
+	it("says so where this machine's node lists no machines, and counts none", () => {
+		const unlisted =
+			"Refused at a machine's own socket: this machine's node listed no machines, so none is counted.";
+
+		expect(section(() => undefined)).toContain(unlisted);
+		expect(section(() => "mycelium: no node answers")).toContain(unlisted);
+		expect(section(() => '{"Err":"nothing"}')).toContain(unlisted);
+	});
+
+	it("counts nothing a node says in a shape that is no count", () => {
+		const said = section(
+			listed(
+				machine("tern", {
+					day: "2026-12-15",
+					kinds: { "socket:run-there": { count: "many" } },
+				}),
+				machine("gull", { day: "2026-12-15", kinds: refused(-4) }),
+				machine("wren", "2026-12-15"),
+				"skiff",
+			),
+		);
+
+		expect(said).toContain("by the machine whose node counted it: none.");
+		expect(said).toContain(
+			"Machines whose node counted that day: 2. Machines that said no count for it: 1,",
+		);
 	});
 });
 

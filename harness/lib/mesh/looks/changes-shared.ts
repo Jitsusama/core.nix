@@ -90,7 +90,7 @@ const MOST_SWEPT = 500;
 export const SAID_MOST = 2000;
 
 /** An owner's folder that is a quest's, rather than a session's. */
-const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]+$/;
+const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
 
 /** One pass over a quest's changes. */
 export interface SharePass {

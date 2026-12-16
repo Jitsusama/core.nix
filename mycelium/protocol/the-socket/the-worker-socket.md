@@ -1008,6 +1008,11 @@ naming anything else, a document with no quest, or a quest beside
 `after` is refused, as is one asked after a presence. Nothing asked
 so starts, ends or steers anything.
 
+`{"Chemosense": {"words", "most"}}`, a connection's first and only
+ask, asks which of those quests say a need's words, and is answered
+as the node's own socket answers it, to a hold that reads the quests
+and to no other ([Chemosense](chemosense.md#chemosense)).
+
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
 in and to the fence this node said it started that hold in, judged as
@@ -2004,8 +2009,8 @@ that ties its quest to either, since no map reads such a tie: who
 asked is the kernel's word, never the request's, so the
 lane counts toward the asking session and its quest whatever cell is
 named. It may name the `quest` its lane works, by that quest's id:
-the lane is then told `Work them in quest ID: load it now, with quest
-load ID, and make none. If that load is refused, say so to ASKER in
+the lane is then told `Work them in hypha ID: extend it now, with hypha
+extend ID, and make none. If that is refused, say so to ASKER in
 the refusal's own words and do nothing more.` in place of the words
 that have it make a quest, and answers as it would have.
 That is all the key does. The node shares no quest and checks no
@@ -2931,7 +2936,7 @@ a word it doesn't know, reads the sentence in its place, which beside
 any word holds `is shared here` after the quest's id. Of one shared by
 the ask the sentence says
 that the machine that made the worker machine takes it up at its next
-look where it holds no quest of that id and fewer than 64 quests this
+look where it holds no quest of that id and fewer than 1,024 quests this
 worker machine began stand there, which the worker machine can't count,
 and never that that machine holds it. The node's log says each quest so
 shared, once. A share on a connection holding a presence is refused. Of

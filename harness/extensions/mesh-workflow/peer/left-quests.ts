@@ -89,7 +89,7 @@ interface There {
 }
 
 /** A quest's id, as a presence's list of what it owns holds one. */
-const QUEST = /^QEST-\d{8}-[A-Z0-9]+$/;
+const QUEST = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
 
 /**
  * The quests a session is on: the one its presence names, any it

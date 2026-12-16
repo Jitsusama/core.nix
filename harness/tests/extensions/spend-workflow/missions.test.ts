@@ -27,12 +27,12 @@ import {
 import { sharedChangesFrom } from "../../../lib/internal/carry/shared-changes.ts";
 import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges, type Stands } from "../../../lib/mesh/looks/own-landed.ts";
-import { keepStanding } from "../../support/kept-changes.ts";
 import {
 	fileFrom,
+	keepStanding,
 	mergedOnTrunk,
 	questHeld,
-} from "../../support/shared-changes.ts";
+} from "../../support/kept-changes.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
 const HOUR = 3_600_000;

@@ -46,7 +46,8 @@ import {
 	SHARED_CHANGES_ATTACHMENT,
 } from "../../core/internal/quest/record.ts";
 import { namesChange, proposedKey } from "../../mesh/looks/own-changes.ts";
-import { type Stands, standsSaid } from "../../mesh/looks/own-landed.ts";
+import type { Stands } from "../../mesh/looks/own-landed.ts";
+import { standsSaid } from "../../mesh/looks/stands-kept.ts";
 import { isRecord } from "../record.ts";
 import {
 	AHEAD_MOST_MS,

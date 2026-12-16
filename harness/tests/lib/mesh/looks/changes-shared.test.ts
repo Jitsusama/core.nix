@@ -28,15 +28,15 @@ import {
 	tallyOf,
 } from "../../../../lib/mesh/looks/own-landed.ts";
 import { openLeftCount } from "../../../../lib/mesh/looks/own-open.ts";
-import { keepStanding } from "../../../support/kept-changes.ts";
 import {
 	fileFrom,
+	keepStanding,
 	mergedOnTrunk,
 	pullOfWidgets as pull,
 	questHeld,
 	rowsWrittenBy,
 	seatKept,
-} from "../../../support/shared-changes.ts";
+} from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-SHARE2";
 const OTHER = "QEST-20261202-SHARE3";
@@ -292,6 +292,23 @@ describe("a pass over a quest's changes", () => {
 		});
 
 		expect(readdirSync(join(beside, "attachments"))).toEqual([]);
+	});
+
+	it("writes for a quest whose id opens with the newer of its two prefixes", () => {
+		const newer = "HYPH-20261216-SHARE4";
+		const questDir = questHeld(quests, newer);
+		keepProposed(own, newer, [pull(9)]);
+
+		shareQuestChanges({
+			ownChanges: own,
+			questDir,
+			quest: newer,
+			machine: "kestrel",
+			now: NOON,
+			ran: true,
+		});
+
+		expect(rowsWrittenBy(questDir, "kestrel")).toEqual([{ url: pull(9) }]);
 	});
 });
 
