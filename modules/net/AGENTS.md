@@ -302,9 +302,9 @@ opens itself, which never took a proxy.
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
   `apps` stay those the last look answered as apps through five failed
-  looks in a row, and are none after. Such a minute reads as an input
-  does: the Apps row says nothing beside it, and each app is offered
-  to open alone. A TV
+  looks in a row, each minute read as an input, each app offered
+  alone; from the sixth, said once, none, and the Apps row says not
+  known yet. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -517,11 +517,11 @@ drew. What a done act changed is served before it's answered
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
-and one where eero lists the thermostat off the network, and given up
-once a round lists the device with no thermostat; an act that ends while
-the house lists no such device is kept for the next round that lists it,
-and one that ends on a device listed with no thermostat serves nothing,
-though it answers done; and a TV's power as set or an app opened or
+and one where eero lists the thermostat off the network, given up once
+a round lists the device with no thermostat; a thermostat's act ending
+while the house lists no such device is kept for the next round listing
+it, and one that ends on a device listed with no thermostat serves
+nothing, though answered done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the

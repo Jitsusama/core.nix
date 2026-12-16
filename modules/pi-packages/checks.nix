@@ -353,6 +353,62 @@ in
       touch $out
     '';
 
+  # The harness is this repository's `harness` folder. An account that
+  # says nothing of where its harness comes from installs it from there,
+  # under the name it had as a repository of its own, and follows the
+  # main the harness's gate judged whole, on Linux and on a Mac alike.
+  # Before this each machine said both itself, and one that didn't went
+  # on fetching the repository the harness left, whose main had ended. An
+  # account's own word for either wins whole, and one whose harness is
+  # another package is given neither.
+  the-harness-comes-from-this-repository =
+    let
+      plain = account workstation;
+      name = plain.jitsusama.pi-packages.harness.source;
+      own = {
+        repository = "example.org/someone/fork";
+        folder = "kept";
+      };
+      ownRef = "refs/their/own";
+      saying =
+        said:
+        account (
+          workstation.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi-packages = said; } ];
+          }
+        );
+      told = saying {
+        folders.${name} = own;
+        follows.${name} = ownRef;
+      };
+      elsewhere = saying { harness.source = "git:example.org/someone/elsewhere"; };
+      # Where an account's harness is fetched from, and the ref it follows.
+      from =
+        home:
+        let
+          held = home.jitsusama.pi-packages.folders.${name} or { };
+        in
+        {
+          repository = held.repository or null;
+          folder = held.folder or null;
+          ref = home.jitsusama.pi-packages.follows.${name} or null;
+        };
+      here = {
+        repository = "github.com/Jitsusama/core.nix";
+        folder = "harness";
+        ref = "refs/judged/main";
+      };
+    in
+    holds "the-harness-comes-from-this-repository"
+      "An account that says nothing of its harness isn't given this repository's harness folder and refs/judged/main for it, or one that says its own folder or ref for it isn't left them, or one whose harness is another package is given a folder or a ref."
+      (
+        from plain == here
+        && from (account macWorkstation) == here
+        && from told == (own // { ref = ownRef; })
+        && elsewhere.jitsusama.pi-packages.folders == { }
+        && elsewhere.jitsusama.pi-packages.follows == { }
+      );
+
   # clippy finds nothing in pi-packages, its tests included. This check only
   # lints; the tests run when the package itself builds (package.nix), and
   # prove a live process keeps its version, files unchanged, through an

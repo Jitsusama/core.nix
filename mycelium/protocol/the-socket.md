@@ -97,7 +97,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
-| `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
+| `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
@@ -2862,7 +2862,8 @@ work among those meeting as many. A machine `prefers` names by name
 is named as work needing it names it, so a worker lent or paid for
 takes it; yet it only ranks, so it opens no machine booked for
 another, and work asked on a worker stays there unless it needs
-another. Preferring
+another, or needs the machine its node says made it, as a lane a
+session there sprouts on that machine does. Preferring
 what a worker is, as `cloud`, names none: where every cloud machine is
 lent or paid for, `cloud` alone sends work to none of them, and a rule
 names the one it means. Only the first rule naming it applies, and
@@ -10991,6 +10992,16 @@ A watch sends the whole state first, `SessionsChanged` and
 `MessagesChanged`, then each change: `SessionChanged`, `SessionForgotten`
 and `Message`. A client that falls too far behind is let go, and connects
 again for the whole state.
+
+A watch that says `"messages_only": true` is sent no session: its first
+state is `MessagesChanged` alone, and the one change it is sent is
+`Message`. A session's watch of its own messages reads no session, and
+was sent every one whole as it opened and each again as it changed,
+which among thousands of sessions on one node was most of what the node
+wrote. The word is left out where it is false, and a watch that leaves
+it out is sent sessions as every watch was before the word. A node from
+before the word reads past it and sends sessions all the same, so a
+watcher that asks it still reads past a session it is sent.
 
 A watcher reads a change of a kind it doesn't know as `Otherwise`, a
 change of nothing it keeps, and reads on: a watch stands longer than the
