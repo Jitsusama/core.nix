@@ -394,6 +394,15 @@ let
       readers.refs.repositories.library = "https://git.example/someone/library.git";
     }
   );
+  # A machine whose cells in no fence may sense that the person typed a
+  # line to a session of it, under the word it gives itself.
+  typedReading = linux (
+    both
+    // {
+      senses.unfenced = [ "typed/kestrel" ];
+      readers.typed.word = "kestrel";
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -1082,6 +1091,111 @@ onLinux {
         bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
+
+  # A line the person typed to a wanted session is said once, with when,
+  # how many characters, the sum of its words, how it came and its
+  # quest, and never a word of it; a line that came another way, one
+  # carried back, one typed too long ago or to a session nobody wanted is
+  # passed by; and of two lines to one session the second waits for the
+  # next round (readers/typed-lines.sh). The script is held to each case
+  # in tests/typed-lines.sh over a record made there, which also holds
+  # the marks it knows a carried line by to the harness's own. Then the
+  # program a machine's reader is told for its word is held to reading
+  # the home realm's record under that word, and to the same cases as the
+  # machine packages it (tests/typed-reads-the-record.sh).
+  mycelium-typed-lines-reads-each-line =
+    pkgs.runCommandLocal "mycelium-typed-lines-reads-each-line"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+        reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
+      }
+      ''
+        bash ${./tests/typed-lines.sh} ${./readers/typed-lines.sh} \
+          ${../../harness/lib/mesh/line-need.ts}
+        bash ${./tests/typed-reads-the-record.sh} "$reader" kestrel \
+          /home/someone/.local/state/pi/agentic-harness.pi/own-lines \
+          ${./tests/typed-lines.sh} ${../../harness/lib/mesh/line-need.ts}
+        touch "$out"
+      '';
+
+  # The table a machine that senses the lines typed gives its node,
+  # handed to the node of the mycelium locked here, started on it, with
+  # a line as typed-lines hands one, typed and from outside, on a quest
+  # and on none, and a line of the one shape with every field, plain and
+  # at the longest address, quest and sum and the largest count. This
+  # is where the grammar meets the mycelium a machine runs: a table the
+  # locked node won't start on, or a field or a word it refuses, fails
+  # here and not on a machine, where a node refusing its table shuts
+  # every unit. Nothing but a time, a count, a sum, an address or a word
+  # of the table's leaves for a cell by the node's own hand too: a line
+  # of a field the table doesn't say, of words where the sum, the quest
+  # or how it came belongs, of a quest's whole id, of another machine's
+  # word or of a session named by no address must be refused, and the
+  # node still take a sound line after
+  # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
+  # what the build's sandbox must allow).
+  mycelium-says-typed-lines-as-the-locked-node-takes-them =
+    let
+      plain = {
+        id = "3022594A";
+        count = 1;
+        time = "2026-12-16T12:00:00Z";
+        hex = "b1e99324505bd32da0e1f85dcf5e19a09db0481e8a15f62c41eb320304a8e927";
+      };
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "typed"
+            "kestrel"
+          ];
+          grammar = {
+            units = [ [ "id" ] ];
+            inherit (typedReading.jitsusama.mycelium.senses.sources.typed) fields;
+          };
+          inherit plain;
+          longest = {
+            id = lib.concatStrings (lib.replicate 32 "Z");
+            hex = lib.concatStrings (lib.replicate 64 "f");
+          };
+        })
+        said
+        whole
+        ;
+      line = how: quest: {
+        at = plain.time;
+        chars = 12;
+        sha = plain.hex;
+        inherit how quest;
+      };
+      one = said "3022594A";
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-typed-lines-as-the-locked-node-takes-them";
+      inherit (typedReading.systemd.user) services;
+      source = "typed";
+      reads = "the lines typed";
+      sound = [
+        (one (line "typed" "GVLPL9"))
+        (said "ZJW0VK" (line "outside" "NONE"))
+      ]
+      ++ whole;
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (one { words = "planted-words"; })
+        (one { sha = "planted words"; })
+        (one { how = "start"; })
+        (one { how = "planted words"; })
+        (one { quest = "QEST-20261216-GVLPL9"; })
+        (one { quest = "planted words"; })
+        (one { chars = "many"; })
+        (said "3022594a" (line "typed" "NONE"))
+        (said "3022594A/more" (line "typed" "NONE"))
+        (builtins.toJSON {
+          unit = "typed/osprey/3022594A";
+          fields = line "typed" "NONE";
+        })
+      ];
+    };
 
   # The link a Linux node is given its kit by leads where the system lays
   # it: the links a home adds to its packages, gathered by the paths the
@@ -6574,6 +6688,107 @@ onLinux {
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }
       );
+
+  # A machine giving itself a word says the `typed` source to its node,
+  # a unit for each session's address beneath the word with the five
+  # fields a line is said by, none of a kind that holds a sentence, and
+  # reads it with the changes reader's rounds while a cell may sense it:
+  # for the home realm's node alone, since the record read is the home
+  # realm's, a round half a minute after the last ended, so a line is
+  # told inside the minute it was typed in. One giving no word says and
+  # reads nothing, so no machine's units change until it gives one, and
+  # a unit opened beneath another word is warned of, since nothing
+  # reads it.
+  mycelium-typed-reader-reads-where-the-machine-says =
+    let
+      named = settings: linux (both // settings);
+      worded.readers.typed.word = "kestrel";
+      strayed = named (
+        worded
+        // {
+          senses.unfenced = [
+            "typed/kestrel/3022594A"
+            "typed/osprey"
+            "typed/kestrels"
+          ];
+        }
+      );
+      wordless = named { senses.unfenced = [ "typed/kestrel" ]; };
+      realmless = linux (worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      onMac = mac (both // worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      warned = at: lib.filter (lib.hasInfix "the lines typed are read for cells only") at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.typed or null;
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-typed
+        || home.systemd.user.services ? sense-reader-typed-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-typed;
+      typeRefuses =
+        word:
+        let
+          read = (named { readers.typed.word = word; }).jitsusama.mycelium.readers.typed;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      inherit (typedReading.systemd.user) services timers;
+      round = services.sense-reader-typed;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
+      said = {
+        units = [
+          [
+            [ "kestrel" ]
+            "id"
+          ]
+        ];
+        fields = {
+          at = "time";
+          chars = "count";
+          sha = "hex";
+          how = [
+            "typed"
+            "outside"
+          ];
+          quest = "id";
+        };
+      };
+      held = {
+        "a machine that gives itself a word doesn't say the lines typed as the reader hands them" =
+          source typedReading == said && source (named worded) == said && source strayed == said;
+        "one that senses has no reader of the lines typed with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader typed --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-typed.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && round.Service.StateDirectory == "sense-reader/typed"
+          && round.Service.StateDirectoryMode == "0700";
+        "its reader asks another realm's node than the home realm's, whose record it reads" =
+          lib.count (word: word == "--realm") started == 1 && after "--realm" == "home";
+        "its reader isn't said the source's receptor, or has no unit to say it off" =
+          after "--every" == "30" && services ? sense-reader-typed-stands;
+        "its rounds don't come half a minute after the last ended" =
+          timers.sense-reader-typed.Timer.OnUnitInactiveSec == "30s"
+          && lib.elem "timers.target" timers.sense-reader-typed.Install.WantedBy;
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) typedReading.assertions && warned typedReading == [ ];
+        "one giving no word says the source or has a reader" =
+          source bothOn == null && !hasReader bothOn && source wordless == null && !hasReader wordless;
+        "one opening no unit of its word, or with no node, or a Mac, has a reader" =
+          !hasReader (named worded) && !hasReader realmless && !(onMac.launchd.agents ? sense-reader-typed);
+        "one opening a session of its word alone has no reader" = hasReader strayed;
+        "one opening units of the lines typed outside its word isn't warned of exactly those" =
+          map (lib.hasInfix "opens typed/osprey, typed/kestrels, which nothing on") (warned strayed) == [
+            true
+          ]
+          && map (lib.hasInfix "opens typed/kestrel, which nothing on") (warned wordless) == [ true ];
+        "a word no table takes isn't refused, or one a table takes is" =
+          typeRefuses "Kestrel"
+          && typeRefuses "kes.trel"
+          && typeRefuses "v2s-machine-name-of-thirty-five-bytes"
+          && !typeRefuses "kestrel-2";
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-typed-reader-reads-where-the-machine-says"
+      "Of what a machine says of sensing the lines typed: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
 
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
@@ -13352,6 +13567,12 @@ onLinux {
   # reader reads nothing until the node takes the table naming it.
   mycelium-takes-the-refs-reader-s-words = readersWordsTaken "refs" (
     toString refsReading.systemd.user.services.sense-reader-refs.Service.ExecStart
+  );
+
+  # The typed reader asks in the same words of its own source, for the
+  # home realm's node alone.
+  mycelium-takes-the-typed-reader-s-words = readersWordsTaken "typed" (
+    toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart
   );
 
   # What a link key reaches here is what core names below: each ask a
