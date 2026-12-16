@@ -118,6 +118,31 @@ describe("a footer said on the bus", () => {
 		});
 	});
 
+	it("hears that its person set a part by hand, only where the part says so", () => {
+		const events = bus();
+		const heard: FooterSaid[] = [];
+		onFooter(events, (said) => heard.push(said));
+
+		events.emit(SESSION_FOOTER, {
+			session,
+			footer: {
+				drawn: true,
+				left: [
+					{ text: "opus", rank: 110, byHand: true },
+					{ text: "high", rank: 160, byHand: "yes" },
+					{ text: "~/work", rank: 0, byHand: false },
+				],
+				right: [],
+			},
+		});
+
+		expect(heard[0]?.footer.left).toEqual([
+			{ text: "opus", rank: 110, byHand: true },
+			{ text: "high", rank: 160 },
+			{ text: "~/work", rank: 0 },
+		]);
+	});
+
 	it("hears nothing that is no footer, or names no session", () => {
 		const events = bus();
 		const heard: FooterSaid[] = [];

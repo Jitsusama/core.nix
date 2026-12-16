@@ -102,17 +102,29 @@ describe("the line's fields as parts", () => {
 				rank: RANK.operation,
 				tone: "warning",
 			},
-			{ text: "opus-5-5", rank: RANK.model },
-			{ text: "T high", rank: RANK.thinking },
+			{ text: "opus-5-5", rank: RANK.model, byHand: true },
+			{ text: "T high", rank: RANK.thinking, byHand: true },
 		]);
 		expect(said.right).toEqual([
 			{ text: "● mesh", rank: RANK.mark },
 			{ text: "R claude-max 82% of 5 h", rank: RANK.words },
-			{ text: "▁▁", rank: RANK.panel },
+			{ text: "▁▁", rank: RANK.panel, byHand: true },
 			{ text: "◑ 45.2k ∂ $0.04", rank: RANK.meter },
 			{ text: "Σ $1.23", rank: RANK.total },
 			{ text: "B jitsusama/status-line-language * ↑2", rank: RANK.branch },
 		]);
+	});
+
+	it("says which fields its person sets by hand: the model, how hard it thinks and the panel's height", () => {
+		// A presence holds a line's words half a minute; these it tells at
+		// once, since a key that isn't echoed on the line reads as broken.
+		const said = parts(facts({ panel: "▁▁", statuses: ["● mesh"] }));
+
+		const byHand = [...said.left, ...said.right]
+			.filter((part) => part.byHand)
+			.map((part) => part.rank);
+
+		expect(byHand).toEqual([RANK.model, RANK.thinking, RANK.panel]);
 	});
 
 	it("says the tone the line colours a field with, and none for a quiet one", () => {
