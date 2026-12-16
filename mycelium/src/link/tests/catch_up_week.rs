@@ -18,6 +18,10 @@
 //! catch-up to come by as long as the link has stood, less that
 //! minute. One stamped two hours inside is within the week of each
 //! catch-up a case waits for.
+//!
+//! And how far back the first catch-up reads on a link to a machine
+//! linked at no time before, which reaches back to nothing: to one
+//! that is no worker it takes nothing said before the link.
 
 use super::*;
 
@@ -195,5 +199,33 @@ async fn a_link_forgets_an_id_it_noted_once_sent_over_a_week_before() {
         2,
         "how many lines kestrel was asked to keep: the one told behind, and the one skiff \
          noted again as it went again and was told of once more, two keeps on"
+    );
+}
+
+// A machine that is no worker, linked at no time before, is sent
+// nothing said before the link: every session there would take talk
+// it was never part of as new. That holds of a line for a peer as
+// of one for a group: one said to a peer half an hour before
+// stays, and the one said to that peer after the link crosses.
+// Kestrel says what it has ahead of its sessions, and skiff's first
+// catch-up answers that: once skiff holds kestrel's session, that
+// catch-up has run, and what it took is ahead of the line after.
+#[tokio::test]
+async fn a_first_catch_up_to_a_machine_that_is_no_worker_takes_nothing_said_before_the_link() {
+    let skiff = Memory::default();
+    let kestrel = Memory::default();
+    let before = recent(30 * MINUTE, "WCJQSG", 0);
+    said(&skiff, &before, "@CIJMZQ");
+
+    kestrel.start_here("walgit", json!({"session": "walgit"}), true);
+    let _link = linked(&skiff, &kestrel, 1 << 16);
+    until(&skiff, |store| !store.presences().is_empty()).await;
+    let after = recent(0, "WCJQSG", 1);
+    said(&skiff, &after, "@CIJMZQ");
+    until(&kestrel, |store| store.message(&after).is_some()).await;
+    assert_eq!(
+        kestrel.message(&before),
+        None,
+        "a line for a peer from before the machines linked stays"
     );
 }

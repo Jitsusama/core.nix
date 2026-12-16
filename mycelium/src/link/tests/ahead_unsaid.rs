@@ -622,3 +622,50 @@ async fn an_answer_said_on_a_worker_goes_behind_its_sayer_to_the_worker_it_moved
 async fn an_answer_said_here_goes_behind_its_sayer_to_the_worker_it_moved_to() {
     an_answer_goes_behind_its_sayer_to_tern(false).await;
 }
+
+/// The id of the `n`th line 7ARV2T said, sent `minutes` ago.
+pub(super) fn ago(minutes: i64, n: usize) -> String {
+    recent(minutes * 60_000, "7ARV2T", n)
+}
+
+/// Skiff, holding osprey's session, 20KSI7, which 7ARV2T answers.
+pub(super) fn skiff_with_an_asker() -> Memory {
+    let skiff = Memory::default();
+    let ospreys = json!({"session": "osprey-1", "addresses": ["20KSI7"]});
+    let put = skiff.put_presence("osprey-1", "osprey", &ospreys);
+    put.expect("a memory store puts");
+    skiff
+}
+
+/// Whether the line `id` is among `frames`.
+pub(super) fn among(frames: &[Frame], id: &str) -> bool {
+    frames.iter().any(|frame| message_of(frame, id))
+}
+
+// Over a link an answer follows no sender over, as one to a worker
+// reached by no way in, an hour sets an answer aside as it does any
+// line: the record skiff keeps for its next link to wren names the
+// answer given half an hour before and not the one of ninety
+// minutes.
+#[tokio::test(start_paused = true)]
+async fn an_answer_is_held_an_hour_over_a_link_it_follows_no_sender_over() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_with_an_asker();
+    let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), false), SIBLING).await;
+    let (young, old, marker) = (ago(30, 0), ago(90, 1), ago(0, 2));
+    for answer in [&young, &old] {
+        let body = json!({"id": answer, "from": "7ARV2T", "to": ["@20KSI7"], "re": "asked"});
+        skiff.send_here(answer, body);
+    }
+    said(&skiff, &marker, "#nobody");
+    let mut early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+    early.extend(until_kept_as_held(&skiff, &mut lines, (SIBLING.machine, &young)).await);
+    let went = among(&early, &young) || among(&early, &old);
+    assert!(!went, "an answer for osprey's went to wren: {early:?}");
+    let kept = skiff.held_back(SIBLING.machine, 0);
+    assert_eq!(
+        (kept.contains(&young), kept.contains(&old)),
+        (true, false),
+        "the answer within its hour is kept for the next link, the other set aside: {kept:?}"
+    );
+}

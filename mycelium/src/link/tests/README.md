@@ -23,6 +23,8 @@ module:
   its presence then. And an answer a session gave before it came to
   live on a worker this machine reached: it goes to that worker once
   a session there says the name that signed it, noted as held there.
+  Over a link an answer follows no sender over, one is held an
+  hour, as any line is.
   It goes to no worker whose lane only shares that address with the
   session that gave it, which lives here.
 - `entries.rs`: a session's entries asked over a link. An end says in
@@ -298,7 +300,9 @@ module:
 - `catch_up_week.rs`: that a catch-up reads no line sent over a week
   before it, on a link whose own reach is further back, and that
   the link forgets an id it noted once that id is so old, on a link
-  that has stood an hour of the runtime's clock.
+  that has stood an hour of the runtime's clock. And that the first
+  catch-up to a machine linked at no time before that is no worker
+  takes nothing said before the link, a line for a peer neither.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
