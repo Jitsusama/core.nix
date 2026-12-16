@@ -273,6 +273,8 @@ pub fn write(
 /// The machine's load as a step starts, since a figure is only as
 /// quiet as the machine was.
 pub fn load() -> String {
+    // A machine that can't say its load is printed as that, never as
+    // a quiet one.
     fs::read_to_string("/proc/loadavg").map_or_else(
         |_| "load: unknown".to_owned(),
         |load| format!("load: {}", load.trim()),

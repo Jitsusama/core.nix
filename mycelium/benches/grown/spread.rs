@@ -202,6 +202,8 @@ fn children(parent: u32) -> Vec<u32> {
     processes
         .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse::<u32>().ok())
         .filter(|pid| {
+            // A process that went between the listing and this read
+            // is none of the parent's any more.
             fs::read_to_string(format!("/proc/{pid}/stat"))
                 .ok()
                 .and_then(|stat| {

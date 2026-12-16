@@ -259,6 +259,8 @@ impl Node {
 
     /// The last of what the node said, for a failure's words.
     fn last_said(&self) -> String {
+        // A node that wrote no log has no last words, and the failure
+        // these are added to says the rest.
         let said = fs::read_to_string(&self.log).unwrap_or_default();
         let lines: Vec<&str> = said.lines().rev().take(5).collect();
         lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
@@ -326,12 +328,35 @@ impl Sampled {
             Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
             Measure::said("node", "files open, most", to_f64(self.open_files), ""),
             Measure::said("node", "processor, mean", mean * 100.0, "% of one"),
-            Measure::said("node", "processor, busiest 5 s", most * 100.0, "% of one").within(
-                90.0,
-                "a node answers its asks on one thread, so near a whole processor every \
-                 answer waits",
-            ),
+            Measure::said("node", "processor, busiest 5 s", most * 100.0, "% of one")
+                .within(
+                    90.0,
+                    "a node answers its asks on one thread, so near a whole processor every \
+                     answer waits",
+                )
+                .noted(self.busiest()),
         ]
+    }
+
+    /// When the five busiest readings began, counted from the first,
+    /// and each one's share: work that comes round by a clock shows
+    /// as readings a like time apart.
+    fn busiest(&self) -> String {
+        let mut spans: Vec<(usize, f64)> = self.shares.iter().copied().enumerate().collect();
+        spans.sort_by(|one, other| other.1.total_cmp(&one.1));
+        let mut first: Vec<(usize, f64)> = spans.into_iter().take(5).collect();
+        first.sort_by_key(|(index, _)| *index);
+        let said: Vec<String> = first
+            .iter()
+            .map(|(index, share)| {
+                format!(
+                    "{:.0} s {:.0}%",
+                    to_f64(*index) * SAMPLED_EVERY.as_secs_f64(),
+                    share * 100.0
+                )
+            })
+            .collect();
+        format!("its five busiest began at {}", said.join(", "))
     }
 }
 
@@ -372,6 +397,8 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
 /// The bytes `pid` has read and written by every file, pipe and
 /// socket, as Linux counts them.
 fn moved(pid: u32) -> Option<u64> {
+    // A process that has gone has no file here: its sample is passed
+    // over, and what it moved stays as last read.
     let io = fs::read_to_string(format!("/proc/{pid}/io")).ok()?;
     let line = |named: &str| -> Option<u64> {
         io.lines()
@@ -387,6 +414,8 @@ fn moved(pid: u32) -> Option<u64> {
 /// The processor time `pid` has taken, in clock ticks, its own and
 /// its system calls', as Linux says.
 pub fn ticks(pid: u32) -> Option<f64> {
+    // A process that has gone has no file here: its sample is passed
+    // over, and no time is counted for it.
     let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // The program's name may hold spaces, and ends at the last bracket.
     let after = stat.rsplit_once(')')?.1;
@@ -399,6 +428,8 @@ pub fn ticks(pid: u32) -> Option<f64> {
 /// The line `named` of `pid`'s status, in bytes, as Linux says it in
 /// kilobytes.
 pub fn status(pid: u32, named: &str) -> Option<u64> {
+    // A process that has gone has no file here: the most it was read
+    // to hold before stands.
     let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
     let line = status.lines().find(|line| line.starts_with(named))?;
     let kilobytes: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
