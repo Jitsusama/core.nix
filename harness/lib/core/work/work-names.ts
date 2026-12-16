@@ -59,3 +59,10 @@ export const WORK_NAMES = {
 } as const satisfies Readonly<
 	Record<string, { readonly in: "state" | "tree"; readonly what: string }>
 >;
+
+/** A name of {@link WORK_NAMES} written in the work state folder. */
+export type WorkStateName = {
+	[Name in keyof typeof WORK_NAMES]: (typeof WORK_NAMES)[Name]["in"] extends "state"
+		? Name
+		: never;
+}[keyof typeof WORK_NAMES];

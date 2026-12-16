@@ -41,15 +41,16 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { SweptAside } from "../../lib/core/work/events.ts";
 import { readPlainAll } from "../../lib/core/work/plain-file.ts";
-import type { WORK_NAMES } from "../../lib/core/work/work-names.ts";
+import type { WorkStateName } from "../../lib/core/work/work-names.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 
 /**
  * The folder, beside the sweep's log, where takes nobody was told of
- * wait: a name of `WORK_NAMES`, so no sweep says it is unknown.
+ * wait: a name the list of work names says is written in the work
+ * state folder, so no sweep says it is unknown.
  */
-const UNTOLD = "sweep-untold" satisfies keyof typeof WORK_NAMES;
+const UNTOLD = "sweep-untold" satisfies WorkStateName;
 
 /** What a sweep says of takes a holder couldn't be told of, in its log. */
 const WAITS_FOR = "the next sweep";
