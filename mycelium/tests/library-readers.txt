@@ -28,7 +28,6 @@ src/mesh/mission.rs 1 KP0L6A
 src/networks/kept.rs 1 1HE06W
 src/node/ended/sessions_held.rs 1 FCF1K1
 src/node/worker/asks.rs 7 3FF1KI
-src/node/worker/sensed.rs 1 3FF1KI
 src/placement.rs 1 WT3NC4
 src/record.rs 4 1HE06W
 src/record/want.rs 3 1HE06W

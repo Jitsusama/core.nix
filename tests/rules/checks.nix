@@ -207,7 +207,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # change may not raise any above its figure in held-counts.nix, so one
   # that does is asked of its author at its own review, and raising a
   # figure is an edit there its reviewer weighs. A change bringing one down
-  # lowers its figure to keep it; the check says to.
+  # lowers its figure to keep it; the check says to. VM tests' lines stand
+  # apart while held-counts.nix holds them a block above their count: a
+  # change under the block edits nothing there.
   no-change-raises-a-held-count = self.lib.noChangeRaisesAHeldCount pkgs {
     src = ../..;
     inherit (self.lib.heldCounts) held;

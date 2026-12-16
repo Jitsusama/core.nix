@@ -48,7 +48,19 @@ pub(super) struct Found {
     /// The source, as a unit opens with it.
     source: String,
     /// What each unit holds.
-    lines: Vec<Value>,
+    lines: Vec<Line>,
+}
+
+/// A line as its reader wrote it ([`crate::heard::word`]): a map of
+/// the name the library keeps for a word's text is that map, which
+/// is no line of a unit, and never whatever line the text under it
+/// would read as.
+#[derive(Debug, Deserialize)]
+#[serde(transparent)]
+struct Line {
+    /// What the line holds.
+    #[serde(deserialize_with = "crate::heard::word")]
+    said: Value,
 }
 
 /// A read of what the cell at an address was told.
@@ -233,7 +245,8 @@ async fn found_on<S: Store>(
             return;
         };
         reads::told("the worker's account said what a receptor found".to_owned());
-        let reply = shared.lanes_found(found.source, found.lines).await;
+        let said = found.lines.into_iter().map(|line| line.said).collect();
+        let reply = shared.lanes_found(found.source, said).await;
         if write(&mut writing, &reply).await.is_err() {
             return;
         }

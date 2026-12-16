@@ -29,9 +29,10 @@ QtObject {
     property string on: ""
     // The pile's names as held since the launcher opened (Letters.held).
     property var held: []
-    // The key of the row Super+N last led to, a letter's place or For You,
-    // while the launcher still holds it open: pressed again on a thing of
-    // the pile's it opens the next, and on For You past the last it closes.
+    // The key of the row Super+N last led to, a letter's place, Needs You
+    // on the row of a thing that is no letter, or For You, while the
+    // launcher still holds it open: pressed again on a thing of the
+    // pile's it opens the next, and on For You past the last it closes.
     property string through: ""
     // Super+N's chord as it's drawn, which a letter's place says opens the
     // next (Letters.countSaid), read from the action that opens this place
@@ -277,7 +278,7 @@ QtObject {
     }
 
     // Whether that's a thing of the pile's, which Super+N again goes on
-    // from: a letter, or For You on the row of one that opens where it came
+    // from: a letter, or Needs You on the row of one that opens where it came
     // from, so such a thing never ends the walk before the letters after
     // it. Not For You past the last, or with nothing standing, where
     // Super+N closes.
@@ -323,10 +324,10 @@ QtObject {
 
     // Opens the pile, the line in normal as Super+N's notices were: the
     // letter opened where it still stands, else the next, the cursor on
-    // the row saying what it is; For You on the row of a thing that opens
-    // where it came from; and For You on its first row with none
-    // standing. From shut it's counted afresh from its first, the pile
-    // let go as the launcher shut.
+    // the row saying what it is; Needs You, inside For You, on the row of
+    // a thing that opens where it came from; and For You on its first row
+    // with none standing. From shut it's counted afresh from its first,
+    // the pile let go as the launcher shut.
     function open() {
         const launcher = now.launcher;
         if (!launcher)
@@ -345,9 +346,16 @@ QtObject {
             through = place.key;
             return;
         }
-        const key = stood?.key ?? "";
-        launcher.intoOn("forYou", row => key !== "" && row.key === key, true);
-        through = now.waiting?.key ?? "";
+        // What needs him now stands inside Needs You, For You's first
+        // menu, so a thing's own row is reached through it; with none
+        // standing For You opens on its menus.
+        if (stood === null) {
+            launcher.intoOn("forYou", () => false, true);
+            through = now.waiting?.key ?? "";
+            return;
+        }
+        launcher.intoOn("needsYou", row => row.key === stood.key, true);
+        through = now.needsYouKey;
     }
 
     // ]b and [b: the letter beside the one opened, which stays lying; at
@@ -367,13 +375,21 @@ QtObject {
     // As what stands changes while a letter's place is the one held: the
     // letter opened having left, the next opens by itself, and with none
     // left For You does, the foot saying so, never the launcher shut on
-    // nothing (Y2YBTS, 2026-12-15).
+    // nothing (Y2YBTS, 2026-12-15). What opens so opened under him by no
+    // key of his, at a moment its source chose, so the launcher is told
+    // and holds the Return pressed next, once, saying why: a Return meant
+    // for the letter that left never goes into the next one's session or
+    // joins its call (E6N55C, 2026-12-16, from Joel's "it is quite
+    // dangerous", 2026-11-04, as Launcher.qml's unchosen quotes it whole).
+    // It holds after his own answer too, since when its session takes it
+    // is no moment he chose.
     function followed() {
         const steps = now.launcher?.held ?? [];
         if (!up || on === "" || standing.includes(on)
                 || steps[steps.length - 1]?.row?.key !== place.key)
             return;
         open();
+        now.launcher.unchosen();
         if (on === "")
             now.launcher.say([[said.none ?? "", ""]], true);
     }

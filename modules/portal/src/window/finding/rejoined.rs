@@ -37,7 +37,7 @@
 //! and a node that still held the cell of a session that had quit
 //! gave words for one, which read as that session begun again
 //! (2026-12-15). It is neither that nor a join made again: a
-//! session's wait ends at its while as with no join made, and a
+//! session's wait ends at its minute as with no join made, and a
 //! join lost is waited on.
 //!
 //! A cell he said to close from this window is waited for at no

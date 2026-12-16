@@ -33,6 +33,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { endsOnOurTrailer } from "../../internal/guardian/commit-trailer.ts";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { type PullRef, pullOf } from "./github.ts";
@@ -75,7 +76,35 @@ export interface Stands {
 	readonly base?: string;
 	/** The branch that holds it, where its host says. */
 	readonly head?: string;
+	/** What its host calls it, where it says. */
+	readonly title?: string;
+	/** The commit it merged as, as hex, where its host says. */
+	readonly commit?: string;
+	/** That the commit has two parents, so its host made a merge commit of it. */
+	readonly mergeCommit?: true;
+	/**
+	 * That the merge commit's message ends on the trailer review_offer
+	 * merges with, so a session's tool made it, on this machine or
+	 * another, and said its landing there (untold.ts). Read of a merge
+	 * commit alone: a squash's message gathers the trailers of the
+	 * commits it squashed, which every commit a session makes carries.
+	 */
+	readonly byTool?: true;
+	/**
+	 * That the read which found it merged asked what it merged as. A
+	 * standing kept before reads asked that holds none of it, and a
+	 * settled change is never read again, so the net passes over one
+	 * without this: it would say untold, with nothing to undo it by,
+	 * every merge of the day before it was laid.
+	 */
+	readonly mergeRead?: true;
 }
+
+/** A commit id as a host writes one, whole. */
+const COMMIT = /^[0-9a-f]{7,64}$/;
+
+/** The most characters of a change's title that are kept. */
+const MOST_TITLE = 200;
 
 /** A host asked of a change and giving no answer for it. */
 export interface Unanswered {
@@ -118,6 +147,39 @@ function branch(value: unknown): string | undefined {
 		: undefined;
 }
 
+/** A change's title as kept: one line, cut, or none. */
+function titled(value: unknown): string | undefined {
+	if (typeof value !== "string") return undefined;
+	const line = value.replace(/\s+/g, " ").trim();
+	return line === "" ? undefined : line.slice(0, MOST_TITLE);
+}
+
+/** A commit's id as kept, or none where it isn't one. */
+function commitId(value: unknown): string | undefined {
+	if (typeof value !== "string") return undefined;
+	const id = value.trim().toLowerCase();
+	return COMMIT.test(id) ? id : undefined;
+}
+
+/** What is kept of the commit a change merged as, and of what it is called. */
+type LandedAs = Pick<
+	Stands,
+	"title" | "commit" | "mergeCommit" | "byTool" | "mergeRead"
+>;
+
+/** The title and the merge among what a file keeps. */
+function landedAsIn(parsed: Record<string, unknown>): LandedAs {
+	const title = titled(parsed.title);
+	const commit = commitId(parsed.commit);
+	return {
+		...(title === undefined ? {} : { title }),
+		...(commit === undefined ? {} : { commit }),
+		...(parsed.mergeCommit === true ? { mergeCommit: true } : {}),
+		...(parsed.byTool === true ? { byTool: true } : {}),
+		...(parsed.mergeRead === true ? { mergeRead: true } : {}),
+	};
+}
+
 /** The standing among what a file keeps, or none where it holds none whole. */
 function standsIn(parsed: Record<string, unknown>): Stands | undefined {
 	const { state } = parsed;
@@ -136,6 +198,7 @@ function standsIn(parsed: Record<string, unknown>): Stands | undefined {
 		...(typeof parsed.onTrunk === "boolean" ? { onTrunk: parsed.onTrunk } : {}),
 		...(base === undefined ? {} : { base }),
 		...(head === undefined ? {} : { head }),
+		...landedAsIn(parsed),
 	};
 }
 
@@ -329,7 +392,7 @@ function aliasOf(at: number): string {
 export function ownQueryFor(pulls: readonly PullRef[]): string {
 	const asked = pulls.map(
 		(pull, at) =>
-			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName } }`,
+			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title mergeCommit { oid message parents { totalCount } } } }`,
 	);
 	return `query { ${asked.join(" ")} }`;
 }
@@ -367,6 +430,32 @@ function whyNot(answer: unknown): Map<string, string> {
 			said.set(name, message);
 	}
 	return said;
+}
+
+/** How many parents a merge commit has. */
+const MERGE_PARENTS = 2;
+
+/**
+ * What GitHub's answer says of the commit a pull request merged as:
+ * its id, whether it is a merge commit, and whether review_offer made
+ * it.
+ */
+function landedAsSaid(pull: Record<string, unknown>): LandedAs {
+	const title = titled(pull.title);
+	const merge = fields(pull.mergeCommit);
+	const commit = commitId(merge?.oid);
+	const two = fields(merge?.parents)?.totalCount === MERGE_PARENTS;
+	const ours =
+		two &&
+		typeof merge?.message === "string" &&
+		endsOnOurTrailer(merge.message);
+	return {
+		...(title === undefined ? {} : { title }),
+		...(commit === undefined ? {} : { commit }),
+		...(commit !== undefined && two ? { mergeCommit: true } : {}),
+		...(commit !== undefined && ours ? { byTool: true } : {}),
+		mergeRead: true,
+	};
 }
 
 /**
@@ -410,6 +499,7 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
+			...landedAsSaid(pull),
 		};
 	});
 }
@@ -421,18 +511,29 @@ export function standsFrom(
  * merged, so a merge onto a branch by one of trunk's usual names counts
  * as on trunk, one onto any other as beneath it, and one onto a branch
  * not named is left unplaced, counted as on trunk and asked of again.
+ * Its title and the commit it merged as are kept where it says them;
+ * how it made that commit is not read, so a merge there is never
+ * known to be `review_offer`'s by its commit.
  */
 export function standsOf(
 	read: {
 		readonly state: Stands["state"];
 		readonly base?: string;
 		readonly head?: string;
+		readonly title?: string;
+		readonly mergeCommit?: string;
 	},
 	now: number,
 ): Stands {
 	const base = branch(read.base);
 	const head = branch(read.head);
+	const title = titled(read.title);
+	const commit =
+		read.state === "merged" ? commitId(read.mergeCommit) : undefined;
 	return {
+		...(title === undefined ? {} : { title }),
+		...(commit === undefined ? {} : { commit }),
+		...(read.state === "merged" ? { mergeRead: true as const } : {}),
 		state: read.state,
 		readAt: now,
 		...(read.state === "merged" && base !== undefined

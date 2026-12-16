@@ -82,12 +82,13 @@ pub struct Status {
     pub tokens: Option<crate::tokens::Tokens>,
     /// When the last read of pi's logs that passed over none began, as
     /// an RFC 3339 instant; left out until one has. Said here and not
-    /// only in the collection, since the status is written every pass
-    /// and the collection only when its text differs.
+    /// in the collection, since the status is written every pass and
+    /// the collection only when its text differs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub logs_read_at: Option<String>,
-    /// How many logs the last read passed over; left out where no read
-    /// has ended, or the last one failed whole.
+    /// How many logs the last read passed over, with the folders its
+    /// walk couldn't list; left out where no read has ended, or the
+    /// last couldn't list this machine's own sessions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub logs_unread: Option<u64>,
 }

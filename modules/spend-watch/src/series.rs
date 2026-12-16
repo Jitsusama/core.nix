@@ -335,16 +335,22 @@ type Repos = HashMap<String, Name>;
 /// piece says it, `subagent:<kind>`.
 type Agents = HashMap<String, (Name, Name)>;
 /// The quest a session served in each hour it spent in, by the session:
-/// the one it spent most on that hour, a named one where two tie. The
-/// hours don't say which it had loaded at an instant.
+/// the named one it spent most on that hour, the one read last where
+/// two tie, and none only where the hour named none. The hours don't
+/// say which it had loaded at an instant.
 type Served = HashMap<Name, BTreeMap<i64, Option<Name>>>;
 
 /// The quest a session spent most on in an hour, as its rows are read.
-/// An hour's rows come by quest, so each quest's are one run of them.
+/// An hour's rows come by quest, so each quest's are one run of them,
+/// and a quest is weighed once, by the whole of its run: weighed row by
+/// row, one whose rows fell after a peak stood by the peak (round
+/// 000589, F17). Spend on no quest is weighed against none: a session
+/// that spent six dollars before it loaded a quest and five after, in
+/// one hour, started that hour's council for the quest (F1, F8).
 #[derive(Default)]
 struct Most {
-    quest: Option<Name>,
-    spent: f64,
+    /// The named quest spent most on so far, and what was spent on it.
+    named: Option<(Name, f64)>,
     summing: Option<Name>,
     sum: f64,
 }
@@ -352,16 +358,31 @@ struct Most {
 impl Most {
     fn add(&mut self, quest: Option<&Name>, cost: f64) {
         if self.summing.as_ref() != quest {
+            self.weigh();
             self.summing = quest.cloned();
             self.sum = 0.0;
         }
         self.sum += cost;
-        if self.sum >= self.spent {
-            self.quest.clone_from(&self.summing);
-            self.spent = self.sum;
+    }
+
+    /// Weighs the quest whose run of rows has ended against the most so
+    /// far.
+    fn weigh(&mut self) {
+        let most = self.named.as_ref().map(|(_, spent)| *spent);
+        if let Some(quest) = self.summing.take()
+            && most.is_none_or(|most| self.sum >= most)
+        {
+            self.named = Some((quest, self.sum));
         }
     }
+
+    /// The quest spent most on, once every row is read.
+    fn quest(mut self) -> Option<Name> {
+        self.weigh();
+        self.named.map(|(quest, _)| quest)
+    }
 }
+
 /// What each session's log said it drew on in each hour it spent, by the
 /// session: the costliest word of the hour, beside its cost.
 type LoggedAt = HashMap<Name, BTreeMap<i64, (f64, Option<Name>)>>;
@@ -486,7 +507,7 @@ impl Inputs {
         let served = most
             .into_iter()
             .map(|(session, hours)| {
-                let hours = hours.into_iter().map(|(hour, most)| (hour, most.quest));
+                let hours = hours.into_iter().map(|(hour, most)| (hour, most.quest()));
                 (session, hours.collect())
             })
             .collect();
@@ -495,8 +516,15 @@ impl Inputs {
 
     /// The quest a session was on at an hour: the one it spent most on
     /// that hour, or in the last hour before it that it spent in, or
-    /// none where the window holds no such hour.
+    /// none where the window holds no such hour. No session is named by
+    /// an empty id: a run with no recorded starter is looked up so, and
+    /// the turns of every log that has no header are kept under it, so
+    /// read as a session's they put that run on a stranger's quest
+    /// (round 000589, F14).
     fn session_quest(&self, session: &str, hour: i64) -> Option<Name> {
+        if session.is_empty() {
+            return None;
+        }
         let hours = self.served.get(session)?;
         hours.range(..=hour).next_back()?.1.clone()
     }
@@ -527,10 +555,11 @@ impl Inputs {
 
     /// The budget a session drew on by its log at an hour: what it said
     /// that hour, or at the last hour before that it spent in, or the
-    /// default.
+    /// default. An empty id names no session, as in `session_quest`.
     fn session_budget(&mut self, logged_at: &LoggedAt, session: &str, hour: i64) -> Name {
         let budget = logged_at
             .get(session)
+            .filter(|_| !session.is_empty())
             .and_then(|hours| hours.range(..=hour).next_back())
             .and_then(|(_, (_, logged))| logged.as_deref())
             .map_or_else(
@@ -1008,9 +1037,13 @@ impl Inputs {
                     ));
                 }
             } else if let Some(run) = self.subagents.get(session) {
-                // The bill says whose budget it drew on, whatever its run's.
+                // The bill says whose budget it drew on, whatever its
+                // run's, and the agent's own log its quest, where it
+                // named one by then, as its turns do.
+                let own = self.session_quest(session, hour);
                 out.push(Piece {
                     budget: budget.clone(),
+                    quest: own.or_else(|| run.quest.clone()),
                     ..Self::piece(hour, run, *dollars, Source::Warehouse)
                 });
             } else {

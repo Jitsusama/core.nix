@@ -63,18 +63,17 @@ fn threadless(served: &Served) -> libc::rlimit {
 }
 
 /// What a GET of `path` is answered, its status line and its body, each
-/// empty where the server hung up on it or wasn't there.
+/// empty where the server hung up on it or wasn't there. The request is
+/// written whole in one write, since a server with no thread reads a
+/// connection once and answers, and what is answered is read whatever
+/// the write came to, since such a server may answer before it is asked.
 fn fetched(served: &Served, path: &str) -> (String, String) {
     let mut answer = String::new();
     if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", served.port)) {
-        let asked = write!(
-            stream,
-            "GET {path} HTTP/1.1\r\nHost: localhost:{}\r\n\r\n",
-            served.port
-        );
-        if asked.is_ok() {
-            let _ = stream.read_to_string(&mut answer);
-        }
+        let port = served.port;
+        let request = format!("GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n");
+        let _ = stream.write_all(request.as_bytes());
+        let _ = stream.read_to_string(&mut answer);
     }
     let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
     let status = head.lines().next().unwrap_or_default();

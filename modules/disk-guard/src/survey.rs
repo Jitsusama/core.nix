@@ -325,6 +325,9 @@ pub struct World<'a> {
     /// How many quests they held as worked on, in the sources walked,
     /// and those that told less than one should, for the journal.
     pub parked: (usize, Vec<PathBuf>),
+    /// What the quests a carry's mark holds were counted as, in the
+    /// sources walked, for the journal.
+    pub carried: crate::carried::Held,
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.

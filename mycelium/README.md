@@ -444,7 +444,9 @@ The harness mesh's messages and presence, carried between machines:
   more starts onto one machine within a minute while another had more
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
-  herds. A start onto a rented machine being filled tightest first passed
+  herds. Another machine could have taken a start only where it met
+  the work's preferences as well as the one chosen, earliest most. A
+  start onto a rented machine being filled tightest first passed
   the roomier ones on purpose, so it is neither: those are counted apart,
   with each whose room was over a minute on and a flag past a tenth of
   them. `--replay WEIGHTS.json` places each kept start again under

@@ -36,6 +36,7 @@
 
 mod again;
 pub mod aside;
+mod closer;
 mod counted;
 pub mod heard;
 pub mod landed;
@@ -643,6 +644,9 @@ pub fn hear_putting(
         &heard_at,
     );
     let late = note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
+    let heard_of = |h: &Heard| !withheld(h);
+    let (placed, heard_of) = ((&routes, &cells), &heard_of);
+    closer::tell(ears, placed, &mut kept, heard_of, &mut guarded, &heard_at);
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
     // Routes that send nothing keep a mark only from the ledgers; no send
@@ -654,7 +658,10 @@ pub fn hear_putting(
     }
     let renamed = route::renamed(&cells, &idless, &routes);
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &renamed);
-    let hour = hour_of(&kept, ears.at, &|h| !withheld(h));
+    // Routes there that send nothing withhold nothing they lost, so the
+    // hour under them quotes and names nothing (round 000587).
+    let mute = routes.mute(&ears.state);
+    let hour = hour_of(&kept, ears.at, &|h| !mute && !withheld(h));
     let mut hour = counted::at_addresses_now(hour, &renamed);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
@@ -923,21 +930,8 @@ fn hear_logs(
                 tools: said.tools,
                 failed: said.failed,
                 hits,
-                to: None,
-                routed_at: None,
-                tries: 0,
-                tried_at: None,
-                sends_failed_at: Vec::new(),
-                sent_late_at: None,
-                taken_by: None,
-                answered_at: None,
-                closed_by: None,
-                closed_at: None,
-                thread: Vec::new(),
-                shared: false,
-                landed: Vec::new(),
-                none: None,
-                fixed: None,
+                // Sent to no one, taken up by none and closed by nothing yet.
+                ..Heard::default()
             });
         }
         // An answer read while the node names no cell for the session

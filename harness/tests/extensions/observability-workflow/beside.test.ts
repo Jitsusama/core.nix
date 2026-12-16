@@ -14,6 +14,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type Beside,
+	type BesideDeps,
 	createBeside,
 	elsewhereSays,
 	foundElsewhere,
@@ -102,6 +103,7 @@ function besideAs(machine: string, onQuest = true, worker = false): Beside {
 		lock: (quest) => join(root, "state", quest),
 		worker: () => worker,
 		workspaces: () => join(root, worker ? "room-scratch" : "home-scratch"),
+		everyMs: 0,
 	});
 }
 
@@ -391,9 +393,14 @@ describe("a session's runs, kept beside its quest's record", () => {
 	});
 
 	/** A session's part as room-4 that counts the writes it makes. */
-	function counted(): { room: Beside; writes: () => number } {
+	function counted(more: BesideDeps = {}): {
+		room: Beside;
+		writes: () => number;
+	} {
 		let writes = 0;
 		const room = createBeside({
+			everyMs: 0,
+			...more,
 			record: async () => ({ quest: QUEST, dir: questDir }),
 			machine: () => "room-4",
 			log: (_dir, line) => logged.push(line),
@@ -446,6 +453,88 @@ describe("a session's runs, kept beside its quest's record", () => {
 		).toHaveLength(5);
 	});
 
+	// Measured on 16 December 2026: one worker's table of a quest, of
+	// 154,591 bytes, was taken home whole 71 times in ten minutes, once
+	// a record of a fleet.
+	it("write a quest's table once in the time given, the rows that come between in the one write", async () => {
+		const { room, writes } = counted({ everyMs: 60_000, now: () => 5_000 });
+
+		await room.keep(run("council-1", "a"), ctx);
+		const held = ["b", "c"].map((id) => room.keep(run("council-1", id), ctx));
+		await quietFor(30);
+		const before = writes();
+		await room.settle();
+		await Promise.all(held);
+		await room.settle();
+
+		expect([before, writes()]).toEqual([1, 2]);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(3);
+	});
+
+	it("write what waits once that time has gone by, with nothing asking", async () => {
+		// A clock that stands still: how long a write takes decides nothing.
+		const { room, writes } = counted({ everyMs: 40, now: () => 5_000 });
+
+		await room.keep(run("council-1", "a"), ctx);
+		const second = room.keep(run("council-1", "b"), ctx);
+		const third = room.keep(run("council-1", "c"), ctx);
+		await Promise.all([second, third]);
+
+		expect(writes()).toBe(2);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(3);
+	});
+
+	/** Whether `kept` is done inside 200 ms. */
+	const doneSoon = (kept: Promise<unknown>): Promise<string> =>
+		Promise.race([kept.then(() => "done"), quietFor(40).then(() => "waiting")]);
+
+	// The round on #12462: the rows of a round that ends at once all go
+	// in the first write, and each but the first then waited out the
+	// pace for a write that took nothing.
+	it("say a round's rows that end at once are kept as the one write that takes them ends", async () => {
+		const { room, writes } = counted({ everyMs: 60_000, now: () => 5_000 });
+
+		const all = Promise.all(
+			["a", "b", "c", "d", "judge"].map((id) =>
+				room.keep(run("council-1", id), ctx),
+			),
+		);
+
+		expect([await doneSoon(all), writes()]).toEqual(["done", 1]);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(5);
+	});
+
+	// The same round: the pace was counted from a clock that a machine
+	// may set back, and a run then waited as long as it was set back.
+	it("hold a run no longer than the pace where the clock is set back", async () => {
+		let at = 1_000_000;
+		const { room, writes } = counted({ everyMs: 40, now: () => at });
+
+		await room.keep(run("council-1", "a"), ctx);
+		at = 0;
+		const held = await doneSoon(room.keep(run("council-1", "b"), ctx));
+		await room.settle();
+
+		expect([held, writes()]).toEqual(["done", 2]);
+	});
+
+	it("write at once again when the pace has passed", async () => {
+		let at = 0;
+		const { room, writes } = counted({ everyMs: 60_000, now: () => at });
+
+		await room.keep(run("council-1", "a"), ctx);
+		at = 60_000;
+		const next = await doneSoon(room.keep(run("council-1", "b"), ctx));
+
+		expect([next, writes()]).toEqual(["done", 2]);
+	});
+
 	// The same round, A: the quest was asked for as the write came, once
 	// for every run that waited.
 	it("go each to the quest its session was on as it was recorded", async () => {
@@ -458,6 +547,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 			machine: () => "room-4",
 			log: (_dir, line) => logged.push(line),
 			lock: (quest) => join(root, "state", quest),
+			everyMs: 0,
 		});
 		const reader = (quest: string, dir: string) =>
 			createBeside({

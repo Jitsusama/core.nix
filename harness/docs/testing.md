@@ -262,6 +262,46 @@ allow the new value beside the old, then the one that sets it. The
 rule's header says what it leaves free: `paths`, the TypeScript the
 lock pins, pnpm's own settings, and the script that runs the type
 check, of which the gate runs the head's own copy.
+A second rule with no list holds the other checks whole
+(`tests/package/code/the-checks-stay-whole.test.ts`): the script each
+name the gates run runs (`pnpm lint`, `knip`, `load-check` and
+`test:host`), with none set to run before or after it, and the files
+that decide which files a lane runs, which lanes there are and
+whether a failure counts: `vitest.config.ts`,
+`vitest.browser.config.ts` and `tests/setup/scripts-as-text.ts`, the
+plugin both load. Each is held whole, by a digest of its text, since
+a line that matters can be undone from anywhere in its file. The
+rule also holds the package's name, each name in the process lane's
+list to a file of that path, and every whole-host suite to that list.
+So a head can name one more test at the end of the process lane's
+list, or one more file at the end of those whose change reruns every
+test, which change no digest. By a change to those scripts or those
+three files it can't have a name run something else, take a test the
+list held out of the process lane, or have a failed case asked again;
+nor can it add a config vitest would find by itself. Held is what
+the older entry the rule keeps of a file holds: the change that
+changes a file takes the entry before out of the rule, and until it
+has, that entry's text and every test named since are one change
+away, which is its reader's to refuse. A held file
+changes in two changes: the first puts its new entry in the rule,
+which the refusal names whole (the digest and, for
+`vitest.config.ts`, how many entries each of the two lists then has),
+and says what the file is to become, and the second changes the file,
+a comment in it too. The line that opens or closes one of the two
+lists takes three, the list leaving the rule and coming back, and for
+the process lane's list the first of them also has the rule read the
+list by the new line as by the old. Its
+header says what it leaves free: a test newly named for the process
+lane, or named since the digest was taken and taken out again; what
+a lane ran at a head cut before a held file changed, until that head
+is made again on main; a
+test's file emptied of its cases, or made a link, which the gate
+writes out as a file; a retry or a skip a
+test or a setup file asks for itself, and the setup files whole; a
+test moved to the browser lane, which no gate runs; the files the
+held scripts start and the tools the lock file resolves; knip's own
+config and pnpm's settings; and the script that runs vitest, of which
+the gate runs the head's own copy.
 Biome's config is held the same way, since Biome judges a head by the
 head's own `biome.jsonc`
 (`tests/package/code/lint-rules-stay-on.test.ts`): the preset that
@@ -288,8 +328,8 @@ no count holds is a reader's and a council's to catch: a case that
 skips itself as it runs, a `skipIf` or `runIf` with any condition but
 those two words, a skip kept under another name and then given more
 cases, a case deleted from a file that stays, an assertion made to ask
-less, and a test file that `vitest.config.ts` is made to leave out of
-its lanes.
+less, and a test file left out of the lanes by a road the header of
+`the-checks-stay-whole.test.ts` lists as free.
 The merge is made in a repository of the gate's own, so no config or
 attributes of the checkout's or the person's shape it. The tree is each
 file's blob, as code-health reads it: no attributes apply, a link is a

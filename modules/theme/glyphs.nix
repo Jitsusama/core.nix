@@ -1944,6 +1944,46 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyUnslingingB;
   };
+  # Turning about with both: square to him between a stride one way and a stride the
+  # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
+  # laid OVER him where that one has it (the middle of its top edge at column 16, row
+  # 19). The bag hangs at his hip past the letter's edge, columns 19 to 30, its strap
+  # up to his shoulder and his tail's tip over it, so neither is lost as he turns:
+  # shown as drawn, then mirrored.
+  puppyBearingAbout = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingAbout;
+  };
+  # His gallop with a letter held and the bag on, for a far way in with somebody
+  # waiting: puppyBolting's legs under puppyBearingA's head, trunk and bag, so the
+  # letter's place is the carry's (column 10, row 18), and a row lower in B (row 19),
+  # where the whole of him is stretched out a row lower as puppyBoltingB is.
+  puppyRushingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingA;
+  };
+  puppyRushingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingB;
+  };
+  puppyRushingC = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingC;
+  };
+  puppyRushingD = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyRushingD;
+  };
   # Sat up offering a letter to Joel, for what waits on him (Joel, 2026-12-15 19:39Z:
   # "he just starees at me"): his three-quarter sit, never square on, his head up as he
   # carries, a row down and two columns in over his chest, his jaws a row apart for
