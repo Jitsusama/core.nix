@@ -1,9 +1,10 @@
 /**
  * The words of a presence only a person reads (its footer's words, its
- * usage and its step), told at most once in 30 s: the first at once,
- * the last when the time is up, and at once with any move of what a
- * node acts on. Each telling costs the node a round of every watch, so
- * a case here counts tellings as well as reading what was told.
+ * usage and its step), told for themselves at most once in 30 s: the
+ * first at once, the last when the time is up, and at once with any
+ * move of what a node acts on. Each telling costs the node a round of
+ * every watch, so a case here counts tellings as well as reading what
+ * was told.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,12 +54,17 @@ const line = (meter: string, model = "opus"): SaidFooter => ({
 	right: [{ text: meter, rank: 10 }],
 });
 
-/** A peer under `root` on the test's clock, and each presence it tells. */
-const telling = () => {
+/**
+ * A peer under `root` on the test's clock, and each presence it tells.
+ * `title` is read at each telling, so one that throws is a telling
+ * that does.
+ */
+const telling = (title?: () => string | undefined) => {
 	const kept = createPresences(join(root, "presence"));
 	const told: Presence[] = [];
 	const at: Surroundings = {
 		...surroundingsAt(root),
+		...(title ? { title } : {}),
 		now: () => clock,
 		presences: {
 			...kept,
@@ -71,16 +77,34 @@ const telling = () => {
 	return { peer: localPeer(at), told, seen: () => kept.of(session) };
 };
 
+/**
+ * A peer that has this moment told words for themselves, its meter
+ * at 12%: what it says of them in the next 30 s is held.
+ */
+const wording = (title?: () => string | undefined) => {
+	const all = telling(title);
+	all.peer.setFooter(line("11%"));
+	all.peer.setFooter(line("12%"));
+	return all;
+};
+
+type Peer = ReturnType<typeof telling>["peer"];
+
 /** The meter each telling said. */
 const meters = (told: readonly Presence[]) =>
 	told.flatMap((one) => one.footer?.right.map((part) => part.text) ?? []);
+
+/** Today's usage with `turns` taken. */
+const usageOf = (turns: number) => ({
+	...noUsage(localDay(new Date(clock))),
+	turns: { today: turns },
+});
 
 describe("the words of a presence only a person reads", () => {
 	it("tells a run of a footer's words as its first and its last, the last when 30 s are up", () => {
 		// 16 December: a node was told a presence anew 293 times in 60 s by
 		// 70 sessions, 215 of them moving the footer (KP0L6A 88ed40be).
-		const { peer, told } = telling();
-		peer.setFooter(line("12%"));
+		const { peer, told } = wording();
 		const first = told.length;
 
 		pass(5_000);
@@ -89,29 +113,31 @@ describe("the words of a presence only a person reads", () => {
 		peer.setFooter(line("14%"));
 		expect(told.length, "words inside the 30 s are held").toBe(first);
 
-		pass(EVERY_MS - 10_000);
-		expect(meters(told)).toEqual(["12%", "14%"]);
+		// Half the pace would double what a node hears, so it is held
+		// to its last millisecond.
+		pass(EVERY_MS - 10_000 - 1);
+		expect(told.length, "the whole of them").toBe(first);
+		pass(1);
+		expect(meters(told)).toEqual(["11%", "12%", "14%"]);
 		pass(EVERY_MS);
 		expect(told.length, "and told once").toBe(first + 1);
 	});
 
 	it("tells words that move after a quiet 30 s at once", () => {
-		const { peer, told } = telling();
-		peer.setFooter(line("12%"));
+		const { peer, told } = wording();
 		pass(2_000);
 		peer.setFooter(line("13%"));
 		pass(EVERY_MS - 2_000);
-		expect(meters(told)).toEqual(["12%", "13%"]);
+		expect(meters(told)).toEqual(["11%", "12%", "13%"]);
 
 		pass(EVERY_MS);
 		peer.setFooter(line("14%"));
 
-		expect(meters(told)).toEqual(["12%", "13%", "14%"]);
+		expect(meters(told)).toEqual(["11%", "12%", "13%", "14%"]);
 	});
 
 	it("tells a step and a footer's words in the one telling, the step as it then stands", () => {
-		const { peer, told, seen } = telling();
-		peer.setFooter(line("12%"));
+		const { peer, told, seen } = wording();
 		peer.setBusy(true);
 		pass(EVERY_MS);
 		peer.setStep("read");
@@ -137,7 +163,59 @@ describe("the words of a presence only a person reads", () => {
 		expect(meters(told).at(-1)).toBe("13%");
 	});
 
-	it.each<[string, (peer: ReturnType<typeof telling>["peer"]) => void]>([
+	it("tells a run's first step at once, whatever words its start carried", () => {
+		// A row that says a session is busy and not at what is the one a
+		// person reads, and a run's start nearly always carries words: the
+		// usage its last run left, the meter since.
+		const { peer, told, seen } = wording();
+		pass(EVERY_MS - 1_000);
+		peer.setUsage(usageOf(3));
+		peer.setFooter(line("13%"));
+		peer.setBusy(true);
+		expect(meters(told).at(-1), "carried by its start").toBe("13%");
+		const begun = told.length;
+
+		pass(1_000);
+		peer.setStep("read");
+
+		expect(told.length).toBe(begun + 1);
+		expect(seen()?.step).toBe("read");
+	});
+
+	it("tells a run's first step when the 30 s are up, where words were told for themselves inside them", () => {
+		const { peer, seen } = wording();
+		pass(1_000);
+		peer.setBusy(true);
+		peer.setStep("read");
+		expect(seen(), "busy at once").toMatchObject({ busy: true });
+		expect(seen(), "its step held").not.toHaveProperty("step");
+
+		pass(EVERY_MS - 1_000 - 1);
+		expect(seen()).not.toHaveProperty("step");
+		pass(1);
+		expect(seen()?.step).toBe("read");
+	});
+
+	it("tells no step of a run that ends before its first is told, and its usage exact", () => {
+		// A node dates a session's idleness by its last turn, read from
+		// its usage: so it is exact whenever no run goes on.
+		const { peer, told, seen } = wording();
+		peer.setBusy(true);
+		peer.setStep("read");
+		const usage = usageOf(4);
+		peer.setUsage(usage);
+		const running = told.length;
+
+		pass(5_000);
+		peer.setBusy(false);
+
+		expect(told.length).toBe(running + 1);
+		expect(seen()).toMatchObject({ busy: false, usage });
+		expect(seen()).not.toHaveProperty("step");
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it.each<[string, (peer: Peer) => void]>([
 		["a run beginning", (peer) => peer.setBusy(true)],
 		[
 			"a job it waits on",
@@ -157,13 +235,9 @@ describe("the words of a presence only a person reads", () => {
 	])(
 		"tells %s at once, the held words with it, and nothing more after",
 		(_, move) => {
-			const { peer, told } = telling();
-			peer.setFooter(line("12%"));
+			const { peer, told } = wording();
 			pass(1_000);
-			const usage = {
-				...noUsage(localDay(new Date(clock))),
-				turns: { today: 3 },
-			};
+			const usage = usageOf(3);
 			peer.setUsage(usage);
 			peer.setFooter(line("13%"));
 			const held = told.length;
@@ -179,41 +253,61 @@ describe("the words of a presence only a person reads", () => {
 		},
 	);
 
-	it("tells who draws the line, a part's tone and a part coming or going at once", () => {
+	it("tells who draws the line, a part's tone, its rank and a part coming or going at once", () => {
 		// The session reads its own cell back to learn who draws its line
 		// and whether its node takes a tone, within seconds of saying so.
-		const { peer, seen } = telling();
-		peer.setFooter(line("12%"));
+		// Each step moves one of them and a word, and nothing else.
+		const { peer, seen } = wording();
+		const windows = (right: SaidFooter["right"]): SaidFooter => ({
+			...line("12%"),
+			drawn: false,
+			right,
+		});
 		pass(1_000);
 		peer.setFooter(line("13%"));
 		expect(seen()?.footer?.right[0]?.text, "the words are held").toBe("12%");
 
-		peer.setFooter({ ...line("13%"), drawn: false });
-		expect(seen()?.footer).toMatchObject({ drawn: false });
-
-		peer.setFooter({
-			...line("14%"),
-			right: [{ text: "14%", rank: 10, tone: "warning" }],
+		peer.setFooter(windows([{ text: "14%", rank: 10 }]));
+		expect(seen()?.footer, "who draws").toMatchObject({
+			drawn: false,
+			right: [{ text: "14%", rank: 10 }],
 		});
-		expect(seen()?.footer?.right).toEqual([
-			{ text: "14%", rank: 10, tone: "warning" },
+
+		peer.setFooter(windows([{ text: "15%", rank: 10, tone: "warning" }]));
+		expect(seen()?.footer?.right, "a tone").toEqual([
+			{ text: "15%", rank: 10, tone: "warning" },
 		]);
 
-		peer.setFooter({ ...line("15%"), right: [] });
-		expect(seen()?.footer?.right).toEqual([]);
+		peer.setFooter(windows([{ text: "16%", rank: 20, tone: "warning" }]));
+		expect(seen()?.footer?.right, "a rank").toEqual([
+			{ text: "16%", rank: 20, tone: "warning" },
+		]);
+
+		const coming = [
+			{ text: "17%", rank: 20, tone: "warning" as const },
+			{ text: "main", rank: 80 },
+		];
+		peer.setFooter(windows(coming));
+		expect(seen()?.footer?.right, "a part coming").toEqual(coming);
+
+		peer.setFooter(windows([{ text: "trunk", rank: 80 }]));
+		expect(seen()?.footer?.right, "a part going").toEqual([
+			{ text: "trunk", rank: 80 },
+		]);
 	});
 
 	it("tells a part its person set by hand at once, and never says which were", () => {
-		// A key that isn't echoed on the line reads as broken.
-		const { peer, told, seen } = telling();
-		peer.setFooter(line("12%"));
+		// A key that isn't echoed on the line reads as broken. A reader
+		// of another program drops a whole footer for a key it doesn't
+		// know, so what was told is read as it was told.
+		const { peer, told } = wording();
 		pass(1_000);
 		peer.setFooter(line("13%"));
 		expect(meters(told).at(-1), "the meter is held").toBe("12%");
 
 		peer.setFooter(line("13%", "sonnet"));
 
-		expect(seen()?.footer).toEqual({
+		expect(told.at(-1)?.footer).toEqual({
 			drawn: true,
 			left: [
 				{ text: "~/work", rank: 0 },
@@ -223,7 +317,7 @@ describe("the words of a presence only a person reads", () => {
 		});
 	});
 
-	it.each<[string, (peer: ReturnType<typeof telling>["peer"]) => void]>([
+	it.each<[string, (peer: Peer) => void]>([
 		["parks", (peer) => peer.park("/run/wake")],
 		["ends", (peer) => peer.end()],
 		["is put down mid-run, as a reload puts it down", (peer) => peer.dispose()],
@@ -233,10 +327,7 @@ describe("the words of a presence only a person reads", () => {
 		pass(EVERY_MS);
 		peer.setStep("read");
 		pass(5_000);
-		const usage = {
-			...noUsage(localDay(new Date(clock))),
-			turns: { today: 7 },
-		};
+		const usage = usageOf(7);
 		peer.setUsage(usage);
 		peer.setStep("bash");
 		expect(seen()?.step, "the step is held").toBe("read");
@@ -247,25 +338,41 @@ describe("the words of a presence only a person reads", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it("holds nothing of a session that parked or ended", () => {
+	it("tells the usage no telling carried yet as it is put down, with no word held", () => {
+		// A model call's usage is kept with no telling of its own, and a
+		// reload's next peer carries on from what this one last told.
+		const { peer, seen } = telling();
+		peer.setFooter(line("12%"));
+		const usage = usageOf(9);
+		peer.setUsage(usage);
+		expect(vi.getTimerCount(), "nothing waits to be told").toBe(0);
+
+		peer.dispose();
+
+		expect(seen()).toMatchObject({ usage });
+	});
+
+	it.each<[string, (peer: Peer) => void]>([
+		["parked", (peer) => peer.park("/run/wake")],
+		["ended", (peer) => peer.end()],
+	])("holds nothing of a session that %s", (_, stop) => {
 		const { peer, told } = telling();
 		peer.setBusy(true);
 		peer.setStep("read");
-		peer.park("/run/wake");
-		const parked = told.length;
+		stop(peer);
+		const stopped = told.length;
 
 		pass(1_000);
 		peer.setStep("bash");
 
 		expect(told.length, "told at once, since no clock of its runs on").toBe(
-			parked + 1,
+			stopped + 1,
 		);
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it("tells the whole of it at once when its file was written by another or swept away", () => {
-		const { peer, told, seen } = telling();
-		peer.setFooter(line("12%"));
+		const { peer, told, seen } = wording();
 		pass(1_000);
 		peer.setFooter(line("13%"));
 		const held = told.length;
@@ -275,5 +382,57 @@ describe("the words of a presence only a person reads", () => {
 
 		expect(told.length).toBe(held + 1);
 		expect(seen()?.footer?.right[0]?.text).toBe("13%");
+	});
+
+	it("tells at once the words a clock set back would hold for an hour", () => {
+		const { peer, told } = wording();
+
+		clock -= 3_600_000;
+		peer.setFooter(line("13%"));
+
+		expect(meters(told)).toEqual(["11%", "12%", "13%"]);
+	});
+
+	it("waits out what is left where its timer fires ahead of its clock", () => {
+		// Node's timers may fire a millisecond before the clock says so.
+		const { peer, told } = wording();
+		pass(1_000);
+		peer.setFooter(line("13%"));
+		const held = told.length;
+
+		clock += EVERY_MS - 1_000 - 1;
+		vi.advanceTimersByTime(EVERY_MS - 1_000);
+		expect(told.length, "not yet").toBe(held);
+		expect(vi.getTimerCount(), "and still due").toBe(1);
+
+		pass(1);
+		expect(meters(told).at(-1)).toBe("13%");
+	});
+
+	it("outlives a telling that throws, at its timer and as it is put down", () => {
+		// What a telling reads may throw once pi switched its session out,
+		// and a throw from a timer ends the process: on 29 and 22 October
+		// pi took one as an uncaught exception.
+		let gone = false;
+		const { peer, told } = wording(() => {
+			if (gone) throw new Error("this session was switched out");
+			return undefined;
+		});
+		pass(1_000);
+		peer.setFooter(line("13%"));
+
+		gone = true;
+		expect(() => pass(EVERY_MS)).not.toThrow();
+		expect(meters(told).at(-1), "its words untold").toBe("12%");
+
+		gone = false;
+		peer.setFooter(line("14%"));
+		expect(meters(told).at(-1), "told with the next said").toBe("14%");
+
+		pass(1_000);
+		peer.setFooter(line("15%"));
+		gone = true;
+		expect(() => peer.dispose()).not.toThrow();
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

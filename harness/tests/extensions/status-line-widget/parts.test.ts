@@ -115,18 +115,6 @@ describe("the line's fields as parts", () => {
 		]);
 	});
 
-	it("says which fields its person sets by hand: the model, how hard it thinks and the panel's height", () => {
-		// A presence holds a line's words half a minute; these it tells at
-		// once, since a key that isn't echoed on the line reads as broken.
-		const said = parts(facts({ panel: "▁▁", statuses: ["● mesh"] }));
-
-		const byHand = [...said.left, ...said.right]
-			.filter((part) => part.byHand)
-			.map((part) => part.rank);
-
-		expect(byHand).toEqual([RANK.model, RANK.thinking, RANK.panel]);
-	});
-
 	it("says the tone the line colours a field with, and none for a quiet one", () => {
 		const meter = (role: "muted" | "warning" | "alert") =>
 			parts(
