@@ -3,6 +3,10 @@
 The tests of what is sensed through the worker socket, past those in
 `../sensed.rs`, each a module of it that shares its helpers:
 
+- `found.rs`: what a reader says it found, read as it is written. A
+  line put as text under the one name the library keeps for a word's
+  text is the map its reader wrote, refused as that map is under any
+  other name, and the line its text spells moves nothing.
 - `node.rs`: what the node reads of itself, cells and machines,
   sensed by a `Sense` asked through the worker socket, as the node's
   own socket takes it. A process in a hold the node keeps is told

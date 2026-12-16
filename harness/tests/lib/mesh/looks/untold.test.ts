@@ -16,6 +16,7 @@ import {
 } from "../../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
+	keepByFault,
 	keepJudged,
 	type Landed,
 	toJudge,
@@ -23,6 +24,7 @@ import {
 	UNTOLD_WAIT_MS,
 	UNTOLD_WITHIN_MS,
 	untoldTelling,
+	wentByFault,
 } from "../../../../lib/mesh/looks/untold.ts";
 
 const QUEST = "QEST-20261201-ABC123";
@@ -107,6 +109,33 @@ describe("what the net does of a change found on trunk", () => {
 				undo: `revert ${COMMIT} on main, with -m 1 where it is a merge commit`,
 			},
 		});
+	});
+
+	// A merge typed in the shell after review_offer merge failed of it
+	// is the tool's fault, counted apart from a session's side road.
+	it("says an untold landing was by the tool's fault where it was marked so", () => {
+		const change = landed(MERGED);
+		expect(wentByFault(change.file), "before it is marked").toBe(false);
+
+		keepByFault([change], `${PULL}/`, NOON);
+
+		expect(wentByFault(change.file), "once marked").toBe(true);
+		expect(judge(change, { said: false, byFault: true }, NOON)).toMatchObject({
+			judged: "untold",
+			landing: { untold: true, byFault: true },
+		});
+		const unmarked = judge(change, { said: false, byFault: false }, NOON);
+		expect("landing" in unmarked && unmarked.landing).not.toHaveProperty(
+			"byFault",
+		);
+	});
+
+	it("marks nothing for a change the quest never proposed", () => {
+		const change = landed(MERGED);
+
+		keepByFault([change], "https://github.com/acme/widgets/pull/8", NOON);
+
+		expect(wentByFault(change.file), "the one it did propose").toBe(false);
 	});
 
 	it("names the change as its host's tools do where one claims it", () => {

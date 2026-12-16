@@ -74,6 +74,7 @@ pub fn surveyed_marking(
         reads: Reads::default(),
         parks: &parks,
         parked: (0, Vec::new()),
+        carried: disk_guard::carried::Held::default(),
         only,
         marks,
         pressed,

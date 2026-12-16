@@ -446,6 +446,20 @@ describe("a landing nobody who merged it said", () => {
 
 		expect(said).not.toHaveProperty("untold");
 	});
+
+	it("says it was by the tool's fault only where it is untold", () => {
+		const merge = { ref: "core.nix#1", what: "x", byFault: true } as const;
+
+		const untold = sayLanded(bus(), { ...merge, untold: true }, noon);
+		const told = sayLanded(bus(), merge, noon);
+
+		expect(untold).toMatchObject({ untold: true, byFault: true });
+		expect(isLanding(untold), "a landing still").toBe(true);
+		expect(told).not.toHaveProperty("byFault");
+		expect(isLanding({ ...untold, byFault: "yes" }), "a word for it").toBe(
+			false,
+		);
+	});
 });
 
 // Joel, 15 December, of the page that says only what waits on him

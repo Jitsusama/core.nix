@@ -3079,6 +3079,10 @@ on it: not the day's count, the five minutes after a carry, a
 session's pin, or a carry of it refused lately. A carry is judged
 again as it is asked, and may be refused then for what the look isn't
 told.
+Where its node may carry to no machine it hears of, none being one
+a carry goes to as said above, the session stays for that, and its
+`stays` says that rule and nothing of how full a machine is or how
+old its facts are.
 
 The day's carries are counted twice, and the larger counts. One count is
 what the node remembers: what it did since it began, and from when it

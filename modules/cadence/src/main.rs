@@ -60,6 +60,7 @@ mod axes;
 mod broke;
 mod builders;
 mod card;
+mod clone;
 mod commands;
 mod daily;
 mod day;
@@ -666,29 +667,25 @@ impl Core {
         Self::fetched_from(folder, CORE)
     }
 
-    /// [`Self::fetched`], its clone made from `origin`. A folder holding
-    /// no `HEAD` is no clone, and the clone is made inside it: a fence
-    /// that names the place read-only leaves an empty folder there on a
-    /// machine with no clone yet. The folder is made first, as git then
-    /// leaves it standing when a clone fails, and nothing here renames
-    /// over it or removes it, which would take a fence's hold off it for
-    /// the sessions running. One holding files and no `HEAD` git refuses
-    /// to clone into, and the tick fails saying so.
+    /// [`Self::fetched`], its clone made from `origin`. The clone is kept
+    /// cadence's own first ([`clone::kept`]), as the hour keeps it:
+    /// whatever git would obey there is removed before git is asked
+    /// anything, and where no clone stands one is made inside the folder,
+    /// over whatever a clone killed part way left. A fence that names the
+    /// place read-only leaves an empty folder there on a machine with no
+    /// clone yet, and nothing renames over that folder or removes it,
+    /// which would take the fence's hold off it for the sessions running.
+    /// The clone's config names no remote, so the fetch names `origin` by
+    /// its address.
     fn fetched_from(folder: &Path, origin: &str) -> io::Result<Self> {
         let dir = folder.join("core.git");
-        if !dir.join("HEAD").exists() {
-            fs::create_dir_all(&dir)?;
-            command(
-                "git",
-                &["clone", "--bare", "--quiet", origin, &dir.to_string_lossy()],
-            )?;
-        }
+        clone::kept(&dir, origin)?;
         let core = Self { dir };
         fetch_or_keep(|| {
             core.git(&[
                 "fetch",
                 "--quiet",
-                "origin",
+                origin,
                 "+refs/heads/main:refs/heads/main",
             ])
         });
@@ -1350,6 +1347,36 @@ mod tests {
         assert!(
             other.join("core.git").is_dir() && !other.join("core.git").join("HEAD").exists(),
             "a clone that failed took its folder away, or left what reads as a clone"
+        );
+        // A clone killed part way leaves files and no `HEAD`, which git
+        // won't clone into: the tick makes it whole itself, as nothing
+        // else would, and reads main by the origin's address, since a
+        // clone kept cadence's own names no remote.
+        fs::remove_file(dir.join("HEAD")).expect("its HEAD taken");
+        fs::write(dir.join("left"), "").expect("a stray file");
+        git_at(&origin, when, &commit);
+        let tip = git_at(&origin, when, &["rev-parse", "HEAD"]);
+        let core = Core::fetched_from(&folder, &origin.to_string_lossy())
+            .expect("the tick mends a clone left part made");
+        let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
+        assert_eq!(
+            main.as_deref().map(str::trim),
+            Some(tip.as_str()),
+            "a clone left part made wasn't made whole, so core's main was never read"
+        );
+        assert!(
+            !dir.join("left").exists(),
+            "what a clone left part made held was kept in the one made"
+        );
+        git_at(&origin, when, &commit);
+        let tip = git_at(&origin, when, &["rev-parse", "HEAD"]);
+        let core = Core::fetched_from(&folder, &origin.to_string_lossy())
+            .expect("the tick reads a clone that stands");
+        let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
+        assert_eq!(
+            main.as_deref().map(str::trim),
+            Some(tip.as_str()),
+            "a clone that names no remote wasn't fetched from its origin's address"
         );
     }
 

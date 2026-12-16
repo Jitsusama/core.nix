@@ -115,8 +115,9 @@ export default function observabilityWorkflow(pi: ExtensionAPI) {
 		unregister?.();
 		unregister = null;
 		// Let in-flight writes reach disk before the store closes, so
-		// a run recorded moments before shutdown is not dropped.
-		await Promise.allSettled([...pendingWrites]);
+		// a run recorded moments before shutdown is not dropped: what
+		// waits for its quest's table is written now, not at its pace.
+		await Promise.allSettled([beside.settle(), ...pendingWrites]);
 		const closing = store;
 		store = null;
 		if (closing) {

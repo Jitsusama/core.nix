@@ -523,13 +523,44 @@ or launchd, and [`home.nix`][2] the account's.
   home or ends elsewhere,
   so a quest once carried is held until its mark goes, and one is
   never removed by hand, since the share carries a removal to the
-  machine that may yet read it; no line counts what the marks hold
-  or says at a survey that one holds; a quest that is over gives up
+  machine that may yet read it. What the marks hold is counted, so
+  scratch held for quests worked elsewhere is a class read from rows:
+  a whole survey journals a `carried` line with how many quests the
+  marks hold (`quests`), what those hold beside their `tmp/`
+  (`bytes`), how many entries there no survey has sized as they
+  stand (`unsized`, left out at none), how long before the survey
+  the oldest mark was written (`oldest_seconds`, where a mark's file
+  says) and `any_folder` where a source's machine couldn't be named,
+  so a mark in any machine's folder held; `disk-guard journal` shows
+  it as a row, held, carried. The line is written when it isn't what
+  the guard last said, and once more,
+  saying none, when the marks are gone: a mark stands for weeks and
+  a survey comes many times a day. An entry is sized by when it
+  itself last changed, which one look at it reads, so a held quest
+  costs a survey a listing of its workspace and a look at each entry
+  beside `tmp/`; one of no known size is walked only by a whole
+  survey for a disk no pass presses, since any other has a pass or
+  a clear waiting on it, and is else counted as unsized; a write
+  deeper than the entry shows once its size is walked again for its
+  age. What an offer shares with a held quest is sized as it was,
+  the held being counted apart. A mark over fourteen days old is one
+  nobody took away or one forgotten: the survey's own line counts
+  them (`carried_old`) and names the first three by their paths
+  (`carried_old_first`), and so with what couldn't be read
+  (`carried_untold`, `carried_untold_first`), each left out at none,
+  and is written for them, when they aren't what was last said,
+  whatever else the survey has to say; the rest are named in no
+  line, and `disk-guard journal --json` shows the paths. A mark's
+  age is its file's, as whoever wrote or copied it left it: one
+  dated ahead is never old. The guard removes none and tells nobody
+  beyond its journal. A quest
+  that is over gives up
   its whole workspace, marks and all, unless its ledgers share it;
   a machine given a new name reads the marks of its earlier carries
   as another machine's once its node has started under it, so what
-  those quests left goes by age, and no line says a survey couldn't
-  tell the machine's name and read every folder as its own; what a
+  those quests left goes by age, and a survey that couldn't tell the
+  machine's name says it read every folder as its own only where a
+  mark then held; what a
   carry lays on the machine it arrives at is held by nothing until
   its session lives there;
   and the trees of a carried quest are held by nothing.
@@ -1001,6 +1032,10 @@ or launchd, and [`home.nix`][2] the account's.
   the markers of parked sessions held as worked on (`parked`) and how
   many markers told less than one should (`parked_untold`), with the
   first three of them (`parked_untold_first`), each left out at none.
+  It's written too for a carry's mark over fourteen days old or one
+  unread (`carried_old`, `carried_untold` and the first three of
+  each), when those aren't what was last said, and a `carried` line
+  beside it says what the marks hold (workspaces, above).
   On 8 December a
   survey read 10 GB and no line said of what. A producer whose news its survey
   offered nothing, its folder gone, no folder, kept or holding a keep,

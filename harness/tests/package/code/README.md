@@ -33,6 +33,22 @@ runs main's copy of it beside the four, so a change that loosens one,
 or sets one the rule doesn't know, is refused by a rule it can't have
 changed. A setting changes in two changes: one that has the rule allow
 the new value beside the old, then the one that sets it.
+`the-checks-stay-whole.test.ts` has none either, and the gate runs
+main's copy of it the same way: it writes down what the other checks
+the gates run by name run (`pnpm lint`, `knip`, `load-check` and
+`test:host`), and holds whole, each by a digest of its text, the
+three files that set which tests a lane runs and how a failure
+counts: vitest's two configs and the plugin they load. So a change
+to those scripts or files that has a name run something else, takes a
+test the digest holds out of the process lane or has a failed case
+asked again is refused, wherever in them it is written. One more test
+named at the end of the process lane's list changes no digest, and
+is free to leave again until a digest is next taken and the entry
+before it has left the rule; any other change
+to a line the digest takes in lands in two changes, the first putting
+in the rule the entry the refusal names. Its header says what it
+leaves free, the setup files, a test's own retry, a test's file
+emptied or made a link, and the browser lane among them.
 `lint-rules-stay-on.test.ts` does the same for Biome's config, which
 judges a head by the head's own copy: every setting but the rules'
 levels is written in it, and a rule turned off, or lowered beneath the

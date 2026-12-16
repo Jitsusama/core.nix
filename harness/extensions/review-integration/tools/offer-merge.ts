@@ -9,7 +9,12 @@
  */
 
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	FAULT_ROAD_WITHIN,
+	faultRoadCommand,
+} from "../../../lib/core/github-cli/index.ts";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
+import { ownerRepoFromKey } from "../../../lib/core/review/index.ts";
 import {
 	type BranchEnding,
 	endMergedBranch,
@@ -22,6 +27,7 @@ import { areasOf } from "../../../lib/internal/session/changed-areas.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
 import { undoOf } from "../../../lib/internal/session/landing-undo.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
+import { sayMergeFaulted } from "../../../lib/internal/session/merge-faults.ts";
 import {
 	ownChangesBeside,
 	proposedOnThisMachine,
@@ -490,6 +496,41 @@ async function baseMovedWhileAsked(
 	return `${base.name} moved on origin from ${base.at.slice(0, 12)} to ${now.at.slice(0, 12)} while the merge was being approved, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`;
 }
 
+/** A host's own no to a request it understood, as `gh` words one. */
+const HOST_REFUSED = /\(HTTP 4\d\d\)/;
+
+/**
+ * What a merge that failed as the host was asked for it is thrown
+ * as: `error` itself where the host refused it, which a merge typed
+ * in the shell would be refused too, or where the shell's rule
+ * couldn't hold a merge to what this one passed. Otherwise the fault
+ * is said on `bus`, which lets this session type that one merge in
+ * the shell (lib/internal/session/merge-faults.ts), and the error
+ * says the command. By here the head, the line for the person, the
+ * repository's gate and the person's own say have all passed, and
+ * the shell's merge is held to the same head. It is held to no base:
+ * what it skips is a move of the base between the fault and the
+ * typed merge, which this tool refuses, so the road closes
+ * FAULT_ROAD_MS after the fault.
+ */
+function faulted(
+	error: unknown,
+	bus: EventBus | undefined,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+	head: string | undefined,
+	method: string | undefined,
+): unknown {
+	const said = messageOf(error);
+	const pull = ownerRepoFromKey(change.repo.key);
+	const number = Number(change.id);
+	if (!bus || !pull || !head || HOST_REFUSED.test(said)) return error;
+	const fault = { ...pull, number, head };
+	if (!sayMergeFaulted(bus, fault)) return error;
+	return new Error(
+		`${said} Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, ${FAULT_ROAD_WITHIN}, typed exactly so and alone: ${faultRoadCommand(fault, method)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+	);
+}
+
 /** Land the change. */
 export async function merge(
 	ctx: Parameters<Parameters<ExtensionAPI["registerTool"]>[0]["execute"]>[4],
@@ -556,11 +597,15 @@ export async function merge(
 
 	// Every commit an agent writes names the model and pi, the merge's
 	// own included (Joel, 2 December).
-	const outcome = await authoring.merge(change, {
-		...(method === undefined ? {} : { method }),
-		...(expectedHead === undefined ? {} : { expectedHead }),
-		trailer: coAuthorTrailer(ctx.model?.id ?? null),
-	});
+	const outcome = await authoring
+		.merge(change, {
+			...(method === undefined ? {} : { method }),
+			...(expectedHead === undefined ? {} : { expectedHead }),
+			trailer: coAuthorTrailer(ctx.model?.id ?? null),
+		})
+		.catch((error: unknown) => {
+			throw faulted(error, bus, change, expectedHead, method);
+		});
 
 	// This used to say `merged` whatever came back, which is true on a backend
 	// that merges when asked and a lie on one fronted by a queue, where the
