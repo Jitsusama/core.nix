@@ -23,7 +23,7 @@ use mycelium::carry::settle::Settles;
 use mycelium::carry::through::Through;
 use mycelium::client::Client;
 use mycelium::flow::Flows;
-use mycelium::group::{Group, Pattern};
+use mycelium::group::Pattern;
 use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
@@ -48,7 +48,7 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Draft, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Sprout,
+    Answer, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Saying, Sprout,
     StartsAct, Tell, title_refused,
 };
 use mycelium::{
@@ -70,6 +70,9 @@ mod began;
 #[path = "main/sprout_drawn.rs"]
 mod sprout_drawn;
 use began::{began_elsewhere, started_said};
+#[path = "main/sending.rs"]
+mod sending;
+use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
 use sharing::{Gift, Sharing, Unsharing};
@@ -969,11 +972,9 @@ enum Action {
     },
     /// Sends a message on the mesh, as a session would.
     ///
-    /// It goes to every group named, from who `--from` says.
-    #[command(
-        override_usage = "mycelium send [OPTIONS] --from <FROM> --text <TEXT>\n       <GROUPS>...",
-        after_help = "Example:\n  echo merged | mycelium send --from HARBOR --text - peer.kelp01"
-    )]
+    /// It goes to every group named, from who `--from` says, or
+    /// from this machine's node for the program `--program` names.
+    #[command(override_usage = sending::USAGE, after_help = sending::EXAMPLE)]
     Send(Sending),
     /// Prints the realms this realm's text may cross into.
     ///
@@ -1433,54 +1434,6 @@ enum ForgeAct {
         #[arg(long, env = "PI_MESH_SESSION", hide_env_values = true)]
         cell: Option<String>,
     },
-}
-
-/// What `mycelium send` sends, as its flags say it.
-#[derive(clap::Args)]
-struct Sending {
-    /// Who sends it.
-    #[arg(long)]
-    from: String,
-    /// What it asks of those who hear it: hold, question, finding, fyi
-    /// or pivot.
-    #[arg(long, value_parser = intent)]
-    intent: Option<Intent>,
-    /// The groups it goes to, such as `peer.4uhc5q`, or as the mesh
-    /// writes them: `@4UHC5Q`, `#quest/4uhc5q`.
-    #[arg(required = true, value_parser = Group::said)]
-    groups: Vec<Group>,
-    /// What is said, or `-` to read it from standard input, so it
-    /// never sits in a command line every process here can read.
-    #[arg(long)]
-    text: String,
-    /// The realm it is for, by a flow, if not this one.
-    #[arg(long = "to-realm")]
-    to_realm: Option<String>,
-    /// The id of the message it answers.
-    #[arg(long)]
-    re: Option<String>,
-    /// That it only proposes an answer to what --re names, for the
-    /// person behind those asked to confirm, so the ask stays open.
-    /// It stays in its realm, since a crossing strips it.
-    #[arg(long, requires = "re", conflicts_with = "to_realm")]
-    proposes: bool,
-}
-
-impl Sending {
-    /// The draft the node is asked to send, and the text it says, still
-    /// to be read where it is `-`.
-    fn drafted(self) -> (Draft, String) {
-        let draft = Draft {
-            from: self.from,
-            groups: self.groups,
-            intent: self.intent,
-            text: String::new(),
-            re: self.re,
-            realm: self.to_realm,
-            proposes: self.proposes,
-        };
-        (draft, self.text)
-    }
 }
 
 /// Which machines a cut names.
@@ -4291,8 +4244,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             lines: Lines,
         } => tabled::read(reads, &Request::Messages { groups, limit }),
         Action::Send(sending) => {
-            let (draft, text) = sending.drafted();
-            send(&socket, draft, text)
+            let (said, text) = sending.said();
+            send(&socket, said, text)
         }
         Action::Flows(Lines) => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
@@ -4340,13 +4293,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     ran.map(|()| ExitCode::SUCCESS)
 }
 
-/// Sends `draft` through the node at `socket`, saying what `text`, or
+/// Sends `said` through the node at `socket`, saying what `text`, or
 /// standard input where it is `-`, says (`said_text`).
-fn send(socket: &Path, mut draft: Draft, text: String) -> io::Result<()> {
-    draft.text = said_text(text, io::stdin().lock())?;
-    let proposes = draft.proposes;
+fn send(socket: &Path, mut said: Saying, text: String) -> io::Result<()> {
+    said.draft.text = said_text(text, io::stdin().lock())?;
+    let proposes = said.draft.proposes;
     // A flow may refuse it, so the node's answer is read whole.
-    let answer = Client::connect(socket)?.answer(&Request::Send(draft))?;
+    let answer = Client::connect(socket)?.answer(&Request::Send(said))?;
     let kept = kept_as_asked(proposes, &answer);
     // A lost proposal fails though its reader has gone, since the
     // message went all the same.
@@ -12223,12 +12176,13 @@ mod tests {
     }
 
     use super::{
-        Action, Command, Exit, Failure, Group, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, Went,
-        asked_of, asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining,
-        held_through, in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake,
-        need, not_held, orchestrates, processes_here, reader_left, run_where_taken, said_text,
-        swarm_asked, tree, width, within, words_of, write_line,
+        Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, Went, asked_of,
+        asked_wrongly_by, demand_given, ended_line, followed, gone_before_joining, held_through,
+        in_place, is_asked_wrongly, journal_marked, kept_as_asked, kit, mistake, need, not_held,
+        orchestrates, processes_here, reader_left, run_where_taken, said_text, swarm_asked, tree,
+        width, within, words_of, write_line,
     };
+    use mycelium::group::Group;
     use mycelium::placement::{Need, Work};
 
     // Round council-20261202T074457221-000004: an attach said only that
@@ -13212,6 +13166,9 @@ mod tests {
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
 
+    // The cases of the flag a send is said for a program by.
+    mod send_flags;
+
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {
         use super::run_once;
@@ -13586,7 +13543,7 @@ mod tests {
             Command::try_parse_from([send.as_slice(), words].concat())
                 .map(|parsed| match parsed.action {
                     Some(Action::Send(sending)) => {
-                        let (draft, _) = sending.drafted();
+                        let draft = sending.said().0.draft;
                         (draft.re, draft.realm, draft.proposes)
                     }
                     _ => panic!("{words:?} is no send"),

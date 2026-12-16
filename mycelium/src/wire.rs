@@ -57,6 +57,8 @@ pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 pub mod relayed_ended;
+mod saying;
+pub use saying::Saying;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -458,10 +460,8 @@ pub enum Request {
         /// At most this many.
         limit: usize,
     },
-    /// Send a message on the mesh, as a session would, or into another
-    /// realm by a flow, when it names one. A crossing is answered in
-    /// [`Answer`]'s shape, since it may be refused.
-    Send(Draft),
+    /// Send a message on the mesh, as [`Saying`] says it.
+    Send(Saying),
     /// The realms this realm's messages may go to, by its flows.
     Flows,
     /// Take a message another realm's node on this machine hands across
