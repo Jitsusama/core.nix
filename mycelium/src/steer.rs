@@ -30,7 +30,7 @@ use crate::hold;
 use crate::record::{Session, State};
 
 pub use acts::acts;
-use acts::{ACTS, ANSWERING, MACHINE, MOVES, PARK, WAKE};
+use acts::{ACTS, AGAIN, ANSWERING, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use waking::wake;
 
@@ -182,8 +182,8 @@ impl Steer {
 
     /// Whether it may go with a talk, which its session marks as taken up
     /// and answered: words, or an act a node delivers ([`ACTS`]) other
-    /// than a park, which carries only its act, time and asker. A wake,
-    /// which says nothing, is none of them.
+    /// than a park or an again, which carry only their act, time and
+    /// asker. A wake, which says nothing, is none of them.
     #[must_use]
     pub fn may_talk(&self) -> bool {
         match self.body.get("act").and_then(Value::as_str) {
@@ -1304,9 +1304,9 @@ mod tests {
                 .unwrap_or_default(),
             checked: false,
         };
-        // A park carries only its act, time and asker, a wake says
-        // nothing, and a carry a session asks of itself is no steer.
-        let silent = [PARK, WAKE, ordered::ITSELF];
+        // A park and an again carry only act, time and asker, a wake
+        // says nothing, and a carry a session asks of itself is no steer.
+        let silent = [PARK, AGAIN, WAKE, ordered::ITSELF];
         for act in acts() {
             let talks = !silent.contains(&act);
             assert_eq!(acting(act).may_talk(), talks, "whether {act} talks");

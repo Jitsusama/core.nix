@@ -1,5 +1,5 @@
-//! The acts a steer may name, and the shape of the one that carries
-//! nothing but when it was asked and who asks: a park.
+//! The acts a steer may name, and the shape of the two that carry
+//! nothing but when they were asked and who asks: a park and an again.
 
 use serde_json::{Map, Value};
 
@@ -14,9 +14,10 @@ use crate::carry::ordered;
 /// `value` or the person's words as `other`, or a look on the person's
 /// list, by its `look` id, with a choice's `value` only; park puts a
 /// session to sleep until something wakes it, saying when it was asked
-/// as `at` and nothing else. An ordered carry is an orchestrator's, never
-/// the person's (`carry::ordered`).
-pub(super) const ACTS: [&str; 10] = [
+/// as `at` and nothing else. An again asks a session to begin again on
+/// its own conversation ([`AGAIN`]). An ordered carry is an
+/// orchestrator's, never the person's (`carry::ordered`).
+pub(super) const ACTS: [&str; 11] = [
     "pause",
     "resume",
     "fill",
@@ -26,6 +27,7 @@ pub(super) const ACTS: [&str; 10] = [
     "move",
     "answer",
     PARK,
+    AGAIN,
     ordered::ACT,
 ];
 
@@ -39,6 +41,17 @@ pub fn acts() -> impl Iterator<Item = &'static str> {
 /// The act that parks a session, as the harness's parking steer reads it:
 /// `{"act": "park", "at": <when>, "from": <who>}`, and nothing more.
 pub(super) const PARK: &str = "park";
+
+/// The act that asks a session to begin again on its own conversation,
+/// by its harness's own checks: `{"act": "again", "at": <when>, "from":
+/// <who>}`, and nothing more. The session's harness judges it as it
+/// judges a harness laid on its machine, names its hold's next start
+/// itself (`AgainOwn`) and quits as parked, or stays and says to
+/// whoever asked what keeps it. The node only delivers the word: it
+/// names no start and ends no program for it. It is not a regrow, by
+/// which a node brings back, under a new hold, a session whose program
+/// no longer presents: an again is taken only by a program that runs.
+pub(super) const AGAIN: &str = "again";
 
 /// The `from` of a steer a program of the machine's wrote, as the
 /// harness reads it: in these letters and no others. Only such a steer
@@ -58,19 +71,19 @@ pub(super) const MOVES: [&str; 3] = ["attended", "background", "pi"];
 pub(super) const WAKE: &str = "wake";
 
 /// Whether `act` is one whose steer carries only its act, when it was
-/// asked and who asks: a park. It goes with no talk.
+/// asked and who asks: a park or an again. Neither goes with a talk.
 pub(super) fn bare(act: Option<&str>) -> bool {
-    act == Some(PARK)
+    matches!(act, Some(PARK | AGAIN))
 }
 
-/// Why `body`, whose act is `act`, isn't the park it says it is, where
-/// `act` is one ([`bare`]): it says when it was asked, as `at`, and
-/// carries only its act, `at` and `from`.
+/// Why `body`, whose act is `act`, isn't the park or the again it says
+/// it is, where `act` is either ([`bare`]): each says when it was asked,
+/// as `at`, and carries only its act, `at` and `from`.
 pub(super) fn bare_as_said(body: &Map<String, Value>, act: Option<&str>) -> Result<(), String> {
-    if !bare(act) {
+    let Some(act) = act.filter(|act| bare(Some(act))) else {
         return Ok(());
-    }
-    let named = "a park";
+    };
+    let named = if act == PARK { "a park" } else { "an again" };
     let at = body.get("at").and_then(Value::as_str).unwrap_or("");
     if at.trim().is_empty() {
         return Err(format!("{named} says when it was asked, as `at`"));

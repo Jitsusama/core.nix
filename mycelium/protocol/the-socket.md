@@ -8100,7 +8100,8 @@ practice.
 
 `"Steer"` puts `steer`, in the harness's own shape (`text`, an `act` of
 `pause`, `resume`, `fill`, `stop`, `close`, `carry`, `ordered-carry`,
-`move`, `answer` or `park`, a carry's `to`, the machine it goes to, with an
+`move`, `answer`, `park` or `again`, a carry's `to`, the machine it
+goes to, with an
 ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
@@ -8115,6 +8116,25 @@ beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later
 than its own clock, and writes it nowhere where that session rests
 parked (below).
+An `again` asks the session to begin again on its own conversation:
+the same program, the same session, started afresh by its hold. It
+is shaped as a park is, `at` and `from` beside its act and nothing
+more, and is refused with anything else in a park's words, named for
+itself. The node only delivers it. The session's harness judges it
+as it judges a harness laid on its machine: where its checks pass it
+names its hold's next start itself (`AgainOwn`, The Worker Socket)
+and quits as parked, and where one refuses it stays as it was; either
+way it says so to whoever asked, by a message to the address `from`
+names. A cell signs it with its own address, as it signs a `pause`.
+It opens no talk, as a park opens none. A node wakes no parked
+session for one, whenever it is dated, and writes it nowhere where
+that session rests parked, as a park that asks what is already so:
+a parked session runs no program to begin again, and begins again as
+it wakes. An `again` is not a regrow, by which a node brings back,
+under a new hold, a session whose program no longer presents. Every
+node a steer passes judges its act, so an `again` reaches a session
+only where each node on its way knows the word; an older one refuses
+it as an act that is none.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
