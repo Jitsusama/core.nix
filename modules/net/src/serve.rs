@@ -240,9 +240,12 @@ impl Served {
     /// house served now holds no such device, as after a round that
     /// couldn't read eero's record, nothing is served,
     /// but a thermostat's reading is kept for the next round that lists it
-    /// to judge, as one kept before. Where it holds the device with none of
-    /// the act's kind on it, nothing is served or kept. Either way the act
-    /// is still answered done, since its write landed.
+    /// to judge, as one kept before; a TV's keeps nothing. Where it holds
+    /// the device with none of the act's kind on it, nothing is served or
+    /// kept. Either way the act is still answered done, since its write
+    /// landed. `id` must be one the act found with its kind on it when it
+    /// began, as Home's acts find each device: a thermostat's reading is
+    /// kept on its word alone, and only a round listing the id gives it up.
     pub fn mended(&self, id: &str, mend: Mend<'_>) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = held.house.clone();
