@@ -4295,7 +4295,8 @@ home, as `src/reef`, is found under that account's home as
 node's own, which is closed to it; with no home recorded, the node's
 own is used. An agent's `"Run"` there reads the same home: a folder
 it names from home is found under it. One naming no folder, and told
-no scratch of its quest, begins in it where it is taken at the plain
+no scratch, its quest's or one kept for the machine that asked it
+(a run's `TMPDIR`, below), begins in it where it is taken at the plain
 fence, or where its command's first word names the realm's agent or
 `pi` bare. Taken strict with any other command it is refused by the
 machine that would run it, before anything runs, since that fence
@@ -4305,7 +4306,8 @@ name the folder of the work it's for: `mycelium run --folder DIR --
 COMMAND` ``; the log keeps it after `a run is refused:`. The
 person's run sent to a worker machine not booked here for him is run
 there as an agent's, so his plain run naming no folder begins in
-that home too.
+the scratch that machine keeps for his, and in that home only where
+it keeps none.
 A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
@@ -10614,7 +10616,17 @@ node said, taken only where that quest's ledger here names the
 asking machine among those sharing it, neither aside nor only above
 another, as for a shared quest's tree. That ledger names any
 linked machine that has once asked for a file of the quest, so it
-says which machines take part, not which are allowed. One a client
+says which machines take part, not which are allowed. An agent's run
+asked from another machine that names no `folder`, and no quest or
+one that isn't taken so, is told instead the `tmp` of a scratch this
+node keeps for the asking machine alone,
+`<scratch>/beside.<machine>/tmp`, a name no quest's id is, made as a
+quest's is, and begins there: it runs for no quest, and the one it
+named is its asker's own word, kept in its record as `"names"`. The
+home it began in before is one no fence lets a command take as its
+own, so it ended 126 having run nothing. One that runs the agent's
+own program is told no such scratch, and begins at home as its
+launcher expects. One a client
 here says is cleared, since only a node says it. Each folder below
 the scratch is made and opened without following a link, so the node
 makes nothing through a link; the path is what the run is told, and
@@ -10670,11 +10682,12 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by", "quest", "temporary",
-"untemporary"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "quest", "names",
+"temporary", "untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
-`"quest"` only where it runs for one, `"temporary"` the folder it
+`"quest"` only where it runs for one, `"names"` the quest its asker
+named where it runs for none, `"temporary"` the folder it
 was told as its `TMPDIR`, only on the machine running it, and
 `"untemporary"`, why, where that folder was refused there or no
 quest was proved for the session asking here, and `"asked_by"`
