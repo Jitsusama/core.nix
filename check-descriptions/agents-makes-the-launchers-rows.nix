@@ -223,7 +223,9 @@
   said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
-  is on screen, a node that doesn't answer said beside each of their headlines with
+  is on screen, what is watched at a pace alone made no oftener than it is told and made
+  for at once as a watch begins or one of it is told at once, a node that doesn't
+  answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
   while a page or a drawer shows a hold; and Carried is a place of its own, made as
   the contract writes it from the node's carries: a carry stuck or refused leading in
