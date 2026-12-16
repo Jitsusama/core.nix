@@ -1,16 +1,16 @@
 /**
  * The record of the changes a quest's sessions put up crosses a carry
  * with a session: its done file names each change its quest's record
- * keeps, how each landing was left, and the changes the session keeps
- * under its own name, and the machine it lands on keeps each beside
- * what it holds, before the session's log is placed.
+ * keeps, when each merged where it had, and the changes the session
+ * keeps under its own name, and the machine it lands on keeps each
+ * beside what it holds, marked as carried.
  */
 
 import {
 	existsSync,
 	mkdirSync,
-	readdirSync,
 	readFileSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -21,18 +21,17 @@ import {
 	proposedAlong,
 } from "../../../../lib/internal/carry/proposed-along.ts";
 import { carryRest } from "../../../../lib/internal/carry/rest.ts";
+import { carriedOf } from "../../../../lib/mesh/looks/carried.ts";
 import {
 	keepProposed,
 	keptProposed,
 	ownChangesBeside,
 	proposedFileOf,
 } from "../../../../lib/mesh/looks/own-changes.ts";
-import { ownChanges } from "../../../../lib/mesh/looks/own-landed.ts";
 import {
-	judgedOf,
-	keepJudged,
-	toJudge,
-} from "../../../../lib/mesh/looks/untold.ts";
+	keepStands,
+	ownChanges,
+} from "../../../../lib/mesh/looks/own-landed.ts";
 import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
 import { exec, folder, removeAll } from "./support/machines.ts";
 import { questHere, restingHome } from "./support/resting.ts";
@@ -46,8 +45,18 @@ const { carried, arriveAt } = arrivals(made);
 const change = (n: number): string =>
 	`https://github.com/kestrel/harbour/pull/${n}`;
 
-/** When a landing was judged on the machine left. */
-const JUDGED_AT = Date.parse("2026-12-15T19:40:52.000Z");
+/** When a change merged, as the machine left read it. */
+const MERGED_AT = Date.parse("2026-12-15T19:40:52.000Z");
+
+/** When the carry arrived. */
+const ARRIVED_AT = MERGED_AT + 3_600_000;
+
+/** Another quest than the one carried for. */
+const OTHER = "QEST-20261201-OTHER1";
+
+/** What becomes of a change that isn't kept, as every telling ends. */
+const STAYS =
+	"Each is still kept in the record of the machine it left, and a change it proposes again here is kept here then.";
 
 /** The file at `file`, as its bytes say it. */
 const written = (file: string): Record<string, unknown> =>
@@ -70,12 +79,25 @@ function fileOf(record: string, owner: string, url: string): string {
 }
 
 describe("what a session's carry names of what its quest put up", () => {
-	it("are the changes its quest's record keeps, how each landing was left, and its own", () => {
+	it("are the changes its quest's record keeps, when each merged, and its own", () => {
 		const { looks, record } = machine("left");
-		keepProposed(record, QUEST, [change(1), change(2)]);
+		keepProposed(record, QUEST, [change(1), change(2), change(3)]);
 		keepProposed(record, SESSION, [change(2)]);
-		keepProposed(record, "QEST-20261201-OTHER1", [change(9)]);
-		keepJudged(fileOf(record, QUEST, change(1)), "untold", JUDGED_AT);
+		keepProposed(record, OTHER, [change(9)]);
+		// The first merged with a time its host gave; the third on a host
+		// that gives none, so it merged when it was first read merged.
+		keepStands(
+			{ file: fileOf(record, QUEST, change(1)) },
+			{ state: "merged", readAt: MERGED_AT + 60_000, mergedAt: MERGED_AT },
+		);
+		keepStands(
+			{ file: fileOf(record, QUEST, change(3)) },
+			{ state: "merged", readAt: MERGED_AT + 5 },
+		);
+		keepStands(
+			{ file: fileOf(record, QUEST, change(2)) },
+			{ state: "open", readAt: MERGED_AT },
+		);
 
 		const along = proposedAlong(SESSION, QUEST, looks);
 
@@ -83,9 +105,12 @@ describe("what a session's carry names of what its quest put up", () => {
 		expect(
 			[...(along?.quest ?? [])].sort((a, b) => a.url.localeCompare(b.url)),
 		).toEqual([
-			{ url: change(1), told: { how: "untold", at: JUDGED_AT } },
+			{ url: change(1), merged: MERGED_AT },
 			{ url: change(2) },
+			{ url: change(3), merged: MERGED_AT + 5 },
 		]);
+		expect(along).not.toHaveProperty("more");
+		expect(along).not.toHaveProperty("unlisted");
 	});
 
 	it("are only its own where it has no quest", () => {
@@ -97,7 +122,7 @@ describe("what a session's carry names of what its quest put up", () => {
 		});
 	});
 
-	it("are no more than the most a done file names, of either", () => {
+	it("are no more than the most a done file names, of either, and it says how many it left", () => {
 		const { looks, record } = machine("left");
 		keepProposed(record, QUEST, [change(1), change(2), change(3)]);
 		keepProposed(record, SESSION, [change(1), change(2), change(3)]);
@@ -106,17 +131,40 @@ describe("what a session's carry names of what its quest put up", () => {
 
 		expect(along?.quest).toHaveLength(2);
 		expect(along?.session).toHaveLength(2);
+		expect(along?.more).toBe(2);
 	});
 
-	it("are nothing where neither keeps a change, or the record can't be listed", () => {
+	it("leave out a change spelled as no pull request's address, and count it as left", () => {
 		const { looks, record } = machine("left");
+		keepProposed(record, QUEST, [
+			change(1),
+			"https://github.com/kestrel/harbour",
+			`${change(2)}/files`,
+		]);
+
+		expect(proposedAlong(SESSION, QUEST, looks)).toEqual({
+			quest: [{ url: change(1) }],
+			more: 2,
+		});
+	});
+
+	it("are nothing where neither keeps a change", () => {
+		const { looks } = machine("left");
 
 		expect(proposedAlong(SESSION, QUEST, looks)).toBeUndefined();
+	});
 
-		// A file stands where the quest's folder would be.
-		mkdirSync(record, { recursive: true });
-		writeFileSync(join(record, QUEST), "");
-		expect(proposedAlong(SESSION, QUEST, looks)).toBeUndefined();
+	it("say that its quest's record couldn't be listed, and still name its own", () => {
+		const { looks, record } = machine("left");
+		keepProposed(record, SESSION, [change(3)]);
+		// A link to itself stands where the quest's folder would be, which
+		// no account can list.
+		symlinkSync(QUEST, join(record, QUEST));
+
+		expect(proposedAlong(SESSION, QUEST, looks)).toEqual({
+			session: [change(3)],
+			unlisted: true,
+		});
 	});
 });
 
@@ -144,12 +192,15 @@ describe("the changes a carried session's quest put up, in its done file", () =>
 	it("are what its machine's record holds of them", async () => {
 		const { looks, record } = machine("left");
 		keepProposed(record, QUEST, [change(1)]);
-		keepJudged(fileOf(record, QUEST, change(1)), "said", JUDGED_AT);
+		keepStands(
+			{ file: fileOf(record, QUEST, change(1)) },
+			{ state: "merged", readAt: MERGED_AT, mergedAt: MERGED_AT },
+		);
 
 		const done = await restCarried(looks);
 
 		expect(done.proposed).toEqual({
-			quest: [{ url: change(1), told: { how: "said", at: JUDGED_AT } }],
+			quest: [{ url: change(1), merged: MERGED_AT }],
 		});
 	});
 
@@ -161,9 +212,9 @@ describe("the changes a carried session's quest put up, in its done file", () =>
 });
 
 describe("the changes a carried session's quest put up, where it lands", () => {
-	/** A done file of the session carried for its quest, naming `proposed`. */
-	const handover = (proposed: unknown, quest = QUEST) => ({
-		session: SESSION,
+	/** A done file of `session` carried for its quest, naming `proposed`. */
+	const handover = (proposed: unknown, quest = QUEST, session = SESSION) => ({
+		session,
 		quest,
 		cwd: "src/app",
 		trees: [],
@@ -206,7 +257,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(left, "and nothing is said of them").toEqual([]);
 	});
 
-	it("count as the quest's own there, so a moved session's count doesn't begin again", () => {
+	it("are the quest's own there, beside what it kept", () => {
 		const { record, arriving } = landing();
 		keepProposed(record, QUEST, [change(7)]);
 
@@ -215,121 +266,225 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 			arriving,
 		);
 
-		expect(ownChanges(record, QUEST).map((one) => one.url)).toHaveLength(3);
-	});
-
-	it("arrive with how each landing was left, so none is said a second time", () => {
-		const { record, arriving } = landing();
-		const told = { how: "untold", at: JUDGED_AT };
-
-		keepArrivedProposed(
-			handover({ quest: [{ url: change(1), told }, { url: change(2) }] }),
-			arriving,
-		);
-
-		expect(judgedOf(fileOf(record, QUEST, change(1)))).toEqual(told);
-		expect(judgedOf(fileOf(record, QUEST, change(2)))).toBeUndefined();
-		// What the net would judge of the first, were it read as merged.
-		const merged = ownChanges(record, QUEST).map((one) => ({
-			...one,
-			stands: {
-				state: "merged" as const,
-				onTrunk: true,
-				mergeRead: true as const,
-				readAt: JUDGED_AT,
-				mergedAt: JUDGED_AT,
-			},
-		}));
 		expect(
-			toJudge(merged, JUDGED_AT + 3_600_000).map((one) => one.url),
-		).toEqual([change(2)]);
+			ownChanges(record, QUEST)
+				.map((one) => one.url)
+				.sort(),
+		).toEqual([change(1), change(2), change(7)]);
 	});
 
-	it("leave a change kept there as it is spelled there, and a judgement that stands there", () => {
-		const { record, left, arriving } = landing();
-		const spelled = "https://GitHub.com/Kestrel/Harbour/pull/1";
-		keepProposed(record, QUEST, [spelled]);
-		keepJudged(fileOf(record, QUEST, spelled), "said", JUDGED_AT - 5);
+	it("are each marked as carried, with when it arrived and when it merged", () => {
+		const { record, arriving } = landing();
 
 		keepArrivedProposed(
 			handover({
-				quest: [{ url: change(1), told: { how: "untold", at: JUDGED_AT } }],
+				quest: [{ url: change(1), merged: MERGED_AT }, { url: change(2) }],
+				session: [change(2)],
 			}),
 			arriving,
+			undefined,
+			ARRIVED_AT,
 		);
 
-		expect(keptProposed(record, [QUEST])).toEqual([spelled]);
-		expect(judgedOf(fileOf(record, QUEST, change(1)))).toEqual({
-			how: "said",
-			at: JUDGED_AT - 5,
+		expect(carriedOf(fileOf(record, QUEST, change(1)))).toEqual({
+			at: ARRIVED_AT,
+			merged: MERGED_AT,
+		});
+		expect(carriedOf(fileOf(record, QUEST, change(2)))).toEqual({
+			at: ARRIVED_AT,
+		});
+		expect(carriedOf(fileOf(record, SESSION, change(2)))).toEqual({
+			at: ARRIVED_AT,
+		});
+	});
+
+	it.each([
+		["later than the arrival", ARRIVED_AT + 1],
+		["before any time", -1],
+		["no whole number", 1.5],
+		["no number", "then"],
+	])("are marked with no merge time where the one named is %s", (_, merged) => {
+		const { record, left, arriving } = landing();
+
+		keepArrivedProposed(
+			handover({ quest: [{ url: change(1), merged }] }),
+			arriving,
+			undefined,
+			ARRIVED_AT,
+		);
+
+		expect(carriedOf(fileOf(record, QUEST, change(1)))).toEqual({
+			at: ARRIVED_AT,
 		});
 		expect(left).toEqual([]);
 	});
 
-	it("pass over what names no change, and keep a change whose judgement doesn't read", () => {
+	it("leave a change kept there as it is spelled there, and unmarked", () => {
+		const { record, left, arriving } = landing();
+		const spelled = "https://GitHub.com/Kestrel/Harbour/pull/1";
+		keepProposed(record, QUEST, [spelled]);
+
+		keepArrivedProposed(
+			handover({ quest: [{ url: change(1), merged: MERGED_AT }] }),
+			arriving,
+			undefined,
+			ARRIVED_AT,
+		);
+
+		expect(keptProposed(record, [QUEST])).toEqual([spelled]);
+		expect(
+			carriedOf(fileOf(record, QUEST, change(1))),
+			"a change this machine's own tool put up is judged as one",
+		).toBeUndefined();
+		expect(left).toEqual([]);
+	});
+
+	it("leave the mark an earlier arrival made as it is", () => {
+		const { record, arriving } = landing();
+		const first = handover({ quest: [{ url: change(1) }] });
+
+		keepArrivedProposed(first, arriving, undefined, ARRIVED_AT);
+		keepArrivedProposed(first, arriving, undefined, ARRIVED_AT + 60_000);
+
+		expect(carriedOf(fileOf(record, QUEST, change(1)))).toEqual({
+			at: ARRIVED_AT,
+		});
+	});
+
+	it.each([
+		["a host alone", "https://github.com"],
+		[
+			"a repository, which would refuse every look beneath it",
+			"https://github.com/kestrel/harbour",
+		],
+		["a folder of documents", "https://docs.example.com/document/d"],
+		["a pull request's tab", `${change(4)}/files`],
+		["an address with a query", `${change(4)}?w=1`],
+		["two lines", `${change(4)}\n${change(5)}`],
+		["an address with a space in it", `${change(4)} x`],
+		["an address ending in a mark no list draws", `${change(4)}\u202e`],
+		[
+			"an address past the most characters",
+			`https://github.com/kestrel/${"x".repeat(300)}/pull/4`,
+		],
+		["another scheme", "ftp://github.com/kestrel/harbour/pull/4"],
+		["a number", 7],
+	])("pass over %s as no pull request's address", (_, url) => {
 		const { record, left, arriving } = landing();
 
 		keepArrivedProposed(
-			handover({
-				quest: [
-					{ url: "https://github.com" },
-					{ url: `${change(4)}\nhttps://github.com/kestrel/harbour/pull/5` },
-					{ url: `${change(6)}/${"x".repeat(3_000)}` },
-					{ url: 7 },
-					"no change at all",
-					{ url: change(8), told: { how: "shouted", at: JUDGED_AT } },
-					{ url: change(9), told: { how: "said", at: "then" } },
-				],
-				session: [change(8), "ftp://kestrel/harbour/pull/1", 3],
-			}),
+			handover({ quest: [{ url }, { url: change(8) }], session: [url] }),
 			arriving,
 		);
 
-		expect(keptProposed(record, [QUEST]).sort()).toEqual([
-			change(8),
-			change(9),
-		]);
-		expect(keptProposed(record, [SESSION])).toEqual([change(8)]);
-		expect(
-			readdirSync(join(record, QUEST)).filter((name) => name.endsWith(".told")),
-		).toEqual([]);
+		expect(keptProposed(record, [QUEST])).toEqual([change(8)]);
+		expect(keptProposed(record, [SESSION])).toEqual([]);
 		expect(left).toEqual([
-			`Of the 10 changes its done file says session ${SESSION} and its quest put up, 3 are kept here and 7 are not: 7 read as no change. Each is still kept in the record of the machine it left, and a change it proposes again here is kept here then.`,
+			`Of the 2 changes its done file says its quest put up and the 1 it says session ${SESSION} did, 1 and 0 are kept here; 2 are not: 2 read as no pull request's address. ${STAYS}`,
 		]);
+	});
+
+	it("pass over an entry of the quest's that is no record", () => {
+		const { record, left, arriving } = landing();
+
+		keepArrivedProposed(
+			handover({ quest: ["no change at all", { url: change(8) }] }),
+			arriving,
+		);
+
+		expect(keptProposed(record, [QUEST])).toEqual([change(8)]);
+		expect(left[0]).toMatch(/1 is not: 1 read as no pull request's address\./);
 	});
 
 	it("pass over the quest's where its done file names another quest than the one arrived for", () => {
 		const { record, left, arriving } = landing();
-		const other = "QEST-20261201-OTHER1";
 
 		keepArrivedProposed(
-			handover({ quest: [{ url: change(1) }], session: [change(2)] }, other),
+			handover({ quest: [{ url: change(1) }], session: [change(2)] }, OTHER),
 			arriving,
 		);
 
 		expect(existsSync(join(record, QUEST)), "the quest arrived for").toBe(
 			false,
 		);
-		expect(existsSync(join(record, other)), "the quest it names").toBe(false);
+		expect(existsSync(join(record, OTHER)), "the quest it names").toBe(false);
 		expect(keptProposed(record, [SESSION])).toEqual([change(2)]);
 		expect(left).toEqual([
-			`Of the 2 changes its done file says session ${SESSION} and its quest put up, 1 is kept here and 1 is not: 1 is its quest's, where its done file names another quest than the one it arrived for. Each is still kept in the record of the machine it left, and a change it proposes again here is kept here then.`,
+			`Of the 1 change its done file says its quest put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here; 1 is not: 1 is its quest's, where its done file names another quest than the one it arrived for. ${STAYS}`,
 		]);
 	});
 
-	it("keep no more than the most a done file names", () => {
+	it("pass over a change another quest's record there keeps, which stays that quest's", () => {
+		const { record, left, arriving } = landing();
+		keepProposed(record, OTHER, [change(1)]);
+
+		keepArrivedProposed(
+			handover({ quest: [{ url: change(1) }, { url: change(2) }] }),
+			arriving,
+		);
+
+		expect(keptProposed(record, [QUEST])).toEqual([change(2)]);
+		expect(keptProposed(record, [OTHER])).toEqual([change(1)]);
+		expect(left).toEqual([
+			`Of the 2 changes its done file says its quest put up and the 0 it says session ${SESSION} did, 1 and 0 are kept here; 1 is not: 1 is kept here by another quest. ${STAYS}`,
+		]);
+	});
+
+	it("pass over the session's where its done file names a quest as the session", () => {
 		const { record, left, arriving } = landing();
 
 		keepArrivedProposed(
-			handover({
-				quest: [{ url: change(1) }, { url: change(2) }, { url: change(3) }],
-			}),
+			handover({ session: [change(1)] }, QUEST, OTHER),
+			arriving,
+		);
+
+		expect(existsSync(join(record, OTHER)), "that quest's record").toBe(false);
+		expect(left).toEqual([
+			`Of the 0 changes its done file says its quest put up and the 1 it says session ${OTHER} did, 0 and 0 are kept here; 1 is not: 1 is its session's, where its done file names a quest as the session. ${STAYS}`,
+		]);
+	});
+
+	it("keep no more than the most a done file names, of either", () => {
+		const { record, left, arriving } = landing();
+		const three = [change(1), change(2), change(3)];
+
+		keepArrivedProposed(
+			handover({ quest: three.map((url) => ({ url })), session: three }),
 			arriving,
 			2,
 		);
 
 		expect(keptProposed(record, [QUEST])).toHaveLength(2);
-		expect(left[0]).toMatch(/1 came after the first 2, the most read/);
+		expect(keptProposed(record, [SESSION])).toHaveLength(2);
+		expect(left).toEqual([
+			`Of the 3 changes its done file says its quest put up and the 3 it says session ${SESSION} did, 2 and 2 are kept here; 2 are not: 2 came after the first 2, the most read. ${STAYS}`,
+		]);
+	});
+
+	it("say what its done file says it left on the machine it left", () => {
+		const { record, left, arriving } = landing();
+
+		keepArrivedProposed(
+			handover({ session: [change(1)], more: 3, unlisted: true }),
+			arriving,
+		);
+
+		expect(keptProposed(record, [SESSION])).toEqual([change(1)]);
+		expect(left).toEqual([
+			`Of the 0 changes its done file says its quest put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here. It says 3 more are kept on the machine it left that it doesn't name. It says its quest's record couldn't be listed on the machine it left, so it names none of it. ${STAYS}`,
+		]);
+	});
+
+	it("read a count of what was left that is no count as none", () => {
+		const { left, arriving } = landing();
+
+		keepArrivedProposed(
+			handover({ session: [change(1)], more: "many", unlisted: "yes" }),
+			arriving,
+		);
+		keepArrivedProposed(handover({ more: -4 }), arriving);
+
+		expect(left).toEqual([]);
 	});
 
 	it("keep nothing where its done file says nothing of them, or no record", () => {
@@ -344,21 +499,26 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(left).toEqual([]);
 	});
 
-	it("throw nothing where they can't be kept, and say what stopped it", () => {
-		// A file stands where the record would be, so the keeping fails.
+	it("keep the session's where the quest's can't be written, and say what stopped it", () => {
+		// A file stands where the quest's folder would be, so only the
+		// keeping under the quest fails.
 		const { record, left, arriving } = landing();
-		mkdirSync(join(record, ".."), { recursive: true });
-		writeFileSync(record, "");
+		mkdirSync(record, { recursive: true });
+		writeFileSync(join(record, QUEST), "");
 
-		keepArrivedProposed(handover({ quest: [{ url: change(1) }] }), arriving);
+		keepArrivedProposed(
+			handover({ quest: [{ url: change(1) }], session: [change(2)] }),
+			arriving,
+		);
 
+		expect(keptProposed(record, [SESSION])).toEqual([change(2)]);
 		expect(left).toHaveLength(1);
 		expect(left[0]).toMatch(
-			/^Of the 1 change its done file says session .* put up, 0 are kept here and 1 is not: 1 couldn't be written \(.+\)\. /,
+			/^Of the 1 change its done file says its quest put up and the 1 it says session .+ did, 0 and 1 are kept here; 1 is not: 1 couldn't be written \(.+\)\. Each is still kept /,
 		);
 	});
 
-	it("are kept as an arrival lands, before its log is placed", async () => {
+	it("are kept and marked by an arrival that ends whole", async () => {
 		const sent = await carried();
 		const done = doneFileOf(sent.from, SESSION);
 		writeFileSync(
@@ -366,7 +526,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 			JSON.stringify({
 				...written(done),
 				proposed: {
-					quest: [{ url: change(1), told: { how: "kept", at: JUDGED_AT } }],
+					quest: [{ url: change(1), merged: 1 }],
 					session: [change(1)],
 				},
 			}),
@@ -390,9 +550,6 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 			change(1),
 			change(1),
 		]);
-		expect(judgedOf(fileOf(record, QUEST, change(1)))).toEqual({
-			how: "kept",
-			at: JUDGED_AT,
-		});
+		expect(carriedOf(fileOf(record, QUEST, change(1)))?.merged).toBe(1);
 	});
 });
