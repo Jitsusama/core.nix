@@ -17,7 +17,7 @@
 //! home devices NAME mode WORD      set a thermostat's mode (homekit/)
 //! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
 //! home devices NAME read           ask a thermostat now (homekit/)
-//! home devices NAME pair|forget    pair a HomeKit accessory, or unpair it
+//! home devices NAME pair|forget    pair a HomeKit accessory or Apple TV; unpair an accessory
 //! home devices NAME press KEY      press a key on a TV's remote (television/)
 //! home devices NAME apps ...       a TV's apps, or open or close one
 //! home devices NAME wake           wake a TV from standby

@@ -3,6 +3,9 @@
 //! whole ask over loopback: the flood of junk, held to a clock and a
 //! network for its seconds, and the advert after junk, held to a network
 //! alone.
+//!
+//! Long because each way an answer can be malformed, late or for another
+//! service is its own scripted case, and they share one set of builders.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -16,7 +19,7 @@ use std::time::{Duration, Instant};
 use test_pace::Timed;
 
 use super::{
-    AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, TXT_ROUNDS, ask, gather,
+    AGAIN, Advertised, Heard, INSTANCES, Needs, Pairable, ROUNDS, Service, TXT_ROUNDS, ask, gather,
     question, read_name, read_until, waited_past,
 };
 
@@ -40,6 +43,35 @@ fn read(packet: &[u8]) -> Option<Advertised> {
     let mut heard = Heard::default();
     heard.hear(packet);
     heard.advertised()
+}
+
+#[test]
+fn an_ask_hears_only_the_service_it_asks_after() {
+    let mut apple_tvs = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+    apple_tvs.extend(name("Living Room._companion-link._tcp.local"));
+    // Its SRV: no priority or weight, port 49153, the root as its target.
+    apple_tvs.extend([
+        0, 33, 0x80, 1, 0, 0, 0, 120, 0, 7, 0, 0, 0, 0, 0xc0, 0x01, 0,
+    ]);
+    let heard_by = |service| {
+        let mut heard = Heard {
+            service,
+            ..Heard::default()
+        };
+        heard.hear(&apple_tvs);
+        heard.hear(&ecobees());
+        heard.advertised().map(|advertised| advertised.port)
+    };
+    assert_eq!(
+        heard_by(Service::COMPANION),
+        Some(49153),
+        "an ask after Companion Link hears the Apple TV, not the accessory beside it"
+    );
+    assert_eq!(
+        heard_by(Service::HAP),
+        Some(0x946b),
+        "an ask after HAP hears the accessory, not the Apple TV before it"
+    );
 }
 
 /// An answer as an ecobee gave one, its PTR, SRV and TXT, the SRV's
@@ -429,7 +461,7 @@ fn asked(
     let mut sent = Vec::new();
     let answer = gather(
         HALL,
-        needs,
+        (Service::HAP, needs),
         |question| {
             sent.push(question.to_vec());
             Ok(())
@@ -551,7 +583,7 @@ fn every_read_in_a_round_waits_for_the_one_deadline() {
     let reads = RefCell::new(Vec::new());
     let answer = gather(
         HALL,
-        Needs::Port,
+        (Service::HAP, Needs::Port),
         |_| {
             sends.borrow_mut().push(Instant::now());
             Ok(())

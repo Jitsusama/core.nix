@@ -40,7 +40,7 @@ use crate::television::kept::Unopened;
 use discover::Pairable;
 use forget::Unverified;
 pub use forget::{forget, here};
-use kept::Pairing;
+use kept::{Pairing, Shelf};
 use pairing::{Controller, Exchange, Missed, Refusal};
 use session::Session;
 use thermostat::{At, Mode, Thermostat};
@@ -48,7 +48,7 @@ use thermostat::{At, Mode, Thermostat};
 /// How long an accessory has to take the connection and answer each ask:
 /// an ecobee answers in well under a second, and pair-setup's SRP step,
 /// worked on its small processor, in a few.
-const ANSWERED: Duration = Duration::from_secs(20);
+pub(crate) const ANSWERED: Duration = Duration::from_secs(20);
 
 /// How long the daemon's minute waits on an accessory at each step: as
 /// long as it waits on a modem page, so one that stalls costs the round
@@ -59,7 +59,7 @@ pub const HEARD: Duration = Duration::from_secs(2);
 
 /// How long a whole answer may take where each read waits `wait`: a few
 /// reads' worth, so a peer trickling a byte inside each is still bounded.
-fn whole(wait: Duration) -> Duration {
+pub(crate) fn whole(wait: Duration) -> Duration {
     wait * 3
 }
 
@@ -99,7 +99,7 @@ pub fn code(typed: &str) -> Option<String> {
 }
 
 /// The accessory's address now, from eero.
-fn address(device: &Device) -> Result<IpAddr, Failure> {
+pub(crate) fn address(device: &Device) -> Result<IpAddr, Failure> {
     device
         .addresses
         .iter()
@@ -151,7 +151,12 @@ fn word_for(device: &Device) -> String {
 
 /// A connection to the accessory `name`, each connect, read and write on
 /// it given `wait`.
-fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<TcpStream, Failure> {
+pub(crate) fn connected(
+    name: &str,
+    address: IpAddr,
+    port: u16,
+    wait: Duration,
+) -> Result<TcpStream, Failure> {
     let unreached = |error: io::Error| {
         Failure::new(Exit::Unavailable, format!("{name} can't be reached")).because(because(&error))
     };
@@ -207,7 +212,7 @@ fn open(name: &str, said: Pairable) -> Result<(), Failure> {
 /// setup proves. An accessory refusing this machine's signature at M6
 /// says the same error, and is said so too, though only a fault in
 /// net's own signing would bring it.
-fn unpaired(name: &str, why: Missed) -> Failure {
+pub(crate) fn unpaired(name: &str, why: Missed) -> Failure {
     match why {
         Missed::Said(Missed::AUTHENTICATION) => Failure::new(
             Exit::Refused,
@@ -221,7 +226,7 @@ fn unpaired(name: &str, why: Missed) -> Failure {
 /// Joel. HAP's error 2 is said as verify says it, before the accessory
 /// proved itself; a step that knows otherwise says it itself, as
 /// `unpaired` and forget's remove-pairing do.
-fn missed(name: &str, missed: Missed) -> Failure {
+pub(crate) fn missed(name: &str, missed: Missed) -> Failure {
     let passing = missed.passing();
     match missed {
         Missed::Unreached(error) => {
@@ -343,10 +348,11 @@ fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
     })
 }
 
-/// The code typed in on stdin, asked for where stdin is a terminal.
-fn typed_in(context: &Context, name: &str) -> Result<String, Failure> {
+/// The code typed in on stdin, asked for as `asked` names it where stdin
+/// is a terminal.
+pub(crate) fn typed_in(context: &Context, asked: &str, name: &str) -> Result<String, Failure> {
     if context.can_ask() {
-        eprint!("The HomeKit code on {}'s screen: ", spaced(name));
+        eprint!("The {asked} on {}'s screen: ", spaced(name));
     }
     let mut line = String::new();
     io::stderr()
@@ -364,32 +370,13 @@ fn typed_in(context: &Context, name: &str) -> Result<String, Failure> {
 pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(), Failure> {
     let typed = match typed {
         Some(typed) => typed.to_owned(),
-        None => typed_in(context, &device.name)?,
+        None => typed_in(context, "HomeKit code", &device.name)?,
     };
     let code = code(&typed).ok_or_else(|| {
         Failure::new(Exit::Usage, "a HomeKit code is eight digits")
             .because("it shows on the accessory's own screen, or its label, as 123-45-678")
     })?;
-    let mac = mac(device)?;
-    if kept::open(mac)
-        .map_err(|why| unopened_for(device, &why))?
-        .is_some()
-    {
-        return Err(Failure::new(
-            Exit::Usage,
-            format!("{} is already paired with this machine", device.name),
-        ));
-    }
-    kept::can_keep(mac).map_err(|error| {
-        Failure::new(
-            Exit::Failed,
-            format!(
-                "net can't keep a pairing with {} here, so it didn't pair",
-                device.name
-            ),
-        )
-        .because(error.to_string())
-    })?;
+    let mac = unshelved(device, Shelf::HOMEKIT)?;
     let address = address(device)?;
     let advertised =
         discover::advert(address).map_err(|error| unadvertised(&device.name, &error))?;
@@ -421,14 +408,54 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
         controller,
         accessory,
     };
-    kept::keep(mac, &pairing).map_err(|error| {
+    shelved(context, device, (Shelf::HOMEKIT, mac), &pairing)
+}
+
+/// The hardware address `device`'s pairing goes on `shelf` by, where it
+/// has none there yet and one can be kept, so nothing is paired that
+/// can't be.
+pub(crate) fn unshelved(device: &Device, shelf: Shelf) -> Result<&str, Failure> {
+    let mac = mac(device)?;
+    if shelf
+        .open(mac)
+        .map_err(|why| unopened_for(device, &why))?
+        .is_some()
+    {
+        return Err(Failure::new(
+            Exit::Usage,
+            format!("{} is already paired with this machine", device.name),
+        ));
+    }
+    shelf.can_keep(mac).map_err(|error| {
+        Failure::new(
+            Exit::Failed,
+            format!(
+                "net can't keep a pairing with {} here, so it didn't pair",
+                device.name
+            ),
+        )
+        .because(error.to_string())
+    })?;
+    Ok(mac)
+}
+
+/// Keeps `pairing` with `device` on the shelf, by the hardware address
+/// `unshelved` gave, and says it's paired.
+pub(crate) fn shelved(
+    context: &Context,
+    device: &Device,
+    (shelf, mac): (Shelf, &str),
+    pairing: &Pairing,
+) -> Result<(), Failure> {
+    shelf.keep(mac, pairing).map_err(|error| {
         Failure::new(
             Exit::Failed,
             format!("{} paired, but net couldn't keep the pairing", device.name),
         )
         .because(format!(
-            "{error}; the accessory now holds a pairing net can't use, so disconnect it from \
-             HomeKit on its screen before pairing again"
+            "{error}; {} now holds a pairing net can't use, so remove this machine on its \
+             own screen before pairing again",
+            device.name
         ))
     })?;
     said(
@@ -441,7 +468,8 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
 /// A verified session with the paired accessory `device`.
 fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
     let mac = mac(device)?;
-    let pairing = kept::open(mac)
+    let pairing = Shelf::HOMEKIT
+        .open(mac)
         .map_err(|why| unopened_for(device, &why))?
         .ok_or_else(|| {
             Failure::new(

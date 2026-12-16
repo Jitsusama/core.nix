@@ -1,7 +1,8 @@
 //! The pairing exchanges against a stand-in accessory that works each step
 //! as HAP's accessory side does, so both halves are held to one reading of
 //! the spec, and a change to either shows here before a real thermostat
-//! refuses it.
+//! refuses it. Companion Link's cases (companion/link_tests.rs) pair the
+//! same stand-in through an Apple TV's frames.
 
 use num_bigint::BigUint;
 use ring::rand::SystemRandom;
@@ -21,16 +22,16 @@ fn seal(key: &[u8; 32], nonce: [u8; 12], plain: &[u8]) -> Vec<u8> {
 }
 
 /// An accessory's half of pair-setup and pair-verify, as HAP says it.
-struct Accessory {
+pub(crate) struct Accessory {
     code: String,
-    id: String,
+    pub(crate) id: String,
     pair: Ed25519KeyPair,
     salt: [u8; 16],
     secret: [u8; 32],
     /// The SRP key, once the code is proven.
     key: Option<Vec<u8>>,
     /// The controller it was paired with: its name and key.
-    paired: Option<(Vec<u8>, Vec<u8>)>,
+    pub(crate) paired: Option<(Vec<u8>, Vec<u8>)>,
     /// A verify under way: the shared secret and both fresh keys.
     verifying: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>,
     /// The keys a finished verify left.
@@ -61,7 +62,7 @@ enum Forge {
 }
 
 impl Accessory {
-    fn new(code: &str) -> Accessory {
+    pub(crate) fn new(code: &str) -> Accessory {
         let random = SystemRandom::new();
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&random).expect("a key");
         Accessory {
@@ -297,7 +298,7 @@ impl Exchange for Accessory {
     }
 }
 
-fn controller() -> Controller {
+pub(crate) fn controller() -> Controller {
     Controller::new(&SystemRandom::new()).expect("a controller")
 }
 
@@ -333,6 +334,28 @@ fn setup_with_the_right_code_leaves_each_side_holding_the_others_key() {
         accessory.paired,
         Some((controller.id.into_bytes(), ours)),
         "the accessory keeps the controller's name and key"
+    );
+}
+
+#[test]
+fn setup_begun_then_finished_with_the_code_pairs_as_setup_does() {
+    let mut accessory = Accessory::new("4821");
+    let controller = controller();
+    let begun = begin(&mut accessory).expect("begun");
+    assert_eq!(accessory.paired, None, "nothing is paired before the code");
+    let paired = finish(
+        &mut accessory,
+        &begun,
+        "4821",
+        &controller,
+        &SystemRandom::new(),
+    )
+    .expect("paired");
+    assert_eq!(paired.id, accessory.id, "net keeps the accessory's name");
+    assert_eq!(
+        accessory.paired.map(|(id, _)| id),
+        Some(controller.id.into_bytes()),
+        "the accessory keeps the controller, by a four-digit code typed after the first step"
     );
 }
 

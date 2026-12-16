@@ -871,6 +871,8 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   sealed as a TV's token is (`television/kept.rs` `keep_text`), under
   `$XDG_STATE_HOME/net/homekit/`, one file and one controller key per
   accessory, by its hardware address. The code is never kept.
+- An Apple TV pairs the same way over Companion Link (`src/companion/`),
+  its four-digit code shown once asked, kept under `net/apple-tv/`.
 - A thermostat is the `/accessories` answer's Thermostat service (`4A`),
   every type read in HAP's short form (`thermostat.rs`); an accessory
   with a temperature or occupancy sensor and no thermostat is a room
