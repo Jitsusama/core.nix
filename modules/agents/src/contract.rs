@@ -50,6 +50,13 @@ pub fn vouching(inputs: &mut Inputs) {
     vouching_read(inputs, read.unwrap_or(Value::Null));
 }
 
+/// Says in `realm` when the watch's status says it last read every
+/// log, as `vouching` then lays it: a case's word for the status, not
+/// for the collection, which holds no such key.
+pub fn status_read(realm: &mut Value, stamp: Value) {
+    realm["spend"]["logsReadAt"] = stamp;
+}
+
 /// The same, the status saying `read` as when its watch last read
 /// every log (`logsReadAt`), where that is anything at all.
 pub fn vouching_read(inputs: &mut Inputs, read: Value) {

@@ -136,6 +136,8 @@ fn the_part_sums_the_nodes_read_whole_and_steps_to_their_list() {
 #[test]
 fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
     let read = Read::new();
+    // The bar a node with two sessions busy says once it raises its own
+    // (the node's keeper, 16 December); one of before says the bar at rest.
     let mut busy = node(0.9, 40_000_000, 2);
     busy["bar"] = json!({"processor": 0.07, "read": 10_000_000, "written": 1_500_000});
     let nodes = [
@@ -378,7 +380,7 @@ fn a_node_is_held_to_its_bar_whatever_runs_and_is_over_only_past_it() {
     let mut fractional = node(0.004, 40_000, 0);
     fractional["written"] = json!(1_500_000.5);
     let nodes = [
-        ("harbour", node(0.12, 10_700_000, 0)),
+        ("harbour", node(0.12, 10_700_000, 3)),
         ("heron", node(0.05, 1_000_000, 0)),
         ("osprey", unsaid),
         ("tern", node(-0.5, 40_000, 0)),
@@ -390,8 +392,8 @@ fn a_node_is_held_to_its_bar_whatever_runs_and_is_over_only_past_it() {
     assert_eq!(
         row(&made, "row:footprint:node")["side"][0]["said"],
         "2 over the bar",
-        "one at its bar isn't over it, nor one whose figure can't be said; one that \
-         doesn't say how many sessions are busy is held to its bar all the same"
+        "one at its bar isn't over it, nor one whose figure can't be said; one with \
+         three sessions busy and one that doesn't say how many are held to their bars"
     );
     let list = place(&survey);
     let names = list.rows.iter().filter_map(|row| row["name"].as_str());

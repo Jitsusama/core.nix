@@ -245,6 +245,45 @@ mod tests {
         json!({"v": 1, "heartbeat": noon + secs, "title": "AI spend"})
     }
 
+    // Nothing but the status says when the watch last read every log,
+    // so what the last status read says of it is what stands.
+    #[test]
+    fn the_last_whole_read_is_what_the_last_status_read_says_in_text() {
+        let now = Instant::now();
+        let saying = |stamp: Value| {
+            let mut status = status(0.0);
+            status["logsReadAt"] = stamp;
+            Some(status)
+        };
+        let (first, later) = (json!("2026-11-10T12:00:00Z"), json!("2026-11-10T12:05:00Z"));
+        let beats = [
+            (saying(first.clone()), true),
+            (None, true),
+            (saying(later.clone()), false),
+            (saying(json!(1_794_312_000)), true),
+            (saying(later.clone()), true),
+            (Some(status(30.0)), true),
+        ];
+        let mut watch = Watch::default();
+        let read = beats.map(|(status, there)| {
+            watch.beat(status.as_ref(), there, (now, NOON));
+            watch.logs_read_at().cloned()
+        });
+        assert_eq!(
+            read,
+            [
+                Some(first.clone()),
+                Some(first.clone()),
+                Some(first),
+                None,
+                Some(later),
+                None
+            ],
+            "kept while no status is read or none is there; a number is no moment said; \
+             and a status that says none takes back the last"
+        );
+    }
+
     #[test]
     fn the_first_heartbeat_read_is_as_old_as_its_stamp_says() {
         let started = Instant::now() + Duration::from_hours(1);
