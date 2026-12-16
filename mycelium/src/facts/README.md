@@ -39,8 +39,8 @@ What `../facts.rs` keeps apart from itself for its length:
   said it, and what reads as a machine's name.
 - `own_node.rs`: what a machine's node of the realm itself takes of
   it: the counts that node keeps beside its socket, what a measure
-  makes of them, the bar a node at rest is held to, and how such a
-  word another machine's node said is read.
+  makes of them, the bar a node is held to and how each busy session
+  raises it, and how such a word another machine's node said is read.
 - `reached.rs`: the networks a machine reaches, as its record says
   them and as another machine's node reads them.
 - `runs_beside.rs`: the runs a machine takes for the machines beside

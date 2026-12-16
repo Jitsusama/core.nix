@@ -1985,10 +1985,14 @@ links over the same time, by the same tallies; `disk`, the bytes its
 state folder takes, sized as the node starts and once an hour;
 `busy_sessions`, the most sessions on the machine whose presence
 said busy at once over the seconds, so 0 is a node at rest; and
-`bar`, the most a node at rest may take over ten minutes, its
-`processor`, `read` and `written` as those are said: 0.05, 10000000
-and 1000000, a ruling of the crate's lead that rides here so that no
-reader keeps a copy. The share of a core is the node's process's
+`bar`, the most the node may take over ten minutes whatever runs on
+its machine, its `processor`, `read` and `written` as those are
+said: 0.05, 10000000 and 1000000 for a node at rest, and for each
+session of `busy_sessions` 0.01 more of a core and 250000 more
+written, to 0.15 and 5000000 at the most, `read` raised by none. It
+is a ruling of the crate's lead, and it rides here already raised so
+that no reader keeps a copy or works it out: a reader holds each
+figure to the bar as said, whether a session is busy or not. The share of a core is the node's process's
 alone; what it read and wrote, and its read calls, take in each
 process the node started, from when that one ended and the node took
 its ending, since its kernel counts them so. `sent` is a least: a
