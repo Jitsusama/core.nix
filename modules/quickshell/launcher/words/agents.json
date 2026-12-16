@@ -1148,6 +1148,7 @@
         "alsoMore": "and {more} more",
         "choices": "{choices}, or your own words",
         "only": "{choices}",
+        "ownOnly": "your own words",
         "takesOnly": "it takes only {choices}",
         "answered": "answered",
         "answeredTo": "{words} \u00b7 to: {asked}",
