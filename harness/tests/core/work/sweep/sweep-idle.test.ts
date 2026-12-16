@@ -521,9 +521,14 @@ describe("taking the snapshots a live session pinned and left", () => {
 		const setup = await setUp();
 		const nobodys = await leftAlone(setup, "nobodys", IDLE + HOUR);
 		const stoodIn = await leftAlone(setup, "stood-in", IDLE);
-		for (const { tree } of [nobodys, stoodIn]) {
-			rewrite(setup, tree, () => ({ owners: [], sessions: [] }));
-		}
+		// Such a record has no list of holders at all; one a later broker
+		// wrote with none in it reads the same.
+		rewrite(setup, nobodys.tree, () => ({ owners: undefined, sessions: [] }));
+		rewrite(setup, stoodIn.tree, () => ({ owners: [], sessions: [] }));
+		expect(
+			"owners" in (find(setup, nobodys.tree) ?? {}),
+			"the record lists holders",
+		).toBe(false);
 
 		const outcome = await sweepWhileOpen(setup, {
 			busyAmong: async () => new Set([stoodIn.tree]),

@@ -35,7 +35,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
 import type { Exec } from "../exec/index.ts";
-import { onlyDeleted } from "./history.ts";
+import { detachedAt, onlyDeleted } from "./history.ts";
 import { readPlain } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 
@@ -95,7 +95,8 @@ export function moveAside(
  * or anything `git status` says, untracked files included whatever the
  * repository's settings would hide. Where `deletedAt` names the commit
  * a snapshot was pinned at, files deleted and not staged keep it only
- * if its HEAD has left that commit ({@link onlyDeleted}).
+ * if its HEAD has left that commit or names a branch
+ * ({@link onlyDeleted}, {@link detachedAt}).
  */
 export async function whyGitKeeps(
 	exec: Exec,
@@ -128,9 +129,12 @@ export async function whyGitKeeps(
 	]);
 	if (status.code !== 0) return said(status);
 	if (status.stdout.trim() === "") return undefined;
-	if (deletedAt !== undefined && onlyDeleted(status.stdout)) {
-		const head = await exec("git", ["-C", aside, "rev-parse", "HEAD"]);
-		if (head.code === 0 && head.stdout.trim() === deletedAt) return undefined;
+	if (
+		deletedAt !== undefined &&
+		onlyDeleted(status.stdout) &&
+		(await detachedAt(exec, aside, deletedAt))
+	) {
+		return undefined;
 	}
 	return "it contains modified or untracked files";
 }

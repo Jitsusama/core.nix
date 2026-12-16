@@ -491,8 +491,14 @@ describe("taking the worktrees a live session left clean and pushed", () => {
 		const { tree, commit } = await pushedAndLeft(setup, "unowned", IDLE);
 		const record = setup.memory.recall().find((one) => one.path === tree);
 		if (record === undefined) throw new Error(`${tree} has no record`);
-		setup.memory.remember({ ...record, owners: [] });
+		// Such a record has no list of holders at all.
+		setup.memory.remember({ ...record, owners: undefined });
 		await leaveAlone(setup, tree, IDLE, []);
+		expect(
+			"owners" in
+				(setup.memory.recall().find((one) => one.path === tree) ?? {}),
+			"the record lists holders",
+		).toBe(false);
 
 		const outcome = await sweepWhileOpen(setup);
 

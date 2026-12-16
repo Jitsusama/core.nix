@@ -22,6 +22,7 @@ import { GLYPH } from "../../../extensions/work-integration/render.ts";
 import { seesEveryProcess } from "../../../lib/core/work/busy-among.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { GUARD_WORDS, strandedDir } from "../../../lib/core/work/stranded.ts";
+import { treeIdentity } from "../../../lib/core/work/tree.ts";
 import { gitRules } from "../../../lib/internal/sandbox/sandbox.ts";
 import { gitRun } from "../../../lib/internal/sandbox/tree-git.ts";
 import {
@@ -228,6 +229,46 @@ describe("reclaim", () => {
 			`${GLYPH.clean} No tree beside ${named} is going spare, against main.`,
 		);
 		expect(answer.details).toEqual({ ok: true, reclaimed: 0, setAside: 0 });
+	});
+
+	it("takes back an ended session's snapshot holding only files deleted and not staged", async () => {
+		// As the disk guard leaves one whose commit tracks a file in a
+		// folder it empties: the record's pin is what says it holds no more.
+		const commit = (await git(checkout(), "rev-parse", "HEAD")).trim();
+		const path = join(scratchDir(), "emptied");
+		await git(checkout(), "worktree", "add", "-q", "--detach", path, commit);
+		// This session's own owner, taken from a tree it really cut, under
+		// a pid no process can have: counted where this machine counts
+		// pids, so its holder reads as ended and not as one nobody can see.
+		await cut("topic");
+		const memory = createTreeMemory(treeRecordDir());
+		const ended = (memory.recall()[0]?.owners ?? []).map((owner) => ({
+			...owner,
+			pid: 2_147_483_646,
+		}));
+		memory.remember({
+			identity: treeIdentity({
+				intent: "snapshot",
+				repo: { key: "local:repo" },
+				purpose: "review",
+				commit,
+			}),
+			path,
+			providerId: "git-worktree",
+			owners: ended,
+			// A session on no mesh: a record naming none is kept while its
+			// git has moved since the boot.
+			sessions: ["ended-long-ago"],
+		});
+		rmSync(join(path, "README.md"));
+
+		const tidy = await work({ action: "tidy", tree: checkout() });
+		const reclaim = await work({ action: "reclaim", tree: checkout() });
+
+		expect(ended.length, "the cut recorded its owner").toBe(1);
+		expect(tidy.details).toMatchObject({ reclaimable: 1 });
+		expect(reclaim.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(existsSync(path), `${path} is taken back`).toBe(false);
 	});
 
 	it.runIf(machineCanSay)(

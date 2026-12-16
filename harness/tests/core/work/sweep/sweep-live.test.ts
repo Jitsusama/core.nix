@@ -224,7 +224,7 @@ describe("sweeping the trees whose sessions have ended", () => {
 		expect(outcome.kept.map((one) => one.path)).toEqual([claimed]);
 	});
 
-	it("never takes a tree whose record names nobody", async () => {
+	it("never takes as ended a tree whose record names nobody", async () => {
 		const { cut, sweep } = await setUp();
 		const unsaid = await cut("unsaid", ["-b", "unsaid", "@", "main"], []);
 

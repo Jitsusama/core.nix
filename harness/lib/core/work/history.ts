@@ -30,6 +30,26 @@ export function onlyDeleted(status: string): boolean {
 	return lines.length > 0 && lines.every((line) => line.startsWith(" D "));
 }
 
+/**
+ * Whether the tree at `path` stands on no branch at `commit`, read
+ * just before a snapshot's deleted files are passed over: on a branch
+ * such deletions are work begun there, and a HEAD that left the pin
+ * may be a commit only this tree's reflog holds, which goes with it.
+ */
+export async function detachedAt(
+	exec: Exec,
+	path: string,
+	commit: string,
+): Promise<boolean> {
+	const git = (...args: string[]) =>
+		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	// Git answers 1 and says nothing of a HEAD that names no branch; 0 is
+	// a branch, and anything else a read that failed, which keeps.
+	if ((await git("symbolic-ref", "--quiet", "HEAD")).code !== 1) return false;
+	const head = await git("rev-parse", "HEAD");
+	return head.code === 0 && head.stdout.trim() === commit;
+}
+
 /** One path git reports as changed, and how. */
 export interface ChangedPath {
 	path: string;
@@ -138,7 +158,8 @@ interface WorktreeAsk {
 	 * it. A detached tree at that commit whose only changes are files
 	 * deleted and not staged ({@link onlyDeleted}) is reported with
 	 * `deletedAt` and not as dirty, and asked what a clean one is. A
-	 * tree on a branch never is, nor any tree when absent.
+	 * tree on a branch never is, nor one a quest claims, nor any tree
+	 * when absent.
 	 */
 	readonly pinnedAt?: (path: string) => string | undefined;
 }
@@ -544,7 +565,12 @@ export function createGitHistory(deps: { exec: Exec }): WorkHistory {
 				]);
 				if (state.code !== 0) unread.add(path);
 				else if (state.stdout.trim() !== "") {
-					const pin = branch ? undefined : options.pinnedAt?.(path);
+					// Never of a tree a quest claims, which its session comes
+					// back to: what it deleted there may be work it had begun.
+					const pin =
+						branch || options.claimed?.(path) === true
+							? undefined
+							: options.pinnedAt?.(path);
 					if (
 						pin !== undefined &&
 						pin === commit &&

@@ -1198,8 +1198,15 @@ Files deleted from a snapshot and not staged are no change to it:
 its commit holds each. A snapshot at its pin whose status names only
 such files (`onlyDeleted`) is judged as a clean one by the idle rule,
 by the ended rules and by `tidy`, and is removed though git would
-refuse, its status and HEAD read again just before. Never a worktree
-on a branch, and never a snapshot with any other line. On 16 December
+refuse. Just before it goes its status is read again, and that its
+HEAD is still that commit and names no branch; `reclaim`, whose
+remove by force lifts git's refusal of a tree holding submodules
+too, also leaves one that holds any to git. Never a tree on a
+branch, where deletions are work begun; never a snapshot with any
+other line; and never one a quest claims, whose session comes back
+to it. The sweep's memory of statuses never serves such an answer,
+so no take begins on one a day old, and a take by this rule says so
+in its `why`, since git itself would have refused. On 16 December
 a Mac kept 30 snapshots of one repository for one line each, a file
 the repository tracks under a folder named `node_modules`, which the
 disk guard had emptied as an install. Its use is the latest of its

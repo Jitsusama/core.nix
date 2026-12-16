@@ -104,6 +104,58 @@ describe("taking back a snapshot whose only changes are files deleted and not st
 		expect(existsSync(`${tree}/notes.txt`), "its file is kept").toBe(true);
 	});
 
+	it("is left to git's refusal once its HEAD has left the pin", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		// Held by the tree's own HEAD and reflog alone, which go with it.
+		await git(tree, "commit", "-q", "--allow-empty", "-m", "made here");
+
+		const outcome = await reclaimTrees({ exec, mainPath: local }, [
+			{ path: tree, deletedAt: commit },
+		]);
+
+		expect(outcome.trees[0]?.kind).toBe("refused");
+		expect(existsSync(tree), `${tree} went`).toBe(true);
+	});
+
+	it("is left to git's refusal once it is put on a branch at its pin", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		// Deletions on a branch are work begun there, as a snapshot's are not.
+		await git(tree, "switch", "-q", "-c", "begun-since");
+
+		const outcome = await reclaimTrees({ exec, mainPath: local }, [
+			{ path: tree, deletedAt: commit },
+		]);
+
+		expect(outcome.trees[0]?.kind).toBe("refused");
+		expect(existsSync(tree), `${tree} went`).toBe(true);
+	});
+
+	it("is left to git's refusal where it holds a submodule's clone", async () => {
+		const inner = await freshRepo("reclaim-inner");
+		dirs.push(inner);
+		const local = await freshRepo("reclaim");
+		dirs.push(local);
+		const files = ["-c", "protocol.file.allow=always"];
+		await git(local, ...files, "submodule", "--quiet", "add", inner, "sub");
+		await writeFile(`${local}/test_module.js`, "// tracked\n");
+		await git(local, "add", "test_module.js");
+		await git(local, "commit", "-q", "-m", "a fixture and a submodule");
+		const commit = (await git(local, "rev-parse", "HEAD")).trim();
+		const tree = `${realpathSync(local)}/.wt/read`;
+		await git(local, "worktree", "add", "-q", "--detach", tree, commit);
+		await git(tree, ...files, "submodule", "--quiet", "update", "--init");
+		await rm(`${tree}/test_module.js`);
+
+		const outcome = await reclaimTrees({ exec, mainPath: local }, [
+			{ path: tree, deletedAt: commit },
+		]);
+
+		// The submodule's clone lies under the tree's own git folder, and
+		// what was made in it is held nowhere else.
+		expect(outcome.trees[0]?.kind).toBe("refused");
+		expect(existsSync(`${tree}/sub/.git`), "its submodule went").toBe(true);
+	});
+
 	it("is never offered of a tree on a branch", async () => {
 		const { local, tree, commit } = await repoWithEmptiedSnapshot();
 		await git(tree, "switch", "-q", "-c", "on-a-branch");

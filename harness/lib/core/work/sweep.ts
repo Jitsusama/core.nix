@@ -85,18 +85,27 @@ import {
 	clearGoing,
 	noteGoing,
 } from "./sweep-aside-going.ts";
+import {
+	ASIDE_CLAIMED,
+	ASIDE_UNPACED,
+	ASIDE_UNREAD,
+	ASIDE_UNRECORDED,
+	ASIDE_UNSETTLED,
+	NOT_ASIDE,
+	UNPUSHED_KEPT,
+} from "./sweep-aside-why.ts";
 import { dropSettledBranches } from "./sweep-branches.ts";
 import {
 	checkoutOf,
 	eachIdleSnapshot,
 	eachIdleWorktree,
+	heldAs,
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	type IdleSnapshot,
 	type IdleWorktree,
 	lastUsed,
 	mainCheckoutOf,
-	namesNoHolder,
 	nothingButItsBranch,
 	stillNothingOnlyHere,
 } from "./sweep-idle.ts";
@@ -157,12 +166,11 @@ import {
 } from "./sweep-turns.ts";
 import {
 	CLAIM_SPENT_BY_NODE,
-	ENDED_AT_HELD_COMMIT,
-	ENDED_AT_PIN,
 	ENDED_CLAIM_PUT_ASIDE,
-	ENDED_ON_BRANCH,
 	ENDED_PUT_ASIDE,
 	endedByProvider,
+	endedWhy,
+	IDLE_EMPTIED,
 	stoppedRemoval,
 } from "./sweep-why.ts";
 import {
@@ -208,29 +216,6 @@ const VERDICTS_SAVED_EVERY_MS = 30 * 1000;
 const HERE_WITHIN_MS = 20 * 1000;
 
 /**
- * Why an ended tree on a branch no remote holds is kept, judged now or
- * passed over at a stamp that reads as it did when it was.
- */
-const UNPUSHED_KEPT =
-	"no remote holds its branch, and git can't show its branch holds all it has";
-
-/**
- * What follows a keep's reason where the tree's work was to be put
- * aside and couldn't be, before why not.
- */
-const NOT_ASIDE = "; not put aside: ";
-
-/** Why a run that paces no removals puts no tree's work aside. */
-const ASIDE_UNPACED =
-	"this sweep paces no removals, as one inside a session's host doesn't";
-
-/**
- * Why not where a quest claims the tree, or did: one its node counts
- * spent is kept from going aside all the same.
- */
-const ASIDE_CLAIMED = "a quest claimed it, so its work may be wanted still";
-
-/**
  * The keeps a claim alone makes, of a tree holding no more than
  * commits no remote holds: once the claim is spent the tree's work
  * goes aside, as it does for a keep any ended tree may have.
@@ -240,20 +225,6 @@ const CLAIM_KEEPS: ReadonlySet<string> = new Set([
 	CLAIMED_UNHELD_COMMIT,
 	CLAIMED_UNHELD_HISTORY,
 ]);
-
-/** Why not where nothing recorded the tree's cutting. */
-const ASIDE_UNRECORDED =
-	"nothing recorded its cutting, so it may be wanted still";
-
-/** Why not where git didn't read a snapshot's reflog. */
-const ASIDE_UNREAD =
-	"git didn't read its reflog, so it may sit at its pin still";
-
-/**
- * Why not where the tree's HEAD has not stood still a day, or its git
- * can't be found to say.
- */
-const ASIDE_UNSETTLED = "its HEAD is not known to have stood still a day";
 
 /**
  * `kept`, written only while `ours` says the sweep holds its lock, so a
@@ -3257,10 +3228,11 @@ async function sweepRepository(
 		const landed = offer.landed !== undefined;
 		// A landed tree goes the hour its pull request merged, with no day's
 		// settle, and the first run takes the backlog of hundreds, as it does
-		// of settled unpushed trees: each but the first waits the runner's
-		// pause between removals, which hold the directory locks Joel's
-		// windows stalled on.
-		if ((landed || offer.unpushed) && held.paced.takes++ > 0) {
+		// of settled unpushed trees and of snapshots holding only deleted
+		// files: each but the first waits the runner's pause between
+		// removals, which hold the directory locks Joel's windows stalled on.
+		const backlog = landed || offer.unpushed || offer.deletedAt !== undefined;
+		if (backlog && held.paced.takes++ > 0) {
 			await deps.betweenIdleTakes?.();
 		}
 		// After the pause, which may itself pass the moment.
@@ -3329,12 +3301,7 @@ async function sweepRepository(
 				...(offer.landed === undefined ? {} : { landed: offer.landed }),
 				...(tree.sessions?.length ? { sessions: [...tree.sessions] } : {}),
 				...(offer.atPin === undefined ? {} : { commit: offer.atPin }),
-				why:
-					offer.branch !== undefined
-						? ENDED_ON_BRANCH
-						: offer.atPin === undefined
-							? ENDED_AT_HELD_COMMIT
-							: ENDED_AT_PIN,
+				why: endedWhy(offer),
 			},
 			outcome,
 			// A claimed tree is one a session comes back to, as a landed one
@@ -3477,17 +3444,6 @@ async function remoteHolding(
 }
 
 /**
- * How an idle tree was held while it stood unused, for the line that
- * says why it went: by a session still open, or by a record naming no
- * holder, which nothing could ever read as ended.
- */
-function heldAs(tree: HeldTree): string {
-	return namesNoHolder(tree)
-		? ", its record naming no holder"
-		: " while its session stayed open";
-}
-
-/**
  * Take a snapshot a live session holds and nothing has used since
  * `idle.usedAt`, as {@link takeBack} does, unless a session asks for it
  * meanwhile. Logged with its sessions and commit, so the session that
@@ -3507,7 +3463,7 @@ async function takeIdle(
 	const sessions = tree.sessions?.length
 		? { sessions: [...tree.sessions] }
 		: {};
-	const why = `unused for ${hours} h${heldAs(tree)}`;
+	const why = `unused for ${hours} h${heldAs(tree)}${idle.emptied ? IDLE_EMPTIED : ""}`;
 	let unread = false;
 	await takeBack(
 		deps,
@@ -3544,7 +3500,7 @@ async function takeIdle(
 				// hundreds of takes never lists the records folder for one.
 				tree.identity.key,
 			),
-		{ unread: () => unread, deletedAt: commit },
+		{ unread: () => unread, ...(idle.emptied ? { deletedAt: commit } : {}) },
 	);
 }
 

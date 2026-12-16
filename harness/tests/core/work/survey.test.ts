@@ -44,6 +44,31 @@ describe("saying where a snapshot was pinned", () => {
 		expect(pinned("/work/fix")).toBeUndefined();
 		expect(pinned("/work/other")).toBeUndefined();
 	});
+
+	it("resolves the path of no record that pins nothing", () => {
+		// A machine files thousands of worktree records, and each path
+		// resolved is a read of the disk on the caller's thread.
+		const resolved: string[] = [];
+		pinsAt(
+			[
+				{
+					path: "/work/fix",
+					identity: treeIdentity({
+						intent: "worktree",
+						repo: { key: "local:repo" },
+						purpose: "fix",
+						branch: "fix",
+					}),
+				},
+			],
+			(path) => {
+				resolved.push(path);
+				return path;
+			},
+		);
+
+		expect(resolved).toEqual([]);
+	});
 });
 
 describe("choosing what a survey looks at", () => {

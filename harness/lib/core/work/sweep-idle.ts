@@ -39,8 +39,9 @@ import { existsSync, lstatSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { GIT_REFUSED } from "../../internal/sandbox/tree-git.ts";
 import type { Exec } from "../exec/index.ts";
+import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
-import { onlyDeleted } from "./history.ts";
+import { detachedAt, onlyDeleted } from "./history.ts";
 import {
 	gitMovedAt,
 	resolvedPath as resolved,
@@ -78,6 +79,8 @@ export interface IdleSnapshot {
 	commit: string;
 	/** When it was last used, in milliseconds since the epoch. */
 	usedAt: number;
+	/** That it holds files deleted and not staged, and no other change. */
+	emptied?: true;
 }
 
 /**
@@ -185,14 +188,27 @@ export function lastUsed(tree: HeldTree, asked: number | undefined): number {
 }
 
 /**
- * Whether a tree's record names no holder, as every record written
- * before the broker stamped who cut a tree does. Such a tree reads as
- * held for good, since nothing can say its holder ended, and the idle
- * rules judge it as they judge any other: they go by a tree's use and
- * by who stands in it now, never by who holds it.
+ * Whether a tree's record names no holder, read as the memory reads
+ * one: every record written before the broker stamped who cut a tree,
+ * and one a session writes today where the machine won't say when it
+ * started. Such a tree reads as held for good, since nothing can say
+ * its holder ended, and the idle rules judge it as they judge any
+ * other: they go by a tree's use and by who stands in it now, never by
+ * who holds it.
  */
 export function namesNoHolder(tree: HeldTree): boolean {
-	return !Array.isArray(tree.owners) || tree.owners.length === 0;
+	return !Array.isArray(tree.owners) || !tree.owners.some(isOwner);
+}
+
+/**
+ * How an idle tree was held while it stood unused, for the line that
+ * says why it went: by a session still open, or by a record naming no
+ * holder, which nothing could ever read as ended.
+ */
+export function heldAs(tree: HeldTree): string {
+	return namesNoHolder(tree)
+		? ", its record naming no holder"
+		: " while its session stayed open";
 }
 
 /**
@@ -270,12 +286,11 @@ export async function* eachIdleSnapshot(
 		const commit = pinnedCommit(tree.identity);
 		if (commit === undefined) continue;
 		const read = await untouched(choice.exec, tree.path, commit);
-		if (read !== true) {
-			if (read !== false) choice.refused?.(tree, read.refused);
-			continue;
-		}
+		if (typeof read === "object") choice.refused?.(tree, read.refused);
+		if (read !== "clean" && read !== "emptied") continue;
 		given += 1;
-		yield { tree, commit, usedAt };
+		const emptied = read === "emptied" ? { emptied: true as const } : {};
+		yield { tree, commit, usedAt, ...emptied };
 	}
 }
 
@@ -679,8 +694,9 @@ export function madeAgain(tree: string, line: string): boolean {
 }
 
 /**
- * Whether a snapshot is as it was cut: no change, staged or not, but
- * files deleted and not staged, which its commit holds; no untracked
+ * Whether a snapshot is as it was cut, and how: clean, or emptied,
+ * with no change, staged or not, but files deleted and not staged,
+ * which its commit holds, and then only on no branch; no untracked
  * file; and its HEAD at its pin with a reflog naming nothing else,
  * since a commit made there and left is held by that reflog alone.
  * Not one git refuses to remove: locked, or holding submodules. The
@@ -693,7 +709,7 @@ async function untouched(
 	exec: Exec,
 	path: string,
 	commit: string,
-): Promise<boolean | { refused: string }> {
+): Promise<"clean" | "emptied" | false | { refused: string }> {
 	const git = (...args: string[]) =>
 		exec("git", ["-C", path, "--no-optional-locks", ...args]);
 	const head = await git("rev-parse", "HEAD");
@@ -717,9 +733,12 @@ async function untouched(
 		return false;
 	}
 	const status = await git("status", "--porcelain=v1", "--untracked-files=all");
+	if (status.code !== 0) return false;
+	if (status.stdout.trim() === "") return "clean";
 	return (
-		status.code === 0 &&
-		(status.stdout.trim() === "" || onlyDeleted(status.stdout))
+		onlyDeleted(status.stdout) &&
+		(await detachedAt(exec, path, commit)) &&
+		"emptied"
 	);
 }
 
