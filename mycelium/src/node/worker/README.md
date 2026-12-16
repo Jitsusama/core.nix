@@ -57,6 +57,8 @@ What a session reads where it can't open the node's own socket:
   strict on a room.
 - `hyphae.rs`, `hyphae/`: the quests its node's store holds.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
+- `receptor_said.rs`: how a reader stands as a source's receptor,
+  written by the node into its own receptors' folder.
 - `wanted.rs`: the units this machine's cells are taken to sense.
 - `entries.rs`: a session's entries, read to the one session its
   hold lists: any session's the node keeps where the node says it

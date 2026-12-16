@@ -80,9 +80,9 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Unanswered(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Wants(_) | ReceptorAct::Found(_) => Taken::Read,
-            // Written to a file of the account's own.
-            ReceptorAct::Say(_) => Taken::Apart,
+            // A say is written by the node, since the account's own
+            // folder is read by nobody.
+            ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,
         },
         Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
