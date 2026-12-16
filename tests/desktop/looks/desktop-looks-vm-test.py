@@ -4,7 +4,8 @@ Here the launcher is laid out at Joel's two scales, on a screen as large as the 
 other areas' screen is too small to hold the card and its drawer at: 1.5, as the HP draws it, and 2,
 as the laptop does. A session sits a step in under its orchestrator; a meter stands over dictation
 rather than on it; AI spend's budgets stand behind one row; and what's found by its meaning sits
-below what typing found, each shot for a person to judge. An ErgoDox unplugged goes from the
+below what typing found, each shot for a person to judge. A budget's Cells is pressed, opening
+the cells that draw on it in Agents. An ErgoDox unplugged goes from the
 keyboard's layout and the launcher, and comes back plugged in. The Home Network lays out the eero
 daemon's record, and Bluetooth's Nearby hears a device of BlueZ's emulator while it's open, and only
 then. The launcher's rows, vi modes, plates and file picker are looks areas of their own
@@ -1715,6 +1716,72 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
             "rm -f $XDG_RUNTIME_DIR/spend-watch/collection.json"
             " $XDG_RUNTIME_DIR/spend-watch/budgets.json"
         )
+
+
+# Whose spending each budget is, as spend-watch's budgets.json says it by a session's whole id:
+# the builder and the owner draw on the proxy's, and the other one under the orchestrator on the
+# team's token, a budget with no window, whose own acts all lie on its row.
+DRAWS = {"01a1face-qd": "proxy", "01a1face-qc": "proxy", "01a1face-qb": "delta"}
+
+
+def lists(row: str, shown: Json) -> bool:
+    """Say whether the launcher lists a row of this name."""
+    return row in shown["rows"]
+
+
+def side_says(words: str, shown: Json) -> bool:
+    """Say whether the selected row's side holds these words."""
+    return words in str((shown["selected"] or {}).get("side", ""))
+
+
+def pages(cell: str, shown: Json) -> bool:
+    """Say whether the launcher holds this cell's page under Agents' Cells."""
+    under = shown["held"][:2] == ["agents", "Cells"] and shown["held"][-1] == cell
+    return bool(under and shown["rows"][:1] == ["Standing"])
+
+
+def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
+    desktop: Desktop,
+) -> None:
+    """Press a budget's Cells in AI Spend's Budgets, then go from a cell listed there to its page.
+
+    The door is the shell's, over rows two real daemons serve: spend-watch's budget and the
+    agents daemon's list of the cells that draw on it, which no smaller test joins. A budget
+    with windows holds Cells after them; one whose acts lie all on its row is stepped into only
+    for it. Each says the line of the cells behind it and opens them under Agents' Cells.
+    """
+    titles = {address: title for address, title, _, _ in ORCHESTRATION}
+    orchestrated(desktop)
+    written(desktop, "budgets.json", BUDGETS | {"sessions": DRAWS})
+    written(desktop, "collection.json", with_drawers(BUDGETED, BUDGETS))
+    try:
+        for budget, says, cell in (
+            ("Your AI proxy token", "moving", titles["TESTQD"]),
+            ("Delta team token", "quiet", titles["TESTQB"]),
+        ):
+            desktop.as_account("qs ipc call launcher collection spend")
+            desktop.launcher_ready()
+            desktop.launcher_until(lambda shown: "Budgets" in shown["rows"])
+            desktop.down_to("Budgets")
+            desktop.step_in()
+            desktop.down_to(budget)
+            desktop.step_in()
+            desktop.launcher_until(partial(lists, "Cells"))
+            desktop.down_to("Cells")
+            desktop.launcher_until(partial(side_says, says))
+            desktop.shoot(f"launcher-budgets-cells-{says}")
+            desktop.machine.send_key("ret")
+            # The cells stand a step under Agents' Cells, named as the budget is.
+            *under, _ = desktop.launcher_until(partial(lists, cell))["held"]
+            assert under == ["agents", "Cells"], under
+            desktop.down_to(cell)
+            desktop.follow()
+            desktop.launcher_until(partial(pages, cell))
+            desktop.close_launcher()
+    finally:
+        desktop.close_launcher()
+        unorchestrated(desktop)
+        desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
 
 
 # What's typed for the meaning daemon's stand-in to find by its meaning, the words in the keys
