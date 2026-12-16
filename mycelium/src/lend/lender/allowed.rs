@@ -220,19 +220,40 @@ struct Modelled {
     max_output_tokens: Option<u64>,
     stream: Option<bool>,
     /// The service tier it asks to be made at, which sets its price.
+    #[serde(default, deserialize_with = "asked")]
     service_tier: Option<serde_json::Value>,
     /// How many answers a chat completion's request asks, each of which
     /// may run to its most tokens.
+    #[serde(default, deserialize_with = "asked")]
     n: Option<serde_json::Value>,
     /// The earlier answer a responses request goes on from, whose whole
     /// conversation its upstream asks with.
+    #[serde(default, deserialize_with = "asked")]
     previous_response_id: Option<serde_json::Value>,
     /// The conversation its upstream keeps that a responses request
     /// goes on.
+    #[serde(default, deserialize_with = "asked")]
     conversation: Option<serde_json::Value>,
     /// The prompt a responses request asks with: one its upstream
     /// keeps, named by its id, where it is no string.
+    #[serde(default, deserialize_with = "asked")]
     prompt: Option<serde_json::Value>,
+}
+
+/// The word `said` hands of a model's request, as it was written:
+/// none where it says nothing. A map of the name the library keeps
+/// for a word's text is the map its upstream is handed, never that
+/// text read again. One written that can't be read at all fails its
+/// request's whole reading, so the request names nothing and is
+/// refused.
+fn asked<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<serde_json::Value>, D::Error> {
+    let (word, past) = crate::heard::word_or_past(said)?;
+    if past {
+        return Err(serde::de::Error::custom(
+            "a word of a model's request can't be read",
+        ));
+    }
+    Ok((!word.is_null()).then_some(word))
 }
 
 impl Modelled {

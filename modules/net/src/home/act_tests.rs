@@ -465,16 +465,30 @@ fn set_power(to: &str) -> Value {
 }
 
 #[test]
-fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
+fn each_value_a_row_offers_is_an_ask_the_daemon_reads_and_its_apps_are_those_the_act_takes() {
     // The TV holds every id the page's case reads too, those the act takes
     // and those it refuses, and has apps.txt's browser on screen, the id
-    // with dots in it, so it closes too. Exactly the taken ones are offered.
+    // with dots in it, so it closes too. Exactly the taken ones are offered,
+    // and the act itself refuses each refused one, sent by hand.
     let ids: std::collections::HashMap<String, Vec<String>> =
         serde_json::from_str(include_str!("../../home-site/tests/app-ids.json")).expect("ids");
+    let listed = |key: &str| {
+        let found = ids.get(key);
+        found.unwrap_or_else(|| panic!("home-site/tests/app-ids.json has no {key:?} list"))
+    };
+    let (taken_ids, refused_ids) = (listed("taken"), listed("refused"));
+    for id in refused_ids {
+        for act in ["open", "close"] {
+            assert!(
+                parsed(&app(act, id)).is_none(),
+                "the act took {act} of {id:?}, an id it refuses"
+            );
+        }
+    }
     let mut house = golden();
     for device in &mut house.devices {
         if let Some(television) = device.television.as_mut() {
-            let every = ids["taken"].iter().chain(&ids["refused"]);
+            let every = taken_ids.iter().chain(refused_ids);
             let apps = every.map(|id| ScreenApp {
                 id: id.clone(),
                 name: "Some App".to_owned(),
@@ -501,7 +515,7 @@ fn each_value_a_row_offers_is_an_ask_the_daemon_reads() {
         let asked = asks.iter().filter(|ask| ask["do"] == act);
         asked.filter_map(|ask| ask["app"].as_str()).collect()
     };
-    let taken: Vec<&str> = ids["taken"].iter().map(String::as_str).collect();
+    let taken: Vec<&str> = taken_ids.iter().map(String::as_str).collect();
     assert_eq!(
         (offered("open"), offered("close")),
         (taken, vec!["org.tizen.browser"]),

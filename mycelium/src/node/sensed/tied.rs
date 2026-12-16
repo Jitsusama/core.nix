@@ -193,6 +193,19 @@ impl Tied {
         counted
     }
 
+    /// How many feedings of cells `source`'s receptor counted in the
+    /// hour and in the day before `now`, over every cell it is tied
+    /// to, as its own tie says them: each cell once a [`MINUTE`].
+    pub(in crate::node) fn fed_of(&self, source: &str, now: i64) -> (usize, usize) {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(fed) = held.fed.get(source) else {
+            return (0, 0);
+        };
+        let at = fed.values().flat_map(|one| one.at.iter());
+        let within = |most: i64| at.clone().filter(|at| now - **at < most).count();
+        (within(HOUR), within(DAY))
+    }
+
     /// Marks every tie as the lanes' account's word, which nothing
     /// takes back while the node runs.
     pub(in crate::node) fn said_by_lanes(&self) {
@@ -332,9 +345,10 @@ impl<S: Store> Shared<S> {
     /// Ties `source`'s receptor on this machine to each cell a find
     /// moved a record of at `now`, `cells` naming each by the address
     /// it senses by, its own word, held here in capitals as a tie
-    /// names one; and tells who watches the ties where a feeding
-    /// counted. The node's lock is never taken: a cell is named as its
-    /// ties name it only as the records are made.
+    /// names one; and tells who watches the ties, and the receptors'
+    /// records, which say what each fed, where a feeding counted. The
+    /// node's lock is never taken: a cell is named as its ties name it
+    /// only as the records are made.
     pub(in crate::node) fn tie_fed(&self, source: &str, cells: &BTreeSet<String>, now: i64) {
         if cells.is_empty() {
             return;
@@ -346,6 +360,7 @@ impl<S: Store> Shared<S> {
         let cells = addresses.iter().map(String::as_str);
         if self.sensing.tied.fed(source, cells, now) {
             self.said.ties.send_modify(|told| *told += 1);
+            self.said.wanted_moved();
         }
     }
 }

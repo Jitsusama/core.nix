@@ -10,11 +10,16 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `default.nix` | the readers' options, the changes reader's hosts and its   |
 |               | units, and `rounds`, which `../home.nix` gives the others  |
 | `rounds.nix`  | the unit, timer and stand that make any reader's rounds    |
-|               | of one source, given what it reads and how often           |
+|               | of one source, given what it reads and how often, and      |
+|               | whether it says itself the source's receptor               |
 | `refs.nix`    | the refs reader: a named repository's main branch head for |
 |               | cells, one program a repository's word                     |
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
 |               | round, waiting longer after each failure                   |
+
+The calendar's reader and the mail's are made of the same rounds beside
+what they read, in `../../google/senses.nix`, and Slack's is its own
+daemon (`../../slack`).
 
 The readers a node is told, which read this machine's own sessions for
 an ask from another machine, are another thing, in `../node-readers`.

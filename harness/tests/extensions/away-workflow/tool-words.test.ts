@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	askIn,
+	askPartsIn,
 	needsNothing,
 } from "../../../extensions/away-workflow/asking.ts";
 import { AWAY_TOOL } from "../../../extensions/away-workflow/tool-words.ts";
@@ -99,7 +100,7 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 // teaches the mark says the mark alone lists, and what goes on it.
 describe("what the away tool teaches of an ask work can't go on without", () => {
 	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
-		line.includes("a last line starting `Needs you:`"),
+		line.includes("end the reply with a line starting `Needs you:`"),
 	);
 
 	// A session that goes on with other work while one thing waits on
@@ -107,7 +108,7 @@ describe("what the away tool teaches of an ask work can't go on without", () => 
 	it("says in one line of its own that the mark is for what work can't go on without, though other work goes on", () => {
 		expect(taught).toHaveLength(1);
 		expect(taught[0]).toMatch(
-			/^When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a last line starting `Needs you:` /,
+			/^When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a line starting `Needs you:` /,
 		);
 	});
 
@@ -115,10 +116,52 @@ describe("what the away tool teaches of an ask work can't go on without", () => 
 	// led to it, its answers, the one recommended and what it holds up.
 	// His words, 14 December, of a choice put to him: "that I have the
 	// context needed to handle it in that dialog".
-	it("says the ask whole, with what led to it, so it can be answered where it is read", () => {
+	// Said in prose, none of sixty asks read from the week to 15
+	// December held every part, and nothing could show a part where
+	// the question is shown. So each has its label and its own line,
+	// and the mark's line says the question alone.
+	it("says the ask whole, each part on a labelled line under the mark, so it can be answered where it is read", () => {
 		expect(taught[0]).toContain(
-			"that says it whole: what is being decided, what led to it, the options, where each leads, which you would choose and what it holds up.",
+			"that says only what is being decided and, directly under it and ending the reply, what makes the ask whole, each on a line of its own that opens with its label: `Led to it:`, `Holds up:` and, where there is a choice, `Options:`, with where each leads, and `I'd choose:`.",
 		);
+	});
+
+	// Other rules, and the mesh's, speak of "a last line starting
+	// `Needs you:`". Read beside lines under the mark, a session would
+	// write it both ways, so the line says the two are one thing.
+	it("says the labelled lines are part of the mark's line, so no rule that names a last line contradicts it", () => {
+		expect(taught[0]).toContain(
+			"Those lines are part of the `Needs you:` line: a rule that speaks of a last line starting `Needs you:` means the mark with them under it.",
+		);
+	});
+
+	// What it teaches is what the reader lifts: each label it names is
+	// read as that part, and the mark's line stays the question.
+	it("teaches the labels the reader lifts", () => {
+		const reply = [
+			"Both build.",
+			"",
+			"Needs you: pick the first or the second.",
+			"Led to it: the two can't both ship this week.",
+			"Options: the first, which ships Friday; the second, which waits a week.",
+			"I'd choose: the first.",
+			"Holds up: the release notes.",
+		].join("\n");
+		expect(askIn(reply)).toBe("pick the first or the second.");
+		expect(askPartsIn(reply)).toEqual({
+			ledTo: "the two can't both ship this week.",
+			options: "the first, which ships Friday; the second, which waits a week.",
+			recommended: "the first.",
+			holdsUp: "the release notes.",
+		});
+		for (const label of [
+			"Led to it:",
+			"Options:",
+			"I'd choose:",
+			"Holds up:",
+		]) {
+			expect(taught[0]).toContain(`\`${label}\``);
+		}
 	});
 
 	it("says only the mark lists it, and that a closing question is listed nowhere and rings nothing", () => {

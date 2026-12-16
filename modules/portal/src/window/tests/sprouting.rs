@@ -1,5 +1,7 @@
 //! New work started from the command line and its cell once the node holds it.
 
+use std::os::unix::net::UnixDatagram;
+
 use super::*;
 
 /// What the window has asked of new work since this was last
@@ -487,4 +489,111 @@ fn a_sprout_s_cell_opens_under_no_selection_or_list_nor_where_he_is_in_it() {
         &opened,
         &["sprouted on kestrel", "its cell opens once it's here"],
     );
+}
+
+/// What the journal was told of how new work ended since it was
+/// last read, an entry each, whole.
+fn ends_told(heard: &UnixDatagram) -> Vec<String> {
+    let entries = std::iter::from_fn(|| journal::tests::next(heard));
+    let of_an_end = |entry: &String| entry.starts_with("MESSAGE=new work asked ");
+    entries.filter(of_an_end).collect()
+}
+
+/// A window on the gate with the keys its own, and the journal it
+/// tells from here on.
+fn on_the_gate_told(test: &str) -> (Opened, UnixDatagram) {
+    let mut opened = opened_in("echo ready; sleep 30", (60, 15));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let (heard, journal, _folder) = journal::tests::listening(test);
+    opened.window.journal = journal;
+    (opened, heard)
+}
+
+/// The entry of new work that stands as the cell at `address` on
+/// the kestrel, `seconds` from his ask, with the journal's word for
+/// `how` it came to him and what it says of that.
+fn came(seconds: u32, address: &str, (end, how): (&str, &str)) -> String {
+    format!(
+        "MESSAGE=new work asked {seconds} s before is {address} on kestrel: {how}\n\
+         PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_SPROUT_END={end}\n\
+         PORTAL_SPROUT_SECONDS={seconds}\nPORTAL_SPROUT_MACHINE=kestrel\n\
+         PORTAL_SPROUT_ADDRESS={address}\n"
+    )
+}
+
+#[test]
+fn a_sprout_s_cell_is_one_journal_entry_with_its_seconds_and_how_it_came_to_him() {
+    let (mut opened, heard) = on_the_gate_told("sprout-came");
+    // Started seven seconds from his ask: a start is no end. Its
+    // cell comes two seconds on, he typing to the gate by then.
+    runs(&mut opened, "Sprout mend it");
+    opened.window.clock = || NOW + 7;
+    hears_sprouted(&mut opened, Ok(started(Some("LANES2"))));
+    assert_eq!(ends_told(&heard), [""; 0], "a start said as an end");
+    opened.type_in("i");
+    opened.window.clock = || NOW + 9;
+    node_says(&mut opened, &[says("LANES2", "More Lanes", "quiet")]);
+    let said = ("said", "its address is said, nothing moved under him");
+    let told = ends_told(&heard);
+    assert_eq!(told, [came(9, "LANES2", said)], "one said by its address");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // Asked again where he stays: its cell is opened for him, and
+    // what the node says of it after is no second end.
+    opened.window.clock = || NOW + 20;
+    runs(&mut opened, "Sprout mend it");
+    hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+    opened.window.clock = || NOW + 32;
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+    let opening = ("opening", "its cell is opened where he is");
+    let told = ends_told(&heard);
+    assert_eq!(told, [came(12, "NEARBY", opening)], "one opened for him");
+    asked_for_and_shown(&mut opened, "NEARBY");
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "moving")]);
+    assert_eq!(ends_told(&heard), [""; 0], "an end said twice");
+    // A cell he opened himself before its start was answered for.
+    node_says(&mut opened, &[says("LANES3", "Lanes Again", "quiet")]);
+    runs(&mut opened, "Sprout mend it");
+    runs(&mut opened, "e LANES3");
+    asked_for_and_shown(&mut opened, "LANES3");
+    opened.window.clock = || NOW + 35;
+    hears_sprouted(&mut opened, Ok(started(Some("LANES3"))));
+    let his = ("his", "he had opened its cell himself");
+    let told = ends_told(&heard);
+    assert_eq!(told, [came(3, "LANES3", his)], "one he opened himself");
+}
+
+#[test]
+fn a_sprout_refused_is_one_journal_entry_with_its_seconds_and_why() {
+    let (mut opened, heard) = on_the_gate_told("sprout-refused");
+    let refused = |seconds: u32, why: &str| {
+        format!(
+            "MESSAGE=new work asked {seconds} s before wasn't started: {why}\n\
+             PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_SPROUT_END=refused\n\
+             PORTAL_SPROUT_SECONDS={seconds}\nPORTAL_SPROUT_WHY={why}\n"
+        )
+    };
+    runs(&mut opened, "Sprout mend it");
+    opened.window.clock = || NOW + 50;
+    let full = ["not sprouted", "kestrel takes no more for now"];
+    hears_sprouted(&mut opened, Err(full.map(str::to_owned).to_vec()));
+    let over = "not sprouted \u{b7} kestrel takes no more for now";
+    assert_eq!(ends_told(&heard), [refused(50, over)], "a start refused");
+    // Work with nowhere to begin is asked again with no repository,
+    // which is no end; refused again, it is one, counted from his
+    // own ask and not from the window's.
+    runs(&mut opened, "Sprout mend the gate's hinge");
+    opened.window.clock = || NOW + 54;
+    hears_unplaced(&mut opened, None);
+    assert_eq!(ends_told(&heard), [""; 0], "work asked again said ended");
+    opened.window.clock = || NOW + 59;
+    hears_unplaced(&mut opened, Some("none"));
+    let why = format!("{} \u{b7} {}", UNPLACED[0], UNPLACED[1]);
+    let told = ends_told(&heard);
+    assert_eq!(told, [refused(9, &why)], "one refused a second time");
+    // A clock set back meanwhile counts no seconds, never fewer.
+    runs(&mut opened, "Sprout mend it");
+    opened.window.clock = || NOW;
+    hears_sprouted(&mut opened, Err(full.map(str::to_owned).to_vec()));
+    assert_eq!(ends_told(&heard), [refused(0, over)], "a clock set back");
 }

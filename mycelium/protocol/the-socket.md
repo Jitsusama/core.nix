@@ -1955,6 +1955,47 @@ node built before the word, and where a node hears a word in no shape
 it knows. The kernel counts `at` back from its clock, so a clock set
 moves it by as much and it is no name for a boot; a count is its
 interface's own, so one made again since the boot begins at nought.
+Its `node` is what its node of the realm itself takes of it, as that
+node counts once a minute of its one process, its threads with it:
+`since`, the second the node started; `seconds`, how many the rates
+are counted over, ten minutes or up to half a minute over at the
+most; `processor`, its share of one core over them in whole
+thousandths, the part of one left off, so 0.197 is 19.7% of one and
+a share said under the bar is under it; `read` and `written`, the
+bytes a minute it read and wrote that reached storage; `read_calls`,
+the read calls it made a minute, and `read_calls_bytes`, the bytes a
+minute those calls gave back, as the kernel counts them, from
+storage, the page cache, a socket or a pipe alike; `memory`, the
+bytes resident for it as last read; `sent`, the bytes its links sent
+in the last hour, or since it started where that is less, by the
+tally each link keeps, and `received`, the bytes they received over
+the same time, which no node counts yet; `disk`, the bytes its state
+folder takes, sized as the node starts and once an hour;
+`busy_sessions`, the most sessions on the machine whose presence
+said busy at once over the seconds, so 0 is a node at rest; and
+`bar`, the most a node at rest may take over ten minutes, its
+`processor`, `read` and `written` as those are said: 0.05, 10000000
+and 1000000, a ruling of the crate's lead that rides here so that no
+reader keeps a copy. The share of a core is the node's process's
+alone; what it read and wrote, and its read calls, take in each
+process the node started, from when that one ended and the node took
+its ending, since its kernel counts them so. `sent` is a least: a
+tally is read once a minute, so what a link sent in its last minute
+is lost where another with the same machine began inside that
+minute, and a link dialled by a machine the node keeps no record of
+is not read. A count not read is absent, never 0: each rate while
+`seconds` is under 60, so a node just started is judged by nobody,
+`read`, `written`, the two of its calls and `memory` on macOS,
+`busy_sessions` of a reading of presences that came up short, and
+`disk` until it is first sized, where the folder can't be read, and
+where it holds more than 2,000,000 entries. What a link another
+machine dialled takes is its own process's and is in none of these
+but `sent`. `node` itself is absent from a measure for no realm,
+from a node built before the word, once that node's newest count is
+over 180 s from the clock that reads it, behind or ahead, and where
+a node hears a word in no shape it knows, a `processor` that is no
+share among them; a key in it that a reader doesn't know is passed
+over. Counts made before a clock was set back move no rate.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -2054,13 +2095,16 @@ an hour that are its own; from a node built before the word; and
 where a node hears a word that names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
-nothing, with where it leads as the link says it, or a place it
-can't look at. It says how the place stood as it started, and no
-measure says any of the four, so one that comes to be after is said
-by nothing. A link whose target can't be reached for any other
-reason is said at the start as one that stands, and why it isn't
-read is the measure's to say. A reader takes its absence as not
-known. It is the machine's own word of itself, as `built_from` is.
+nothing, with its first hop as the link says it, in quotes and
+escaped, or a place it can't look at. It says how the place stood
+as it started, and no measure says any of the four, so one that
+comes to be after is said by nothing. Where the place gives its
+look no answer within a second the node says that and starts all
+the same, the look left to end by itself. A link whose target
+can't be reached for any other reason is said at the start as one
+that stands, and why it isn't read is the measure's to say. A
+reader takes its absence as not known. It is the machine's own
+word of itself, as `built_from` is.
 Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
@@ -2818,7 +2862,8 @@ work among those meeting as many. A machine `prefers` names by name
 is named as work needing it names it, so a worker lent or paid for
 takes it; yet it only ranks, so it opens no machine booked for
 another, and work asked on a worker stays there unless it needs
-another. Preferring
+another, or needs the machine its node says made it, as a lane a
+session there sprouts on that machine does. Preferring
 what a worker is, as `cloud`, names none: where every cloud machine is
 lent or paid for, `cloud` alone sends work to none of them, and a rule
 names the one it means. Only the first rule naming it applies, and
@@ -3231,7 +3276,8 @@ its link knows it, the machine that reads, and each such key since
 its last line, and never a word the machine said. The keys are
 `accelerators`, `attended`,
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
-`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `reached`,
+`held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
+`reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
 `updated` and `work_disk`: each where its word says something and
 is in a shape the node doesn't read or is past reading;
