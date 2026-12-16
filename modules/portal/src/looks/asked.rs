@@ -172,6 +172,7 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
             act: Some(GOES.to_owned()),
             told,
             names: Some(names),
+            left: 0,
         }),
         answer: None,
         ago: waited.unwrap_or_default(),
