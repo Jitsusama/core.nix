@@ -12,6 +12,13 @@ module of it:
   was made on has ended, told by that thread as it ends and by no
   clock, so it finds the read ended by asking once and never by
   asking again and again.
+- `as_sources_say.rs`: that a measure waits for its work disk as
+  long as its sources say. A read held past the wait they name is
+  said as not read within that wait, the read answering nothing
+  until its case frees it, so the wait decides nothing there; a
+  machine's own sources say a second, and those of one measured
+  from nowhere, as a test's is, half a minute, so no case that
+  measures one is judged by a busy builder's second.
 - `in_time.rs`: how long a machine's measure waits for its work
   disk. A read that isn't done within a second says nothing for
   that measure and the log is told why; while it is out each

@@ -350,6 +350,13 @@ let
       ;
     inherit (readers) rounds;
   };
+  # That the person typed a line to a session here, and the reader that
+  # reads it from the harness's record for the home realm's cells
+  # (readers/typed.nix).
+  typed = import ./readers/typed.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -1109,9 +1116,9 @@ in
     };
   }
   // senses.options
-  # Both readers' options are under `readers`, so they are merged
-  # beneath it rather than one taking the other's place.
-  // lib.recursiveUpdate readers.options refs.options
+  # Each reader's options are under `readers`, so they are merged
+  # beneath it rather than one taking another's place.
+  // lib.recursiveUpdate (lib.recursiveUpdate readers.options refs.options) typed.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1141,6 +1148,8 @@ in
     { inherit (readers) assertions warnings; }
     { inherit (refs) assertions; }
     { jitsusama.mycelium.senses.sources = refs.source; }
+    { inherit (typed) warnings; }
+    { jitsusama.mycelium.senses.sources = typed.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1151,6 +1160,9 @@ in
     })
     (lib.mkIf (isLinux && serving && refs.sensed) {
       systemd.user = refs.units;
+    })
+    (lib.mkIf (isLinux && serving && typed.sensed) {
+      systemd.user = typed.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
