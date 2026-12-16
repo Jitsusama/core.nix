@@ -20,22 +20,14 @@ import {
 	type RemoteHeads,
 	remoteHeads,
 	withLine,
-} from "../../support/remote-heads.ts";
+} from "../../extensions/mesh-workflow/support/remote-heads.ts";
+import { presence as published } from "./presence/support/presences.ts";
 
 const REPO = "github:kestrel/skiff";
 
-function presence(session: string, over: Partial<Presence> = {}): Presence {
-	return {
-		session,
-		addresses: [session.toUpperCase()],
-		groups: [],
-		worksOn: "",
-		owns: [],
-		busy: false,
-		at: "2026-12-16T05:00:00.000Z",
-		...over,
-	};
-}
+/** A peer's presence under `session`, answering to it in capitals. */
+const presence = (session: string, over: Partial<Presence> = {}): Presence =>
+	published({ session, addresses: [session.toUpperCase()], ...over });
 
 const tree = (branch: string, repo = REPO) => ({ key: branch, repo, branch });
 

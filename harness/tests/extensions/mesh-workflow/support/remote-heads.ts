@@ -11,7 +11,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { disposeRepo, freshRepo, git } from "./git-fixture.ts";
+import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const LINES = Array.from({ length: 12 }, (_, at) => `line ${at + 1}`);
 

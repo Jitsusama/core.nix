@@ -21,7 +21,7 @@ import {
 	type RemoteHeads,
 	remoteHeads,
 	withLine,
-} from "../../support/remote-heads.ts";
+} from "./support/remote-heads.ts";
 
 const QUEST = "QEST-20261021-7M6JKG";
 

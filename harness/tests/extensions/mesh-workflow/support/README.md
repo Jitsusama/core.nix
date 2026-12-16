@@ -17,4 +17,7 @@ it and told it. The tests of a steered session's carry share
 `carrying.ts`: a session as its carry reads it, the quest it is
 loaded on, and one holding a snapshot whose checkout is gone. The
 tests of a look said as a want share `looks.ts`: a look at a page,
-and a session's wants with all they said and were told.
+and a session's wants with all they said and were told. The tests of
+clashing heads, here and under `tests/lib/mesh`, share
+`remote-heads.ts`: a remote with a trunk, and cells' checkouts whose
+pushed branches git can or can't join.
