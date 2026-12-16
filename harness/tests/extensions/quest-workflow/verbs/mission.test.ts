@@ -98,7 +98,7 @@ async function loadedQuest(session?: string) {
 
 describe("a quest made by the session that becomes its cell", () => {
 	const FIRST =
-		"It states no mission yet. State it now, before other work: `quest mission` with `note` what this cell is for, in one sentence of at most 240 bytes and in the words of who asked for it where they said it so, and `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end.";
+		"It states no mission yet. State it now, before other work: `hypha mission` with `note` what this cell is for, in one sentence of at most 240 bytes and in the words of who asked for it where they said it so, and `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end.";
 
 	it("answers with how to state its mission first", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
@@ -110,7 +110,7 @@ describe("a quest made by the session that becomes its cell", () => {
 			}),
 		);
 
-		expect(made.message).toMatch(/^Created sidequest /u);
+		expect(made.message).toMatch(/^Germinated anastomosis /u);
 		expect(made.message.endsWith(`. ${FIRST}`), made.message).toBe(true);
 	});
 

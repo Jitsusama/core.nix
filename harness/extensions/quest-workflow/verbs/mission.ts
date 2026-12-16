@@ -92,7 +92,7 @@ const HOW = `To state one: \`note\` what its cell is for, in one sentence of at 
  * standing line a turn later, 22 of the 43 quests made on 16 December
  * stated one and 4 of the 51 made the two days before.
  */
-export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`quest mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
 const ANEW =

@@ -113,9 +113,9 @@ function stampAt(path: string): string {
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`quest mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
+const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
 
-const ANEW = "state it anew with `quest mission`";
+const ANEW = "state it anew with `hypha mission`";
 
 /**
  * Who asked for the cell, as its quest's record names them, said after
