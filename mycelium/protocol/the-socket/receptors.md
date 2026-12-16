@@ -1338,6 +1338,37 @@ table of what speaks is where it is none or is longer.
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.
 
+A source may say `stays` beside its `units` and `fields`, a list of 1
+to 16 words, none twice (from 16 December 2026):
+
+```json
+{"unfenced": ["typed/kestrel"],
+ "sources": {"typed": {
+   "units": [[["kestrel", "skiff"], "id"]],
+   "fields": {"at": "time", "chars": "count"},
+   "stays": ["kestrel"]}}}
+```
+
+A unit whose first part is one of those words stays on this machine:
+it is told to this machine's cells as the lists open it, and to no
+worker machine this one made, whatever fence that machine says its
+cell runs in ([A Link](../a-link.md)). The node answers such a unit as
+shut, as it answers any unit that isn't open, keeps nothing of it for
+the machine that asked and so never has its reader read it for one.
+The answer still carries the node's one count of what moved, as every
+answer does, so a machine told nothing of a unit that stays can still
+tell that something on this node moved, and about when. The word
+is for what a machine reads of the person where they sit, as that
+they typed a line there: a worker machine is otherwise told any unit
+one of the lists names, its own table being the only judge of what it
+asks, and that table is its sessions' to change. Each word is one a
+first part of some shape of the source may be, so a word misspelt, or
+one that is a later part's, refuses the table. A word beside it in the
+same level that the list leaves out doesn't stay. A node built before
+`stays` takes no table that says it, as with anything else of a
+source it doesn't know, so a table says it only on a machine whose
+node reads it.
+
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
 field is one the source has, holding what its kind may. A line with

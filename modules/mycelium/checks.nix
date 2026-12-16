@@ -6188,7 +6188,7 @@ onLinux {
   # its name, since the node takes a table whole or shuts every unit.
   mycelium-node-is-told-the-sources-a-machine-says =
     holds "mycelium-node-is-told-the-sources-a-machine-says"
-      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, or a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is."
+      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is, or a word said to stay isn't written once into its source in the table alone, one that opens no unit of a said source isn't refused by an assertion naming the source, or a machine saying one whose nodes start as a mycelium that reads none is built."
       (
         let
           opened = {
@@ -6232,6 +6232,53 @@ onLinux {
             ];
           machine = machineOf (opened // { sources = { inherit threads; }; });
           plain = machineOf opened;
+          # A machine saying its source and that the source's first word
+          # stays, twice, as two modules that each say it would.
+          staying = bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = both // {
+                senses = opened // {
+                  sources = { inherit threads; };
+                };
+                stays.threads = [
+                  "harbour"
+                  "harbour"
+                ];
+              };
+            }
+          ];
+          # Whether a machine saying the source and `settings` beside it
+          # is refused by an assertion that opens with `opens` and says
+          # `why`.
+          refusedFor =
+            settings: opens: why:
+            lib.any
+              (check: !check.assertion && lib.hasPrefix opens check.message && lib.hasInfix why check.message)
+              (linux (
+                both
+                // {
+                  senses = opened // {
+                    sources = { inherit threads; };
+                  };
+                }
+                // settings
+              )).assertions;
+          # Whether a machine saying the words `stays` stay is refused,
+          # by the assertion of what stays, saying `why`, which names the
+          # source.
+          strays =
+            stays:
+            refusedFor { inherit stays; } "jitsusama.mycelium.stays says what mycelium takes no table with";
+          # Whether a machine saying `settings` is refused for nodes that
+          # read no `stays`.
+          unread =
+            settings:
+            refusedFor settings "jitsusama.mycelium.stays keeps units of threads on this machine"
+              "(jitsusama.mycelium.nodeFrom) reads no `stays` in a table of senses";
+          kept = {
+            stays.threads = [ "harbour" ];
+          };
           words = service: lib.splitString " " (toString service.Service.ExecStart);
           given =
             said:
@@ -6354,6 +6401,36 @@ onLinux {
             ]
         # A seventeenth source.
         && refused (lib.genAttrs (lettered "source" 17) (_: threads)) [ "more than 16 sources" ]
+        # A word said to stay is written into its source, once however
+        # often it is said, in the table alone, so a machine saying none
+        # is given the table as it was, which a node built before the
+        # word reads.
+        &&
+          given (words (account staying).systemd.user.services.mycelium) == holding staying (
+            opened
+            // {
+              sources.threads = threads // {
+                stays = [ "harbour" ];
+              };
+            }
+          )
+        && !strays kept.stays ""
+        # A word no unit of the source opens with, a later part's word,
+        # no word, what is no word and a source the table doesn't say:
+        # each would leave what should stay told to a made machine, or
+        # shut every unit, and each is refused naming the source.
+        && strays { threads = [ "harbor" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ "channels" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ ]; } "threads holds no word"
+        && strays { threads = [ "Harbour" ]; } "threads holds no word, more than 16 or what is no word"
+        && strays { rooms = [ "harbour" ]; } "rooms is no source"
+        # A node built before `stays` takes no table that says it, so a
+        # machine whose nodes start as a mycelium that reads none is
+        # refused where a word stays, and built where none does or its
+        # nodes start as core's own.
+        && unread (kept // { nodeFrom = standIn "without"; })
+        && !unread kept
+        && !unread { nodeFrom = standIn "without"; }
       );
 
   # What reads each host's changes is the machine's to say, in a shape the
@@ -6932,6 +7009,13 @@ onLinux {
           source (named {
             readers.typed.elsewhere = [ "osprey" ];
           }) == null;
+        "a machine's own word isn't the one word of the lines typed that stays on it, or one giving no word says one stays" =
+          typedReading.jitsusama.mycelium.stays == {
+            typed = [ "kestrel" ];
+          }
+          && making.jitsusama.mycelium.stays == { typed = [ "kestrel" ]; }
+          && bothOn.jitsusama.mycelium.stays == { }
+          && wordless.jitsusama.mycelium.stays == { };
         "a word no table takes isn't refused, or one a table takes is" =
           typeRefuses "Kestrel"
           && typeRefuses "kes.trel"
