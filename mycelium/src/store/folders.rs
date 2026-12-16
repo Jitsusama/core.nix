@@ -50,6 +50,7 @@ mod held;
 mod laid;
 pub(super) mod links;
 mod listed;
+mod plain;
 mod rows;
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
@@ -3550,6 +3551,8 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
 /// reader for a writer, and anything but a plain file reads as garbled.
 fn plain_at(path: &Path) -> io::Result<fs::File> {
     use rustix::fs::{Mode, OFlags};
+    #[cfg(test)]
+    plain::OPENED.set(plain::OPENED.get() + 1);
     let file = fs::File::from(rustix::fs::open(
         path,
         OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
