@@ -30,6 +30,11 @@ Singleton {
     property var wantsTaken: []
     // A session's own notices Now lists under its cell (Holding.js's joined).
     property var joined: []
+    // How many sessions stand not presenting with others waiting on them, each a
+    // thing to do of its own in For You (launcher/Now.qml's standing), as Now last
+    // listed them without those he put off: read from the sessions' records, where
+    // nothing else here counts them.
+    property int stands: 0
     // How many of those counted sit inside rows Joel took out of For You
     // (launcher/Now.qml's takenOut), which the count leaves out, as Now
     // last worked it out.
@@ -199,5 +204,6 @@ Singleton {
     readonly property var unheardAsks: (Sessions.unheardAsks ?? []).filter(record =>
         !Sessions.wanting.some(session => String(session.address ?? "").toUpperCase()
             === String(record.address).toUpperCase()))
-    readonly property int count: Holding.count(holds, out, beside + unheardAsks.length)
+    readonly property int count: Holding.count(holds, out,
+        beside + unheardAsks.length + stands)
 }
