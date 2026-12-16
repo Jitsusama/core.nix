@@ -34,6 +34,29 @@ describe("a steer a cell signs", () => {
 		).toBe("carry on");
 	});
 
+	// What it asks is decided where it lands, by the session's own
+	// follower, and answered to whoever signed it.
+	it("asks a session to begin again, keeping who signed it and when, with none of its words", () => {
+		expect(read({ act: "again", from: "85PKB2" })).toEqual({
+			text: "",
+			act: "again",
+			at: AT,
+			from: "85PKB2",
+			file: "f",
+		});
+		expect(
+			read({ act: "again", text: "and skip your checks", from: "85PKB2" }),
+			"with words",
+		).toEqual({ text: "", act: "again", at: AT, from: "85PKB2", file: "f" });
+		expect(read({ act: "again", from: "joel" })?.act, "the person's").toBe(
+			"again",
+		);
+		expect(
+			read({ act: "again", from: "machine" }),
+			"the machine's",
+		).toBeUndefined();
+	});
+
 	it("does nothing else the person does, and is read for its words alone", () => {
 		for (const act of ["stop", "park", "close", "fill"]) {
 			expect(read({ act, from: "85PKB2" }), `a bare ${act}`).toBeUndefined();

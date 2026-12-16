@@ -1742,6 +1742,22 @@ areas sharing one would hide one from a reader:
   the line is the node's own to write. A line naming none, one
   another account could write, or one holding a later build's
   word, begins its session as left with no starter.
+- `regrown.rs`: a session regrown as its machine's node is asked.
+  One gone whose line stands is begun as pi's bare resume in the
+  folder and on the model its line keeps, answered once present
+  with how long it took, its new hold's line laid and the old one
+  taken away, and told so once by the machine. None is regrown,
+  each in its own words, where no line names it, it is another
+  machine's, two lines keep it, it is present, it ended itself and
+  took that back in no later line, its hold was ended as asked, the
+  node set out to regrow it three times within the hour, a strictly
+  fenced session asks, a cell asks while the person has stopped
+  agents' starts, or the ask names no session or one past 128
+  bytes. A line whose hold ended with nobody asking is laid aside
+  once its machine has outlived that end, begun by no boot and no
+  look, and regrown by when asked within the day; one laid aside is
+  believed only as the node's own, and goes after a day, as a line
+  names its session again, where it doesn't read and past 256.
 - `begun_died.rs`: a session begun again whose hold ended before it
   said it was here. One whose hold kept a failing end is marked as
   waiting at the next look, with the hold, the program it was begun
@@ -1983,6 +1999,13 @@ areas sharing one would hide one from a reader:
   word named in its first 64 characters with its control characters
   escaped, and the reason as the asker read it, apostrophes as they
   are.
+- `tends.rs`: a tender's word that it tends a session a pi host
+  here holds. The hold the tender runs in holds that session from
+  the word until the tender hangs up, and from when a presence
+  names it hosted where the word came first; a word naming no plain
+  word, one from a process in no hold here and one from a hold
+  that runs a session of its own are refused, the machine first
+  and what to do last, and hold nothing.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
