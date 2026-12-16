@@ -41,12 +41,25 @@
 //!    pointed back.
 //! 6. The record names the build of mycelium this machine's node is
 //!    started from: nothing.
-//! 7. It was asked and refused, or not answered, less than a gap ago:
+//! 7. It is a build of mycelium, and this machine's node took another
+//!    less than [`TAKES_APART`] ago, by what the follower kept of the
+//!    path before or by the node's own `taken` fact, the later:
+//!    nothing, and nothing is kept, so the build is asked the run
+//!    after that time is up. A node restarts to take a build, so a
+//!    machine's sessions meet that once an hour at the most however
+//!    often a record moves, and a watch that reads which sessions a
+//!    machine holds reads the same list for most of each hour. A take
+//!    asked by hand is followed as ever (3), a build its node pointed
+//!    back from holds no build after it, and a harness is neither
+//!    slowed nor slows. Known wrong: a machine is so up to an hour
+//!    behind the newest build its record names, and a mend of a build
+//!    that took and is bad waits out the hour as any other.
+//! 8. It was asked and refused, or not answered, less than a gap ago:
 //!    nothing. The gap is a minute after the first ask and doubles
 //!    with each to a day ([`gap`]), counted from when the ask began,
 //!    so a build a machine can't take costs it a few asks a day and a
 //!    cache that was away is asked again soon.
-//! 8. Two other machines' `taken` facts say they pointed back from
+//! 9. Two other machines' `taken` facts say they pointed back from
 //!    the path: nothing, kept as a wait that counts as an ask, so the
 //!    two are weighed again a gap on and the gap doubles with each
 //!    wait. A build that passed its checks and fails where it runs is
@@ -57,8 +70,8 @@
 //!    one that takes a harness after pointing back says so no more;
 //!    and two machines that pointed back for a fault of their own
 //!    hold the rest to the build before until a record names another.
-//! 9. Otherwise the ask is kept, the node is asked, and its answer
-//!    kept. Nothing is asked that couldn't first be kept.
+//! 10. Otherwise the ask is kept, the node is asked, and its answer
+//!     kept. Nothing is asked that couldn't first be kept.
 //!
 //! What is kept is one path a kind: a record that names another path
 //! starts again from nothing, and so does one that names the first
@@ -75,6 +88,8 @@ use serde::{Deserialize, Serialize};
 use crate::store::folder::Folder;
 use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNPROVED};
 
+#[cfg(test)]
+mod apart;
 pub mod laid;
 #[cfg(test)]
 mod tests;
@@ -118,6 +133,12 @@ pub const ENDINGS: [&str; 4] = [TOOK, POINTED_BACK, UNPROVED, LET_GO];
 /// quarter hour to take clients and five minutes more to link
 /// ([`crate::take::started`]).
 pub const SETTLES_WITHIN: Duration = Duration::from_secs(30 * 60);
+
+/// How long after a build of mycelium its node took a follower asks
+/// that node for no other: a node restarts to take one, so this is
+/// how often at the most a machine's sessions meet a restart for a
+/// build nobody asked by hand.
+pub const TAKES_APART: Duration = Duration::from_secs(60 * 60);
 
 /// The gap after a first ask that didn't end.
 const FIRST_GAP: Duration = Duration::from_secs(60);
@@ -367,8 +388,8 @@ fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Res
                 continue;
             }
         };
-        let kept = kept(&given.kept, &record)?;
-        let kept = kept.as_ref();
+        let held = held(&given.kept, kind)?;
+        let kept = held.as_ref().filter(|held| held.path == record.path);
         // Asked once, and only where a record names a build.
         if here.is_none() {
             match node.machine() {
@@ -384,13 +405,9 @@ fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Res
         let Some((machine, taken)) = &here else {
             continue;
         };
-        if !one(
-            given,
-            node,
-            (machine, taken.as_ref()),
-            (&record, kept),
-            lines,
-        )? {
+        let taken = taken.as_ref();
+        let took = last_took(held.as_ref(), taken, given.now);
+        if !one(given, node, (machine, taken), (&record, kept, took), lines)? {
             break;
         }
     }
@@ -408,7 +425,29 @@ fn on_trial(kept: Option<&Followed>, now: jiff::Timestamp) -> bool {
     })
 }
 
+/// How long before `now` this machine's node last took a build of
+/// mycelium: by what the follower `held` of whichever path it last
+/// followed, and by the node's own `taken` fact, the later of the
+/// two, so a take by hand counts and a follower that kept nothing is
+/// held by its node's word. None where neither says a build took, at
+/// a time that reads and is past.
+fn last_took(
+    held: Option<&Followed>,
+    taken: Option<&Taken>,
+    now: jiff::Timestamp,
+) -> Option<Duration> {
+    let took = |kind: Kind, ended: &str, at: &str| {
+        (kind == Kind::Mycelium && ended == TOOK)
+            .then(|| since(at, now))
+            .flatten()
+    };
+    let kept = held.and_then(|held| took(held.kind, &held.ended, &held.at));
+    let said = taken.and_then(|said| took(said.kind, &said.ended, &said.at));
+    kept.into_iter().chain(said).min()
+}
+
 /// Follows `record`, of whose path `kept` is kept, on `machine`, whose
+/// node took a build of mycelium `took` ago ([`last_took`]) and whose
 /// `taken` fact is the second of the pair: adds what the run did to
 /// `lines`, and answers whether it goes on to the next kind. What its
 /// node answered is added before it is kept, so a run stopped by an
@@ -417,7 +456,7 @@ fn one(
     given: &Given,
     node: &mut dyn Node,
     (machine, taken): (&str, Option<&Taken>),
-    (record, kept): (&Record, Option<&Followed>),
+    (record, kept, took): (&Record, Option<&Followed>, Option<Duration>),
     lines: &mut Vec<Line>,
 ) -> io::Result<bool> {
     if let Some(said) = taken.filter(|said| speaks(said, record, kept)) {
@@ -447,6 +486,19 @@ fn one(
     if record.kind == Kind::Mycelium && given.own.as_deref() == Some(record.path.as_path()) {
         let why = "this machine's node is started from it";
         return nothing(why.to_owned(), true);
+    }
+    // A node restarts to take a build of mycelium, so it is asked for
+    // one an hour after the last it took at the soonest. Nothing is
+    // kept of the build held back: what is kept of the one before is
+    // what says when it took.
+    if record.kind == Kind::Mycelium
+        && let Some(took) = took.filter(|took| *took < TAKES_APART)
+    {
+        let (ago, apart) = (took.as_secs() / 60, TAKES_APART.as_secs() / 60);
+        let why = format!(
+            "its node took a build {ago} minutes ago, and takes the next no sooner than {apart} after"
+        );
+        return nothing(why, true);
     }
     // How long ago the last ask was; an ask whose time can't be read,
     // or is yet to come, was long ago.
@@ -600,18 +652,19 @@ fn record(folder: &Path, kind: Kind) -> Result<Option<Record>, String> {
     Ok(Some(record))
 }
 
-/// What is kept of `record`'s path in `folder`, if anything is: what
-/// is kept of another path, or can't be read as kept, is nothing, and
-/// the next keeping replaces it.
-fn kept(folder: &Path, record: &Record) -> io::Result<Option<Followed>> {
-    let name = format!("{}.json", record.kind);
+/// What is kept of `kind` in `folder`, of whichever path, if anything
+/// is: what can't be read as kept is nothing, and the next keeping
+/// replaces it. What is kept of another path than a record names is
+/// nothing asked of that record's, and says only when its own took.
+fn held(folder: &Path, kind: Kind) -> io::Result<Option<Followed>> {
+    let name = format!("{kind}.json");
     let held = match Folder::open(folder, &[]) {
         Ok(folder) => folder.read(&name)?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(error),
     };
     let followed = held.and_then(|held| serde_json::from_slice::<Followed>(&held).ok());
-    Ok(followed.filter(|followed| followed.kind == record.kind && followed.path == record.path))
+    Ok(followed.filter(|followed| followed.kind == kind))
 }
 
 /// Keeps `followed` in `folder` as its kind's, whole, making the

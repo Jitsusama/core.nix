@@ -539,6 +539,14 @@ export function dropWanted(
 	if (state.held.delete(key)) keepRows(idOf(session), state);
 }
 
+/**
+ * Whether the act `key` waits in `session` on the person's word: held
+ * for their yes, or left undone by them on its row.
+ */
+export function waitsOnWord(session: ExtensionContext, key: string): boolean {
+	return wanted(session).held.has(key);
+}
+
 /** Whether the person left the act `key` undone on its row. */
 export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
 	return wanted(session).held.get(key)?.left === true;

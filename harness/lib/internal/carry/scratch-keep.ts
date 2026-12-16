@@ -47,6 +47,9 @@ export const KEEP_NAME = "KEEP";
 /** The most bytes a list is read to; a longer one keeps nothing. */
 const BYTES_MOST = 64 * 1024;
 
+/** How much of a list is read: a byte past its bound, so a longer one is known. */
+export const KEEP_READ = BYTES_MOST + 1;
+
 /** The most lines a list holds; a longer one keeps nothing. */
 const LINES_MOST = 256;
 
@@ -199,7 +202,7 @@ export async function keptAt(
  */
 export async function keepIn(scratch: string): Promise<Keep> {
 	const file = join(scratch, KEEP_NAME);
-	const held = await openingOf(file, BYTES_MOST + 1);
+	const held = await openingOf(file, KEEP_READ);
 	if (held === undefined) return KEEPS_NONE;
 	const keep = keepOf(held);
 	if (keep.long !== undefined) return keep;

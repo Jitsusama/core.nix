@@ -38,6 +38,11 @@
  * 740k. A tick later the compaction is under way, and pi is not idle
  * until it ends.
  *
+ * A prompt free to go is still kept back while something else takes
+ * its moment ({@link OutboxOptions.yields}): a session with another
+ * harness laid starts again there, ahead of the turn, and the start
+ * says what stayed queued (lib/internal/session/restart-carries.ts).
+ *
  * Everything ready goes in one message, since pi says queued messages
  * one at a time. A result leaves only once its message is seen in the
  * session, so a send that went nowhere (a stale `pi`, a refused prompt,
@@ -65,6 +70,12 @@ export interface OutboxOptions {
 	steer?(message: string): void;
 	/** No run active and no compaction, by pi's own account. */
 	idle(): boolean;
+	/**
+	 * Whether something else takes the moment a prompt is free to go,
+	 * so it stays queued: asked last, only then, and again at each look
+	 * while it does. A result steered into a run is not asked for.
+	 */
+	yields?(): boolean;
 	now(): number;
 	/**
 	 * Call `tick` every `ms` until the answer is called. The outbox asks
@@ -191,6 +202,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
 		if (promptSince !== undefined || !options.idle()) return;
 		if (refusedUntil !== undefined && options.now() < refusedUntil) return;
 		refusedUntil = undefined;
+		if (options.yields?.()) return;
 		const sending = queued.splice(0);
 		try {
 			options.send(compose(sending));

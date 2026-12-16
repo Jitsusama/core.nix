@@ -10,14 +10,22 @@
 //! it may have moved: the watch of the park markers; the node's own
 //! mark of a presence it keeps for a parked hold; and a judgement of
 //! the sessions, which every change under the folder of holds and
-//! every minute begins, where it finds that a folder of holds the
-//! parks were read of stands no more as it was listed then
-//! ([`Listed::stands`]). A judgement had them read again whatever it
-//! found, and a node at rest judges more than once a second: each
-//! marker was opened three times a second while nothing moved. The
-//! reading is kept only once the node watches both folders it is
-//! made of: where either can't be watched, or nothing watches at
-//! all, each build reads.
+//! every minute begins, where it finds that anything the parks were
+//! read of stands no more as it was then ([`ReadOf::stands`]): a
+//! folder of holds as it was listed, or the markers as they were
+//! looked at. A judgement had them read again whatever it found, and
+//! a node at rest judges more than once a second: each marker was
+//! opened three times a second while nothing moved. The reading is
+//! kept only once the node watches both folders it is made of: where
+//! either can't be watched, or nothing watches at all, each build
+//! reads.
+//!
+//! A judgement looks at the markers for itself and waits on no
+//! watch's word of them. A harness lays a session's marker and then
+//! has it say its park, and that presence begins a judgement before
+//! the watch need have said anything: one that went by the watch
+//! alone read the parks as the markers before said until its word
+//! came, and told a session just parked as one nothing would wake.
 //!
 //! A holder killed where it stands writes nothing, so its park is
 //! read as ended at the next judgement, a minute on at most, which
@@ -33,6 +41,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::mpsc;
 
 use super::stands::{kept_for, wakes_among};
+use crate::hold::kept::Looked;
 use crate::hold::unheld::Listed;
 use crate::node::Shared;
 use crate::store::Store;
@@ -46,13 +55,39 @@ use crate::store::Store;
 /// worker's session parked through its node marks its park in its
 /// own account, where the node's doesn't read, so a worker machine's
 /// node stood each closed, as one that quit; what the node kept is
-/// its own word of the same park ([`kept_parks`]). With them, every
-/// folder of holds they were read of, as it was listed.
-fn parked_here(parked: &Path, held: &Path) -> (HashSet<String>, Listed) {
+/// its own word of the same park ([`kept_parks`]). With them, all
+/// they were read of: the markers, looked at before any is read, so
+/// one that moves while they are read moves from what is kept here.
+fn parked_here(parked: &Path, held: &Path) -> (HashSet<String>, ReadOf) {
+    let markers = Looked::at(parked, |path| {
+        path.extension().is_some_and(|ext| ext == "json")
+    });
     let mut listed = Listed::default();
     let mut ids = super::unheld::marked(parked, held, &mut listed);
     ids.extend(kept_parks(held, &mut listed).into_iter().map(|(id, _)| id));
-    (ids, listed)
+    (ids, ReadOf { listed, markers })
+}
+
+/// All one reading of the parks was read of, by which it stands or
+/// doesn't.
+struct ReadOf {
+    /// Every folder of holds it was read of, as listed then.
+    listed: Listed,
+    /// The folder of markers and each marker in it, as they were
+    /// looked at; none where that look can't be kept
+    /// ([`Looked::at`]), as while a marker is newly laid.
+    markers: Option<Looked>,
+}
+
+impl ReadOf {
+    /// Whether every folder of holds stands as it was listed
+    /// ([`Listed::stands`]) and no marker came, went or was written
+    /// since they were looked at ([`Looked::stands`]). It lists and
+    /// opens nothing, and says no where the markers' look wasn't
+    /// kept.
+    fn stands(&self) -> bool {
+        self.listed.stands() && self.markers.as_ref().is_some_and(Looked::stands)
+    }
 }
 
 /// Each session whose presence this node keeps for a hold in `held`
@@ -85,8 +120,8 @@ struct Read {
     at: u64,
     /// The ids of the sessions parked here.
     ids: Arc<HashSet<String>>,
-    /// Every folder of holds it was read of, as listed then.
-    listed: Listed,
+    /// All it was read of.
+    of: ReadOf,
 }
 
 /// The reading of which sessions are parked here, as the node keeps
@@ -123,12 +158,11 @@ impl Parks {
 
     /// Takes in that the sessions are judged, which a change under
     /// the folder of holds and every minute begin: the parks may
-    /// have moved unless every folder of holds they were read of
-    /// stands as it was listed ([`Listed::stands`]), so only then
-    /// are they left as read.
+    /// have moved unless all they were read of stands as it was
+    /// ([`ReadOf::stands`]), so only then are they left as read.
     pub(in crate::node) fn judged(&self) {
         let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        if !kept.as_ref().is_some_and(|read| read.listed.stands()) {
+        if !kept.as_ref().is_some_and(|read| read.of.stands()) {
             self.moved();
         }
     }
@@ -136,7 +170,7 @@ impl Parks {
     /// The ids kept, or what `read` gives where none are, a move was
     /// said since or nothing is kept at all. Held while it reads, so
     /// the builds one word wakes together share one reading.
-    fn here(&self, read: impl FnOnce() -> (HashSet<String>, Listed)) -> Arc<HashSet<String>> {
+    fn here(&self, read: impl FnOnce() -> (HashSet<String>, ReadOf)) -> Arc<HashSet<String>> {
         if !self.watched.load(Ordering::Relaxed) {
             return Arc::new(read().0);
         }
@@ -147,12 +181,12 @@ impl Parks {
         {
             return Arc::clone(&read.ids);
         }
-        let (ids, listed) = read();
+        let (ids, of) = read();
         let ids = Arc::new(ids);
         *kept = Some(Read {
             at,
             ids: Arc::clone(&ids),
-            listed,
+            of,
         });
         ids
     }

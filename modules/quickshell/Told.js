@@ -38,7 +38,7 @@ function laid(words) {
 }
 
 // The void's reply says first where his line went, as "Your orchestrator
-// has it · undo 07:43" (once "→ Delta · undo 22:54") when it can be
+// has it · undo 07:43" (once "→ Ridge · undo 22:54") when it can be
 // undone, by the time its day file keeps the line at (8GYNJ6, 2026-11-12
 // [e7d88599]; QCXZEB, 2026-11-13 [31907e55]); a to-do for him, or a line
 // it kept, can't be.

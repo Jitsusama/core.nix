@@ -42,6 +42,13 @@ work trees          # what this session holds
 work release tree:…  # give one back
 ```
 
+A branch another checkout holds, as the main checkout holds
+`main`, can't be checked out twice. Ask at it anyway: the tree
+is cut on a new branch of your own made from it, named by the
+purpose, and the answer's first line says which. To choose the
+name, give `branch` the new name and `from` the branch to start
+at.
+
 Never call `git worktree` yourself. A tree cut by hand is one
 nothing will clean up, and in the large repository at work the
 command is blocked outright.
