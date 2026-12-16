@@ -416,6 +416,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_file_past_ten_megabytes_is_named_in_the_log_as_its_first_piece_goes() {
+        let quest = "QEST-20261216-LARGE1";
+        let (large, small) = ("scratch/built/large.tar", "scratch/built/small.tar");
+        asked(("tern", quest, small), 0, 65_536, 10_000_000);
+        for at in [0, 65_536, 131_072] {
+            asked(("tern", quest, large), at, 65_536, 10_000_001);
+        }
+        let said =
+            format!("{quest}: a file of 10000001 bytes begins to cross to tern in pieces: {large}");
+        assert_eq!(
+            crate::lines::said_holding(quest),
+            [said],
+            "the quest, the file, its length and where it goes, said once and of no file shorter"
+        );
+    }
+
     // A hub's carry of 7 December 2026: its log crossed again from its
     // start, as long as before, and read as still until it passed where
     // the first crossing had got.
