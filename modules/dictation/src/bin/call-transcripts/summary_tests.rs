@@ -566,6 +566,73 @@ fn a_long_copy_is_cut_short_and_marked() {
 }
 
 #[test]
+fn a_quote_picked_as_worth_reading_is_kept_to_thirty_words() {
+    let line: Vec<String> = (0..50).map(|n| format!("w{n}")).collect();
+    let line: &'static str = Box::leak(line.join(" ").into_boxed_str());
+    let call = format!("# Transcript\n\n**Others**, 0:05: {line}\n");
+    let mut model = Model {
+        picks: "L0",
+        quotes: vec![line],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, &call).unwrap();
+    assert!(
+        summary.ends_with("w29 ...\" [0:05]"),
+        "not cut at 30 words and marked: {summary}"
+    );
+}
+
+#[test]
+fn a_copy_that_ran_on_until_it_was_cut_inside_a_word_is_kept_by_its_first_words() {
+    let text: Vec<String> = (0..50).map(|n| format!("word{n}")).collect();
+    let text = text.join(" ");
+    // The room ended four letters into the forty-sixth word.
+    let copy = &text[..text.find(" word45").unwrap() + 5];
+    let quote = words(&text, copy).expect("a copy right for thirty words was dropped whole");
+    assert!(
+        quote.ends_with("word29 ..."),
+        "not cut at 30 words and marked: {quote}"
+    );
+}
+
+#[test]
+fn a_copy_that_runs_past_its_lines_end_isnt_marked_as_cut_short() {
+    let text: Vec<String> = (0..30).map(|n| format!("w{n}")).collect();
+    let text = text.join(" ");
+    let copy = format!("{text} and then some more");
+    assert_eq!(
+        words(&text, &copy).as_deref(),
+        Some(text.as_str()),
+        "a line quoted whole reads as going on"
+    );
+}
+
+#[test]
+fn only_the_word_none_alone_or_in_capitals_with_its_reason_says_a_line_makes_no_point() {
+    for answer in [
+        "",
+        "NONE",
+        "None.",
+        "**NONE**",
+        "\"NONE\"",
+        "NONE, it's small talk",
+    ] {
+        assert!(none(answer), "{answer:?} was read as a copy");
+    }
+    for copy in [
+        "None of this ships until Ada signs off",
+        "Nonetheless we will move the review",
+        "NONETHELESS WE MOVE IT",
+    ] {
+        assert!(
+            !none(copy),
+            "{copy:?} was read as the model finding no point"
+        );
+    }
+}
+
+#[test]
 fn a_long_call_is_picked_from_in_parts_and_loses_no_line() {
     let said: Vec<Said> = (0..10)
         .map(|n| Said {
