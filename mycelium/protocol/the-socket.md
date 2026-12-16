@@ -708,7 +708,16 @@ then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
 no such value, being left out whole and never the want, and the look
-an ask stands for never said; and `held` and `answer`, each `true`
+an ask stands for never said; the `panel` a session whose harness
+draws nothing would have drawn of it, for the window that reads this
+record to draw: a `title` of one line and at most 200 characters, its
+`body`, a list of lines as written and never wrapped, each with no
+control character but the tab and each counting its characters and one
+more, to 32,000 at most, and `cut`, how many lines its session left
+out past that, from 1 to 2^53 - 1, a body that is no such list or
+counts past it being left out whole, its title and its count with it,
+and never the want, and a node from before this word (16 December
+2026) saying none; and `held` and `answer`, each `true`
 or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
@@ -1985,10 +1994,23 @@ links over the same time, by the same tallies; `disk`, the bytes its
 state folder takes, sized as the node starts and once an hour;
 `busy_sessions`, the most sessions on the machine whose presence
 said busy at once over the seconds, so 0 is a node at rest; and
-`bar`, the most a node at rest may take over ten minutes, its
-`processor`, `read` and `written` as those are said: 0.05, 10000000
-and 1000000, a ruling of the crate's lead that rides here so that no
-reader keeps a copy. The share of a core is the node's process's
+`bar`, the most the node may take over ten minutes whatever runs on
+its machine, its `processor`, `read` and `written` as those are
+said: 0.05, 10000000 and 1000000 for a node at rest, and for each
+session of `busy_sessions` 0.01 more of a core and 250000 more
+written, to 0.15 and 5000000 at the most, `read` raised by none. It
+is a ruling of the crate's lead, and it rides here already raised so
+that no reader keeps a copy or works it out: a reader holds each
+figure to the bar as said, whether a session is busy or not. It is
+raised by the most busy at once at any count of the seconds, where
+the figures held to it are of the seconds whole. A node that read no
+session's presence whole at any of those counts says no
+`busy_sessions` and the bar at rest, which is under what its busy
+sessions would have raised it to. So does a node built before the
+bar was raised, whatever was busy: `busy_sessions` over 0 beside a
+`processor` of 0.05 is such a node's word, since no raised bar says
+it, and a reader that holds it to that bar holds it to less than is
+ruled. The share of a core is the node's process's
 alone; what it read and wrote, and its read calls, take in each
 process the node started, from when that one ended and the node took
 its ending, since its kernel counts them so. `sent` is a least: a
@@ -2847,7 +2869,8 @@ worker home does;
 `lends_with_sessions`, the share of its cores it lends to runs while
 it holds sessions, a number from 0, none of them, to 1, all of them,
 read as no share in any other shape, which spoils nothing else
-declared, and a machine that declares no share lends all; and
+declared and is told to the log by that shape alone, and a machine
+that declares no share lends all; and
 `agents`, by realm, the command an agent session starts with there, such
 as `{"personal": "pi-claude"}`, of which a realm hears only its own; and
 `leaves_at`, the time it leaves the realm, as a machine lent for a while
@@ -10781,6 +10804,12 @@ past 512 bytes, such as a lent job's script, is kept as its first 512
 or fewer, cut on a character's edge, then `... (N bytes, blake3
 HASH)`, its whole length and hash, so the record stays small.
 The command run is the whole one, never the kept one.
+The record keeps the newest and no more than 128 MiB: a line kept
+that finds `runs.jsonl` past 64 MiB sets it aside whole as
+`runs.jsonl.1`, in place of any set aside before, and begins a new
+file, so whoever reads the record reads `runs.jsonl.1` and then
+`runs.jsonl`, and what was set aside twice is gone. A file that
+can't be set aside is kept on in, and the node logs why.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 
@@ -11120,7 +11149,9 @@ act in its log, as `a run is refused: <why>`.
 Each machine an act crosses keeps it in `runs.jsonl` as a run, as
 `{"run", "at", "by", "sessions", "from", "on", "act", "asker"}` and
 `"command"`, the words run, on the machine that runs it, then its
-end as a run's. `mycelium act NAME --on MACHINE` asks it once,
+end as a run's, in the same record under the same bound: 64 MiB a
+file, the newest and the one set aside before it, `runs.jsonl.1`.
+`mycelium act NAME --on MACHINE` asks it once,
 prints what it writes as it comes and exits with its code, or 255
 where it didn't run or its end was never heard, saying which: once
 a node answered `Running` the act may have run. Of a node here from

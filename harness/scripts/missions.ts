@@ -26,17 +26,14 @@ import {
 	gatherMissions,
 	type MissionsQuery,
 } from "../extensions/spend-workflow/missions-input.ts";
-import {
-	questTitles,
-	trunkHeldDir,
-} from "../extensions/spend-workflow/reports.ts";
+import { questTitles } from "../extensions/spend-workflow/reports.ts";
 import { spawnExec } from "../lib/core/exec/index.ts";
 import { thisMachine } from "../lib/internal/machine/machine.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { writeWhole } from "../lib/internal/write-whole.ts";
 import { builtFromAt } from "../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../lib/mesh/looks/own-changes.ts";
-import type { RunGh } from "../lib/mesh/looks/trunk-held.ts";
+import { type RunGh, trunkHeldDir } from "../lib/mesh/looks/trunk-held.ts";
 
 /** How long one ask of GitHub may take. */
 const GH_TIMEOUT_MS = 30_000;

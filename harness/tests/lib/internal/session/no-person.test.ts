@@ -142,11 +142,13 @@ describe("a session started with no person", () => {
 	it("says what a road to the person answers there, and what to do", () => {
 		expect(NO_PERSON).toBe("no person here: decide from what you have or end");
 		// Who to tell is never nobody: a lane that can't decide has a road.
+		// And never a cell above it: the cell that asked for the work, or its owner.
 		expect(noPersonSaid("asked")).toContain(
-			"tell your orchestrator, as a finding",
+			"What it can't decide alone, send as a finding to the cell that asked for this work, or with none to need (mesh_send to: need, about: what it is about).",
 		);
+		expect(noPersonSaid("asked")).not.toContain("orchestrator");
 		expect(noPersonGate("Send")).toBe(
-			"Not done: Send waits on a person's yes, and there is no person here: this session's node says it was started with no person. It is refused and kept for no return, and no other way of doing it is this session's to take. Tell your orchestrator, as a finding, what was left undone, then carry on with what needs no yes, or end.",
+			"Not done: Send waits on a person's yes, and there is no person here: this session's node says it was started with no person. It is refused and kept for no return, and no other way of doing it is this session's to take. Send what was left undone as a finding to the cell that asked for this work, or with none to need (mesh_send to: need, about: what it is about), then carry on with what needs no yes, or end.",
 		);
 	});
 });

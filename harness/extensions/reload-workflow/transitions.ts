@@ -50,6 +50,7 @@ import {
 	type RestartAsk,
 } from "../../lib/internal/session/park.ts";
 import type { StillMoment } from "../../lib/internal/session/still.ts";
+import { countUnlike } from "../../lib/mesh/worker-unlike.ts";
 import { getParentPiInstall } from "../../lib/subagent/install.ts";
 import { hostReloads, reloadThroughHost } from "./hosted.ts";
 import { canonical, PACKAGE_NAME } from "./lifecycle.ts";
@@ -287,6 +288,9 @@ export async function requestReload(
 	let checked = "";
 	if (tree !== undefined) {
 		if (entryFor(settings, settings.read(), PACKAGE_NAME) < 0) {
+			// Met where pi is handed the harness as a folder, as a cloud
+			// room hands it, so the room's node is told to count it.
+			countUnlike("harness:reload");
 			throw new Error(
 				`pi's settings name no package entry for ${PACKAGE_NAME}, so a reload cannot swap a tree in. Try the tree in a pi of its own, as a command: \`${treeInItsOwnPi(tree)}\`.`,
 			);

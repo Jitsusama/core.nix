@@ -292,12 +292,48 @@ fn a_folder_that_is_no_clone_s_own_is_never_swept() {
     }
 }
 
+// A fence holds no folder a link leads to: with a link standing where
+// cadence's state goes, a fenced command takes the link away and lays a
+// folder and a clone of its own. A clone in such a folder is refused
+// before anything is made or swept through the link.
+#[test]
+fn a_clone_whose_folder_lies_in_a_link_is_neither_made_nor_swept() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let (_, url, tip) = &origin(root.path());
+    let state = root.path().join("state");
+    let dir = clone_in(&state, "core.git", url);
+    fs::write(dir.join("left"), "").expect("a stray file");
+    let empty = root.path().join("empty");
+    fs::create_dir(&empty).expect("a folder with no clone");
+    for (case, aim) in [("a clone that stands", &state), ("no clone", &empty)] {
+        let linked = root.path().join("linked");
+        symlink(aim, &linked).expect("a link where the state goes");
+        let refused = kept(&linked.join("core.git"), url)
+            .expect_err("a clone reached through a link was kept");
+        assert!(
+            refused
+                .to_string()
+                .contains("lies in a folder that is a link"),
+            "{case}: the refusal names no link: {refused}"
+        );
+        fs::remove_file(&linked).expect("the link taken away");
+    }
+    assert!(
+        there(&dir.join("left")) && !there(&empty.join("core.git")),
+        "a clone was swept through a link, or a folder made through one"
+    );
+    // A state folder not there yet is made with the clone's own.
+    let fresh = root.path().join("fresh").join("core.git");
+    kept(&fresh, url).expect("a clone made in a folder not there yet");
+    assert_eq!(main_in(&fresh), *tip, "a clone made so doesn't read");
+}
+
 // The tick and the hour each sweep and make, and a session may hold the
 // folder's lock as well as they: one start waits for another, and where
-// the wait runs out it reads a clone that stands as it stands rather than
-// failing, and makes none.
+// the wait runs out it sweeps a clone that stands all the same rather
+// than failing or reading what the holder left there, and makes none.
 #[test]
-fn a_start_waits_for_another_s_and_reads_a_clone_held_past_the_wait_unswept() {
+fn a_start_waits_for_another_s_and_sweeps_a_clone_held_past_the_wait_all_the_same() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let (_, url, tip) = &origin(root.path());
     let short = Duration::from_millis(100);
@@ -314,8 +350,8 @@ fn a_start_waits_for_another_s_and_reads_a_clone_held_past_the_wait_unswept() {
     });
     within(dir, url, short, out).expect("a clone that stands is read while another holds it");
     assert!(
-        there(&dir.join("left")) && main_in(dir) == *tip,
-        "a clone another held was swept under it, or no longer reads"
+        !there(&dir.join("left")) && main_in(dir) == *tip,
+        "a clone another held past the wait was read unswept, or no longer reads"
     );
     // The hour asks once for each change it weighs: a wait that ran out
     // is waited once a run, and each ask after it tries the lock once.
@@ -335,6 +371,7 @@ fn a_start_waits_for_another_s_and_reads_a_clone_held_past_the_wait_unswept() {
         "a clone was begun in a folder another held, or the refusal names no holder: {refused}"
     );
     drop(holders);
+    fs::write(dir.join("left"), "").expect("a stray file");
     within(dir, url, short, out).expect("a clone is kept once the other lets go");
     within(none, url, short, out).expect("a clone is made once the other lets go");
     assert!(
@@ -394,6 +431,67 @@ fn a_folder_replaced_while_its_lock_was_waited_for_is_never_swept() {
     assert!(
         !there(&other.join("config")) && aside.join(HEAD).exists(),
         "a config was written through the link, or the clone moved aside was swept"
+    );
+}
+
+// A sweep without the lock goes by the folder's name as one with it
+// does: a holder that never lets go, moves the clone aside and lays a
+// link under its name would have the sweep run through the link.
+#[test]
+fn a_folder_replaced_by_one_holding_its_lock_past_the_wait_is_never_swept() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let (_, url, _) = &origin(root.path());
+    let dir = &root.path().join("core.git");
+    kept(dir, url).expect("a clone made");
+    let aside = &root.path().join("aside.git");
+    let holder = File::open(dir).expect("the folder opens");
+    holder.lock().expect("another holds the folder");
+    let refused = thread::scope(|scope| {
+        scope.spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            fs::rename(dir, aside).expect("the clone moved aside");
+            fs::write(aside.join("left"), "").expect("a stray file");
+            symlink(aside, dir).expect("a link laid under its name");
+        });
+        within(dir, url, Duration::from_secs(1), &AtomicBool::new(false))
+    })
+    .expect_err("a link to a clone that stands was taken as the clone");
+    drop(holder);
+    assert!(
+        refused.to_string().contains("moved or replaced") && there(&aside.join("left")),
+        "the clone moved aside was swept through the link, or the refusal says no move: {refused}"
+    );
+}
+
+// A barred folder is given its owner's bits by its path, which follows a
+// link: one exchanged for a link since it was listed once gave a folder
+// of Joel's, and each folder in it, the owner's bits alone.
+#[test]
+fn a_link_laid_where_a_barred_folder_was_listed_gets_no_bits_and_is_listed_through_by_none() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let other = outside(root.path(), "other", "theirs");
+    let inner = other.join("in");
+    fs::create_dir(&inner).expect("a folder inside it");
+    let bits = |at: &Path| fs::metadata(at).expect("it stands").mode() & 0o777;
+    for at in [&inner, &other] {
+        fs::set_permissions(at, fs::Permissions::from_mode(0o750)).expect("its bits set");
+    }
+    let linked = root.path().join("linked");
+    symlink(&other, &linked).expect("a link to the folder");
+    unbarred(&linked);
+    assert_eq!(
+        (bits(&other), bits(&inner)),
+        (0o750, 0o750),
+        "a folder a link led to, or one inside it, was given the owner's bits alone"
+    );
+    let barred = root.path().join("barred");
+    fs::create_dir_all(barred.join("in")).expect("a folder to bar");
+    fs::set_permissions(&barred, fs::Permissions::from_mode(0o000)).expect("a folder barred");
+    unbarred(&barred);
+    assert_eq!(
+        (bits(&barred), bits(&barred.join("in"))),
+        (0o700, 0o700),
+        "a folder of its own barred, or one inside it, kept its bits"
     );
 }
 
