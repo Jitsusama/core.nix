@@ -554,20 +554,27 @@ fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
     // a close takes off only the app on screen with its id, not one of
     // its name; and either says the TV on and answering.
     let unlisted = app("99", "Ninety Nine");
-    let netflix_named_alike = app("foo", "Netflix");
-    for (took, open, now) in [
-        (&youtube, true, Some(youtube.clone())),
-        (&unlisted, true, Some(unlisted.clone())),
-        (&netflix, false, None),
-        (&youtube, false, Some(netflix.clone())),
-        (&netflix_named_alike, false, Some(netflix.clone())),
+    let alike = app("foo", "Netflix");
+    // The app is vouched for where the act put it on screen or took it
+    // off, and not where it closed another, which says nothing of it.
+    for (took, open, now, vouched) in [
+        (&youtube, true, Some(youtube.clone()), true),
+        (&unlisted, true, Some(unlisted.clone()), true),
+        (&netflix, false, None, true),
+        (&youtube, false, Some(netflix.clone()), false),
+        (&alike, false, Some(netflix.clone()), false),
     ] {
         let mut said = television.clone();
         said.app = Some(netflix.clone());
-        shown(&mut said, took, open);
+        let held = shown(&mut said, took, open);
         assert_eq!(
-            said.app, now,
-            "opening ({open}) {took:?} left the wrong app on screen"
+            (said.app, held.app),
+            (now, vouched),
+            "opening ({open}) {took:?} left the wrong app on screen, or vouched for it wrongly"
+        );
+        assert!(
+            held.power && held.answering,
+            "opening ({open}) {took:?} didn't vouch for the TV on and answering"
         );
         assert_eq!(
             (said.power.as_deref(), said.answering),
