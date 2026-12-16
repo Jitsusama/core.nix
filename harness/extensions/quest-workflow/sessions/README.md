@@ -37,6 +37,10 @@ of every session is here.
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the quest a session's start named, kept once for
   the life of its pi, which a spawn from inside a sandbox is held to.
+- `living-hyphae.ts`: when each live hypha last had a living session
+  on this machine, by every realm's records, and so which of them
+  somebody still works on: the one reading the two rules below and
+  the taking of kept work go by, whole or saying why it isn't.
 - `sessionless-claims.ts`: the trees of the hyphae that have had no
   living session for a week, by every realm's records, named for the
   work sweep, whose idle rules a claim then keeps no clean snapshot
