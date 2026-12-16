@@ -438,6 +438,34 @@ export function unsaidByNodes(
 	});
 }
 
+/**
+ * The sessions the nodes' word counts ended for good, from each node's
+ * answer read whole: those a record's line that frees names, which is
+ * a line said `free` whose every session ended as the node watched it
+ * leave, less any session some line says more of than such an end or
+ * nothing. The word `free` carries the node's own wait since the end,
+ * so an end noted a moment ago is none here; a session another record
+ * or another realm's node says runs, is parked or was carried is none;
+ * and one whose end was noted by fewer of the node's rules is none, as
+ * no word vouches for it.
+ */
+export function endedByNodes(
+	answers: readonly (readonly ClaimSaid[])[],
+): Set<string> {
+	const lines = answers.flat();
+	const ended = new Set(
+		lines.filter(frees).flatMap((line) => [...line.sessions.keys()]),
+	);
+	for (const line of lines) {
+		for (const [session, stands] of line.sessions) {
+			if (!watchedLeaving(stands) && stands.is !== "unknown") {
+				ended.delete(session);
+			}
+		}
+	}
+	return ended;
+}
+
 /** Those of the asked trees the node's word counts as spent. */
 export function spentByNode(ask: SpentAsk): string[] {
 	return judgedByNode(ask).flatMap((one) =>

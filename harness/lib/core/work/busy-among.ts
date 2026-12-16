@@ -18,6 +18,7 @@ import { everyRealmsDir } from "../../internal/paths.ts";
 import { MACHINES_OWN } from "../../internal/process/pid-namespace.ts";
 import { sealedReader } from "../../internal/quest/discovery/sealed.ts";
 import {
+	type EndedAsk,
 	foldersOfSessionsNobodyClosed,
 	type ParkedFolders,
 } from "../../internal/quest/sessions/loaded.ts";
@@ -85,6 +86,7 @@ export async function sessionFolders(
 					join(dir, "sessions"),
 					Date.now() - LOST_HOLDS_FOR_MS,
 					parks,
+					parked.ended,
 				),
 			),
 		),
@@ -119,6 +121,12 @@ export interface ParkedAsks {
 	 * asks many times hands in the one it keeps.
 	 */
 	sealed?: (quest: string) => boolean;
+	/**
+	 * The sessions the machine's node says ended, whose records count no
+	 * folder: asked only where a record counts one, since the node's
+	 * reader may take its whole time.
+	 */
+	ended?: EndedAsk;
 }
 
 /**
@@ -185,19 +193,19 @@ function untrusted(error: unknown): unknown {
  * process sees only a namespace's share of `/proc`, as in a container,
  * when lsof fails, or when a read fails for any reason but its process
  * having nothing to read, so a tree a session still open holds is never
- * taken on a reading that may have missed what holds it. `sealed` is
- * the run's reader of finished quests, where it keeps one: the sweep
- * asks this of each tree it is about to take.
+ * taken on a reading that may have missed what holds it. `parked`
+ * holds what the run keeps for every asking, its reader of finished
+ * quests and the sessions the node says ended: the sweep asks this of
+ * each tree it is about to take.
  */
 export function busyAmong(
 	paths: readonly string[],
-	sealed?: ParkedAsks["sealed"],
+	parked: ParkedAsks = {},
 ): Promise<ReadonlySet<string> | undefined> {
 	return busyAmongBy(paths, {
 		readdir: (path) => readdir(path),
 		readlink,
-		sessionFolders: () =>
-			sessionFolders(presentNow, sealed === undefined ? {} : { sealed }),
+		sessionFolders: () => sessionFolders(presentNow, parked),
 		...(process.platform === "darwin"
 			? { openFiles: () => listedOpenFiles() }
 			: {}),

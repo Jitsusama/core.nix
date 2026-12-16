@@ -76,6 +76,8 @@ import {
 import { commonest, held, writeKept } from "./sweep-kept.ts";
 import {
 	bootedSaid,
+	type NodeEnded,
+	nodeEndedSaid,
 	type ParkedPassed,
 	parkedSaid,
 	useSigns,
@@ -395,6 +397,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
 	const parkedPassed: ParkedPassed = new Map();
+	const nodeEnded: NodeEnded = new Set();
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -476,7 +479,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			...(asks.betweenIdleTakes === undefined
 				? {}
 				: { treesDir: cutTreeDir() }),
-			...useSigns(machineBooted, parkedPassed),
+			...useSigns(machineBooted, parkedPassed, { ended: nodeEnded }),
 		});
 		// Only a sweep that asked saves: one that rested or found another
 		// running asked nothing. One that stood down part way saves too:
@@ -496,6 +499,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 		line = {
 			...said(outcome),
 			...parkedSaid(parkedPassed),
+			...nodeEndedSaid(nodeEnded),
 			...bootedSaid(),
 		};
 		swept = outcome;

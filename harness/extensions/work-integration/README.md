@@ -648,7 +648,8 @@ holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that
 run, out of the idle rules below too, since those can take a tree
-the ended rules keep. The node's word only ever keeps: a reader that
+the ended rules keep. Of a tree whose sessions all read as ended
+here the node's word only ever keeps: a reader that
 is missing, too old to know the ask, refuses, runs past twenty
 seconds or answers what isn't read here changes nothing, an answer
 is taken whole or not at all, and the trees are judged as before.
@@ -657,6 +658,28 @@ The log line's `node` counts the trees kept, as `runs`, `parked`,
 `unknownAsBefore`, and in `unread` why a reader wasn't read, down to
 the line and word of an answer. `tidy` and `reclaim` keep by the
 same word and say nothing of an unread node.
+
+The other way, a session this machine's records alone still count
+stops counting once the node says it ended. A record left open by a
+crash, one lost within the day and one parked before a boot each
+named a session live, and its folder a session's, whatever the node
+knew: on 16 December a Mac held 44 work trees, 8,978 MiB, for
+sessions its node said had ended. Such a session now counts by the
+mesh alone. The word is held to what frees a claimed tree below:
+every node answered whole, at the socket and by the reader such a
+word is asked through, the owner's switch is on, and the session is
+named by a record the node says `free`, each of its ends watched
+leaving, with no line of any node saying it runs, is parked or was
+carried. The mesh, a process standing in the tree, an open file, a
+live session's folder and a host's roster keep a tree as before,
+and the tree then goes by the rules for any ended tree, so work is
+put aside, never removed. No node, a node that says nothing, a
+reader that fails or the switch off frees nothing. The word is
+heard once a run and kept for it, so a tree about to go is asked of
+with no reader run under its record's lock. The log line's
+`nodeEnded` says how many `sessions` stopped counting so and the
+`first` five by id; `tidy` and `reclaim` read the same signs and
+say no such line.
 A tree a live quest claims until spent stayed for as long as the
 quest lived where its branch was on no remote, though every session
 it was cut for had ended. The node's reader says a record `free`

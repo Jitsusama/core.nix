@@ -66,6 +66,14 @@ export async function sessionsNobodyClosed(
 	);
 }
 
+/** Which sessions a record counts no more, by another's word of their end. */
+export interface EndedAsk {
+	/** The sessions that ended, by id. */
+	by(): Promise<ReadonlySet<string>>;
+	/** Told of each session whose record was left out by it. */
+	passed?(sessionId: string): void;
+}
+
 /** What bounds how long a parked session's folder keeps what it lies in. */
 export interface ParkedFolders {
 	/** A session parked before this, in milliseconds, keeps its folder no more. */
@@ -90,19 +98,32 @@ export interface ParkedFolders {
  * records still named three sessions parked 17, 21 and 28 November. No boot starts this clock again, as
  * one does a parked session's hold on the trees its record names: a
  * machine booted each week would otherwise free nothing.
+ *
+ * Given `ended`, a session it names counts no folder, whatever its
+ * record says; it is asked only where some record counts one.
  */
 export async function foldersOfSessionsNobodyClosed(
 	dir: string = sessionRegistryDir(),
 	lostSince?: number,
 	parks?: ParkedFolders,
+	ended?: EndedAsk,
 ): Promise<string[]> {
 	const records = await everyRecord(dir);
-	return records
-		.filter((record) =>
-			record.closedAt && record.endReason === "parked"
-				? parkKeepsFolder(record, record.closedAt, parks)
-				: nobodyClosed(record, lostSince),
-		)
+	const counted = records.filter((record) =>
+		record.closedAt && record.endReason === "parked"
+			? parkKeepsFolder(record, record.closedAt, parks)
+			: nobodyClosed(record, lostSince),
+	);
+	const gone =
+		ended === undefined || counted.length === 0
+			? new Set<string>()
+			: await ended.by();
+	return counted
+		.filter((record) => {
+			if (!gone.has(record.sessionId)) return true;
+			ended?.passed?.(record.sessionId);
+			return false;
+		})
 		.flatMap((record) =>
 			typeof record.ranIn === "string"
 				? [record.cwd, record.ranIn]
