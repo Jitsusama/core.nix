@@ -1545,6 +1545,135 @@ mod tests {
         );
     }
 
+    /// SKIFF's question of `sum` begun at `since`, as a record says it
+    /// beside its first (`also`): what it asks alone, under no session.
+    fn beside(since: &str, sum: &str) -> Value {
+        let mut thing = asks("SKIFF", since, sum);
+        for part in ["key", "kind", "address", "also"] {
+            let _ = thing.as_object_mut().and_then(|said| said.remove(part));
+        }
+        thing["said"] = json!(format!("asked at {since}"));
+        thing
+    }
+
+    /// SKIFF's record of a first ask and two beside it, kept with its
+    /// session gone unheard, and those two as they were made.
+    fn unheard_with_two_beside() -> (Kept, Value, Value) {
+        let second = beside("2026-12-15T12:00:05.000Z", "bb");
+        let third = beside("2026-12-15T12:00:09.000Z", "cc");
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!([second, third]);
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+        (kept, second, third)
+    }
+
+    /// What a session asks beside its first stands on his list once he
+    /// answers that first while its session is unheard: the first thing
+    /// beside it is served as the record's first, the very ask it was
+    /// beside (its since, words, answers, `known` and `sum`), under
+    /// the same session, ringing for nothing, the rest beside it, and
+    /// says it was moved up (`movedUp`). Before, the record left his
+    /// list whole with his answer to its first, and a question he had
+    /// not answered went with it (2026-12-16).
+    #[test]
+    fn what_stands_beside_a_first_he_answered_unheard_stays_and_moves_up() {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2_000),
+            "the answer wasn't kept"
+        );
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 3_000);
+        let mut wanted = second.clone();
+        for (part, said) in [
+            ("key", json!("want:agents:SKIFF")),
+            ("kind", json!("want")),
+            ("address", json!("SKIFF")),
+            ("title", json!("Skiff")),
+            ("asked", second["said"].clone()),
+            ("unheard", json!(true)),
+            ("movedUp", json!(true)),
+            ("rings", json!(false)),
+        ] {
+            wanted[part] = said;
+        }
+        let mut rest = third;
+        rest["rings"] = json!(false);
+        wanted["also"] = json!([rest]);
+        assert_eq!(
+            after,
+            [wanted],
+            "what is served of an unheard record once he answered its first: the next \
+             thing it asks, as it was beside, with the last beside it"
+        );
+    }
+
+    /// One he put off while it stood beside the first stays put off
+    /// as it moves up, by its own `known`, and rings for nothing.
+    #[test]
+    fn one_put_off_beside_the_first_stays_put_off_as_it_moves_up() {
+        let (mut kept, second, _) = unheard_with_two_beside();
+        let known = second["known"].as_str().unwrap_or("");
+        let put = kept.put_off(known);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let answered = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 3_000);
+        let first = after.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                put,
+                answered,
+                &first["known"],
+                &first["putOff"],
+                &first["rings"]
+            ),
+            (true, true, &second["known"], &json!(true), &json!(false)),
+            "one put off beside an unheard record's first, as (put off, the first answered, \
+             then the name, the put-off and the bell of what is served first)"
+        );
+    }
+
+    /// While its session, back, still says the raising whose first the
+    /// node took his answer for, what it asks beside that stays served,
+    /// moved up, as its session made it: the record left whole for
+    /// those seconds before, and came back as if asked anew.
+    #[test]
+    fn what_stands_beside_a_first_whose_answer_was_taken_stays_served() {
+        let (mut kept, second, _) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!([second]);
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3_000);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let back = served(&mut kept, &asked, Heard::Unheard, NOON + 4_000);
+        let first = back.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                back.len(),
+                &first["known"],
+                &first["movedUp"],
+                &first["rings"],
+                &first["unheard"],
+                &first["address"]
+            ),
+            (
+                1,
+                &second["known"],
+                &json!(true),
+                &json!(true),
+                &Value::Null,
+                &json!("SKIFF")
+            ),
+            "what is served while a session back says a first whose answer the node took, \
+             as (how many, the name, moved up, its bell, unheard, its address)"
+        );
+    }
+
     #[test]
     fn an_ask_stands_while_its_session_is_unheard_and_says_so() {
         let mut kept = Kept::default();
