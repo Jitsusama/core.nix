@@ -229,7 +229,7 @@ fn forget() -> Help {
 fn press() -> Help {
     Help::new(
         "press",
-        "press a key on a TV's remote, which the TV asks to allow once, or a paired Apple TV's",
+        "press a key on a TV's remote, or a paired Apple TV's",
     )
     .argument(
         "<key>",
