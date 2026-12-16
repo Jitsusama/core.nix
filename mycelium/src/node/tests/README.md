@@ -1995,3 +1995,9 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+- `kept_read.rs`: what a making reads again of what the node holds.
+  A model of the cells and the networks made for one session's word
+  reads that session for the networks and no other, one made though
+  no session moved reads none, and the teams made for a session's
+  word copy no quest the node serves until the quests are served
+  anew.
