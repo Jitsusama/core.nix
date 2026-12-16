@@ -325,6 +325,19 @@ fn locked(lock: &fs::File) -> io::Result<()> {
     ))
 }
 
+/// Where the node of `realm` keeps its count in `state`, mycelium's
+/// own folder.
+#[must_use]
+pub fn kept_in(_state: &Path, _realm: &str) -> std::path::PathBuf {
+    todo!("a count of a realm's own")
+}
+
+/// [`locked`], pausing between two tries as `pause` does.
+#[cfg(test)]
+fn tried(_lock: &fs::File, _pause: impl FnMut(Duration)) -> io::Result<()> {
+    todo!("the lock's tries counted")
+}
+
 /// Writes `kept` as `state`'s count, whole, by a rename, so a reader
 /// never sees half of one.
 fn write(state: &Path, kept: &Unlike) -> io::Result<()> {
@@ -619,5 +632,48 @@ mod tests {
         );
         add(dir.path(), Kind::LinkCarry, None, NOW + 3).expect("and the next is counted");
         assert_eq!(read(dir.path(), NOW + 3).kinds["link:carry"].count, 2);
+    }
+
+    // A person's machine runs a node for each of its realms, and they
+    // share mycelium's folder: with one file between them a realm's
+    // record would say what the other's node refused. Each node keeps
+    // a count under its realm's name.
+    #[test]
+    fn the_nodes_of_two_realms_on_one_machine_each_keep_a_count_of_their_own() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let (work, home) = (kept_in(dir.path(), "work"), kept_in(dir.path(), "home"));
+        assert_eq!(work, dir.path().join("work.unlike.json"));
+        super::add(&work, Kind::LinkStart, None, NOW).expect("it is counted");
+        super::add(&work, Kind::LinkStart, None, NOW + 1).expect("it is counted");
+        super::add(&home, Kind::LinkRun, None, NOW).expect("it is counted");
+        let counted = |kept: &Path| -> Vec<(String, u64)> {
+            let kinds = super::read(kept, NOW + 2).kinds.into_iter();
+            kinds.map(|(name, kind)| (name, kind.count)).collect()
+        };
+        assert_eq!(counted(&work), [("link:start".to_owned(), 2)]);
+        assert_eq!(counted(&home), [("link:run".to_owned(), 1)]);
+    }
+
+    // The bound of the lock's wait is its tries, so the case counts
+    // them and reads no clock: a lock another holds throughout is tried
+    // twenty times, a pause after each, and then let go, and one that
+    // is free is taken with no pause at all.
+    #[test]
+    fn a_lock_another_holds_is_tried_twenty_times_and_then_let_go() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let open = || {
+            let mut lock = fs::OpenOptions::new();
+            let lock = lock.write(true).create(true).truncate(false);
+            lock.open(dir.path().join("a.lock")).expect("a lock's file")
+        };
+        let (other, lock) = (open(), open());
+        rustix::fs::flock(&other, FlockOperation::LockExclusive).expect("another holds it");
+        let mut pauses = Vec::new();
+        let held = tried(&lock, |pause| pauses.push(pause)).expect_err("it is held");
+        assert_eq!(held.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(pauses, vec![LOCK_EVERY; 20], "a pause after each try");
+        rustix::fs::flock(&other, FlockOperation::Unlock).expect("it lets go");
+        tried(&lock, |pause| pauses.push(pause)).expect("a free lock is taken");
+        assert_eq!(pauses.len(), 20, "and with no pause");
     }
 }
