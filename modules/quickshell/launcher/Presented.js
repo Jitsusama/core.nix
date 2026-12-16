@@ -223,8 +223,9 @@ function settlingParts(spans, from, to) {
 // the 60 Hz screen keys spent a median 16 ms from their swap to the screen, against 11 on the 120
 // Hz panel, and which frames waited needs each key's times (LR3WMN, 2026-11-19). niri says a
 // frame's steps only for one asked for after 100 ms idle (says-a-frames-steps-after-idle.patch),
-// so in a burst of keys the first has a line of niri's to match and the rest don't. A press niri
-// gave no time for, as a typed one's, reads "-", as does a swap the render thread didn't time or
+// and in a line of its own only while a measure asked of it runs (says-frames-by-the-minute.patch),
+// so in a burst of keys the first has a line of niri's to match then and the rest don't. A press
+// niri gave no time for, as a typed one's, reads "-", as does a swap the render thread didn't time or
 // no longer keeps, 16 of the shell's frames on (`stamped`, `swapped`); a held key's repeat is
 // timed from when Qt made it, as keytimes.cpp says, and reads as a press. A press is said in whole
 // ms, as niri stamps it: keytimes.cpp's fraction past it is when the shell handled the key, not
