@@ -127,6 +127,9 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/hyphae_asked.rs"]
+mod hyphae_asked;
+use hyphae_asked::{HyphaeAsked, hyphae};
 #[path = "main/made_said.rs"]
 mod made_said;
 #[path = "main/starts_asked.rs"]
@@ -2311,41 +2314,6 @@ struct CellsAsked {
     watching: Watching,
     #[command(flatten)]
     output: Output,
-}
-
-/// What is asked of the quests, by the words after `hyphae`.
-#[derive(clap::Args)]
-struct HyphaeAsked {
-    #[command(subcommand)]
-    act: HyphaeAct,
-}
-
-/// What is read of the quests a node holds.
-#[derive(Subcommand)]
-enum HyphaeAct {
-    /// Lists the quests the node holds, a page at a time.
-    #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
-    List {
-        /// The quest's id the page begins after
-        #[arg(long)]
-        after: Option<String>,
-        #[command(flatten)]
-        output: Output,
-    },
-    /// Shows a quest, one document of it, or what it leaves open.
-    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
-    Show {
-        /// The quest's id, as `list` says it
-        id: String,
-        /// The document, by the name the quest's record lists
-        document: Option<String>,
-        /// Say what the quest leaves open: each document's stage and
-        /// unticked items, its Summary and who works on it
-        #[arg(long, conflicts_with = "document")]
-        open: bool,
-        #[command(flatten)]
-        output: Output,
-    },
 }
 
 /// What is asked of the forages, by the words after `forage`.
@@ -11372,64 +11340,6 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
         forage::draw_for_a_pipe(&chosen, asked.cell.as_deref())
     };
     write!(io::stdout().lock(), "{drawn}")
-}
-
-/// Lists the quests a node holds, or shows one quest or prints one
-/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
-/// node at `socket`, or of the worker socket `worker`, which a session
-/// on a worker machine was told and held in this realm asks instead. Asked for
-/// JSON, the node's answer is printed as it gave it. A document goes
-/// whole into a pipe, and to a terminal with what would steer it
-/// escaped; one a worker machine's node read from another machine is said on
-/// stderr to be that machine's copy, where no pipe of it takes the
-/// line.
-fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
-    use mycelium::hyphae::{self, Through};
-    use std::io::IsTerminal as _;
-    let through = worker.map_or(Through::Node(socket), Through::Worker);
-    match act {
-        HyphaeAct::List { after, output } => {
-            let page = hyphae::list(through, after.as_deref())?;
-            if output.json() {
-                return print_line(&page);
-            }
-            let listed = hyphae::listed(&page, after.as_deref());
-            write!(io::stdout().lock(), "{listed}")
-        }
-        HyphaeAct::Show {
-            id,
-            open: true,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, Some(mycelium::wire::OPEN))?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let view = Some(mycelium::wire::OPEN);
-            let opened = hyphae::shown(&answer, view).map_err(io::Error::other)?;
-            write!(io::stdout().lock(), "{opened}")
-        }
-        HyphaeAct::Show {
-            id,
-            document,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, document.as_deref())?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
-            if let (Some(name), Some(from)) = (&document, hyphae::read_from(&answer)) {
-                tell!("{name} of {id} was read from {from}");
-            }
-            if document.is_some() && io::stdout().is_terminal() {
-                return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
-            }
-            write!(io::stdout().lock(), "{shown}")
-        }
-    }
 }
 
 /// Prints each record of `kind` the node holds, a JSON line each, oldest
