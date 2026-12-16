@@ -780,12 +780,19 @@ export function localPeer(at: Surroundings): Peer {
 		home || (keptUntil !== undefined && !(Date.parse(when) > keptUntil));
 	/**
 	 * A want as the row says it: that it stands, and no word of what.
-	 * The whole of what it asked and the choices it offered are its words
+	 * The whole of what it asked, the parts that make it whole, the
+	 * choices it offered and the panel it would have drawn are its words
 	 * too, so the person answers one kept home in the session's window.
 	 */
 	const asked = (want: Want): Want => {
 		if (!kept(want.since)) return want;
-		const { asked: _whole, ask: _choices, ...standing } = want;
+		const {
+			asked: _whole,
+			ask: _choices,
+			panel: _drawn,
+			parts: _parts,
+			...standing
+		} = want;
 		return {
 			...standing,
 			said: `kept home with ${keptQuest ?? "its quest"}`,

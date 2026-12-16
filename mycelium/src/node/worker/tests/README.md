@@ -12,7 +12,9 @@ area, each a module of `tests.rs` that shares its helpers:
   session, a message's words and a list of leases that are each a map
   of the one name the JSON library keeps to itself are refused as the
   maps they are, and a word past reading costs each ask that holds a
-  word as it was said its whole reading.
+  word as it was said its whole reading. An ask that may name nothing
+  and names what is no map is refused by the kind of what it named,
+  never in its words.
 - `asker.rs`: the process an ask is judged as. An end of the hold it
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that

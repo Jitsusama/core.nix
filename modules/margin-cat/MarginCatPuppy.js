@@ -64,6 +64,8 @@ const VEERS = "puppyVeering";
 const SHIFTS = 70;
 const RISES = 100;
 const WAGS = 130;
+// How long her eyes are on it as it nears her, and after it has turned to go.
+const EYED = 1500;
 // Its ways onto her top and off it, where her room's end isn't the screen's
 // edge (Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies
 // disappearing at a window edge instead of a screen edge"; 2026-12-14: "I
@@ -188,6 +190,7 @@ function visit(at) {
     };
     const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", lands + trots.ms);
+    followed(way, dir, lands + trots.ms - EYED, Infinity);
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", eyed);
@@ -196,7 +199,20 @@ function visit(at) {
     Ways.holds(way, "lands", Games.HOP.lands);
     Ways.holds(way, "looks", Games.LOOKS);
     Ways.holds(way, "watches", parts);
+    followed(way, dir, 0, RISES + 3 * SHIFTS + EYED);
     return Object.assign(Ways.timed(way), { kind: "puppy", way: dir, yarn: null, puppy });
+}
+
+// In the beat `way` was last given her eyes are on it, on the side `dir` of her, from
+// `from` ms into it until `until`, at the theme's pace: she sat staring out past it all
+// its way in and all its way off, so it came and went looked at by nobody (Joel,
+// 2026-12-16 06:19Z: "natural flow of what it does"). Sat as she is, in the drawing
+// with her eyes that way, or the other where she's drawn mirrored.
+function followed(way, dir, from, until) {
+    const beat = way.legs[way.legs.length - 1];
+    const slow = way.at.slowdown ?? 1;
+    const eyed = MarginCat.glances(true, way.facing > 0 ? -dir : dir, true);
+    beat.posed = into => (into >= from * slow && into < until * slow ? eyed : beat.pose);
 }
 
 // What a `track` shows `since` ms into its beat, at the theme's pace: each of its `first`

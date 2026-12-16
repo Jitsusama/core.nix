@@ -259,13 +259,17 @@ function shows(from, wanted, at) {
 }
 
 // How the ledge stands as the puppy is `on` its way (Trots.read) in a
-// `step` that has one: the puppy there, and the letter it bears in its
-// jaws with it.
+// `step` that has one: the puppy there, how far up off her ground it's
+// `lifted` in the air (Rounds.drops, Rounds.bounds) and which end of her
+// top it's drawn `past`, to the screen's edge, and the letter it bears
+// in its jaws with it, as high in them as that drawing has it.
 function strode(step, on) {
     const stands = Mail.copied(step.stands);
-    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot" };
+    stands.puppy = { pose: on.pose, x: on.x, faces: on.facing, set: "afoot", lifted: on.y,
+        past: step.past ?? 0 };
     if (step.bears) {
-        stands.held = Mail.borne(on.pose, on.x, on.facing);
+        const held = Mail.borne(on.pose, on.x, on.facing);
+        stands.held = Object.assign(held, { y: (on.jaws ?? held.y) - on.y });
     }
     return stands;
 }
