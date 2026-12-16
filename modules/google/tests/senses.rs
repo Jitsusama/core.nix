@@ -366,7 +366,11 @@ fn a_daemon_that_doesnt_answer_is_unavailable() {
     let _asked = daemon(&folder.socket(), json!({"error": {"code": "unknown-kind"}}));
     let refused = read_units(&folder);
     assert_eq!(refused.status.code(), Some(69), "{}", erred(&refused));
-    assert!(erred(&refused).contains("refused the ask"));
+    assert!(
+        erred(&refused).contains("refused the ask"),
+        "{}",
+        erred(&refused)
+    );
 
     // One that hangs up with no answer of the ask's own id.
     let hung = Folder::new();
@@ -379,7 +383,11 @@ fn a_daemon_that_doesnt_answer_is_unavailable() {
     });
     let output = read_units(&hung);
     assert_eq!(output.status.code(), Some(69), "{}", erred(&output));
-    assert!(erred(&output).contains("hung up before it answered"));
+    assert!(
+        erred(&output).contains("hung up before it answered"),
+        "{}",
+        erred(&output)
+    );
 }
 
 #[test]
@@ -394,7 +402,6 @@ fn it_reads_only_as_its_unit_runs_it() {
         &["read", "work"][..],
         &["read", "work", socket, "more"],
         &["write", "work", socket],
-        &[],
     ] {
         let output = run(args, &[], &[declared, kept]);
         assert_eq!(
@@ -404,9 +411,21 @@ fn it_reads_only_as_its_unit_runs_it() {
             erred(&output)
         );
     }
+    // Typed bare it reads nothing and says how it is run.
+    let bare = run(&[], &[], &[declared, kept]);
+    assert_eq!(bare.status.code(), Some(0), "{}", erred(&bare));
+    assert!(
+        wrote(&bare).contains("google-senses read"),
+        "{}",
+        wrote(&bare)
+    );
     let undeclared = run(&["read", "work", socket], &[], &[kept]);
     assert_eq!(undeclared.status.code(), Some(78), "{}", erred(&undeclared));
-    assert!(erred(&undeclared).contains("MYCELIUM_ACCOUNT"));
+    assert!(
+        erred(&undeclared).contains("MYCELIUM_ACCOUNT"),
+        "{}",
+        erred(&undeclared)
+    );
     let empty = run(
         &["read", "work", socket],
         &[],
@@ -415,7 +434,11 @@ fn it_reads_only_as_its_unit_runs_it() {
     assert_eq!(empty.status.code(), Some(78), "{}", erred(&empty));
     let unkept = run(&["read", "work", socket], &[], &[declared]);
     assert_eq!(unkept.status.code(), Some(78), "{}", erred(&unkept));
-    assert!(erred(&unkept).contains("STATE_DIRECTORY"));
+    assert!(
+        erred(&unkept).contains("STATE_DIRECTORY"),
+        "{}",
+        erred(&unkept)
+    );
 }
 
 #[test]
@@ -456,5 +479,9 @@ fn what_is_wanted_must_be_a_unit_a_line() {
     drop(input);
     let output = child.wait_with_output().expect("google-senses ends");
     assert_eq!(output.status.code(), Some(65), "{}", erred(&output));
-    assert!(erred(&output).contains("names no unit"));
+    assert!(
+        erred(&output).contains("names no unit"),
+        "{}",
+        erred(&output)
+    );
 }

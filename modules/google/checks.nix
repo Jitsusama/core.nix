@@ -279,7 +279,9 @@ onLinux {
         id = lib.concatStrings (lib.genList (_: "A") 32);
         stamp = "99991231.235959";
         count = 999999999;
-        time = "9999-12-31T23:59:59Z";
+        # As late as the node's clock goes: it ends on 30 December 9999,
+        # short of the year's end, and a time past it is refused.
+        time = "9999-12-30T21:59:59Z";
       };
       # What a level or a field of `kind` holds, from `of`: a word of a
       # list its first.

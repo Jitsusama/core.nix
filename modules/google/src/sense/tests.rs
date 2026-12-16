@@ -59,7 +59,10 @@ fn a_unit_names_the_calendar_or_one_meeting_of_the_machines_word_alone() {
         Some(Wanted::Event("ABC123/20261216.150000".to_owned()))
     );
     let longest = "A".repeat(32);
-    assert!(wanted(&format!("calendar/work/events/{longest}"), "work").is_some());
+    assert!(
+        wanted(&format!("calendar/work/events/{longest}"), "work").is_some(),
+        "an id of 32 letters names a meeting"
+    );
     for unit in [
         "calendar/home/events",
         "calendar/home",
@@ -360,7 +363,11 @@ fn a_meeting_said_before_and_held_no_longer_is_gone_or_over() {
     assert_eq!(fields(&again), json!({"state": "gone"}));
     assert_eq!(marks.said.keys().collect::<Vec<_>>(), ["CANCELLED"]);
     let _ = lines(&[], &units(&["events"]), "work", later, later, &mut marks);
-    assert!(marks.said.is_empty());
+    assert_eq!(
+        marks.said.keys().count(),
+        0,
+        "a mark nobody wants is dropped"
+    );
     let unsaid = lines(&[], &units(&tails[..1]), "work", later, later, &mut marks);
     assert!(
         unsaid.is_empty(),
@@ -442,7 +449,10 @@ fn a_meeting_is_read_from_the_daemons_record_without_its_words() {
             guests: 3,
         }
     );
-    assert!(!format!("{event:?}").contains("planted"));
+    assert!(
+        !format!("{event:?}").contains("planted"),
+        "no word of the meeting is kept: {event:?}"
+    );
     // One his own, with nobody asked, says neither an answer nor people.
     let alone: Event = serde_json::from_value(json!({"id": "x", "start": 1, "end": 2}))
         .expect("a meeting is read");

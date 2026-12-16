@@ -34,6 +34,7 @@ use std::time::Duration;
 
 use google::sense::{Event, Marks, lines};
 use serde_json::{Value, json};
+use terminal_kit::flags;
 use terminal_kit::{Exit, Failure, Help};
 
 /// How long the daemon has to take the ask, and to answer it: a word
@@ -53,41 +54,52 @@ fn help() -> Help {
         "google-senses",
         "what cells sense of the calendar, for its reader",
     )
-    .command(
-        "read WORD SOCKET",
-        "says what each unit on stdin of the calendar WORD holds, from google's daemon",
+    .group()
+    .subcommand(
+        Help::new(
+            "read",
+            "says what each unit on its input of the calendar holds",
+        )
+        .argument("<word>", "what the machine calls the calendar")
+        .argument("<socket>", "where google's daemon answers")
+        .example(
+            "google-senses read work daemons/google.sock",
+            "a line a unit, the socket in the runtime folder",
+        )
+        .exit(Exit::Done, "every unit read here was said")
+        .exit(Exit::Unavailable, "google's daemon didn't answer")
+        .exit(
+            Exit::TryAgain,
+            "nothing is said yet: Google unheard, or not the account declared",
+        )
+        .exit(
+            Exit::Config,
+            "no account is declared, or no folder for marks",
+        ),
     )
     .example(
         "google-senses read work daemons/google.sock",
         "a line a unit, the socket in the runtime folder",
     )
-    .exit(Exit::Done, "every unit read here was said")
-    .exit(Exit::Unavailable, "google's daemon didn't answer")
-    .exit(
-        Exit::TryAgain,
-        "nothing is said yet: Google unheard, or not the account declared",
-    )
-    .exit(
-        Exit::Config,
-        "no account is declared, or no folder for marks",
-    )
 }
 
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
-        let [read, word, socket] = context.args.as_slice() else {
-            return Err(usage());
-        };
-        if read != "read" {
-            return Err(usage());
+        match context.args.split_first() {
+            Some((command, [word, socket])) if command == "read" => {
+                said(word, &rooted(Path::new(socket)))
+            }
+            Some((command, _)) if command == "read" => Err(Failure::new(
+                Exit::Usage,
+                "google-senses read takes WORD and SOCKET",
+            )
+            .try_this("google-senses read --help")),
+            Some((command, _)) => Err(flags::unknown("command", command, &["read"])),
+            // Typed bare it is a group, which the kit answers with its
+            // help before this runs.
+            None => Ok(()),
         }
-        said(word, &rooted(Path::new(socket)))
     })
-}
-
-fn usage() -> Failure {
-    Failure::new(Exit::Usage, "google-senses takes read, WORD and SOCKET")
-        .try_this("google-senses --help")
 }
 
 /// `socket` from the runtime folder where it is named from there, as a
@@ -121,6 +133,10 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
     })?;
     let (events, heard) = held(&answer, &declared)?;
     let file = folder.join(MARKS);
+    // Marks not there are a first round's, which has said nothing yet,
+    // and marks torn are begun anew rather than end every round after:
+    // either costs one round that says the calendar moved, and leaves
+    // unsaid a meeting cancelled since the marks were last whole.
     let mut marks = std::fs::read(&file)
         .ok()
         .and_then(|kept| serde_json::from_slice::<Marks>(&kept).ok())
