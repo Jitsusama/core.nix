@@ -657,6 +657,14 @@ areas sharing one would hide one from a reader:
   the node reads its own maker for itself, never marked as given too,
   begun in a scratch kept for the asking room alone and nowhere else,
   for no quest, and counted with those let as given, in the same eight.
+- `runs_dialled.rs`: a run a worker asks of the machine that dialled
+  it. It is strictly fenced whatever it says of who asks, asked by no
+  person, begun in the scratch of its quest where that quest counts
+  here and else in a scratch kept for the worker alone, and counted
+  four at once for one worker and eight for all, the refusal saying
+  the count. An agent's run from any other machine that names no
+  folder and no quest that counts here begins in a scratch kept for
+  the machine that asked, and one naming a folder begins in it.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing

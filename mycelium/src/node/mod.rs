@@ -27061,6 +27061,8 @@ mod tests {
     mod runs_beside;
     // And one let on the word of which machine made both rooms.
     mod runs_made_alike;
+    // And one a worker asks of the machine that dialled it.
+    mod runs_dialled;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
     // And a start that names a folder this machine hasn't.
