@@ -73,6 +73,12 @@ fn listing(help: &str) -> Vec<&str> {
         .collect()
 }
 
+/// `help` with each run of spaces and line ends folded to one space,
+/// so that words read the same wherever a line of them was broken.
+fn folded(help: &str) -> String {
+    help.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Where in `lines` the line that is `line` whole stands.
 fn at(lines: &[&str], line: &str) -> usize {
     lines
@@ -227,5 +233,83 @@ fn help_closes_on_the_next_help_to_run() {
              Run 'mycelium COMMAND --help' for more on a command.\n"
         ),
         "{help}"
+    );
+}
+
+// A command's own help keeps within sixty through a pipe too.
+#[test]
+fn a_pipe_reads_a_command_s_help_within_sixty_columns() {
+    for words in [
+        &["cells", "--help"][..],
+        &["cells", "-h"],
+        &["sprout", "--help"],
+        &["receptors", "--help"],
+        &["receptors", "say", "--help"],
+    ] {
+        let help = piped(words);
+        assert_eq!(
+            wider(&help, 60),
+            Vec::<&str>::new(),
+            "{words:?} within sixty: {help}"
+        );
+    }
+}
+
+// What a command's help says stands in it whole, wherever each part
+// is laid: what it says at length, its example and each option's own
+// words.
+#[test]
+fn a_command_s_help_keeps_what_it_says_at_length() {
+    let help = folded(&piped(&["cells", "--help"]));
+    for words in [
+        "Lists the cells, or says what one is.",
+        "Lists every cell: the sessions, worst first, then the machines. Named by its name or \
+         words of its title, a session is said with the networks it joined, and a machine as \
+         `machines NAME` says it. `cell` is the same.",
+        "Example: mycelium cells HARBOR",
+        "--all Shows every cell, folding no long list",
+        "-h, --help Print help (see a summary with '-h')",
+    ] {
+        assert!(help.contains(words), "{words:?} stands: {help}");
+    }
+    let brief = folded(&piped(&["cells", "-h"]));
+    assert!(
+        brief.contains("Lists the cells, or says what one is ")
+            && !brief.contains("Lists every cell:"),
+        "-h says its one line and nothing at length: {brief}"
+    );
+}
+
+// A command's help reads the same by its word as by its option, and
+// a line that asks help beside a word no command takes is still
+// refused as that line is without the ask.
+#[test]
+fn a_command_s_help_reads_the_same_by_its_word_and_a_wrong_line_is_still_refused() {
+    assert_eq!(
+        piped(&["help", "cells"]),
+        piped(&["cells", "--help"]),
+        "by its word"
+    );
+    let plain = mycelium(&["cells", "--bogus"])
+        .output()
+        .expect("mycelium runs");
+    let beside = mycelium(&["cells", "--bogus", "--help"])
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(plain.status.code(), Some(64), "{plain:?}");
+    assert_eq!(beside.status.code(), Some(64), "{beside:?}");
+    assert!(beside.stdout.is_empty(), "no help is drawn: {beside:?}");
+    assert_eq!(beside.stderr, plain.stderr, "said as it is without the ask");
+}
+
+// The root's headings hold every command: one that stood under none
+// would be set under a heading that says nothing of it, so whoever
+// adds a command names its heading.
+#[test]
+fn no_command_stands_under_a_heading_that_names_nothing() {
+    let help = piped(&["--help"]);
+    assert!(
+        !help.lines().any(|line| line == "Other:"),
+        "each command stands under a heading that names its set: {help}"
     );
 }
