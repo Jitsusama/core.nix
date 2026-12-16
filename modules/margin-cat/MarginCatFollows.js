@@ -42,7 +42,11 @@ const UPS = [4, 3, 3];
 // drawing. The tucked ones stand TUCKS rows down in their square, on
 // its ground row as every drawing of the theme's must, so they're played
 // that much higher, its body level through the three, and the letter
-// that much lower in the square, where it was against the arc.
+// that much lower in the square, where it was against the arc. And the
+// rows each has `clear` over its ink: under a screen's top with no room
+// over its square, as a top window's is on his laptop, each rises that
+// far and no further, so its bag is never cut off by the screen's edge
+// and its jump is no flat glide either, which it was there.
 const TUCKS = 3;
 const JUMPS = {
     bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
@@ -51,7 +55,8 @@ const JUMPS = {
         reaches: "puppyBearingReaching",
         jaws: { rises: -4, tucks: Mail.CARRIED, reaches: Mail.DIPS } }
 };
-const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6 };
+const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6,
+    clear: { rises: 4, tucks: 7, reaches: 4 } };
 // How much further off her than the bag's place it keeps as it runs
 // after her, by what it's told of her way, so it's never seen bearing
 // down on her; and the frames it stands watching her go between the wags
@@ -253,7 +258,7 @@ function jumps(to, steps, gaps, bears) {
             Math.min(most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
         const fallen = (LEAPS.gravity * (frames / 60) * (frames / 60)) / 8;
         const room = Math.max(0, (to.screen?.top ?? Infinity) - Letters.SQUARE);
-        const high = Math.min(room, LEAPS.rises, Math.max(LEAPS.least, fallen));
+        const high = Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
         const facing = run[off].facing;
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
@@ -262,7 +267,8 @@ function jumps(to, steps, gaps, bears) {
             return Rounds.held(to, 1, { pose: drawn[part], facing,
                 jaws: bears ? drawn.jaws[part] + set : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),
-                y: Math.round(4 * high * share * (1 - share)) + set });
+                y: Math.min(Math.round(4 * high * share * (1 - share)) + set,
+                    room + LEAPS.clear[part]) });
         });
         const down = Rounds.held(to, Rounds.AIRS.lands,
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
