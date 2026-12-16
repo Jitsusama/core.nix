@@ -232,7 +232,7 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
-		purposeSection(opts.now),
+		await purposeSection(opts.now),
 		"",
 		oneCall.trimEnd(),
 		"",
@@ -309,25 +309,25 @@ async function leaseWithin(
 }
 
 /**
- * What a measure that couldn't index says of the figures it read: a
- * pass in a session held the ledger, so they stand as the last pass
- * left them.
- */
-/**
  * The section on what cells are for, of the day before `until` in a
  * week's report as in a day's; or a sentence where it could not be
  * counted, since it is read after every other section is made and a
  * count that throws must not lose them.
  */
-function purposeSection(until: number): string {
+async function purposeSection(until: number): Promise<string> {
 	try {
-		return formatPurposeCount(purposeCountHere(until)).trimEnd();
+		return formatPurposeCount(await purposeCountHere(until)).trimEnd();
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
 	}
 }
 
+/**
+ * What a measure that couldn't index says of the figures it read: a
+ * pass in a session held the ledger, so they stand as the last pass
+ * left them.
+ */
 export function unindexedSaid(stamp: ReturnType<typeof readStamp>): string {
 	const last =
 		stamp === undefined
