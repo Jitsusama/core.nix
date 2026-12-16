@@ -29,6 +29,12 @@ module of it:
   its end told too, and both are counted anew from that line; and
   each folder's lines are held apart from another's. The time each
   read is asked at is made by its case, so none waits.
+- `side_by_side.rs`: what measures made at once of one folder cost
+  one another, which is nothing. One that waits for its read holds
+  no measure made beside it, which reads and is answered meanwhile;
+  and of two reads that aren't done in time at once the first noted
+  is the one out, the log told once and the second let go. They
+  read by the rig of `paced.rs`.
 - `under_a_second.rs`: how a line says the wait a read was held to.
   It is said whole, in the largest unit that says all of it, so a
   read held to a millisecond is said as not read within one and

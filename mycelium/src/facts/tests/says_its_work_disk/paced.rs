@@ -13,20 +13,20 @@ use super::gives_up::{Frees, until_freed};
 use crate::facts::work_disk::in_time::Reads;
 
 /// What the log knows the disk these cases read as.
-const DISK: &str = "a disk the cases of the pace read";
+pub(super) const DISK: &str = "a disk the cases of the pace read";
 
 /// How long a read that is held is waited for here: not at all,
 /// since it answers nothing until its case frees it.
-const NO_WAIT: Duration = Duration::ZERO;
+pub(super) const NO_WAIT: Duration = Duration::ZERO;
 
 /// How long a read that is to answer is waited for here: far past
 /// what a busy machine takes to give one.
-const ANSWERS: Duration = Duration::from_secs(30);
+pub(super) const ANSWERS: Duration = Duration::from_secs(30);
 
 /// A read that answers only once what it gives beside is dropped,
 /// as a case does when it ends and as it fails, and that gives up
 /// aloud where half a minute frees it of nothing ([`until_freed`]).
-fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
+pub(super) fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
     let (free, wait) = until_freed();
     let read = move || {
         wait();
@@ -37,7 +37,7 @@ fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
 
 /// What the log is told as a read of `folder` isn't done in time,
 /// `untold` more having gone untold since it was last told so.
-fn out(folder: &Path, untold: u64) -> String {
+pub(super) fn out(folder: &Path, untold: u64) -> String {
     let untold = match untold {
         0 => String::new(),
         untold => format!(
@@ -53,7 +53,7 @@ fn out(folder: &Path, untold: u64) -> String {
 }
 
 /// What the log is told once that read is found ended.
-fn ended(folder: &Path) -> String {
+pub(super) fn ended(folder: &Path) -> String {
     format!(
         "the read of {DISK} at {} that wasn't done within 0 s has ended, so it is read anew",
         folder.display()
