@@ -41,8 +41,7 @@
  * move it.
  */
 export const WHY_DECLARED: Readonly<Record<string, string>> = {
-	ask: "0 of 189, at 1,605 characters: under the bar. It asks the person at a session and refuses where there is none, as in most a cell starts on a cloud machine, so the count says nothing of a session a person is at. It stays until its registration follows whether a person is there.",
-	away: "6 of 189, at 1,159 characters: under the bar. It has to be at hand the moment the person says they are leaving, and the rules that go with its declaration say how every run ends. It stays until its registration follows whether a person is there.",
+	away: "6 of 189, at 1,159 characters: under the bar. It stays because the rules that go with its declaration say what a session does about asks, standing approvals and how a run ends, whether or not it is ever called; moving those rules to stand without it would free it to load on demand.",
 	bash: "186 of 189.",
 	hypha: "133 of the 134 that held it.",
 	memory_recall: "50 of 189, at 466 characters: just over the bar.",
@@ -56,8 +55,6 @@ export const WHY_DECLARED: Readonly<Record<string, string>> = {
 	review_offer: "142 of 189.",
 	review_see: "111 of 189.",
 	session_recall: "83 of 189.",
-	show_person:
-		"22 of 189, at 4,983 characters: under the bar, and the dearest such. It is for a session a person is at. It stays until its registration follows whether a person is there.",
 	standing: "175 of 189.",
 	web_read:
 		"14 of 189, at 312 characters: under the bar. Loading it on demand would save about 230 characters a turn; it stays until a trial shows a session still reads the web with it loaded so.",
