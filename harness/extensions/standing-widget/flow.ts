@@ -44,6 +44,7 @@ import type {
 import { hosted } from "../../lib/core/session/index.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
+import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	type FlowLine,
 	type FlowSigns,
@@ -170,7 +171,13 @@ export async function flowAtRest(
 		readonly now: number;
 	},
 ): Promise<FlowTold | undefined> {
-	const log = flowInLog(at.entries);
+	const quest = await places.questOf(at.session);
+	// Only a word put to an address of its own is flow (own-flow.ts).
+	const own = [
+		sessionAddress(at.session),
+		...(quest === undefined ? [] : [questAddress(quest)]),
+	];
+	const log = flowInLog(at.entries, own);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
 	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
@@ -195,7 +202,6 @@ export async function flowAtRest(
 		}
 	}
 	if (at.waitingOn) return undefined;
-	const quest = await places.questOf(at.session);
 	const record = {
 		quests: quest === undefined ? "" : await places.questsOf(quest),
 		ownChanges: places.ownChanges,

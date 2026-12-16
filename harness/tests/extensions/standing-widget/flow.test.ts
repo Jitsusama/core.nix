@@ -114,6 +114,35 @@ function recorded(): unknown[] {
 }
 
 describe("a session's flow reading, at rest", () => {
+	it("is said though a word put to a group at large came in since, and held by one put to its own address", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		const heardBy = (to: string) =>
+			flowAtRest(places, bus, {
+				session: SESSION,
+				entries: [
+					...quietFor(26),
+					{
+						type: "custom_message",
+						customType: "mesh",
+						timestamp: new Date(NOON - HOUR / 2).toISOString(),
+						details: {
+							messages: [
+								{ from: "HARBOR", to: [to], intent: "fyi", text: "x" },
+							],
+						},
+					},
+				],
+				waitingOn: false,
+				now: NOON,
+			});
+
+		const held = await heardBy("@ABC123");
+		const told = await heardBy("#repo/harness");
+
+		expect(held, "a word put to its hypha's address is flow").toBeUndefined();
+		expect(told?.said).toContain("for 26 hours");
+	});
+
 	it("is said to a session quiet past a day with nothing holding it", async () => {
 		seedQuest(questState(), "Calm Water", { id: QUEST });
 
