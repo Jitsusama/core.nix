@@ -142,6 +142,16 @@ describe("the group's read of a shared record's attachments", () => {
 		expect(left).toEqual([[second, "it has another name"]]);
 	});
 
+	it("leaves a file or folder named for a secret, which no node hands on", () => {
+		const key = lay("id_ed25519", 0o600);
+		const token = lay("api-token.txt", 0o600);
+		const held = lay("credentials/note.md", 0o600);
+		chmodSync(join(attachments, "credentials"), 0o700);
+		expect(giveTheGroupItsRead(attachments)).toBe(0);
+		expect([key, token, held].map(bits)).toEqual([0o600, 0o600, 0o600]);
+		expect(bits(join(attachments, "credentials"))).toBe(0o700);
+	});
+
 	it("leaves alone what a write in flight keeps under a dotted name", () => {
 		const staged = lay(".writing/note.md.tmp", 0o600);
 		expect(giveTheGroupItsRead(attachments)).toBe(0);
