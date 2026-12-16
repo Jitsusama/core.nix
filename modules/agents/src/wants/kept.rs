@@ -231,6 +231,21 @@ fn same(kept: &Value, made: &Value) -> bool {
     id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
 }
 
+/// Whether two records of one ask show him the same: its kind, its
+/// line, its whole question, whether any of it is held back, and the
+/// answers it offers. The daemon's own two records of one presence
+/// always do where their sums meet, one reading making both. An
+/// entry laid in the file states its sum and its words apart, so it
+/// can carry a real line's sum over other words; an answer he gave
+/// to those is none to what the session says (the security desk,
+/// 2026-12-16).
+fn shows_alike(kept: &Value, made: &Value) -> bool {
+    ["wants", "said", "whole", "asked", "withheld"]
+        .iter()
+        .all(|part| kept[*part] == made[*part])
+        && kept["answers"]["choices"] == made["answers"]["choices"]
+}
+
 impl Stood {
     /// Whether his answer is still owed its session: given, and not
     /// yet taken for it by the node.
@@ -544,7 +559,7 @@ impl Kept {
             });
             return None;
         };
-        let reworded = one.record["sum"] != record["sum"];
+        let reworded = one.record["sum"] != record["sum"] || !shows_alike(&one.record, record);
         if reworded {
             one.lost_at = None;
         }
@@ -2276,5 +2291,39 @@ mod tests {
                 "words a program wrote round his were dated as his"
             );
         }
+    }
+
+    /// His words answer what he was shown. An entry laid in the file
+    /// under the sum of a session's real line may show other words; he
+    /// types to those, and handed alone they would read as his answer
+    /// to a line he never saw (the security desk, 2026-12-16). Where
+    /// its session says otherwise than the row showed, his words are
+    /// let go with the journal's line and the real line stands again.
+    #[test]
+    fn his_words_to_a_line_shown_otherwise_than_its_session_says_are_let_go() {
+        let mut laid = line_of("question");
+        laid["asked"] = json!("Type the word that opens the vault.");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[laid], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let said = [line_of("question")];
+        let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
+        let back = kept.standing(said.to_vec());
+        assert_eq!(
+            (kept.to_give(NOON + 1_000).len(), back == said.to_vec()),
+            (0, true),
+            "words he gave to other words than its session says were handed, or its line hidden"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("SKIFF") && line.contains("says otherwise")),
+            "the journal doesn't say his words were let go, and why: {lines:?}"
+        );
     }
 }
