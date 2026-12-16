@@ -439,6 +439,28 @@ the person is shown before ending it carries its words bare.
   closes one, the move between plain pi and a host, and the
   `/host` command.
 
+## The Realm's Bearing
+
+The person's standing words to every session of a realm are no
+hypha's: the realm's node keeps them as one text, the realm's
+bearing, laid whole by `mycelium bearing lay FILE` at the machine
+no machine made and by no fenced asker, told to each machine that
+one makes, and written read-only beside the node's socket as
+`<realm>.bearing`. Every session on the mesh reads that file as a
+standing context (`lib/mesh/realm-bearing.ts`): its words are
+frozen into the system prompt at the session's first turn, with
+the opening of their sha256, and after a laying the session is
+told once which lines no longer stand and which are new, against
+the words in its prompt, or the words whole where that is
+shorter. That is about 9 KB in each session's prompt. A session
+reads the file beside the worker socket where its machine names
+one, else beside its realm's own socket, so a session of another
+realm reads another file, and none where that realm's node keeps
+none. A subagent reads none: it is its parent's hands. No file
+and no socket reads as not known, and what the session was told
+stands. A group's bearing (`mesh_bearing`) is another thing: a
+group's note, kept by a peer.
+
 ## Where the Mesh Lives
 
 Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
@@ -544,6 +566,15 @@ its allowance.
 
 ## Not Yet
 
+- A pi begun whole inside a fence that empties the runtime
+  folder sees no `<realm>.bearing` there and reads no standing
+  words. A session under way when its harness first reads the
+  bearing has no words in its prompt, so it is told them whole
+  once and whole again at each laying. On the machine no machine
+  made, the node and an unfenced session are one account, so any
+  unfenced session there can lay a bearing: the node's log and
+  the sum each session is told say that one was laid, not whose
+  hand laid it.
 - A group's bearing is kept only on machines where a peer laid
   it or heard it laid: a peer joining on a machine where nobody
   was in the group is handed none, and nothing asks the keeper
