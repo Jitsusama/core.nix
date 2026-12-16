@@ -92,6 +92,7 @@ import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
 import {
+	changesAskedAtSeal,
 	saidWithSeal,
 	sealHeld,
 	undeliveredAtSeal,
@@ -555,8 +556,18 @@ async function dispatch(
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
-			// Asked before anything is counted: a merge is not a delivery, so
-			// what the quest merged that no machine of theirs runs is open.
+			// Asked before anything is counted, and first, since a change its
+			// host says has merged is then held against their machines: only
+			// a change read open now, or one whose host won't say, is open.
+			const askedAt = await changesAskedAtSeal(
+				state,
+				pi,
+				params.action,
+				params,
+				signal,
+			);
+			// A merge is not a delivery, so what the quest merged that no
+			// machine of theirs runs is open.
 			const undelivered = await undeliveredAtSeal(
 				state,
 				pi,
@@ -565,7 +576,7 @@ async function dispatch(
 				signal,
 			);
 			return (
-				sealHeld(state, ctx, params.action, params, undelivered) ??
+				sealHeld(state, ctx, params.action, params, undelivered, askedAt) ??
 				saidWithSeal(
 					await concludeOrRetire(state, params.action, params, signal),
 					undelivered,

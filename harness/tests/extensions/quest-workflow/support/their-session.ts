@@ -6,7 +6,10 @@
  */
 
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
@@ -27,11 +30,14 @@ export type Asked = Parameters<typeof handle>[3];
  * `startsAgain` ends its process and starts another on the same
  * session, as a new harness laid on its machine does, answering the
  * row and the picks of the process that follows.
+ * Its verbs reach pi through `pi`, which runs nothing unless a test
+ * gives one that does.
  */
 export function theirSession(
 	root: string,
 	lines: readonly string[],
 	shown: boolean,
+	pi: ExtensionAPI = fakePi(),
 ) {
 	const sessionManager = SessionManager.inMemory(root);
 	for (const content of lines) {
@@ -50,7 +56,7 @@ export function theirSession(
 	const { row, picks } = rowsHeard(shown);
 	const heard: string[] = [];
 	tellHeldThrough(ctx, (text) => heard.push(text));
-	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
+	const act = (asked: Asked) => handle(state, pi, ctx, asked);
 	const startsAgain = () => {
 		processEnds();
 		const next = rowsHeard(shown);

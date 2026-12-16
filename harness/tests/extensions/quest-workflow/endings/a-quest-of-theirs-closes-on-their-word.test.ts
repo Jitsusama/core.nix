@@ -20,16 +20,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../../lib/internal/session/no-person.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
-import {
-	keepProposed,
-	ownChangesBeside,
-} from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	addWaiting,
 	waitingFile,
@@ -351,19 +346,9 @@ describe("a quest the person asked for, closed by its own session", () => {
 		});
 	});
 
-	it("is held where a change it proposed may still be open", async () => {
-		const { state, concludes, row } = await quest();
-		keepProposed(ownChangesBeside(stateDir("looks")), state.questId ?? "", [
-			"https://github.com/acme/widgets/pull/51",
-		]);
-
-		await concludes();
-
-		expect(state.questStatus).toBe("active");
-		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change it proposed that may be open",
-		});
-	});
+	// What holds it among the changes it proposed is asked of their
+	// hosts as it concludes: a-change-is-read-on-its-host-at-the-
+	// conclude.test.ts has those cases.
 
 	it("is held where what waits on them can't be read, said as that and not as a count, and concludes once it reads", async () => {
 		const { state, concludes, row } = await quest();

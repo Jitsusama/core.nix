@@ -26,6 +26,13 @@
  * each holds the conclude, said as what it is and never as a count
  * (lib/mesh/open-on-quest.ts).
  *
+ * A change it proposed holds the conclude only as its host says, asked
+ * as the quest concludes ({@link changesAskedAtSeal}): one read open
+ * since, or one nothing was read of since, said as its host giving
+ * no answer, each named. What a session's clock last kept of a change is not
+ * counted, since a row stood an hour on 16 December over a change
+ * merged two minutes before (lib/mesh/looks/own-open.ts).
+ *
  * A merge is not a delivery, so what a quest merged that is not on a
  * machine the person works at is open too
  * (lib/mesh/looks/undelivered.ts): the conclude asks the machine's
@@ -71,7 +78,13 @@ import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { builtFromAt } from "../../../lib/mesh/built-from.ts";
+import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	askOpenLeft,
+	openLeftHeldOn,
+	openLeftSince,
+} from "../../../lib/mesh/looks/own-open.ts";
 import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
 import {
 	notOnSaid,
@@ -125,25 +138,30 @@ function askedByPerson(questsRoot: string, id: string): boolean {
 /**
  * What stands open on the loaded quest, a phrase each, said to
  * `whom` it waits on: none where nothing does. What it merged that
- * is `undelivered` is said by the machine it is not on.
+ * is `undelivered` is said by the machine it is not on, and the
+ * changes it proposed by what was read of each on its host since
+ * `askedAt`, when their hosts were asked: read here, as the rest is,
+ * so a change proposed since that ask holds too.
  */
 function openOn(
 	state: QuestState,
 	quest: string,
 	whom: string,
 	undelivered: Undelivered | undefined,
+	askedAt: number | undefined,
 ): string[] {
-	const { planUnchecked, planUnread, liveChildren, changes, waiting } =
-		openOnQuest(
-			{
-				questDir: state.questDir ?? undefined,
-				index: questsListed(state.questsRoot),
-				ownChanges: ownChangesBeside(stateDir("looks")),
-				waiting: waitingFolder(),
-			},
-			quest,
-			undelivered,
-		);
+	const proposed = ownChangesBeside(stateDir("looks"));
+	const { planUnchecked, planUnread, liveChildren, waiting } = openOnQuest(
+		{
+			questDir: state.questDir ?? undefined,
+			index: questsListed(state.questsRoot),
+			ownChanges: proposed,
+			waiting: waitingFolder(),
+		},
+		quest,
+		undelivered,
+	);
+	const left = openLeftSince(proposed, quest, askedAt);
 	const open: string[] = [];
 	if (planUnchecked === undefined) {
 		open.push(
@@ -159,10 +177,10 @@ function openOn(
 	} else if (liveChildren > 0) {
 		open.push(`${count(liveChildren, "child quest")} still live`);
 	}
-	if (changes === undefined) {
+	if (left === undefined) {
 		open.push("a record of what it proposed that can't be read");
-	} else if (changes > 0) {
-		open.push(`${count(changes, "change")} it proposed that may be open`);
+	} else {
+		open.push(...openLeftHeldOn(left));
 	}
 	if (waiting === undefined) {
 		open.push(`a record of what waits on ${whom} that can't be read`);
@@ -189,6 +207,42 @@ function concludesLoaded(
 		params.dryRun !== true &&
 		state.questStatus !== "concluded"
 	);
+}
+
+/**
+ * Ask their hosts how the changes the loaded quest proposed stand
+ * that may be open, as `params` asks to conclude it: GitHub through
+ * `pi`, another host through the review provider that claims the
+ * change. What each says is kept, and what is counted after reads
+ * it. Answers when it asked, or nothing for any other call, which
+ * asks nobody. A quest with no change that may be open asks nobody
+ * either.
+ */
+export async function changesAskedAtSeal(
+	state: QuestState,
+	pi: ExtensionAPI,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+	signal?: AbortSignal,
+): Promise<number | undefined> {
+	if (!state.questId || !concludesLoaded(state, action, params)) {
+		return undefined;
+	}
+	const askedAt = Date.now();
+	await askOpenLeft(
+		ownChangesBeside(stateDir("looks")),
+		state.questId,
+		{
+			gh: (args) =>
+				pi.exec("gh", [...args], {
+					timeout: HOST_PATIENCE_MS,
+					...(signal ? { signal } : {}),
+				}),
+			hosted: (url) => hostedChange(url, HOST_PATIENCE_MS),
+		},
+		askedAt,
+	);
+	return askedAt;
 }
 
 /**
@@ -258,7 +312,10 @@ export function saidWithSeal(
  * open, where the quest is a session's, where their yes stands, and
  * where nothing shows the session's rows to them. What the quest
  * merged that is `undelivered` is open with the rest, where the
- * caller asked ({@link undeliveredAtSeal}).
+ * caller asked ({@link undeliveredAtSeal}), and the changes it
+ * proposed are open as their hosts said since `askedAt`, when the
+ * caller asked them ({@link changesAskedAtSeal}); with none, nobody
+ * asked, and each that may be open holds as one not answered for.
  */
 export function sealHeld(
 	state: QuestState,
@@ -266,6 +323,7 @@ export function sealHeld(
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 	undelivered?: Undelivered,
+	askedAt?: number,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -283,7 +341,9 @@ export function sealHeld(
 	const key = `seal:${action}:${quest}`;
 	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
 	const open = (whom: string) =>
-		action === "conclude" ? openOn(state, quest, whom, undelivered) : [];
+		action === "conclude"
+			? openOn(state, quest, whom, undelivered, askedAt)
+			: [];
 	if (action === "conclude" && open("the person").length === 0) {
 		// Nothing is open any more, so a row raised while something was
 		// goes, a retire's with it: the quest concludes on no word of
