@@ -74,7 +74,7 @@ describe("the node, asked", () => {
 			return `${JSON.stringify(answer({}))}\n`;
 		});
 
-		expect(asked).toEqual(["mycelium shared -o json"]);
+		expect(asked).toEqual(["mycelium taken-up"]);
 		expect(leftBehind(taken, QUEST)?.on).toBe("kestrel");
 	});
 

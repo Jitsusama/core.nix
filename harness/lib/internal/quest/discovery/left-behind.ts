@@ -21,10 +21,10 @@ import { isRecord } from "../../record.ts";
 
 /**
  * The words after `mycelium` that print the node's answer as one line
- * of JSON. A node from before the command refuses them, which reads as
- * no answer.
+ * of JSON. A node from before the command prints nothing and ends
+ * non-zero, which reads as no answer.
  */
-const NODE_SAYS: readonly string[] = ["shared", "-o", "json"];
+const NODE_SAYS: readonly string[] = ["taken-up"];
 
 /** How long the node's answer is waited on. */
 const ANSWERS_WITHIN_MS = 5_000;
