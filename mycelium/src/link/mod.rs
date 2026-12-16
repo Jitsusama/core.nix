@@ -6068,32 +6068,6 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Asks this machine's node, away from the link's loop, who started
-    /// those of the `living` sessions held here that are due an ask,
-    /// and what it says of the return of each, and of the holds each
-    /// stood in before, that is due one ([`returns`]). A session no
-    /// hold here keeps is asked about in neither, so none another
-    /// machine's is, and one this link leaves untold, as a worker
-    /// that tells another few does ([`Self::fewer`]), is asked about
-    /// in the second not at all: the keep is handed every living
-    /// session and a pass only those told, and what the one asked of
-    /// an untold session the other would forget, each minute anew.
-    fn ask_starters(&mut self, living: &BTreeMap<String, (Arc<Value>, Option<String>)>) {
-        if let Some(node) = self.node.as_deref() {
-            let held: Vec<&str> = living
-                .values()
-                .filter_map(|(_, held)| held.as_deref())
-                .collect();
-            self.starters.ask(node, &held);
-            let held: BTreeMap<&str, &str> = living
-                .iter()
-                .filter(|(session, _)| !self.untold.contains(*session))
-                .filter_map(|(session, (_, held))| Some((session.as_str(), held.as_deref()?)))
-                .collect();
-            self.returns.ask(node, &held);
-        }
-    }
-
     /// Keeps what an ask of this machine's node found of the return of
     /// its held sessions and of the holds each stood in before, telling
     /// once of each way it couldn't say until it says again, and sends
