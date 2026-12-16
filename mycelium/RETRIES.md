@@ -662,6 +662,17 @@ stands nothing is asked and nothing is dialled for it. The numbers are in
    the four hours the wait may last (§1, the row of a carry waiting to
    see its sessions run); a node that has stopped asks none, and a
    command's own carry, which has no link to ask by, asks none.
+7. A CARRY THAT ENDS AN ARRIVAL ASKS ONE END A RUN-OUT. Where the
+   machine it went to is asked each start first and has not said it
+   holds a start's done file, the carry of item 6 asks that machine,
+   as its wait runs out with that start's arrival still running, to
+   end the hold (`End`, as the start's relayer), after one more
+   `Sessions` ask of its own node: one end for each such start, under
+   an end's own wait for an answer (10 s of grace and the link's
+   wait). An end that machine refuses, or that no link carries, is
+   asked again only as the next wait runs out, five minutes on, so 48
+   in the four hours at the most; one that ends its hold is the
+   carry's last ask. No jitter: nothing is dialled.
 
 Red cases, in `src/node/tests/unbegun.rs`: a carry answered no is asked
 after by no look right after, nor short of its minute, nor then short of
@@ -672,7 +683,12 @@ nothing; three asks answered alike are said in the log once. In
 waited for afresh each time its wait runs out, and asked after by the
 hold its start was answered with; one that runs past four hours fails
 its carry; a start whose pi ended there, and a carry whose node
-stopped, ask after none.
+stopped, ask after none. In `src/carry/tests/arrival_ended.rs`: an
+arrival with no done file to begin from is ended once as its wait runs
+out, and its carry fails saying so; one that wasn't ended is waited
+for afresh; one whose done file is held, of which what is held can't
+be told, or that the last look sees run or can't read, is ended by
+none.
 
 ## 11. The Watch of the Here Mark
 
