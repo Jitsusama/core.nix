@@ -28,10 +28,6 @@ of every session is here.
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
   and, on a machine with no node to ask, on its sprout's seed.
-- `wrote-in-another.ts`: whether the person wrote in a session on a
-  hypha other than the one closing it, read from those sessions'
-  logs on this machine as a cell's hypha closes, and whether one of
-  them can't be read there.
 - `split-at-birth.ts`: the cell the first quest a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's

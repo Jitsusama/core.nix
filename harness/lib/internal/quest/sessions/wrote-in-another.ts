@@ -3,12 +3,13 @@
  * that closes it.
  *
  * A hypha a cell asked for is held as theirs where a line of their
- * own stands in the closing session's log (../verbs/seal-asked.ts).
+ * own stands in the closing session's log
+ * (extensions/quest-workflow/verbs/seal-asked.ts).
  * Work they took up by writing in another session on the hypha still
  * closed on a session's word, so the logs of its other sessions are
  * read as it closes too: each session its record lists as this
  * machine reads it, and each another machine keeps beside its README
- * (lib/internal/quest/sessions/seat-sessions.ts).
+ * (seat-sessions.ts).
  *
  * A session whose log is not on this machine, or can't be read there,
  * says nothing either way, and what can't be read is theirs. On a
@@ -37,17 +38,14 @@ import { join } from "node:path";
 import {
 	ATTACHMENTS_FOLDER,
 	SEAT_SESSIONS_ATTACHMENT,
-} from "../../../lib/core/internal/quest/record.ts";
-import { sessionsDir } from "../../../lib/internal/paths.ts";
-import { readSeatSessions } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
-import { indexSessionFiles } from "../../../lib/internal/quest/sessions/session-liveness.ts";
-import { isRecord } from "../../../lib/internal/record.ts";
-import {
-	personSpokeIn,
-	START_HANDED,
-} from "../../../lib/internal/session/person-behind.ts";
-import { ROLLOVER_RECORD } from "../../../lib/internal/session/rollover.ts";
-import type { QuestSession } from "../../../lib/quest/index.ts";
+} from "../../../core/internal/quest/record.ts";
+import type { QuestSession } from "../../../quest/types.ts";
+import { sessionsDir } from "../../paths.ts";
+import { isRecord } from "../../record.ts";
+import { personSpokeIn, START_HANDED } from "../../session/person-behind.ts";
+import { ROLLOVER_RECORD } from "../../session/rollover.ts";
+import { readSeatSessions } from "./seat-sessions.ts";
+import { indexSessionFiles } from "./session-liveness.ts";
 
 /**
  * What a hypha's other sessions say of the person: they `wrote` in

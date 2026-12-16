@@ -8,6 +8,8 @@ session as this machine reads it, every realm's records read for that
 with what wouldn't read, the sessions a room keeps beside a
 quest's README rather than in it, the first words a spawned session
 is told, whether a spawn's answer says a session was started, the
-seed a sprouted session keeps in its own log, and the necromass each
+seed a sprouted session keeps in its own log, whether the person
+wrote in a session on a hypha other than the one closing it, read
+from those sessions' logs on this machine, and the necromass each
 cell leaves its quest as it ends, read from the humus core's sweep
 writes.

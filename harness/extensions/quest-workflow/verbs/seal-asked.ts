@@ -84,7 +84,7 @@
  * for good, so work they took up after it was made would close on
  * the session's word, and the log is read as it closes, as it was
  * as the hypha was made. So are the logs of its other sessions
- * (../sessions/wrote-in-another.ts): a line of theirs in any of them
+ * (lib/internal/quest/sessions/wrote-in-another.ts): a line of theirs in any of them
  * holds it the same way, and so does one of them this machine can't
  * read, which says nothing either way. And one whose record names no asker, read
  * as a cell's by the cell its work split from, is held as theirs
@@ -119,6 +119,7 @@ import {
 	askerRead,
 	askerSaid,
 } from "../../../lib/internal/quest/fields/asker.ts";
+import { wroteInAnother } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
@@ -147,7 +148,6 @@ import {
 	cellAskedAtBirth,
 	cellSeededAtBirth,
 } from "../sessions/cell-asked-at-birth.ts";
-import { wroteInAnother } from "../sessions/wrote-in-another.ts";
 import type { QuestState } from "../state.ts";
 import {
 	currentSessionId,
