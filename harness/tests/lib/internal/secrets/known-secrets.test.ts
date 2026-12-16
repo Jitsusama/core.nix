@@ -5,7 +5,7 @@
  * credential is made as its case runs, so the repository holds none.
  */
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
 	knownSecrets,
 	scrubbedMark,
@@ -130,13 +130,17 @@ describe("one listing for a piece of work", () => {
 
 	it("refuses work that answers with something to wait for, and ends with it", () => {
 		const token = fresh();
+		// Asked as a caller whose work's type isn't known would ask it.
+		const untyped: (work: () => unknown, env: NodeJS.ProcessEnv) => unknown =
+			withSecretsListedOnce;
 		const waiting = () =>
-			withSecretsListedOnce(
-				// @ts-expect-error work that waits is refused by its type too.
-				() => Promise.resolve(scrubSecrets(token).text),
-				{ KESTREL_TOKEN: token },
-			);
+			untyped(() => Promise.resolve(scrubSecrets(token).text), {
+				KESTREL_TOKEN: token,
+			});
 
+		// By its type, work that answers with a promise answers with nothing.
+		type Waiting = Parameters<typeof withSecretsListedOnce<Promise<string>>>[0];
+		expectTypeOf<ReturnType<Waiting>>().toBeNever();
 		expect(waiting).toThrow("answers at once");
 		expect(scrubSecrets(`said ${token}`).text).toBe(`said ${token}`);
 	});
