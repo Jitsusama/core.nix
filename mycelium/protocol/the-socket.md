@@ -2189,6 +2189,22 @@ over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
 share among them; a key in it that a reader doesn't know is passed
 over. Counts made before a clock was set back move no rate.
+Its `takes_hyph` is true where the reader its node's build reads a
+record's id by (`is_quest` in `src/share/ledger.rs`) takes a
+hypha's id under `HYPH` as it takes a quest's under `QEST`. The
+node asks that reader itself, as it gathers what it measures from
+at each measure, and no configuration sets it. It is absent where
+the reader takes none, and from every measure that is not the
+node's own: the end of a link that measures for a node that gives
+it no answer says nothing of it, since the build it would answer
+for is its own, which may be newer than its node's. Whoever would
+write a machine an id under `HYPH`, or rename a record there to
+one, reads it of that machine first, and of a machine in reach: a
+machine that says nothing, or says any word but true, is read as
+no, as a node built before the word is, and one out of reach says
+what it said last, which may be another build's. A machine's record
+put back as ready over a new link says none until its node says the
+machine again.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -3549,7 +3565,8 @@ its last line, and never a word the machine said. The keys are
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
-`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`starts_under`, `state`, `stops_and_starts`, `taken`,
+`takes_hyph`, `talked`,
 `unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
 something and
 is in a shape the node doesn't read or is past reading;
