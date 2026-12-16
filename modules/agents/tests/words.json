@@ -1531,14 +1531,12 @@
     {
       "id": "machines:link-drops",
       "in": "machines",
-      "name": "Link Drops",
-      "term": "Agents/link"
+      "name": "Link Drops"
     },
     {
       "id": "machines:link-refused",
       "in": "machines",
-      "name": "Link Refused",
-      "term": "Agents/link"
+      "name": "Link Refused"
     },
     {
       "id": "machines:processor",

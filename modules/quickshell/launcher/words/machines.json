@@ -15,13 +15,8 @@
     { "id": "machines:step", "in": "machines", "name": "Last Update", "glyph": "update" },
     { "id": "machines:reboot", "in": "machines", "name": "Reboot", "term": "Machine/reboot" },
     { "id": "machines:measured", "in": "machines", "name": "Measured" },
-    { "id": "machines:link-drops", "in": "machines", "name": "Link Drops", "term": "Agents/link" },
-    {
-      "id": "machines:link-refused",
-      "in": "machines",
-      "name": "Link Refused",
-      "term": "Agents/link"
-    },
+    { "id": "machines:link-drops", "in": "machines", "name": "Link Drops" },
+    { "id": "machines:link-refused", "in": "machines", "name": "Link Refused" },
     {
       "id": "machines:processor",
       "in": "machines",
