@@ -198,4 +198,32 @@ mod tests {
             "a change of the most letters the node holds wasn't served"
         );
     }
+
+    #[test]
+    fn a_choice_serves_the_showing_it_names_only_as_a_mark_the_node_would_keep() {
+        let mark = "0123456789abcdef".repeat(4);
+        let bids = |showing: Value| {
+            served(&json!({"value": "post",
+                "bid": {"change": "o/r#7", "mode": "post", "showing": showing}}))
+        };
+        assert_eq!(
+            bids(json!(mark)),
+            Some(json!({"change": "o/r#7", "mode": "post", "showing": mark})),
+            "a bid naming its showing by a mark wasn't served with that mark"
+        );
+        for (unread, what) in [
+            (json!(&mark[1..]), "a letter short"),
+            (json!(format!("{mark}0")), "a letter long"),
+            (json!(mark.to_uppercase()), "in capitals"),
+            (json!(format!("g{}", &mark[1..])), "no hex"),
+            (json!(7), "no text"),
+            (Value::Null, "null"),
+        ] {
+            assert_eq!(
+                bids(unread),
+                Some(json!(false)),
+                "a bid whose showing is {what} wasn't served as one that can't be read"
+            );
+        }
+    }
 }
