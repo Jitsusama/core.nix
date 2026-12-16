@@ -837,6 +837,16 @@ reader.
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`
+- `unlisted.rs`: `balance --provider PROGRAM` asking a provider's
+  program once which machines it rents and laying them against the
+  book on its disk and what its node lists: a machine the program
+  lists and the book lacks said as running on no list, one the book
+  holds as running and the program lacks as not running, what was
+  found kept and said after by the realm's balance and by the hour's
+  line, which it stands in for where no reading says the hour, with
+  the program asked no more; a machine two hours on no list printed
+  as a finding; and a program that fails ending the read in its
+  words, with what was kept before left as it was
 - `unpacked.rs`: a line naming the pack loop, which left mycelium,
   by `mycelium pack` or a node's `--cordon`, ending at the parser
 - `unread.rs`: a command's failure said to a pipe nobody reads any more

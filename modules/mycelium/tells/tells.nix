@@ -16,6 +16,15 @@
 # the hour's line ends with it, and a second unit, where more than that
 # were up, tells the same groups and Joel himself, in a notice
 # (unneeded.sh).
+#
+# Neither says a machine nothing of the node's names: one a script
+# started outside the node took no work and stood paid for fourteen hours
+# on 15 December 2026, since nothing laid the provider's own list beside
+# the node's. So a machine that asks providers (home.nix's `providers`)
+# asks each, once an hour, which machines it rents, and mycelium lays
+# them against its node's book (unlisted.sh): what that finds ends the
+# hour's line, and a machine two hours running on no list is told the
+# same groups as a finding, once.
 {
   config,
   lib,
@@ -42,6 +51,14 @@ let
       saysNeeded
     ];
     text = builtins.readFile ./unneeded.sh;
+  };
+  tellsUnlisted = pkgs.writeShellApplication {
+    name = "mycelium-tells-unlisted";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = builtins.readFile ./unlisted.sh;
   };
   # The words each unit's script is given last: the realm, the sender and
   # each group.
@@ -89,6 +106,19 @@ in
         leaves out. It tells of machines and stops none. Readings that
         stopped fail that unit; a machine not long up says so and judges
         nothing.
+
+        A machine that also names `providers` asks each of them, five
+        minutes before each hour and only on its charger, which machines
+        it rents, and mycelium lays them against what its node's book
+        names: the makes it holds, the machines named for agents and the
+        machines the node lists. The hour's line ends with what that
+        found: how many the provider reads as running and the book names
+        so, and each machine that runs on no list, runs with no link,
+        is stopped on no list or is listed and doesn't run. A machine
+        read as running on no list for two hours is told these groups
+        in a line of its own, as a finding, once. It stops no machine.
+        That unit is there wherever `providers` is set in a realm on
+        Linux, and tells its finding to nobody where no group is named.
       '';
     };
     tellsPaidAs = lib.mkOption {
@@ -136,6 +166,29 @@ in
           (lib.getExe' pkgs.libnotify "notify-send")
         ]
         ++ asked
+      else
+        null;
+  };
+
+  # The unit and timer that ask the realm's providers which machines they
+  # rent and tell of one on no list, named apart from every realm as the
+  # others are, and its words: the script, the program, the realm, the
+  # sender and each group, then each provider's program after `--`. Null
+  # where the machine is in no realm or asks no provider; it runs with no
+  # group to tell, since what it finds is kept for the balance to say.
+  unlisted = {
+    unit = "tells-unlisted-machines";
+    start =
+      if cfg.realm != null && cfg.providers != [ ] then
+        [
+          (lib.getExe tellsUnlisted)
+          (lib.getExe package)
+          cfg.realm
+          cfg.tellsPaidAs
+        ]
+        ++ cfg.tellsPaid
+        ++ [ "--" ]
+        ++ cfg.providers
       else
         null;
   };
