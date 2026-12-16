@@ -403,6 +403,12 @@ fn whose(address: &str) -> &str {
 /// clock runs ahead of this one's says so rather than a time before
 /// none, and one begun before this daemon says that, so a want that
 /// stood through a restart isn't read as one that came late.
+///
+/// A look that asks nothing back is said as a look and by no kind: it
+/// is served as an approval so that it reaches his launcher at all,
+/// and said by that kind its line read as an ask for his yes that had
+/// rung no bell (a finding, 2026-12-16, taken back once the session's
+/// own log showed a look).
 fn reaching(address: &str, thing: &Value, now_ms: i64, began: i64) -> String {
     let plain = |kind: &&str| {
         (1..=KIND_AT_MOST).contains(&kind.len())
@@ -422,10 +428,31 @@ fn reaching(address: &str, thing: &Value, now_ms: i64, began: i64) -> String {
     } else {
         ""
     };
+    if shown_alone(thing) {
+        return format!(
+            "agents: a look of {} reached here{after}{older}",
+            whose(address)
+        );
+    }
     format!(
         "agents: a want of {} ({kind}) reached here{after}{older}",
         whose(address)
     )
+}
+
+/// Whether a thing served only shows Joel something, as its session's
+/// record said it (`joels::only_shows`): an approval offering the one
+/// answer that it was seen and taking no words of his. Read from what
+/// is served, which is all a line is made from. The bell is asked
+/// too: the answers served leave out a choice of no value, which the
+/// record's own count holds, so a want that rings is no look whatever
+/// its answers read as here.
+fn shown_alone(thing: &Value) -> bool {
+    let answers = &thing["answers"];
+    let seen_alone = answers["choices"]
+        .as_array()
+        .is_some_and(|choices| choices.len() == 1 && choices[0]["value"] == joels::SEEN);
+    thing["wants"] == "approval" && seen_alone && answers["own"] != true && thing["rings"] != true
 }
 
 /// How long Not Now puts a want off: an hour, after which it needs Joel
@@ -2593,6 +2620,72 @@ mod tests {
             ],
             "what is told of a session's first and a thing beside it that says no kind, \
              and of a record that is no want's"
+        );
+    }
+
+    /// A look that asks nothing back reaches a launcher as an approval
+    /// offering the one answer that it was seen, and its line said it
+    /// by that kind: "a want of R (approval)" read as an ask for his
+    /// yes that rang no bell, and was raised as a ring gone missing (a
+    /// finding, 2026-12-16, taken back once the session's own log showed
+    /// a look). A look is said as a look; one with a choice of its own,
+    /// or taking his words, asks him and is a want still, put off or
+    /// not, as is one whose record counts a choice of no value beside
+    /// seen, which rings though what is served of it reads as a look.
+    #[test]
+    fn a_look_reaching_here_is_said_as_a_look() {
+        let since = "2026-12-12T01:26:11.000Z";
+        let began = clock::ms_of(&json!(since)).expect("a time");
+        let none: Vec<Value> = Vec::new();
+        let told_of = |kind: &str, ask: Value, off: bool| {
+            let look = json!({"kind": kind, "id": format!("{kind}@{since}"),
+                "said": "Look: the chart", "since": since, "ask": ask});
+            let mut put_off = PutOff::default();
+            if off {
+                let _ = put_off.put(&known("SKIFF", &look), "", 1_000);
+            }
+            let made = served_at(&[asking("SKIFF", "running", &look)], &put_off, 2_000);
+            let held = Wants::default();
+            let _ = held.hold(none.iter(), began - 5_000);
+            held.hold(made.iter(), began + 40)
+        };
+        let told = |ask: Value, off: bool| told_of("approval", ask, off);
+        let seen = json!({"value": "seen", "label": "Seen"});
+        let no = json!({"value": "no", "label": "No"});
+        let look = vec!["agents: a look of SKIFF reached here 40 ms after it began"];
+        let want = vec!["agents: a want of SKIFF (approval) reached here 40 ms after it began"];
+        assert_eq!(
+            [
+                told(json!({"choices": [seen]}), false),
+                told(json!({"choices": [seen]}), true),
+                told(json!({"choices": [seen, no]}), false),
+                told(json!({"choices": [seen, no]}), true),
+                told(json!({"choices": [seen], "allowOther": true}), false),
+                told(json!({"choices": [seen], "allowOther": true}), true),
+                told(json!({"choices": [seen, {"value": ""}]}), false),
+            ],
+            [&look, &look, &want, &want, &want, &want, &want].map(Clone::clone),
+            "what the journal is told of a look that asks nothing back, and of one \
+             offering a choice beside seen, of one taking his words, each as it stands \
+             and put off, and of one whose record counts a choice of no value"
+        );
+        assert_eq!(
+            told_of("question", json!({"choices": [seen]}), true),
+            ["agents: a want of SKIFF (question) reached here 40 ms after it began"],
+            "what the journal is told of a question put off that offers seen alone, which \
+             is no look, since a look is raised as an approval"
+        );
+        let shown = json!({"kind": "approval", "id": format!("approval@{since}"),
+            "said": "Look: the chart", "since": since, "ask": {"choices": [seen]}});
+        let made = served(&[asking("SKIFF", "running", &shown)]);
+        assert_eq!(
+            Wants::default().hold(made.iter(), began + 9_512),
+            [
+                "agents: a look of SKIFF reached here 9512 ms after it began, \
+                 having begun before this daemon did"
+            ],
+            "what a daemon's first making tells of a look begun before it, whose line \
+             ends as a want's does"
         );
     }
 

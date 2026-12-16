@@ -61,10 +61,9 @@ fn ended(folder: &Path) -> String {
 }
 
 /// A read of `folder` asked `after` the case began that isn't done
-/// in time, then freed, and found ended by a read that answers:
-/// that one is asked again for as long as [`ANSWERS`], this thread
-/// yielding between, since the freed read ends on a thread of its
-/// own, a moment after it is freed.
+/// in time, then freed, and found ended by a read that answers,
+/// asked once: the freed read ends on a thread of its own, which
+/// is waited for by no clock ([`Frees::ended`]).
 fn late(reads: &Reads<u8>, folder: &Path, began: Instant, after: u64) {
     let asked = began + Duration::from_secs(after);
     let (free, read) = held();
@@ -73,16 +72,12 @@ fn late(reads: &Reads<u8>, folder: &Path, began: Instant, after: u64) {
         None,
         "a read that is held isn't done in time, {after} s on"
     );
-    drop(free);
-    let until = Instant::now() + ANSWERS;
-    let anew = std::iter::repeat_with(|| {
-        std::thread::yield_now();
-        reads.within(DISK, folder, (ANSWERS, asked), || 1)
-    })
-    .take_while(|_| Instant::now() < until)
-    .flatten()
-    .next();
-    assert_eq!(anew, Some(1), "and is read anew once it has ended");
+    free.ended();
+    assert_eq!(
+        reads.within(DISK, folder, (ANSWERS, asked), || 1),
+        Some(1),
+        "and is read anew once it has ended"
+    );
 }
 
 // A read that isn't done in time sooner than ten minutes after the

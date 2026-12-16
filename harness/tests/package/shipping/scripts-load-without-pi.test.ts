@@ -80,6 +80,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
+	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
