@@ -232,13 +232,14 @@ export async function releaseTree(
 	// tree by, and no provider is registered for one: before this it
 	// was refused as waiting on a provider to load, or, where git
 	// wouldn't run in it, set aside whole and its record forgotten.
-	// Refusing gives the return its record, and costs a move by hand
-	// once the session is done here; a record whose folder is gone is
-	// dropped when next read. The folder may be filed twice, the tool's
+	// Refusing gives the return its record. Once the session is done
+	// for good, the end of its hypha gives the tree back where nothing
+	// in it would be lost (lib/internal/quest/workspace/carried-here.ts);
+	// a record whose folder is gone is dropped when next read. The folder may be filed twice, the tool's
 	// own record beside the carry's, and the name asked by finds either.
 	if (found.providerId === CARRIED || carriedThere(broker, found.path)) {
 		return refuse(
-			`${GLYPH.refused} ${found.identity.key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(found.path)} and still listed. Once the session has gone on for good, move the tree out by hand, and its record goes with it.`,
+			`${GLYPH.refused} ${found.identity.key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(found.path)} and still listed. Once the session has gone on for good, \`hypha autolyse\` or \`hypha regress\` of the hypha it extends gives the tree back where nothing in it is uncommitted or unpushed, and says why of one it leaves.`,
 		);
 	}
 
