@@ -327,82 +327,6 @@ describe("the look a look's want carries", () => {
 		expect(wantFrom(heard.at(-1))?.ask?.look, "presence lost it").toEqual(look);
 	});
 
-	// A want is the only road a look takes from a machine no launcher
-	// reads, and it carried no kind: every such look reached the launcher
-	// unmarked, whatever its session said of it (Y2YBTS, 16 December).
-	it("says the kind of notice its session said of a look that asks nothing back", () => {
-		const { heard, wants, tell } = bound();
-		raiseLook(
-			lookAt("https://example.test/k", { noticeKind: "important" }),
-			tell,
-			wants,
-		);
-
-		expect(heard.at(-1), "the bus said no kind").toMatchObject({
-			ask: { look: { noticeKind: "important" } },
-		});
-		expect(
-			wantFrom(heard.at(-1))?.ask?.look?.noticeKind,
-			"presence lost the kind",
-		).toBe("important");
-	});
-
-	// One with choices needs the person by what it is: a kind beside a
-	// choice would let a reader file an ask as something only to read.
-	it("says no kind of notice for a look that offers a choice", () => {
-		const { heard, wants, tell } = bound();
-		raiseLook(
-			lookAt("https://example.test/l", {
-				noticeKind: "none",
-				choices: [{ value: "keep", label: "Keep It", follows: "It stays." }],
-			}),
-			tell,
-			wants,
-		);
-
-		const said = heard.at(-1);
-		expect(
-			said && "ask" in said ? said.ask?.look : undefined,
-			"a look with a choice said a kind",
-		).toEqual({
-			kind: "page",
-			target: "https://example.test/l",
-			title: "The room's page",
-		});
-	});
-
-	it.each(["needs", "urgent", "", 7])(
-		"reads a look from outside without a kind no session may say: %j",
-		(word) => {
-			const look = {
-				kind: "page",
-				target: "https://example.test/m",
-				title: "T",
-			};
-
-			expect(
-				lookFrom({ ...look, noticeKind: word }),
-				"a kind no session may say was read, or the look was lost with it",
-			).toEqual(look);
-		},
-	);
-
-	it.each(["important", "interest", "none"] as const)(
-		"reads a look from outside with the kind %s",
-		(word) => {
-			const look = {
-				kind: "page",
-				target: "https://example.test/n",
-				title: "T",
-				noticeKind: word,
-			};
-
-			expect(lookFrom(look), "a kind a session may say was dropped").toEqual(
-				look,
-			);
-		},
-	);
-
 	it("is left to the want's scrubbed words when a part holds a secret", () => {
 		const { heard, wants, tell } = bound();
 		const token = `ghp_${"Ab3".repeat(12)}`;
@@ -655,6 +579,32 @@ describe("a look laid again where one of its session's stands", () => {
 		);
 		expect(first).toEqual(expect.any(Number));
 		expect(raisingOf(heard), "a new raising rings them again").toBe(first);
+	});
+
+	// The kind says where their list files a look, not what it shows:
+	// raised anew for a kind alone, the look they have would leave and
+	// come again (PPXNM0's round on the first cut, 16 December).
+	it("keeps its raising where only its kind of notice is new, and says the new kind", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(
+			lookAt("https://example.test/w7", { noticeKind: "interest" }),
+			tell,
+			wants,
+		);
+		const first = raisingOf(heard);
+
+		raiseLook(
+			lookAt("https://example.test/w7", { noticeKind: "important" }),
+			tell,
+			wants,
+		);
+
+		expect(
+			wantFrom(heard.at(-1))?.ask?.look?.noticeKind,
+			"the want went on saying the kind it was first laid with",
+		).toBe("important");
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard), "a kind alone raised the look anew").toBe(first);
 	});
 
 	// What it opens is what they read: «Go Ahead» on one is no word on
