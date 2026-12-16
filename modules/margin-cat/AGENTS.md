@@ -1597,6 +1597,8 @@ His bag is now a satchel bigger than a letter both ways, worn on his back with e
 seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
+- Held by `margin-cat-journeys.qml`: "into a corner in her stride and out of it her ink goes
+  under a fifth of her length"
 - Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15
   degrees on from the one before"
 - Held by `margin-cat-journeys.qml`: "from the floor she climbs the window in view by either

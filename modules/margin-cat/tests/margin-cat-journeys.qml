@@ -73,6 +73,23 @@ QtObject {
         expect("down its side to the floor she lands on her feet and walks it upright",
             [down.some(one => one.beat === "climbs"), down.filter(one => one.y > 867
                 && one.turn !== 0).length, down[down.length - 1].x], [true, 0, 300]);
+        // Come to a corner in her stride she's a step from her stride into the first drawing
+        // bent over it and a step out of the last, as each of those is from the next, and no
+        // lunge: the middle of her ink goes under a fifth of her length in a frame, where it
+        // went a quarter to two fifths (Joel, 2026-12-16: "the corners are better, but not
+        // good enough").
+        const bent = one => Seated.cornered(one)
+            && (one.drawing.startsWith("rounding") || one.beat === "over");
+        const stepped = all => all.map((one, i) => [all[i - 1] ?? one, one])
+            .filter(([was, one]) => bent(was) !== bent(one)).map(([was, one]) => {
+                const [a, b] = [was, one].map(each => Seated.middle(each, 32));
+                return Math.hypot(b.x - a.x, b.y - a.y) < 32 / 5;
+            });
+        const round = [[seat, 300], [seat, 1100], [300, seat], [1100, seat]].map(ends =>
+            ends.map(end => end === seat ? seat : { x: end, y: 868 }));
+        expect("into a corner in her stride and out of it her ink goes under a fifth of her length",
+            round.map(([from, to]) => stepped(frames(Stacked.walkAlong(from, to, at())))),
+            [[true, true], [true, true], [true, true], [true, true]]);
     }
 
     // Journeys thrown at it, the same each run: layouts of one to four

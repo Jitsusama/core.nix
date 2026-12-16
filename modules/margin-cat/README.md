@@ -34,8 +34,24 @@ crouch; her head down past the top with a fore leg down the side; her rump come 
 corner and tipping over it, a hind paw still on the top), and the first old one's tail is
 half as tall, so it no longer stands out from the side like a pole as she comes up. At her
 pace the corner takes about half a second on his laptop, each drawing about 76 ms, where it
-took a quarter second. From a stand each drawing has 110 ms as before. Known wrong: from her
-last stride on a top into her crouch at its end is ten pixels, where a stride is six.
+took a quarter second. From a stand each drawing has 110 ms as before.
+
+That left a lunge at each end of a corner. Her stride stopped where her square was clear of
+the corner and the first drawing bent over it was set ten pixels on, so the middle of her
+ink went 13 pixels in one frame into her crouch going down, 8 into the first bent drawing
+coming up, and 9 and 10 out of the last into her climb and her walk, where it goes 2 a
+frame striding and 2 to 6 from one bent drawing to the next. Come to a corner in her stride
+she now strides on to where those drawings begin and from where they end (`STRIDES` in
+`MarginCatPosed.js`): going down she walks on till her head's as far past the top's end as
+her crouch leans out, her fore paws at its edge, and climbs on down from five pixels short
+of clear of the top; coming up she climbs four pixels further before she bends over, and
+walks on from six short of clear of the side, a hind paw at the corner. Each of the four is
+4 to 5 pixels now. The corner is that much less ground for her square, so at her pace it
+takes about 0.4 s going down and 0.37 s coming up on his laptop, each drawing about 60 ms.
+From a stand at a top's end she still goes into her crouch from where she stood. No drawing
+bent over a corner shows under 33 ms, two frames at 60 Hz, however fast she comes to it.
+Known wrong: where the gap leaves a cell of air under her feet (`MarginCat.air`), which his
+laptop's doesn't, she still steps that cell down and across from her walk into her crouch.
 
 A drawing set against a corner has her square over the window's, so a case that keeps her
 out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
