@@ -88,7 +88,7 @@ export function missionsDay(input: MissionsInput, machine: string): string {
 		v: DAY_VERSION,
 		at: input.now,
 		machine,
-		count: missionsCounted(input.rows),
+		count: missionsCounted(input.rows, input.now),
 		unnamed: input.unnamed,
 		built: input.built ?? null,
 		held: input.held,

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	dayCounted,
 	formatMissions,
 	MISSION_WINDOW_MS,
 	type MissionRow,
@@ -68,12 +69,16 @@ const merged = (at: number, title?: string): Omit<Stands, "readAt"> => ({
 	...(title === undefined ? {} : { title }),
 });
 
-/** What the ledger answers each of the three queries with. */
+/** What the ledger answers each of the five queries with. */
 interface Spent {
 	readonly here?: Readonly<Record<string, number>>;
 	readonly said?: Readonly<Record<string, number>>;
 	readonly offers?: Readonly<Record<string, number>>;
 	readonly unnamed?: number;
+	/** Spent in this machine's logs on the day counted. */
+	readonly day?: Readonly<Record<string, number>>;
+	/** Said from other machines of the day counted. */
+	readonly daySaid?: Readonly<Record<string, number>>;
 }
 
 /** A ledger that answers each query by the view it reads. */
@@ -81,6 +86,8 @@ const ledger = (spent: Spent) => async (sql: string) => {
 	const rows = (by: Readonly<Record<string, number>> = {}, column = "cost") =>
 		Object.entries(by).map(([quest, amount]) => ({ quest, [column]: amount }));
 	if (sql.includes("tool_calls")) return rows(spent.offers, "offers");
+	if (sql.includes("WHERE day =")) return rows(spent.daySaid);
+	if (sql.includes("AND timestamp <")) return rows(spent.day);
 	if (sql.includes("spend_elsewhere")) return rows(spent.said);
 	return [
 		...rows(spent.here),
@@ -306,6 +313,8 @@ describe("the missions report", () => {
 				here: { [SHIPS]: 900, [MERGES]: 50.5, [TALKS]: 250 },
 				said: { [MERGES]: 1200 },
 				unnamed: 7,
+				day: { [SHIPS]: 100, [MERGES]: 20.5 },
+				daySaid: { [MERGES]: 30 },
 			}),
 			sources({ titleOf: (quest) => (quest === SHIPS ? "Ships" : undefined) }),
 		);
@@ -320,6 +329,7 @@ describe("the missions report", () => {
 				"  nothing live: 2 missions, $1,501",
 				"  rows this machine's record is the whole of: 2 of 3; a row «in part» has sessions on other machines, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says",
 				"  spend whose session named no mission: $7.00",
+				"  on 15 Dec (UTC): 2 missions spent $151; this machine's record is the whole of 1 of them; nothing live in seven days: 1 of them, $50.50",
 				"",
 				"Nothing live",
 				`  ${MERGES}`,
@@ -353,17 +363,57 @@ describe("the missions report", () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY));
 
 		const input = await gatherMissions(
-			ledger({ here: { [SHIPS]: 10, [TALKS]: 30 }, said: { [TALKS]: 5 } }),
+			ledger({
+				here: { [SHIPS]: 10, [TALKS]: 30 },
+				said: { [TALKS]: 5 },
+				day: { [SHIPS]: 4, [TALKS]: 5 },
+				daySaid: { [TALKS]: 1 },
+			}),
 			sources(),
 		);
 
-		expect(missionsCounted(input.rows)).toEqual({
+		expect(missionsCounted(input.rows, NOW)).toEqual({
 			missions: 2,
 			here: 40,
 			said: 5,
 			nothingLive: { missions: 1, spent: 35 },
 			whole: 1,
+			day: {
+				on: "2026-12-15",
+				missions: 2,
+				spent: 10,
+				whole: 1,
+				nothingLive: { missions: 1, spent: 6 },
+			},
 		});
+	});
+
+	it("counts the whole UTC day before the reading, and says so where no mission spent on it", async () => {
+		const asked: string[] = [];
+		const spent = ledger({ here: { [SHIPS]: 10 } });
+
+		const input = await gatherMissions(async (sql) => {
+			asked.push(sql);
+			return spent(sql);
+		}, sources());
+		const bounds = dayCounted(NOW);
+
+		expect([
+			[bounds.from, bounds.to].map((at) => new Date(at).toISOString()),
+			dayCounted(bounds.to - 1),
+			asked.some(
+				(sql) =>
+					sql.includes("AND timestamp <") &&
+					sql.includes(String(bounds.from)) &&
+					sql.includes(String(bounds.to)),
+			),
+			formatMissions(input, 0).split("\n").at(-3),
+		]).toEqual([
+			["2026-12-15T00:00:00.000Z", "2026-12-16T00:00:00.000Z"],
+			{ from: bounds.from - DAY, to: bounds.from },
+			true,
+			"  on 15 Dec (UTC): no mission spent",
+		]);
 	});
 });
 

@@ -40,6 +40,7 @@ import {
 } from "../../lib/mesh/looks/trunk-held.ts";
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
+	dayCounted,
 	MISSION_WINDOW_MS,
 	type MissionSpend,
 	type MissionsInput,
@@ -82,9 +83,12 @@ function statementOf(sql: string): string {
 		.join("\n");
 }
 
-/** The query for one side of the spend, since `from`. */
-function spendQuery(file: string, from: number): string {
-	return statementOf(sqlFile(new URL(file, import.meta.url), { from }));
+/** The query for one side of the spend, with `values` written in. */
+function spendQuery(
+	file: string,
+	values: Readonly<Record<string, number>>,
+): string {
+	return statementOf(sqlFile(new URL(file, import.meta.url), values));
 }
 
 /** The number each quest's rows say under `column`, summed by quest. */
@@ -102,20 +106,31 @@ function byQuest(
 	return summed;
 }
 
-/** Every quest's spend in the window, here and as said from other machines. */
+/**
+ * Every quest's spend in the window since `from`, here and as said
+ * from other machines, and of it what was spent on `day`, the UTC day
+ * the daily count is made of.
+ */
 async function spendSince(
 	query: MissionsQuery,
 	from: number,
+	day: { readonly from: number; readonly to: number },
 ): Promise<MissionSpend[]> {
-	const [here, said, offers] = await Promise.all([
-		query(spendQuery("./missions-here.sql", from)).then((rows) =>
+	const [here, said, offers, dayHere, daySaid] = await Promise.all([
+		query(spendQuery("./missions-here.sql", { from })).then((rows) =>
 			byQuest(rows),
 		),
-		query(spendQuery("./missions-elsewhere.sql", from)).then((rows) =>
+		query(spendQuery("./missions-elsewhere.sql", { from })).then((rows) =>
 			byQuest(rows),
 		),
-		query(spendQuery("./missions-offers.sql", from)).then((rows) =>
+		query(spendQuery("./missions-offers.sql", { from })).then((rows) =>
 			byQuest(rows, "offers"),
+		),
+		query(spendQuery("./missions-day-here.sql", day)).then((rows) =>
+			byQuest(rows),
+		),
+		query(spendQuery("./missions-day-elsewhere.sql", { from: day.from })).then(
+			(rows) => byQuest(rows),
 		),
 	]);
 	return [...new Set([...here.keys(), ...said.keys()])]
@@ -124,6 +139,7 @@ async function spendSince(
 			here: here.get(quest) ?? 0,
 			said: said.get(quest) ?? 0,
 			offers: offers.get(quest) ?? 0,
+			day: (dayHere.get(quest) ?? 0) + (daySaid.get(quest) ?? 0),
 		}))
 		.filter((one) => one.here > 0 || one.said > 0);
 }
@@ -226,7 +242,7 @@ export async function gatherMissions(
 	sources: MissionsSources,
 ): Promise<MissionsInput> {
 	const from = sources.now - MISSION_WINDOW_MS;
-	const spend = await spendSince(query, from);
+	const spend = await spendSince(query, from, dayCounted(sources.now));
 	const named = spend.flatMap((one) =>
 		one.quest === null ? [] : [{ ...one, quest: one.quest }],
 	);

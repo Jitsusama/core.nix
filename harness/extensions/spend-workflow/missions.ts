@@ -32,6 +32,13 @@
  * landing is left out of «live», and the head names it in the words a
  * session's own reading does (lib/mesh/looks/reach-read.ts), so
  * «live» is never read as true of it.
+ *
+ * One line of the head is the day's count, of the whole UTC day before
+ * the reading: of the missions that spent on it, how many rows this
+ * machine's record is the whole of, and what those with nothing live
+ * in the window spent on it. It is what is read each day to tell
+ * whether the rows are becoming readable and the spend on nothing
+ * live is falling; the window's own figures move too slowly to say.
  */
 
 import {
@@ -67,6 +74,28 @@ export interface MissionSpend {
 	readonly said: number;
 	/** How many times its sessions called the proposing tool in logs here. */
 	readonly offers: number;
+	/** Dollars of it, here and said, spent on the day counted ({@link dayCounted}). */
+	readonly day: number;
+}
+
+/**
+ * The day a reading at `now` counts: the whole UTC day before the one
+ * `now` falls on, from its first moment up to the next day's.
+ */
+export function dayCounted(now: number): {
+	readonly from: number;
+	readonly to: number;
+} {
+	const at = new Date(now);
+	const [year, month, date] = [
+		at.getUTCFullYear(),
+		at.getUTCMonth(),
+		at.getUTCDate(),
+	];
+	return {
+		from: Date.UTC(year, month, date - 1),
+		to: Date.UTC(year, month, date),
+	};
 }
 
 /** One change a mission landed, as a row names it. */
@@ -85,6 +114,8 @@ export interface MissionRow {
 	readonly title?: string;
 	readonly here: number;
 	readonly said: number;
+	/** Dollars of them spent on the day counted ({@link dayCounted}). */
+	readonly day: number;
 	/** Landings in the window that a machine the person works at holds. */
 	readonly live: readonly Delivered[];
 	/** Landings in the window known to be merged and no further. */
@@ -172,6 +203,7 @@ export function missionRow(
 		...(title === undefined ? {} : { title }),
 		here: spend.here,
 		said: spend.said,
+		day: spend.day,
 		live: of("reached"),
 		merged: of("merged-only"),
 		unknown: of("unknown"),
@@ -207,14 +239,45 @@ export interface MissionsCount {
 	readonly nothingLive: { readonly missions: number; readonly spent: number };
 	/** The rows this machine's record is the whole of. */
 	readonly whole: number;
+	/**
+	 * The day's count: of the missions that spent on the UTC day `on`,
+	 * how many there are, what they spent on it, how many rows this
+	 * machine's record is the whole of, and those with no landing live
+	 * in the window with what they spent on it.
+	 */
+	readonly day: {
+		readonly on: string;
+		readonly missions: number;
+		readonly spent: number;
+		readonly whole: number;
+		readonly nothingLive: {
+			readonly missions: number;
+			readonly spent: number;
+		};
+	};
 }
 
-/** The count of `rows`. */
-export function missionsCounted(rows: readonly MissionRow[]): MissionsCount {
+/** The count of `rows`, read at `now`. */
+export function missionsCounted(
+	rows: readonly MissionRow[],
+	now: number,
+): MissionsCount {
 	const dry = rows.filter((row) => row.live.length === 0);
-	const sum = (of: readonly MissionRow[], key: "here" | "said") =>
+	const sum = (of: readonly MissionRow[], key: "here" | "said" | "day") =>
 		of.reduce((total, row) => total + row[key], 0);
+	const onDay = rows.filter((row) => row.day > 0);
+	const dryOnDay = onDay.filter((row) => row.live.length === 0);
 	return {
+		day: {
+			on: new Date(dayCounted(now).from).toISOString().slice(0, 10),
+			missions: onDay.length,
+			spent: sum(onDay, "day"),
+			whole: onDay.filter((row) => row.whole).length,
+			nothingLive: {
+				missions: dryOnDay.length,
+				spent: sum(dryOnDay, "day"),
+			},
+		},
 		missions: rows.length,
 		here: sum(rows, "here"),
 		said: sum(rows, "said"),
@@ -358,8 +421,10 @@ function rowSaid(row: MissionRow): string[] {
  */
 export function formatMissions(input: MissionsInput, limit: number): string {
 	const rows = missionsOrdered(input.rows);
-	const count = missionsCounted(rows);
+	const count = missionsCounted(rows, input.now);
 	const from = input.now - MISSION_WINDOW_MS;
+	const { day } = count;
+	const on = `  on ${dayOf(dayCounted(input.now).from)} (UTC)`;
 	const head = [
 		`Missions with spend from ${minuteOf(from)} to ${minuteOf(input.now)}, against what each landed that is live`,
 		...heldSaid(input),
@@ -369,6 +434,9 @@ export function formatMissions(input: MissionsInput, limit: number): string {
 		...(input.unnamed > 0
 			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
 			: []),
+		day.missions === 0
+			? `${on}: no mission spent`
+			: `${on}: ${day.missions} missions spent ${money(day.spent)}; this machine's record is the whole of ${day.whole} of them; nothing live in seven days: ${day.nothingLive.missions} of them, ${money(day.nothingLive.spent)}`,
 	];
 	const shown = rows.slice(0, Math.max(0, limit));
 	const dry = shown.filter((row) => row.live.length === 0);
