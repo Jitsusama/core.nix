@@ -3668,8 +3668,9 @@ The lines are:
     without its asker, a session's ask would be answered as the
     person's own. It hands `looser` on in the `EntriesAs` as it
     came and judges nothing by it: its node weighs the word, and
-    reads a session said so a session it keeps on a quest of its
-    realm whose documents it sends, where the link proved
+    reads a session said so a session it keeps, on a quest or on
+    none, but one whose quest names another realm or keeps its
+    documents home, where the link proved
     the asking machine (The Socket). Of an ask that
     names no `asker` it hands on nothing of the word. An end from
     before the word passes over the key, and its node reads the

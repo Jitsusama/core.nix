@@ -16,10 +16,9 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   start, or it keeps no word of who did; no reader runs. A
   session the asking machine's node says runs looser than strictly
   fenced is judged by neither: where a link's end says the link's
-  key proved that machine it is read a session this node keeps
-  whose words may leave this machine, one its record shows on a
-  quest of its realm whose documents it sends
-  (`../document/leaves.rs`), and
+  key proved that machine it is read a session this node keeps,
+  on a quest or on none, but one whose quest names another realm
+  or keeps its documents home (`../document/leaves.rs`), and
   any other that says the word is refused in one fixed line. What
   that judge answered, and why where the words stayed, is kept by
   its day on this machine (`../document/judged.rs`).
