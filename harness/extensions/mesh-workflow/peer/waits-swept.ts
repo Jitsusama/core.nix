@@ -14,10 +14,16 @@
  * A carry names what its session has waiting, and the machine it
  * lands on keeps each as that session's own
  * (lib/internal/carry/waiting-along.ts). The copy here is left by the
- * carry, which may yet fail, and is taken away by the sweep: once the
- * session is heard from another machine alone, saying the item there
- * later than it was last said here. An arrival that keeps nothing of
- * it, as an older harness's does, says none, and the copy stays.
+ * carry, which may yet fail, and is taken away by the sweep: once
+ * this machine's own records say a carry took its session from here,
+ * that session isn't heard here, and a session on another machine
+ * says the item later than it was last said here. The one carried
+ * says it, or one that took it up where it landed, as the session
+ * that follows a rollover does. An arrival that keeps nothing of it,
+ * as an older harness's does, says none, and the copy stays. So does
+ * one another session here took up once its session left: that
+ * session runs here, and the item is then said from both machines
+ * until each is settled.
  */
 
 import { readFileSync } from "node:fs";
@@ -130,15 +136,14 @@ export async function sweepWaits(
 	const here = new Set(
 		present.flatMap((one) => (one.machine === undefined ? [one.session] : [])),
 	);
-	// When another machine last said `session` has `one` waiting there;
-	// 0 where none does.
-	const saidThere = (one: WaitingItem, session: string): number =>
+	// When a session on another machine last said it has `one` waiting
+	// there; 0 where none does.
+	const saidThere = (one: WaitingItem): number =>
 		Math.max(
 			0,
 			...present
 				.filter(
 					(heard) =>
-						heard.session === session &&
 						heard.machine !== undefined &&
 						(heard.toDos ?? []).some(
 							(toDo) => toDo.id === one.id && toDo.quest === one.quest,
@@ -147,12 +152,21 @@ export async function sweepWaits(
 				.map((heard) => Date.parse(heard.at))
 				.filter(Number.isFinite),
 		);
+	// What this machine's records say of a carry of each session asked
+	// of, read once a sweep: a presence is another machine's word alone.
+	const left = new Map<string, boolean>();
+	const carried = (session: string): boolean => {
+		const known = left.get(session) ?? sweep.carried(session);
+		left.set(session, known);
+		return known;
+	};
 	const spent = (one: WaitingItem): boolean => {
 		const session = one.owner?.session;
 		return (
 			session !== undefined &&
 			!here.has(session) &&
-			saidThere(one, session) > lastSaid(one)
+			saidThere(one) > lastSaid(one) &&
+			carried(session)
 		);
 	};
 	let changed = 0;

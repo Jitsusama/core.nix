@@ -332,7 +332,7 @@ describe("a carried session's waiting items, where it lands", () => {
 		expect(kept[0]?.title).not.toMatch(/[\n\u202e]/);
 		expect(kept[0]?.why).not.toMatch(/\n/);
 		expect(left).toEqual([
-			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept here: the rest read as no item of the quest arrived for, or stand here from a later saying. An item not kept here is said by no session here, and stands on the machine it left until its session says it again.`,
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 read as no item of the quest it arrived for. An item neither kept nor standing there is said by no session on kestrel and stands on the machine it left until its session says it again with mesh_wait.`,
 		]);
 	});
 
@@ -421,7 +421,7 @@ describe("a carried session's waiting items, where it lands", () => {
 		keepArrivedWaiting(handover(named([item("first")])), arriving, NOW);
 
 		expect(left).toHaveLength(1);
-		expect(left[0]).toMatch(/0 are kept here and the keeping stopped \(/);
+		expect(left[0]).toMatch(/0 are kept on kestrel and the keeping stopped \(/);
 	});
 
 	it("are kept before its log is placed, with the rest of an arrival", async () => {
