@@ -665,8 +665,9 @@ reader.
   named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
   what the node's own spelling asks
 - `sprout/`: a home kept in git with a checkout in it, a node standing
-  in that answers each ask in turn, and `mycelium sprout` as a worker's
-  session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+  in that answers each ask in turn and whose asks are read as JSON,
+  and `mycelium sprout` as a worker's session asks it, that
+  `sprouted.rs` and `sprouted_named.rs` share
 - `sprout_before/`: what the tests of a sprout asked of a node from
   before one of its words share. What a node answers a sprout that
   began at either socket, the one ask a node standing in kept, a node

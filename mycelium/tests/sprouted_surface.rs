@@ -14,7 +14,7 @@ use serde_json::json;
 
 mod sprout;
 
-use sprout::{Answer, always, checkout_on_tern, node_answering, worker_sprouts};
+use sprout::{Answer, always, asks_of, checkout_on_tern, node_answering, worker_sprouts};
 
 /// What the command says where its node is from before a sprout said
 /// its surface, whole.
@@ -99,15 +99,6 @@ fn as_a_node_before_surface(folder: &Path) -> Answer {
     )
 }
 
-/// Each ask in `asked`, read as JSON, in the order asked.
-fn asks_of(asked: &std::sync::Mutex<Vec<String>>) -> Vec<serde_json::Value> {
-    let asked = asked.lock().expect("the asks kept");
-    asked
-        .iter()
-        .map(|ask| serde_json::from_str(ask).expect("an ask is JSON"))
-        .collect()
-}
-
 /// The words that name `socket` as the node's own, then `more`.
 fn at_own<'a>(socket: &'a Path, more: &[&'a str]) -> Vec<&'a str> {
     let socket = socket.to_str().expect("a socket said in words");
@@ -170,7 +161,7 @@ fn the_command_says_its_surface_at_the_nodes_own_socket_where_the_person_asks() 
 // says so, once: the session starts, and its start is kept as every
 // start the command asked was kept before the word.
 #[test]
-fn a_node_from_before_the_word_is_asked_once_more_without_it_and_the_command_says_so() {
+fn a_node_from_before_a_surface_is_asked_once_more_without_the_word_and_the_command_says_so() {
     let (home, rows) = checkout_on_tern();
     let own = home.path().join("old.sock");
     let before = || as_a_node_before_surface(&rows);

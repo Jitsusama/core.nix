@@ -18,7 +18,7 @@ use serde_json::json;
 mod sprout;
 mod sprout_before;
 
-use sprout::{always, checkout_on_tern, node_answering, worker_sprouts};
+use sprout::{always, asks_of, checkout_on_tern, node_answering, worker_sprouts};
 use sprout_before::{
     NOT_A_REQUEST, NOT_AN_ASK, Read, a_sprout_read_before, answered_as_json, as_a_node_reading,
     sprouted, started_in, the_one_ask,
@@ -68,15 +68,6 @@ a_sprout_read_before!(
 fn typed_said() -> String {
     json!({"line": "7e".repeat(32), "at": 1_796_999_880_000_i64, "changes": ["harbour#12"]})
         .to_string()
-}
-
-/// Each ask in `asked`, read as JSON, in the order asked.
-fn asks_of(asked: &std::sync::Mutex<Vec<String>>) -> Vec<serde_json::Value> {
-    let asked = asked.lock().expect("the asks kept");
-    asked
-        .iter()
-        .map(|ask| serde_json::from_str(ask).expect("an ask is JSON"))
-        .collect()
 }
 
 /// How many lines of `said` are `line`.
