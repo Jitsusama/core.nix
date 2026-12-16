@@ -3937,7 +3937,9 @@ declares, and while they last, `on-battery`, `memory-pressure` (past
 its queue's memory limit), `cpu-pressure` (past its queue's processor
 limit), `cpu-saturated` (its `room` `saturated`, or at processor
 pressure 80 or more where its room doesn't say)
-and `disk-filling` (its `disk_band` past `healthy`; work tolerating
+and `disk-filling` (its `disk_band` past `healthy`, or its
+`work_disk` 63 hundredths used or more, or with under 150 GiB
+`free`; work tolerating
 `disk-pressure`, its key before, tolerates it too, and a node older
 than the new key knows only the old one), and `room-unsaid` (its
 `room` says a `lacks_unsaid`, its `why` the room's word after
@@ -3949,13 +3951,29 @@ machine at once cost no start; a node older than the key lays none),
 each
 `prefer_not`, and `low-battery` (on its battery below 20%, when it is
 let sleep), `disk-full` (its `disk_band`
-`critically_full`, where what it starts would fail to write) and
+`critically_full`, where what it starts would fail to write, or its
+`work_disk` 70 hundredths used or more, where it takes no new work
+until it is cleared) and
 one for each thing its `room` `lacks`, its key `lacks-` and the
 thing's name, as `lacks-tool-gateway` (a session started there would
 fail in its first minute),
 each
 `never`. Work may tolerate `disk-full` by its key, as a cleanup run on
 a full machine would; tolerating `disk-filling` doesn't lift it. A
+machine's `work_disk` is weighed as it says it: used is what isn't
+`free` of its `size`, rounded down to a hundredth, so what a
+filesystem keeps for root counts as used and a disk a byte short of
+a line reads under it. A machine that says none is held by its
+`disk_band` alone, and one whose `disk_band` lays a key carries it
+once, its `why` the guard's. A work disk past its first line only
+ranks its machine after those under, since a keeper clears such a
+disk and a refusal there would have a machine made for want of it;
+at 70 hundredths it refuses, and where every machine does, work is
+`refused` at once and never `pending`, so a machine is made for it
+or its asker is told. A session that stood on a machine when a boot
+ended it is begun again there still, its return tolerating
+`disk-full` where the work disk alone lays it. A node from before
+this lays neither key for a work disk. A
 start that needs none of a thing a machine lacks may tolerate that taint
 by its key. A run is kept off by no `lacks-` taint a room's word
 laid and weighed by no `room-unsaid`, tolerating nothing: it starts
@@ -4217,7 +4235,9 @@ so a burst of starts spreads across machines alike rather than piling
 on whichever led. A `prefer_not` taint such as `disk-filling` is only
 a weight, so a machine idle beside one busy may take work despite it;
 a disk `filling` costs a quarter of one `nearly-full` or
-`critically-full`, its guard clearing what has waited a while. The
+`critically-full`, its guard clearing what has waited a while, and
+a `work_disk` past its first line costs as those do, whatever the
+band. The
 answer is `{"placed": {"machine", "passed"}}`, `{"pending": {"misses"}}` when
 only a machine out of reach would do and the work may wait, or
 `{"refused": {"misses"}}`; each miss names a `machine` and `because`:
