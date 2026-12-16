@@ -645,7 +645,7 @@ describe("the keeper's pass", () => {
 			() => NOON,
 			async (given, stop) => {
 				order.push(given === held ? "after" : "another store");
-				expect(stop.aborted).toBe(false);
+				expect(stop.aborted, "told to stop").toBe(false);
 			},
 		);
 
@@ -708,6 +708,6 @@ describe("the keeper's pass", () => {
 
 		await keeping.pass(lost.signal);
 
-		expect(stopped).toBe(true);
+		expect(stopped, "told to stop").toBe(true);
 	});
 });
