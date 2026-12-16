@@ -2,7 +2,7 @@
 //! socket.
 
 use super::starts::{Ended, Stood};
-use super::{First, Shared, claims};
+use super::{First, Shared, claims, stood};
 use crate::declared::Kind;
 use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
@@ -62,6 +62,15 @@ impl<S: Store> Shared<S> {
                  of each hold while this node runs."
             );
         }
+        let of = |id: &str| {
+            let mut sessions = first.iter().filter_map(First::session);
+            sessions.find(|one| one.id == id)
+        };
+        let goes_by = |id: &str| of(id).map(|one| one.address.as_str());
+        for one in self.starts.keeps_first(goes_by, now) {
+            let quest = of(&one.first.session).and_then(|session| session.quest.as_deref());
+            self.tells_it_stands(&one, quest);
+        }
         let own = holds.iter().map(|one| (here.as_str(), one.id.as_str()));
         let claims = first.iter().filter_map(First::claim);
         let let_go = self.starts.lives(claims.chain(own), now);
@@ -76,6 +85,27 @@ impl<S: Store> Shared<S> {
             let kept = hold::outcome::read(&self.held, held).ok().flatten()?;
             Ended::kept(&kept)
         });
+    }
+
+    /// Tells the cell that asked for the start `one` is of that a
+    /// session names its hold ([`stands_said`]), once, as the book
+    /// keeps that session as the hold's first; `quest` is the quest
+    /// the session says it works in. A start no cell asked for, the
+    /// person's among them, is told to nobody: its record says the
+    /// same to whoever watches the `start` kind. A telling that
+    /// can't be sent is said in the log and not sent again, and the
+    /// record stands all the same.
+    fn tells_it_stands(&self, one: &Stood, quest: Option<&str>) {
+        let Some(asker) = one.asked_by.as_deref() else {
+            return;
+        };
+        if let Err(error) = self.tell_found(asker, stands_said(one, quest)) {
+            let (address, machine) = (&one.first.address, &one.machine);
+            said!(
+                "{asker} isn't told that {address} stands on {machine} as the cell it asked \
+                 for: {error}. The start's record says it, and nothing sends this again"
+            );
+        }
     }
 
     /// What tells the book how a hold this node begins ended, handed
@@ -128,7 +158,31 @@ impl<S: Store> Shared<S> {
 }
 
 /// What a cell that asked for a cell is told once a session names
-/// the hold its start began.
+/// the hold its start began: the address that session goes by, the
+/// machine and the hold, what the start named the cell where it
+/// named it, the quest the session says it works in where that
+/// could be a quest's id, and how long after the start was asked
+/// the book was told, with the time it was asked where that is a
+/// time. The address, the quest and the hold are a presence's own
+/// words and prove nothing; a hold that could be no id is said as
+/// none ([`stood::repeated`]).
 pub(super) fn stands_said(one: &Stood, quest: Option<&str>) -> String {
-    todo!("what is told of {one:?} in {quest:?}")
+    let (address, machine) = (&one.first.address, &one.machine);
+    let held = stood::repeated(&one.held)
+        .map_or_else(|| stood::NO_ID.to_owned(), |held| format!("as {held}"));
+    let title = (one.title.as_deref())
+        .map(|title| format!(", \"{}\"", stood::plain(title)))
+        .unwrap_or_default();
+    let quest = quest
+        .filter(|quest| crate::forage::is_quest_id(quest))
+        .map(|quest| format!(", in {quest}"))
+        .unwrap_or_default();
+    let after = one.after_s();
+    let asked = jiff::Timestamp::from_millisecond(one.asked_at)
+        .map(|at| at.strftime(" at %H:%M:%SZ").to_string())
+        .unwrap_or_default();
+    format!(
+        "{address} stands on {machine} as the cell you asked for{title}: held there \
+         {held}{quest}, {after} s after you asked{asked}."
+    )
 }
