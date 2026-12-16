@@ -89,6 +89,10 @@ pub enum Code {
     NoSuchPlace,
     /// The place a sprout names is several.
     SeveralPlaces,
+    /// No machine of the realm takes a sprout and none is made for
+    /// it: no provider offers one, no offer would do, or a provider
+    /// couldn't say what it offers.
+    NoMachine,
 }
 
 /// A crossing or a sprout refused, and why, in one line for its asker.

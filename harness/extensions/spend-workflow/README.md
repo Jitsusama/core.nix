@@ -66,7 +66,12 @@ timer does, beside the learning sensor's count, and writes both as one
 report. It audits the last day against the day before, with the
 sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
-running pi knows which they are. A day's report ends by counting the
+running pi knows which they are. A day's report holds the context
+found through the network in the last whole UTC day (recalls a record
+held) against the context questions cells put to a hub (who holds a
+thing, why it is so; how a thing stands now is said apart), by what the
+machine's mesh keeps (`scripts/context-count.ts`, which prints the
+same for any day with `--day`). It ends by counting the
 cells a cell started in the last whole UTC day, by the hyphae the
 machine keeps and by its own record of tellings, and how many of them
 came after their maker was told its work had outgrown one cell
@@ -450,6 +455,15 @@ a `LIMIT`. The first 40 rows are shown and the rest are stored behind a
 handle. The views are recreated each time the ledger opens, so their
 definitions always match the code reading them.
 
+One ask comes from the harness itself and not from a session: at a
+landing, a session's own reading asks what its quest spent in seven
+days (`quest-spent.ts`, over `lib/internal/session/quest-spent.ts`).
+It is answered from that read-only connection alone, as the sum of
+the quest's turns in this machine's logs and of what sessions on
+other machines said they took, so a landing opens no store and
+indexes nothing. A ledger that is missing, or was made before these
+views, answers nothing, and the reading goes without the figure.
+
 For the week from 2026-09-24, these views gave the same turns, spend,
 compactions and aborted requests as the scripts they replaced, and
 misses within three percent.
@@ -486,6 +500,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `report.ts`: pure formatting, tested without loading pi.
+- `quest-spent.ts`: what one quest spent since a time, answered to a
+  session's own reading; `quest-spent-here.sql` and
+  `quest-spent-elsewhere.sql` are its two statements.
 - `elsewhere.ts`: what other machines' sessions took, read from their
   presences at each pass, over the ledger's own `elsewhere.ts`.
 - `budget.ts`: which budget the session spends, the footer's mark for

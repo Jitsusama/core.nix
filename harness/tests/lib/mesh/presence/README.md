@@ -26,6 +26,7 @@ move is tested beside that step, pause or move.
 | `strip.test.ts`         | the strip its session says, held and read strictly      |
 | `kept-home.test.ts`     | a quest that keeps its documents home saying its id alone |
 | `carries-on.test.ts`    | the session it says its own log rolled from             |
+| `outgrown.test.ts`      | when its session was last told its work outgrew a cell  |
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
 
 - `support/`: what they share, this session's id, a peer's presence and

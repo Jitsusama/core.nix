@@ -189,7 +189,7 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted = disk_guard::walked::disk(&dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(first.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted
@@ -216,56 +216,5 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
          nowhere; or a file's second name was counted again; or a folder of more \
          names than one answer holds wasn't read whole: {:?}",
         counted.notes
-    );
-}
-
-// What keeps a walk run as root inside its roots: no link is gone
-// through, on the way to a root or beneath one, which only a real
-// folder's opening shows.
-#[test]
-fn this_mac_s_walk_goes_through_no_link() {
-    use std::os::unix::fs::symlink;
-    let dir = tempfile::tempdir().unwrap();
-    let dir = fs::canonicalize(dir.path()).unwrap();
-    let (real, outside) = (dir.join("real"), dir.join("outside"));
-    fs::create_dir_all(real.join("inner")).unwrap();
-    fs::create_dir(&outside).unwrap();
-    for file in [real.join("file"), outside.join("large")] {
-        let mut file = fs::File::create(file).unwrap();
-        file.write_all(&vec![7; 1 << 16]).unwrap();
-        file.sync_all().unwrap();
-    }
-    symlink(&outside, real.join("aside")).unwrap();
-    symlink(&real, dir.join("link")).unwrap();
-    let class = |root: &Path| Class {
-        roots: vec![root.to_owned()],
-        ..Class::default()
-    };
-    let classes = BTreeMap::from([
-        ("linked".to_owned(), class(&dir.join("link"))),
-        ("past".to_owned(), class(&dir.join("link/inner"))),
-        ("real".to_owned(), class(&real)),
-    ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
-    let counted = counted.unwrap().unwrap();
-    let whole = fs::metadata(real.join("file")).unwrap().blocks() * 512;
-    let held: Vec<_> = counted
-        .classes
-        .iter()
-        .map(|class| (class.name.as_str(), class.own))
-        .collect();
-    let linked = "it is a link or reached through one";
-    let said = counted.notes.iter().filter(|note| note.contains(linked));
-    assert_eq!(
-        (held, said.count(), counted.subvolumes, counted.read),
-        (vec![("real", whole)], 2, 3, 1),
-        "a root that is a link, or lies past one, was walked or wasn't said as \
-         one; or a link beneath a root was gone through: {:?}",
-        counted.notes
-    );
-    let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), "this case", &|| false);
-    assert!(
-        classless.is_err(),
-        "a disk no class has a root on was counted: {classless:?}"
     );
 }

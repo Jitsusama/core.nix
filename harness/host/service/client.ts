@@ -1,6 +1,7 @@
 /** One-shot control client; never retries a possibly committed mutation. */
 import { randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import { jsonLines } from "./framing.ts";
 import {
 	type ControlRequest,
@@ -49,7 +50,7 @@ export async function controlRequest(
 	if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
 		throw new Error("Control timeout must be a positive integer");
 	return new Promise<ReturnType<typeof parseReply>>((resolve, reject) => {
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const frames = jsonLines();
 		let settled = false;
 		const deadline = setTimeout(

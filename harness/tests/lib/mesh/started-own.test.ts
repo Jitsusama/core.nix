@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
 	cellStartedIn,
 	cellStartedOwn,
+	cellStartedWholeIn,
 	personAskedIn,
 	personAskedStart,
 	startUnattended,
@@ -491,16 +492,94 @@ describe("the cell a start was counted toward, as a node's answer says", () => {
 	});
 });
 
+// The count of cells a cell started with nobody's word reads when
+// the node counted each start, and whether a person's word stands
+// anywhere beside it: a start in doubt is not one of them.
+describe("a start a cell asked, as a node's answer says it whole", () => {
+	/** A kept start counted toward CELL42, with `more` said of it. */
+	const whole = (more: object = {}) => ({
+		Ok: {
+			StartedOwn: {
+				held: "hold-7",
+				by: { cell: "CELL42" },
+				at: AT + 40,
+				asked_of: { address: "CELL42", at: AT + 40, words: HASH, joined: 0 },
+				...more,
+			},
+		},
+	});
+
+	it("names the cell, when its node counted it, and that nobody's word stands beside the cell's", () => {
+		expect(cellStartedWholeIn(whole())).toEqual({
+			cell: "CELL42",
+			at: AT + 40,
+			unasked: true,
+		});
+	});
+
+	it.each([
+		["the node says the person asked it", { asked: persons }],
+		[
+			"the node says the person asked it, in a shape whose ask is nobody's",
+			{ asked: { by: "person" } },
+		],
+		["the asking session said the person is behind it", { behind: true }],
+		["it is said behind in a word that is no yes", { behind: "yes" }],
+		[
+			"the cell said the person typed a line",
+			{ typed: { line: "b".repeat(64), at: AT - 5_000 } },
+		],
+	])("says a person's word stands where %s", (_why, more) => {
+		expect(cellStartedWholeIn(whole(more))).toMatchObject({
+			cell: "CELL42",
+			unasked: false,
+		});
+	});
+
+	it.each([
+		["a cell asked it", { asked: { ...persons, by: { cell: "AAAAAA" } } }],
+		["it is said not to be behind", { behind: false }],
+		["nobody attends it", { unattended: true }],
+	])("says nobody's word but the cell's where %s", (_why, more) => {
+		expect(cellStartedWholeIn(whole(more))).toMatchObject({ unasked: true });
+	});
+
+	it.each([
+		["says none", { at: undefined }],
+		["says a word", { at: "now" }],
+		["says one before any clock", { at: 0 }],
+		["says one no date holds", { at: 9e15 }],
+		["says one that is no number", { at: Number.NaN }],
+	])("names the cell and no time where the node %s", (_why, more) => {
+		const said = cellStartedWholeIn(whole(more));
+
+		expect(said).toEqual({ cell: "CELL42", unasked: true });
+	});
+
+	it.each([
+		["the node can name nobody", countedToward("unknown")],
+		["the node says the person", countedToward("person")],
+		["the node refuses the ask", { Err: "not an ask of the worker socket" }],
+		["there is no answer at all", undefined],
+	])("is no start of a cell's where %s", (_why, answer) => {
+		expect(cellStartedWholeIn(answer)).toBeUndefined();
+	});
+});
+
 describe("asking a node which cell this session's start was counted toward", () => {
 	useStandInNode();
 	const socket = () => join(dir, "worker.sock");
 
-	it("asks the start's own ask and reads the cell", async () => {
+	it("asks the start's own ask and reads the cell, with when it was counted", async () => {
 		const heard = await node(() => [
 			JSON.stringify(countedToward({ cell: "CELL42" })),
 		]);
 
-		expect(await cellStartedOwn(socket())).toBe("CELL42");
+		expect(await cellStartedOwn(socket())).toEqual({
+			cell: "CELL42",
+			at: AT + 40,
+			unasked: true,
+		});
 		expect(heard.connections.map((on) => on.said)).toEqual([
 			[{ StartedOwn: {} }],
 		]);
@@ -515,7 +594,7 @@ describe("asking a node which cell this session's start was counted toward", () 
 			];
 		});
 
-		expect(await cellStartedOwn(socket(), 2_000, 20)).toBe("CELL42");
+		expect((await cellStartedOwn(socket(), 2_000, 20))?.cell).toBe("CELL42");
 		expect(heard.connections.length).toBe(3);
 	});
 

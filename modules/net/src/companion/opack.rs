@@ -37,7 +37,6 @@ const COUNTED: usize = 15;
 
 impl Opack {
     /// A map of text keys, in the order given.
-    #[cfg(test)]
     pub fn map<const N: usize>(entries: [(&str, Opack); N]) -> Opack {
         Opack::Map(
             entries
@@ -67,7 +66,6 @@ impl Opack {
     }
 
     /// The text this holds, where it's text.
-    #[cfg(test)]
     pub fn text(&self) -> Option<&str> {
         match self {
             Opack::Text(text) => Some(text),
@@ -76,7 +74,6 @@ impl Opack {
     }
 
     /// The number this holds, where it's a whole one.
-    #[cfg(test)]
     pub fn int(&self) -> Option<i64> {
         match self {
             Opack::Int(number) => Some(*number),

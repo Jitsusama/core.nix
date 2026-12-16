@@ -18,10 +18,10 @@
 //! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
 //! home devices NAME read           ask a thermostat now (homekit/)
 //! home devices NAME pair|forget    pair a HomeKit accessory or Apple TV; unpair an accessory
-//! home devices NAME press KEY      press a key on a TV's remote (television/)
-//! home devices NAME apps ...       a TV's apps, or open or close one
+//! home devices NAME press KEY      press a key on a TV's or Apple TV's remote
+//! home devices NAME apps ...       a TV's apps, or open or close one; an Apple TV's, or open one
 //! home devices NAME wake           wake a TV from standby
-//! home devices NAME power WORD     set a TV on or to standby
+//! home devices NAME power WORD     set a TV or Apple TV on or to standby
 //! ```
 //!
 //! The same commands answer as `net home`, so the network's help leads
@@ -246,17 +246,15 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 
 /// Every game console away from the network, in the record's order, each
 /// with when it was last on, so one put away reads as away rather than
-/// gone (src/model/offline.rs). One a device on the network is
-/// (`Offline::is`) is on, whatever eero's list of those off still says.
-/// The holder needn't be a place, so on a doubt a console is hidden
-/// rather than listed twice. One listed twice is away once, the first,
-/// which the record puts last on first: each place is one row of one key
-/// in the launcher, which would keep only the last of two. eero's fold
-/// drops both where the record is made, so every reader of it agrees;
-/// these hold for a record an older net wrote.
+/// gone (src/model/offline.rs). One a device on the network holds
+/// (`Offline::held_by`) is on, whatever eero's list of those off still
+/// says. eero's fold drops one an eero device holds, and one listed
+/// twice, where the record is made; this also hides one held by a device
+/// another source names, which the fold never sees. The holder needn't
+/// be a place, so on a doubt a console is hidden rather than listed
+/// twice.
 #[must_use]
 pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
-    let mut listed: Vec<&str> = Vec::new();
     network
         .offline
         .iter()
@@ -265,12 +263,7 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
             !network
                 .devices
                 .iter()
-                .any(|device| off.is(&device.id, &device.macs))
-        })
-        .filter(|off| {
-            let first = !listed.iter().any(|id| id.eq_ignore_ascii_case(&off.id));
-            listed.push(&off.id);
-            first
+                .any(|device| off.held_by(&device.id, &device.macs))
         })
         .map(|off| {
             let place = Place {
