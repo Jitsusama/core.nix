@@ -2042,21 +2042,28 @@ target, its first hop, where it is such a forty; the second is the
 link's own time, never its build's. The file is read through every
 hop of the link, and only where its way ends at a file in the build
 itself. `since` is absent where the link's time can't be read.
-`starts_under` itself is absent where no such link stands, be it
-that nothing stands there, that what does is no link, that the link
-leads to nothing that stands, or that the node can't look at the
-place, which a node told a link says once as it starts and never at
-a measure; where its build is gone, and
-where its build names no commit by its file or by its name; where
+`starts_under` itself is absent where no link stands there, be it
+that nothing does or that what does is no link; where the link
+leads to nothing that stands, its build not laid yet or gone; where
+the node can't look at the place; where its build names no commit
+by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the
 node's log is told as it is of the system's files, by eight lines
 an hour that are its own; from a node built before the word; and
-where a node hears a word that names no commit whole. A reader
-takes its absence as not known. It is the machine's own word of
-itself, as `built_from` is. Where its node was told a link, it is
-the word of whoever may write that link, any link on the way from
-it to the build's file, the build, or a folder above one of them.
+where a node hears a word that names no commit whole. A node told
+a link says once as it starts which of four it found, where it
+found one: nothing there, what is no link, a link that leads to
+nothing, with where it leads as the link says it, or a place it
+can't look at. It says how the place stood as it started, and no
+measure says any of the four, so one that comes to be after is said
+by nothing. A link whose target can't be reached for any other
+reason is said at the start as one that stands, and why it isn't
+read is the measure's to say. A reader takes its absence as not
+known. It is the machine's own word of itself, as `built_from` is.
+Where its node was told a link, it is the word of whoever may write
+that link, any link on the way from it to the build's file, the
+build, or a folder above one of them.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -3009,6 +3016,14 @@ unit that is empty or opens with a slash, with a program that is no
 whole path, or with either longer than 255 bytes or holding a
 character a log line writes as an escape (a control character, a
 line or paragraph separator, a format character), it declares none
+and spoils nothing else; a build from before the word reads none and
+says none.
+Where given, `leaves_by` names the one unit whose asking carries a
+session off this machine to a machine made for agents (Carrying a
+Quest), as `"session-mover.service"`: the unit's own name, the last
+part of its path below the person's service manager. Said in any
+other shape, as a path, empty, longer than 128 bytes, or holding a
+space or a character a log line writes as an escape, it names none
 and spoils nothing else; a build from before the word reads none and
 says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
@@ -5574,10 +5589,21 @@ while a start is still landing, sixty-four at the most, the oldest
 going first, and is said on the line of the start that lands as
 that hold, as that line is first written; once no start is landing
 each is let go. One that goes first is said nowhere, and its start
-reads as if its hold still stood. Known wrong: a start this node
+reads as if its hold still stood. A holder outlives its node, so
+a hold may end while no node runs to be told. A node started
+again therefore looks once, at the first judgement of its
+sessions, at each hold on its own machine whose newest start
+wasn't refused, keeps no session and says no end, and where that
+hold's holder kept an outcome that reads, the start says its end
+as one told: `exit` or `signal` as the outcome says them, and
+`after_ms` how long after the hold began it ended, by the
+outcome's own two times, so no end is said where either doesn't
+read. It looks once, by the book's lines alone, and a holder
+keeps an outcome seven days. Known wrong: a start this node
 relayed to another machine's node ends there, and this book is told
-nothing of it; a hold that ends after the node that began it was
-started again is told to no book; a session that named the hold and
+nothing of it; a hold that still runs as the node that began it is
+started again, and ends later, is told to no book; a session
+that named the hold and
 is gone again between two of the node's judgements is read as none;
 a hold begun again under an id the book holds a start of, and ended
 before its new line is kept, is read as the older start's; and
@@ -8146,7 +8172,10 @@ No hold whose holder runs, parked ones among them, is the hold
 one that does may run it yet, whichever ask of its start began it.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
-waits its turn. And no session of that id was ever present here, by
+waits its turn, as the turns stand once the node has looked at them:
+a turn ends only as it is looked at, so one whose minute is up, or
+whose session is done with it, is no start that waits. And no
+session of that id was ever present here, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
 ended has its later work here. Anything else fails saying which,

@@ -5725,6 +5725,31 @@ ShellRoot {
             plainGone !== gone
                 && JSON.stringify(actsOf(plainGone)) === '["verb:on:waiting:notNow"]',
             JSON.stringify(actsOf(plainGone ?? { verbs: () => [] })));
+        // The line a reply ends on offers no answers, and the daemon serves it
+        // taking his own words while its session is unheard (wants/kept.rs): it
+        // holds In Your Own Words beside Put It Off, whose prompt says where his
+        // words go, so typing there never reads as typing into nothing (VV0WMB,
+        // 2026-12-16). Before, such a row could only be put off.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { answers: { want: `question@${goneAt}`, own: true, choices: [] } })];
+        const wordsGone = goneRow();
+        const ownGone = wordsGone?.verbs()[0];
+        expect("one that takes his own words alone holds them beside Put It Off, said kept",
+            JSON.stringify(actsOf(wordsGone)) === '["verb:on:waiting:own","verb:on:waiting:notNow"]'
+                && ownGone.ask === "your answer \u00b7 kept until its session is heard again"
+                && ownGone.refusesWalks === true,
+            JSON.stringify([actsOf(wordsGone ?? { verbs: () => [] }), ownGone?.ask]));
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        ownGone.given("  the blue key  ");
+        expect("his words to it are asked kept as words, and the foot says they are kept",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([["GONEA",
+                { want: `question@${goneAt}`, other: "the blue key" }]])
+                && theLauncher.said[0][0]
+                    === "the blue key kept \u00b7 it's given once its session is heard again",
+            JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
         // though he had said nothing (VV0WMB's ruling, 2026-12-16). Its moment is one
@@ -5751,6 +5776,13 @@ ShellRoot {
             unmarked.side === "its session isn't heard just now"
                 && !unmarked.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([unmarked.side, unmarked.drawer().facts]));
+        // Nor is one of no value, which a clock would read as the first of 1970.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: null })];
+        const valueless = goneRow();
+        expect("a mark of no value says nothing of an answer",
+            valueless.side === "its session isn't heard just now"
+                && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
+            JSON.stringify([valueless.side, valueless.drawer().facts]));
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
             goneRow() === undefined && ForYouHolds.count === countBefore

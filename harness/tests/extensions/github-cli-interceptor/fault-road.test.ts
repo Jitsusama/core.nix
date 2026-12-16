@@ -43,31 +43,62 @@ function session() {
 	const taken: FaultedMerge[] = [];
 	onFaultRoadTaken(pi.events, (fault) => taken.push(fault));
 	const [hear] = pi.recorded.handlers.get("tool_call") ?? [];
+	const [hearEnd] = pi.recorded.handlers.get("tool_result") ?? [];
 	if (!hear) throw new Error("the interceptor hears no tool call");
-	const call = async (command: string) =>
+	const call = async (command: string, toolCallId = "t1") =>
 		(await hear(
-			{
-				type: "tool_call",
-				toolName: "bash",
-				toolCallId: "t1",
-				input: { command },
-			},
+			{ type: "tool_call", toolName: "bash", toolCallId, input: { command } },
 			{ cwd: "/" },
 		)) as { block?: boolean; reason?: string } | undefined;
-	return { pi, call, taken };
+	/** The call's command ends, clean or as `isError` says. */
+	const ended = async (isError = false, toolCallId = "t1") => {
+		await hearEnd?.(
+			{ type: "tool_result", toolName: "bash", toolCallId, isError },
+			{ cwd: "/" },
+		);
+	};
+	return { pi, call, ended, taken };
 }
 
 describe("a merge typed in the shell after the tool's merge of it failed", () => {
-	it("goes through once, and is said taken", async () => {
-		const { pi, call, taken } = session();
+	it("goes through once, and is said taken as its command ends clean", async () => {
+		const { pi, call, ended, taken } = session();
 		sayMergeFaulted(pi.events, FAULT);
 
 		expect(await call(ROAD), "the first").toBeUndefined();
+		expect(taken, "not before its command ends").toEqual([]);
+		await ended();
 		expect(taken).toEqual([FAULT]);
 
 		const again = await call(ROAD);
 		expect(again?.block, "the same command again").toBe(true);
+		await ended();
 		expect(taken, "said taken once").toHaveLength(1);
+	});
+
+	// The mark that calls an untold merge the tool's fault is written
+	// as the road is said taken, so a typed merge the host refused
+	// must say nothing: a later merge of that change, by any road,
+	// would otherwise be counted against the tool.
+	it("is not said taken where its command ends in error, and stays spent", async () => {
+		const { pi, call, ended, taken } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		expect(await call(ROAD), "let through").toBeUndefined();
+		await ended(true);
+
+		expect(taken).toEqual([]);
+		expect((await call(ROAD))?.block, "the same command again").toBe(true);
+	});
+
+	it("is not said taken as another call ends", async () => {
+		const { pi, call, ended, taken } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		expect(await call(ROAD, "t1"), "let through").toBeUndefined();
+		await ended(false, "t2");
+
+		expect(taken).toEqual([]);
 	});
 
 	it("goes through once for a merge that failed twice", async () => {
@@ -109,12 +140,13 @@ describe("a merge typed long after the tool's merge of it failed", () => {
 
 	it("goes through until the road closes", async () => {
 		vi.useFakeTimers({ now: FAILED_AT });
-		const { pi, call, taken } = session();
+		const { pi, call, ended, taken } = session();
 		sayMergeFaulted(pi.events, FAULT);
 
 		vi.setSystemTime(FAILED_AT + FAULT_ROAD_MS);
 
 		expect(await call(ROAD), "at the bound").toBeUndefined();
+		await ended();
 		expect(taken).toEqual([FAULT]);
 	});
 

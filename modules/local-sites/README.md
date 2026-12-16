@@ -179,7 +179,8 @@ socket is gone, has the page all the same, and the page says the
 daemon's socket isn't there.
 The house's page ([`modules/net/home-site`][house]), served at `/home/`,
 draws each thermostat and TV as itself with its controls and the line
-that changes each, read over the network page's feed from net. It is
+that changes each, and each game console, on or away, with none, read
+over the network page's feed from net. It is
 declared in [`house.nix`][house-nix] as the disk's page is in its file.
 
 The build also writes the strip every one of Joel's sites opens with,

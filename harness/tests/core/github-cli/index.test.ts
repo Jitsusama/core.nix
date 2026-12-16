@@ -6,6 +6,7 @@ import {
 	detectMergeOutsideReview,
 	type FaultedMerge,
 	faultRoadCommand,
+	hostRefused,
 	mergeByFaultRoad,
 } from "../../../lib/core/github-cli/index.ts";
 
@@ -271,5 +272,43 @@ describe("detectDeleteBranchOnMerge", () => {
 		expect(
 			detectDeleteBranchOnMerge("git push origin --delete feature"),
 		).toBeNull();
+	});
+});
+
+// A merge the tool failed at goes through the shell once, but only
+// where the tool failed and not where its host said no. A merge
+// queue's no comes by GraphQL with no status, and read as a failure
+// it would send most of a queue's refusals round the tool.
+describe("whether a failed call's words are its host's own no", () => {
+	it.each([
+		[
+			"a refusal with its status",
+			"merging failed: gh: Not mergeable (HTTP 405)",
+		],
+		["a status with no words", "merging failed: gh: HTTP 404"],
+		[
+			"a refusal that carries no status, as GraphQL's do",
+			'adding to the merge queue failed: gh: Not ready to be queued\n{"errors":[]}',
+		],
+		["gh's words alone", "gh: Head branch was modified (HTTP 409)"],
+	])("takes %s as a no", (_, said) => {
+		expect(hostRefused(said), said).toBe(true);
+	});
+
+	it.each([
+		[
+			"the way to the host breaking",
+			"merging failed: error connecting to api.github.com",
+		],
+		["an answer cut short", "merging failed: unexpected end of JSON input"],
+		[
+			"the host breaking, in words",
+			"merging failed: gh: Server Error (HTTP 502)",
+		],
+		["the host breaking, with a status alone", "merging failed: gh: HTTP 503"],
+		["a throw of the tool's own", "GitHub did not say its id"],
+		["words that merely end on gh", "the merge went through gh: no"],
+	])("takes %s as no answer of the host's", (_, said) => {
+		expect(hostRefused(said), said).toBe(false);
 	});
 });

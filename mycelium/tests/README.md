@@ -203,8 +203,10 @@ reader.
   or a one-dot part after it read as the link; and a link taken said
   once as the node starts, with what its keeper can do where none
   stands there or it leads to nothing, and read once it or its build
-  is laid; a folder there said as no link, and a place the node
-  can't look at said so with the error's own words
+  is laid; where a link to nothing leads said in the link's own
+  words; a folder there said as no link, a place the node can't look
+  at said so with the error's own words, and a link whose target
+  can't be reached said as one taken
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it

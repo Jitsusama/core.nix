@@ -41,7 +41,13 @@ one held is let go once none is landing, and the newest sixty-four
 are held; a file that can't be told is said of once in the log, and
 those unsaid are counted once it is told one again; and an end is
 read of the outcome its holder kept, or of how the holder itself
-ended where it kept none.
+ended where it kept none. And the look a node started again takes:
+a hold that ended untold says the end read for it, on its start and
+on a line of the file; a hold a session named, one told of, and
+another machine's are asked of nothing; a hold started twice is
+judged by its newest start; a second look asks nothing; and an end
+read of an outcome alone counts from when its hold began, and is
+none where its times don't read or run backwards.
 
 `listed.rs` holds the tests of the starts that began a hold as the
 daemon interface's `start` kind lists them: one is a record keyed
