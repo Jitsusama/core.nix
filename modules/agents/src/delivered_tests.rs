@@ -195,7 +195,7 @@ fn a_changes_words_from_its_host_are_held_to_one_line_and_cut() {
 }
 
 #[test]
-fn a_row_with_nothing_to_say_is_unread_and_its_drawer_says_why() {
+fn a_row_with_no_count_says_unread_or_not_counted_and_its_drawer_says_why() {
     let day = 86_400_000;
     let aged = |days: i64, version: u64| {
         let mut file = file(json!({"open": 2}));
@@ -219,28 +219,32 @@ fn a_row_with_nothing_to_say_is_unread_and_its_drawer_says_why() {
         delivered_but(others),
     ];
     let why = |row: &Value| {
-        let facts = facts(row);
-        let unread = saids(row) == ["\u{2026}"] && facts.len() == 1 && facts[0].0 == "Delivered";
-        unread.then(|| facts[0].1.to_owned())
+        let (side, facts) = (saids(row), facts(row));
+        let alone = side.len() == 1 && facts.len() == 1 && facts[0].0 == "Delivered";
+        alone.then(|| (side[0].to_owned(), facts[0].1.to_owned()))
     };
-    let (none, unnamed) = (
+    let says = |side: &str, why: &str| Some((side.to_owned(), why.to_owned()));
+    let unread = says(
+        "\u{2026}",
         "no daily measure of today or yesterday was read",
-        "the daily measure says nothing of this quest",
     );
     assert_eq!(
         made.each_ref().map(why),
         [
             None,
-            Some(none.to_owned()),
-            Some(none.to_owned()),
-            Some(unnamed.to_owned()),
-            Some(none.to_owned()),
-            Some(none.to_owned()),
-            Some("counted only for a cell on its own quest".to_owned()),
+            unread.clone(),
+            unread.clone(),
+            says(
+                "not counted",
+                "the daily measure says nothing of this quest"
+            ),
+            unread.clone(),
+            unread,
+            says("not counted", "counted only for a cell on its own quest"),
         ],
         "yesterday's file is read; one two days old, one of the first version, one whose \
-         moment is text and none at all are no measure; one that leaves the quest out \
-         says so; and a cell on a quest that isn't its own is counted nowhere"
+         moment is text and none at all are a figure unread; a file that leaves the \
+         quest out and a cell on a quest that isn't its own have no figure, said in words"
     );
     assert_eq!(
         made[1]["acts"],

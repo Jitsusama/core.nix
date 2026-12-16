@@ -1102,6 +1102,7 @@
         "more": "{count} more",
         "noMeasure": "no daily measure of today or yesterday was read",
         "noneLive": "none live",
+        "notCounted": "not counted",
         "notOwn": "counted only for a cell on its own quest",
         "open": "{count} open",
         "unknown": "{count} merged where no machine's build could be read",

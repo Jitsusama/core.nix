@@ -839,10 +839,12 @@ On a cell's page as the daemon makes it today:
   Known), then how many it didn't name, those open, what isn't known
   and the days counted ("the last seven days, as of 2026-12-14"). A
   title is a host's words: it is held to one line and to eighty
-  letters. The figure stands on every cell's page: with no file of
-  those two days, a file that leaves the quest out, or a cell on
-  another's quest or none, it says "…" and its drawer says which. It
-  says no amount, so it stands while the screen is shared.
+  letters. The figure stands on every cell's page. With no file of
+  those two days it says "…", as a count that exists and wasn't read;
+  of a cell on another's quest or none, and of a quest the file leaves
+  out, no count exists and it says "not counted". Either way its
+  drawer says which. It says no amount, so it stands while the screen
+  is shared.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address

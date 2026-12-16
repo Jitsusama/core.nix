@@ -14,10 +14,12 @@
 //! where the measure read all of it (`whole`): short of that the row
 //! says the unread mark and its drawer what is unknown, since none live
 //! is said only of a quest known whole. The row stands on every cell's
-//! page, as a page keeps its rows whatever its cell has to say: where
-//! there is no file of today's or yesterday's, the file leaves the
-//! quest out, or the cell is on no quest of its own, it says the unread
-//! mark and its drawer says which.
+//! page, as a page keeps its rows whatever its cell has to say. The
+//! unread mark is only for a figure that exists and can't be said: a
+//! quest not read whole, and no file of today's or yesterday's read.
+//! Where no figure exists, of a cell on no quest of its own or a quest
+//! the file leaves out, the row says so in words, since the mark would
+//! promise a count that never comes. Either way its drawer says why.
 //!
 //! The file is read as a cell's page is made and no sooner, and again
 //! only once it has changed, so nothing is watched for it while no page
@@ -65,6 +67,9 @@ const DAY_MS: i64 = 86_400_000;
 const NOT_OWN: &str = "agents:delivered/notOwn";
 const NO_MEASURE: &str = "agents:delivered/noMeasure";
 const UNNAMED: &str = "agents:delivered/unnamed";
+
+/// What a row says where no count of its cell exists.
+const UNCOUNTED: &str = "agents:delivered/notCounted";
 
 /// The states a change is listed under, in the order a tie is said,
 /// each with the thing that names it.
@@ -283,8 +288,8 @@ impl Quest<'_> {
 /// The row of what a cell's own quest delivered, in `place` under the
 /// row keyed `parent`, as the measure's file in `kept_files` says it at
 /// `now_ms`. `quest` is the cell's own, or none where it is on
-/// another's or on no quest. Where nothing can be said the row says the
-/// unread mark and its drawer why.
+/// another's or on no quest. Where no count can be said the row says
+/// the unread mark, or that it isn't counted, and its drawer why.
 #[must_use]
 pub fn row(
     spoken: &Spoken,
@@ -295,25 +300,26 @@ pub fn row(
 ) -> Value {
     let title = spoken.name("agents:delivered");
     let row = Row::new(place, "spend:delivered", "figure", &title).under(parent);
-    let unread = |why: &str| {
+    let nothing = |says: String, why: &str| {
         let facts = json!([{"name": title, "said": spoken.word(why)}]);
         row.clone()
-            .side(vec![said(spoken.unread())])
+            .side(vec![said(says)])
             .acts(vec![page::peek()])
             .with("drawer", json!({"title": title, "facts": facts}))
             .made()
     };
+    let uncounted = |why: &str| nothing(spoken.word(UNCOUNTED), why);
     let Some(quest) = quest else {
-        return unread(NOT_OWN);
+        return uncounted(NOT_OWN);
     };
     let Some(file) = kept_files.file(now_ms) else {
-        return unread(NO_MEASURE);
+        return nothing(spoken.unread(), NO_MEASURE);
     };
     let rows = file["rows"].as_array();
     let found = rows.and_then(|rows| rows.iter().find(|row| row["quest"] == quest));
     let day = file["at"].as_i64().and_then(utc_day);
     let (Some(found), Some(day)) = (found, day) else {
-        return unread(UNNAMED);
+        return uncounted(UNNAMED);
     };
     let quest = Quest { row: found, day };
     let row = if quest.row["whole"] == true {
