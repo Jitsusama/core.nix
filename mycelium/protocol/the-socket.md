@@ -7588,7 +7588,18 @@ above),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
 home: `a session begun in a home folder has none of its repository's
 skills: name the repository's folder`),
-`no_such_place` or `several_places` (naming the first eight). A
+`no_such_place` or `several_places` (naming the first eight). One
+thing its start refuses is answered so too: `no_machine`, where no
+machine of the realm takes it and none is made for it, `why` opening
+`nowhere:` on each machine's reasons and going on `; and no provider
+offers a machine`, `; and no offer would do:` with each offer's, or
+`; <program> couldn't say what it offers:` with why, so a program
+that asked for the cloud tells it from any other refusal and may ask
+again without that need. Only the person's sprout that needs the
+cloud and names no machine is refused so: an agent's, refused
+`nowhere:` with no word of a provider, stays `{"Err": why}`, as
+does whatever else a start refuses, and a node from before 16
+December 2026 says these words so, with no code. A
 sprout that names no folder or place, asked from no repository, its
 words no link to a repository checked out here, is refused nothing:
 it begins as one asked `--in none` does, in a folder of its own on
