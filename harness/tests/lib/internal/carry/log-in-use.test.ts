@@ -30,11 +30,9 @@ import {
 	closeRecord,
 	openRecord,
 } from "../../../../lib/internal/quest/sessions/session-registry.ts";
-import {
-	parkedPath,
-	writeParked,
-} from "../../../../lib/internal/session/park.ts";
+import { parkedPath } from "../../../../lib/internal/session/park.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { parkedHere } from "./support/parked-here.ts";
 
 const made: string[] = [];
 let savedStateHome: string | undefined;
@@ -446,15 +444,7 @@ describe("whether the logs a session left here may be renamed", () => {
 	});
 
 	it("reads this machine's own park marker where it isn't told how", () => {
-		writeParked({
-			session: SESSION,
-			sessionFile: "/store/its.jsonl",
-			cwd: "/work",
-			addresses: [],
-			parkedAt: NOW.toISOString(),
-			pid: 4242,
-			wake: "/state/wake",
-		});
+		parkedHere(SESSION, NOW);
 
 		expect(logInUse(SESSION, registryWith())).toBe(PARKED_HERE);
 	});

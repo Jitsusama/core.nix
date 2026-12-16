@@ -19,7 +19,6 @@ import {
 	it,
 	vi,
 } from "vitest";
-import type { Parkable } from "../../../extensions/park-workflow/watch.ts";
 import {
 	PARK_NOW_ASK,
 	PARKED_EXIT,
@@ -28,6 +27,11 @@ import {
 } from "../../../lib/internal/session/park.ts";
 import type { Desk } from "../../../lib/internal/session/park-desktop.ts";
 import { parkedPath } from "../../../lib/internal/session/park-marker.ts";
+import {
+	holdsAWindow,
+	idleSession,
+	windowInSight,
+} from "../../support/park-watched.ts";
 
 /**
  * The boot the machine says it runs, in the token's place: no machine's
@@ -79,22 +83,9 @@ afterEach(() => {
 	rmSync(folder, { recursive: true, force: true });
 });
 
-const session = (): Parkable => ({
-	hasUI: true,
-	cwd: "/src/agentic-harness.pi",
-	isIdle: () => true,
-	hasPendingMessages: () => false,
-	shutdown: () => {},
-	ui: { getEditorText: () => "" },
-	sessionManager: {
-		getSessionId: () => SESSION,
-		getSessionFile: () => join(folder, "session.jsonl"),
-	} as unknown as Parkable["sessionManager"],
-});
-
 /** Watch the session for its holder, and park it now, as its person asks. */
 const parkNow = (env: NodeJS.ProcessEnv = {}, desk?: Desk): void => {
-	watch(session(), events, {
+	watch(idleSession(SESSION, folder), events, {
 		env: {
 			MYCELIUM_WAKE: join(folder, "held.wake"),
 			MYCELIUM_AGAIN: join(folder, "held.again"),
@@ -126,46 +117,11 @@ describe("a session that parks", () => {
 	});
 
 	it("names it still in the marker written once its windows were looked to", () => {
-		writeFileSync(
-			join(folder, "held.json"),
-			JSON.stringify({
-				pid: HELD_PID,
-				windows: [
-					{
-						terminal: "kitty",
-						id: "33",
-						within: SOCKET,
-						app_id: "pi-session.1",
-					},
-				],
-			}),
-		);
-		// A desktop that shows its window on the workspace in sight.
-		const run = (program: string, args: readonly string[]) => {
-			const call = [program, ...args].join(" ");
-			if (call === "niri msg --json windows") {
-				return JSON.stringify([
-					{ id: 7, app_id: "pi-session.1", workspace_id: 1, is_focused: false },
-				]);
-			}
-			if (call === "niri msg --json focused-window") return "null";
-			if (call === "niri msg --json workspaces") {
-				return JSON.stringify([
-					{ id: 1, is_active: true, is_focused: true, output: "eDP-1" },
-				]);
-			}
-			if (program === "qs") return "kept";
-			if (call.startsWith(`kitten @ --to ${SOCKET} ls --match id:`)) {
-				return JSON.stringify([
-					{ wm_class: "pi-session.1", tabs: [{ windows: [{ id: 33 }] }] },
-				]);
-			}
-			return "";
-		};
+		holdsAWindow(folder, HELD_PID, SOCKET);
 
 		parkNow(
 			{ NIRI_SOCKET: "/run/niri.sock" },
-			{ run, memory: join(folder, "screen.json") },
+			{ run: windowInSight(SOCKET), memory: join(folder, "screen.json") },
 		);
 
 		expect(marker()).toMatchObject({

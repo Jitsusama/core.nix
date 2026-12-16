@@ -86,6 +86,17 @@ function hostParking(runs = false, presence?: ParkPresence) {
 	return { asking, parked, takenOn, parks, place };
 }
 
+/** A's park naming `host`'s wake, as its own pi's park wrote it. */
+const parkOf = (host: ReturnType<typeof hostParking>) => ({
+	session: A,
+	sessionFile: entry().file,
+	cwd: dir,
+	addresses: ["A1B2C3"],
+	parkedAt: "2026-11-23T01:00:00.000Z",
+	pid: 4242,
+	wake: host.parked.wakeFile(A),
+});
+
 /** What a child that crashed mid-turn leaves in its presence: busy, its dead process named. */
 const crashLeft: Presence = {
 	session: A,
@@ -265,15 +276,7 @@ describe("a given-up child's conversation", () => {
 	describe("whose marker names this host's wake and a boot that can't be judged now", () => {
 		/** That marker, as its pi's park wrote it in some boot. */
 		const untold = (host: ReturnType<typeof hostParking>, named?: string) => {
-			const before = {
-				session: A,
-				sessionFile: entry().file,
-				cwd: dir,
-				addresses: ["A1B2C3"],
-				parkedAt: "2026-11-23T01:00:00.000Z",
-				pid: 4242,
-				wake: host.parked.wakeFile(A),
-			};
+			const before = parkOf(host);
 			writeParked(
 				named === undefined ? before : { ...before, boot: named },
 				host.parks,
@@ -375,15 +378,7 @@ describe("a given-up child's conversation", () => {
 
 	it("keeps a marker naming this host's wake already, resting it as restsParked would", () => {
 		const host = hostParking();
-		const before = {
-			session: A,
-			sessionFile: entry().file,
-			cwd: dir,
-			addresses: ["A1B2C3"],
-			parkedAt: "2026-11-23T01:00:00.000Z",
-			pid: 4242,
-			wake: host.parked.wakeFile(A),
-		};
+		const before = parkOf(host);
 		writeParked(before, host.parks);
 
 		expect(restGivenUp(entry(), host.place)).toBeUndefined();
@@ -471,15 +466,7 @@ describe("a given-up child's conversation", () => {
 
 	it("keeps a marker it didn't write when taking it on fails", () => {
 		const host = hostParking();
-		const before = {
-			session: A,
-			sessionFile: entry().file,
-			cwd: dir,
-			addresses: ["A1B2C3"],
-			parkedAt: "2026-11-23T01:00:00.000Z",
-			pid: 4242,
-			wake: host.parked.wakeFile(A),
-		};
+		const before = parkOf(host);
 		writeParked(before, host.parks);
 		const place = {
 			...host.place,
