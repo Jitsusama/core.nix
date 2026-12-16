@@ -2968,7 +2968,13 @@ log two dozen at most. Each process counts for itself, so a command
 run anew says a fault once a run. A node that orders a carry to this
 machine
 copies the line to the session it tells (A Carry an Orchestrator
-Orders).
+Orders). The program that empties a machine reads the line too: where
+it is a JSON object whose `wants` is `true`, the machine's harness
+lays again, where a carried session lands, what that session has
+standing to the person; a line that is no such object, one whose
+`wants` is any other value among them, is a machine that lays none
+again, and a session with something standing to the person is not
+moved onto it.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of

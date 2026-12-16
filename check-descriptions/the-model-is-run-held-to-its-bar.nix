@@ -1,7 +1,9 @@
 ''
   the summarizer the XPS 14's account gives call-transcripts is the program barred.nix makes
-  around the command that loads the model and answers, so the model's process runs in the
-  scope that program starts, held to its soft bar; and the program that follows it, for the
-  smaller model, is the one barred-smaller.nix makes around that model's command, and the
-  service names each of the two a cache folder of its own, which the smaller's ends without
+  around the command that loads Gemma 4 E4B and answers, and no other program after it, so
+  the model's process runs in the scope that program starts, held to its soft bar, and the
+  larger model that died there is named by nothing; on a machine that names a larger model
+  and a smaller beside it, the program that follows the larger's is the one
+  barred-smaller.nix makes around the smaller's command; and the service names each of the
+  two a cache folder of its own, which the smaller's ends without
 ''

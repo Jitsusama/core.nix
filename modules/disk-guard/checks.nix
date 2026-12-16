@@ -414,7 +414,10 @@
   # is the folder the guard's literal names; one given a --state, as two
   # words or as --state=dir, would fail here. That a node keeps its
   # ledgers in its state's shared/ is mycelium's own, which only its tests
-  # can show.
+  # can show. The name the home node goes by is read from that same state,
+  # where it records it for every command on the machine: read where no
+  # record is, the hostname alone names the machine, and a session's done
+  # file in the folder its record names holds nothing where the two differ.
   disk-guard-reads-every-realms-ledgers =
     let
       words = unit: lib.splitString " " (toString unit.Service.ExecStart);
@@ -442,15 +445,16 @@
           };
         }
       ]);
-      shared = joined.jitsusama.disk-guard.settings.sources.workspaces.shared;
+      inherit (joined.jitsusama.disk-guard.settings.sources.workspaces) shared machine;
       alone = (account workstation).jitsusama.disk-guard.settings.sources.workspaces.shared;
       home = joined.systemd.user.services.mycelium;
       further = stateOf joined.systemd.user.services.mycelium-other;
     in
     holds "disk-guard-reads-every-realms-ledgers"
-      "The disk guard doesn't read the home realm's ledgers in mycelium's state, or a further realm's in the state its node is started with."
+      "The disk guard doesn't read the home realm's ledgers or its node's record of the machine's name in mycelium's state, or a further realm's ledgers in the state its node is started with."
       (
         builtins.length shared == 2
+        && machine == "/home/someone/.local/state/mycelium/machine"
         && builtins.head shared == "/home/someone/.local/state/mycelium/shared"
         && stateOf home == null
         && builtins.elem "%S/mycelium" (words home)

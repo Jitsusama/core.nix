@@ -1,0 +1,89 @@
+//! A workspaces source's survey: which quests its sessions work on
+//! and which folders of handovers are this machine's, read once, and
+//! the workspaces offered by them.
+
+use super::sources::offer_workspaces;
+use super::{Action, Offer, World};
+use crate::carried::Here;
+use crate::config::Source;
+use crate::parks::Parks;
+use crate::workspaces;
+use std::collections::HashSet;
+use std::path::Path;
+
+impl Action {
+    /// Whether a carry's mark holds its quest now, for what a survey
+    /// offered beside a quest's `tmp/`, by the names of this machine
+    /// that survey read or those it goes by now; never for any other.
+    #[must_use]
+    pub fn carried_now(&self) -> bool {
+        matches!(self, Action::Scratch { root, here, .. } if crate::carried::holds_now(root, here))
+    }
+}
+
+/// Offers what the quests of `source`, a workspaces one named `name`,
+/// left in their workspaces. The sessions are read before any mark of a
+/// carry is, which a carried session writes before it ends.
+pub(super) fn offer_quests(
+    name: &str,
+    source: &Source,
+    world: &mut World,
+    offers: &mut Vec<Offer>,
+) {
+    let Source::Workspaces {
+        path,
+        quests,
+        sessions,
+        rosters,
+        shared,
+        machine,
+        ..
+    } = source
+    else {
+        return;
+    };
+    let resting = (rosters.as_deref(), world.parks.get(name));
+    let worked = Worked::read(sessions.as_deref(), resting, world);
+    let here = Here::read(machine.as_deref());
+    offer_workspaces(path, quests, (&worked, &here), shared, world, offers);
+}
+
+/// Which quests live sessions work on, as a survey of workspaces knows it.
+pub(super) enum Worked {
+    /// No session records are named, so each entry goes by its own age.
+    Unknown,
+    /// They're named but can't be read, so any quest may be.
+    Any,
+    These(HashSet<String>),
+}
+
+impl Worked {
+    /// Reads the sessions' records in `sessions` and the hosts' rosters,
+    /// with what the markers of parked sessions said as the survey began,
+    /// `parks`, where the source names them, counting in `world` what
+    /// they held and which told less. A source that names markers and no
+    /// records still holds the quests the markers name, and those its
+    /// hosts' rosters do, as one whose records' folder isn't there.
+    pub(super) fn read(
+        sessions: Option<&Path>,
+        (rosters, parks): (Option<&Path>, Option<&Parks>),
+        world: &mut World,
+    ) -> Self {
+        let none = Parks::default();
+        let named = parks.is_some();
+        let parks = parks.unwrap_or(&none);
+        world.parked.0 += parks.quests.len();
+        world.parked.1.extend(parks.untold.iter().cloned());
+        let Some(sessions) = sessions else {
+            return if named {
+                let mut live = rosters.map_or_default(workspaces::hosted);
+                live.extend(parks.quests.iter().cloned());
+                Worked::These(live)
+            } else {
+                Worked::Unknown
+            };
+        };
+        workspaces::worked_on(sessions, (rosters, parks), world.processes, &world.boot)
+            .map_or(Worked::Any, Worked::These)
+    }
+}
