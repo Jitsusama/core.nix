@@ -3,7 +3,7 @@
 # whoever runs it: the machine that made both machines has its own, in
 # the realm the run names, and a build pinned here would ask an older
 # node's words. The program reads its parts from its own folder, so the
-# command runs it where it is kept with them, a folder of the six in
+# command runs it where it is kept with them, a folder of the seven in
 # the store.
 {
   bash,
@@ -24,6 +24,7 @@ let
       ./carries.sh
       ./ends.sh
       ./judges.sh
+      ./laid-late.sh
       ./reads-back.sh
     ];
   };

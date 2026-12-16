@@ -14,6 +14,7 @@ mod ats;
 mod calls;
 mod heard;
 mod holds;
+mod leaves;
 mod links;
 mod old;
 mod opens;
@@ -44,6 +45,33 @@ fn walk(folder: &Path, left: &[&str], found: &mut Vec<PathBuf>) {
             found.push(path);
         }
     }
+}
+
+/// The kinds of frame a link carries, in the order its code lists
+/// them: each name at the first depth of `pub enum Frame`.
+fn frame_kinds() -> Vec<String> {
+    let link = std::fs::read_to_string(src().join("link/frames/kinds.rs")).expect("the link");
+    let from = link
+        .find("\npub enum Frame {\n")
+        .expect("the link's frames");
+    let kinds: Vec<String> = link[from..]
+        .lines()
+        .skip(2)
+        .take_while(|line| *line != "}")
+        .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
+        .map(str::trim)
+        .filter(|line| line.starts_with(char::is_uppercase))
+        .map(|line| line.split(['(', ' ', ',', '{']).next().unwrap_or_default())
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        kinds.len() > 30
+            && ["Hello", "Carries"]
+                .iter()
+                .all(|kind| kinds.iter().any(|read| read == kind)),
+        "the link's kinds are read: {kinds:?}"
+    );
+    kinds
 }
 
 /// `text`, a source, as far as its tests, which begin at a line `mod

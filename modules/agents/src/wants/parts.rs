@@ -32,7 +32,7 @@ const ELLIPSIS: char = '\u{2026}';
 /// They are no part of an ask's sum (`summed`): the same ask said again
 /// with other parts is still the one he put off or answered, and rings
 /// nothing (B3QV1X, 2026-12-16).
-pub(super) fn parts(wants: &Value) -> Option<Value> {
+pub(crate) fn parts(wants: &Value) -> Option<Value> {
     let served: Map<String, Value> = PARTS
         .iter()
         .filter_map(|(part, most)| {
