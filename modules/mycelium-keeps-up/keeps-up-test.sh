@@ -33,6 +33,11 @@
 # to GNU's find, ln and readlink, not to the ones a Mac runs it with.
 # Time passing is its kept files set back.
 #
+# Long because every case runs the one script over the stand-ins and
+# helpers made once at its head, and a look within a case is held to
+# what the looks before it left: a second file would make them again
+# to prove the same script.
+#
 #   keeps-up-test.sh KEEPS-UP
 set -euo pipefail
 
