@@ -29,9 +29,10 @@ QtObject {
     property string on: ""
     // The pile's names as held since the launcher opened (Letters.held).
     property var held: []
-    // The key of the row Super+N last led to, a letter's place or For You,
-    // while the launcher still holds it open: pressed again on a thing of
-    // the pile's it opens the next, and on For You past the last it closes.
+    // The key of the row Super+N last led to, a letter's place, Needs You
+    // on the row of a thing that is no letter, or For You, while the
+    // launcher still holds it open: pressed again on a thing of the
+    // pile's it opens the next, and on For You past the last it closes.
     property string through: ""
     // Super+N's chord as it's drawn, which a letter's place says opens the
     // next (Letters.countSaid), read from the action that opens this place
@@ -277,7 +278,7 @@ QtObject {
     }
 
     // Whether that's a thing of the pile's, which Super+N again goes on
-    // from: a letter, or For You on the row of one that opens where it came
+    // from: a letter, or Needs You on the row of one that opens where it came
     // from, so such a thing never ends the walk before the letters after
     // it. Not For You past the last, or with nothing standing, where
     // Super+N closes.
@@ -323,10 +324,10 @@ QtObject {
 
     // Opens the pile, the line in normal as Super+N's notices were: the
     // letter opened where it still stands, else the next, the cursor on
-    // the row saying what it is; For You on the row of a thing that opens
-    // where it came from; and For You on its first row with none
-    // standing. From shut it's counted afresh from its first, the pile
-    // let go as the launcher shut.
+    // the row saying what it is; Needs You, inside For You, on the row of
+    // a thing that opens where it came from; and For You on its first row
+    // with none standing. From shut it's counted afresh from its first,
+    // the pile let go as the launcher shut.
     function open() {
         const launcher = now.launcher;
         if (!launcher)
@@ -345,9 +346,16 @@ QtObject {
             through = place.key;
             return;
         }
-        const key = stood?.key ?? "";
-        launcher.intoOn("forYou", row => key !== "" && row.key === key, true);
-        through = now.waiting?.key ?? "";
+        // What needs him now stands inside Needs You, For You's first
+        // menu, so a thing's own row is reached through it; with none
+        // standing For You opens on its menus.
+        if (stood === null) {
+            launcher.intoOn("forYou", () => false, true);
+            through = now.waiting?.key ?? "";
+            return;
+        }
+        launcher.intoOn("needsYou", row => row.key === stood.key, true);
+        through = now.needsYouKey;
     }
 
     // ]b and [b: the letter beside the one opened, which stays lying; at

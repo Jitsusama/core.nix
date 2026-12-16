@@ -3176,8 +3176,10 @@ Provider {
     // own place rather than a For You that may hold nothing of them.
     // "next", as Super+N with none on screen, is the next thing that needs
     // him, opened as a letter (LetterPile.qml), so - climbs to For You,
-    // where it's listed among the rest.
-    leadsInto: ["forYou", "notices", "onScreen", "next"]
+    // where it's listed among the rest. "needsYou", as Super+N on a thing
+    // that opens where it came from, is Needs You inside For You, where
+    // what needs him now stands since For You went under its four menus.
+    leadsInto: ["forYou", "notices", "onScreen", "next", "needsYou"]
     // The pile Super+N goes through and the letter it has open
     // (Notifications.qml's history).
     readonly property LetterPile letters: LetterPile {
@@ -3192,6 +3194,11 @@ Provider {
             return [waiting];
         if (name === "next")
             return [waiting, letters.place];
+        // For You is listed for it, as stepping into it lists it, since
+        // what Needs You holds is written as For You is listed (menuHolds)
+        // and a walk only passes For You on its way.
+        if (name === "needsYou")
+            return [waiting, waitingRows().find(row => row.key === needsYouKey)];
         const { holding } = latelyBands(Date.now());
         const desktop = keptNoticesRow("desktop", Lately.members(holding.desktop, one => one.who),
             { kind: "notice", source: "desktop" });
@@ -4822,6 +4829,8 @@ Provider {
     }
     readonly property var menusKept: keeper()
     readonly property var menuHolds: ({})
+    // Needs You's row, by its key (leadsTo, LetterPile.qml).
+    readonly property string needsYouKey: "on:waitingOnYou:menu:needs"
     function madeMenuRow(menu, note, side, hue) {
         const id = `for-you:menu:${menu}`;
         const held = () => provider.menuHolds[menu] ?? [];
