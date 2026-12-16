@@ -253,9 +253,8 @@ export type SweepEnd = "ran" | "partly" | "rested" | "skipped" | "failed";
 
 /**
  * The trees held for good, those held only until spent, of those the
- * ones their holders let idle rules take while they live and the ones
- * whose claim keeps no clean snapshot, and the ids of the quests that
- * list each.
+ * ones their holders let idle rules take while they live or keep no
+ * clean snapshot by, and the ids of the quests that list each.
  */
 export interface SweepHolds {
 	held: string[];

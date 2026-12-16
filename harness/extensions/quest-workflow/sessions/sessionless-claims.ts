@@ -98,7 +98,7 @@ export function answerSessionlessClaims(
 					(error: unknown) => {
 						const why = error instanceof Error ? error.message : String(error);
 						process.stderr.write(
-							`[quest-workflow] no tree is named as a sessionless hypha's this sweep: ${why}\n`,
+							`[sessionless-claims] no tree is named as a sessionless hypha's this sweep: ${why}\n`,
 						);
 					},
 				),
