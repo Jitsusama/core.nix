@@ -65,6 +65,13 @@ node's again only where its `get` still serves it. On a worker
 one asked before a reload is read as a peer's from then on, unless
 the watch tells it again.
 
+A question the node vouched for is handed over under words that say
+it is the node's and owes no answer. One only signed so is handed
+over as a peer's, asking its answer. An answer to either that names
+nobody is refused, since a machine's name is one no cell goes by,
+whoever wrote it: the refusal says the node said the question only
+where the node vouched for it (`tools/no-answer.ts`).
+
 The count of a day's questions put to named cells
 (`lib/mesh/waits-on-one.ts`) still leaves out one signed as a
 machine or its node by that name alone. It reads records long after

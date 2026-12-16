@@ -50,10 +50,9 @@
  * may itself have named the cell.
  */
 
-import { FROM_MACHINE } from "./address.ts";
+import { namesNoCell } from "./address.ts";
 import { groupNamed } from "./group.ts";
 import type { Message } from "./message.ts";
-import { readsAsNode } from "./node-word.ts";
 import { owesAnswer } from "./owed.ts";
 
 const HOUR_MS = 3_600_000;
@@ -398,9 +397,7 @@ function shortOf(id: string): string {
  * falsely here only leaves a question out of a count.
  */
 function counted(message: Message): boolean {
-	const machines =
-		message.from.toLowerCase() === FROM_MACHINE || readsAsNode(message.from);
-	return owesAnswer(message) && !machines;
+	return owesAnswer(message) && !namesNoCell(message.from);
 }
 
 /** The one address a question that owes an answer is put to, if it is put to one alone. */

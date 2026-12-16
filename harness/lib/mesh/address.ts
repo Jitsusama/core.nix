@@ -128,6 +128,16 @@ export function isAddress(by: string): boolean {
 	return isAddressShaped(by) && lower !== FROM_PERSON && lower !== FROM_MACHINE;
 }
 
+/**
+ * Whether `from` is a name no cell goes by: the machine's own, or one
+ * that reads as a node's. Nothing said back to it is read by anyone,
+ * whoever wrote it, so this says where an answer can't go and nothing
+ * of whether a node said the line (node-word.ts has that).
+ */
+export function namesNoCell(from: string): boolean {
+	return from.toLowerCase() === FROM_MACHINE || readsAsNode(from);
+}
+
 /** What a node says of a message it refused for signing as another's. */
 const HELD_ELSEWHERE =
 	/\bsigned as ([A-Za-z0-9]{6,8}), which a session on another machine answers to\b/;
