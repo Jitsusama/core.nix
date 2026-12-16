@@ -140,8 +140,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # anew for nothing, and one that stands while three hundred come and go
 # and rings no second time. And two about a start of its session's
 # harness: a new ask, which that start then says again for nothing, and
-# one worded the same that the same start raises after it.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and thirteen piled" 17 \
+# one worded the same that the same start raises after it. And one more
+# that rings before its session parks.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and fourteen piled" 18 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -193,8 +194,11 @@ heard "no bell rung for an ask come up from beneath one gone by the bell, said e
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
 # Twice for an ask its session's harness, started again, says under a
 # new count: one that stood before the shell began, which came back
-# read as raised over what was heard, and one that rang.
-heard "no bell rung for an ask a start of its session's harness says again, said each time" 2 \
+# read as raised over what was heard, and one that rang. And twice for
+# an ask kept through its session's park, as that session wakes: one
+# that rang before the park, and one a shell begun while the session
+# was parked heard only as kept.
+heard "no bell rung for an ask a start of its session's harness says again, said each time" 4 \
   "sessions: rang no want bell for LIVE01 (approval), since its session, started again, said again an ask heard before"
 # One of LIVE01's that rang, put off after and named anew says no such
 # line, and one put off before it could ring says it once and not again
