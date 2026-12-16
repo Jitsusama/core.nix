@@ -15,6 +15,7 @@
 //! nothing.
 
 use std::env;
+use std::fmt::Write as _;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 
@@ -117,8 +118,11 @@ pub fn came(device: &str, line: &str) -> String {
 pub fn failed(device: &str, text: &str) -> String {
     text.lines()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| format!("net: home: {device}: {line}\n"))
-        .collect()
+        .fold(String::new(), |mut block, line| {
+            // Writing to a String can't fail.
+            let _ = writeln!(block, "net: home: {device}: {line}");
+            block
+        })
 }
 
 /// Tells the journal of an act typed to `home`, as `words` name it, and
