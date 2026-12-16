@@ -330,9 +330,10 @@ impl<S: Store> End<S> {
     /// none is pinned here, as any run asked over a link is. Either
     /// needs a machine that says it runs Linux
     /// ([`crate::run::A_WORKERS_SYSTEM`]), whatever the node keeps
-    /// of this worker. One fed
-    /// its asker's input, or naming a folder, is refused in words
-    /// that say what works, and the log says either way.
+    /// of this worker, but an act ([`Run::act`]), which runs none
+    /// of its asker's words and is held to no system. One fed its
+    /// asker's input, or naming a folder, is refused in words that
+    /// say what works, and the log says either way.
     pub(in crate::link) fn run_for_its_worker(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
@@ -370,10 +371,13 @@ impl<S: Store> End<S> {
                 return;
             }
         };
+        let (does, what) = match run.act.as_deref() {
+            Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
+            None => ("run", begins(&run.command)),
+        };
         said!(
-            "run: let {machine}, a worker this machine dialled, run as a strictly fenced \
-             agent's: {}",
-            begins(&run.command)
+            "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \
+             agent's: {what}"
         );
         let mut run = Run {
             by: Some(crate::wire::By::Agent(crate::declared::Kind::Strict)),
@@ -385,7 +389,7 @@ impl<S: Store> End<S> {
             ..run
         };
         let linux = Need::System(crate::run::A_WORKERS_SYSTEM.to_owned());
-        if !run.work.needs.contains(&linux) {
+        if run.act.is_none() && !run.work.needs.contains(&linux) {
             run.work.needs.push(linux);
         }
         let named = |need: &Need| matches!(need, Need::Machine(_));

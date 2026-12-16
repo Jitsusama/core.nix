@@ -34,6 +34,7 @@ mod not_presenting;
 mod outlived;
 mod path_named;
 mod raced;
+mod read_once;
 mod refused;
 mod restarts;
 mod rouse;
