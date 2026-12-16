@@ -662,6 +662,9 @@ reader.
   typed too asked without each in turn, the command saying each
   once; and any other refusal, or that one of an ask that never said
   the word, asked no second time
+- `sprouted_drawn.rs`: what `mycelium sprout` says as it starts a
+  session, through a pipe each line after the command's name, at a
+  terminal the same where JSON is asked for, and the ending the same
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -795,8 +798,8 @@ reader.
   ROOM CELL` reaching the room by the way its node says, SSH or a
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
-  ended and all it showed there, that `helped.rs`, `refused.rs` and
-  `tabled.rs` share
+  ended and all it showed there, that `helped.rs`, `refused.rs`,
+  `sprouted_drawn.rs` and `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
