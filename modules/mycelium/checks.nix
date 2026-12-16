@@ -4175,7 +4175,7 @@ onLinux {
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings, needs and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -4206,6 +4206,11 @@ onLinux {
             file = "${state}/pi/agentic-harness.pi/mesh-workflow/landings.json";
             records = "landings";
             key = "key";
+          };
+          need = {
+            file = "${state}/pi/agentic-harness.pi/mesh-workflow/needs.json";
+            records = "needs";
+            key = "need";
           };
           talk.talks = "${state}/pi/agentic-harness.pi/steer";
           waiting = {
@@ -4269,6 +4274,11 @@ onLinux {
               file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/landings.json";
               records = "landings";
               key = "key";
+            };
+            need = {
+              file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/needs.json";
+              records = "needs";
+              key = "need";
             };
             talk.talks = "${state}/pi/agentic-harness.pi/realms/other/steer";
           }
