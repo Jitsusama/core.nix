@@ -264,6 +264,15 @@ impl Routes {
         self.from.is_some() && !self.never.is_empty()
     }
 
+    /// Whether routes.json is there and yet nothing may be sent: such
+    /// routes may have lost the cells they keep apart, so a run under
+    /// them can't say which pains the keeper may hear.
+    pub fn mute(&self, state: &Path) -> bool {
+        let gone = fs::metadata(state.join("routes.json"))
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        !self.sends() && !gone
+    }
+
     /// The routes file in the listener's state, or none named.
     pub fn read(state: &Path) -> Self {
         fs::read(state.join("routes.json"))

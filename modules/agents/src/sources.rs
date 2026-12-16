@@ -1972,7 +1972,11 @@ pub(crate) mod tests {
     /// goes as words only once that session stands quiet: not while it
     /// wants an action, which no record is made of and which may be a
     /// gate, nor while it is parked, and as one talk a minute after it
-    /// runs wanting nothing (wants/kept.rs).
+    /// runs wanting nothing. A session that has ended holds nobody
+    /// back: the words go to one that runs quiet at its address, as its
+    /// quest's next one does, and to nobody while only the ended one
+    /// says a presence there or the one running wants something
+    /// (wants/kept.rs).
     #[test]
     fn words_go_to_a_session_back_only_once_it_runs_wanting_nothing() {
         let folder = std::env::temp_dir().join(format!("agents-kept-words-{}", std::process::id()));
@@ -1988,27 +1992,48 @@ pub(crate) mod tests {
         let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 2_000);
         let _ = heard(&mut inputs, kept, NOON + 2_000);
 
-        let back = |standing: &str, presence: &Value| {
-            let record = json!({"key": "session:a", "standing": standing, "presence": presence});
-            Heard::Sessions(json!({"records": [record]}))
+        let one = |key: &str, standing: &str, presence: &Value| {
+            let key = format!("session:{key}");
+            json!({"key": key, "standing": standing, "presence": presence})
         };
         let acting = json!({"addresses": ["SKIFF"], "wants": {"kind": "action"}});
         let quiet = json!({"addresses": ["SKIFF"]});
+        let ended = one("a", "closed", &quiet);
         let mut at = NOON + 3_000;
-        for (standing, presence, talks) in [
-            ("running", &acting, 0),
-            ("parked", &quiet, 0),
-            ("running", &quiet, 1),
+        for (records, talks, stood) in [
+            (
+                json!([one("a", "running", &acting)]),
+                0,
+                "ran wanting an action",
+            ),
+            (json!([one("a", "parked", &quiet)]), 0, "was parked"),
+            (
+                json!([one("a", "running", &quiet)]),
+                1,
+                "ran wanting nothing",
+            ),
+            (json!([ended]), 0, "had ended, nobody else there"),
+            (
+                json!([ended, one("b", "running", &acting)]),
+                0,
+                "had ended, the next one there wanting an action",
+            ),
+            (
+                json!([ended, one("b", "running", &quiet)]),
+                1,
+                "had ended, the next one there running quiet",
+            ),
         ] {
-            let _ = heard(&mut inputs, back(standing, presence), at);
+            let back = || Heard::Sessions(json!({"records": records}));
+            let _ = heard(&mut inputs, back(), at);
             at += 61_000;
-            let _ = heard(&mut inputs, back(standing, presence), at);
+            let _ = heard(&mut inputs, back(), at);
             let give = inputs.kept_wants.to_give(at);
             let said = give.iter().filter(|give| give.ask["ask"] == "talk").count();
             assert_eq!(
                 (give.len(), said),
                 (talks, talks),
-                "a minute after its session stood {standing}, saying {presence}"
+                "a minute after its session {stood}"
             );
             at += 1_000;
         }

@@ -3168,7 +3168,15 @@ Provider {
     // Super+N with notices on screen, is those notices alone (onScreenRow),
     // passing through where Desktop stands, so - climbs to the notices'
     // own place rather than a For You that may hold nothing of them.
-    leadsInto: ["forYou", "notices", "onScreen"]
+    // "next", as Super+N with none on screen, is the next thing that needs
+    // him, opened as a letter (LetterPile.qml), so - climbs to For You,
+    // where it's listed among the rest.
+    leadsInto: ["forYou", "notices", "onScreen", "next"]
+    // The pile Super+N goes through and the letter it has open
+    // (Notifications.qml's history).
+    readonly property LetterPile letters: LetterPile {
+        now: provider
+    }
     function leadsTo(name) {
         // Only those it says, so the chords' places, which read the list
         // alone, never disagree with where it leads.
@@ -3176,6 +3184,8 @@ Provider {
             return null;
         if (name === "forYou")
             return [waiting];
+        if (name === "next")
+            return [waiting, letters.place];
         const { holding } = latelyBands(Date.now());
         const desktop = keptNoticesRow("desktop", Lately.members(holding.desktop, one => one.who),
             { kind: "notice", source: "desktop" });
@@ -5480,14 +5490,13 @@ Provider {
         return Showing.besides(drawer, by ?? {});
     }
 
-    // `over` holds what a row made elsewhere says in place of the piece's
-    // own, as Lately's rows do.
-    function made(fact, over) {
+    // Every act a piece has as a row, where it keeps more than its notice
+    // can offer (pieces/Pi.qml's every): its own row's, and an opened
+    // letter's, which lists them however few (LetterPile.qml).
+    function acts(fact) {
         const piece = fact.piece;
         const now = () => piecesNow[fact.entry.mark] ?? latelyNow[fact.entry.mark] ?? piece;
-        // Every act a piece has, where it keeps more than its notice can
-        // offer (pieces/Pi.qml's every).
-        const actions = (piece.every ?? piece.actions).map((action, at) => thing({
+        return (piece.every ?? piece.actions).map((action, at) => thing({
             // Where it goes, too, since acts of one name, Go To, can
             // differ by where (pieces/Pi.qml).
             key: [`verb:on:${fact.entry.mark}`, action.name].concat(action.side ? [action.side] : [])
@@ -5507,6 +5516,14 @@ Provider {
             // while the act was made again saying the same.
             run: () => ((now().every ?? now().actions)[at] ?? action).run(provider.shell)
         }));
+    }
+
+    // `over` holds what a row made elsewhere says in place of the piece's
+    // own, as Lately's rows do.
+    function made(fact, over) {
+        const piece = fact.piece;
+        const now = () => piecesNow[fact.entry.mark] ?? latelyNow[fact.entry.mark] ?? piece;
+        const actions = acts(fact);
         // A piece standing for things of the launcher's own, such as the
         // mail that wants Joel, lists them on Return, each the row it is
         // everywhere else, and its own acts after them (Piece.qml's rows).

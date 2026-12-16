@@ -63,6 +63,14 @@ export interface Landing {
 	 */
 	readonly undo?: string;
 	/**
+	 * That nobody who merged it said it landed: the harness found the
+	 * change on trunk by reading its host and says the landing itself
+	 * (lib/mesh/looks/untold.ts). It then carries no word of what
+	 * changes for the person, since no session gave one, and a count
+	 * of these is a count of merges made by a road that tells nothing.
+	 */
+	readonly untold?: true;
+	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
 	 */
@@ -204,6 +212,7 @@ export function isLanding(data: unknown): data is Landing {
 		person,
 		noticeKind,
 		undo,
+		untold,
 		url,
 		commit,
 		onto,
@@ -222,6 +231,7 @@ export function isLanding(data: unknown): data is Landing {
 		// count of what landed.
 		(noticeKind === undefined || typeof noticeKind === "string") &&
 		(undo === undefined || typeof undo === "string") &&
+		(untold === undefined || untold === true) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -247,6 +257,7 @@ export function sayLanded(
 		person?: string;
 		noticeKind?: SaidNoticeKind;
 		undo?: string | undefined;
+		untold?: true;
 		url?: string;
 		commit?: string;
 		onto?: string;
@@ -271,6 +282,7 @@ export function sayLanded(
 		...(person ? { person } : {}),
 		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
 		...(undo ? { undo } : {}),
+		...(landed.untold ? { untold: true } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),

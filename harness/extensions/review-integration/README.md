@@ -978,15 +978,19 @@ of it, and its words are kept in place of the line. Where the host
 names no commit, none is kept and the answer says the reply must
 tell it. A queued change keeps its line, its kind and any such
 words with its note, and the person is told when the queue lands
-it, not when it is asked. The note is its session's own, so a
-queued change whose session has ended before it lands is said
-landed by nobody.
+it, not when it is asked. The note is its session's own, so where
+that session has ended before the change lands, a session still
+running on its quest says the landing with the line the note kept
+(`lib/mesh/looks/untold.ts`).
 
 A merge typed in the shell says no landing, so on github.com, the
 one host `review_offer` reaches through `gh`, it is refused and
 sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
-Where `review_offer` itself is broken, that leaves a session no
+A merge made by any other road, as a push, a comment a queue
+reads or the host's own page, is heard by the read of what the
+quest proposed, and said landed as one that told the person
+nothing (the mesh workflow's `peer/own-landed.ts`). Where `review_offer` itself is broken, that leaves a session no
 way to merge there: the person lets the shell's merge through for
 that session with `/guards github-cli off`.
 
