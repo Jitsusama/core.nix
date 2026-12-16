@@ -35,11 +35,13 @@
  * arrivals and of workers' runs, Go's caches, its note of writes
  * outside the quest's trees, the parts of a carry under `bulk`) is no
  * session's, so it neither goes nor is named; anything else under
- * one of those names stays, and is. Under `bulk` nothing is named
- * whatever it holds, a session's own folder of that name too: on
- * 16 December 2026 none of 248 scratches on two cloud machines held
- * one. Whoever takes a carry's parts away there takes files of a
- * part's own name, never the folder whole.
+ * one of those names stays, and is. Under `bulk` nothing goes, and
+ * a folder there that holds anything but parts where parts lie is
+ * named as staying (scratch-bulk.ts), a session's own folder of
+ * that name with it. Whoever takes a carry's parts away there takes
+ * files of a part's own name, never the folder whole. The cache the
+ * harness compiles into, `tmp/jiti`, is its own on every machine
+ * too, whatever a session's list keeps of `tmp`.
  *
  * The machine it lands on judges every name again by these rules: the
  * archive is the leaving session's word, and a fenced command can
@@ -164,8 +166,9 @@ function sizeSaid(bytes: number): string {
 }
 
 const TMP = "tmp";
+const TMP_CACHE = "jiti";
 const CACHE = "cache";
-const BULK = "bulk";
+export const BULK = "bulk";
 const OUTSIDE_WRITES = "outside-writes.jsonl";
 const BUILT = ["target", "node_modules"];
 const NIX_LINK = /^result(-.*)?$/;
@@ -198,6 +201,15 @@ export function isKeptAs(name: string, folder: boolean): boolean {
  */
 export function isHarnessOwn(name: string): boolean {
 	return isOwn(name.toLowerCase());
+}
+
+/**
+ * Whether `path` is the cache the harness compiles into, in the
+ * quest's temporary folder: the harness's own on every machine, so
+ * it neither goes nor is laid, whatever a list keeps of that folder.
+ */
+export function isTmpCache(path: string): boolean {
+	return path.toLowerCase() === `${TMP}/${TMP_CACHE}`;
 }
 
 const PRIVATE_KEYS = ["id_rsa", "id_ecdsa", "id_ed25519", "id_dsa"];
@@ -265,6 +277,7 @@ export function whyNotLaid(path: string, kept = false): string | undefined {
 		if (part === "") return "a path from the root, or with an empty name";
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
+		if (at === 1 && isTmpCache(`${parts[0]}/${part}`)) return WHY.kept;
 		const stays = staysByName(part, at === 0, kept);
 		if (stays !== undefined) return stays;
 	}

@@ -19,11 +19,20 @@
  * write one, and the machine a scratch lands on reads it from the
  * archive, which is the leaving session's word. So it is read only
  * as a plain file right in the scratch, through no link, once before
- * the walk; it is held to {@link BYTES_MOST} and {@link LINES_MOST},
- * past either of which nothing is kept; and a line that is no path
- * under the scratch is passed over. Where it lands the list counts
- * only as the archive's first entry, which is where a carry packs
- * it, so the paths it names are judged by it before any is laid.
+ * the walk, and the bytes read then are the ones packed, so the list
+ * a walk kept by is the list its archive opens with. It is held to
+ * {@link BYTES_MOST} and {@link LINES_MOST}, and a line to
+ * {@link LINE_MOST}. Where it lands the list counts only as the
+ * archive's first entry, which is where a carry packs it, so the
+ * paths it names are judged by it before any is laid.
+ *
+ * A list is a session's one word of what it needs of a folder that
+ * is otherwise lost, so what of it keeps nothing is said, and counts
+ * as needed: a list longer than one is read stays itself, named, and
+ * each line that is no path under the scratch is named. A path it
+ * names in a folder left, where nothing stands, is said and not
+ * needed: a list outlives what it names. One list serves every
+ * session of a hypha, so a session adds its lines and rewrites none.
  */
 
 import type { Dirent } from "node:fs";
@@ -41,6 +50,21 @@ const BYTES_MOST = 64 * 1024;
 /** The most lines a list holds; a longer one keeps nothing. */
 const LINES_MOST = 256;
 
+/**
+ * The most of one line that is read as a path, past any path an
+ * archive can name (scratch-tar.ts): a longer line is no path.
+ */
+const LINE_MOST = 1024;
+
+/** Why a list longer than one is read stays, and keeps nothing. */
+const LONG = "a list past 64 KiB or 256 lines, which keeps nothing";
+
+/** Why a line that is no path is named. */
+const NO_PATH = "a line of its list that is no path under the scratch";
+
+/** Why a path a list names in a folder left is said where nothing stands. */
+export const NOT_THERE = "its list names it, and nothing is there";
+
 /** The paths a session keeps, each from the scratch's top. */
 export interface Keep {
 	/** Whether `path` is one it names, or lies under one. */
@@ -50,47 +74,72 @@ export interface Keep {
 	 * for none: each once, and none that lies under another.
 	 */
 	under(path: string): readonly string[];
+	/** Each line of it that is no path, as one that stays and is needed. */
+	readonly amiss: readonly Stayed[];
+	/** Why the list itself stays, where it is longer than one is read. */
+	readonly long?: string;
+	/**
+	 * The list as it was read in a scratch, and its time in seconds:
+	 * what a carry packs of it. None where it keeps nothing.
+	 */
+	readonly read?: { readonly held: Buffer; readonly modified: number };
 }
 
 /** A list that keeps nothing. */
-export const KEEPS_NONE: Keep = { holds: () => false, under: () => [] };
+export const KEEPS_NONE: Keep = {
+	holds: () => false,
+	under: () => [],
+	amiss: [],
+};
 
 /**
  * `line` as a path from the scratch's top, or nothing where it is
  * none: one from the root, one that climbs, one with an empty name
- * in it. A folder may be named with a slash last.
+ * in it, one longer than a line is read. A folder may be named with
+ * a slash last, and a path from `./`, as a listing writes one.
  */
 function pathIn(line: string): string | undefined {
-	const path = line.trim().replace(/\/$/, "");
-	const parts = path.split("/");
+	const path = line.replace(/^(\.\/)+/, "").replace(/\/$/, "");
+	if (path.length > LINE_MOST || path.includes("\0")) return undefined;
 	const named = (part: string) => part !== "" && part !== "." && part !== "..";
-	return parts.every(named) && !path.includes("\0") ? path : undefined;
-}
-
-/** Each path of `path` from its top down to itself. */
-function downTo(path: string): string[] {
-	const parts = path.split("/");
-	return parts.map((_, at) => parts.slice(0, at + 1).join("/"));
+	return path.split("/").every(named) ? path : undefined;
 }
 
 /**
  * The list `held` holds, read as a stranger's: nothing kept where it
  * is longer than a list is read, and each line that is no path under
- * the scratch passed over.
+ * the scratch named as amiss. A path is asked for by the folders
+ * above it, none longer than a line, so a line of many names costs
+ * no more than its length.
  */
 export function keepOf(held: Buffer): Keep {
-	if (held.length > BYTES_MOST) return KEEPS_NONE;
-	const lines = held.toString("utf8").split("\n");
+	if (held.length > BYTES_MOST) return { ...KEEPS_NONE, long: LONG };
+	const lines = held
+		.toString("utf8")
+		.split("\n")
+		.map((line) => line.trim());
 	if (lines.at(-1) === "") lines.pop();
-	if (lines.length > LINES_MOST) return KEEPS_NONE;
-	const all = new Set(lines.map(pathIn).filter((path) => path !== undefined));
-	const holds = (path: string) => downTo(path).some((upTo) => all.has(upTo));
-	const above = (path: string) => downTo(path).slice(0, -1);
-	const named = [...all].filter((path) => !above(path).some(holds)).sort();
+	if (lines.length > LINES_MOST) return { ...KEEPS_NONE, long: LONG };
+	const all = new Set<string>();
+	const notPaths = new Set<string>();
+	for (const line of lines) {
+		const path = pathIn(line);
+		if (path !== undefined) all.add(path);
+		else if (line !== "") notPaths.add(line);
+	}
+	const above = (path: string) => {
+		let at = path.indexOf("/");
+		for (; at !== -1 && at <= LINE_MOST; at = path.indexOf("/", at + 1)) {
+			if (all.has(path.slice(0, at))) return true;
+		}
+		return false;
+	};
+	const named = [...all].filter((path) => !above(path)).sort();
 	return {
-		holds,
+		holds: (path) => all.has(path) || above(path),
 		under: (path) =>
 			path === "" ? named : named.filter((one) => one.startsWith(`${path}/`)),
+		amiss: [...notPaths].map((path) => ({ path, why: NO_PATH, needed: true })),
 	};
 }
 
@@ -108,18 +157,19 @@ const stoodAt = (at: string) => lstat(at).catch(() => undefined);
  * `under` of `scratch`, which a carry leaves as made again: the
  * entry, for the walk to take up; or that it stays, and is needed,
  * where a name on the way to it or its own stays whatever a list
- * says, or a link or a checkout stands on the way; or nothing where
- * it isn't there.
+ * says, or a link or a checkout stands on the way, the folder left
+ * among them, since one left by its name was asked for no checkout;
+ * or nothing where it isn't there, which is asked first, so a line
+ * holds no machine for what its spelling alone would keep.
  */
 export async function keptAt(
 	scratch: string,
 	under: string,
 	line: string,
 ): Promise<Entry | Stayed | undefined> {
-	const why = whyNotLaid(line, true);
-	if (why !== undefined) return { path: line, why, needed: true };
 	const parts = line.split("/");
-	const from = under === "" ? 0 : under.split("/").length;
+	if ((await stoodAt(join(scratch, ...parts))) === undefined) return undefined;
+	const from = under === "" ? 0 : under.split("/").length - 1;
 	for (let at = from; at < parts.length - 1; at += 1) {
 		const path = parts.slice(0, at + 1).join("/");
 		const folder = join(scratch, ...parts.slice(0, at + 1));
@@ -132,6 +182,8 @@ export async function keptAt(
 	}
 	const stood = await stoodAt(join(scratch, ...parts));
 	if (stood === undefined) return undefined;
+	const why = whyNotLaid(line, true);
+	if (why !== undefined) return { path: line, why, needed: true };
 	return {
 		name: parts.at(-1) ?? line,
 		isDirectory: () => stood.isDirectory(),
@@ -141,10 +193,16 @@ export async function keptAt(
 }
 
 /**
- * The list the scratch at `scratch` holds: nothing kept where its
- * `KEEP` is no plain file, isn't there or can't be read.
+ * The list the scratch at `scratch` holds, with the bytes it was
+ * read from: nothing kept where its `KEEP` is no plain file, isn't
+ * there or can't be read.
  */
 export async function keepIn(scratch: string): Promise<Keep> {
-	const held = await openingOf(join(scratch, KEEP_NAME), BYTES_MOST + 1);
-	return held === undefined ? KEEPS_NONE : keepOf(held);
+	const file = join(scratch, KEEP_NAME);
+	const held = await openingOf(file, BYTES_MOST + 1);
+	if (held === undefined) return KEEPS_NONE;
+	const keep = keepOf(held);
+	if (keep.long !== undefined) return keep;
+	const written = (await stoodAt(file))?.mtimeMs ?? Date.now();
+	return { ...keep, read: { held, modified: Math.floor(written / 1000) } };
 }

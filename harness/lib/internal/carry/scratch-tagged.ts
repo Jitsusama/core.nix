@@ -22,6 +22,7 @@
 import { constants } from "node:fs";
 import { lstat, open, opendir } from "node:fs/promises";
 import { join } from "node:path";
+import { errnoOf } from "../files/errno.ts";
 
 /** The name of a cache's tag, in the folder it marks. */
 export const TAG_NAME = "CACHEDIR.TAG";
@@ -108,10 +109,21 @@ export async function isTagged(folder: string): Promise<boolean> {
 }
 
 /**
+ * Nothing for a file gone since its folder was listed, as a build
+ * still running leaves one; any other error ends the count.
+ */
+function noneWhereGone(error: unknown): undefined {
+	if (errnoOf(error) !== "ENOENT") throw error;
+	return undefined;
+}
+
+/**
  * The bytes the plain files under `folder` hold, followed through no
  * link, or nothing where `weighing` has no entries or no time left
  * for it, or a folder in it can't be read: a count cut short would
- * say too few.
+ * say too few. It is the sum of the files' lengths by name, so a
+ * file linked under two names, as cargo links what it builds, counts
+ * twice, and a sparse one in full: it says no less than the disk.
  */
 export async function bytesUnder(
 	folder: string,
@@ -133,8 +145,8 @@ export async function bytesUnder(
 				if (isPast(weighing)) return undefined;
 				const sizes = await Promise.all(
 					files.slice(from, from + AT_ONCE).map(async (file) => {
-						const stood = await lstat(file);
-						return stood.isFile() ? stood.size : 0;
+						const stood = await lstat(file).catch(noneWhereGone);
+						return stood?.isFile() ? stood.size : 0;
 					}),
 				);
 				bytes += sizes.reduce((sum, size) => sum + size, 0);

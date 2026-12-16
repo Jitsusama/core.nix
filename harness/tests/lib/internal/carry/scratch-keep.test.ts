@@ -329,7 +329,10 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 
 	it.each([
 		["257 lines", "target/a\n".repeat(257)],
-		["more than 64 KiB", `${"target/release/app\n".repeat(200)}${"#".repeat(64 * 1024)}\n`],
+		[
+			"more than 64 KiB",
+			`${"target/release/app\n".repeat(200)}${"#".repeat(64 * 1024)}\n`,
+		],
 	])("stays itself, named and needed, where it holds %s", async (_, list) => {
 		const at = places();
 		wrote(at.scratch, "KEEP", list);
