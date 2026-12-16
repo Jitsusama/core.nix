@@ -279,6 +279,13 @@ export interface SendParams {
 	readonly realm?: string;
 	/** What a need named in `to` is about; its text, when left out. */
 	readonly about?: string;
+	/**
+	 * Set by a sender that is no model's turn: the message answers no
+	 * question this peer took up, whoever it reaches. A line the harness
+	 * carries is put to whichever cell works on it, and that cell's open
+	 * question here would otherwise read as answered by it.
+	 */
+	readonly answersNothing?: boolean;
 }
 
 /**
@@ -860,6 +867,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// hold puts off, so neither is taken for the answer it was not.
 	const asked =
 		params.re === undefined &&
+		params.answersNothing !== true &&
 		supersedes === undefined &&
 		(intent.intent === "fyi" || intent.intent === "finding")
 			? questionTaken(at, to)

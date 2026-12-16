@@ -57,7 +57,10 @@ may write, since a node refuses a mesh that one may.
   message took to reach the cells it was for, and how much the node
   sent. With `--hosted` a cell on a person's machine keeps a feed
   of sessions beside its watch, as a conversation a host holds does,
-  counted apart.
+  counted apart. With `--watches messages` a cell on a person's
+  machine asks its watch for messages alone, as a session by itself
+  asks once its harness says the word; with none it asks for every
+  session too, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
   launcher and the terminal make, asked each minute and timed.
 - `bounds.rs`: a measure, its bound and where the bound is from, the

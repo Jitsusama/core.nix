@@ -17,7 +17,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use mycelium::client::Client;
-use mycelium::wire::{Event, Request, Response};
+use mycelium::wire::{Event, Request, Response, Watch};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::sync::Semaphore;
@@ -725,10 +725,7 @@ fn told_as_changed(
     told: Arc<Mutex<Vec<f64>>>,
 ) -> io::Result<()> {
     let mut client = Client::connect(socket)?;
-    match client.ask(&Request::Watch {
-        groups: None,
-        recent: 0,
-    })? {
+    match client.ask(&Request::Watch(Watch::of(None, 0)))? {
         Ok(Response::Watching) => {}
         other => {
             return Err(io::Error::other(format!(

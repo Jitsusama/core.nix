@@ -555,6 +555,7 @@ mod start_behind;
 mod started_again;
 mod tolerated;
 mod typed;
+pub(in crate::node::worker) mod unlike;
 mod what_works;
 #[cfg(target_os = "linux")]
 mod whose;

@@ -4,13 +4,14 @@ What `../says_its_work_disk.rs` keeps apart from itself, each a
 module of it:
 
 - `gives_up.rs`: what holds a read until its case frees it, for
-  the cases of both files below. A held read that half a minute
-  frees of nothing gives up and fails its case by name, so a
-  measure that waits for its read without end hangs no case. A
-  case that frees its read may wait until the thread it was made
-  on has ended, told by that thread as it ends and by no clock,
-  so it finds the read ended by asking once and never by asking
-  again and again.
+  the cases of both files below and of a harness's link read in
+  time (`../says_what_it_starts_under/in_time.rs`). A held read
+  that half a minute frees of nothing gives up and fails its case
+  by name, so a measure that waits for its read without end hangs
+  no case. A case that frees its read may wait until the thread it
+  was made on has ended, told by that thread as it ends and by no
+  clock, so it finds the read ended by asking once and never by
+  asking again and again.
 - `in_time.rs`: how long a machine's measure waits for its work
   disk. A read that isn't done within a second says nothing for
   that measure and the log is told why; while it is out each
