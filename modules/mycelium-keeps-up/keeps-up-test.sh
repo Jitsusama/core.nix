@@ -5,15 +5,16 @@
 # update-to-main for the input at that commit once it passes; a green
 # asked for is left alone; a red is built once more, kept at the second
 # with its failed tests' names, told once and never built again; the
-# pace holds a look after a move and after a kept red alike; battery, a
+# pace holds a look after a move and after a kept red alike; a green
+# the remote's main doesn't hold, a main it can't read, battery, a
 # full disk, short memory, a cargo running and a lock a living process
 # holds are each a wait kept once in the record, and so is each of those
 # it can't read; a lock whose holder is gone is taken; someone at the Mac
 # holds the ask and not the build, and the green that passed is asked for
 # at a later look with nothing built again; an ask update-to-main ends
 # badly is asked again; and it can't tell, building nothing, from a
-# remote that names no commit, words that are wrong or a record it can't
-# write.
+# remote that names no commit, words that are wrong, a record it can't
+# write or a kept file that is a link.
 #
 # Every tool it finds on PATH is a stand-in here that says what the test
 # set and keeps what it was asked, but nice and timeout, which are the
@@ -42,10 +43,23 @@ $2
 EOF
   chmod +x "${bin}/$1"
 }
+kept_main="-C ${state}/main.git"
+reads_main="fetch -q --no-tags --filter=tree:0 https://example.com/core"
 stand_in git "
-[ \"\$*\" = 'ls-remote https://example.com/core refs/checks/green' ] || exit 2
-[ \"\$(cat ${world}/green)\" != fails ] || exit 1
-cat ${world}/green"
+case \"\$*\" in
+'ls-remote https://example.com/core refs/checks/green')
+  [ \"\$(cat ${world}/green)\" != fails ] || exit 1
+  cat ${world}/green
+  ;;
+'init -q --bare ${state}/main.git') mkdir -p ${state}/main.git ;;
+'${kept_main} ${reads_main} +refs/heads/main:refs/heads/main')
+  [ \"\$(cat ${world}/main)\" != fails ] || exit 1
+  ;;
+'${kept_main} merge-base --is-ancestor '*' refs/heads/main')
+  [ \"\$(cat ${world}/main)\" = holds ] || exit 1
+  ;;
+*) exit 2 ;;
+esac"
 stand_in nix "
 cat ${world}/built
 exit \"\$(cat ${world}/nix)\""
@@ -86,6 +100,7 @@ fail() {
 fresh() {
   rm -rf "${state}" "${world}/calls" "${world}/told"
   echo "$1	refs/checks/green" >"${world}/green"
+  echo holds >"${world}/main"
   echo 0 >"${world}/nix"
   : >"${world}/built"
   echo 0 >"${world}/asks"
@@ -183,6 +198,8 @@ spared() {
   calls "${case}: nothing is asked" "update-to-main ask" 0
   recorded "${case}: the wait is kept" "\"step\":\"waits\"," 1
 }
+spared "a green main doesn't hold" main lacks "the green is a commit the remote's main doesn't hold"
+spared "a main it can't read" main fails "it can't read the remote's main"
 spared "on battery" power "Battery Power" "it isn't on mains"
 spared "power it can't read" power fails "it isn't on mains, or can't read whether it is"
 spared "a disk under its floor" free 30719 "30719 MiB are free under /nix, under its floor of 30720"
@@ -309,6 +326,12 @@ fresh "${one}"
 mkdir -p "${state}/record.jsonl"
 look "a record it can't write" 69 "it can't write ${state}/record.jsonl"
 calls "builds nothing" "nix build" 0
+fresh "${one}"
+mkdir -p "${state}"
+ln -s "${world}/his" "${state}/asked"
+look "a kept file that is a link" 69 "${state}/asked is a link"
+calls "a link: nothing is built" "nix build" 0
+[ ! -e "${world}/his" ] || fail "a link: it wrote where the link names"
 
 worded() {
   local case=$1 says=$2 ended=0

@@ -14,7 +14,8 @@
 # machine ran. So the lock's pin of the input is only the floor.
 #
 # It builds nothing while the Mac can't spare it: sooner than the pace
-# after its last ask went through or its last red was kept, on battery,
+# after its last ask went through or its last red was kept, at a green
+# the remote's main doesn't hold, on battery,
 # with less free under /nix than the floor, with less memory free than
 # the floor, while a cargo runs here or while another holds the lock.
 # And it asks nothing while someone is at the Mac, since the switch
@@ -43,7 +44,7 @@
 # It ends 0 whatever it did or waited for, 64 where its words are wrong
 # and 69 where it can't read the green or keep its state, each said why.
 # Its tools are found on PATH: git, nix, update-to-main, df, sysctl,
-# pmset, pgrep, ioreg, nice, sleep and timeout.
+# pmset, pgrep, ioreg, find, nice, sleep and timeout.
 #
 # usage: keeps-up.sh <remote> <ref> <flake> <check> <input> <state>
 #          <pace s> <free MiB> <memory level> <jobs> <cores> <idle s>
@@ -134,6 +135,9 @@ done
 # The longest a look at the remote, a build and an ask may each take: one
 # that hangs would hold every look after it, since one runs at a time.
 look_within=60
+# And the longest reading main's commits may: the first read brings every
+# commit main holds, some tens of megabytes.
+main_within=600
 build_within=$((3 * 60 * 60))
 ask_within=$((2 * 60 * 60))
 # How often an ask that waits for nobody at the Mac reads again.
@@ -141,8 +145,21 @@ reads_every=20
 
 record=${state}/record.jsonl
 lock=${state}/building
+mains=${state}/main.git
 mkdir -p "${state}/logs" || {
   say "it can't make ${state}/logs, so it keeps nothing and builds nothing"
+  exit 69
+}
+# Nothing it keeps may be a link: other builders write the lock here,
+# and a link laid in a kept file's place would have this look write over
+# whatever it names.
+linked=""
+[ ! -L "${state}" ] || linked=${state}
+# A find that fails names nothing, and the writes below say why.
+[ -n "${linked}" ] || linked=$(find "${state}" -maxdepth 2 -type l -print -quit 2>/dev/null) ||
+  linked=""
+[ -z "${linked}" ] || {
+  say "${linked} is a link, so it keeps nothing there and builds nothing"
   exit 69
 }
 
@@ -260,6 +277,25 @@ if [ "${passed}" = "${green}" ]; then
   ask
   exit 0
 fi
+
+# Only a commit the remote's main holds is built. The ref is a name that
+# whoever may push to the remote can set to any commit, and a build here
+# runs what its commit says, with no sandbox on a Mac that has none; main
+# moves only by a merge. So main's commits alone, no tree or file of
+# them, are kept under the state and asked whether the green is among
+# them. The commit's signature is update-to-main's to judge, before root
+# builds anything of it.
+if [ ! -d "${mains}" ]; then
+  git init -q --bare "${mains}" 2>/dev/null || {
+    say "it can't keep the remote's main in ${mains}, so it builds nothing"
+    exit 69
+  }
+fi
+timeout "${main_within}" git -C "${mains}" fetch -q --no-tags --filter=tree:0 "${remote}" \
+  "+refs/heads/main:refs/heads/main" 2>/dev/null ||
+  waits main "it can't read the remote's main, so it can't tell whether the green is on it"
+git -C "${mains}" merge-base --is-ancestor "${green}" refs/heads/main 2>/dev/null ||
+  waits "off main" "the green is a commit the remote's main doesn't hold, so it isn't built"
 
 # What the Mac can spare for a build.
 power=$(pmset -g batt 2>/dev/null) || power=""

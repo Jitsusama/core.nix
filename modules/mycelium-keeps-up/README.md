@@ -49,6 +49,13 @@ its last red kept, on battery, with less than 30,720 MiB free under
 `/nix` or a memory level under 25, while a cargo runs or while another
 build holds its lock.
 
+It builds only a commit the remote's main holds. The ref is a name
+whoever may push to the remote can set to any commit, and a build runs
+what its commit says, with no sandbox on a Mac that has none. So it
+keeps main's commits, with none of their files, in `main.git` under its
+state and asks whether the green is among them; one that isn't is a
+wait, kept in the record.
+
 ## What It Keeps
 
 Under `~/.local/state/mycelium-keeps-up`:
@@ -64,7 +71,12 @@ Under `~/.local/state/mycelium-keeps-up`:
   of its own, made only where none stands and taken from a holder whose
   process is gone, so one cargo runs at a time;
 - `asked`, `passed`, `red` and `waits`, a line each, which the next look
-  reads.
+  reads;
+- `main.git`, the commits of the remote's main, about 50 MB.
+
+A look that finds a link among them keeps and builds nothing, since
+other builders write the lock there and a link in a kept file's place
+would have the look write over whatever it names.
 
 What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`.
 
