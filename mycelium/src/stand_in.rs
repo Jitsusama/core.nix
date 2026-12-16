@@ -18,6 +18,9 @@
 //!
 //! And what the script of a stand-in holder ends with, so it stands
 //! as a holder does while its program runs ([`HOLDS`]).
+//!
+//! And a shared quest's ledger as another process of the machine
+//! finds it on the disk and keeps it ([`ledgers`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -357,6 +360,67 @@ pub mod piped {
             let ends = rustix::fs::open(file, both, Mode::empty());
             drop(ends.expect("both of the pipe's ends open"));
             std::thread::yield_now();
+        }
+    }
+}
+
+/// A shared quest's ledger as another process of the machine finds it
+/// and keeps it. A process keeps each ledger it read by the path it
+/// lies at, so one read from a copy of its files in a folder of their
+/// own is read as a process that never read it reads it: from the
+/// disk alone, whatever files a ledger stands in.
+pub mod ledgers {
+    use std::fs;
+    use std::path::Path;
+
+    use crate::share::ledger::{Ledger, Ledgers};
+
+    /// A folder of state holding a copy of each file the ledgers under
+    /// `state` stand in.
+    pub fn copied(state: &Path) -> tempfile::TempDir {
+        let other = tempfile::tempdir().expect("a temporary folder");
+        let shared = other.path().join("shared");
+        fs::create_dir_all(&shared).expect("its folder made");
+        for entry in fs::read_dir(state.join("shared")).expect("the ledgers listed") {
+            let entry = entry.expect("an entry of the folder");
+            fs::copy(entry.path(), shared.join(entry.file_name())).expect("copied");
+        }
+        other
+    }
+
+    /// `quest`'s ledger as the disk under `state` holds it, read past
+    /// all this process keeps of it.
+    pub fn on_disk(state: &Path, quest: &str) -> Ledger {
+        let other = copied(state);
+        let read = Ledgers::in_state(other.path()).look(quest);
+        Ledger::clone(&read.expect("read from the disk"))
+    }
+
+    /// Has another process hold `quest`'s ledger under `state`, have
+    /// `change` change it, and keep it: each file the ledger stands
+    /// in is then as that process left it, one it wrote put in place
+    /// whole and one it took away gone.
+    pub fn kept_by_another(state: &Path, quest: &str, change: impl FnOnce(&mut Ledger)) {
+        let other = copied(state);
+        let held = Ledgers::in_state(other.path()).hold(quest);
+        let mut held = held.expect("held by another");
+        change(&mut held.ledger);
+        held.keep().expect("kept by another");
+        drop(held);
+        for ending in ["json", "since"] {
+            let name = format!("{quest}.{ending}");
+            let ours = state.join("shared").join(&name);
+            match fs::read(other.path().join("shared").join(&name)) {
+                Ok(text) if fs::read(&ours).ok().as_ref() != Some(&text) => {
+                    let staged = ours.with_extension("another");
+                    fs::write(&staged, text).expect("written by another");
+                    fs::rename(staged, &ours).expect("put in its place");
+                }
+                Ok(_) => {}
+                Err(_) => {
+                    let _ = fs::remove_file(&ours);
+                }
+            }
         }
     }
 }

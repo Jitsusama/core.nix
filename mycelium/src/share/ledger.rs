@@ -1924,6 +1924,7 @@ mod tests {
 
     mod cut_by;
     pub(super) mod kept_apart;
+    mod kept_since;
 
     fn quest(dir: &Path) -> Quest {
         Quest::new(dir.join("record"), dir.join("home"))

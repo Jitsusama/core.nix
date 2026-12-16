@@ -26,3 +26,11 @@ an area, each a module of that `tests` that shares its helpers:
   stop's mark that names a file is taken without its parts, and
   said. A file no ledger names is opened by none, and one a ledger
   names stays where that ledger can't be taken away.
+- `kept_since.rs`: what a keep leaves on the disk for a process
+  that never read the ledger. A second keep's change is read by
+  one; a change of the shared folders of the scratch stands in
+  the whole, where a program that reads the whole alone finds it,
+  as does a machine first named as changing a file of the scratch
+  or as holding some of the quest; and every part of a ledger
+  comes back as it was kept, each map changed under a key, with a
+  key more and a key gone, and each part that is no map by itself.

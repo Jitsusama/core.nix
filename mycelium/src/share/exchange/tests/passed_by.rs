@@ -401,7 +401,9 @@ fn a_quest_passed_by_is_walked_whole_by_the_look_that_finds_its_ledger_read() {
     const NOTE: &str = "attachments/note.md";
     let (tern, skiff, mut near, mut far) = sharing(&[FIRST]);
     let lies = ledger_of(&tern, FIRST);
+    let beside = lies.with_extension("since");
     let older = fs::read(&lies).expect("the ledger as it stood");
+    let older_beside = fs::read(&beside).ok();
     put(&tern.places.quests, &format!("{FIRST}/{NOTE}"), "a note\n");
     talk(&mut near, &mut far);
     assert_eq!(
@@ -413,6 +415,14 @@ fn a_quest_passed_by_is_walked_whole_by_the_look_that_finds_its_ledger_read() {
     lay_unread(&tern, FIRST, Unread::Text);
     near.look().expect("the look stands");
     fs::write(&lies, older).expect("the older ledger put back");
+    // With what stood beside it of what had moved in it by then,
+    // or nothing there where nothing stood.
+    match older_beside {
+        Some(text) => fs::write(&beside, text).expect("its lines put back"),
+        None => {
+            let _ = fs::remove_file(&beside);
+        }
+    }
     let says = near.look().expect("the look stands");
     let held = |say: &Say| -> Vec<String> {
         match say {
