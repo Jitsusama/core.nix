@@ -621,7 +621,12 @@ The harness mesh's messages and presence, carried between machines:
   silent, off and failing; what is for you; what landed in the last
   day; and the same rows for each web of cells the node says is woven.
   It is not well while a cell is stuck or out of reach or a receptor
-  is failing, and well only once all three were read. A number no
+  is failing, and well only once all three were read. A cell that
+  went out of reach in the last three minutes, by the time its
+  record says it went, is counted as lately out of reach and isn't
+  wrong yet, since a node that begins again holds every other
+  machine's cells so until its links stand; one whose record says no
+  time is wrong at once. A number no
   record says is `not read` with why, and null in the one line `-o
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the
