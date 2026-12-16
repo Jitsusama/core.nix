@@ -217,8 +217,13 @@ async fn a_trim_keeps_each_line_of_a_carry_ordered_within_the_week_whole_and_in_
         kept::started_there(&newer, "h-tern", said).to_string(),
     ];
 
-    let (_, stands) = started_over(after_the_mark(&lines)).await;
+    let (said, stands) = started_over(after_the_mark(&lines)).await;
 
+    assert_eq!(
+        of_a_trim(said),
+        [trimmed_to(10_010, 5)],
+        "wanted the torn line counted among the lines the record held"
+    );
     assert_eq!(
         stands,
         [
@@ -380,5 +385,45 @@ async fn a_record_whose_new_file_cant_be_made_stands_as_it_was_and_the_log_says_
         1,
         "wanted the log told once over two looks that the record stands untrimmed, and \
          why: {said:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_look_trims_a_record_its_last_trim_left_long_only_once_it_grows_by_the_mark_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let newest_of_each = |n: usize| carry_of(&format!("s-{n}"), "skiff", 30).1;
+    let kept: Vec<String> = (0..10_001).map(newest_of_each).collect();
+    fs::write(&skiff.carries, "{}\n".to_owned() + &kept.join("\n") + "\n")
+        .expect("the record is laid");
+    let grown_by = |lines: usize| {
+        let stood = fs::read_to_string(&skiff.carries).expect("the record reads");
+        fs::write(&skiff.carries, stood + &"{}\n".repeat(lines)).expect("the record grows");
+    };
+    let held = || fs::read_to_string(&skiff.carries).map(|record| record.lines().count());
+    let before = crate::lines::said().len();
+
+    let _trims = skiff.carries_looked_at();
+    grown_by(1);
+    let _leaves = skiff.carries_looked_at();
+
+    assert_eq!(
+        held().ok(),
+        Some(10_002),
+        "wanted the line added after a trim that left 10001 lines left by the next look"
+    );
+    grown_by(10_000);
+    let _trims_again = skiff.carries_looked_at();
+    assert_eq!(
+        held().ok(),
+        Some(10_001),
+        "wanted the record trimmed again once it held the mark more than its last trim left"
+    );
+    let said = crate::lines::said().into_iter().skip(before).collect();
+    assert_eq!(
+        of_a_trim(said),
+        [trimmed_to(10_002, 10_001), trimmed_to(20_002, 10_001)],
+        "wanted the two trims said, and none at the look between them"
     );
 }
