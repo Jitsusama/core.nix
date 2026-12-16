@@ -4,7 +4,9 @@
 //! made which and whoever started the session asked for. The word
 //! is another node's, so it is weighed only as a link's end says
 //! it of a machine its key proved; an id this node keeps no
-//! session of is refused, and no reader hears of any refusal.
+//! session of is refused, and no reader hears of any refusal. What
+//! the judge of what leaves answered is kept by its day, once for
+//! each session and answer, so what stayed and why is counted.
 
 use super::as_session::{began, refused};
 use super::*;
@@ -243,7 +245,7 @@ async fn a_session_said_looser_is_read_no_session_not_shown_on_a_quest_whose_doc
 #[tokio::test]
 async fn a_session_said_looser_is_refused_an_id_this_node_keeps_no_session_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut node = made_by_tern(dir.path());
+    let mut node = keeping_under(dir.path());
     asks_as(dir.path(), false);
     reads(&mut node, dir.path(), "true", &entry("e1"));
     let entries = json!({"session": "s-gull-77"});
@@ -263,5 +265,218 @@ async fn a_session_said_looser_is_refused_an_id_this_node_keeps_no_session_of() 
     assert!(
         !dir.path().join("asked").exists(),
         "wanted no reader to hear of it"
+    );
+    assert_eq!(
+        judged(&node),
+        Vec::<Value>::new(),
+        "wanted no line kept of an ask its judge was never asked of"
+    );
+}
+
+/// Skiff, made by tern, keeping its state under `dir` as a node
+/// that runs keeps it in its state's folder, so what it keeps of
+/// its judge's answers can be read there.
+fn keeping_under(dir: &Path) -> Shared<Memory> {
+    let mut node = made_by_tern(dir);
+    node.carries = dir.join("carries.jsonl");
+    node
+}
+
+/// Each line `node` keeps of what its judge of what leaves this
+/// machine answered, in the order of its days' files and of their
+/// lines, each less the time it says, which must be one.
+fn judged(node: &Shared<Memory>) -> Vec<Value> {
+    let folder = node.carries.with_file_name("leaves");
+    let mut days: Vec<PathBuf> = fs::read_dir(folder)
+        .map(|kept| kept.flatten().map(|day| day.path()).collect())
+        .unwrap_or_default();
+    days.sort();
+    let mut lines = Vec::new();
+    for day in days {
+        let named = day.file_stem().and_then(|name| name.to_str());
+        let named = named.and_then(|name| name.parse::<jiff::civil::Date>().ok());
+        assert!(
+            named.is_some(),
+            "a day's file is named by its date: {day:?}"
+        );
+        for line in fs::read_to_string(&day).expect("a day's file").lines() {
+            let mut line: Value = serde_json::from_str(line).expect("a line is JSON");
+            let at = line.as_object_mut().and_then(|line| line.remove("at"));
+            let at = at
+                .as_ref()
+                .and_then(Value::as_str)
+                .map(str::parse::<jiff::Timestamp>);
+            assert!(matches!(at, Some(Ok(_))), "a line says when: {line}");
+            lines.push(line);
+        }
+    }
+    lines
+}
+
+// The outcome is that nothing leaves unless it is shown to be the
+// realm's work, and counted: a judge nobody can read the answers
+// of is taken on trust, which is how three changes reached a gate
+// with the same gap. So each answer is kept as a line of its day's
+// file beside the node's carries, naming the road, the session and
+// the answer, once for each of the three however often it is
+// asked: a session that polls another's talk grows no file.
+#[tokio::test]
+async fn what_the_judge_of_what_leaves_answers_is_kept_by_its_day_once_for_each_answer() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = keeping_under(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "true", &entry("e1"));
+    began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
+    let entries = json!({"session": "s-tern-02"});
+
+    listed_on(&node, dir.path(), Some(SENT));
+    for _ in 0..2 {
+        let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
+        assert_eq!(next(&mut said).await, entering(), "wanted it read");
+        rest(&mut said).await;
+    }
+    listed_on(&node, dir.path(), Some(NO_REALM));
+    for _ in 0..2 {
+        let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
+        assert_eq!(
+            next(&mut said).await,
+            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            "wanted it refused"
+        );
+    }
+
+    assert_eq!(
+        judged(&node),
+        [
+            json!({"road": "entries", "session": "s-tern-02", "answer": "may-leave"}),
+            json!({"road": "entries", "session": "s-tern-02", "answer": "not-shown"}),
+        ],
+        "wanted one line for each answer, naming the road and the session and no more"
+    );
+}
+
+// A count that says only «refused» can't tell a personal session
+// kept back, which is the judge working, from the realm's own work
+// kept back for want of a line, which is a fault to mend. So each
+// line says which of the four reasons kept a session's words.
+#[tokio::test]
+async fn why_a_sessions_words_stayed_is_kept_by_its_reason() {
+    let gone = "QEST-20261116-GULLS9";
+    for (case, quest, store, answer) in [
+        (
+            "a quest that keeps its documents home",
+            Some(Some(HOME)),
+            true,
+            "kept-home",
+        ),
+        (
+            "a quest that names no realm",
+            Some(Some(NO_REALM)),
+            true,
+            "not-shown",
+        ),
+        (
+            "a quest that names another realm",
+            Some(Some(ANOTHERS)),
+            true,
+            "not-shown",
+        ),
+        (
+            "a quest the store holds none of",
+            Some(Some(gone)),
+            true,
+            "not-shown",
+        ),
+        ("no quest", Some(None), true, "no-quest"),
+        ("a session the record doesn't list", None, true, "no-quest"),
+        (
+            "a node with no store of quests",
+            Some(Some(SENT)),
+            false,
+            "no-store",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut node = keeping_under(dir.path());
+        asks_as(dir.path(), false);
+        reads(&mut node, dir.path(), "true", &entry("e1"));
+        began(&node, "s-tern-02", Some(MAKER), Some("s-kite-07"));
+        if let Some(quest) = quest {
+            listed_on(&node, dir.path(), quest);
+        }
+        if !store {
+            node.shares = None;
+        }
+        let entries = json!({"session": "s-tern-02"});
+
+        let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries).await;
+
+        assert_eq!(
+            next(&mut said).await,
+            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            "{case}: wanted what it wrote kept on this machine"
+        );
+        assert_eq!(
+            judged(&node),
+            [json!({"road": "entries", "session": "s-tern-02", "answer": answer})],
+            "{case}: wanted its reason kept"
+        );
+    }
+}
+
+// The record is kept on the machine whose sessions are asked for,
+// by whatever another machine asks, so it is held to a size: a
+// day's file that has reached the most a day's holds takes no
+// more, the answer is given all the same, and the log says once
+// that the day's count stops there, so a reader of the file knows
+// it is short.
+#[tokio::test]
+async fn a_days_record_of_what_was_judged_grows_no_further_once_it_is_full() {
+    const MOST: usize = 1 << 20;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut node = keeping_under(dir.path());
+    asks_as(dir.path(), false);
+    reads(&mut node, dir.path(), "true", &entry("e1"));
+    began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
+    listed_on(&node, dir.path(), Some(NO_REALM));
+    let folder = node.carries.with_file_name("leaves");
+    fs::create_dir_all(&folder).expect("the folder");
+    // Today's and tomorrow's, so a midnight between here and the
+    // ask changes nothing.
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date();
+    let days = [today, today.tomorrow().expect("a day after")];
+    let days = days.map(|day| folder.join(format!("{day}.jsonl")));
+    for day in &days {
+        fs::write(day, vec![b'\n'; MOST]).expect("a full day's file");
+    }
+    let said_before = crate::lines::said().len();
+    let entries = json!({"session": "s-tern-02"});
+
+    for _ in 0..2 {
+        let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
+        assert_eq!(
+            next(&mut said).await,
+            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            "wanted it answered all the same"
+        );
+    }
+
+    for day in &days {
+        let holds = fs::metadata(day).expect("the day's file").len();
+        assert_eq!(
+            holds, MOST as u64,
+            "wanted a full day's file left as it was"
+        );
+    }
+    let said_since = crate::lines::said().split_off(said_before);
+    let full = said_since
+        .iter()
+        .filter(|line| line.contains("the most a day's does"));
+    assert_eq!(
+        full.count(),
+        1,
+        "wanted it said once that the day's is full: {said_since:?}"
     );
 }

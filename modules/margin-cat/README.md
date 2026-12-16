@@ -13,15 +13,29 @@ drawn.
 
 Round a corner she was one rigid drawing snapped a quarter turn about its own middle, so
 for a moment she stood out from the window like a board. She's now drawn bent over the
-corner itself, in three drawings (`roundingA`, `roundingB` and `roundingC` in
-`modules/theme/animals.nix`), a part more of her round it in each: her head tipped over the
-edge, then her fore half down the side, then all of her on the side but a hind paw. Each is
+corner itself, in six drawings (`roundingA` to `roundingF` in `modules/theme/animals.nix`),
+a part more of her round it in each, from a fore paw let down past the edge to all of her on
+the side but a hind paw. Each is
 set against the window's own corner (`Posed.rounding`), so the corner stays where it's drawn
 under her and she's never slid along in a drawing. Going down she crouches at the edge
 first. Coming up she climbs till her head is past the corner and comes over in the same
-three, turned over the corner's diagonal: head first onto the top, a hind paw last off the
-side. Walked or climbed up to, the corner takes her as long as her own length of ground at
-her pace, and the walk or climb either side of it doesn't ease to a stop.
+six, turned over the corner's diagonal: head first onto the top, a hind paw last off the
+side. Walked or climbed up to, the corner takes her as long as the ground her square goes
+at her pace, and the walk or climb either side of it doesn't ease to a stop.
+
+Till 2026-12-16 there were three, and the corner took as long as her own length of ground.
+Joel, that day: "the corners are better, but not good enough". Two things were behind it.
+The drawings were well apart: her head dropped twelve pixels between two of them, her body
+swung from level to upright between the last two, and her tail went from straight up to a
+curl to straight out. And her square goes her width along the top and her height down the
+side, twice her own length, so she went round at twice the pace she walks: a flick. Three
+drawings are drawn between the old ones now (a fore paw let down past the edge from her
+crouch; her head down past the top with a fore leg down the side; her rump come to the
+corner and tipping over it, a hind paw still on the top), and the first old one's tail is
+half as tall, so it no longer stands out from the side like a pole as she comes up. At her
+pace the corner takes about half a second on his laptop, each drawing about 76 ms, where it
+took a quarter second. From a stand each drawing has 110 ms as before. Known wrong: from her
+last stride on a top into her crouch at its end is ten pixels, where a stride is six.
 
 A drawing set against a corner has her square over the window's, so a case that keeps her
 out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
@@ -258,8 +272,16 @@ went at once. They ride off now with the workspace she left, drawn as
 far off as niri's slide has carried it (`MarginCatStacked.js`'s
 `leftBy()`; the screen's `rodeOff`), and are dropped once the slide has
 them out of sight. The ledge is told the ground under it slides
-(`doing.sliding`, true through a held swipe too) and is to hold its row
-as it lay for that long.
+(`doing.sliding`, true through a held swipe too) and holds its row as it
+lay for that long (`MarginCatLetters.js`'s `rides()`; the ledge's
+`slides()`): it settles nothing, the puppy's clock is stopped on the
+drawing it was on, and its idles wait. In the turn the slide ends the
+row is settled again, not a turn later, when it would be drawn once
+where it lay with nothing sliding it. Where she moved to another
+workspace as it slid she's read as moving yet (`slid()`), so the row is
+gone and the puppy's following begins from her next seat, even where
+that seat is where her last was; a swipe let go back where it began is
+no move, and the puppy goes on from the drawing it was held on.
 
 Known wrong, and owed: a second change of workspace before the first
 slide is done drops what was riding off where it is; under the
