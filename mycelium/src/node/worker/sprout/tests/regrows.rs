@@ -229,7 +229,8 @@ async fn a_hold_the_judge_says_anything_else_of_is_ended_by_no_regrow() {
     assert!(
         early.starts_with(
             "01a1 isn't regrown yet: the program in its hold 5e551011 hasn't presented, and \
-             a hold is ended only once that has lasted 45 s, which is at "
+             a hold is ended only once the node judges it so: at 45 s where its program \
+             stands still, later where it works, next at "
         ) && early.ends_with(". Ask again after that"),
         "a hold whose program has just been seen not presenting: {early}"
     );
@@ -266,7 +267,7 @@ async fn a_hold_run_not_presenting_for_the_judges_bound_is_ended_and_its_session
     asks_from_the_hold_beside(dir.path());
     let early = refused(&machine).await;
     assert!(
-        early.contains("only once that has lasted 45 s") && hold.exists(),
+        early.contains("only once the node judges it so: at 45 s") && hold.exists(),
         "inside the judge's bound the hold stands: {early}"
     );
 
