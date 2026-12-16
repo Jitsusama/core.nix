@@ -570,7 +570,8 @@ describe("how far a landing came, in a session's own reading", () => {
 		expect(
 			[first, second, third].map((call) => call.reading?.split("\n")[2]),
 		).toEqual([
-			"Landings this quest's record holds: 1; not known as reached: 1. Reach is read on kestrel; not known on osprey.",
+			// A machine the host has not answered for holds the whole trunk back.
+			"Landings this quest's record holds: 1; not known as reached: 1. Reach is not known on kestrel and osprey.",
 			"Landings this quest's record holds: 1; merged and not reached: 1. Reach is read on kestrel and osprey.",
 			undefined,
 		]);
