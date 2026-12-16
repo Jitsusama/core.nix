@@ -29,7 +29,7 @@ if [ "$#" -eq 1 ]; then
   case "$1" in
   -h | --help)
     cat << 'EOF'
-pi-unit-pain  say a failed unit's pain into the machine's count
+pi-unit-pain  say a failed unit's pain into the count
 
   Every service of the account's runs it from OnFailure=
   with its own name. It keeps a line of which unit failed
