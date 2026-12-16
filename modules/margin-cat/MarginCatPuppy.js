@@ -50,9 +50,15 @@ const WAGS_BOWED = [BOWING, "puppyPlayBowingWag"];
 const SITS = "puppySettling";
 const LOOKS_UP = "puppyLookingUp";
 const WAGS_SAT = ["puppySettlingWag", SITS];
-// Turned about on the spot to go, drawn facing the way it came and then the way it goes.
+// Stood three quarters round: what it rises into from its bow before it sits, and from its
+// sit to go, drawn facing the way it came and then the way it goes. It stood side on between
+// each, so it swung side on, round, side on (Joel, 2026-12-16 06:19Z: "natural flow").
 const TURNING = "puppyTurning";
-// How long it shows each drawing between two poses, how long it stands before it turns,
+// Its turn about goes through its head square on, its body still the way it came and
+// then the way it goes, as its round's does: it went from facing her to facing away in
+// one mirrored step (Joel, 2026-12-16 06:19Z: "quality of its animations").
+const VEERS = "puppyVeering";
+// How long it shows each drawing between two poses, how long it's up before it turns,
 // and each swing of its tail, in ms at the theme's pace: none under two frames at 60 Hz,
 // and a wag about four swings a second.
 const SHIFTS = 70;
@@ -149,10 +155,11 @@ function visit(at) {
     const drops = inward.drops;
     const still = (more, ms) => Object.assign({ from: near, to: near, facing: -dir, ms }, more);
     const eyed = BOWS + (at.pause ?? 0);
-    const leaves = [[STANDS, RISES, -dir], [TURNING, SHIFTS, -dir], [TURNING, SHIFTS, dir]];
+    const leaves = [[TURNING, RISES, -dir], [VEERS, SHIFTS, -dir], [VEERS, SHIFTS, dir],
+        [TURNING, SHIFTS, dir]];
     const lands = drops ? drops.ms + DROPS.lands + DROPS.settles : 0;
     const springs = drops ? DROPS.gathers + drops.ms : 0;
-    const parts = trots.ms + RISES + 2 * SHIFTS + springs;
+    const parts = trots.ms + RISES + 3 * SHIFTS + springs;
     const puppy = {
         within: {
             left: x - spare.left - (dir < 0 ? inward.wider : 0),
@@ -169,7 +176,7 @@ function visit(at) {
             } : {}),
             notices: still({ pose: STANDS }),
             eyes: still({ first: DOWN.map(pose => [pose, SHIFTS]), wags: WAGS_BOWED }, eyed),
-            crouches: still({ first: [[DOWN[1], SHIFTS], [STANDS, SHIFTS]], pose: SITS },
+            crouches: still({ first: [[DOWN[1], SHIFTS], [TURNING, SHIFTS]], pose: SITS },
                 Games.HOP.crouches),
             hops: still({ pose: LOOKS_UP }), lands: still({ pose: SITS }),
             looks: still({ wags: WAGS_SAT }, Games.LOOKS),

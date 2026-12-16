@@ -538,10 +538,10 @@ and no drawing of its visit has it square on to him.
 Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
 drawing held and then swapped for the next. Now it's brought from each into the next, as he
 asked of everything on 14 Dec ("things don't ever just pop into view, I want them to be
-brought in"): down into the bow through two drawings, wagging in it, up through a stand to
-sit, looking up after her as she hops, then up, turned about in a drawing of its own shown
-each way, and off. By her no drawing of it shows a third of a second, and none under two
-frames.
+brought in"): down into the bow through two drawings, wagging in it, up from it three
+quarters round to sit, looking up after her as she hops, then up, turned about through
+its head square on, and off, never stood side on between (16 Dec: "natural flow"). By
+her no drawing of it shows a third of a second, and none under two frames.
 
 Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies disappearing at a window
 edge instead of a screen edge". At play it never comes out of open desktop at her top's
@@ -1036,7 +1036,8 @@ her eyes shut, her head and ears tossed one way and her tail the other, the fur 
 back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
 
 The butterfly at rest was a wide low oval with two feelers: a beetle. It perches side on,
-its wings shut upright over its back; flying, it shows four wings and their notch.
+its wings shut upright over its back; flying, it shows four wings and their notch. Since
+16 Dec its body and feelers are teal, where the outline's dark hid them.
 
 Her leap over a gap was a dart: over in 160 ms at most whatever it rose, a third of it in
 each of three drawings, across ground she walks at a fifth of that pace. It is a thrown
@@ -1465,12 +1466,12 @@ it, and her yarn lying where it comes to lie fades.
   letter in his jaws throughout"
 - Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds, however
   many more are in his bag"
+- Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
   the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
 - Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
   out of the bag under a head that holds one drawing, no tug on them; the spill and the
-  whisk-in have no paw or tug on them; nine drawings between are stood in for
-  (`Mail.DRAWN`); it hides its bag as it packs.
+  whisk-in have no paw or tug on them; it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`settle()`), and that a slide's end clears the row in its own turn
@@ -1605,12 +1606,18 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   edge of the screen"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
+- Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
+  where the slide had it"
 - Held by `margin-cat-games.qml`: "the yarn drops in from wholly over the screen's top, two
   cells short of its paws"
 - Held by `margin-cat-games.qml`: "sent off her window's side she pays its thread out in
   three beats, then lets go"
 - Held by `margin-cat-chases.qml`: "the butterfly flies in over the screen's edge, not her
   window's, and off over it"
+- Held by `margin-cat-pets.qml`: "hailed by her puppy she glances its way where she sits, and
+  only sat at rest"
+- Held by `margin-cat-chases.qml`: "perched, a teal body lies under its wings and two
+  feelers reach out before it"
 - Owed since 2026-12-16: the puppy on his mail round cut off at her top's end (at play
   he's whole, A Little Puppy Too); the butterfly never a beetle; and the puppy's flow,
   which The Puppy Brings the Letters holds with these words.

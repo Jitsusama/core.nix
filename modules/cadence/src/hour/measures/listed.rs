@@ -497,11 +497,15 @@ mod tests {
         }
     }
 
-    // The heartbeat vouches to the quarter hour either side of the
-    // clock and no further, whether it is written with a fraction or as
-    // whole seconds. At the bound a pass that holds no rent unmakes the
-    // measure; a second past it, behind or ahead, the measure is made,
-    // unjudged (round 000585, F3, F11).
+    // The heartbeat vouches to the quarter hour behind the clock and no
+    // further, whether it is written with a fraction or as whole
+    // seconds, and ahead of it only as far as a list's stamp may be:
+    // taken a quarter hour either side, a beat vouched across half an
+    // hour, where every word here says a quarter. At the bound a pass
+    // that holds no rent unmakes the measure; a second past it, behind
+    // or ahead, the measure is made, unjudged, as it is under a beat
+    // that is no number (round 000585, F3, F11; round 20261216T041313,
+    // F7, F12, F17).
     #[test]
     fn a_beat_vouches_for_a_pass_to_the_quarter_hour_and_not_a_second_past() {
         let quarter = 15 * 60;
@@ -510,17 +514,19 @@ mod tests {
             ((NOW - quarter).to_string(), true),
             (format!("{}.0", NOW - quarter), true),
             ((NOW - quarter - 1).to_string(), false),
-            ((NOW + quarter).to_string(), true),
-            ((NOW + quarter + 1).to_string(), false),
-            ((NOW + 16 * 60).to_string(), false),
+            ((NOW + AHEAD).to_string(), true),
+            ((NOW + AHEAD + 1).to_string(), false),
+            ((NOW + quarter).to_string(), false),
+            ("null".to_owned(), false),
+            (format!("\"{NOW}\""), false),
         ] {
             let status = format!(r#"{{"v": 1, "heartbeat": {beat}}}"#);
             let m = listed(Some(r#"{"findings": []}"#), Some(&status), NOW, "WCJQSG");
             assert_eq!(
                 m.map(|m| (m.key, m.target)),
                 (!vouched).then(|| (KEY.to_owned(), None)),
-                "a heartbeat of {beat}, read at {NOW}, vouched for a pass past the quarter \
-                 hour, or didn't within it"
+                "a heartbeat of {beat}, read at {NOW}, vouched for a pass where none \
+                 does, or didn't within its bounds"
             );
         }
     }

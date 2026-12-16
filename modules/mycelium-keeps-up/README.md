@@ -47,13 +47,23 @@ four jobs of four cores; a pass is asked of update-to-main once nobody
 has touched the Mac for two minutes; a red is built once more at the
 next look, at whatever the green then is, and two reds running are kept,
 with the failed tests' names, and told. What passed is asked for at a
-later look whatever the green then is, with nothing built again, but not
-while the green is behind it, which is the ref set back since. An ask
+later look whatever the green then is, with nothing built again. One the
+green is behind is the ref taken back from under it: that pass is given
+up, kept in the record and told once, and never asked for, the green
+being weighed as any other inside the pace that pass began; a ref two
+builders set out of order reads the same, and costs the Mac a build six
+hours on. An ask
 update-to-main refuses, or doesn't answer before a switch begins, is put
 off and asked again at each look. A refusal may be for good, as of a
 commit behind what the Mac now runs, and what passed is asked for ahead
-of every newer green, so one put off at each look for six hours is given
-up, kept and told, and the green after it is built. An ask that fails is
+of every newer green, so one put off at each ask for six hours is given
+up, kept and told with the why update-to-main gave, and the green after
+it is built. The six hours are of refusals: looks that asked nothing, as
+with someone at the Mac all day, refused nothing, so the time from one
+refusal to the next counts for an hour at the most. Six refusals at the
+least follow the first, then, and no gap throws the count away: a Mac
+asked only in bits, between a person's hours at it, gives the commit up
+too, in days where one left alone gives it up in six hours. An ask that fails is
 a switch that went back, and so is one whose daemon stops answering
 after it said a switch began, which is the daemon reloaded under it: it
 is asked once more, then kept and told. It builds nothing within six hours
@@ -94,6 +104,13 @@ person's as update-to-main reads it, and a pause refuses only the
 follower's. A hold on a commit (`update-to-main hold COMMIT`) refuses
 this ask as it does any.
 
+The look can't tell a refusal that is the machine's, as that hold or a
+call that is on, from one that is the commit's. So while such a hold
+stands, each green is built, put off for six hours, given up and told
+with the refusal's own words, and the green after it is built: one
+build in six hours, as with no hold, and a telling for each. The file
+above stops the builds too.
+
 ## What It Keeps
 
 Under `~/.local/state/mycelium/keeps-up`, within mycelium's own state,
@@ -104,7 +121,8 @@ green passed that didn't or lay a file there that git would run:
   (the commit, when, how it ended, the minutes, the disk and memory it
   began with and the failed tests' names), each `asked`, each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
-  twice or given up;
+  twice or given up, with whether its last ask said a switch began
+  (`switch_began`);
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log` and
   `logs/<commit>.tell.log`, the build's words, update-to-main's and the
   telling's answer, for thirty days;
@@ -113,6 +131,8 @@ green passed that didn't or lay a file there that git would run:
   have another check read in this one's place. Nix removes nothing from
   it, so the look makes it anew, whole, each thirty days, and the build
   after reads the flake's inputs again; its size on a Mac is unread;
+- `cache-since`, whose age is the cache's: it lies beside the cache, so
+  a removal stopped part-way is finished by the next look;
 - `asked`, `passed`, `red`, `refused`, `put-off` and `waits`, a line
   each, which the next look reads. `passed` is asked for as it was
   kept, held again to nothing but a commit's shape and the green not

@@ -2994,8 +2994,8 @@ launcher's own.
   path keeps, nor the count, whose room the head keeps whatever the
   path's length. Under the head's hairline and over the
   rows, in the card itself, stands what led to it in its source's own
-  words, on the names' column at Words, three lines at the most, or
-  plainly that its session left that out, in the launcher's voice (Joel,
+  words, on the names' column at Words, whole wherever its card can
+  hold it, or plainly that its session left that out, in the launcher's voice (Joel,
   2026-12-11: "the iteeem tells me nothing about what they are wanting to
   let me know"). Under those words one line at Note says how it stands:
   what it holds up at the left, or that its own work waits where that
@@ -3006,13 +3006,22 @@ launcher's own.
   and in no drawer so that it stays as he moves onto an answer, where a
   drawer goes with the row it belongs to (Joel, 2026-12-14: "it is also
   super important if I am given a choice dialog that I have the context
-  needed to handle it in that dialog"). It takes its height from the
-  rows' room and never hides a row for it: with more rows than its three
-  lines leave room for it gives its lines back, down to one over how it
-  stands, so Put It Off is never a scroll away until a thing has four
-  answers. Words past its lines are cut at a whole word, an ellipsis
-  after it, and only then does the row saying what it is hold a drawer,
-  those words whole in their paragraphs. No part names the thing again
+  needed to handle it in that dialog"). Room for it is found in one
+  order (E6N55C, 2026-12-16: "what led to the question is never cut
+  below three lines, and the question and every answer are on the glass
+  without a scroll for up to four answers"). A card that holds its words
+  and all its rows at the height it opened at stands as it opened. One
+  that doesn't stands taller by what is missing, as tall as its screen
+  lets a card be, before anything is cut; it's the one place whose card
+  isn't home's height, and it's laid once as the letter opens and never
+  moves while he's on that letter. Where the screen's room ends first,
+  an ask's rows after its answers, Deal With It and Put It Off, go
+  below the fold, the last first, the card standing at whole rows. Only
+  then are its words cut, to the lines its question and answers leave
+  them and never under three, at a whole word with an ellipsis after
+  it, and only then does the row saying what it is hold a drawer, those
+  words whole in their paragraphs. On a screen too small even for three
+  lines over them the lines stay and an answer scrolls. No part names the thing again
   or says nobody: a part it doesn't have isn't said, and nothing is said
   twice, so the row saying what it is has nothing after its line.
   The first row is what it is, its line, the card's one strong, and it
@@ -3030,7 +3039,15 @@ launcher's own.
   more, as the card cuts what led to it, and is in its drawer once he's
   on it, whole and nothing else, while what led to them stays above. Where
   a session serves no answers but lists its options, those and the one
-  it would choose are said under what led to it, as it labelled them.
+  it would choose are said under what led to it, as it labelled them:
+  the one it would choose first, half a line under what led to it, since
+  it's the thing he may just agree to (E6N55C, 2026-12-16: "«I'd choose:
+  …» stands FIRST, right under what led to it, then «Options:»"), then
+  the options' label half a line under the choice, so the choice stands
+  alone, and each option on a line of its own where its session parts
+  them with a semicolon: begun with a capital, without the semicolon, a
+  wrapped one hung by a rung so it doesn't blur into the next, with no
+  mark.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,
@@ -4474,8 +4491,9 @@ What each studio round settled, newest first, with the reason.
   its jaws, do it all together inside a third of a second of a movement
   of its own, where they slid one after another for over a second
   while it stood. Each stop on its feet has a drawing of follow-through,
-  and once sat it wags and looks up at her. Nine drawings between are
-  played under the nearest ones the theme has until they're drawn.
+  and once sat it wags and looks up at her. Nine drawings between, its
+  haunches half down, half risen with a letter, three quarters round and
+  its tail swung over at a stop, are the theme's own since the same day.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I

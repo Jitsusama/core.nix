@@ -58,7 +58,7 @@ fn for_session(looser: bool) -> Value {
 }
 
 /// The next ask skiff's node is put.
-async fn put_next(skiff: &mut Skiff) -> Value {
+pub(super) async fn put_next(skiff: &mut Skiff) -> Value {
     tokio::time::timeout(PATIENCE, skiff.asks.recv())
         .await
         .expect("wanted its node put the ask")

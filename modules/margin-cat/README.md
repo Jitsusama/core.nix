@@ -193,8 +193,8 @@ each fore leg going with the hind leg across from it, its trunk dipping as a
 pair lands, its head nodding, its ear flopping and its tail wagging, so no part
 of it is carried stiff, which the theme's check holds each drawing to
 (`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
-with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn is drawn at her size too, a third bigger than it was.
+with its fore legs out and its rump high, and sits turned three quarters
+her way as she answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
 By her each pose of it was once one drawing held and then swapped for
@@ -202,6 +202,22 @@ the next (Joel, 2026-12-15 19:39Z: "i want more attention on the dog"):
 it stood, held one bow most of a second, was sat a frame later and sat
 frozen a second more, then faced the other way mid-trot. The guide says
 how it's brought from each into the next now.
+
+Up from its bow, and up from its sit, it stood side on for a drawing
+before it turned, so in a quarter of a second it swung side on, three
+quarters round and side on again (Joel, 16 December: "the puppy needs
+more attention on the quality of its animations and natural flow of what
+it does"). It rises from each straight into its stand three quarters
+round (`puppyTurning`) now: from its bow to sit by her, and from its sit
+to turn the other way and go.
+
+Its turn about was that drawing facing her and then facing away, one
+mirrored step. It goes through its head square on now (`puppyVeering`,
+as its round's turn does): its head comes round to the front with its
+body still the way it came, its body swings round under its head, and
+its head goes on round the way it's going, each 70 ms, 310 ms from its
+sit to its first stride. Its head is square on to him for 140 ms of
+that, passing, and it's never sat so.
 
 Until 2026-12-16 it came out from behind the end of her room and went
 back behind it, which on a top that ends out in the screen was a puppy
@@ -228,6 +244,21 @@ room it's drawn within reaches the screen's edge only where it comes by
 that edge. The mail round's puppy still comes from behind his room's
 end; that's the ledge's to mend, with the same drawings and their bagged
 twins.
+
+## Her Glance at Her Puppy
+
+On his mail round the puppy hails her as it comes to her, and looks up
+at her from its seat now and then. Until 2026-12-16 she sat through
+both looking straight out at Joel, so the two shared a window's top and
+no scene (Joel, 06:19Z: "the puppy needs more attention on the quality
+of its animations and natural flow of what it does"). Now she glances
+its way: her eyes go a pixel toward the side the ledge lies on
+(`lookingOver` to her right, `lookingAbout` to her left), the rest of
+her as she sat, for as long as it hails her and 0.9 s at the least,
+since its hail in passing is a fifth of a second and her eyes would
+only flicker. She glances only sat at rest and watched: never going,
+at play, stretching, in his hand or asleep, and the glance moves
+nothing, so it ends no rest and starts no walk.
 
 ## Her Yarn
 
@@ -269,6 +300,31 @@ it falls through a window lower down that it meets on its way, and one
 floating over the side it falls down; the puppy on his mail round still
 goes behind his room's edge, where at play he bounds or drops in (The
 Puppy's Visit at Play).
+
+## Her Butterfly
+
+At rest it perches side on, its wings shut upright over its back. Its
+body and its two feelers were drawn in the outline's dark, which the
+gap's ground swallows, so what showed was a pale shape with no head; and
+flying, its wings-up drawing was one pale slab a side with a line down
+the middle, as a beetle's wing cases are from above (Joel, 16 December:
+"the butterfly looks better, but still not good enough. it often still
+reminds me of a beetle").
+
+Perched, it has a teal body under its wings now, two feet, and two short
+feelers with a lighter tip each reaching out before its head; its fore
+wing is rounder and a row taller, over a hind wing shown whole. Wings up,
+it is drawn as its other two beats are, an upper and a lower wing a side
+with a waist between, only narrower, so no drawing of its beat is a slab.
+
+Shown the drawings with nothing said of what they are, one reader took
+the perched one for a butterfly or a moth first (60 in a hundred, a snail
+or a sprout after), a second took the three of its beat for one (80 in a
+hundred, the narrow one alone "a small X, a bow tie"), and a third, at
+his laptop's size, was sure or fairly sure of each but the narrow one.
+None said a beetle. Known wrong: perched, its body and feet can read as a
+stem it sits on; and whether it is a butterfly to him is his to say, so
+that stays owed.
 
 ## The Drawings Between Her Poses
 
@@ -363,8 +419,22 @@ gone and the puppy's following begins from her next seat, even where
 that seat is where her last was; a swipe let go back where it began is
 no move, and the puppy goes on from the drawing it was held on.
 
-Known wrong, and owed: a second change of workspace before the first
-slide is done drops what was riding off where it is; under the
+Two workspaces down by two presses, the second before the first slide
+was done, dropped what was riding off where the slide had it, and put
+the ledge back on the glass to ride off a second time. niri's spring is
+linear, so the slide a second move sets off from wherever the first had
+the workspaces is the first run on and the second from rest, added
+(`leftBy()`'s `before`, `ranBefore()`): what rides off is drawn that
+far, so it goes on out of sight with its workspace. Moved back instead,
+it rides home with it (`backHome()`), stands where it stood, and what
+her halted play left there goes as a play cut short does.
+
+Known wrong, and owed: she herself, moved again mid-slide, rides on
+from where she had got to on a slide begun from rest, so she and what
+rode off with her part by what was left of the first slide, and moved
+back she rides the workspace she never reached until her seat is said;
+home again after a move the ledge's row is gone at once, as after any
+move; under the
 launcher's card they go at once, as no frame of the slide is asked
 there; asleep, in the overview or on a workspace two screens share she
 is still held to the glass; and nothing rides in with the window she
