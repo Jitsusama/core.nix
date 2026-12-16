@@ -24,9 +24,9 @@ use super::super::moved::{Moved, What};
 use super::gifts_moved::Looks;
 use super::{Above, Exchange, Say};
 
-/// How long a link goes between two whole looks at the most: no
-/// time, so every look is whole and none rests.
-pub(super) const WHOLE_EVERY: Duration = Duration::ZERO;
+/// How long a link goes between two whole looks at the most, so a
+/// change no table was told of is found within it.
+pub(super) const WHOLE_EVERY: Duration = Duration::from_secs(60);
 
 /// What a link keeps of its looks' rest.
 pub(super) struct Rest {

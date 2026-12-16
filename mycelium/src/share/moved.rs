@@ -198,7 +198,13 @@ impl Moved {
         let mut kept = self.told.kept();
         kept.runs = runs;
         kept.again = false;
-        kept.deaf = !runs;
+        let said = std::mem::replace(&mut kept.deaf, !runs);
+        drop(kept);
+        if !runs && !said {
+            let refused = || "its watch took not every folder".to_owned();
+            let why = unstarted.map_or_else(refused, |error| error.to_string());
+            unwatched(state, &why);
+        }
     }
 
     /// How many things moved in all, to be read before a look reads
