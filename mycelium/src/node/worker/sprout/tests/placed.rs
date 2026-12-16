@@ -1,10 +1,18 @@
 //! Where a sprout that names nothing begins: no machine, no folder
-//! and no zone. It begins on its asker's machine where that hold
-//! stands in a folder of its work, where the ask names that machine,
+//! and no zone. Its lane would begin in its asker's hold's folder,
+//! and where that is its sessions' home, no place of its work, on a
+//! cloud machine, the node places it among that machine and the
+//! cloud machines beside it that a sprout may name, as it places any
+//! start that needs a cloud machine. One the placing sends beside
+//! begins in a tree that machine cuts for the zone the asker's own
+//! tree was cut for, or with no repository where its hold was cut
+//! none. It is answered on its asker's machine where that hold
+//! stands in a folder of its work, where the ask names this machine,
 //! where the hold may sprout nothing looser than strict, where that
 //! machine costs nothing, and where no machine beside may be named.
 
 use super::super::super::super::Shared;
+use super::super::super::super::tree_again::Tree;
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::emptied::marked;
 use super::*;
@@ -161,4 +169,85 @@ async fn a_lane_naming_nothing_begins_on_its_own_machine_where_none_is_beside_it
     };
     assert_eq!(sprouted.machine, "skiff", "it begins on the one machine");
     assert!(given.exists(), "its start is made on skiff");
+}
+
+/// What the machine `sprouted` began on was asked, of `tern` and
+/// `wren`, the worker machines beside skiff that a sprout may name:
+/// its one start.
+fn asked_beside(sprouted: &Started, tern: &Mutex<Vec<Start>>, wren: &Mutex<Vec<Start>>) -> Start {
+    let asked = match sprouted.machine.as_str() {
+        "tern" => tern.lock().expect("what tern was asked").clone(),
+        "wren" => wren.lock().expect("what wren was asked").clone(),
+        other => panic!("it begins on tern or wren, which the placing ranks first: {other}"),
+    };
+    let [start] = asked.as_slice() else {
+        panic!("{} is asked one start: {asked:?}", sprouted.machine);
+    };
+    start.clone()
+}
+
+// Were a session's sprout pinned to its own machine whatever it
+// named, each cell that split on a full machine would begin its new
+// cell beside itself, and the machine would only fill. A hold that
+// stands in its sessions' home has no tree there to begin a lane
+// in, so the lane is placed as any start is: here skiff would
+// rather take no work, and the lane begins on a worker machine
+// beside it.
+#[tokio::test]
+async fn a_lane_naming_nothing_from_a_hold_in_its_sessions_home_begins_where_it_is_placed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    let kestrel = skiff.asks.starting_as("kestrel", "0f0f0f0f");
+    at_home_and_full(&mut skiff, dir.path());
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane placed beside skiff begins there: {why}"),
+    };
+    let start = asked_beside(&sprouted, &tern, &wren);
+    let own = start.folder.as_deref().and_then(crate::sprout::own_id);
+    assert!(
+        own.is_some(),
+        "its hold was cut no tree, so it is named a folder of its own: {start:?}"
+    );
+    assert_eq!(
+        start.zone, None,
+        "and no zone, so no tree is cut: {start:?}"
+    );
+    assert!(
+        kestrel.lock().expect("what kestrel was asked").is_empty(),
+        "the machine that made skiff is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
+}
+
+// A hold whose runs are cut a tree works in a zone, which the node
+// keeps with its lines. Its lane placed beside begins in a tree that
+// machine cuts for the same zone, so the new cell stands in the work
+// its asker stands in.
+#[tokio::test]
+async fn a_lane_placed_beside_begins_in_a_tree_cut_for_the_zone_its_askers_tree_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    at_home_and_full(&mut skiff, dir.path());
+    skiff.holds_kept = Some(dir.path().join("kept"));
+    let cut = Tree {
+        name: "lane-of-skiff".to_owned(),
+        zone: PathBuf::from("areas/rows"),
+    };
+    (skiff.kept_holds().say_tree("5e551011", &cut)).expect("the hold's tree is kept");
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane placed beside skiff begins there: {why}"),
+    };
+    let start = asked_beside(&sprouted, &tern, &wren);
+    assert_eq!(
+        (start.folder.as_deref(), start.zone.as_deref()),
+        (None, Some(Path::new("areas/rows"))),
+        "in a tree cut there for its asker's zone, and no folder of skiff's"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
 }
