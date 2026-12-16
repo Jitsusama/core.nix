@@ -273,6 +273,14 @@ QtObject {
             [].concat(...Object.values(Mail.DRAWN).map(named => typeof named === "string"
                 || Array.isArray(named) ? named : Object.values(named))).filter(pose =>
                 pose !== "" && Drawings.poses[pose] === undefined), []);
+        // Stood in for by the drawing nearest each until 2026-12-16, when
+        // a turn showed his half-sit and a stop his own stride again.
+        const between = [Mail.DRAWN.squats, Mail.DRAWN.heaves]
+            .concat(Object.values(Mail.DRAWN.veers), Object.values(Mail.DRAWN.halts));
+        const others = [Mail.DRAWN.stands, Mail.DRAWN.settles, Mail.DRAWN.sits]
+            .concat(Mail.DRAWN.carries, Mail.DRAWN.posts, Mail.DRAWN.bears);
+        expect("the nine drawings between are each its own, none played under another's name",
+            [new Set(between).size, between.filter(pose => others.includes(pose))], [9, []]);
     }
 
     // The bar every drawing keeps (Joel, 2026-12-14: "we also need to make

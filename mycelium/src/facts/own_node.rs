@@ -87,16 +87,21 @@ pub struct OwnNode {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk: Option<u64>,
     /// The most sessions on its machine whose presence said busy at
-    /// once over the seconds counted: none busy is a node at rest.
+    /// once over the seconds counted: none busy is a node at rest,
+    /// and each one busy raises its bar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub busy_sessions: Option<u32>,
-    /// The bar it is held to at rest, so no reader keeps a copy.
+    /// The bar it is held to, raised already by the sessions busy,
+    /// so no reader keeps a copy or works it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bar: Option<Bar>,
 }
 
-/// The most a node at rest may take, over ten minutes: a ruling of the
-/// crate's lead of 16 December 2026, and no word of the person's.
+/// The most a node may take, over ten minutes, whatever runs on its
+/// machine: a ruling of the crate's lead of 16 December 2026, and no
+/// word of the person's. A node is held to it busy or not, since a
+/// machine a person works at has sessions busy in every minute and a
+/// bar for a node at rest alone would never hold its node.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Bar {
     /// Its share of one core.
@@ -108,13 +113,40 @@ pub struct Bar {
 }
 
 impl Bar {
-    /// The bar as ruled: under 5% of one core, under 10 MB read and
-    /// under 1 MB written a minute.
+    /// The bar as ruled for a node at rest: under 5% of one core,
+    /// under 10 MB read and under 1 MB written a minute.
     pub const RULED: Self = Self {
         processor: 0.05,
         read: 10_000_000,
         written: 1_000_000,
     };
+
+    /// The thousandths of one core a node at rest may take, what each
+    /// busy session adds, and the most they come to: 5%, 1% and 15%.
+    const CORE: (u32, u32, u32) = (50, 10, 150);
+
+    /// The bytes written a minute each busy session adds, and the
+    /// most a node may write however many are busy: 0.25 MB and 5 MB.
+    const WRITTEN: (u64, u64) = (250_000, 5_000_000);
+
+    /// The bar of a node on whose machine `busy` sessions were busy
+    /// at once: [`Bar::RULED`], raised for each by 1% of one core and
+    /// 0.25 MB written a minute, to 15% and 5 MB at the most. What it
+    /// may read is raised by none.
+    #[must_use]
+    pub fn raised(busy: u32) -> Self {
+        let (rest, each, most) = Self::CORE;
+        let thousandths = rest.saturating_add(busy.saturating_mul(each)).min(most);
+        let (more, written_most) = Self::WRITTEN;
+        let written = (Self::RULED.written)
+            .saturating_add(u64::from(busy).saturating_mul(more))
+            .min(written_most);
+        Self {
+            processor: f64::from(thousandths) / 1000.0,
+            read: Self::RULED.read,
+            written,
+        }
+    }
 }
 
 /// What a node keeps of itself beside its socket, written whole each
@@ -239,7 +271,7 @@ impl Counted {
             received: rose(links, |count| count.received).filter(|_| all_received),
             disk: self.disk,
             busy_sessions: busy,
-            bar: Some(Bar::RULED),
+            bar: Some(Bar::raised(busy.unwrap_or(0))),
         })
     }
 
