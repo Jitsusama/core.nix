@@ -45,8 +45,10 @@ const BAG_INK = { left: 10, right: 23, tall: 8 };
 // than a letter. The bag's drawing begins BAG out.
 const LIP = FIRST + (MOST - 1) * FAN + INK.right + 1 + AIR;
 const BAG = LIP - BAG_INK.left;
-// The first and last column a sitting puppy is inked in.
-const SITS = { left: 6, right: 27 };
+// The first and last column a sitting puppy is inked in: side on and
+// turned to her (Mail.DRAWN.sits), its chest two columns nearer the bag
+// than when it sat square on.
+const SITS = { left: 4, right: 27 };
 // Where the puppy's drawing begins as it sits: AIR past the bag's last
 // ink. And how far everything on the ledge reaches from her middle: to
 // the sitting puppy's last ink, which is the room a ledge needs.

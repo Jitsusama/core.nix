@@ -111,6 +111,10 @@ Item {
     // last letter went.
     readonly property bool up: stands.puppy !== null || stands.lie.length > 0
     readonly property bool about: stands.puppy !== null
+    // Whether the puppy has just come to her or looks up at her from its
+    // seat, the two moments her screen has her look over at it, so the
+    // two are in one scene.
+    readonly property bool hails: beat === "hails" || beat === "looks"
     // Whether the puppy stands at rest with its bag on and the pile in it.
     readonly property bool packed: showing === null && stands.puppy?.set === "laden"
     // The ledge as it lies on the side it's on, and as it would on
