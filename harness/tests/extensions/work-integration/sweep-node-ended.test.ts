@@ -9,15 +9,7 @@
  * processes alone stood in for, so the word is shown to hold there.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -34,6 +26,7 @@ import {
 	machine,
 	setUp,
 } from "../../core/work/support/sweep-live.ts";
+import { recordLeft } from "../../support/sessions-kept.ts";
 
 // One process, at the root, is all this machine is stood in to run:
 // the real reading answers only where the test sees every process.
@@ -73,33 +66,6 @@ const HOUR_MS = 60 * 60 * 1000;
 /** The session the tree here was cut for. */
 const SESSION = "gone";
 
-/**
- * Writes the record a crash leaves of {@link SESSION}, open and at work
- * in `tree`, its file last written when `written` says.
- */
-function leftOpenIn(tree: string, written: number): void {
-	const sessions = join(
-		root,
-		"state",
-		"pi",
-		"agentic-harness.pi",
-		"quest-workflow",
-		"sessions",
-	);
-	mkdirSync(sessions, { recursive: true });
-	const file = join(sessions, `${SESSION}.json`);
-	writeFileSync(
-		file,
-		JSON.stringify({
-			sessionId: SESSION,
-			instanceId: "instance",
-			cwd: tree,
-			openedAt: new Date(Date.now() - 72 * HOUR_MS).toISOString(),
-		}),
-	);
-	utimesSync(file, new Date(written), new Date(written));
-}
-
 /** The node's line that frees the record of `tree`, its session ended. */
 const free = (tree: string): ClaimSaid => ({
 	claim: "done.json",
@@ -125,7 +91,8 @@ async function swept(
 	const record = memory.recall().find((one) => one.path === tree);
 	if (record === undefined) throw new Error("no record was written");
 	memory.remember({ ...record, sessions: [SESSION] });
-	leftOpenIn(tree, written);
+	// The record a crash leaves: open, and at work in the tree.
+	recordLeft(root, { sessionId: SESSION, cwd: tree }, written);
 	const ended: NodeEnded = { sessions: new Set() };
 
 	const outcome = await sweepEndedTrees({

@@ -4,7 +4,7 @@
  * session's snapshot rests on this reading, so where it can't be sure
  * it must say so rather than call a tree free.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import {
 	listsFirstProcess,
 	type ProcessReads,
 } from "../../../lib/core/work/busy-among.ts";
+import { recordLeft } from "../../support/sessions-kept.ts";
 
 /** The link the machine's own process namespace has. */
 const HOST = "pid:[4026531836]";
@@ -62,25 +63,8 @@ describe("the machine's own reading for a tree about to go", () => {
 		const root = mkdtempSync(join(tmpdir(), "busy-among-"));
 		vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
 		vi.stubEnv("XDG_DATA_HOME", join(root, "data"));
-		const sessions = join(
-			root,
-			"state",
-			"pi",
-			"agentic-harness.pi",
-			"quest-workflow",
-			"sessions",
-		);
-		mkdirSync(sessions, { recursive: true });
 		for (const sessionId of ["gone", "here"]) {
-			writeFileSync(
-				join(sessions, `${sessionId}.json`),
-				JSON.stringify({
-					sessionId,
-					instanceId: "instance",
-					cwd: `/trees/${sessionId}`,
-					openedAt: "2026-12-01T00:00:00.000Z",
-				}),
-			);
+			recordLeft(root, { sessionId, cwd: `/trees/${sessionId}` });
 		}
 		// No process stands in either tree; the machine's own listing of
 		// open files, where it has one, is stood in for with the rest.

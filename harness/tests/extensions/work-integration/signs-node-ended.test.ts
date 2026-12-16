@@ -10,15 +10,7 @@
  * nothing or a word that may not free, as on a Mac, frees nothing.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	realpathSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +31,7 @@ import type {
 } from "../../../lib/core/work/node-frees.ts";
 import type { NodeStands } from "../../../lib/core/work/node-stands.ts";
 import { installTestHost } from "../../support/session-host.ts";
+import { recordLeft, rosterKeeps } from "../../support/sessions-kept.ts";
 import { presence } from "../../support/worker-node.ts";
 
 /**
@@ -128,33 +121,13 @@ function recorded(
 	left: Left = "open",
 	written = Date.now() - HOUR_MS,
 ): void {
-	const sessions = join(
-		root,
-		"state",
-		"pi",
-		"agentic-harness.pi",
-		"quest-workflow",
-		"sessions",
-	);
-	mkdirSync(sessions, { recursive: true });
 	const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 	const ended = {
 		open: {},
 		lost: { closedAt: ago(HOUR_MS), endReason: "died" },
 		parked: { closedAt: ago(48 * HOUR_MS), endReason: "parked" },
 	}[left];
-	const file = join(sessions, `${sessionId}.json`);
-	writeFileSync(
-		file,
-		JSON.stringify({
-			sessionId,
-			instanceId: "instance",
-			cwd: folderOf(sessionId),
-			openedAt: ago(72 * HOUR_MS),
-			...ended,
-		}),
-	);
-	utimesSync(file, new Date(written), new Date(written));
+	recordLeft(root, { sessionId, cwd: folderOf(sessionId), ...ended }, written);
 }
 
 /** An end the node watched leave. */
@@ -327,30 +300,7 @@ describe("a session the node says ended", () => {
 		// A roster names a session by its own id's shape.
 		const hosted = "01a1b8be-44ff-77aa-be03-5ca923cefb70";
 		recorded(hosted);
-		const rosters = join(
-			root,
-			"state",
-			"pi",
-			"agentic-harness.pi",
-			"host-rosters",
-		);
-		mkdirSync(rosters, { recursive: true });
-		writeFileSync(
-			join(rosters, "work-background.json"),
-			JSON.stringify({
-				v: 1,
-				key: "work-background",
-				sessions: [
-					{
-						sessionId: hosted,
-						file: "/logs/hosted.jsonl",
-						cwd: "/hosted",
-						attended: false,
-						since: "2026-11-11T00:30:00.000Z",
-					},
-				],
-			}),
-		);
+		rosterKeeps(root, "work-background", hosted, "/hosted");
 		const reader = node({ answers: [[free(hosted)]] });
 		const signs = useSigns(booted, undefined, reader);
 
