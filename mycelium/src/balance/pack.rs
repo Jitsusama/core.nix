@@ -600,6 +600,7 @@ mod tests {
     mod half;
     mod machines;
     mod runs;
+    mod unplaced;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
