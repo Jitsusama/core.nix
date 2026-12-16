@@ -325,7 +325,20 @@ shipped and tested.
   to adopt. `tree-release` and `tree-expand` take `cwd` the same way,
   as a path inside the tree to act on; with several trees on the
   quest they refuse rather than pick one, and a path that names
-  none of them is refused with the list. `tree-expand` pointed at
+  none of them is refused with the list. A tree whose record names
+  another machine is that machine's to release or expand, with one
+  exception: a tree the quest cut whose folder stands on this
+  machine, with no record of this machine's at its path, is
+  released here. A tree moved between machines stands so wherever
+  its path is the same on both, since only cutting or adopting one
+  writes a record. It gets a plain release and no more
+  (`verbs/tree-ended.ts`), since only its path says the folder
+  here is the tree the quest cut: force isn't taken for it, its
+  provider is never told its work has ended, and one its provider
+  refuses is answered with what to do that needs nobody's word.
+  No record is dropped, and the answer names the machines whose
+  records stay and says the folder each names may no longer stand
+  there. `tree-expand` pointed at
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
@@ -992,7 +1005,16 @@ while it waits its turn leaves without running.
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
-  raised again dated and worded as it was, and answered once. A
+  raised again dated and worded as it was, and answered once.
+  Where the changes it merged that no machine of theirs holds
+  are all that is open, no row is raised, with a `reason` or
+  without, since no word of theirs puts a change on a machine,
+  and five such rows rang on 16 December: the session alone is
+  told each change and the machine it is not on, and that the
+  same call concludes the hypha once they are there; no yes
+  typed in its window takes it. Such a call lowers a row that
+  stood from before, unless they answered it Keep It Open, as
+  does any seal that goes on, a cell's hypha among them. A
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
@@ -1009,7 +1031,8 @@ while it waits its turn leaves without running.
   two looks in a row, no turn runs, no message waits and nothing
   is typed in the prompt, it shuts pi down and its window closes
   with it. In a host, the host closes it, and its journal names
-  the quest that ended it. A session with no quest loaded, or one that loaded
+  the hypha that ended it and the session that sealed it, where this
+  machine's journal of such changes says which did. A session with no quest loaded, or one that loaded
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.

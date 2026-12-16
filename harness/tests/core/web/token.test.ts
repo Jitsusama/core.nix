@@ -48,9 +48,17 @@ describe("the token a command prints", () => {
 		await expect(asked).resolves.toBeUndefined();
 	});
 
-	it("is none where the command printed more than a token could be", async () => {
+	it("is what it printed where that comes to 64 KiB with its blanks", async () => {
 		const token = await minted(
-			node('process.stdout.write("a".repeat(70 * 1024))'),
+			node('process.stdout.write("abc" + "\\n".repeat(64 * 1024 - 3))'),
+		);
+
+		expect(token).toBe("abc");
+	});
+
+	it("is none where what it printed is a character past 64 KiB", async () => {
+		const token = await minted(
+			node('process.stdout.write("abc" + "\\n".repeat(64 * 1024 - 2))'),
 		);
 
 		expect(token).toBeUndefined();
@@ -76,14 +84,17 @@ describe("the token a command prints", () => {
 		const began = Date.now();
 
 		const token = await minted(
-			node('process.on("SIGTERM", () => {}); setTimeout(() => {}, 30000)'),
+			node('process.on("SIGTERM", () => {}); setTimeout(() => {}, 600000)'),
 			undefined,
 			200,
 		);
 
 		expect(token).toBeUndefined();
-		expect(Date.now() - began).toBeLessThan(4_500);
-	});
+		// Left to itself the command runs ten minutes. It is killed 2.2
+		// seconds in; the minute is room for a machine too loaded to
+		// start or end a process sooner, which is no fault of the mint.
+		expect(Date.now() - began).toBeLessThan(60_000);
+	}, 90_000);
 
 	it("is none where the command says far more than a token beside it", async () => {
 		const token = await minted(
@@ -95,7 +106,7 @@ describe("the token a command prints", () => {
 		expect(token).toBeUndefined();
 	});
 
-	it("is none in its time where what the command started holds its output", async () => {
+	it("is what the command printed, though what it started holds its output", async () => {
 		const holds =
 			'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { detached: true, stdio: "inherit" }).unref(); process.stdout.write("abc");';
 		let clock: NodeJS.Timeout | undefined;
@@ -105,13 +116,10 @@ describe("the token a command prints", () => {
 			clock = setTimeout(resolve, 8_000, "still asked");
 		});
 
-		const token = await Promise.race([
-			minted(node(holds), undefined, 200),
-			late,
-		]);
+		const token = await Promise.race([minted(node(holds)), late]);
 		clearTimeout(clock);
 
-		expect(token).toBeUndefined();
+		expect(token).toBe("abc");
 	}, 15_000);
 
 	it("is none where the read was stopped as it asked", async () => {

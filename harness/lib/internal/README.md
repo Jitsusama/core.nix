@@ -76,6 +76,10 @@ no caller reads by.
 - **`machine/`**: this machine: its name as its realm's other
   machines say it, the realm a session lives in, when it booted, and
   whether it has room for heavy work now.
+- **`pain/`**: what a machine's sessions ran into: which finished
+  calls are a pain, the machine's one file of them, a pain met five
+  times in a day and the mark that has one session told of it, and a
+  day's count, for `own-pain-workflow`.
 - **`people/`**: the built-in handle types (Slack, GitHub, email),
   the resolvers and where people are stored.
 - **`pineapple/`**: Joel's safe word at the tool call: the stops
@@ -211,6 +215,11 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`gateway-key-variables.ts`**: the variables the model gateway's
+  key goes under: the harness's own two, and the reading of those a
+  machine's config tells of a launcher. Kept here, not in the host,
+  since the agent fence reads them too and the store's `pi-fence`
+  holds no host folder.
 - **`counts-folder.ts`**: the one folder of pi's state the day's
   counts are written in for a strictly fenced run to read, named
   once for the measure that writes it and the strict profile that

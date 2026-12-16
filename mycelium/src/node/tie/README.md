@@ -1,0 +1,14 @@
+# The Ties of Talk, in Parts
+
+What `mod.rs` keeps apart from itself: it folds the day's messages
+into the talk between cells and makes its records.
+
+- `folded.rs`: the fold a node keeps, handed to every ask while it
+  says what a fold of the day would, and what a fold is made of as a
+  node holds it.
+- `standing.rs`: a fold's talk kept once its records are made, which
+  hears each message that comes after the last one folded, and says
+  when the day must be folded again.
+- `named.rs`: the node as a fold reads it: its messages, what its
+  arrivals brought, and the ties it says of the fold it keeps.
+- `tests.rs`: what the talk and its records say of messages.
