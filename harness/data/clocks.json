@@ -86,13 +86,6 @@
 			"why": "How often a running spawner's session is said again to its node, the pace the node's protocol has a host say it."
 		},
 		{
-			"name": "LIST_PATIENCE_AGAIN_MS",
-			"where": "lib/mesh/need-route.ts",
-			"number": 4,
-			"unit": "s",
-			"why": "How long a node is waited on the second time a need asks it for its cells and ties, after it answered one list and left the other past the first two seconds: twice the first wait, so a node slow under load is heard and a need with a holder is not counted lost."
-		},
-		{
 			"name": "ABOUT_LONGEST_WORD",
 			"where": "lib/mesh/need-start.ts",
 			"number": 32,
