@@ -2152,7 +2152,8 @@ Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
 and a way to cut a tree, and neither this machine nor the one kept
-as having made it. One of three words must tell of it besides. Its own
+as having made it, which takes a lane with no repository alone, as
+below. One of three words must tell of it besides. Its own
 node's, that no person works there. Or the word of the machine that
 made this one: it is named among the machines that one said it gave
 a quest or that reach one ([A Shared Quest](../a-shared-quest.md#a-shared-quest)), under
@@ -2357,6 +2358,29 @@ kept in
 of this one's holds, so it ends by itself, by the person, by the
 cell that sprouted it or by that machine where no session of it ever
 showed, never because the hold it was asked from is gone.
+
+An `on` that names the machine this node reads for itself as the one
+that made this one, on the reading it says its own `made_by` by, is
+no worker machine beside it, and the lane begins there all the same,
+with no repository: a cell begins a cell wherever it runs, and that
+machine's end of the link takes this one start of a worker ([A
+Link](../a-link.md#a-link)). It names no `folder`, and no `zone` but
+the word `none`, since that machine cuts no tree and the asking
+hold's isn't there; either is refused, `MACHINE made HERE and cuts
+no tree for a sprout, nor is HOLD's tree there, so a lane there
+begins with no repository: ask it there with no folder and no zone`,
+and where no link here reaches that machine, `no link here reaches
+MACHINE, which made HERE, so HOLD sprouts nothing there now: ask
+again once one does`. The start is a sprout's own command, in a
+folder of the sprout's own that machine makes, and it declares
+strict whatever fence the asking hold runs in, so a hold whose lane
+beside would be refused as strict sprouts there too: a person's
+things are on that machine, and its agent fence may open what a
+worker machine's opens none of. It is counted, booked, answered and
+ended as a lane beside is. A machine only kept as having made this
+one, on a looser reading than that, is refused as before, as is a
+run that names either, and neither is among the machines a refusal
+says a sprout could name.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted, below its own hold on this machine

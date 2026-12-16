@@ -243,6 +243,11 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "the one mark of a lane's idleness where it says no other",
     ),
     (
+        "node/judged_apart.rs",
+        "when a presence was written, set in what the last judgement kept of its session \
+         where only words for a viewer moved; nothing is judged by it",
+    ),
+    (
         "node/mod.rs",
         "when a session spoke last, what a going and a leaving are dated by, when it was \
          heard, and how lately a presence a host here woke was written",
