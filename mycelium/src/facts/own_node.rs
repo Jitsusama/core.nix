@@ -77,9 +77,10 @@ pub struct OwnNode {
     pub sent: Option<u64>,
     /// The bytes its links received over the same time, at the least
     /// as `sent` is: every byte each took off its link, as its tally
-    /// last kept it, so up to a minute behind. Left out while a link
-    /// that was up in that time counted none of what it received, as
-    /// one whose end was built before this does.
+    /// last kept it, so behind by a link's keep and the node's count
+    /// as `sent` is. Left out while a link that was up in that time
+    /// counted none of what it received, as one whose end was built
+    /// before this does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<u64>,
     /// The bytes its state takes on disk, as last sized.

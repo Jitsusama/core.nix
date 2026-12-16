@@ -1992,11 +1992,14 @@ its ending, since its kernel counts them so. `sent` is a least: a
 tally is read once a minute, so what a link sent in its last minute
 is lost where another with the same machine began inside that
 minute, and a link dialled by a machine the node keeps no record of
-is not read. `received` is a least the same way, and a tally is kept
-once a minute, so it runs up to a minute behind. A count not read is
-absent, never 0: `received` while a link that was up in its time
-counted none of what it took, as one whose end was built before a
-link counted it does until that link is made again; each rate while
+is not read. `received` is a least the same way. Both run behind: a
+link keeps its tally each minute, later while an act of a share
+holds it, and the node reads it at its own minute's count. A count
+not read is absent, never 0: `received` while a link that was up in
+its time counted none of what it took, as one whose end was built
+before a link counted it does until that link is made again, such a
+link taken as up where it began or sent anything since the count
+before, or last stood within ten minutes; each rate while
 `seconds` is under 60, so a node just started is judged by nobody,
 `read`, `written`, the two of its calls and `memory` on macOS,
 `busy_sessions` of a reading of presences that came up short, and
