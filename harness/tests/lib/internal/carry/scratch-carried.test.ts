@@ -1,8 +1,12 @@
 /**
  * A quest's scratch going with a carried session, through real git:
  * the carry packs it beside its done file and says so there, and the
- * arrival waits for it as for any file its done file names, and lays
- * it for the session it was asked for.
+ * arrival lays it for the session it was asked for. It waits for the
+ * archive as for any file its done file names only while the
+ * session's file or a tree's is still to come, and a minute once
+ * they are whole: a share that holds an archive back says so nowhere,
+ * and an arrival once waited hours on one that never came, its
+ * session whole beside it all the while.
  */
 
 import {
@@ -53,6 +57,22 @@ const LAID = {
 	bytes: 4,
 	stayed: [],
 	stayedNeeded: 1,
+	packed: HIDDEN,
+};
+
+/** What an arrival is told of {@link left}'s scratch, its archive never come. */
+const NEVER_CAME = {
+	laid: false,
+	files: 0,
+	bytes: 0,
+	stayed: [
+		{
+			path: ARCHIVE,
+			why: "the archive isn't here a minute after all else came, 2560 bytes by its done file",
+			needed: true,
+		},
+	],
+	stayedNeeded: 2,
 	packed: HIDDEN,
 };
 
@@ -175,7 +195,44 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(existsSync(join(scratchOf(from), ".env")), "laid").toBe(false);
 	});
 
-	it("is laid where its archive comes after the files its done file names", async () => {
+	it("is laid where its archive comes inside a minute of the files its done file names", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const away = join(from, "..", ARCHIVE);
+		renameSync(join(from, ARCHIVE), away);
+		const clock = fakeClock((now) => {
+			if (now === 30_000) renameSync(away, join(from, ARCHIVE));
+		});
+
+		const { whole, told } = await arriving(from, clock);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(told).toEqual([LAID]);
+	});
+
+	it("is waited for a minute where all else is here, then told as not laid with its size, the arrival still whole", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		rmSync(join(from, ARCHIVE));
+		const clock = fakeClock();
+
+		const { whole, told, said } = await arriving(from, clock);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(clock.now(), "it waited a minute for the archive alone").toBe(
+			60_000,
+		);
+		expect(said[0]).toMatchObject({
+			kind: "waiting",
+			lacking: [join(from, ARCHIVE)],
+			owed: 2560,
+		});
+		expect(
+			said.filter((line) => line.kind === "failed"),
+			"no failure is said of an arrival that came whole",
+		).toEqual([]);
+		expect(told).toEqual([NEVER_CAME]);
+	});
+
+	it("is not laid where its archive comes three minutes after all else: the arrival came on at one", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
 		const away = join(from, "..", ARCHIVE);
 		renameSync(join(from, ARCHIVE), away);
@@ -186,35 +243,56 @@ describe("a quest's scratch, going with a carried session", () => {
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told).toEqual([LAID]);
+		expect(clock.now(), "it came on at a minute").toBe(60_000);
+		expect(told).toEqual([NEVER_CAME]);
 	});
 
-	it("is waited for as its done file sizes it, then told as not laid, the arrival still whole, where the archive never comes", async () => {
+	it("is waited for as any file while its session's file is still to come, and a minute from when that came", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
+		const log: string = doneIn(from).sessionFile;
+		const away = join(from, "..", log);
+		renameSync(join(from, log), away);
 		rmSync(join(from, ARCHIVE));
+		const clock = fakeClock((now) => {
+			if (now === 7 * 60_000) renameSync(away, join(from, log));
+		});
 
-		const { whole, told, said } = await arriving(from);
+		const { whole, told, said } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(said[0]).toMatchObject({
-			kind: "waiting",
-			lacking: [join(from, ARCHIVE)],
-			owed: 2560,
-		});
 		expect(
-			said.filter((line) => line.kind === "failed"),
-			"no failure is said of an arrival that came whole",
-		).toEqual([]);
-		expect(told).toEqual([
+			said.flatMap((line) =>
+				line.kind === "waiting" && line.waited === 6 * 60 ? [line.lacking] : [],
+			),
+			"six minutes on it still waits for both",
+		).toEqual([[join(from, log), join(from, ARCHIVE)]]);
+		expect(clock.now(), "a minute after its session's file came").toBe(
+			8 * 60_000,
+		);
+		expect(told).toEqual([NEVER_CAME]);
+	});
+
+	it("is told as not laid, of a size nothing says, where its done file sizes none", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const { sizes: _, ...unsized } = doneIn(from);
+		writeFileSync(doneFileOf(from, SESSION), JSON.stringify(unsized));
+		rmSync(join(from, ARCHIVE));
+		const clock = fakeClock();
+
+		const { told } = await arriving(from, clock);
+
+		expect(clock.now(), "it waited a minute for the archive alone").toBe(
+			60_000,
+		);
+		expect(told).toMatchObject([
 			{
 				laid: false,
-				files: 0,
-				bytes: 0,
 				stayed: [
-					{ path: ARCHIVE, why: "the archive isn't here", needed: true },
+					{
+						path: ARCHIVE,
+						why: "the archive isn't here a minute after all else came, of a size its done file doesn't say",
+					},
 				],
-				stayedNeeded: 2,
-				packed: HIDDEN,
 			},
 		]);
 	});
@@ -264,12 +342,7 @@ describe("what stayed where a scratch was packed, in its arrival's word", () => 
 
 		const { told } = await arriving(from);
 
-		expect(told).toHaveLength(1);
-		expect(told[0]).toMatchObject({
-			laid: false,
-			stayed: [{ path: ARCHIVE, why: "the archive isn't here", needed: true }],
-			stayedNeeded: 2,
-		});
+		expect(told).toEqual([NEVER_CAME]);
 	});
 
 	// A harness from before this wrote a done file that says of none
