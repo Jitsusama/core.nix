@@ -146,6 +146,31 @@ export function tellOrderer(
 }
 
 /**
+ * Tell the cell that asked this session from outside to begin again
+ * where its ask stands, in the words `said`
+ * (lib/internal/reload/begin-again.ts): a finding where the session
+ * `refused`, since that is the asker's to mend, and else an fyi;
+ * nothing, as `tellOrchestrator`.
+ */
+export function tellAgainAsker(
+	peer: Peer | undefined,
+	transport: Transport,
+	asker: string,
+	said: string,
+	refused: boolean,
+	everyone: readonly Presence[],
+): Message | undefined {
+	return told(
+		peer,
+		asker,
+		transport,
+		everyone,
+		refused ? "finding" : "fyi",
+		said,
+	);
+}
+
+/**
  * The message a question was named by: looked for among the last
  * hours' first, and in the whole week only when not found there.
  */

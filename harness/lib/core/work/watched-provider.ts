@@ -107,7 +107,7 @@ export function watched(
 			throw error;
 		}
 	};
-	const { whyKept, releaseNeedsFolder } = provider;
+	const { whyKept, releaseNeedsFolder, waitsItsTurn } = provider;
 	return {
 		id: provider.id,
 		specificity: provider.specificity,
@@ -126,5 +126,9 @@ export function watched(
 							whyKept.call(provider, held, given),
 						),
 				}),
+		// Carried, so a keep that only waits its turn is asked of again.
+		...(typeof waitsItsTurn !== "function"
+			? {}
+			: { waitsItsTurn: (why) => waitsItsTurn.call(provider, why) }),
 	};
 }

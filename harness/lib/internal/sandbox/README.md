@@ -19,6 +19,8 @@ sandbox its hour-long tokens.
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
   as landrun's rules, and how far pi's own file tools reach under it.
+  Of pi's state it reads the day's counts alone
+  (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
@@ -26,11 +28,25 @@ sandbox its hour-long tokens.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
-  grants can hold credentials, with the rules git uses them under.
+  grants can hold credentials, with the rules git uses them under,
+  and that its commands reach no network where the grants close it.
 - **`machine-grants.ts`**: what a machine's owner adds to the strict
   profile, from `/etc/pi-sandbox/strict-grants.json`, honoured only
   where nothing but root could have written it: how a World cloud
   node lets its lanes reach World's disk, tokens, signing key and KVM.
+  A session's launcher may name another of the machine's files in
+  `PI_STRICT_GRANTS`, by a name and never a path, as `stranger`
+  names `/etc/pi-sandbox/strict-stranger-grants.json` for a session
+  that runs a stranger's code; a name of another shape, or a named
+  file that isn't there, grants nothing, never the machine's own
+  file. A file that says `"network": false` closes the network to
+  every strict command under it: landrun is told of no network, so
+  Landlock refuses TCP, and the command runs in a network namespace
+  of its own, bubblewrap's, since a datagram leaves under Landlock
+  alone; with no bubblewrap no command runs. pi-fence's strict run
+  under such a file isn't let through to the node's worker socket
+  either, which leads to the mesh and every machine on it; a strict
+  session's own command never is, whatever the file says.
   It is read for the session's own place (its home and its runtime
   folder, in the plain form `fenceRuntimeDir` gives, so a slashed or
   relative `XDG_RUNTIME_DIR` can't slip a grant past the guard),

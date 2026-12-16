@@ -155,8 +155,7 @@ use crate::record::Intent;
 use crate::store::{self, Presence, Store};
 use crate::wire::{self, By, Draft, Fare, Reply, Response};
 
-/// How long after the node kept a line its sender is told it reached
-/// nobody.
+/// How long after the node kept a line its sender hears it reached nobody.
 const TOLD_AFTER: Duration = Duration::from_secs(60);
 
 /// How often the node looks for lines kept that long.
@@ -382,8 +381,7 @@ pub(super) struct Watched {
     past: usize,
 }
 
-/// Each address the line of `reached` names and why it reached none
-/// there.
+/// Each address the line of `reached` names, and why it reached none there.
 fn each_why(reached: &Reached) -> String {
     let each: Vec<String> = (reached.line.to.iter().zip(&reached.whys))
         .map(|(to, why)| format!("@{to}: {why}"))
@@ -870,7 +868,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             if far.iter().any(|(_, sent)| *sent) {
                 continue;
             }
-            let Some(body) = self.store.message(&line.id) else {
+            // One the judge of what leaves kept home was told so then.
+            let home = self.store.marked_leaves(&line.id) == Some(false);
+            let Some(body) = self.store.message(&line.id).filter(|_| !home) else {
                 continue;
             };
             if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {

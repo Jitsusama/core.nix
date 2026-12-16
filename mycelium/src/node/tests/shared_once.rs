@@ -10,7 +10,7 @@ use super::*;
 
 /// Has KELP01 say `title` in `store` and `shared` read it, which
 /// tells every watch of the sessions, the cells and the networks.
-fn kelp_says(shared: &Shared<Memory>, store: &Memory, title: &str) {
+pub(super) fn kelp_says(shared: &Shared<Memory>, store: &Memory, title: &str) {
     let said = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
            "busy": true, "state": "working", "title": title,
            "at": jiff::Timestamp::now().to_string()});
@@ -445,7 +445,7 @@ const SPENT: f64 = 0.1 + 0.2;
 
 /// The cells' and the networks' records `shared` gives a get once
 /// what it last made is forgotten: a making of what it holds now.
-fn made_anew(
+pub(super) fn made_anew(
     shared: &Shared<Memory>,
 ) -> (
     BTreeMap<String, daemon::Record>,

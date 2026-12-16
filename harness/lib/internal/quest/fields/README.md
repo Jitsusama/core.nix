@@ -9,4 +9,8 @@ orchestrator), the quest whose Context it names as the one it works to
 (`works-to`), the quests it is tied to and why (`ties`), the needs its
 cell took from other cells (`serves`) and
 the cell its work split from (`split-from`), which presence says as
-mycelium's node reads them.
+mycelium's node reads them. A quest whose session a cell started also
+says when the start was counted (`split-at`) and the telling it came
+after (`split-told`), written once as it is made by
+`extensions/quest-workflow/sessions/split-at-birth.ts` and read by no
+verb here.

@@ -18,6 +18,13 @@ export const ASKED_WRONGLY = 64;
  */
 export const NO_BEGINNING = 65;
 
+/**
+ * What `pi-carry brings` exits with where the folder couldn't be read:
+ * sysexits' code for input that can't be opened, so that whoever asks
+ * tells it from 1, a carry that would not bring the folder.
+ */
+export const BRINGS_UNREAD = 66;
+
 /** What `pi-carry --help` says, each line within 72 columns. */
 export const CARRY_HELP = `pi-carry carries a hypha's work from one of the person's machines
 to another, as \`mycelium carry\` asks it. A carry, an arrival and a
@@ -29,7 +36,7 @@ couldn't. Begins prints nothing, and ends well, where a plain start
 reads what there is. Its answer is taken only when it exits 0 and
 prints one line that is a whole path.
 Left prints a JSON line for each session: left is carrying, flight,
-yes or no, and why says which no.
+yes or no, and why says which no. Brings prints one line of words.
 
 Usage:
   pi-carry QUEST --to MACHINE
@@ -41,6 +48,7 @@ Usage:
   pi-carry begins --session ID
   pi-carry takes
   pi-carry left [--session ID]
+  pi-carry brings FOLDER
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -66,6 +74,15 @@ Forms:
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
            it arrived whole, not that nothing needed stayed here
+  brings   say whether the carry of a session a pi runs, started
+           in FOLDER, in a git checkout on no record of the work
+           tool's, would bring that checkout whole: its branch,
+           its commits no remote has and its changes. It exits 0
+           where it would, or where the checkout holds nothing of
+           its own to leave behind, 1 where it would not, one line
+           saying why, and ${BRINGS_UNREAD} where the folder couldn't be read,
+           why said on stderr. It writes nothing, and reads no
+           worktree linked to the checkout
 
 A value starting with a dash goes in one word, as --why=-h.
 

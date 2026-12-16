@@ -20,7 +20,6 @@ import {
 	sweepLockPath,
 } from "../../../extensions/work-integration/sweep.ts";
 import { ambientSession } from "../../../lib/core/session/index.ts";
-import type { TreeProvider } from "../../../lib/core/work/broker.ts";
 import {
 	clearTreeProviders,
 	registerTreeProvider,
@@ -30,6 +29,7 @@ import {
 	markSweptOutside,
 } from "../../../lib/core/work/sweep-rest.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { providerJudging } from "../../core/work/support/judging-provider.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** Which conversation each sweep ran as. */
@@ -138,18 +138,6 @@ it("sweeps each conversation as itself, B's start and close leaving A's", async 
 
 	expect(sweptAs).toEqual(["a"]);
 });
-
-/** A provider other than git's, which says whether its trees are spent. */
-function providerJudging(id: string): TreeProvider {
-	return {
-		id,
-		specificity: 10,
-		appliesTo: () => false,
-		ensure: async () => ({ path: "" }),
-		release: async () => {},
-		whyKept: async () => undefined,
-	};
-}
 
 it("stands a host's sweep down for two hours after a sweep outside the hosts", async () => {
 	// A minute before the host starts, so no sweep lands on the hold's edge.

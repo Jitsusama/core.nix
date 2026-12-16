@@ -21,6 +21,7 @@ import {
 	withQuestLock,
 } from "../../../lib/internal/quest/io.ts";
 import { journalIn } from "../../../lib/internal/quest/write-journal.ts";
+import { listening } from "../internal/quest/support/listening.ts";
 
 let dir: string;
 
@@ -201,9 +202,7 @@ describe("withQuestLock on a quest folder another account owns", () => {
 			run = join(dir, "run");
 			mkdirSync(run);
 			bus = createServer();
-			await new Promise<void>((resolve) =>
-				bus.listen(join(run, "bus"), resolve),
-			);
+			await listening(bus, join(run, "bus"));
 			useRunFolderForTests(run);
 		});
 

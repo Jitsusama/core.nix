@@ -24,7 +24,8 @@ machine: what root's second file must read to name its program, which
 machine a machine's sessions land on, how the program's file of
 what stayed is counted, how long a machine emptied waits to be
 stopped, that an emptying cordons the machine and runs the program
-with the machine, its landing, the realm and its folders, that a
+with the machine, its landing, the realm and its folders, and keeps
+a line as it begins and one as it ends, that a
 program ending badly, a machine not the node's to stop and one with
 no landing leave the machine as it was, that a machine emptied is
 stopped only once nothing is there and takes work again where a
@@ -34,6 +35,9 @@ keeps any machine up.
 `starts.rs` holds the cases of how an armed node starts a machine:
 that the machines it stopped are kept in a file, the last stopped
 last and each once, which look has it start one and which of them,
+which machine another stopped a look may start and that one made
+beside the book is then started only where its record says this
+node made it,
 that no start begins inside ten minutes of one that ended well,
 that a machine made beside the book is started where the arming
 file says and a make of the book for whom it was made, that one

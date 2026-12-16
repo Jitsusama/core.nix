@@ -35,7 +35,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
 import type { Exec } from "../exec/index.ts";
-import { detachedAt, onlyDeleted } from "./history.ts";
+import { detachedAt, onlyDeleted, quietGit } from "./history.ts";
 import { readPlain } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 
@@ -105,7 +105,8 @@ export async function whyGitKeeps(
 ): Promise<string | undefined> {
 	// Split on NUL, since git quotes a path it would print oddly otherwise,
 	// and a quoted name finds no submodule's `.git` beneath it.
-	const staged = await exec("git", ["-C", aside, "ls-files", "--stage", "-z"]);
+	const git = quietGit(exec, aside);
+	const staged = await git("ls-files", "--stage", "-z");
 	if (staged.code !== 0) return said(staged);
 	for (const entry of staged.stdout.split("\0")) {
 		const tab = entry.indexOf("\t");
@@ -118,15 +119,12 @@ export async function whyGitKeeps(
 	// and writing it back: a tree that may go needs no write, and one
 	// kept and put back is left as its session had it. Git still reads
 	// any file whose stat the index doesn't match, so a change shows.
-	const status = await exec("git", [
-		"-C",
-		aside,
-		"--no-optional-locks",
+	const status = await git(
 		"status",
 		"--porcelain",
 		"--ignore-submodules=none",
 		"--untracked-files=normal",
-	]);
+	);
 	if (status.code !== 0) return said(status);
 	if (status.stdout.trim() === "") return undefined;
 	if (

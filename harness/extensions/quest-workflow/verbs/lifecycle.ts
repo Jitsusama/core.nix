@@ -79,7 +79,7 @@ import {
 } from "../lookup.ts";
 import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
-import { splitAtBirth } from "../sessions/split-at-birth.ts";
+import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
@@ -116,6 +116,7 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
+import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -127,7 +128,6 @@ import {
 	refuse,
 	sessionLogOf,
 } from "./shared.ts";
-import { tiesSaid } from "./tie.ts";
 
 /**
  * Look up the quest that owns the given cwd. Walks the
@@ -304,10 +304,16 @@ export async function create(
 		(parent !== null
 			? index.quests.get(parent)?.doc.frontMatter.realm
 			: undefined) ?? sessionRealmName();
+	// Each asks the session's node of its start, so together: neither
+	// waits out the other's time where a start is still going.
+	const [asker, split] = await Promise.all([
+		askerAtBirth(ctx, state.questId),
+		splitAtBirth(state.questId, ctx),
+	]);
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
-		...askerAtBirth(ctx, state.questId),
-		...(await splitAtBirth(state.questId)),
+		...asker,
+		...split,
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,
@@ -359,6 +365,7 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.
 	sweepJourney(dir);

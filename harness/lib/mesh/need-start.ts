@@ -39,6 +39,7 @@ import { startWordsOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { userTextOf } from "../internal/session/driven.ts";
 import { forgetDayFiles } from "./need-route.ts";
+import { serveNeedStart } from "./needs-served.ts";
 
 /**
  * The most cells one asker's needs may start in an hour. On 16 December
@@ -217,6 +218,11 @@ export async function keepNeedStart(
 ): Promise<void> {
 	await mkdir(join(dir, "needs", "started"), { recursive: true });
 	await appendFile(needStartsFile(dir, line.at), `${JSON.stringify(line)}\n`);
+	if (line.started !== undefined) {
+		// The line above is the record of the start; the need's record the
+		// node serves only names it, so one that can't be written is let be.
+		await serveNeedStart(dir, line.need, line.started).catch(() => undefined);
+	}
 }
 
 /**

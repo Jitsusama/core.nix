@@ -8,3 +8,7 @@ The parts of `../place.rs` kept apart from it:
 - `records.rs`: what a node records in its own folder for every command
   on its machine to read, the name the machine goes by and the realm it
   belongs to.
+- `unplaced.rs`: what a program is told where its login names no
+  folder a node could serve in, a node that it serves no socket and
+  a command that it looks for none, and the folder a command that
+  names its socket then looks in: that socket's own.

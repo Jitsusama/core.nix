@@ -163,7 +163,8 @@ fn a_group_that_holds_ten_thousand_folders_costs_the_walk_no_more_looks_than_it_
     }
     // What the walk may still look at as it comes to the group.
     let mut still = 100;
-    let weighed = walked::own(&wide).and_then(|own| walked::weigh(&wide, own, 0, &mut still));
+    let weighed = walked::own(&wide, Lists::Generations)
+        .and_then(|own| walked::weigh(&wide, own, 0, &mut still));
     assert_eq!(
         (weighed, still),
         (

@@ -362,6 +362,65 @@ function clocked() {
 	return { box, sent, session, clocks, running };
 }
 
+// A session with another harness laid starts again at such a moment,
+// and its start says what stayed queued (restart-carries.ts).
+describe("a result free to go while something else takes its moment", () => {
+	const yielding = () => {
+		const taken = { moment: true, asked: 0 };
+		const sent: string[] = [];
+		const steered: string[] = [];
+		const session = { busy: false };
+		const box = createOutbox({
+			idle: () => !session.busy,
+			yields: () => {
+				taken.asked += 1;
+				return taken.moment;
+			},
+			send: (message) => sent.push(message),
+			steer: (message) => steered.push(message),
+			now: () => 0,
+		});
+		return { box, sent, steered, session, taken };
+	};
+
+	it("stays queued, unsent, and is sent at the look that finds the moment free", () => {
+		const { box, sent, taken } = yielding();
+
+		box.post(result("j1"));
+		box.tick();
+
+		expect(sent, "nothing starts a turn").toEqual([]);
+		expect(box.waiting().map((one) => one.jobId)).toEqual(["j1"]);
+		taken.moment = false;
+		box.tick();
+		expect(sent).toHaveLength(1);
+		expect(sent[0]).toContain("j1 finished");
+	});
+
+	it("is asked for only once a prompt could go", () => {
+		const { box, session, taken } = yielding();
+		session.busy = true;
+
+		box.post(result("j1"));
+		box.promptSubmitted();
+		box.tick();
+
+		expect(taken.asked, "not asked while the session is busy").toBe(0);
+	});
+
+	it("is steered into a run under way all the same", () => {
+		const { box, sent, steered, session, taken } = yielding();
+		session.busy = true;
+		box.runStarted();
+
+		box.post(result("j1"));
+
+		expect(steered).toHaveLength(1);
+		expect(sent).toEqual([]);
+		expect(taken.asked, "the run reads it: no moment to take").toBe(0);
+	});
+});
+
 describe("looking again on its own", () => {
 	// 11 November: a tick a second woke each of 94 idle pis for nothing.
 	it("starts no clock while nothing waits", () => {

@@ -1,0 +1,7 @@
+{
+	"name": "REFUSAL_KEPT_AGAIN_MS",
+	"where": "extensions/mesh-workflow/peer/refusal-kept.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a session that refused an ordered carry doesn't keep the same carry refused for the same reason again. The program that empties a machine orders a refusing session again each minute for thirty minutes, so an hour keeps one line of one emptying rather than thirty."
+}

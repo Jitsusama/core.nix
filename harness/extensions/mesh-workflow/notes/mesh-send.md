@@ -95,6 +95,24 @@ send was refused whole; on 7 December that held back an
 order carrying a rule of the person's own, a turn lost
 while he watched.
 
+So does a send that puts work off to a day or an hour
+still to come, the sender's or a peer's ("mine by 18:00Z
+Mon 21 Dec", "Friday's head", "due Tue", "tomorrow"): the
+answer names the words and says what an open row is
+instead: done now, waiting on a named thing that is not
+the clock, handed on, or dropped. A date stands only where
+the person passed it in. It reads the clock, so a time that
+has passed only reports, and it leaves alone quoted words,
+a date said to be his, and the bound that ends a wait ("no
+answer by 21:00Z is read as none"). A line the person typed
+is never read, nor the message that replaces the sender's
+own, so it is said once
+([`put-off.ts`](../../../lib/mesh/put-off.ts)). On 16
+December he asked for flow and not scheduling; of the 5,604
+sends one cloud room held from that day before he asked,
+408 named such a day, and 5 of the 618 in the half hour
+after.
+
 A message stating why something happened is never refused
 for how it says it. Until 6 December a classifier judged
 each send for a cause told as settled fact and refused it

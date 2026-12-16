@@ -66,6 +66,7 @@ pub(super) fn start_as(
         made_by: None,
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         // Nothing here: what its sprout says of it is laid over this
         // ([`super::starting`]), and the node that counts the start
         // says it where the sprout was asked from a hold it keeps so.

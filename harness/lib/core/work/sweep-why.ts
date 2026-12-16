@@ -10,6 +10,8 @@
  * would vouch for whatever rule forgot its own.
  */
 
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
+
 /** What the first rule read of a tree before anything else. */
 const ENDED = "every session its record named had ended";
 
@@ -59,6 +61,15 @@ export const ENDED_EMPTIED_AT_PIN = `${ENDED}; ${ONLY_DELETED}; it was the commi
 /** What an idle take's reason ends with where the snapshot held only such deletions. */
 export const IDLE_EMPTIED =
 	", its only changes tracked files deleted from it and not staged";
+
+/**
+ * What an idle take's reason ends with where a claim listed the
+ * snapshot and kept it no more, its holders having said every hypha
+ * that lists it went {@link SWEEP_NUMBERS.sessionlessHyphaDays} days
+ * with no living session, so a take by that rule is told from one of
+ * a snapshot nobody claimed.
+ */
+export const IDLE_SESSIONLESS = `, and the hyphae that list it have had no living session for ${SWEEP_NUMBERS.sessionlessHyphaDays} days`;
 
 /**
  * Why an ended tree nobody claims went, by what its offer read: on a

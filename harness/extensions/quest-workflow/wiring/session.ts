@@ -75,6 +75,7 @@ import {
 	trackSession,
 } from "../session-registry.ts";
 import { sayFirstRead } from "../sessions/first-read.ts";
+import { retireUntouchedAtQuit } from "../sessions/seeded-hypha-end.ts";
 import { shareOnceStarted } from "../sessions/shared-at-start.ts";
 import { hushReplayedSprout, startSprouted } from "../sessions/sprout-start.ts";
 import type { QuestState } from "../state.ts";
@@ -398,6 +399,9 @@ export function followSessionLife(
 		// something ended, for the same reason as the record: a reload
 		// keeps the session running in this process.
 		if (sid && ended) releaseSessionOnShutdown(state, sid);
+		// A quit takes the hypha its sprout made where nothing was written
+		// under it and a cell asked its start (seeded-hypha-end.ts).
+		if (sid && ended === "quit") await retireUntouchedAtQuit(state, ctx, sid);
 		// The discovery memo is the process's and outlives this code. The
 		// code a reload brings may shape the index differently, so it
 		// starts from an empty memo rather than reading this one.

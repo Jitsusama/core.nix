@@ -223,7 +223,7 @@ fn unsummed(said: &[u8]) -> &'static str {
 /// ends alike for.
 fn uncopied(ended: Option<i32>, said: &[u8]) -> String {
     let why = match ended {
-        Some(66) => "it isn't in the quest's folder here yet",
+        Some(66) => "it isn't in the hypha's folder here yet",
         Some(77) => "a part of its path is a link, or it is no plain file",
         Some(65) => unsummed(said),
         Some(1) => "its copy couldn't be written",
@@ -709,7 +709,7 @@ mod tests {
         let minute = Duration::from_secs(60);
         let ended = |does: &str| copied(copier(&folder, does), &at, &whole("plan.md"), minute);
         let said = [
-            ("exit 66", "it isn't in the quest's folder here yet"),
+            ("exit 66", "it isn't in the hypha's folder here yet"),
             (
                 "exit 77",
                 "a part of its path is a link, or it is no plain file",
