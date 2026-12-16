@@ -55,7 +55,8 @@ beside Processor, Memory and Heat, and Mail and Calendar are places inside
 Programs. Security, which the others lean on, has one place, Passwords, on a
 machine with a password manager. The Library and Checks, which are core.nix's
 own, are never places, and nor is Omnipotus, the whole's own name, whose
-words are the `omni` command's.
+words are the `omni` command's, nor Trials, whose words are the `trial`
+command's.
 
 - **People reaches across Programs**: a person is found in mail, meetings,
   calls and chat at once, each program a source of people.
@@ -838,6 +839,37 @@ says which module broke.
 | pace | how many times longer than at idle a test's wait or timed step may take on a machine this busy: its ready tasks per processor, from one up to a most | load factor | `vm_helpers.pace`, `test_pace::Timed` |
 | shot | a picture a VM test takes of one state of the screen | photograph | `screendump`, `shots-changed` |
 | decision record | a document saying why the design is what it is | ADR | `docs/decisions/` |
+
+## Trials
+
+Comparing models, efforts and standing instructions on real work, so that
+which to use is settled by a count rather than a feeling. Never a launcher
+place: its command is `trial`, its guide `modules/trial/README.md`, and the
+`trial` skill says how to design one that isn't fooled.
+
+| Word | Means | Not | In code |
+| ---- | ----- | --- | ------- |
+| trial | one comparison, declared in a folder of plain files: what it asks, its arms, its items and its measures | | `trial.toml`, the `trial` command |
+| arm | one way of doing the work that a trial compares: a model at an effort, with whatever it is given besides, or made from another arm's piece | | `arms/<arm>.toml` |
+| item | one piece of real material every arm is given, such as a session and a line of the person's, saying where it came from | | `items/<item>/item.toml` |
+| scenario | the kind of work an item is, by which items are tabled together | | an item's `scenario` |
+| rung | one of several asks of one context, from a line to a report, by which one context's answers are read side by side | | an item's `rung` |
+| piece | what an arm made of an item on one repeat, or what was really written at the time | | `records/pieces/` |
+| repeat | one more piece of an item by the same arm, to see how far an arm differs from itself | | `repeats` |
+| measure | one thing read of every piece: counts, a quiz, a panel or truth | | `[[measure]]` |
+| maker | who made a model, by which a reader is kept from judging its own maker's piece | | a model's `maker` |
+| reader | a model, or the person, reading pieces for a measure, given only what a real reader of them would hold | grader, rater | a measure's `readers` |
+| reading | one reader's answer about one piece, or one item's pieces side by side, kept with what it was given | | `records/readings/` |
+| panel | a measure in which readers mark and rank an item's pieces blind, under letters, in an order and its mirror | | `kind = "panel"` |
+| quiz | a measure of what got across: a reader holding one piece alone answers what the person most needed | | `kind = "quiz"` |
+| key | what the person most needed of an item, as questions and answers two models agreed on | rubric | `records/keys/` |
+| truth | a measure whose reader holds the item's context, to count a piece's wrong claims, tabled apart from those read cold | | `kind = "truth"` |
+| cold | of a reading, made holding only what the real reader would: the person's line and the piece | | a measure's `holds` |
+| flip | a reader deciding a pair one way in an order and the other way in its mirror, counted as a tie | | a pair's `flipped` |
+| own-maker lift | how much more often a reader puts its own maker's piece first than the other readers do | self-preference | `own_maker_lift` |
+| set aside | of a call that failed or answered what couldn't be read: kept with why, never counted, made again by the next run | | `records/set-aside/` |
+| argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
+| thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 
 ## Still to Settle
 
