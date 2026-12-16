@@ -139,6 +139,11 @@ module:
   did not answer takes none back, and one said again moves only that.
   A mark this build doesn't read is none kept, and the log is told
   once, by the machine's name, which key its record was read without.
+  A line the person typed is written bearing that word on the same
+  proof, where its maker's node also saw the person ask; from an end
+  let in by no key, a desk, or its maker's with no such word, it is
+  refused whole and nothing written, and from a worker beside as
+  every steer of a worker's is.
 - `holds_before.rs`: the holds a far session stood in before, and how
   bringing it back stands, as its end says them beside its presence.
   They are kept as the frame says them and never as the body does:
