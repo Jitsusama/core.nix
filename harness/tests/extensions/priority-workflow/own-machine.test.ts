@@ -1,6 +1,6 @@
 /**
  * The guard on work on the person's own machine, as the extension
- * wires it: a World build is refused there, by the machine's own
+ * wires it: the build it guards is refused there, by the machine's own
  * config and the name its node recorded, and a run of a program the
  * machine doesn't have is the shell's to turn away. core.nix deleted
  * `elsewhere` on 16 December (f9813c8b), and a guard that went on
@@ -33,6 +33,9 @@ const HERE: Session = {
 	hasUI: true,
 	ui: { notify: (said, level) => WARNED.push(`${level}: ${said}`) },
 };
+
+/** A build the guard refuses on the person's own machine. */
+const BUILD = "tec build //a:b";
 
 /** What the guards wired with `reads` say of each command they refuse. */
 function wired(reads?: Reads): (command: string) => Promise<Verdict[]> {
@@ -68,8 +71,8 @@ beforeEach(() => {
 });
 
 describe("work on the person's own machine", () => {
-	it("refuses a World build", async () => {
-		const [verdict, ...more] = await onTern()("tec build //a:b");
+	it("refuses the build it guards", async () => {
+		const [verdict, ...more] = await onTern()(BUILD);
 
 		expect(verdict).toMatchObject({ block: true });
 		expect(verdict?.reason).toContain("builds World on tern");
@@ -100,19 +103,18 @@ describe("work on the person's own machine", () => {
 		try {
 			named("tern");
 			const verdicts = wired();
-			const build = "tec build //a:b";
 
-			expect(await verdicts(build), "no config").toEqual([]);
+			expect(await verdicts(BUILD), "no config").toEqual([]);
 			told({ ownMachine: "tern" });
-			expect(await verdicts(build), "set since").toEqual(refused);
+			expect(await verdicts(BUILD), "set since").toEqual(refused);
 			named("skiff");
-			expect(await verdicts(build), "the machine named anew").toEqual([]);
+			expect(await verdicts(BUILD), "the machine named anew").toEqual([]);
 			named("tern");
-			expect(await verdicts(build), "and named back").toEqual(refused);
+			expect(await verdicts(BUILD), "and named back").toEqual(refused);
 			expect(WARNED).toEqual([]);
 			told({ ownMachine: "tern.example" });
-			expect(await verdicts(build), "a config out of shape").toEqual([]);
-			expect(await verdicts(build), "and asked again").toEqual([]);
+			expect(await verdicts(BUILD), "a config out of shape").toEqual([]);
+			expect(await verdicts(BUILD), "and asked again").toEqual([]);
 			expect(WARNED, "said once").toHaveLength(1);
 		} finally {
 			vi.unstubAllEnvs();
