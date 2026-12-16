@@ -152,15 +152,15 @@ impl Wait {
 }
 
 /// Whether what the line asks for is among the cells `held`: the
-/// cell it names, or any session's where it names none. A name that
-/// several cells answer to is there, and is refused as it always is
-/// once the line is read.
+/// cell it names, or any session's where it names none. A cell is
+/// waited for by its address alone, and none is it by its name: a
+/// name is cut from a title the cell's own program wrote, and one
+/// that held the address of a cell not there yet was opened in
+/// its place.
 #[must_use]
 pub fn there(held: &Held, named: Option<&str>) -> bool {
     match named {
-        Some(named) => {
-            cells::found(held, named).map_or_else(|why| why.exit != Exit::NotFound, |_| true)
-        }
+        Some(named) => cells::addressed(held, named).is_some(),
         None => !cells::sessions(held).is_empty(),
     }
 }
