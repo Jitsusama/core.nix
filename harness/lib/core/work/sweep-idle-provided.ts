@@ -10,7 +10,8 @@
  * recorded there, 1,995 of them unasked for over a day, with the disk
  * 96% full, and on the Linux desktop live sessions held 259.
  *
- * So one nobody has asked for in a day goes too, whoever holds it, when
+ * So one nobody has asked for in a day goes too, whoever holds it, or
+ * though its record names no holder at all, when
  * its provider says it loses nothing by going: a snapshot is cut again
  * at its commit by asking for it. It is kept by every rule a git
  * snapshot is kept by, a claim, a process working in it, a use within
@@ -101,14 +102,12 @@ export async function* eachIdleProvided(
 		loaded ??= choice.providers();
 		const provider = loaded.find((one) => one.id === tree.providerId);
 		// A record no rule here can judge keeps its folder, whatever a twin
-		// filed beside it says: one being removed, one naming nobody, one
-		// whose provider isn't loaded or can't say whether it is spent.
-		if (
-			tree.going !== undefined ||
-			!Array.isArray(tree.owners) ||
-			tree.owners.length === 0 ||
-			provider?.whyKept === undefined
-		) {
+		// filed beside it says: one being removed, one whose provider isn't
+		// loaded or can't say whether it is spent. One naming nobody is
+		// judged as any other, by its use and by who stands in it now:
+		// nothing can ever say its holder ended, so kept for that it stood
+		// for good, in no list of any run.
+		if (tree.going !== undefined || provider?.whyKept === undefined) {
 			unsure.add(path);
 			continue;
 		}

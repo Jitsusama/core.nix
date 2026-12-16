@@ -1320,7 +1320,13 @@ finishes the removal and cuts it afresh, and the run takes no more of
 them. One its provider keeps is logged with why and remembered in
 `provided-kept.json`, beside the lock, at the use it was judged at; a
 later run passes it over unasked while that reads the same, for a week
-at most, and `idleProvidedStood` says how many. They go last, oldest
+at most, and `idleProvidedStood` says how many. One whose record
+names no holder is judged the same way, as a git snapshot's is, and
+its line says "its record naming no holder": kept for that alone it
+stood for good and no line of any run named it, as a session on a
+Mac read of one hypha's snapshots on 16 December. Should its removal fail with the tree
+standing, its record names the process that tried, so the ended rules
+judge it once that process has gone. They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

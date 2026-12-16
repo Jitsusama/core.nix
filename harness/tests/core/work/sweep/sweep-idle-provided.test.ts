@@ -69,6 +69,33 @@ function heldSnapshot(setup: Setup, name: string, ago = 2 * DAY_MS): string {
 	return path;
 }
 
+/** How a record comes to name no owner. */
+const NAMING_NOBODY = [
+	["an empty list of owners", { owners: [] }],
+	// As records were written before the broker stamped who cut a tree.
+	["no owners at all", { owners: undefined }],
+] as const;
+
+/**
+ * A snapshot as {@link heldSnapshot} makes one, its record changed to
+ * name no owner as `how` says: one nothing can ever read as ended,
+ * which stood for good in neither list of any sweep.
+ */
+function unownedSnapshot(
+	setup: Setup,
+	name: string,
+	how: (typeof NAMING_NOBODY)[number][1],
+	ago = 2 * DAY_MS,
+): string {
+	const path = heldSnapshot(setup, name, ago);
+	const held = setup.memory.recall().find((one) => one.path === path);
+	if (held === undefined) throw new Error("no record of the snapshot");
+	// Written as a file's text says it, which no type of ours holds to.
+	setup.memory.remember(JSON.parse(JSON.stringify({ ...held, ...how })));
+	askedAgo(setup, keyOf(name), ago);
+	return path;
+}
+
 /**
  * A sweep of `setup` with `provider` loaded, or none where it is null,
  * and whatever else it is told.
@@ -274,6 +301,120 @@ describe("a provider's snapshot a live session holds", () => {
 			"each phase ran whole",
 		).toEqual([undefined, undefined]);
 		expect(existsSync(worked) && existsSync(wanted), "both stand").toBe(true);
+	});
+
+	it.each(NAMING_NOBODY)(
+		"goes once nobody has asked for it in a day though its record names nobody, by %s, saying so",
+		async (_how, how) => {
+			const setup = await setUp();
+			const path = unownedSnapshot(setup, "nobodys", how);
+			const told: (boolean | undefined)[] = [];
+			const provider: TreeProvider = {
+				...elsewhere(undefined),
+				whyKept: async (_, options) => {
+					told.push(options?.ended);
+					return undefined;
+				},
+			};
+
+			const outcome = await sweep(setup, provider);
+
+			expect(outcome.taken).toEqual([
+				{
+					path,
+					sessions: ["its-session"],
+					commit: COMMIT,
+					why: "unasked for 48 h, its record naming no holder",
+				},
+			]);
+			expect(told, "its provider, told nothing ended").toEqual([undefined]);
+			expect(existsSync(path), "its folder is gone").toBe(false);
+			expect(setup.memory.recall(), "its record is gone").toEqual([]);
+		},
+	);
+
+	it.each(NAMING_NOBODY)(
+		"stays, its record naming nobody by %s, for each thing that keeps one a session holds",
+		async (_how, how) => {
+			const kept = async (
+				ago: number,
+				provider: TreeProvider,
+				more: (path: string) => Partial<SweepDeps> = () => ({}),
+			) => {
+				const setup = await setUp();
+				const path = unownedSnapshot(setup, "nobodys", how, ago);
+				const outcome = await sweep(setup, provider, more(path));
+				return {
+					taken: outcome.taken.length,
+					kept: outcome.kept.map((one) => one.why),
+					unjudged: outcome.idleUnjudged,
+					stands: existsSync(path),
+					records: setup.memory.recall().length,
+				};
+			};
+			const free = elsewhere(undefined);
+			const silent = { taken: 0, kept: [], stands: true, records: 1 };
+
+			expect(
+				await kept(DAY_MS - HOUR_MS, free),
+				"asked for within the day",
+			).toEqual(silent);
+			expect(
+				await kept(2 * DAY_MS, free, (path) => ({ claims: [path] })),
+				"a hypha's claim",
+			).toEqual(silent);
+			expect(
+				await kept(2 * DAY_MS, free, (path) => ({
+					busyAmong: async () => new Set([path]),
+				})),
+				"a process working in it",
+			).toEqual(silent);
+			expect(
+				await kept(2 * DAY_MS, elsewhere("it holds uncommitted changes")),
+				"its provider keeping it",
+			).toEqual({ ...silent, kept: ["it holds uncommitted changes"] });
+			const { whyKept: _, ...mute } = free;
+			expect(
+				await kept(2 * DAY_MS, mute),
+				"a provider that can't say what it keeps",
+			).toEqual(silent);
+		},
+	);
+
+	// Cleared to name nobody again it could never read as spent, so the
+	// memory names its remover: once that has ended, the ended rules
+	// judge it through every gate.
+	it("is kept, its record naming its remover and its session, when its provider fails saying the tree stands", async () => {
+		const setup = await setUp();
+		const path = unownedSnapshot(setup, "stuck", { owners: [] });
+
+		const outcome = await sweep(
+			setup,
+			elsewhere(undefined, async () => {
+				throw Object.assign(new Error("it stands"), { treeStands: true });
+			}),
+		);
+
+		expect(outcome.taken).toEqual([]);
+		expect(outcome.kept).toContainEqual({
+			path,
+			why: "its release left it standing: it stands",
+		});
+		const [after] = setup.memory.recall();
+		expect(
+			{
+				marked: after?.going !== undefined,
+				sessions: after?.sessions,
+				owners: after?.owners?.length,
+				stands: existsSync(path),
+			},
+			"its record once the mark is cleared",
+		).toEqual({
+			marked: false,
+			sessions: ["its-session"],
+			owners: 1,
+			stands: true,
+		});
 	});
 
 	it("stays for a process that comes to work in it after the sweep chose it", async () => {

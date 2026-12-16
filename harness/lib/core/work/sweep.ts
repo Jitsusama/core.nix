@@ -2573,7 +2573,7 @@ async function takeIdleProvided(
 			? { sessions: [...tree.sessions] }
 			: {}),
 		commit,
-		why: `unasked for ${hours} h while its session stayed open`,
+		why: `unasked for ${hours} h${heldAs(tree)}`,
 	};
 	// Who works in it is read again just before the mark, since the takes
 	// before it may have taken minutes. A reading that can't say keeps it.
