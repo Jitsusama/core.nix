@@ -41,8 +41,9 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // that; his monitor's is 3,840 of them, finer ones, and a window across it would
 // keep him eleven. So past FURTHER it bolts, ten pixels a frame, which is under seven
 // of the laptop's to the eye, quickening over QUICKENS: six seconds from the end of
-// that widest top. Known wrong: its trot's drawings skate at these paces, far from
-// the pile as they are, until the theme draws it a run.
+// that widest top. At those paces it gallops (galloped()), in the four drawings the
+// theme has of it with its bag on; with a letter in its jaws too it has none, and its
+// trot's drawings turn by the clock there, far from the pile as they are.
 const NEAR = 12;
 const EASE = 16;
 const FAR = 240;
@@ -90,6 +91,15 @@ function wrapped(stride) {
     return ((stride % STRIDES) + STRIDES) % STRIDES;
 }
 
+// A drawing's place in its gallop's four (Joel, 2026-12-15: "follow after the kitty";
+// the theme draws it pushing off its hind legs, stretched out, landing on its fore
+// legs and gathered): it sets off in the first, from whichever stride its trot was in,
+// and comes down to its trot from the last.
+const GALLOPS = 4;
+function galloped(drawing) {
+    return ((drawing % GALLOPS) + GALLOPS) % GALLOPS;
+}
+
 // The steps of its way from `from` to `to`, far along the ledge, as near() gives them:
 // coming to a stop where it `stops`, else setting off from a stand. The far part is a
 // frame a step, a pixel or two each, its drawing the next stride each few pixels it
@@ -116,16 +126,23 @@ function far(from, to, stops, over) {
     // The ground covered frame by frame from the near end out, each with how many
     // drawings off the near end's it is, whichever way it's then walked. A drawing's
     // share of ground is carried from one pace into the next, so none is held longer
-    // where two paces meet, and the one cut short is the furthest off.
+    // where two paces meet, and the one cut short is the furthest off. Past FAR it
+    // gallops: each drawing begun there is one of its gallop's, counted from the first
+    // (`gallop`), and one of its trot's begun short of FAR is shown out.
     const ground = [];
     let drawings = 0;
     let share = 0;
     let gone = close;
+    let gallops = null;
     for (const pace of paces) {
         const till = Math.min(span, pace.to);
         while (gone < till) {
             const size = Math.min(pace.frame, till - gone);
-            ground.push({ size, drawings });
+            if (gallops === null && gone >= FAR) {
+                gallops = share > 1e-9 ? drawings + 1 : drawings;
+            }
+            const gallop = gallops !== null && drawings >= gallops ? drawings - gallops : null;
+            ground.push({ size, drawings, gallop });
             gone += size;
             share += size / pace.drawing;
             if (share > 1 - 1e-9) {
@@ -141,7 +158,8 @@ function far(from, to, stops, over) {
         let x = from;
         for (const frame of ground.reverse()) {
             x += along * frame.size;
-            steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1 });
+            steps.push({ x, stride: wrapped(joins - frame.drawings), frames: 1,
+                gallop: frame.gallop === null ? null : galloped(-1 - frame.gallop) });
         }
         return steps.concat(beside);
     }
@@ -150,7 +168,8 @@ function far(from, to, stops, over) {
     let x = from + along * close;
     for (const frame of ground) {
         x += along * frame.size;
-        steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1 });
+        steps.push({ x, stride: wrapped(joins + frame.drawings), frames: 1,
+            gallop: frame.gallop === null ? null : galloped(frame.gallop) });
     }
     return beside.concat(steps);
 }
@@ -169,7 +188,11 @@ function shown(steps, last) {
 // one pace. Its strides are counted back from its stop, as a short trot's are (near()),
 // so none is skipped where the halves meet; the drawing each half is cut short in there
 // is one drawing where the two together are shown no longer than MEETS frames, so none
-// flickers by in a frame. A short way is the trot beside the pile.
+// flickers by in a frame. A short way is the trot beside the pile. Where the middle is
+// far enough off to gallop, it sets off in its gallop's first drawing and comes down
+// from its last as on any way, so it trots on a drawing or three longer before it sets
+// off, however many its gallop then counts; and with no ground there for all four of
+// them it trots through.
 const MEETS = 5;
 function between(from, to) {
     const along = to > from ? 1 : -1;
@@ -182,24 +205,40 @@ function between(from, to) {
     const out = far(from, middle, false, over);
     const back = far(middle, to, true, over);
     const one = shown(out, true) + shown(back, false) <= MEETS;
-    const turned = back[0].stride - (one ? 0 : 1) - out[out.length - 1].stride;
-    return out.map(step => Object.assign({}, step, { stride: wrapped(step.stride + turned) }))
-        .concat(back);
+    const last = out[out.length - 1];
+    const turned = back[0].stride - (one ? 0 : 1) - last.stride;
+    const leaps = (last.gallop ?? null) !== null && (back[0].gallop ?? null) !== null;
+    const late = leaps ? galloped(last.gallop + (one ? 0 : 1) - back[0].gallop) : 0;
+    // Each step of the way out with how many of its gallop's drawings came before its.
+    let before = -1;
+    const counted = out.map((step, at) => {
+        const leapt = (step.gallop ?? null) !== null;
+        before += leapt && step.stride !== out[at - 1]?.stride ? 1 : 0;
+        return Object.assign({}, step, {
+            stride: wrapped(step.stride + turned),
+            gallop: leapt && before >= late ? galloped(before - late) : null
+        });
+    });
+    const whole = leaps && before + 1 - late >= GALLOPS;
+    const trotted = step => Object.assign({}, step, { gallop: null });
+    return counted.concat(back).map(step => whole ? step : trotted(step));
 }
 
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
 // in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far off
 // the ground line (`y`, none on a ledge) and the way he `faces` (1 out from her, -1
 // toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
-// `stops` or sets off, or `starts` from a stand and stops at one too (between()), and
-// the theme's `slowdown`. A way that follows her route has only to give steps of this
-// shape.
+// `stops` or sets off, or `starts` from a stand and stops at one too (between()), the
+// four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
+// its trot's turn by the clock there), and the theme's `slowdown`. A way that follows
+// her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops);
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
-        pose: at.gait[step.stride],
+        pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
+            : at.gait[step.stride],
         x: step.x,
         y: 0,
         facing

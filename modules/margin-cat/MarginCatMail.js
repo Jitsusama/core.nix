@@ -33,6 +33,7 @@ function strides(named) {
 const DRAWN = {
     trots: Puppy.TROTS,
     posts: strides("puppyPosting"),
+    gallops: ["puppyBoltingA", "puppyBoltingB", "puppyBoltingC", "puppyBoltingD"],
     carries: strides("puppyCarrying"),
     stands: "puppyStanding",
     lowers: ["puppyLoweringA", "puppyLoweringB"],

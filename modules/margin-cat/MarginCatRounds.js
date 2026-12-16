@@ -24,9 +24,11 @@ const LONGEST = 5000;
 // LONGEST. An end that's `closed`, the corner's clear line and no end of
 // her top (Letters.laid), it never goes by, however long the other way.
 // Facing away from her at the bag's place, it stands short of it by its
-// turn. It goes in its bag's `gait`, its trot with the bag on unless said.
+// turn. It goes in its bag's `gait`, its trot with the bag on unless said,
+// and that one gallops far off.
 function way(to, along, inward, gait) {
-    const paced = { gait: gait ?? Mail.DRAWN.posts, stops: inward, slowdown: to.slow };
+    const paced = { gait: gait ?? Mail.DRAWN.posts, gallops: gait ? null : Mail.DRAWN.gallops,
+        stops: inward, slowdown: to.slow };
     const by = far => {
         const away = inward ? far < Mail.NOSES : far > Mail.NOSES;
         const near = away ? Mail.NOSES - Mail.TURNS : Mail.NOSES;
@@ -135,7 +137,8 @@ function comes(to, along, waited) {
 // on yet.
 function follows(to) {
     const before = to.steps.length;
-    const paced = { gait: Mail.DRAWN.posts, starts: true, stops: true, slowdown: to.slow };
+    const paced = { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, starts: true,
+        stops: true, slowdown: to.slow };
     const trots = out => {
         const steps = Trots.way(to.now.puppy.x, out, paced);
         if (steps.length === 0) {

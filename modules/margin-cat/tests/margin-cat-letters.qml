@@ -546,12 +546,29 @@ QtObject {
             [[true, true], true]);
         // His monitor's widest top, 3,840 of her finer pixels: its nearer end
         // 1,920 off at the most.
-        const far = Trots.way(1920, 54, { gait: Mail.DRAWN.posts, stops: true, slowdown: 1 });
+        const far = Trots.way(1920, 54, { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops,
+            stops: true, slowdown: 1 });
         const sizes = far.map((step, at) => (at === 0 ? 1920 : far[at - 1].x) - step.x);
         const within = off => Math.max(...sizes.filter((size, at) => far[at].x - 54 < off));
         expect("far off he goes at her chase's pace, further off he bolts: no way there over six",
             [Math.max(...sizes), within(480), within(240), Trots.lasts(far) <= 6000,
-                far.every(step => Mail.DRAWN.posts.includes(step.pose))], [10, 4, 2, true, true]);
+                far.filter(step => step.x - 54 < 240)
+                    .every(step => Mail.DRAWN.posts.includes(step.pose))], [10, 4, 2, true, true]);
+        // The run the theme drew for his far way, his bag on (Joel, 2026-12-15:
+        // "i want more attention on the dog"), where his trot's drawings
+        // skated: each of its four shown three frames, in turn.
+        const leaps = far.map(step => Mail.DRAWN.gallops.indexOf(step.pose));
+        const leapt = leaps.filter((leap, at) => leap >= 0 && leap !== leaps[at - 1]);
+        const off = Trots.way(54, 1920, { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops,
+            stops: false, slowdown: 1 }).map(step => Mail.DRAWN.gallops.indexOf(step.pose));
+        expect("past 240 pixels he gallops, his four drawings in turn, to his trot from the last",
+            [far.filter(step => step.x - 54 >= 264).every(step =>
+                Mail.DRAWN.gallops.includes(step.pose)),
+                leapt.every((leap, at) => at === 0 || leap === (leapt[at - 1] + 1) % 4),
+                leapt[leapt.length - 1], off.find(leap => leap >= 0),
+                far[0].x - far[1].x, Trots.way(1920, 54, { gait: Mail.DRAWN.bears, stops: true,
+                    slowdown: 1 }).every(step => Mail.DRAWN.bears.includes(step.pose))],
+            [true, true, 3, 0, 10, true]);
         // A drawing's frames, counted as the paces change under it.
         const each = far.reduce((runs, step, at) => {
             const frames = Math.round(step.ms / Trots.TICK);
@@ -653,8 +670,14 @@ QtObject {
             [stood(54, -1), "unloads"]);
         // A stand at each end: 300 pixels, a top's width on his laptop at
         // most 1,280, and across his monitor's 3,840 finer ones.
-        const between = span => Trots.way(54 + span, 54,
-            { gait: Mail.DRAWN.posts, starts: true, stops: true, slowdown: 1 });
+        const between = span => Trots.way(54 + span, 54, { gait: Mail.DRAWN.posts,
+            gallops: Mail.DRAWN.gallops, starts: true, stops: true, slowdown: 1 });
+        // A drawing's place in his trot's eight or his gallop's four, and
+        // whether one follows another in the same gait.
+        const placed = pose => [Mail.DRAWN.posts, Mail.DRAWN.gallops]
+            .map(gait => gait.indexOf(pose));
+        const next = (was, now) => [8, 4].every((turns, gait) => placed(was)[gait] < 0
+            || placed(now)[gait] < 0 || placed(now)[gait] === (placed(was)[gait] + 1) % turns);
         const runs = steps => steps.reduce((all, step, at) => {
             const frames = Math.round(step.ms / Trots.TICK);
             return at > 0 && steps[at - 1].pose === step.pose
@@ -664,11 +687,16 @@ QtObject {
         const spans = Array.from({ length: 1200 }, (_, span) => span + 25);
         const beat = spans.map(span => runs(between(span)));
         expect("between two stands no stride is skipped, none shown under two frames or over five",
-            [beat.every(all => all.every(([pose], at) => at === 0 || Mail.DRAWN.posts.indexOf(pose)
-                === (Mail.DRAWN.posts.indexOf(all[at - 1][0]) + 1) % 8)),
+            [beat.every(all => all.every(([pose], at) => at === 0 || next(all[at - 1][0], pose))),
                 Math.min(...beat.map(all => Math.min(...all.map(run => run[1])))),
                 Math.max(...beat.map(all => Math.max(...all.map(run => run[1]))))],
             [true, 2, 5]);
+        const leapt = span => runs(between(span)).map(run => Mail.DRAWN.gallops.indexOf(run[0]))
+            .filter(leap => leap >= 0);
+        expect("a wide top's middle he gallops, off in its first drawing and down from its last",
+            [spans.every(span => leapt(span).length === 0 || (leapt(span).length >= 4
+                && leapt(span)[0] === 0 && leapt(span)[leapt(span).length - 1] === 3)),
+                leapt(480).length, leapt(700).length > 8], [true, 0, true]);
         expect("300 pixels along her top take him under four seconds, 1,200 under eight",
             [Trots.lasts(between(300)) < 4000, Trots.lasts(between(1200)) < 8000,
                 between(300)[between(300).length - 1].pose], [true, true,
