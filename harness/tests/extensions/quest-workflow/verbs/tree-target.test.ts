@@ -10,6 +10,7 @@ import {
 	registerTreeProvider,
 } from "../../../../lib/core/tree/index.ts";
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
+import { harnessLogPath } from "../../../../lib/internal/quest/documents/harness-log.ts";
 import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
 import { displayPath } from "../../../../lib/ui/path.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
@@ -214,6 +215,14 @@ function recordsOn(state: { questDir: string | null }): string[] {
 	);
 }
 
+/** The paths of the trees the quest notes a release was blocked on. */
+function blockedOn(state: { questDir: string | null }): string[] {
+	const readme = readFileSync(join(state.questDir ?? "", "README.md"), "utf8");
+	return (parseQuestFrontMatter(readme)?.frontMatter.pendingPrune ?? []).map(
+		(one) => one.path,
+	);
+}
+
 /**
  * A loaded quest whose record of the tree at `path` names each of
  * `hosts`, as a quest moved between machines reads where its tree's
@@ -263,6 +272,12 @@ describe("a tree the quest cut whose record names other machines only", () => {
 			`${moved} on kestrel`,
 			`${moved} on osprey`,
 		]);
+		expect(
+			readFileSync(harnessLogPath(state.questDir ?? ""), "utf8"),
+			"the harness log says what went and what stays",
+		).toContain(
+			`Released tree at ${moved} from this machine; the quest's records of it on kestrel and osprey stay, theirs to release, though the folder each names may no longer stand there.`,
+		);
 	});
 
 	it("is the only tree, when none is named", async () => {
@@ -283,14 +298,15 @@ describe("a tree the quest cut whose record names other machines only", () => {
 		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
 	});
 
-	it("stays where its provider refuses it, as over a change", async () => {
+	it("stays where its provider refuses it, as over a change, and goes once that is mended", async () => {
+		let changed = true;
 		registerTreeProvider({
 			id: "recording",
 			priority: 100,
 			appliesTo: () => true,
 			create: async () => ({ path: "", providerId: "recording" }),
 			release: async () => {
-				throw new Error("The tree holds uncommitted changes.");
+				if (changed) throw new Error("The tree holds uncommitted changes.");
 			},
 		});
 		const moved = join(tmpRoot, "moved");
@@ -308,6 +324,17 @@ describe("a tree the quest cut whose record names other machines only", () => {
 				"Tree release blocked: The tree holds uncommitted changes.",
 			);
 		}
+		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
+		expect(blockedOn(state)).toEqual([moved]);
+
+		changed = false;
+		const again = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: moved,
+		});
+
+		expect(again).toMatchObject({ ok: true });
+		expect(blockedOn(state)).toEqual([]);
 		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
 	});
 

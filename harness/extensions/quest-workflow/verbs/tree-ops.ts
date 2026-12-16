@@ -24,6 +24,8 @@ import {
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
 import {
+	machinesNaming,
+	standsHereUnrecorded,
 	treePlace,
 	treesHere,
 } from "../../../lib/internal/quest/workspace/tree-place.ts";
@@ -471,7 +473,12 @@ export async function treeRelease(
 	);
 	if (!chosen.ok) return refuse(chosen.reason);
 	const target = chosen.tree;
-	const refused = notOursToChange(target, "release", params.force === true);
+	// A tree moved here under the record of the machine it left goes
+	// through the release this machine's own does, and no record goes.
+	const moved = standsHereUnrecorded(target, listing.trees);
+	const refused = moved
+		? undefined
+		: notOursToChange(target, "release", params.force === true);
 	if (refused) return refuse(refused);
 	// A tree whose folder is already gone, given back some other way,
 	// leaves only its record, and dropping that deletes nothing, so no
@@ -614,6 +621,9 @@ export async function treeRelease(
 		end?.settled();
 		heard?.settled();
 	}
+	if (moved) {
+		return releasedFromHere(state, target.path, listing.trees, told(), said);
+	}
 	const removal = removeTreeFromQuest(state.questDir, target.path);
 	if (!removal.ok) return refuse(`${removal.reason}${told()}`);
 	setPendingPrune(state.questDir, null, { clearPath: target.path });
@@ -624,6 +634,41 @@ export async function treeRelease(
 		path: target.path,
 		prunesSaid: said,
 	});
+}
+
+/**
+ * What is said of a tree released here that only other machines'
+ * records name: its folder went and every record stays, each for its
+ * own machine to release. A record that stays is not word that a
+ * folder stands there, since the tree may have been moved from it, so
+ * the answer says that too, for whoever reads the quest's trees next.
+ */
+function releasedFromHere(
+	state: QuestState,
+	path: string,
+	trees: readonly QuestTree[],
+	also: string,
+	said: PruneSaid[],
+): QuestResult {
+	if (!state.questDir) return refuse("Load a quest first.");
+	const machines = machinesNaming(path, trees);
+	const named =
+		machines.length > 1
+			? `${machines.slice(0, -1).join(", ")} and ${machines.at(-1)}`
+			: machines[0];
+	const stay =
+		machines.length === 1
+			? `record of it on ${named} stays, its to release, though the folder it names`
+			: `records of it on ${named} stay, theirs to release, though the folder each names`;
+	setPendingPrune(state.questDir, null, { clearPath: path });
+	logHarnessEntry(
+		state,
+		`Released tree at ${path} from this machine; the quest's ${stay} may no longer stand there.`,
+	);
+	return ok(
+		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The quest's ${stay} may no longer stand there.${also}`,
+		{ path, prunesSaid: said, recordedOn: machines },
+	);
 }
 
 /**
