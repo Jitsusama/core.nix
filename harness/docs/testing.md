@@ -495,7 +495,10 @@ what its gate judges by is gone, names no path or has a line no
 file answers, no pass asked again stands at the repository's own
 gate: the head is made again on main, and the line says which of
 the three it was. The last is main's to mend, since the rebase
-holds only until main next moves the package beside a head. For
+holds only until main next moves the package beside a head. The
+three are asked only of a run main moved the package under: a run
+main stood still under writes its pass, and the repository's own
+gate refuses it later for the same cause. For
 the rest asking again is the cure, as for a whole gate
 begun on a main that had moved the package past the head where main
 has since put it back: the gate asked again judges beside one main.

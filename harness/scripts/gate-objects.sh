@@ -636,8 +636,8 @@ gate_first() {
 #   for a path both moved the repository's own gate weighs nothing;
 # - git makes one tree of origin's main and the commit asked: a
 #   file under a folder's name on one side, where the other put a
-#   file of that name, shares no path and merges no better, and
-#   only merge-gate.sh, which ran before main moved, refuses it;
+#   file of that name, shares no path and merges no better. It is
+#   asked only here, of a run main moved the package under;
 # - the check held nothing against the base (gate_held): what an
 #   older main's checkout excused, the commit that landed may have
 #   mended;
@@ -743,7 +743,7 @@ judged_from() {
 gate_passed() {
   local gate=$1 log began=${gate_whole%% *} rest=${gate_whole#* }
   local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
-  local held="not said" why=("" "" "it moved a path of $GATE_FOLDER the commit moved too" "git can't merge the two" "its list of what its gate judges by, $GATE_FOLDER/scripts/judged-by-main.txt, is gone, names no path or has a line that names no file it holds, which is origin's main's to mend")
+  local held="not said" why=("" "" "it moved a path of $GATE_FOLDER the commit moved too" "git can't merge the two" "its list of what a gate judges by, $GATE_FOLDER/scripts/judged-by-main.txt, is gone, names no path or has a line naming no file, which is main's to mend")
   if [[ $rest == *" "* ]]; then began_on=${rest#* }; fi
   case $gate_held in
     nothing) held=nothing ;;
