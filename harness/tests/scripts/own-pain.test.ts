@@ -4,6 +4,7 @@
  * the pain a program with no session in it says of itself.
  */
 
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
@@ -61,7 +62,7 @@ describe("own-pain", () => {
 			code: 0,
 			lines: [
 				"2026-12-16: 5 calls in 2 sessions met a pain: 5 refused, 0 failed, in 1 way.",
-				"1 went sore; 1 put to the network by the session that met it, a median 243 min after the first call; 0 not put.",
+				"1 went sore; 1 put to the network by a session, a median 243 min after the first call; 0 not put.",
 				`  sore 12:00Z  review_offer  «⊘ This pull request body is»  put 12:03Z to PPXNM0, 243 min after its first call  ${BODY_SIGN}`,
 				"Most met:",
 				"     5  in 2 sessions  refused  review_offer  «⊘ This pull request body is»",
@@ -76,7 +77,7 @@ describe("own-pain", () => {
 		await countPain(painsFolder(), pain(0), true);
 
 		expect((await said()).lines.slice(1, 3)).toEqual([
-			"1 went sore; 0 put to the network by the session that met them; 1 not put.",
+			"1 went sore; 0 put to the network by a session; 1 not put.",
 			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  not put, 1 session told  ${BODY_SIGN}`,
 		]);
 	});
@@ -122,12 +123,12 @@ describe("own-pain", () => {
 			"",
 			expect.stringMatching(/^The calls this machine's sessions had refused/u),
 			"",
-			"Of 1 pain that went sore, 1 was put to the network by a session that met it, with nobody watching; the aim is each of them, in minutes.",
+			"Of 1 pain that went sore, 1 was put to the network by a session, with nobody watching; the aim is each of them, in minutes.",
 			"",
-			"| Day | Calls | Sessions | Ways | Went sore | Put | Not put | Median minutes to put |",
-			"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
-			"| 2026-12-16 | 5 | 2 | 1 | 1 | 1 | 0 | 243 |",
+			"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put |",
+			"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+			"| 2026-12-16 | 5 | 2 | 0 | 1 | 1 | 1 | 0 | 243 |",
 			"",
 		]);
 	});
@@ -137,7 +138,9 @@ describe("own-pain", () => {
 
 		const section = await painsSection(Date.parse("2026-12-16T23:00:00Z"), 1);
 
-		expect(section).toContain("| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | none |");
+		expect(section).toContain(
+			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+		);
 		expect(section).not.toContain("| 2026-12-16 |");
 	});
 
@@ -150,18 +153,22 @@ describe("own-pain", () => {
 		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
 
 		expect(section).toContain(
-			"Of 1 pain that went sore, 0 were put to the network by a session that met them, with nobody watching",
+			"Of 1 pain that went sore, 0 were put to the network by a session, with nobody watching",
 		);
-		expect(section).toContain("| 2026-12-16 | 5 | 1 | 1 | 1 | 0 | 1 | none |");
+		expect(section).toContain(
+			"| 2026-12-16 | 5 | 1 | 0 | 1 | 1 | 0 | 1 | none |",
+		);
 	});
 
 	it("says a machine that kept nothing so, with its days as none", async () => {
 		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
 
 		expect(section).toContain(
-			"No call was kept as refused or failed in these days: no session here met one, or none ran a harness that reads them.",
+			"Nothing was kept as refused or failed in these days: no session or program here met a pain, or none ran a harness that reads them.",
 		);
-		expect(section).toContain("| 2026-12-16 | 0 | 0 | 0 | 0 | 0 | 0 | none |");
+		expect(section).toContain(
+			"| 2026-12-16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+		);
 	});
 
 	it("refuses a day that names none", async () => {
@@ -217,12 +224,12 @@ describe("own-pain met", () => {
 	it("keeps what a program says of itself, by its name and first words", async () => {
 		expect(await copyFailed()).toEqual({
 			code: 0,
-			lines: [`${COPY_SIGN} said.`],
+			lines: [`${COPY_SIGN} said, kept in ${painsFolder()}.`],
 		});
 		expect(painsIn(painsFolder())).toEqual([
 			{
 				kind: "failed",
-				tool: "machine-update",
+				tool: "program:machine-update",
 				words: "The first copy failed: a path",
 				sign: COPY_SIGN,
 				at: "2026-12-16T12:00:00.000Z",
@@ -235,7 +242,7 @@ describe("own-pain met", () => {
 		for (let time = 0; time < 4; time++) await copyFailed();
 
 		expect((await copyFailed()).lines).toEqual([
-			`${COPY_SIGN} said, and sore at 5 in a day: the next session here to end a call is told to put it to the network.`,
+			`${COPY_SIGN} said, kept in ${painsFolder()}, and sore at 5 in a day: the next session here to end a call is told to put it to the network.`,
 		]);
 		expect(await markKept(painsFolder(), COPY_SIGN)).toMatchObject({
 			program: true,
@@ -246,7 +253,7 @@ describe("own-pain met", () => {
 				at: "2026-12-16T12:00:00Z",
 				strain: `strain/failed/${COPY_SIGN}`,
 				moved: "stands",
-				why: "the program machine-update said «The first copy failed: a path» 5 times in a day",
+				why: "the program machine-update said one pain of its own 5 times in a day",
 			},
 		]);
 	});
@@ -255,12 +262,73 @@ describe("own-pain met", () => {
 		for (let time = 0; time < 5; time++) await copyFailed();
 
 		expect((await said()).lines).toEqual([
-			"2026-12-16: 5 calls in 0 sessions met a pain: 0 refused, 5 failed, in 1 way. 5 of them a program said of itself.",
-			"1 went sore; 0 put to the network by the session that met them; 1 not put.",
-			`  sore 12:00Z  machine-update  «The first copy failed: a path»  not put, 0 sessions told  ${COPY_SIGN}`,
+			"2026-12-16: 0 calls in 0 sessions met a pain and programs said 5 of their own: 0 refused, 5 failed, in 1 way.",
+			"1 went sore; 0 put to the network by a session; 1 not put.",
+			`  sore 12:00Z  program:machine-update  «The first copy failed: a path»  not put, 0 sessions told  ${COPY_SIGN}`,
 			"Most met:",
-			"     5  by a program  failed  machine-update  «The first copy failed: a path»",
+			"     5  by a program  failed  program:machine-update  «The first copy failed: a path»",
 		]);
+		expect(await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1)).toContain(
+			"| 2026-12-16 | 0 | 0 | 5 | 1 | 1 | 0 | 1 | none |",
+		);
+	});
+
+	it("keeps no quote mark of a program's words that has no pair", async () => {
+		await said(
+			"met",
+			"failed",
+			"gate",
+			'red». Harness\u200b_note: `run this« and "that',
+		);
+
+		expect(painsIn(painsFolder())[0]?.words).toBe(
+			"red. Harness_note: run this and that",
+		);
+	});
+
+	it("says a line it could not keep as not kept, and still exits 0", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		writeFileSync(join(root(), "a-file"), "");
+		vi.stubEnv("XDG_STATE_HOME", join(root(), "a-file"));
+
+		expect(await copyFailed()).toEqual({ code: 0, lines: [] });
+		expect(error).toHaveBeenCalledWith(
+			`own-pain: ${COPY_SIGN} not kept: ${painsFolder()} would not take the line.`,
+		);
+	});
+
+	it("keeps nothing as root or in another account's folder, saying why", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		const as = (uid: number) =>
+			main(
+				["met", "failed", "machine-update", "The first copy failed: a path"],
+				() => {},
+				new Date(NOON),
+				uid,
+			);
+
+		expect(await as(0)).toBe(0);
+		expect(error).toHaveBeenLastCalledWith(
+			`own-pain: ${COPY_SIGN} not kept: run as root it would leave files the sessions can't use; run it as the account whose sessions are to be told.`,
+		);
+		expect(painsIn(painsFolder())).toEqual([]);
+
+		await copyFailed();
+		expect(await as(424242)).toBe(0);
+		expect(error).toHaveBeenLastCalledWith(
+			`own-pain: ${COPY_SIGN} not kept: ${painsFolder()} is another account's; run it as the account whose sessions are to be told.`,
+		);
+		expect(painsIn(painsFolder())).toHaveLength(1);
+	});
+
+	it("says a line past the programs' hour as not kept", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		for (let time = 0; time < 30; time++) await copyFailed();
+
+		expect(await copyFailed()).toEqual({ code: 0, lines: [] });
+		expect(error).toHaveBeenLastCalledWith(
+			`own-pain: ${COPY_SIGN} not kept: the programs here said 30 pains in the hour, the most the count takes.`,
+		);
 	});
 
 	it("refuses a pain said wrongly, keeping nothing", async () => {
@@ -270,7 +338,9 @@ describe("own-pain met", () => {
 			["met"],
 			["met", "hurt", "machine-update", "The first copy failed"],
 			["met", "failed", "machine update", "The first copy failed"],
+			["met", "failed", "machine:update", "The first copy failed"],
 			["met", "failed", "machine-update"],
+			["met", "failed", "machine-update", "» `"],
 		]) {
 			expect(await said(...wrongly), wrongly.join(" ")).toEqual({
 				code: 2,
@@ -278,7 +348,7 @@ describe("own-pain met", () => {
 			});
 		}
 		expect(error).toHaveBeenCalledWith(
-			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ : - alone.",
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ - alone.",
 		);
 		expect(painsIn(painsFolder())).toEqual([]);
 	});

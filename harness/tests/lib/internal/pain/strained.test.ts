@@ -7,7 +7,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PROGRAM } from "../../../../lib/internal/pain/kept.ts";
 import type { Sore } from "../../../../lib/internal/pain/sore.ts";
 import {
 	keepPainMove,
@@ -16,7 +15,14 @@ import {
 } from "../../../../lib/internal/pain/strained.ts";
 import { strainsKept } from "../../../../lib/mesh/strain.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { BODY_SIGN, BODY_WORDS, NOON, pain } from "./support/seeded.ts";
+import {
+	BODY_SIGN,
+	BODY_WORDS,
+	COPY_PROGRAM,
+	copyFailed,
+	NOON,
+	pain,
+} from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-strained-");
 
@@ -40,22 +46,22 @@ describe("a sore pain as a strain", () => {
 		);
 	});
 
-	it("says why it stands in the tool, its words and how often", () => {
+	it("says why it stands in the tool or the program and how often, and none of its words", () => {
 		expect(soreWhy(sore)).toBe(
-			"review_offer refused «⊘ This pull request body is» 5 times in a day, in 3 sessions",
+			"review_offer refused the same way 5 times in a day, in 3 sessions",
 		);
 		expect(
 			soreWhy({
 				...sore,
 				kind: "failed",
-				tool: "machine-update",
+				tool: COPY_PROGRAM,
 				words: "The first copy failed: a path",
-				sessions: 1,
-				lines: [pain(0, { session: PROGRAM })],
+				sessions: 0,
+				lines: [copyFailed(0)],
 				program: true,
 			}),
 		).toBe(
-			"the program machine-update said «The first copy failed: a path» 5 times in a day",
+			"the program machine-update said one pain of its own 5 times in a day",
 		);
 	});
 
@@ -66,7 +72,12 @@ describe("a sore pain as a strain", () => {
 			NOON,
 			folder(),
 		);
-		await keepPainMove(sore, { moved: "putting" }, NOON + 1000, folder());
+		await keepPainMove(
+			sore,
+			{ moved: "unneeded", why: "a run  ended\nwith nothing put" },
+			NOON + 1000,
+			folder(),
+		);
 		await keepPainMove(
 			sore,
 			{ moved: "needed", took: "PPXNM0" },
@@ -79,12 +90,13 @@ describe("a sore pain as a strain", () => {
 				at: "2026-12-16T12:00:00Z",
 				strain: `strain/refused/${BODY_SIGN}`,
 				moved: "stands",
-				why: "review_offer refused «⊘ This pull request body is» 5 times in a day, in 3 sessions",
+				why: "review_offer refused the same way 5 times in a day, in 3 sessions",
 			},
 			{
 				at: "2026-12-16T12:00:01Z",
 				strain: `strain/refused/${BODY_SIGN}`,
-				moved: "putting",
+				moved: "unneeded",
+				why: "a run ended with nothing put",
 			},
 			{
 				at: "2026-12-16T12:03:00Z",

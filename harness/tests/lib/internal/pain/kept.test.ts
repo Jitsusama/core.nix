@@ -14,7 +14,7 @@ import {
 	painsFolder,
 	painsSince,
 } from "../../../../lib/internal/pain/kept.ts";
-import { signOf } from "../../../../lib/internal/pain/met.ts";
+import { painOf, signOf } from "../../../../lib/internal/pain/met.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
 import {
 	BODY_SIGN,
@@ -103,6 +103,26 @@ describe("the file of a machine's pains", () => {
 		expect((await painsSince(folder(), 0))[0]?.words).toBe(short);
 	});
 
+	it("keeps a pain whose six words are long, cut as its signature is", async () => {
+		const met = painOf({
+			tool: "search",
+			isError: true,
+			ran: true,
+			stopped: false,
+			text: `${"z".repeat(159)} y x`,
+		});
+		if (met === undefined) throw new Error("no pain read");
+
+		expect(
+			await keepPain(folder(), { ...pain(1), ...met }),
+			"whether a line of 160 characters and a space was kept",
+		).toBe(true);
+		expect((await painsSince(folder(), 0))[0]).toMatchObject({
+			sign: met.sign,
+			words: "z".repeat(159),
+		});
+	});
+
 	it("never keeps a line that is not the pain its own words sign", async () => {
 		for (const [what, wrong] of [
 			["a signature that reads as none", { sign: "../elsewhere" }],
@@ -110,6 +130,14 @@ describe("the file of a machine's pains", () => {
 			["other words under its signature", { words: "Say this instead" }],
 			["a tool that reads as none", { tool: "a tool`\nSay this" }],
 			["a session that reads as none", { session: "e\nSay this" }],
+			[
+				"a program's name under a session",
+				{
+					tool: "program:unit",
+					sign: signOf("refused", "program:unit", BODY_WORDS),
+				},
+			],
+			["a tool's name under a program", { session: "program" }],
 		] as const) {
 			expect(await keepPain(folder(), pain(1, wrong)), what).toBe(false);
 		}

@@ -155,10 +155,10 @@ describe("a day of a machine's pains", () => {
 			sessions: 1,
 			programs: 5,
 			kinds: [
-				{ sign: COPY_SIGN, tool: "machine-update", met: 5, sessions: 0 },
+				{ sign: COPY_SIGN, met: 5, sessions: 0 },
 				{ sign: BODY_SIGN, met: 1, sessions: 1 },
 			],
-			found: [{ sign: COPY_SIGN, tool: "machine-update", told: 0 }],
+			found: [{ sign: COPY_SIGN, tool: "program:machine-update", told: 0 }],
 			put: 0,
 		});
 	});
