@@ -865,6 +865,7 @@ fn held(quest: &str, address: &str, here: bool, claims: &[&str]) -> feed::Claima
         address: address.to_owned(),
         session: format!("s-{address}"),
         live: here,
+        afar: false,
         realm: Some("work".to_owned()),
         changes: claims.iter().map(|each| (*each).to_owned()).collect(),
         events: Vec::new(),
