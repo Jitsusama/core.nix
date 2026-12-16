@@ -25,11 +25,11 @@ use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
 mod acts;
 pub use acts::{Act, Acting};
 mod arrange;
-pub use arrange::Arrange;
+pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
-pub use asked::{Asked, Asker, Behind};
+pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod business;
@@ -57,6 +57,8 @@ pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 pub mod relayed_ended;
+mod saying;
+pub use saying::Saying;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -458,10 +460,8 @@ pub enum Request {
         /// At most this many.
         limit: usize,
     },
-    /// Send a message on the mesh, as a session would, or into another
-    /// realm by a flow, when it names one. A crossing is answered in
-    /// [`Answer`]'s shape, since it may be refused.
-    Send(Draft),
+    /// Send a message on the mesh, as [`Saying`] says it.
+    Send(Saying),
     /// The realms this realm's messages may go to, by its flows.
     Flows,
     /// Take a message another realm's node on this machine hands across
@@ -670,14 +670,14 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
-    /// Keep what the person bids on a change, as a surface the node
-    /// proves asks it ([`Bid`]); answered [`Response::Bidding`].
+    /// Keep what the person bids on a change ([`Bid`]); answered [`Response::Bidding`].
     Bid(Bid),
     /// Keep a bidding a link of this node's heard, as [`Bidden`] says.
     Bidden(Bidden),
-    /// Keep what the person arranges with an author, as a surface the
-    /// node proves asks it ([`Arrange`]); answered [`Response::Arrangement`].
+    /// Keep what the person arranges with an author ([`Arrange`]).
     Arrange(Arrange),
+    /// Keep an arrangement a link of this node's heard ([`Arranged`]).
+    Arranged(Arranged),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1122,25 +1122,25 @@ pub struct Start {
     /// The cell the book of the machine it left names the starter of
     /// the session this start carries in, where it is a carry's
     /// arrival: `{"cell": ADDRESS}`, as the node that carries the
-    /// session read its own book of starts of the hold the session
-    /// left, which of a session a carry brought to it is the word it
-    /// kept of the node before. Never the asker's word: a node drops
-    /// whatever a client or a worker's session hands it here and
-    /// says its own, or none, and a node it is relayed to keeps it
-    /// only of a carry's arrival from the machine that relayed it,
-    /// asked by the end holding its claim on that machine over a
-    /// link whose key proved that one, or where its own carry of
-    /// that session there kept the same cell. One left out says
-    /// nothing, as
-    /// a node from before it says nothing, and anything but a cell
-    /// that could be an address is read as none, costing the start
-    /// this word alone.
+    /// session read its own book of the hold the session left, which
+    /// of a session carried to it is the word it kept of the node
+    /// before. Never the asker's word: a node drops whatever a client
+    /// or a worker's session hands it here and says its own, or none,
+    /// and a node it is relayed to keeps it only of a carry's arrival
+    /// from the machine that relayed it, asked by the end holding its
+    /// claim on that machine over a link whose key proved that one, or
+    /// where its own carry of that session there kept the same cell.
+    /// One left out says nothing, and anything but a cell that could
+    /// be an address is read as none, costing the start this word alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "Maker::a_cell_or_none"
     )]
     pub starter: Option<Maker>,
+    /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
+    #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
+    pub arrival_kept: ArrivalKept,
     /// Asked of the node that keeps the session, not of the machine
     /// it starts on: that nobody attends the session this starts, so
     /// whatever it would put to the person it holds back. The node
@@ -2241,7 +2241,7 @@ pub enum Response {
     },
     /// The bidding the node keeps of a [`Request::Bid`], its person and
     /// its instant with it.
-    Bidding(crate::record::bidding::Bidding),
+    Bidding(Box<crate::record::bidding::Bidding>),
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),

@@ -216,6 +216,26 @@ async function standingIn(): Promise<string[]> {
 	return folders.filter((folder) => folder !== undefined);
 }
 
+/**
+ * What a run's line says of the boot it judged by: when the machine
+ * says it began, or null where it says none, as a Mac whose sysctl
+ * gives no answer. A run with none keeps every park marker and every
+ * parked session's trees, so the line is where that shows.
+ */
+function bootedSaid(booted: Booted = machineBooted): Record<string, unknown> {
+	const at = booted();
+	return { booted: at === undefined ? null : new Date(at).toISOString() };
+}
+
+/**
+ * What a run's line says of the signs it was judged by: the parks whose
+ * folders kept nothing, then the boot. One call, so the session's sweep
+ * file, at the most lines a file may hold, spends one line on them.
+ */
+export function signsSaid(passed: ParkedPassed): Record<string, unknown> {
+	return { ...parkedSaid(passed), ...bootedSaid() };
+}
+
 /** When this boot began, where the machine will say. */
 function bootedAt(): { bootedAt?: number } {
 	const at = machineBooted();

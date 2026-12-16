@@ -13,10 +13,16 @@
 //! own web ([`super`]), and never ends or begins anything: a loaded
 //! machine presents late.
 //!
+//! A start that runs late is no stall, and is told from one by
+//! what its program uses of the processor ([`super::works`]): a
+//! count is judged at the bound where its program has stood still,
+//! and where it works once it stands still or three minutes are
+//! over, whichever is first.
+//!
 //! The look comes in time by a timer of the wait's own: one task at
 //! the most a node, armed only while a count waits and gone when
-//! none does, that sleeps to the earliest judgement and makes the
-//! look the node makes as what is held changes
+//! none does, that sleeps to the earliest read or judgement and
+//! makes the look the node makes as what is held changes
 //! ([`Holdings::let_go_ended`]). A count begins at a close or at
 //! that look, so no look on a pace is added.
 //!
@@ -38,17 +44,19 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use super::super::stands::ending;
-use super::super::{Holdings, Present};
+use super::super::{Held, Holdings, Present};
 use super::Became;
+use super::works::{Found, Works};
 use crate::declared::Kind;
 use crate::forage;
 use crate::node::{Shared, stood};
 use crate::store::{Reading, Store};
 
 /// How long a hold's program runs with nothing presenting in it
-/// before the session that hung up there is judged not presenting:
-/// three times the fifteen seconds a start on a loaded worker machine
-/// takes to present.
+/// before the session that hung up there is judged not presenting,
+/// where that program stands still ([`super::works`]): three times
+/// the fifteen seconds a start on a loaded worker machine takes to
+/// present.
 pub(in crate::node) const NOT_PRESENTING_AFTER: Duration = Duration::from_secs(45);
 
 /// How long after a finding told of a hold none more is, and how
@@ -83,7 +91,12 @@ impl Counted {
         }
     }
 
-    /// When it is judged.
+    /// When it began, by the node's own count of time.
+    pub(super) fn since(&self) -> Instant {
+        self.since
+    }
+
+    /// When it is judged, whatever its hold's program uses.
     fn judged_at(&self) -> Instant {
         self.since + NOT_PRESENTING_AFTER
     }
@@ -114,10 +127,10 @@ pub(in crate::node::worker) struct Closed {
     /// before left ([`super::before`]), so its judgement alone is
     /// told, and no time its session hung up at.
     pub(super) unseen: bool,
-    /// Whether its session's record says it is not presenting, as it
-    /// does from the judgement until its hold presents, parks or
-    /// ends.
-    said: bool,
+    /// What the judge found of its count as it judged it, from when
+    /// its session's record says it is not presenting, as it does
+    /// until its hold presents, parks or ends.
+    found: Option<Found>,
 }
 
 impl Closed {
@@ -128,7 +141,7 @@ impl Closed {
             counted: Some(Counted::now()),
             told: false,
             unseen: false,
-            said: false,
+            found: None,
         }
     }
 
@@ -150,10 +163,15 @@ impl Closed {
     }
 
     /// Whether it is to be told now that nothing presents in its
-    /// hold, as a look finds that hold living: its count is over and
-    /// nothing was told of it since.
-    pub(super) fn due(&mut self) -> bool {
-        !self.told && self.counts().over()
+    /// hold, as a look finds that hold living: its count was judged
+    /// and nothing was told of it since.
+    pub(super) fn due(&self) -> bool {
+        !self.told && self.found.is_some()
+    }
+
+    /// What the judge found of its count, once it judged it.
+    pub(super) fn found(&self) -> Option<Found> {
+        self.found
     }
 
     /// Has it wait on nothing, as its hold is found parked: a parked
@@ -161,7 +179,7 @@ impl Closed {
     /// Its record says it no more ([`Holdings::settle`]).
     pub(super) fn rests(&mut self) {
         self.counted = None;
-        self.said = false;
+        self.found = None;
     }
 
     /// Whether its count has run [`PACE`] past its judgement, past
@@ -195,6 +213,9 @@ pub(in crate::node::worker) struct Judge {
     /// What the node before this one left, waited on until it is
     /// taken up ([`super::before`]).
     pub(super) before: super::before::Before,
+    /// What each hold's program that is counted was last seen to
+    /// have used.
+    pub(super) works: Works,
     /// The look armed for the earliest judgement, and when it comes.
     look: Option<(Instant, tokio::task::AbortHandle)>,
     /// Held by whoever makes a look, for as long as it is made.
@@ -204,6 +225,19 @@ pub(in crate::node::worker) struct Judge {
     /// The wake of each hold that lies here in which a connection
     /// held a session since this node began.
     named: HashSet<String>,
+}
+
+impl Held {
+    /// Each count still to be judged, by its hold's wake: of a close
+    /// that stands, and of a presence the node before left.
+    pub(super) fn waits(&self) -> Vec<(String, Counted)> {
+        let closes = (self.connections.values())
+            .filter(|one| one.stands && one.holding.is_some())
+            .filter_map(|one| Some((one.wake.clone()?, one.closed.as_ref()?)))
+            .filter(|(_, closed)| closed.found.is_none())
+            .filter_map(|(wake, closed)| Some((wake, closed.counted?)));
+        closes.chain(self.judge.before.counts()).collect()
+    }
 }
 
 impl Holdings {
@@ -218,36 +252,31 @@ impl Holdings {
     /// closes or one presents: the record of each session it said
     /// not presenting whose close stands so no more says it no more,
     /// at once ([`Shared::says_not_presenting`]); and the one look
-    /// is armed for the earliest count still to be judged, or put
-    /// down where none waits ([`Self::arms`]).
+    /// is armed for the earliest read or judgement of a count still
+    /// to be judged ([`Works::next`]), or put down where none waits
+    /// ([`Self::arms`]).
     pub(in crate::node::worker) fn settle<S: Store>(&self, shared: &Shared<S>) {
         let (said, next) = {
             let mut held = self.lock();
             let held = &mut *held;
             let of = (held.connections.values()).filter(|one| one.holding.is_some());
             (held.judge.named).extend(of.filter_map(|one| one.wake.clone()));
-            let closes = || {
-                (held.connections.values())
-                    .filter(|one| one.stands)
-                    .filter_map(|one| Some((one.holding.as_ref()?, one.closed.as_ref()?)))
-            };
-            let said: HashSet<String> = closes()
-                .filter(|(_, closed)| closed.said)
-                .map(|(holding, _)| holding.session.clone())
+            let said: HashSet<String> = (held.connections.values())
+                .filter(|one| one.stands)
+                .filter(|one| one.closed.is_some_and(|closed| closed.found.is_some()))
+                .filter_map(|one| Some(one.holding.as_ref()?.session.clone()))
                 .collect();
-            let waits = closes()
-                .filter(|(_, closed)| !closed.said)
-                .filter_map(|(_, closed)| closed.counted);
+            let waits = held.waits();
+            held.judge.works.keeps(&waits);
+            let works = &held.judge.works;
+            let waits = (waits.iter()).map(|(wake, counted)| works.next(wake, *counted));
             let unnamed = (held.judge.unnamed.values())
                 .filter(|one| !one.told)
-                .map(|one| one.counted);
+                .map(|one| one.counted.judged_at());
             // One already over waits on the looks the node makes:
             // a look armed for it would be made again at once.
             let now = Instant::now();
-            let left = held.judge.before.counts();
-            let next = waits.chain(unnamed).chain(left);
-            let next = next.map(|count| count.judged_at());
-            (said, next.filter(|at| *at > now).min())
+            (said, waits.chain(unnamed).filter(|at| *at > now).min())
         };
         for session in shared.said_not_presenting() {
             if !said.contains(&session) {
@@ -417,8 +446,9 @@ fn tells_asker<S: Store>(shared: &Shared<S>, held: &str, counted: Counted) {
 
 impl<S: Store> Present<'_, S> {
     /// Judges what this connection stands for, as a look finds its
-    /// hold living: where its count is over, its session's record
-    /// says it is not presenting, from then until its hold presents,
+    /// hold living: where its count is over by what its hold's
+    /// program uses ([`Works::found`]), its session's record says
+    /// it is not presenting, from then until its hold presents,
     /// parks or ends ([`Holdings::settle`]), and whoever its web
     /// names is told, once a close ([`Self::tell`]). A count not yet
     /// begun, of a hold found woken, begins here. The record waits
@@ -428,6 +458,7 @@ impl<S: Store> Present<'_, S> {
     pub(in crate::node::worker) fn judge(&self, read: &mut Option<Arc<Reading>>) {
         let first = {
             let mut held = self.holdings.lock();
+            let held = &mut *held;
             let Some(connection) = held.connections.get_mut(&self.id) else {
                 return;
             };
@@ -435,18 +466,25 @@ impl<S: Store> Present<'_, S> {
                 return;
             };
             let counted = closed.counts();
-            if !counted.over() {
-                return;
+            let first = closed.found.is_none();
+            if first {
+                closed.found = match connection.wake.as_deref() {
+                    Some(wake) => held.judge.works.found(wake, counted),
+                    None => counted.over().then_some(Found::Unread),
+                };
             }
-            let first = !std::mem::replace(&mut closed.said, true);
+            let Some(found) = closed.found else {
+                return;
+            };
             let holding = connection.holding.clone();
             let wake = connection.wake.clone();
-            (first.then_some(holding).flatten().zip(wake)).map(|(of, wake)| (of, wake, counted))
+            let of = first.then_some(holding).flatten().zip(wake);
+            of.map(|(of, wake)| (of, wake, counted, found))
         };
-        if let Some((answered, wake, counted)) = first {
+        if let Some((answered, wake, counted, found)) = first {
             let shared = self.shared;
             let reading = read.get_or_insert_with(|| shared.store.reading());
-            let stuck = super::web::stuck(shared, reading, &answered, &wake, counted);
+            let stuck = super::web::stuck(shared, reading, &answered, &wake, (counted, found));
             shared.says_not_presenting(&answered.session, Some(stuck));
         }
         self.tell(&Became::Unsaid, read);

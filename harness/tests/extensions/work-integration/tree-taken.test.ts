@@ -13,13 +13,11 @@ import {
 	constants,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -47,12 +45,14 @@ import {
 } from "../../core/work/support/sweep-live.ts";
 import { questIn } from "../../lib/internal/quest/support/discovery-tree.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 import { PARKED, parkedLog, parkShown as shownUnder } from "./park-shown.ts";
 
+const scratch = scratchFolder("tree-taken-told-");
 let home: string;
 
 beforeEach(() => {
-	home = mkdtempSync(join(tmpdir(), "tree-taken-told-"));
+	home = scratch();
 	vi.stubEnv("XDG_STATE_HOME", join(home, "state"));
 	vi.stubEnv("XDG_DATA_HOME", join(home, "data"));
 });
@@ -61,7 +61,6 @@ afterEach(() => {
 	disposeAll();
 	clearDiscoveryCache();
 	vi.unstubAllEnvs();
-	rmSync(home, { recursive: true, force: true });
 });
 
 /** Nothing on the machine works in any tree asked of. */
