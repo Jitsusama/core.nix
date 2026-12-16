@@ -147,6 +147,7 @@ fn help() -> Help {
             "the quests' own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
+        .option("--void-with WORDS", "what does a line said into the void")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -181,6 +182,7 @@ struct Args {
     switches: Option<PathBuf>,
     quests: Option<PathBuf>,
     map: Option<String>,
+    void: Option<Vec<String>>,
     socket: PathBuf,
 }
 
@@ -218,6 +220,7 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         switches: named("--switches"),
         quests: named("--quests"),
         map: said("--map"),
+        void: agents::void::words_of(said("--void-with").as_deref()),
         socket: needed("--socket")?,
     })
 }
@@ -684,6 +687,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
         Presses::by_the_shell(pressed),
+        args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);

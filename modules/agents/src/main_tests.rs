@@ -260,6 +260,7 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         told,
         (stood, Said::default()),
         no_presses(),
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -343,6 +344,7 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
         told,
         (stood, words.starts),
         no_presses(),
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -395,6 +397,7 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         told,
         (stood, Said::default()),
         no_presses(),
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");

@@ -172,6 +172,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         told,
         (starts, Said::default()),
         presses,
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");

@@ -745,6 +745,7 @@ gather {
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
     ./modules/pi/recall-reader/checks.nix
+    ./modules/pi/void-line/checks.nix
     ./modules/pi-keys/checks.nix
     ./modules/pi-packages/checks.nix
     ./modules/pineapple/checks.nix

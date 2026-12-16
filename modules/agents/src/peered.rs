@@ -22,6 +22,7 @@ use crate::sources::Heard;
 use crate::sprout;
 use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
+use crate::void;
 
 /// What answers the daemon's own asks that no connection is asked of:
 /// the ask, and the surface a press of a row's is said to the node as
@@ -55,8 +56,9 @@ impl Presses {
 /// The asks answered by the connection each came on: what only the
 /// shell may ask, each press of a row's (acts.rs's `PRESSED`), and
 /// whether the screen is shared, held by who said it.
-pub const PEERED: [&str; 16] = [
+pub const PEERED: [&str; 17] = [
     sprout::ASK,
+    void::ASK,
     places::ASK,
     offers::ASK,
     starts::TOLD,
@@ -298,7 +300,9 @@ impl Pace {
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
 /// says a key of his made it ([`pressed_on`]). Whether the screen is
-/// shared is held as [`Sharing`] says, and the loop told.
+/// shared is held as [`Sharing`] says, and the loop told. A line said
+/// into the void is done by the program `line` names, asked only for
+/// the shell (void.rs), on a thread of its own as a sprout is.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
@@ -306,6 +310,7 @@ pub fn sprouts_for_the_shell(
     told: mpsc::Sender<Heard>,
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
+    line: Option<Vec<String>>,
 ) {
     let pace = Mutex::new(Pace::default());
     let sharers = Mutex::new(Sharing::<asker::Process>::default());
@@ -335,6 +340,13 @@ pub fn sprouts_for_the_shell(
                     let _ = told.send(Heard::Sharing(sharing));
                 });
                 return Some(json!({"sharing": sharing}));
+            }
+            if said["ask"] == void::ASK {
+                return Some(void::answer(
+                    said,
+                    asker::the_shell(stream),
+                    line.as_deref(),
+                ));
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
@@ -404,6 +416,7 @@ pub fn sprouts_for_the_shell(
         "search",
         named::ASK,
         sprout::ASK,
+        void::ASK,
         places::ASK,
         offers::ASK,
         starts::TOLD,
