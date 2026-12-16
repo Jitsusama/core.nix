@@ -23377,8 +23377,8 @@ impl<S: Store> Shared<S> {
         // person's, and one parked before its program ran would otherwise
         // outlive every end but the person's here. Booked as the person's
         // whoever was judged to relay it, the node's own process too, so
-        // it counts toward no agent's limit and is never refused, as no
-        // start on this path ever was.
+        // it counts toward no agent's limit and the book refuses it
+        // nothing, as it refuses no start on this path.
         let booked = proven.then(|| {
             // No fence declared is kept, as for every relayed start,
             // since the machine that relayed it weighed it.
@@ -23391,7 +23391,7 @@ impl<S: Store> Shared<S> {
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
-        let started = match self.here(asked, fence, false, Some(relay)).await {
+        let started = match self.here_for(booked.as_ref(), asked, fence, relay).await {
             Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
