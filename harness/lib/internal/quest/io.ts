@@ -241,18 +241,26 @@ const WRITES = Symbol.for("agentic-harness.quest-writes");
 type WriteCount = Record<symbol, number | undefined>;
 
 /**
- * Where the process logs which quest folder each counted write landed
- * in, beside the count and shared the same way. A copy of this file
- * loaded before the log counts without logging, and one that logged a
- * quest's id alone logs elsewhere, each of which `questsWrittenSince`
+ * Where the process logs which quest each counted write landed in,
+ * beside the count and shared the same way. A copy of this file loaded
+ * before the log counts without logging, which `questsWrittenSince`
  * sees as a write it can't place.
  */
-const WRITTEN = Symbol.for("agentic-harness.quest-writes-placed-by-folder");
+const WRITTEN = Symbol.for("agentic-harness.quest-writes-placed");
 
-/** A counted write: the count it made, and the quest folder it landed in. */
+/**
+ * A counted write: the count it made, and the quest it landed in. A
+ * reload leaves a host with copies of this file from before `dir`
+ * beside this one, all on the one log: such a copy logs `quest` alone
+ * and reads nothing else, so both are kept and each copy places the
+ * other's writes.
+ */
 interface PlacedWrite {
 	readonly count: number;
-	readonly dir: string | undefined;
+	/** The outermost folder on the path named as a quest, by its id. */
+	readonly quest: string | undefined;
+	/** The quest folder nearest the file, as `questDirOf` names it. */
+	readonly dir?: string | undefined;
 }
 
 type WriteLog = Record<symbol, PlacedWrite[] | undefined>;
@@ -273,7 +281,7 @@ function wrote(path: string): void {
 	const log = logs[WRITTEN] ?? [];
 	logs[WRITTEN] = log;
 	const dir = questDirOf(path);
-	log.push({ count, dir });
+	log.push({ count, quest: questOf(path), dir });
 	if (log.length > WRITES_LOGGED) log.splice(0, log.length - WRITES_LOGGED);
 	const journal = dir === undefined ? undefined : questJournal();
 	if (dir !== undefined && journal !== undefined) noteQuestWrite(journal, dir);
@@ -325,11 +333,23 @@ function questDirOf(path: string): string | undefined {
 }
 
 /**
- * The quest folders this process wrote to since its count stood at
- * `since`, each as `questDirOf` names it, for the caller to place
- * under its quests root; none for writes outside any quest. Undefined
- * when a write since can't be placed: one counted by code that logs
- * nothing, or older than the log keeps.
+ * The outermost folder on `path` named as a quest, by its id: all a
+ * copy of this file from before `questDirOf` named the nearest reads
+ * of a write, and right wherever no quests root lies in such a folder.
+ */
+function questOf(path: string): string | undefined {
+	return path
+		.split(sep)
+		.find((part) => isId(part) && prefixOf(part) === "QEST");
+}
+
+/**
+ * Where this process wrote since its count stood at `since`, for the
+ * caller to place under its quests root (`entriesUnder`): each quest
+ * folder as `questDirOf` names it, and for a write an older copy of
+ * this file logged, the quest's id alone. None for writes outside any
+ * quest. Undefined when a write since can't be placed: one counted by
+ * code that logs nothing, or older than the log keeps.
  */
 export function questsWrittenSince(
 	since: number,
@@ -339,9 +359,12 @@ export function questsWrittenSince(
 	const log = (globalThis as WriteLog)[WRITTEN] ?? [];
 	const placed = log.filter((write) => write.count > since);
 	if (placed.length !== now - since) return undefined;
-	const dirs = new Set<string>();
-	for (const write of placed) if (write.dir) dirs.add(write.dir);
-	return dirs;
+	const places = new Set<string>();
+	for (const write of placed) {
+		const place = "dir" in write ? write.dir : write.quest;
+		if (place) places.add(place);
+	}
+	return places;
 }
 
 /**

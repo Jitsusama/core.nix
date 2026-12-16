@@ -583,7 +583,7 @@ function caughtUp(
 		void startSigning(questsRoot);
 	}
 	// A write to another root's quest names no entry of this one.
-	const wrote = entriesUnder(questsRoot, written ?? []);
+	const wrote = entriesUnder(questsRoot, written ?? [], slot.rootNames);
 	const names = new Set([...named, ...wrote]);
 	// Other processes' writes, by the journal; one that started afresh
 	// is read by a signing whose mark starts it again, begun no sooner

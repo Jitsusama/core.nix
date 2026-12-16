@@ -162,17 +162,30 @@ export function entryUnder(questsRoot: string, path: string): string {
 }
 
 /**
- * The root entries the paths in `paths` sit in: none for a path not
- * under the root, as a quest folder of another root's is.
+ * The root entries the places in `places` name. A path under the root
+ * names the entry it sits in, and a bare name, as a write an older
+ * copy of io.ts logged is, names itself.
+ *
+ * A path not under the root as the root is named may still be the
+ * root's by another name, as through a link. Given `held`, the root's
+ * own names, it names each of them that is a part of the path, so such
+ * a write is read at once as it was when a write was placed by its
+ * quest's id alone. A quest folder of another root's then names an
+ * entry only where the two hold one id, and that entry is read once
+ * more than it need be. With no `held` it names none.
  */
 export function entriesUnder(
 	questsRoot: string,
-	paths: Iterable<string>,
+	places: Iterable<string>,
+	held?: { has(name: string): boolean },
 ): Set<string> {
 	const names = new Set<string>();
-	for (const path of paths) {
-		const name = entryUnder(questsRoot, path);
-		if (name) names.add(name);
+	for (const place of places) {
+		const name = isAbsolute(place) ? entryUnder(questsRoot, place) : place;
+		const named = name
+			? [name]
+			: place.split(sep).filter((part) => held?.has(part));
+		for (const each of named) names.add(each);
 	}
 	return names;
 }
