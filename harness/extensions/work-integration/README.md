@@ -1479,13 +1479,29 @@ nobody committed.
 A record is a file a sandboxed command can write, so an `ended`
 is believed only as far as the record is. The sweeper takes one
 off a row it sees running, logs it as `rowEndedWrongly` and fails
-its unit for that run. Left as they are: a release or a reclaim
-removes a tree with git's own `worktree remove`, which takes the
-files git ignores with it, as on every machine before this; an
-`ended` forged on a row whose process runs is believed by other
-seats until the sweeper's next run; and a row counted in the
-first namespace itself is never ended, though a seat can't see it
-either.
+its unit for that run; one it couldn't take off, its record
+unwritten, fails the unit too. A pass it couldn't read is logged
+as `rowsUnread` and each record it couldn't rewrite as
+`rowsUnwritten`, and its journal says both. A record whose lock is
+held past its wait ends the pass, so a run waits on one lock at
+most, and a run after it asks again. A seat's own sweep, which
+left such a tree as held by somebody it couldn't see ended, then
+judges it by the ended rules the sweeper goes by, and no other:
+clean and landed, it goes.
+
+Left as they are: a release or a reclaim removes a tree with
+git's own `worktree remove`, which takes the files git ignores
+with it, as on every machine before this. An `ended` forged on a
+row whose process runs is believed by other seats until the
+sweeper next has its turn, which a rest or a stand-down puts off.
+The word is taken wherever a record named by its start in ticks
+is read, while only a tree's rows are looked over. A record's
+lock is told by a pid, which a seat reads in its own table, so a
+session there can take the sweeper's lock over: the sweeper
+awaits nothing between reading a record under its lock and
+writing it, and what such a session wrote in that moment is
+written over. And a row counted in the first namespace itself is
+never ended, though a seat can't see it either.
 
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,

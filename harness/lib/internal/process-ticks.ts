@@ -72,7 +72,11 @@ export type SpacedOwner = TickedOwner & {
  * record: a sweep in the machine's own pid namespace, which sees
  * every process (lib/core/work/rows-ended.ts). A fence's pi can't see
  * whether a process counted in another fence is gone, and read such a
- * row «unknown» for good.
+ * row «unknown» for good. The word is taken wherever a recorded
+ * process is read by its ticks, though only a tree's owner rows are
+ * written so, and only they are read again by that sweep: whoever can
+ * write a record could as well write it a boot long over, which ends
+ * its process to every reader already.
  */
 export interface SeenEnded {
 	/** When it was read gone, in milliseconds since the epoch. */

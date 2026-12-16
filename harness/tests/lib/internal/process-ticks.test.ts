@@ -600,8 +600,13 @@ describe("a row whose end a reader in the machine's own namespace wrote down", (
 
 	it("is read as the row alone where there is no pid namespace, as on a Mac", async () => {
 		const mac = reader(undefined, { 2: 500 });
+		const unread = reader(undefined, { 2: 900 }, async () => listing());
 
 		expect(await tickedStanding(ended, mac)).toBe("running");
+		expect(
+			await tickedStanding(ended, unread),
+			"a reader that can't read its own namespace may be the machine's own, which takes no word",
+		).toBe("unknown");
 	});
 
 	it("is no end where it names another reader than the machine's own, or no time", async () => {

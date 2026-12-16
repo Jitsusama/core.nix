@@ -1,9 +1,10 @@
 /**
  * What the sweep outside every fence says of the owner rows it ended:
  * each once in the sweep's log, a line for its journal, and a trouble
- * for an end it found on a row whose process runs.
+ * for an end it found on a row whose process runs, taken off or not.
  */
 
+import { chmodSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import {
 	endRowsAndLog,
@@ -88,3 +89,31 @@ it("fails the run that finds an end on a row whose process runs", async () => {
 		{ rowEndedWrongly: tree, row: named, why: ROW_ENDED_WRONGLY },
 	]);
 });
+
+it.skipIf(process.getuid?.() === 0)(
+	"fails the run that couldn't take such an end off, and names the record",
+	async () => {
+		const { tree, records, forge, rows } = await heldByRows();
+		const forged = { ...row(500), ended: endedAt(1) };
+		forge([forged]);
+		const { logged, pass } = passOver(records, [500]);
+		chmodSync(records, 0o555);
+
+		const { lines, trouble } = await pass().finally(() =>
+			chmodSync(records, 0o755),
+		);
+
+		expect(rows(), "the record is as it was").toEqual([forged]);
+		const why = expect.stringMatching(/^EACCES/);
+		expect(logged).toEqual([{ rowsUnwritten: tree, why }]);
+		expect(trouble, "a fence still reads the row gone, so it is said").toBe(
+			"couldn't take an end off 1 owner row whose process runs, on a record it couldn't rewrite; a fence reads each as gone until a run can",
+		);
+		expect(lines).toEqual([
+			expect.stringMatching(
+				/^couldn't rewrite 1 record to end rows on, the first .+: EACCES.+; a run after this one asks again$/,
+			),
+			trouble,
+		]);
+	},
+);

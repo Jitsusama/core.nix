@@ -26,12 +26,21 @@
  * write, so the sweep never takes an end's word over the process: one
  * on a row it sees running is taken off, and said.
  *
- * Nothing here takes a tree or forgets a record. The sweep reads a
+ * Nothing here takes a tree, and it forgets no record but one whose
+ * tree is gone from disk, which any reading drops. The sweep reads a
  * row gone with its own eyes, with an end written or not, so the
  * rules that judge a tree are the ones that judged it before.
+ *
+ * A record's lock is told by a pid, which a fence reads in its own
+ * table: a session there reads this sweep's lock as left by a process
+ * gone, and takes it over. So nothing is awaited between reading a
+ * record under its lock and writing it: each row was judged before,
+ * and the judgement is written only on a row the record still holds
+ * as it was judged. What is left of that is said in
+ * extensions/work-integration/README.md.
  */
 
-import { readFileSync, statSync, utimesSync } from "node:fs";
+import { statSync, utimesSync } from "node:fs";
 import { MACHINES_OWN } from "../../internal/process/pid-namespace.ts";
 import {
 	askedOnceWithTicks,
@@ -41,7 +50,7 @@ import {
 	tickedStanding,
 	tickFacts,
 } from "../../internal/process-ticks.ts";
-import { withFileLock } from "../internal/file-lock.ts";
+import { isLockHeld, withFileLock } from "../internal/file-lock.ts";
 import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
 import type { TreeMemory } from "./memory.ts";
@@ -55,14 +64,24 @@ export interface RowSaid {
 	readonly pidSpace?: string;
 }
 
+/** A record a pass couldn't judge or rewrite. */
+export interface RecordUnwritten {
+	readonly path: string;
+	readonly why: string;
+	/** The ends there it was to take off, their process seen running. */
+	readonly running: number;
+	/** Set where its lock was held past the wait: the pass stopped there. */
+	readonly held?: true;
+}
+
 /** What one pass over the records did. */
 export interface RowsEnded {
 	/** The rows it wrote an end on, each once: an ended row is left. */
 	readonly ended: readonly RowSaid[];
 	/** The rows whose end it took off, their process seen running. */
 	readonly wrongly: readonly RowSaid[];
-	/** The records it couldn't rewrite, each with why. */
-	readonly unwritten: readonly string[];
+	/** The records it couldn't judge or rewrite, each with why. */
+	readonly unwritten: readonly RecordUnwritten[];
 }
 
 /** What a pass reads the machine and the clock through. */
@@ -70,10 +89,18 @@ export interface RowsEndedBy {
 	readonly facts?: TickFacts;
 	/** The time now, in milliseconds since the epoch. */
 	readonly now?: () => number;
+	/**
+	 * Told each row as its record is written, so a pass stopped midway
+	 * has said what it wrote.
+	 */
+	readonly said?: (what: "ended" | "wrongly", row: RowSaid) => void;
 }
 
 /** What is to become of one row. */
 type Verdict = "end" | "unend" | "leave";
+
+/** What is to become of a record's rows, by each row as it was read. */
+type Verdicts = ReadonlyMap<string, "end" | "unend">;
 
 /** The process a row names, without its conversation or its end. */
 function processOf(row: SpacedOwner): SpacedOwner {
@@ -110,62 +137,59 @@ async function verdictOn(row: unknown, facts: TickFacts): Promise<Verdict> {
 	return (await tickedStanding(process, facts)) === "gone" ? "end" : "leave";
 }
 
-/** A record's rows as a pass leaves them, and which it changed. */
-interface Judged {
-	readonly owners: readonly unknown[];
-	readonly ended: readonly SpacedOwner[];
-	readonly wrongly: readonly SpacedOwner[];
-}
-
-/** Each of `owners` judged, ended `at` where its process was seen gone. */
+/** Each of `owners` that is to change, judged by its process. */
 async function judged(
 	owners: readonly unknown[],
 	facts: TickFacts,
-	at: number,
-): Promise<Judged> {
-	const next: unknown[] = [];
-	const ended: SpacedOwner[] = [];
-	const wrongly: SpacedOwner[] = [];
+): Promise<Verdicts> {
+	const verdicts = new Map<string, "end" | "unend">();
 	for (const row of owners) {
 		const verdict = await verdictOn(row, facts);
-		if (verdict === "leave") {
-			next.push(row);
-			continue;
-		}
-		const { ended: _, ...plain } = row as SpacedOwner;
-		(verdict === "end" ? ended : wrongly).push(plain);
-		next.push(
-			verdict === "end"
-				? { ...plain, ended: { at, from: MACHINES_OWN } }
-				: plain,
-		);
+		if (verdict !== "leave") verdicts.set(JSON.stringify(row), verdict);
 	}
-	return { owners: next, ended, wrongly };
+	return verdicts;
 }
 
 /**
- * The record `file` holds, where it is still `tree`'s, unmarked by a
- * removal: one a session rewrote since the pass listed it is judged
- * as it stands now, and one that went or was marked is left.
+ * Write `verdicts` on the record of `tree` as the memory reads it now,
+ * ended `at`, and give each row changed. Awaits nothing, and is run
+ * under the record's lock. A row a session wrote or rewrote since it
+ * was judged has no verdict and stays as it is; a record that went or
+ * that a removal marked is left whole. The file keeps its time, which
+ * a sweep reads as when the tree was last asked for.
  */
-function recordStill(
+function written(
 	file: string,
 	tree: HeldTree,
-): (HeldTree & { owners: readonly unknown[] }) | undefined {
-	let written: HeldTree;
+	verdicts: Verdicts,
+	memory: Pick<TreeMemory, "recall" | "remember">,
+	at: number,
+): (readonly ["ended" | "wrongly", SpacedOwner])[] {
+	const now = memory
+		.recall()
+		.find(
+			(one) => one.identity.key === tree.identity.key && one.path === tree.path,
+		);
+	if (now?.going !== undefined || !Array.isArray(now?.owners)) return [];
+	const changed: (readonly ["ended" | "wrongly", SpacedOwner])[] = [];
+	const owners = now.owners.map((row) => {
+		const verdict = verdicts.get(JSON.stringify(row));
+		if (verdict === undefined) return row;
+		const { ended: _, ...plain } = row as SpacedOwner;
+		changed.push([verdict === "end" ? "ended" : "wrongly", plain]);
+		return verdict === "end"
+			? { ...plain, ended: { at, from: MACHINES_OWN } }
+			: plain;
+	});
+	if (changed.length === 0) return [];
+	const { atime, mtime } = statSync(file);
+	memory.remember({ ...now, owners });
 	try {
-		written = JSON.parse(readFileSync(file, "utf8"));
+		utimesSync(file, atime, mtime);
 	} catch {
-		// Gone since the listing, or half written: nothing to end a row on.
-		return undefined;
+		// The tree then reads as just asked for, which only keeps it.
 	}
-	const owners: unknown = written?.owners;
-	return written?.path === tree.path &&
-		written.identity?.key === tree.identity.key &&
-		written.going === undefined &&
-		Array.isArray(owners)
-		? { ...written, owners }
-		: undefined;
+	return changed;
 }
 
 /**
@@ -173,9 +197,10 @@ function recordStill(
  * machine's own pid namespace sees gone, and take off an end on a row
  * it sees running; from any other reader, nothing. Each record is
  * rewritten under its own lock, where a session taking the tree up
- * writes its row, and keeps its file's time, which a sweep reads as
- * when the tree was last asked for. A record a removal has marked is
- * its remover's and is left.
+ * writes its row. A record a removal has marked is its remover's and
+ * is left. A record whose lock is held past the wait ends the pass:
+ * those after it wait for a run after this one, so a pass waits on
+ * one lock at most.
  */
 export async function endRowsSeenGone(
 	dir: string,
@@ -184,7 +209,7 @@ export async function endRowsSeenGone(
 ): Promise<RowsEnded> {
 	const ended: RowSaid[] = [];
 	const wrongly: RowSaid[] = [];
-	const unwritten: string[] = [];
+	const unwritten: RecordUnwritten[] = [];
 	const facts = askedOnceWithTicks(by.facts ?? tickFacts);
 	if (facts.pidSpace?.() !== MACHINES_OWN) return { ended, wrongly, unwritten };
 	const now = by.now ?? Date.now;
@@ -196,25 +221,36 @@ export async function endRowsSeenGone(
 	});
 	for (const tree of memory.recall()) {
 		if (tree.going !== undefined || !Array.isArray(tree.owners)) continue;
-		// Judged with no lock first: most records hold no row to change.
-		const first = await judged(tree.owners, facts, now());
-		if (first.ended.length + first.wrongly.length === 0) continue;
-		const file = recordFile(dir, tree.identity.key);
+		let running = 0;
 		try {
+			// Judged with no lock: most records hold no row to change.
+			const verdicts = await judged(tree.owners, facts);
+			if (verdicts.size === 0) continue;
+			running = [...verdicts.values()].filter((one) => one === "unend").length;
+			const file = recordFile(dir, tree.identity.key);
 			await withFileLock(file, async () => {
-				const written = recordStill(file, tree);
-				if (written === undefined) return;
-				const next = await judged(written.owners, facts, now());
-				if (next.ended.length + next.wrongly.length === 0) return;
-				const { atime, mtime } = statSync(file);
-				memory.remember({ ...written, owners: next.owners } as HeldTree);
-				utimesSync(file, atime, mtime);
-				for (const row of next.ended) ended.push(saidOf(tree.path, row));
-				for (const row of next.wrongly) wrongly.push(saidOf(tree.path, row));
+				for (const [what, row] of written(
+					file,
+					tree,
+					verdicts,
+					memory,
+					now(),
+				)) {
+					const one = saidOf(tree.path, row);
+					(what === "ended" ? ended : wrongly).push(one);
+					by.said?.(what, one);
+				}
 			});
 		} catch (error) {
 			const why = error instanceof Error ? error.message : String(error);
-			unwritten.push(`${tree.path}: ${why}`);
+			const held = isLockHeld(error);
+			unwritten.push({
+				path: tree.path,
+				why,
+				running,
+				...(held ? { held: true as const } : {}),
+			});
+			if (held) break;
 		}
 	}
 	return { ended, wrongly, unwritten };
