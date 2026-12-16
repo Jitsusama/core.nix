@@ -16,8 +16,9 @@
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
 //! with room or over, and past its ceiling after every heard one. Within a
-//! tier, machines are ranked by the preferences each meets,
-//! then by their [`headroom`], where each taint that would rather not is
+//! tier, machines are ranked by which preferences each meets, earliest
+//! most, then by how new its kit is as the work weighs it, then by
+//! their [`headroom`], where each taint that would rather not is
 //! only a weight, and one of those near the best is chosen at random. A
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
@@ -1616,6 +1617,7 @@ fn decide_at(
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
+            met: one.preferred.clone(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
             filled: near.contains(&at) && passed.is_some_and(|roomier| roomier > one.headroom),
