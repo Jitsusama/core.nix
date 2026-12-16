@@ -18,7 +18,10 @@ each as a module.
 - `acting.rs`: the acting name, which serves only what Nix built and each
   feed, sends every other path to the first plain name and forbids the
   framing of every answer, where a plain name serves as it did.
-- `acts.rs`: an act asked of a feed, refused to a page on a plain name and
+- `acts.rs`: what a page's hello says it may ask (the feed's acts on the
+  acting name, none on a plain name with the origin that may, none and
+  nowhere on a feed naming none), and an act asked of a feed, refused to
+  a page on a plain name and
   on a feed naming none, each of the seven sent as the steer the server
   writes, a second for a session refused while the first waits, one never
   sent told from one sent and unanswered, and the node's refusal told.

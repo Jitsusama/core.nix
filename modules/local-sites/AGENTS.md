@@ -123,8 +123,8 @@ What holds it together:
   answer, so it may have gone", where the node took the steer and gave
   no answer. The node has five seconds from the ask for both. While an
   act for a session waits, a second for it is refused, "already asked",
-  and an act counts among the sixteen asks a daemon may keep waiting. No
-  feed core declares names an act yet, so every act is refused.
+  and an act counts among the sixteen asks a daemon may keep waiting. The
+  node's feed names six, for the map; `hello` says which a page may ask.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can

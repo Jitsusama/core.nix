@@ -92,7 +92,10 @@ feed declares and the daemon's health as it gives it. It asks one thing
 more, and only for a page it served under its acting name, where it serves
 no document a session wrote: a `steer` of the node, which it writes itself,
 from Joel, out of an act the feed names, the session's address and a talk's
-words, so a page says nothing else of it. That keeps a document, and a page
+words, so a page says nothing else of it. Its own `hello` to a page says
+which acts that page may ask now, as `acts`, an empty list where it may ask
+none, and, to a page barred only by the name it was served under, the origin
+that may, as `acting`. That keeps a document, and a page
 elsewhere, from acting through Joel's browser; a process on the machine that
 reaches the server's port can say any origin, so an act is as open as that
 port is.
