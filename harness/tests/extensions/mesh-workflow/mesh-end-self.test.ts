@@ -68,6 +68,26 @@ async function ending(env?: Parameters<typeof startSession>[0]) {
 	return { ...started, end, wait, quits, log, words };
 }
 
+/**
+ * The session with its remains put to the cell live above its quest
+ * and answered by it: its next mesh_end ends it.
+ */
+async function answered() {
+	onQuest();
+	cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+	const started = await ending();
+	await started.end();
+	const put = sentOut().find((one) => isRemainsSaid(one.text));
+	fromElsewhere({
+		from: "5GV2AH",
+		to: ["@7M6JKG"],
+		intent: "fyi",
+		text: "Taken.",
+		re: put?.id ?? "",
+	});
+	return started;
+}
+
 /** Every line the machine's fallow record holds of today. */
 function fallow(): Record<string, unknown>[] {
 	return readFileSync(flowFile(flowFolder(), new Date().toISOString()), "utf8")
@@ -235,18 +255,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("takes back an end made earlier in the turn when it is asked again", async () => {
-		onQuest();
-		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
-		const { end, fire, quits } = await ending();
-		await end();
-		const put = sentOut().find((one) => isRemainsSaid(one.text));
-		fromElsewhere({
-			from: "5GV2AH",
-			to: ["@7M6JKG"],
-			intent: "fyi",
-			text: "Taken.",
-			re: put?.id ?? "",
-		});
+		const { end, fire, quits } = await answered();
 		expect(await end()).toContain("closes once this turn ends");
 
 		// Asked again before its turn is over, it answers anew, and the
@@ -261,18 +270,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("carries on where a line was being typed to it as its turn ended", async () => {
-		onQuest();
-		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
-		const { end, fire, quits, words } = await ending();
-		await end();
-		const put = sentOut().find((one) => isRemainsSaid(one.text));
-		fromElsewhere({
-			from: "5GV2AH",
-			to: ["@7M6JKG"],
-			intent: "fyi",
-			text: "Taken.",
-			re: put?.id ?? "",
-		});
+		const { end, fire, quits, words } = await answered();
 		await end();
 
 		words.typed = "wait, before you";
@@ -288,18 +286,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("carries on where words reached it before its turn was over, and says so", async () => {
-		onQuest();
-		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
-		const { end, fire, quits, words } = await ending();
-		await end();
-		const put = sentOut().find((one) => isRemainsSaid(one.text));
-		fromElsewhere({
-			from: "5GV2AH",
-			to: ["@7M6JKG"],
-			intent: "fyi",
-			text: "Taken.",
-			re: put?.id ?? "",
-		});
+		const { end, fire, quits, words } = await answered();
 		await end();
 
 		words.pending = true;
@@ -313,18 +300,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("says it carried on where its close failed", async () => {
-		onQuest();
-		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
-		const { end, fire, quits } = await ending();
-		await end();
-		const put = sentOut().find((one) => isRemainsSaid(one.text));
-		fromElsewhere({
-			from: "5GV2AH",
-			to: ["@7M6JKG"],
-			intent: "fyi",
-			text: "Taken.",
-			re: put?.id ?? "",
-		});
+		const { end, fire, quits } = await answered();
 		await end();
 
 		quits.push = () => {

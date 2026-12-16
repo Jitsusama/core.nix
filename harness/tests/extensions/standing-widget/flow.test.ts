@@ -253,9 +253,9 @@ describe("a session's flow reading, at rest", () => {
 			"a row waiting on the person",
 			() =>
 				addWaiting(places.waiting, {
-					id: "a",
-					title: "Press the button",
-					why: "only a hand can",
+					id: "sign-in",
+					title: "Sign in to the ferry's portal",
+					why: "only they hold the account",
 					minutes: 1,
 					window: null,
 					quest: QUEST,
