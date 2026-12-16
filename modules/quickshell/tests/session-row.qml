@@ -288,6 +288,24 @@ QtObject {
             .filter(file => !Beside.text(Qt.resolvedUrl(file)).includes(alias)).join(" ");
         if (unserved !== "")
             failures.push(`a collection Agents reads a row of names its served rows: ${unserved}`);
+        // What a cell's Return that leads with its answer is made of comes to the view
+        // apart from its row: its session, and what that asks. So the view keeps every
+        // such row with what its Return was made of, whichever that was, and looks at
+        // them again as a want is told and as a session comes, goes, parks or wakes.
+        // Kept only where no session was heard, a row made before what its session
+        // asks had come stood a Go To under a drawer saying Answer.
+        const answered = [
+            "answersOwed[ready.place][key] = { address: address, line: made };\n"
+                + "        if (made === \"unheard\")",
+            "places.holds(place, key) ? provider.answerMade(one.address) : null);",
+            "if (moved.some(key => String(key).startsWith(\"want:\")))\n"
+                + "            answersCome();",
+            "function onRunningChanged() {\n            provider.answersCome();",
+            "function onParkedChanged() {\n            provider.answersCome();"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (answered !== "")
+            failures.push(`the view makes a cell's answer again as what it's made of comes: `
+                + answered);
         // Carry Home's own wiring is the view's alone to hold, as no check
         // lays a session on a second machine: it takes the act where the
         // daemon serves it on a row of its own too, sends it only to this

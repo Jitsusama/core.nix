@@ -93,6 +93,24 @@ QtObject {
         Expect.same("and one its place serves no more is named with them",
             Mycelium.turned(bare, (one, place) => place === "health" ? null : one.line),
             [["health", ["quay"]]]);
+        // A cell's Return that leads with its answer is made of its session and of what
+        // it asks, each come to the shell apart from its row: kept with what it was made
+        // of, a row is named once that reads otherwise, one whose ask came after its
+        // session among them, which stood a Go To under a drawer saying Answer.
+        Expect.same("a cell's answer is made of whether its session is heard and can be answered",
+            [Mycelium.answerMade(false, false), Mycelium.answerMade(false, true),
+                Mycelium.answerMade(true, false), Mycelium.answerMade(true, true)],
+            ["unheard", "unheard", "goes", "answers"]);
+        const owed = { cells: { reef: { address: "REEF01", line: "unheard" },
+                lamp: { address: "LAMP01", line: "goes" },
+                tide: { address: "TIDE01", line: "answers" },
+                kelp: { address: "KELP01", line: "goes" },
+                skiff: { address: "SKIF01", line: "unheard" } } };
+        const now = { REEF01: "unheard", LAMP01: "answers", TIDE01: "goes", KELP01: null,
+            SKIF01: "goes" };
+        Expect.same("the rows whose answer would be made of something else now, by place",
+            Mycelium.turned(owed, one => now[one.address]),
+            [["cells", ["lamp", "tide", "kelp", "skiff"]]]);
         // A kind a newer daemon serves is no place this shell knows, whatever it is called:
         // by a name every object has, as these, one read as a page, a list and a place of
         // the launcher's, and a watch was looked for where a function stood.

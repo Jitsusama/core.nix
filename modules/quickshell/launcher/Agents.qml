@@ -283,24 +283,29 @@ Provider {
     // that finds its session as it's pressed and says so where none has come (topGoTo),
     // which is all a Return can do of a session it knows nothing of. Left as served until
     // then, the foot said Answer and a Return stepped into its page (B3QV1X's ruling,
-    // 2026-12-14). The row is owed its Return anew for when its session comes
-    // (answersCome).
+    // 2026-12-14). What it's made of is kept with the row (answersOwed), since the
+    // session, what it asks and the row each come to the shell apart, so the row is made
+    // again as any of them comes (answersCome).
     function placeAnswer(ready, key, one, row) {
         if (one.key !== "verb:agent:answer")
             return null;
         const address = String(row?.held?.address ?? "");
-        const asking = sessionAt(address);
-        if (!asking) {
-            answersOwed[address] = answersOwed[address] ?? {};
-            answersOwed[address][ready.place] = answersOwed[address][ready.place] ?? {};
-            answersOwed[address][ready.place][key] = true;
+        const made = answerMade(address);
+        answersOwed[ready.place] = answersOwed[ready.place] ?? {};
+        answersOwed[ready.place][key] = { address: address, line: made };
+        if (made === "unheard")
             return sessionAct({ address: address, unheard: true }, "switch");
-        }
         // One whose ask his words here can't answer, a question with no choices to pick,
         // is gone to, where it asks, its question in sight on its row: one Return answers a
         // session however it asks (Joel, 19 November), and a step into its page answers none.
-        return answerable(asking) ? sessionAct(asking, "talk", one.key)
+        const asking = sessionAt(address);
+        return made === "answers" ? sessionAct(asking, "talk", one.key)
             : sessionAct(asking, "switch");
+    }
+    // What the Return of the cell at `address` is made of now (Mycelium.js's answerMade).
+    function answerMade(address) {
+        const asking = sessionAt(address);
+        return Mycelium.answerMade(asking !== null, asking !== null && answerable(asking));
     }
     // The served act Return does on a cell that leads with its answer and is gone to instead,
     // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
@@ -312,31 +317,26 @@ Provider {
         const asking = sessionAt(String(row?.held?.address ?? ""));
         return asking && answerable(asking) ? "" : "verb:agent:switch";
     }
-    // The rows whose Return was made a Go To for want of their session (placeAnswer), by
-    // the session's address, then the place and the key each was made at.
+    // The rows that lead with an answer, by the place and the key each was made at, each
+    // with its session's address and what its Return was made of (placeAnswer).
     readonly property var answersOwed: ({})
-    // A session come since has those rows let go with their acts, so each is made again as
-    // it's next read, its Return what the session asks of him and its drawer's line the
-    // same: the sessions' first hearing lets every row go (onHeardChanged), but a session
-    // heard after the rest came to a row nothing made again. One whose row is no longer
-    // served is owed nothing, so a cell that ended unheard is held for no longer than its
-    // row is.
+    // Those whose Return would be made of something else now are let go with their acts,
+    // so each is made again as it's next read, its Return what the session asks of him and
+    // its drawer's line the same: the sessions' first hearing lets every row go
+    // (onHeardChanged), but a session heard after the rest came to a row nothing made
+    // again. Only one whose session was unheard was kept, so a row made with its session
+    // heard and what it asks not yet come, which the daemon tells on another link, stood
+    // as a Go To under a drawer saying Answer until the daemon next told the row (a check
+    // on niri, 2026-12-15). One its place holds no more is forgotten, so a cell that
+    // ended unheard is kept for no longer than its row is.
     function answersCome() {
-        for (const address of Object.keys(answersOwed)) {
-            const owed = answersOwed[address];
-            const come = sessionAt(address) !== null;
-            for (const place of Object.keys(owed)) {
-                const keys = Object.keys(owed[place]);
-                if (come)
-                    places.remadeAt(place, keys);
-                else
-                    for (const key of keys.filter(each => !places.serves(place, each)))
-                        delete owed[place][key];
-                if (come || Object.keys(owed[place]).length === 0)
-                    delete owed[place];
-            }
-            if (Object.keys(owed).length === 0)
-                delete answersOwed[address];
+        const turned = Mycelium.turned(answersOwed, (one, place, key) =>
+            places.holds(place, key) ? provider.answerMade(one.address) : null);
+        for (const [place, keys] of turned) {
+            keys.forEach(key => delete answersOwed[place][key]);
+            if (Object.keys(answersOwed[place]).length === 0)
+                delete answersOwed[place];
+            places.remadeAt(place, keys);
         }
     }
     function placeWake(one) {
@@ -853,6 +853,10 @@ Provider {
         }
         if (changed.some(key => String(key).startsWith("start:")))
             sproutsKept(held);
+        // What a session asks comes apart from its row, so a row made before it is made
+        // again as it comes or goes.
+        if (moved.some(key => String(key).startsWith("want:")))
+            answersCome();
         if (!moved.some(rowKey))
             return;
         for (const key of moved) {

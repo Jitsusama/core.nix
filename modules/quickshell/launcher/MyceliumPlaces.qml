@@ -1055,6 +1055,12 @@ Scope {
         const ready = place === top.place ? top : watched[place];
         return ready?.held?.[key] !== undefined;
     }
+    // Whether a place holds a row by this key now: one its watch serves, or one a search
+    // found apart from it, which no watch serves and which is made all the same.
+    function holds(place, key) {
+        const ready = place === top.place ? top : watched[place];
+        return serves(place, key) || ready?.foundMade?.[key] !== undefined;
+    }
     // Every row made is let go, so each is made again as it's next read, from what its
     // making reads as that now stands: the launcher's own row lent for it, or the session
     // an act of the shell's is made of. Says how many it let go.

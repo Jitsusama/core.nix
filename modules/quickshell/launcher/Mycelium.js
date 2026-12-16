@@ -170,12 +170,28 @@ function lenders() {
 // says what they hold are named, `nothing` answering of one, its place and
 // its key whether nothing is there now, or null where its place serves it
 // no more, which is named with them to be forgotten. Each place with any,
-// beside their keys.
+// beside their keys. A cell's row whose Return is the shell's to make of its
+// session is kept the same way, its `line` what that Return was made of
+// (answerMade), and `nothing` answering what it would be made of now.
 function turned(bare, nothing) {
     return Object.keys(bare)
         .map(place => [place, Object.keys(bare[place]).filter(
             key => nothing(bare[place][key], place, key) !== bare[place][key].line)])
         .filter(one => one[1].length > 0);
+}
+
+// What the Return of a cell that leads with its answer is made of (Agents.qml's
+// placeAnswer): "unheard" where the shell holds no session of it yet, so it
+// goes to the cell by its address; "goes" where it holds one whose ask his
+// words here can't answer, or hasn't had come, so it goes to that session;
+// and "answers" where they can. Each of the three comes to the shell apart
+// from the row, so the row is made again whenever this reads otherwise than
+// as it was made (`turned`).
+function answerMade(heard, answerable) {
+    if (!heard) {
+        return "unheard";
+    }
+    return answerable ? "answers" : "goes";
 }
 
 // Whether what `ours` said, `lent`, is one thing of a collection's, by its id,
