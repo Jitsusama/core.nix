@@ -50,9 +50,9 @@ Every hypha and document carries a stable id of the form
 
 - `PREFIX`: four-character code for the kind.
   - `HYPH` for any hypha (at the top, a ramus or an
-    anastomosis). One made before 17 December 2026 is
-    `QEST`, and is read the same wherever a hypha's id
-    is; the examples here are such ones.
+    anastomosis). One made before the harness minted
+    `HYPH` is `QEST`, and is read the same wherever a
+    hypha's id is; the examples here are such ones.
   - `PLAN` for plans, `RSCH` for research, `BRIF` for
     briefs, `RPRT` for reports.
 - `YYYYMMDD`: creation date in the local timezone.
