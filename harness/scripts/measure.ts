@@ -44,10 +44,20 @@
  * machine runs, as they stand when the measure is made, after the
  * one-call turns (`behind-green.ts`).
  *
+ * Either measure also holds, before what the void cost, the asks
+ * that reached the person over the last seven days, day by day, by
+ * what he did with each (ask-sensor.ts).
+ *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
  * cells sense each source and how often one was told of a change
  * (`receptors-fed.ts`).
+ *
+ * After the sensor a day's measure says what the mesh took of each
+ * cell's hours the UTC day before: the most one cell heard in an hour,
+ * the cell-hours over a bar, what was handed over that bears on
+ * nothing the cell holds, and the busiest five's share of talk, by
+ * this machine's logs and by the presences it holds (`cell-load.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -79,7 +89,9 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
+import { loadSection } from "./cell-load.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
@@ -201,6 +213,12 @@ export async function measure(opts: {
 	} finally {
 		await reader.close();
 	}
+	// The asks that reached the person, a row a day, so a change to how a
+	// session asks shows the day after it lands on the machine.
+	const asked = renderAsks(senseAsks(opts.now, SENSED_DAYS).days).replace(
+		/^#/gm,
+		"##",
+	);
 	// A week senses the audit's seven days to the minute; a day senses
 	// the seven days before it, day by day.
 	const sensedFrom =
@@ -233,6 +251,8 @@ export async function measure(opts: {
 		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
 		"",
+		asked.trimEnd(),
+		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
@@ -246,6 +266,8 @@ export async function measure(opts: {
 		"",
 		...(opts.span === "day"
 			? [
+					(await loadSection(opts.now)).trimEnd(),
+					"",
 					runsSection(opts.now).trimEnd(),
 					"",
 					splitsSection(lastWholeDay(opts.now)).trimEnd(),

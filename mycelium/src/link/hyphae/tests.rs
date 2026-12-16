@@ -18,6 +18,7 @@ use crate::wire::{Document, Hypha, Kept};
 
 mod once;
 mod reach;
+mod refused;
 mod unread;
 mod unsaid;
 
@@ -654,7 +655,7 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
             ),
             format!(
                 "mycelium: tern asked skiff for {STRANGER}'s record, for \"5e551011\", which \
-                 its node refused"
+                 its node refused: this node holds no such quest"
             ),
         ]
     );

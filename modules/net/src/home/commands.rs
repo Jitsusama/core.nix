@@ -146,12 +146,12 @@ fn read() -> Help {
 fn pair() -> Help {
     Help::new(
         "pair",
-        "pair a HomeKit accessory that's in no Apple home with this machine",
+        "pair an Apple TV, or a HomeKit accessory in no Apple home, here",
     )
     .argument(
         "[code]",
         "the eight digits on its screen or label, as 123-45-678; asked for, or read \
-         from stdin, when left out",
+         from stdin, when left out, as an Apple TV's four always are, once it shows them",
     )
     .example(
         "home devices Hall pair 123-45-678",
@@ -161,9 +161,13 @@ fn pair() -> Help {
         "home devices Hall pair",
         "the same, the code typed when asked, so it stays out of the shell's history",
     )
+    .example(
+        "home devices Lounge pair",
+        "the Apple TV shows a code, and pairs once it's typed",
+    )
     .exit(
         Exit::Usage,
-        "the code isn't eight digits, or it's already paired here",
+        "the code is the wrong length, given for an Apple TV, or it's already paired here",
     )
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
