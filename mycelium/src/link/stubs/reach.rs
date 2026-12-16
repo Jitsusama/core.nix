@@ -12,6 +12,7 @@
 //! one thread at rest, to reach what one walk of the reading says
 //! to them all.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -40,9 +41,22 @@ impl Reach {
     pub fn of(presences: &[Presence]) -> Self {
         #[cfg(test)]
         super::super::built::one("reach");
-        // A stand-in that finds no machine, for the cases to be red by.
-        let _ = (presences, RELAYED_FROM);
-        Self::default()
+        let (mut said, mut lost) = (BTreeSet::new(), BTreeSet::new());
+        for presence in presences {
+            let Some(machine) = presence.elsewhere.as_deref() else {
+                continue;
+            };
+            if presence.unreachable_since.is_some() {
+                lost.insert(machine);
+            } else if presence.lives && presence.body.get(RELAYED_FROM).is_none() {
+                said.insert(machine);
+            }
+        }
+        let kept = |names: BTreeSet<&str>| names.into_iter().map(str::to_owned).collect();
+        Self {
+            said: kept(said),
+            lost: kept(lost),
+        }
     }
 
     /// The machines whose own word of a living session is held, in
@@ -62,14 +76,30 @@ impl Reach {
     }
 }
 
+thread_local! {
+    /// What this thread last walked a reading for, and that reading's
+    /// id. A node's links share one thread, so they share this; a
+    /// link on a thread of its own walks its own, which costs it only
+    /// the walk. A reading's id is never another's in its process.
+    static WALKED: RefCell<Option<(u64, Arc<Reach>)>> = const { RefCell::new(None) };
+}
+
 /// What `reading`'s presences say of each machine ([`Reach::of`]),
 /// walked by the first on this thread to ask it of that reading and
 /// shared with each that asks after, until the store reads presence
 /// anew.
 #[must_use]
 pub fn reach(reading: &Reading) -> Arc<Reach> {
-    // A stand-in that keeps nothing between two asks.
-    Arc::new(Reach::of(&reading.presences))
+    WALKED.with_borrow_mut(|walked| {
+        if let Some((id, reach)) = walked
+            && *id == reading.id
+        {
+            return Arc::clone(reach);
+        }
+        let reach = Arc::new(Reach::of(&reading.presences));
+        *walked = Some((reading.id, Arc::clone(&reach)));
+        reach
+    })
 }
 
 #[cfg(test)]
