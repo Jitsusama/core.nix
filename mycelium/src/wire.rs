@@ -34,6 +34,8 @@ mod bid;
 pub use bid::{Bid, Bidden};
 mod business;
 pub use business::{Business, Linked};
+mod chemosense;
+pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -356,6 +358,12 @@ pub enum Request {
     /// answers where it is short enough by now for one answer or is
     /// kept. A node from before it reads this as no request.
     HyphaPiece(HyphaPiece),
+    /// Which of this node's quests say a need's words ([`Chemosense`]):
+    /// answered with [`Response::Chemosense`] of this node's own
+    /// records, and refused whole past a bound. It asks the swarm's
+    /// own records and watches nothing. A node from before it reads
+    /// this as no request.
+    Chemosense(Chemosense),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -2107,6 +2115,9 @@ pub enum Response {
     /// The quest's record asked for, with the document asked for of it if
     /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
+    /// What each machine asked said of its own quests' words
+    /// ([`Request::Chemosense`]).
+    Chemosense(Chemosensed),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.
