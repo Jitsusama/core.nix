@@ -134,7 +134,10 @@ The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
 "the mailbag is smaller than the letters"). Worn, it hides none of the
 puppy; it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. The puppy stands over the bag's
+pile, so no layer changes as it goes by. A letter in its jaws is drawn
+over the puppy, whole: under it the end at its chest was hidden, up to
+a fifth of its ink, and it read as a smaller letter than the laid ones
+(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.

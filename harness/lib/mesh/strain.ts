@@ -59,6 +59,18 @@ export const OVERLOADED_TIMES = 4;
 export const OVERLOADED_BY = 5;
 
 /**
+ * The most of one sender's messages that count toward the bar: the
+ * floor shared among the fewest senders a funnel has. On 16 December
+ * 2026 a cell was put 208 messages in an hour by six senders, 199 of
+ * them the ends of runs it had laid itself, said by one program under
+ * one name: no load another cell could take, and with four more
+ * senders in the hour it would have put a need and may have started a
+ * cell. Past this share a sender adds nothing, so a cell stands only
+ * where many put much.
+ */
+export const MOST_FROM_ONE = OVERLOADED_FROM / OVERLOADED_BY;
+
+/**
  * How many messages a session is put after it starts before it reads
  * the hour before: a quarter of the bar, which is the most a cell is
  * meant to be put in an hour. A session put fewer lists no folder, so
@@ -119,6 +131,11 @@ export function medianHeard(by: ReadonlyMap<string, number>): number {
 export interface Weighed {
 	/** The messages put to it by address, each once. */
 	readonly heard: number;
+	/**
+	 * Those messages with no sender's counted past
+	 * {@link MOST_FROM_ONE}: what the bar is read by.
+	 */
+	readonly spread: number;
 	/** How many senders put them. */
 	readonly by: number;
 	/** What the median of the other live cells was put. */
@@ -131,8 +148,9 @@ export interface Weighed {
  * Weighs what the cell answering to `own` was put in `messages`, an
  * hour's, against the other cells `live` says are there. A message
  * that crossed from another realm counts for nobody, nor does one
- * under a receptor's name: a cell's load is what cells of its own
- * realm put to it, and a planted file is no cell's word. The median is
+ * under a receptor's name, a node's or the person's: a cell's load is
+ * what cells of its own realm put to it, and a planted file is no
+ * cell's word. The median is
  * of live cells alone, since an address is only a shape and a sender
  * could otherwise set the bar by writing to cells that are not there.
  */
@@ -147,9 +165,14 @@ export function weighed(
 	for (const address of [...others.keys()]) {
 		if (own.includes(address) || !live(address)) others.delete(address);
 	}
+	const each = new Map<string, number>();
+	for (const one of mine) each.set(one.from, (each.get(one.from) ?? 0) + 1);
+	let spread = 0;
+	for (const count of each.values()) spread += Math.min(count, MOST_FROM_ONE);
 	return {
 		heard: mine.length,
-		by: new Set(mine.map((one) => one.from)).size,
+		spread,
+		by: each.size,
 		median: medianHeard(others),
 		cells: others.size,
 	};
@@ -163,9 +186,17 @@ export function putToEach(messages: readonly Message[]): Map<string, number> {
 	return heardBy(messages.filter(countsForACell));
 }
 
-/** Whether a message counts toward what any cell was put. */
+/**
+ * Whether a message counts toward what any cell was put: one of this
+ * realm's, signed by a cell's address. A node and the person sign with
+ * names that are no address, and what they say is no cell's ask.
+ */
 function countsForACell(message: Message): boolean {
-	return message.fromRealm === undefined && !readsAsReceptor(message.from);
+	return (
+		message.fromRealm === undefined &&
+		!readsAsReceptor(message.from) &&
+		isAddress(message.from)
+	);
 }
 
 /**
@@ -227,22 +258,22 @@ export function notOffered(fit: Fit): string | undefined {
 
 /** Whether a cell so weighed stands overloaded. */
 export function standsOverloaded(
-	cell: Pick<Weighed, "heard" | "by" | "median">,
+	cell: Pick<Weighed, "spread" | "by" | "median">,
 ): boolean {
 	return (
-		cell.heard >= OVERLOADED_FROM &&
+		cell.spread >= OVERLOADED_FROM &&
 		cell.by >= OVERLOADED_BY &&
-		cell.heard >= OVERLOADED_TIMES * Math.max(cell.median, 1)
+		cell.spread >= OVERLOADED_TIMES * Math.max(cell.median, 1)
 	);
 }
 
 /**
- * Whether a cell that stood overloaded has eased: under half the
- * floor, so one hovering at the bar is not eased and stood again each
- * minute.
+ * Whether a cell that stood overloaded has eased: put under half the
+ * floor, as the bar reads it ({@link Weighed.spread}), so one hovering
+ * at the bar is not eased and stood again each minute.
  */
-export function easedFrom(heard: number): boolean {
-	return heard * 2 < OVERLOADED_FROM;
+export function easedFrom(spread: number): boolean {
+	return spread * 2 < OVERLOADED_FROM;
 }
 
 /** An overloaded cell, as its need says it. */
@@ -285,6 +316,8 @@ export interface StrainLine {
 	 */
 	readonly moved: "stands" | "putting" | "needed" | "unneeded" | "eased";
 	readonly heard?: number;
+	/** What it heard with no sender's counted past its share. */
+	readonly spread?: number;
 	readonly median?: number;
 	/** How many senders put what it heard. */
 	readonly by?: number;

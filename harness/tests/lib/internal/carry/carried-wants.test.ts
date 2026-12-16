@@ -5,13 +5,7 @@
  * own before its log is placed, so its start says them again there.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { keepArrivedWants } from "../../../../lib/internal/carry/arrived-wants.ts";
@@ -20,7 +14,6 @@ import {
 	doneFileOf,
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
-import { carryRest } from "../../../../lib/internal/carry/rest.ts";
 import type { KeptWant } from "../../../../lib/internal/session/kept-wants.ts";
 import { arrivals, fakeClock, SESSION } from "./support/arriving.ts";
 import {
@@ -30,7 +23,7 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
-import { questHere, QUEST as RESTING, restingHome } from "./support/resting.ts";
+import { QUEST as RESTING, restingDone, written } from "./support/resting.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -77,9 +70,6 @@ async function carrying(id: string) {
 }
 
 /** The file at `file`, as its bytes say it. */
-const written = (file: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(file, "utf8"));
-
 /** The file a machine keeps the wants of `session` in, under `dir`. */
 const keptFile = (dir: string, session = SESSION) =>
 	join(dir, `${session}.json`);
@@ -175,23 +165,8 @@ describe("what a carried session waits on, in its done file", () => {
 
 describe("what a resting session waits on, carried by its quest", () => {
 	/** Carries the one resting session `id` of a fresh home, its wants kept under `dir`. */
-	async function carriedResting(id: string, dir: string) {
-		const { home, trees, into } = await restingHome(made, "app");
-		const file = join(folder(made, "sessions"), `2026-12-11_${id}.jsonl`);
-		writeFileSync(file, `${JSON.stringify({ type: "session", id })}\n`);
-		const carrying = {
-			exec,
-			into,
-			home,
-			here: questHere({ resting: [{ id, cwd: trees.app ?? "", file }] }),
-			say: () => undefined,
-			clock: { now: () => 0 },
-			timed: () => undefined,
-			wantsFrom: dir,
-		};
-		await carryRest(carrying);
-		return written(doneFileOf(into, id));
-	}
+	const carriedResting = (id: string, wantsFrom: string) =>
+		restingDone(made, id, { wantsFrom });
 
 	it("is what its kept file says stands, though no pi runs it", async () => {
 		const dir = join(folder(made, "state"), "wants");
