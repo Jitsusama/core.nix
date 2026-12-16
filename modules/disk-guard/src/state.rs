@@ -33,6 +33,16 @@ pub struct Memory {
     /// When routine upkeep last ran, in wall seconds.
     #[serde(default)]
     pub upkept: Option<f64>,
+    /// When the machine could last spare routine work, on the charger,
+    /// in wall seconds, or where it never has, when a guard first
+    /// looked: what the three days upkeep and the count wait for the
+    /// charger are counted from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spare_at: Option<f64>,
+    /// What the last step's power kept routine work waiting for, for
+    /// the status. Never saved, as a guard started reads it afresh.
+    #[serde(skip)]
+    pub waits: Option<crate::daemon::Waits>,
     /// Whether the last upkeep kept what only the system daemon could
     /// vouch for and went unheard, so it was due again in minutes; a
     /// second such upkeep in a row counts as done.
@@ -212,6 +222,8 @@ impl Default for Memory {
             awake: Awake::default(),
             learned: Learned::default(),
             upkept: None,
+            spare_at: None,
+            waits: None,
             upkeep_unheard: false,
             surveyed: None,
             pass_seconds: None,

@@ -55,6 +55,22 @@ or launchd, and [`home.nix`][2] the account's.
   its survey walks every source. What makes upkeep due at once, a new
   boot, a guard with new rules, a builds disk past its budget or a
   snapshot's builds an hour unused, waits for the charger with it.
+  From the first step off the charger the status says what routine
+  work waits for (`routine`, with `waits_for`: the charger, or on one,
+  power saving to end), and `disk-guard status` says it in a line
+  (`src/cli/reads/waits.rs`). The wait is bounded: a laptop opened only off
+  the charger would otherwise have no upkeep and no count for as long
+  as it was. Three days after the machine's last spare moment on the
+  charger, kept in its memory as `spare_at` and counted from a
+  guard's first look where it remembers none, upkeep goes on a
+  battery over half where none has run for three days, and so does
+  the night's count, in its hours, where none has run to its end for
+  three days; each then waits three days again, not its own six
+  hours or night, and the charger's coming starts the days over. The
+  status says since when the bound has let them go (`bound_since`),
+  off the charger only: on one saving power neither goes.
+  The store's listing and deduplicating still wait for the charger.
+  `src/daemon/routine.rs` holds the bound and what the status says.
   Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
@@ -3812,6 +3828,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
+| `src/daemon/routine.rs`   | what routine work waits for, and the three days bounding it |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |

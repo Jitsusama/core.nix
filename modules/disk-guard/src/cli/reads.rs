@@ -15,6 +15,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use terminal_kit::{Context, Exit, Failure, Format, Pen, Room, layout};
 
+mod waits;
+
 /// The bands from healthy to critically full, as each is typed.
 const BANDS: [&str; 4] = ["healthy", "filling", "nearly-full", "critically-full"];
 
@@ -174,6 +176,7 @@ pub(super) fn said_status(
         blocks.push(block);
     }
     blocks.extend(super::unread::writers(status, now, pen, prose));
+    blocks.extend(waits::routine(status, now, pen, prose));
     let holders: Vec<&str> = status["holders"]
         .as_array()
         .into_iter()

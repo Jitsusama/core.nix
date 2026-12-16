@@ -308,6 +308,28 @@ pub fn powered(power: Power, saver: bool) -> bool {
     power.on_charger && !saver
 }
 
+/// How long routine work waits for the charger before a battery over
+/// half does it.
+pub(crate) const CHARGER_BOUND: f64 = 3.0 * 86_400.0;
+
+/// What routine work waits for where the power can't spare it: the
+/// charger, or on one, power saving's end.
+#[must_use]
+pub fn waits_for(power: Power, saver: bool) -> Option<&'static str> {
+    match (power.on_charger, saver) {
+        (false, _) => Some("the charger"),
+        (true, true) => Some("power saving to end"),
+        (true, false) => None,
+    }
+}
+
+/// Whether routine work last done at `last`, or never, has waited out
+/// the bound at `now`. One dated ahead of the clock has waited none.
+#[must_use]
+pub fn waited_out(last: Option<f64>, now: f64) -> bool {
+    last.is_none_or(|last| now - last >= CHARGER_BOUND)
+}
+
 /// Whether a battery can spare the upkeep of a disk that can't wait for
 /// the charger (`Thresholds::upkeep_cant_wait`): over half charged, not
 /// saving power, and awake for ten minutes.

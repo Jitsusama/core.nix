@@ -25,6 +25,8 @@ mod cli;
 mod cli_marks;
 #[cfg(target_os = "linux")]
 mod cli_odd;
+#[cfg(target_os = "linux")]
+mod cli_waits;
 mod clock;
 #[cfg(target_os = "linux")]
 mod collecting;

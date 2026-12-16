@@ -1,8 +1,9 @@
 //! What a guard's steps do on a battery: routine upkeep waits for the
-//! charger, and only a disk its bands let past 70% used, and what an
-//! owner that ended left, are still seen to off it.
+//! charger, which the status says, and only a disk its bands let past
+//! 70% used, what an owner that ended left, and upkeep three days
+//! without a spare moment on the charger are still seen to off it.
 
-use crate::daemon::{CALM, Home, ended_tree, on_battery, owned_trees, tick};
+use crate::daemon::{CALM, Home, ended_tree, on_battery, owned_trees, tick, tick_at};
 use crate::giving_way_steps::room;
 use crate::surveying::two_disks;
 use disk_guard::config::Source;
@@ -140,5 +141,165 @@ fn an_ended_owners_build_goes_on_a_battery_over_half_where_upkeep_rests() {
         [(false, true), (true, true)],
         "whether an ended owner's build and trash kept past its days stay, on a healthy \
          disk off the charger: with the battery at 51%, then at 50%"
+    );
+}
+
+const DAY: f64 = 86_400.0;
+
+/// A tick `days` after the wall time `at`, an hour and as long into a
+/// boot that hasn't been suspended.
+fn days_on(at: f64, days: f64) -> disk_guard::clock::Tick {
+    disk_guard::clock::Tick {
+        wall: at + days * DAY,
+        ..tick_at(3600.0 + days * DAY)
+    }
+}
+
+// A guard that rests says nothing else of why a healthy disk's trash
+// stands: from the first step off the charger its status says routine
+// work waits for it, on a charger saving power that it waits for
+// that to end, and on the charger nothing. Three days on a charger
+// saving power pass with no word of a battery, which it isn't on.
+#[test]
+fn the_status_says_what_routine_work_waits_for_from_the_first_step_off_the_charger() {
+    let saving = Senses {
+        saver: true,
+        ..CALM
+    };
+    let said = [on_battery(100), saving, CALM].map(|senses| {
+        let home = Home::new();
+        let mut guard = home.guard(home.config("30%", "40%"));
+        guard.measure_with(Arc::new(|_| Ok(room(50))));
+        guard.step(&tick(), &senses).unwrap();
+        home.status()["routine"].clone()
+    });
+    assert_eq!(
+        said,
+        [
+            serde_json::json!({ "waits_for": "the charger" }),
+            serde_json::json!({ "waits_for": "power saving to end" }),
+            serde_json::Value::Null,
+        ],
+        "what the status says of routine work after one step on a full battery, on a \
+         charger saving power, and on the charger"
+    );
+    let home = Home::new();
+    let mut guard = home.guard(home.config("30%", "40%"));
+    guard.measure_with(Arc::new(|_| Ok(room(50))));
+    let at = crate::daemon::wall().floor();
+    guard.step(&days_on(at, 0.0), &saving).unwrap();
+    guard.step(&days_on(at, 3.0), &saving).unwrap();
+    assert_eq!(
+        home.status()["routine"],
+        serde_json::json!({ "waits_for": "power saving to end" }),
+        "what the status says of routine work three days into a charger saving power"
+    );
+}
+
+// A laptop opened only off the charger would have no upkeep for as
+// long as it was. Three days from the last spare moment on one, or
+// from a guard's first look where it remembers none, upkeep goes on a
+// battery over half, and the status says since when. A guard started
+// meanwhile counts the same three days.
+#[test]
+fn upkeep_goes_on_a_battery_over_half_three_days_after_the_last_spare_moment() {
+    let at = crate::daemon::wall().floor();
+    let rows = [
+        ((3.0, 51, false), (true, true)),
+        ((3.0, 51, true), (true, true)),
+        ((3.0, 50, false), (false, true)),
+        ((2.99, 51, false), (false, false)),
+    ];
+    let found = rows.map(|((days, charge, restarted), _)| {
+        let home = Home::new();
+        let expired = home.trashed("old.txt", "2020-01-01T00:00:00");
+        let begun = || {
+            let mut guard = home.guard(home.config("30%", "40%"));
+            guard.measure_with(Arc::new(|_| Ok(room(50))));
+            guard
+        };
+        let mut guard = begun();
+        guard.step(&days_on(at, 0.0), &on_battery(100)).unwrap();
+        if restarted {
+            guard = begun();
+        }
+        guard.step(&days_on(at, days), &on_battery(charge)).unwrap();
+        let since = home.status()["routine"]["bound_since"].as_f64();
+        (!expired.exists(), since == Some(at + 3.0 * DAY))
+    });
+    assert_eq!(
+        found,
+        rows.map(|(_, upkept)| upkept),
+        "by the days since a guard's first look, off the charger, the battery's charge \
+         and whether a guard was started between: whether trash kept past its days \
+         went, and whether the status says the three days passed at their end"
+    );
+}
+
+// A clock set back leaves the last spare moment dated ahead of it,
+// and three days counted from there would begin only once the clock
+// caught up: they are counted from the look that finds it so.
+#[test]
+fn a_spare_moment_dated_ahead_of_the_clock_is_counted_from_the_look_that_finds_it() {
+    let at = crate::daemon::wall().floor();
+    let home = Home::new();
+    let begun = || {
+        let mut guard = home.guard(home.config("30%", "40%"));
+        guard.measure_with(Arc::new(|_| Ok(room(50))));
+        guard
+    };
+    begun().step(&days_on(at, 10.0), &on_battery(100)).unwrap();
+    let mut guard = begun();
+    guard.step(&days_on(at, 0.0), &on_battery(100)).unwrap();
+    let expired = home.trashed("old.txt", "2020-01-01T00:00:00");
+    guard.step(&days_on(at, 3.0), &on_battery(51)).unwrap();
+    let since = home.status()["routine"]["bound_since"].as_f64();
+    assert_eq!(
+        (!expired.exists(), since.map(|since| (since - at) / DAY)),
+        (true, Some(3.0)),
+        "whether trash kept past its days went on a battery at 51%, and the days into \
+         the case the status says the bound passed at, three days after a guard found \
+         its last spare moment dated ten days ahead"
+    );
+}
+
+// What the bound let go waits three days again, not upkeep's six
+// hours, or a week off the charger would be walked four times a day
+// on its battery. The charger's coming starts the days over.
+#[test]
+fn upkeep_the_bound_let_go_waits_three_days_more_and_the_charger_starts_them_over() {
+    let at = crate::daemon::wall().floor();
+    let home = Home::new();
+    let mut guard = home.guard(home.config("30%", "40%"));
+    guard.measure_with(Arc::new(|_| Ok(room(50))));
+    guard.step(&days_on(at, 0.0), &on_battery(100)).unwrap();
+    let steps = [
+        (3.0, on_battery(51)),
+        (3.3, on_battery(51)),
+        (6.0, on_battery(51)),
+        (6.3, CALM),
+        (9.2, on_battery(51)),
+        (9.3, on_battery(51)),
+    ];
+    let found = steps.map(|(days, senses)| {
+        let expired = home.trashed("old.txt", "2020-01-01T00:00:00");
+        guard.step(&days_on(at, days), &senses).unwrap();
+        let bound = home.status()["routine"]["bound_since"].as_f64();
+        (!expired.exists(), bound.map(|since| (since - at) / DAY))
+    });
+    assert_eq!(
+        found,
+        [
+            (true, Some(3.0)),
+            (false, Some(3.0)),
+            (true, Some(3.0)),
+            (true, None),
+            (false, None),
+            (true, Some(9.3)),
+        ],
+        "whether trash kept past its days went, and the days into the case the status \
+         says the bound passed at: on a battery at 51% three days after the first \
+         look, 3.3 days after it, six days after it; on the charger at 6.3 days; and \
+         on the battery again at 9.2 and at 9.3 days"
     );
 }

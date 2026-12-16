@@ -10,9 +10,7 @@ use crate::anchor::Dir;
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{
-    Decision, Situation, calm, charged, decide, overloaded, powered, roomy, spare,
-};
+use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -292,16 +290,16 @@ impl Guard {
         // healthy is still answered, since its bands don't ask for a spare
         // moment.
         let overload = overloaded(senses.pressure);
-        let (power, saver) = (senses.power, senses.saver);
-        let spare_moment = spare(power, saver, &self.memory.awake, tick.wall) && !overload;
         // A disk its bands let past 70% used isn't left to a day off the
-        // charger, nor what an owner that ended left.
-        let charged_moment = charged(power, saver, &self.memory.awake, tick.wall) && !overload;
+        // charger, nor what an owner that ended left, nor any routine
+        // work to three days off it.
+        let moment = self.power_moment(senses, tick, overload);
+        let (spare_moment, charged_moment) = (moment.spare, moment.charged);
         let (mut due, mut forgot) = (Vec::new(), false);
         let (heard, spaced) = (self.system_heard, self.surveys_spaced(tick.wall));
         let store = self.store().map(|(_, store)| store);
         let (measured, pressing) = self.measured(tick);
-        let spare = spare_moment || (charged_moment && pressing);
+        let spare = self.upkeep_goes(moment, pressing, tick.wall);
         for (device, space, thresholds) in measured {
             let Some(watched) = self.watched.get_mut(&device) else {
                 continue;
@@ -363,7 +361,7 @@ impl Guard {
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
         // October.
-        self.read_disks(tick.wall, powered(senses.power, senses.saver));
+        self.read_disks(tick.wall, self.count_powered(senses, moment, tick.wall));
         self.watch_roots();
         self.list_garbage(tick.wall, spare_moment, overload, roomy(senses.pressure));
         // Before the garbage's own pass is weighed, which needs no survey

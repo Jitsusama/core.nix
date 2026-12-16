@@ -561,6 +561,12 @@ mod by_night {
                 .is_some_and(|moved| (0.0..STILL_FOR).contains(&(now - moved)))
         }
 
+        /// Whether what's kept has been looked up, and when the last
+        /// count that ran to its end began.
+        pub(in crate::daemon) fn count_last_ended(&self) -> (bool, Option<f64>) {
+            (self.counts.looked, self.counts.last)
+        }
+
         /// Starts a count of the disks its classes' roots are on, when the
         /// machine declares classes, the night's hours hold, no writers' hold
         /// stands, the last count is most of a day old, the machine is
