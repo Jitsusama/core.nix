@@ -11,11 +11,11 @@ import { join } from "node:path";
 /** The one quest's id. */
 export const ID = "QEST-20260604-AAA111";
 
-/** The quest's README, at a status. */
-export function readme(status: string): string {
+/** The quest's README, at a status; another quest's, given its id. */
+export function readme(status: string, id: string = ID): string {
 	return [
 		"---",
-		`id: ${ID}`,
+		`id: ${id}`,
 		"kind: quest",
 		"parent: null",
 		`status: ${status}`,
@@ -30,6 +30,23 @@ export function readme(status: string): string {
 		"# Alpha",
 		"",
 	].join("\n");
+}
+
+/**
+ * Writes a quest's README, at `status`, where a realm's quests are
+ * read from under the data folder at `data`.
+ */
+export function questIn(data: string, id: string, status: string): void {
+	const folder = join(
+		data,
+		"pi",
+		"agentic-harness.pi",
+		"quest-workflow",
+		"quests",
+		id,
+	);
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(join(folder, "README.md"), readme(status, id));
 }
 
 /** A plan under the quest. */

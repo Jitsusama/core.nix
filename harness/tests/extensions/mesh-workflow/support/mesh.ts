@@ -421,6 +421,32 @@ export function peer(
 	});
 }
 
+/**
+ * A peer whose work puts it in these groups, as a presence written
+ * today says it: none of them joined to hear. `over` says what else
+ * its presence holds, as that it is parked, or its process gone
+ * (`gone`, as {@link peer} says an ended one).
+ */
+export function cellIn(
+	session: string,
+	address: string,
+	groups: string[],
+	over: { state?: "parked" | "paused"; gone?: boolean; joined?: string[] } = {},
+) {
+	createPresences(join(fixture.paths.mesh, "presence")).publish({
+		session,
+		addresses: [address],
+		groups,
+		joined: over.joined ?? [],
+		...(over.state ? { state: over.state } : {}),
+		worksOn: "",
+		owns: [],
+		busy: false,
+		...(over.gone ? { owner: { pid: process.pid, startedAt: 1 } } : {}),
+		at: new Date().toISOString(),
+	});
+}
+
 /** The fixture's quest, under 5GV2AH, with this worktree's checkout. */
 export function onQuest() {
 	const readme = (id: string, parent: string) =>

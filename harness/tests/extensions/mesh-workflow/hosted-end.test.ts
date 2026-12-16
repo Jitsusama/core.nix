@@ -1,6 +1,12 @@
 /** An orchestrator in one host ends the conversations of its quest, and only those. */
 
-import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { expect, it, vi } from "vitest";
@@ -12,7 +18,13 @@ import { hostSocketPath } from "../../../host/service/address.ts";
 import { listenControl } from "../../../host/service/server.ts";
 import { hostRegistryPath } from "../../../lib/core/session/index.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { tickedOwnerNow } from "../../../lib/internal/process-ticks.ts";
+import {
+	quitAsker,
+	takeBackQuit,
+} from "../../../lib/internal/session/quit-asker.ts";
 import { createBoard } from "../../../lib/mesh/lease.ts";
+import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { localPeer, type Surroundings } from "../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -37,7 +49,11 @@ function orchestrator(
 	held: Pick<Surroundings, "owner" | "hosted"> = {},
 ): {
 	self: ReturnType<typeof localPeer>;
-	end: (peer: string, signal?: AbortSignal) => Promise<string | undefined>;
+	end: (
+		peer: string,
+		signal?: AbortSignal,
+		ctx?: unknown,
+	) => Promise<string | undefined>;
 	groups: () => Promise<string | undefined>;
 	turnEnds: () => void;
 } {
@@ -69,9 +85,12 @@ function orchestrator(
 			...more,
 		}),
 	);
-	const end = async (peer: string, signal?: AbortSignal) =>
-		(await tools.get("mesh_end")?.execute("end", { peer }, signal))?.content[0]
-			?.text;
+	const end = async (peer: string, signal?: AbortSignal, ctx?: unknown) =>
+		(
+			await tools
+				.get("mesh_end")
+				?.execute("end", { peer }, signal, undefined, ctx)
+		)?.content[0]?.text;
 	const groups = async () =>
 		(await tools.get("mesh_groups")?.execute("groups", {}))?.content[0]?.text;
 	const turnEnds = () => {
@@ -98,7 +117,7 @@ it("lets a hosted session end its own conversation once its turn ends, orchestra
 	);
 
 	expect(await end("AAAAAAAA")).toContain(
-		"closes in its host once this turn ends",
+		"closes once this turn ends; nothing is signalled",
 	);
 	expect(open.size, "nothing closes inside the turn that asked").toBe(2);
 	turnEnds();
@@ -109,23 +128,69 @@ it("lets a hosted session end its own conversation once its turn ends, orchestra
 	self.dispose();
 });
 
-it("refuses a session its own end where no host holds it, and ends nothing", async () => {
-	const { open } = await inHost();
+it("says a hosted session carried on where its host's close is not known to have landed", async () => {
+	const { host } = await inHost();
 	const a = await peer("alpha-AAAAAAAA");
 	const presences = createPresences(join(hosted.paths.mesh, "presence"));
-	const alpha = presences.of("alpha-AAAAAAAA");
-	if (!alpha) throw new Error("alpha did not publish");
-	const { hosted: _held, ...plain } = alpha;
-	presences.publish(plain);
-	const { self, end, turnEnds } = orchestrator(a.ctx.cwd, presences);
+	const { self, end, turnEnds } = orchestrator(
+		a.ctx.cwd,
+		presences,
+		{ endProcess: async () => "unsure" },
+		undefined,
+		{
+			owner: host.owner,
+			hosted: { host: host.key, conversation: "alpha-AAAAAAAA" },
+		},
+	);
+	const kept = () =>
+		readFileSync(flowFile(flowFolder(), new Date().toISOString()), "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as { kind: string; why?: string });
 
-	expect(await end("AAAAAAAA")).toContain("runs as a pi of its own");
+	expect(await end("AAAAAAAA")).toContain("closes once this turn ends");
 	turnEnds();
-	// A close the turn's end asked would go over the host's socket some
-	// turns of the loop later, so the count waits long enough to see one
-	// land: the close case above lands within this on a loaded machine.
-	await new Promise((resolve) => setTimeout(resolve, 500));
-	expect(open.size, "nothing closed after the turn ended").toBe(2);
+
+	await vi.waitFor(() =>
+		expect(kept().at(-1)).toMatchObject({
+			kind: "carried-on",
+			why: "its close is not known to have landed",
+		}),
+	);
+	self.dispose();
+});
+
+it("lets a pi of its own end itself by quitting once its turn ends, saying who asked and signalling nothing", async () => {
+	const a = await peer("alpha-AAAAAAAA");
+	const presences = createPresences(join(hosted.paths.mesh, "presence"));
+	const owner = await tickedOwnerNow();
+	if (!owner) throw new Error("test process has no owner");
+	const { self, end, turnEnds } = orchestrator(
+		a.ctx.cwd,
+		presences,
+		{},
+		undefined,
+		{ owner },
+	);
+	const quits: (string | undefined)[] = [];
+	const ctx = {
+		shutdown: () => quits.push(quitAsker()),
+		sessionManager: { getSessionId: () => "alpha-AAAAAAAA" },
+	};
+
+	expect(
+		await end("AAAAAAAA"),
+		"a call handed nothing to quit by ends nothing",
+	).toContain("gave the call nothing to quit by");
+	expect(await end("AAAAAAAA", undefined, ctx)).toContain(
+		"closes once this turn ends; nothing is signalled",
+	);
+	expect(quits, "nothing quits inside the turn that asked").toEqual([]);
+	turnEnds();
+	await vi.waitFor(() =>
+		expect(quits).toEqual(["mesh_end from AAAAAAAA, of itself"]),
+	);
+	takeBackQuit("mesh_end from AAAAAAAA, of itself");
 	self.dispose();
 });
 

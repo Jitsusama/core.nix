@@ -40,6 +40,11 @@
  * machine runs, as they stand when the measure is made, after the
  * one-call turns (`behind-green.ts`).
  *
+ * Just before the idle cells a day's measure says what each
+ * receptor of this machine's mycelium nodes fed its cells: how many
+ * cells sense each source and how often one was told of a change
+ * (`receptors-fed.ts`).
+ *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
  * unless `--out` names a file. The path is printed.
@@ -77,6 +82,7 @@ import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { receptorsSection } from "./receptors-fed.ts";
 import { runsSection } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
@@ -226,6 +232,7 @@ export async function measure(opts: {
 		"",
 		missions.trimEnd(),
 		"",
+		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
 		idle.trimEnd(),
 		"",
 		sensed.trimEnd(),

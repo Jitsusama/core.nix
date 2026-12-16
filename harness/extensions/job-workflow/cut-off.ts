@@ -323,7 +323,7 @@ function endedWhen(cut: CutOff, time: (at: number) => string): string {
 
 /** What a session is told to do on its return. */
 const CARRY_ON =
-	" Read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If an orchestrator gave you this work, tell it once, by mesh, that you came back and what you carry on with.";
+	" Read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If another cell asked for this work, tell it once, by mesh, that you came back and what you carry on with.";
 
 /** The jobs that died with a session, said for its return, or nothing. */
 function diedWith(cut: CutOff): string {

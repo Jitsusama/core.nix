@@ -334,6 +334,21 @@ const OWN_CHANGE_INSTEAD = `The person reviews no change his sessions put up (Jo
 const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]+$/;
 
 /**
+ * The quests that keep a record of what they proposed on this
+ * machine, by id: none where no record is kept yet.
+ */
+export function questsKept(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => QUEST_FOLDER.test(name))
+			.sort();
+	} catch {
+		// No record yet on this machine: no quest proposed anything here.
+		return [];
+	}
+}
+
+/**
  * The one quest whose record keeps `url` as proposed, or none where no
  * quest's does or more than one does. A session's own record is never
  * the answer: what a quest's session proposed is kept under its quest
