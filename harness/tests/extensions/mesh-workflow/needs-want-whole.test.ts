@@ -132,9 +132,7 @@ describe("a pick in /needs", () => {
 	it("shows an ask that offers no choice without a line of choices", async () => {
 		const { confirmed } = await run(cell({ choices: [] }), true);
 
-		expect(confirmed[0]?.[1]).toBe(
-			`${WHOLE}\n\nYou answer it in its window.`,
-		);
+		expect(confirmed[0]?.[1]).toBe(`${WHOLE}\n\nYou answer it in its window.`);
 	});
 
 	it("goes straight to a cell whose want the node gave only a line of", async () => {

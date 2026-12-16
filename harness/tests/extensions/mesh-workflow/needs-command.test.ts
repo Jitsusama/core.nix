@@ -99,6 +99,8 @@ async function run(
 					? undefined
 					: options.find((option) => option.includes(pick));
 			},
+			// No listing here gives a want whole, so nothing is asked.
+			confirm: async () => false,
 			notify: (message: string) => {
 				told.push(message);
 			},
