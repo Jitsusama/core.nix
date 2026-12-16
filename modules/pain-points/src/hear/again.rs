@@ -11,6 +11,17 @@
 //! listener hears no log. Read over the 122 pains heard at home in the
 //! week to 15 December it counted two, both his: a thing told closed that
 //! still looked wrong to him, and "i keep saying".
+//!
+//! Still wrong, each a miss and none a false count: a pain of under four
+//! words of meaning is never one said again by a closing, however
+//! exactly he repeats it ("launcher slow today"), since that least is
+//! what keeps a status ask and a curse out; and a closing is dated by
+//! the run that first saw it, so a "still wrong" said between the
+//! closing and that run is taken as said before it.
+//!
+//! A pain its owner said was none counts in none, itself or as a
+//! closing: that word is how one counted wrongly is taken back, and it
+//! is no fix that didn't hold.
 
 use super::heard::Heard;
 use super::{DAY_MS, stalled};
@@ -41,20 +52,32 @@ pub(super) struct Again {
     pub of: BTreeMap<String, usize>,
 }
 
-/// Whether the keeper may hear of a pain as his words: no stall, and not
+/// Whether the keeper may be told a pain, as the run that counts sees
+/// it: false for one the run withholds from the keeper's ledger.
+pub(super) type Told<'a> = &'a dyn Fn(&Heard) -> bool;
+
+/// Whether the keeper may hear of a pain as his words: no stall, not
 /// one marked as said in a cell kept apart, whose words and address the
-/// card never carries.
-fn sayable(pain: &Heard) -> bool {
-    !stalled::is(pain) && pain.apart_at.is_none()
+/// card never carries, and one the run's `told` lets him hear. The mark
+/// alone lags: a pain said while the node didn't name its session, and
+/// a void one sent to a cell kept apart, carry none (round 000574).
+fn sayable(pain: &Heard, told: Told<'_>) -> bool {
+    !stalled::is(pain) && pain.apart_at.is_none() && told(pain)
+}
+
+/// Whether a pain was told mended: closed by a landing, or by its
+/// owner's word that it was fixed. One said to be none was no fix.
+fn mended(pain: &Heard) -> bool {
+    pain.closed_by.is_some() || pain.fixed.is_some()
 }
 
 /// The latest pain of `kept` that `pain` says again: one saying the same
-/// by at least [`SHARED_LEAST`] words, closed before he said this one.
+/// by at least [`SHARED_LEAST`] words, told mended before he said this one.
 /// One closed before runs said when counts as closed when it was said,
 /// so none here is closed before it was said, and none is its own.
-fn told_closed<'a>(pain: &Heard, kept: &'a [Heard]) -> Option<&'a Heard> {
+fn told_closed<'a>(pain: &Heard, kept: &'a [Heard], told: Told<'_>) -> Option<&'a Heard> {
     kept.iter()
-        .filter(|earlier| sayable(earlier) && earlier.closed())
+        .filter(|earlier| sayable(earlier, told) && mended(earlier))
         .filter(|earlier| earlier.closed_at.unwrap_or(earlier.at) < pain.at)
         .filter(|earlier| {
             same(&earlier.words, &pain.words) && shared(&earlier.words, &pain.words) >= SHARED_LEAST
@@ -64,15 +87,17 @@ fn told_closed<'a>(pain: &Heard, kept: &'a [Heard]) -> Option<&'a Heard> {
 
 /// The pains of `kept` he had to say again in the week to `at`. One said
 /// to the void counts in none, as in the hour's other counts: no cell was
-/// asked of it.
-pub(super) fn again(kept: &[Heard], at: i64) -> Again {
+/// asked of it. Nor does one `told` keeps from the keeper, or one its
+/// owner said was none.
+pub(super) fn again(kept: &[Heard], at: i64, told: Told<'_>) -> Again {
     let mut again = Again::default();
     let mut latest: Option<&Heard> = None;
+    let counts = |pain: &&Heard| sayable(pain, told) && !pain.void && pain.none.is_none();
     let week = kept
         .iter()
-        .filter(|pain| sayable(pain) && !pain.void && pain.at >= at - WEEK_MS);
+        .filter(|pain| counts(pain) && pain.at >= at - WEEK_MS);
     for pain in week {
-        let closed = told_closed(pain, kept);
+        let closed = told_closed(pain, kept, told);
         if closed.is_none() && !said_before(&pain.words) {
             continue;
         }

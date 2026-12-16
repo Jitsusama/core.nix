@@ -37,7 +37,7 @@ fn the_hour_leaves_out_of_open_what_was_said_to_the_void_taken_up_or_closed() {
     closed.taken_by = Some("ABC123".into());
     closed.closed_by = Some("255494bb414c".into());
     let open = pain("d", "nobody has this", 1);
-    let hour = hour_of(&[void, taken, closed, open], AT);
+    let hour = hour_of(&[void, taken, closed, open], AT, &|_| true);
     assert_eq!(
         (hour.open, hour.taken, hour.closed),
         (1, 1, 1),
@@ -47,6 +47,27 @@ fn the_hour_leaves_out_of_open_what_was_said_to_the_void_taken_up_or_closed() {
         hour.worst.as_deref(),
         Some("nobody has this"),
         "the worst is one nobody has taken up, never the void's: {hour:?}"
+    );
+}
+
+/// The worst open pain goes on the card in his words, and the card goes
+/// to the keeper. One marked as said in a cell kept apart was still
+/// taken for the worst, and so was one the run withholds because it
+/// can't yet tell where it was said. Both stay counted as open, and
+/// neither is quoted, however often he hit it (round 000574, and the
+/// security register's row on it).
+#[test]
+fn the_worst_is_never_a_pain_kept_from_the_keeper() {
+    let mut marked = pain("a", "said in a cell kept apart", 9);
+    marked.apart_at = Some(AT - HOUR_MS);
+    let mut unplaced = pain("b", "said where the run can't tell yet", 8);
+    unplaced.session = "elsewhere".into();
+    let open = pain("c", "nobody has this", 1);
+    let hour = hour_of(&[marked, unplaced, open], AT, &|h| h.session != "elsewhere");
+    assert_eq!(
+        (hour.worst.as_deref(), hour.worst_hits, hour.open),
+        (Some("nobody has this"), 1, 3),
+        "the worst was a pain kept from the keeper, or one such left the open count"
     );
 }
 
@@ -107,7 +128,7 @@ fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_p
         apart,
         apart_now,
     ];
-    let hour = hour_of(&kept, AT);
+    let hour = hour_of(&kept, AT, &|_| true);
     let counted = |cells: &[(&str, usize)]| -> BTreeMap<String, usize> {
         cells
             .iter()
@@ -152,7 +173,7 @@ fn the_hours_cells_are_counted_under_the_address_each_has_now() {
         sent("d", "ABC123"),
     ];
     let renamed = BTreeMap::from([("OLD001".to_owned(), "new001".to_owned())]);
-    let hour = counted::at_addresses_now(hour_of(&kept, AT), &renamed);
+    let hour = counted::at_addresses_now(hour_of(&kept, AT, &|_| true), &renamed);
     let unanswered: Vec<(String, usize)> = hour.unanswered.into_iter().collect();
     assert_eq!(
         unanswered,
