@@ -26,7 +26,7 @@ import {
 	type CommandPlace,
 	resolveBashWrites,
 } from "../../core/internal/quest/bash-write.ts";
-import { heavySteps, isVm, KIND_SAID } from "../priority/queue.ts";
+import { heavySteps, isVm, KIND_SAID, type Told } from "../priority/queue.ts";
 import { isTracked } from "../quest/workspace/git-signals.ts";
 
 /**
@@ -149,15 +149,16 @@ const SECONDS: Record<string, number> = {
  * heaviest step, for the call's whole length, so a build or changed-checks
  * run before a VM test holds a VM slot the whole time: on 28 October 32
  * of 41 VM-test jobs did, 9.6 of 10.6 slot hours. One build naming VM
- * checks among others is one step, and passes. `timedProjects` are
- * the machine's config's words: a timed run is no VM work, whatever it
- * times.
+ * checks among others is one step, and passes. `told` is what the
+ * machine's config tells the queue of its place: by its words a timed
+ * run is no VM work, whatever it times, and a told builder's build is
+ * a build.
  */
 export function mixedTurnRefusal(
 	command: string,
-	timedProjects: readonly string[] = [],
+	told: Told = {},
 ): string | undefined {
-	const steps = heavySteps(command, timedProjects);
+	const steps = heavySteps(command, told);
 	const vms = steps.filter((one) => isVm(one));
 	const rest = steps.filter((one) => !isVm(one));
 	if (vms.length === 0 || rest.length === 0) return undefined;

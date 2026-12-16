@@ -84,7 +84,10 @@ reader.
   a launcher's hello and its one-act carry and running no step,
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
-  machine, or the person's to another, asking no such carry
+  machine, or the person's to another, asking no such carry. One
+  said with a reason asks its node where the quest's sessions run on
+  another machine, or on this one with no session running the
+  command, and runs its own steps where a session runs it
 - `calls.md`: each call the sources name in backticks, by its shape,
   with the case that runs it from where its words are said, or
   `unrun` and the keeper who owes that case, held to the sources by
