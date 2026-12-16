@@ -20,6 +20,7 @@ use crate::store::memory::Memory;
 mod found;
 mod node;
 mod said;
+mod stops;
 
 /// A change of a repository the node's table opens to every cell, and
 /// one more of it that no cell senses.
