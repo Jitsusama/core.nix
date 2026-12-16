@@ -26,7 +26,7 @@ fn the_gate_runs_on(opened: &mut Opened, machine: &str) {
 fn runs_afar_from_a_desk(opened: &mut Opened) {
     the_gate_runs_on(opened, "kes\u{1b}trel\n");
     opened.window.clipboard.here = crossing::here::Here::named("wren");
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
 }
 
 /// Ctrl+V as the window's terminal says it, pressed, held on
@@ -79,7 +79,7 @@ fn ctrl_v_is_the_cell_s_own_key_but_over_a_cell_afar_where_a_clipboard_is_read()
     assert_eq!(opened.window.modes.note, None, "a key taken said something");
     // Through ssh, or on no desk, there is none to read and the
     // key is the cell's, as it is over a cell on this machine.
-    opened.window.clipboard.with = None;
+    opened.window.clipboard.with = Err(clipboard::Unread::Desk);
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.type_in("x");
     let (rows, _) = opened.until("170");
@@ -154,7 +154,7 @@ fn a_cell_whose_record_names_no_machine_is_taken_as_beside_the_portal() {
     // is its own, and the cell as the window began with it: its
     // record names no machine, as a team's doesn't.
     opened.window.clipboard.here = crossing::here::Here::named("wren");
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
     ctrl_v(&mut opened, KeyEventKind::Press);
     opened.until("026");
     assert_eq!(opened.copied.try_iter().count(), 0, "a clipboard was read");
@@ -344,7 +344,7 @@ fn p_puts_what_is_copied_into_a_cell_on_this_machine_and_normal_is_never_left() 
     opened.until("ready");
     // A desk with a clipboard, and a cell nothing says runs on
     // another machine: Ctrl+V would be the cell's own key.
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
     opened.type_in("p");
     assert_eq!(put(&opened), [1], "p asked the clipboard");
     // A count before it puts that often.
@@ -370,12 +370,12 @@ fn p_says_why_where_nothing_can_be_put() {
     let mut opened = recorded_by(cell, "echo all said in $1; sleep 30");
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     // Through ssh, or on no desk, there is no clipboard to read.
-    opened.window.clipboard.with = None;
+    opened.window.clipboard.with = Err(clipboard::Unread::Desk);
     opened.type_in("p");
     let unread = "the ostiole reads no clipboard where it runs";
     notes(&opened, &["nothing pasted", unread]);
     // A thread that has gone reads nothing.
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
     let (gone, _) = mpsc::channel();
     let asks = std::mem::replace(&mut opened.window.clipboard.asks, gone);
     opened.type_in("P");

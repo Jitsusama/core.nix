@@ -44,7 +44,7 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use terminal_kit::layout::one_line;
 
 use super::{Told, Window};
-use crate::clipboard::{self, Held, Read};
+use crate::clipboard::{self, Held, Read, Unread};
 use crate::crossing;
 use crate::crossing::here::Known;
 use crate::keys;
@@ -98,9 +98,9 @@ enum Runs {
 
 /// How a window reads the clipboard of the desktop it runs on.
 pub(super) struct Clipboard {
-    /// The program that reads it, or none where this portal runs
-    /// on no desktop whose clipboard it can read (clipboard.rs).
-    pub(super) with: Option<&'static str>,
+    /// The program that reads it, or why this portal reads none
+    /// where it runs (clipboard.rs).
+    pub(super) with: Result<&'static str, Unread>,
     /// Where a read of it is asked, on a thread that waits on the
     /// program in the window's place.
     pub(super) asks: Sender<clipboard::Ask>,
@@ -165,7 +165,7 @@ impl<Out: Write> Window<Out> {
         let Does::Pastes { sent, pressed } = does else {
             return Some(does);
         };
-        let reads = self.clipboard.with;
+        let reads = self.clipboard.with.ok();
         let Some(with) = reads.filter(|_| matches!(self.runs(), Runs::Afar(_))) else {
             return Some(Does::Send(sent));
         };
@@ -212,8 +212,8 @@ impl<Out: Write> Window<Out> {
             return;
         }
         match self.clipboard.with {
-            Some(with) => self.asks(with, times),
-            None => self.modes.note = Some(vec![NOTHING.to_owned(), UNREAD.to_owned()]),
+            Ok(with) => self.asks(with, times),
+            Err(_) => self.modes.note = Some(vec![NOTHING.to_owned(), UNREAD.to_owned()]),
         }
     }
 
