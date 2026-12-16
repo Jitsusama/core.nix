@@ -249,3 +249,46 @@ async fn an_arrival_weighed_on_the_asking_machines_word_is_answered_yes_and_mark
         "and nothing is marked, so a weighing counts as no quest held"
     );
 }
+
+/// What lays some of a quest on skiff before tern asks.
+type Laid<'a> = &'a dyn Fn(&Places);
+
+// Only a quest skiff holds nothing of comes on tern's own word: one it
+// holds any of, or that a person took back from tern here, waits on
+// kestrel's word as it did, and tern is told the same words for each.
+#[tokio::test]
+async fn a_quest_a_machine_holds_any_of_is_let_on_no_word_but_its_makers() {
+    let held = |own: Own| SessionOwn { own, ..UNHELD };
+    let took = |took: Took| SessionOwn { took, ..UNHELD };
+    let folder = |path: PathBuf| std::fs::create_dir_all(path).expect("a folder laid");
+    let nothing = |_: &Places| {};
+    let record = |skiff: &Places| folder(skiff.quests.join(CARRIED));
+    let scratch = |skiff: &Places| folder(skiff.scratch.join(CARRIED));
+    let beside = |skiff: &Places| folder(skiff.state.join("siblings/wren").join(CARRIED));
+    let cases: [(SessionOwn<'_>, Laid<'_>); 10] = [
+        (held(Own::Shares), &nothing),
+        (held(Own::Stopped), &nothing),
+        (held(Own::Marked), &nothing),
+        (held(Own::Above), &nothing),
+        (held(Own::Spoilt), &nothing),
+        (UNHELD, &record),
+        (UNHELD, &scratch),
+        (UNHELD, &beside),
+        (took(Took::Unmarked), &nothing),
+        (took(Took::Back), &nothing),
+    ];
+    for (nth, (own, laid)) in cases.into_iter().enumerate() {
+        let (answers, handed, (_dir, skiff)) =
+            asked_by_tern(own, laid, vec![started(1, "s1")]).await;
+        assert_eq!(
+            answers,
+            vec![nothing_started(UNTOLD)],
+            "case {nth} is refused as any arrival kestrel said nothing of: {own:?}"
+        );
+        let marked = skiff.takes_carry("tern", CARRIED).expect("its mark");
+        assert!(
+            handed.is_empty() && !marked && !word_of(&skiff, "tern", CARRIED).exists(),
+            "case {nth} starts nothing and marks nothing: {handed:?}"
+        );
+    }
+}
