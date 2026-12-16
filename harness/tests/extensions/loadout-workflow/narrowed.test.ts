@@ -66,7 +66,39 @@ describe("what a search that names a tool comes to", () => {
 		expect(search?.left).toEqual(["spend"]);
 	});
 
-	// "ask" and "spend" are words a search for another tool may hold.
+	// "ask" and "review" are words a search for another tool opens with,
+	// and pi ranks the tool that matches more of such a query first.
+	it("leaves a query that opens with a one-word name pi ranked another tool first for", () => {
+		const REVIEW = deferred("review", "Say what you are working on.");
+		const asked = narrowed(
+			"ask other models about a change",
+			["review_ask", "ask"],
+			TOOLS,
+			new Set(["review_ask", "ask"]),
+		);
+		const reviewed = narrowed(
+			"review a change with other models",
+			["review_ask", "review"],
+			[...TOOLS, REVIEW],
+			new Set(["review_ask", "review"]),
+		);
+
+		expect(asked).toBeUndefined();
+		expect(reviewed).toBeUndefined();
+	});
+
+	it("takes one-word names as their tools where the query is names alone", () => {
+		const search = narrowed(
+			"jobs spend",
+			["subagent"],
+			TOOLS,
+			new Set(["bash", "subagent"]),
+		);
+
+		expect(search?.loaded).toEqual([JOBS, SPEND]);
+		expect(search?.left).toEqual(["subagent"]);
+	});
+
 	it("takes a one-word name as its tool only where the query opens with it", () => {
 		const about = narrowed(
 			"council to ask other models about a change",
@@ -143,16 +175,20 @@ describe("what the session reads of it", () => {
 			[
 				"Loaded 1 tool, the one the search named. It is available from your next call:",
 				"- jobs: List this session's background work.",
-				"Matched too and not loaded: subagent, spend. A search that names a tool loads it alone.",
+				"Matched too and not loaded: subagent, spend. A search loads the tools it names and no others; name several to load them together.",
 			].join("\n"),
 		);
 	});
 
-	it("says a tool held already is there to call", () => {
-		const said = narrowedSaid({ loaded: [], held: ["jobs"], left: [] });
+	it("says tools held already are there to call", () => {
+		const said = narrowedSaid({
+			loaded: [],
+			held: ["jobs", "spend"],
+			left: [],
+		});
 
 		expect(said).toBe(
-			"Nothing loaded: jobs is loaded already, so call it as it is.",
+			"Nothing loaded. Loaded already, to call as they are: jobs, spend.",
 		);
 	});
 
@@ -168,7 +204,7 @@ describe("what the session reads of it", () => {
 				"Loaded 2 tools, the ones the search named. They are available from your next call:",
 				"- jobs: List this session's background work.",
 				"- spend: Report what pi has spent.",
-				"Loaded already, so call it as it is: review_ask.",
+				"Loaded already, to call as they are: review_ask.",
 			].join("\n"),
 		);
 	});

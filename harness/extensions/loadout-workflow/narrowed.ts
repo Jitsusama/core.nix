@@ -18,11 +18,14 @@
  * names it so one search more brings it. A query that names no tool is
  * a search for one and is left as pi ran it.
  *
- * A name that is one plain word (`jobs`, `spend`, `ask`) is also a
- * word a search for something else may hold, as "ask other models about
- * a change" does, so it names its tool only as the query's first word,
- * where every search that meant one put it. A name with an underscore
- * names its tool wherever it stands.
+ * A name with an underscore names its tool wherever it stands. A name
+ * that is one plain word (`jobs`, `spend`, `ask`, `review`) is also a
+ * word a search for something else may open with, as "ask other models
+ * about a change" does, so it names its tool only where the query
+ * opens with it and pi's own ranking put that tool first, or the
+ * session holds it already, or where the query is tools' names and
+ * nothing else. pi ranks `review_ask` first for that query, since it
+ * matches more of its words, and the search is left as pi ran it.
  */
 
 import type { LoadableTool } from "./loadable.ts";
@@ -42,15 +45,27 @@ function wordsOf(query: string): string[] {
 	return query.split(/[^A-Za-z0-9_]+/).filter((word) => word !== "");
 }
 
-/** The tools among `deferred` that a query's words name. */
+/**
+ * The tools among `deferred` that a query's words name, given what
+ * its search loaded, best first, and what is declared after it.
+ */
 function namedBy(
 	query: string,
+	found: readonly string[],
 	deferred: readonly LoadableTool[],
+	active: ReadonlySet<string>,
 ): LoadableTool[] {
 	const words = wordsOf(query);
 	const anywhere = new Set(words);
+	const names = new Set(deferred.map((tool) => tool.name));
+	const namesAlone = words.every((word) => names.has(word));
+	const opensWith = (name: string) =>
+		words[0] === name &&
+		(found[0] === name || (active.has(name) && !found.includes(name)));
 	return deferred.filter((tool) =>
-		tool.name.includes("_") ? anywhere.has(tool.name) : words[0] === tool.name,
+		tool.name.includes("_") || namesAlone
+			? anywhere.has(tool.name)
+			: opensWith(tool.name),
 	);
 }
 
@@ -70,7 +85,7 @@ export function narrowed(
 	active: ReadonlySet<string>,
 	wanted: ReadonlySet<string> = new Set(),
 ): NarrowedSearch | undefined {
-	const named = namedBy(query, deferred);
+	const named = namedBy(query, found, deferred, active);
 	if (named.length === 0) return undefined;
 	const names = new Set([...named.map((tool) => tool.name), ...wanted]);
 	const came = new Set(found);
@@ -111,16 +126,16 @@ export function narrowedSaid(search: NarrowedSearch): string {
 			...loaded.map((tool) => `- ${tool.name}: ${firstLine(tool)}`),
 		);
 		if (held.length > 0) {
-			lines.push(`Loaded already, so call it as it is: ${held.join(", ")}.`);
+			lines.push(`Loaded already, to call as they are: ${held.join(", ")}.`);
 		}
 	} else {
 		lines.push(
-			`Nothing loaded: ${held.join(", ")} is loaded already, so call it as it is.`,
+			`Nothing loaded. Loaded already, to call as they are: ${held.join(", ")}.`,
 		);
 	}
 	if (left.length > 0) {
 		lines.push(
-			`Matched too and not loaded: ${left.join(", ")}. A search that names a tool loads it alone.`,
+			`Matched too and not loaded: ${left.join(", ")}. A search loads the tools it names and no others; name several to load them together.`,
 		);
 	}
 	return lines.join("\n");

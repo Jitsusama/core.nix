@@ -206,8 +206,8 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 		}
 	});
 
-	// The tools the searches of the turn under way have named, which no
-	// other search of that turn takes out again.
+	// The tools the searches of the turn under way have named and the
+	// skills read in it use, which no search of that turn takes out again.
 	const namedThisTurn = new Set<string>();
 	pi.on("turn_start", async () => {
 		namedThisTurn.clear();
@@ -247,7 +247,7 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 		]);
 		return {
 			content: [{ type: "text" as const, text: narrowedSaid(search) }],
-			details: { loaded },
+			details: { ...(event.details as object), loaded },
 		};
 	}
 
@@ -266,6 +266,10 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 		const text = event.content
 			.map((part) => (part.type === "text" ? part.text : ""))
 			.join("\n");
+		// A search of the same turn may have loaded a tool this skill uses
+		// beside the one it named, with its result still to be read.
+		const uses = namedIn(text, loadable(pi.getAllTools(), new Set()));
+		for (const name of uses) namedThisTurn.add(name);
 		const names = namedIn(text, waiting());
 		if (names.length === 0) return undefined;
 		pi.setActiveTools([...pi.getActiveTools(), ...names]);

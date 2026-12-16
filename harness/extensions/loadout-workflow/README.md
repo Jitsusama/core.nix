@@ -35,9 +35,12 @@ declaration.
   December, in 61 sessions of one cloud room, 220 of the 326 tools
   such searches loaded were not the tool named, and 199 of those were
   never called. A query that names no tool is left as pi ran it. A
-  name that is one plain word (`jobs`, `spend`, `ask`) names its tool
-  only as the query's first word, since a search for another tool may
-  hold it; a name with an underscore names its tool anywhere.
+  name with an underscore names its tool anywhere. A name that is one
+  plain word (`jobs`, `spend`, `ask`) names its tool only where the
+  query opens with it and pi ranked that tool first, or the session
+  holds it already, or the query is names alone: "ask other models
+  about a change" opens with a word, not a name, and pi ranks
+  `review_ask` first for it.
 - **Puts down what a session stopped using.** At a compaction, a
   loaded tool nothing called or loaded since the compaction before is
   declared no more. A tool loaded again after being put down is kept

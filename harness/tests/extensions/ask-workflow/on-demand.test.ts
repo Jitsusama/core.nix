@@ -13,6 +13,7 @@ interface Registered {
 	readonly name: string;
 	readonly description: string;
 	readonly exposure?: string;
+	readonly promptSnippet?: string;
 }
 
 function registered(): Registered {
@@ -33,11 +34,17 @@ describe("ask, declared only where a session reaches for it", () => {
 		expect(registered().exposure).toBe("deferred");
 	});
 
-	it("is named in the index by what it is for", () => {
+	// Undeclared, its description is read by nobody: the index line is
+	// where a session learns when to reach for it.
+	it("says in the index when to reach for it", () => {
 		const tool = registered();
+		const index = loadableIndex([{ ...tool, exposure: "deferred" }], {
+			snippets: { ask: tool.promptSnippet },
+			guidelines: {},
+		});
 
-		expect(loadableIndex([{ ...tool, exposure: "deferred" }])).toContain(
-			"- ask: Ask the user one or more questions",
+		expect(index).toContain(
+			"- ask: Ask the user one or more questions with options to pick from, to clarify requirements, get a preference or confirm a decision.",
 		);
 	});
 });

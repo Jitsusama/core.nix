@@ -453,6 +453,63 @@ describe("loading the tool a search names, alone", () => {
 		]);
 	});
 
+	it("declares a tool the search named and its limit left out", async () => {
+		const { fire, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+
+		const result = await searchFor("browser_see render_mermaid", [
+			"browser_see",
+		]);
+
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"browser_see",
+			"render_mermaid",
+		]);
+		expect(result).toMatchObject({
+			details: { loaded: ["browser_see", "render_mermaid"] },
+		});
+	});
+
+	it("declares a tool one search named though another of the turn, read first, left it", async () => {
+		const { fire, search, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+		await fire("turn_start", {});
+		const both = ["render_mermaid", "browser_see"];
+
+		await search(both);
+		await searchFor("render_mermaid draw a diagram", both);
+		await searchFor("browser_see read a page", ["browser_go"]);
+
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"render_mermaid",
+			"browser_see",
+		]);
+	});
+
+	// A skill read in the same turn uses browser_see, which a search for
+	// another tool loaded beside the one it named.
+	it("keeps a tool a skill read in the same turn uses", async () => {
+		const { fire, search, searchFor, declared } = activate(["bash", "read"]);
+		await fire("session_start", {});
+		await fire("turn_start", {});
+		const both = ["render_mermaid", "browser_see"];
+
+		await search(both);
+		await fire("tool_result", {
+			toolName: "read",
+			input: { path: "/skills/browser-guide/SKILL.md" },
+			content: [{ type: "text", text: "Use browser_see to read a page." }],
+			isError: false,
+		});
+		await searchFor("render_mermaid draw a diagram", both);
+
+		expect(declared()).toContain("browser_see");
+	});
+
 	// Two searches of one turn run at once, and their results are read in
 	// either order: the one that named browser_see found it loaded by the
 	// other and said so, before the other's result was read.
