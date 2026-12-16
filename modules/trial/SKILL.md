@@ -25,15 +25,20 @@ trial new DIR                 # a small trial to fill in, each key explained in 
 trial check DIR               # everything wrong with it, what it argued, what a run would make
 trial run DIR --dry-run       # how many pieces, keys and readings a run would make
 trial run DIR                 # make what is missing; run again to fill what was set aside
-trial run DIR --usd-most 25   # start nothing more once that much is spent
+trial run DIR --usd-most 25   # start nothing more once this run has spent that much
 trial status DIR              # made and missing, and dollars on pieces, keys and readings
 trial report DIR              # the tables; --format markdown to quote, --json for rows as facts
 ```
 
 From a checkout of core.nix with no install, `python3 modules/trial/trial.py`
-is the same command. A run is resumable: it makes only records that are
-missing, and a call that failed is set aside with why, never counted, and
-made again by the next run. Nothing here names a model: write `models.toml`
+is the same command, on Python 3.11 or later. A run is resumable: it makes
+only records that are missing, and a call that failed, was cut off at its
+limit of tokens or answered what couldn't be read is set aside with why, never
+counted, and made again by the next run. A piece made again takes every
+reading of the old one with it: they are stale, left out of the tables, and
+the next run makes them anew. Exit 75 means the machine was too loaded for a
+session, or another run holds the folder: run it again. Nothing here names a
+model: write `models.toml`
 from what the machine can reach, with each model's maker and its prices for
 fresh input, output, cache read and cache write.
 
@@ -86,6 +91,23 @@ ten. Use marks to say where a piece is weak, pairs to say which is better.
 notes that an arm's own spread isn't seen. Two pieces an item is the least
 that shows it.
 
+**Where the work is code, let tests decide.** An arm whose `way` is `session`
+works as a whole headless session in a fresh tree, under caps of turns,
+dollars and minutes, and a `tests` measure runs the item's hidden tests over
+what it left: the tests the real change made pass, and the ones it mustn't
+break. Take an item from a merged change: its `prepare` script checks out the
+parent, its `score` script lays the change's own tests over the tree and runs
+them. A run stopped at its cap is not a finished one: it is tabled apart and
+counts as unsolved. Pin the harness in the arm's `start` script, by the path
+of one build, so every arm runs the same one. The guide's Sessions section
+says what each script is given.
+
+**Compare cost on the same footing.** Dollars are tokens at the prices in
+`models.toml`, with cache read and write priced apart. Two arms that share a
+long context share a cache: the first to ask pays to write it and the next
+reads it cheaply, so a cost column can show the order of asking, not the
+models. Say so beside it, or give each arm a context of its own.
+
 ## Reading the Tables
 
 Every table's title says what it rests on, as "48 readings of 6 items", and
@@ -103,7 +125,11 @@ why it is thin. Take these in order:
 4. **Counts**, for why: a piece nine lines in ten a list reads as a log.
 5. **Truth**, apart: wrong claims a piece. An arm that reads well and says
    wrong things has not won.
-6. **Spend**: what the pieces cost beside what reading them cost.
+6. **Tests** and **runs**, for sessions: the share solved breaking nothing,
+   with its interval over items, how many runs a cap stopped, what a solved
+   run cost counting the runs that solved nothing, and each habit a run.
+7. **Spend**: what the pieces cost beside what reading them cost, what is
+   stale, and what was set aside and still fails.
 
 Then read a sample yourself. Open a few pieces where the readers split and a
 few where they agreed, and say whether you see what they saw. A panel that
@@ -112,11 +138,14 @@ person's own picks say whether it reads as they do.
 
 When you report, give the count beside every share ("5 of 6 items"), say
 what is thin and why, name what was argued, and say what the trial did not
-measure. Nothing private goes into git: an item is private unless it says
-otherwise, and records hold the pieces' text.
+measure. Nothing private goes into git: records hold the pieces' text, and
+`trial new` lays a `.gitignore` that keeps `records/` and `work/` out. An
+item's context is sent to every model the trial asks, so use only models the
+material may go to.
 
 ## What It Doesn't Do Yet
 
-An arm is one call to a model. A headless session with the harness pinned,
-scored by a change's hidden tests, isn't a way yet, nor are the person as a
-reader, pictures, or a step that copies out only what holds nothing private.
+The person isn't a reader yet, so no table says how far the model readers
+agree with them. Nothing reads pictures, and no step copies out only what
+holds nothing private: an item's `private` marks what such a step must leave
+behind, and nothing acts on it.

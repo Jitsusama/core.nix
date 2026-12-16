@@ -509,6 +509,12 @@
 # by the store path its unit names to it and with words it wrote: the
 # lint is against running what was typed, which no program that runs
 # another passes, as the necromass gatherer's two lines say of theirs.
+# The same day suppressions rose by 2, to the 674 counted, for trial
+# running a trial's own scripts, an arm's start and an item's prepare and
+# score, and git over the tree they work in, each by a path the trial's
+# folder names and with words trial wrote: the same lint, said once where
+# a script is waited out and once where a session's events are read as
+# they come.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -524,7 +530,7 @@
 {
   held = {
     duplicated-lines = 38115;
-    suppressions = 672;
+    suppressions = 674;
     vm-test-lines = 51414;
   };
   setOn = {

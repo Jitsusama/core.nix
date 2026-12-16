@@ -28,6 +28,16 @@ if TYPE_CHECKING:
 PATIENCE_SECONDS = 1800
 TRIES = 3
 ANSWERED = 200
+# A call refused for what it sent is refused again however often it is sent, but for these two:
+# the endpoint was too slow to take it, or is asking for a pause.
+REFUSED = range(400, 500)
+WORTH_ANOTHER_TRY = (408, 429)
+# How each maker says an answer ended because it was whole.
+WHOLE = {"end_turn", "stop_sequence", "completed", "STOP"}
+
+
+class RefusedError(RuntimeError):
+    """A call the endpoint refused for what it was sent, which trying again can't cure."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +68,14 @@ class Answer:
     first_token_seconds: float | None = None
     error: str | None = None
     tries: int = 1
+    # How the maker said the answer ended, in its own word: empty until its closing event.
+    ended: str = ""
+
+    def cut_short(self) -> str | None:
+        """Say why the answer isn't whole, or nothing where its maker ended it as finished."""
+        if self.ended in WHOLE:
+            return None
+        return f"it was cut off before it ended ({self.ended}): its limit of tokens may be too low"
 
 
 def at(held: object, *keys: str) -> object:
@@ -102,6 +120,8 @@ def _events(call: Call, body: dict[str, object], headers: dict[str, str]) -> Ite
         if response.status != ANSWERED:
             said = response.read()[:2000].decode(errors="replace")
             why = f"{response.status}: {said}"
+            if response.status in REFUSED and response.status not in WORTH_ANOTHER_TRY:
+                raise RefusedError(why)
             raise RuntimeError(why)
         for raw in response:
             line = raw.decode(errors="replace").strip()
@@ -118,6 +138,13 @@ def _events(call: Call, body: dict[str, object], headers: dict[str, str]) -> Ite
 def _key(call: Call) -> str:
     """Give the key the endpoint wants, read from the variable the model names, if it names one."""
     return os.environ.get(call.model.key_env, "") if call.model.key_env else ""
+
+
+def _closed(answer: Answer) -> None:
+    """Refuse a stream that stopped before its maker said how the answer ended."""
+    if not answer.ended:
+        why = "the stream stopped before its closing event"
+        raise RuntimeError(why)
 
 
 def _anthropic(call: Call, answer: Answer, began: float) -> None:
@@ -152,8 +179,10 @@ def _anthropic(call: Call, answer: Answer, began: float) -> None:
             answer.usage["output"] = count(at(usage, "output_tokens")) or answer.usage["output"]
             thought = count(at(usage, "output_tokens_details", "thinking_tokens"))
             answer.usage["reasoning"] = thought or answer.usage["reasoning"]
+            answer.ended = str(at(event, "delta", "stop_reason") or answer.ended)
         elif kind == "error":
             raise RuntimeError(json.dumps(event)[:1000])
+    _closed(answer)
 
 
 def _openai(call: Call, answer: Answer, began: float) -> None:
@@ -188,8 +217,11 @@ def _openai(call: Call, answer: Answer, began: float) -> None:
             answer.usage["reasoning"] = count(
                 at(usage, "output_tokens_details", "reasoning_tokens")
             )
+            cut = at(event, "response", "incomplete_details", "reason") or "incomplete"
+            answer.ended = "completed" if kind == "response.completed" else str(cut)
         elif kind in {"response.failed", "error"}:
             raise RuntimeError(json.dumps(event)[:1000])
+    _closed(answer)
 
 
 def _google(call: Call, answer: Answer, began: float) -> None:
@@ -212,6 +244,7 @@ def _google(call: Call, answer: Answer, began: float) -> None:
             for part in parts if isinstance(parts, list) else []:
                 if at(part, "text") and not at(part, "thought"):
                     _heard(answer, at(part, "text"), began)
+            answer.ended = str(at(candidate, "finishReason") or answer.ended)
         usage = at(event, "usageMetadata")
         if usage is not None:
             read = count(at(usage, "cachedContentTokenCount"))
@@ -220,6 +253,7 @@ def _google(call: Call, answer: Answer, began: float) -> None:
             answer.usage["input"] = count(at(usage, "promptTokenCount")) - read
             answer.usage["reasoning"] = thought
             answer.usage["output"] = count(at(usage, "candidatesTokenCount")) + thought
+    _closed(answer)
 
 
 def _heard(answer: Answer, text: object, began: float) -> None:
@@ -239,11 +273,17 @@ SHAPES: dict[str, Callable[[Call, Answer, float], None]] = {
 
 
 def ask(call: Call) -> Answer:
-    """Ask one model once, trying again where the call itself fails."""
+    """Ask one model once, trying again where the call itself fails.
+
+    What a failed try is known to have used is counted with the try that answered, since it was
+    paid for. A maker that says what a call used only as it closes says nothing of a try that
+    broke, so what a record of more than one try cost is the least it can have cost.
+    """
     if call.model.note:
         system = f"{call.system}\n\n{call.model.note}".strip()
         call = dataclasses.replace(call, system=system)
     answer = Answer()
+    lost = dict(answer.usage)
     for attempt in range(1, TRIES + 1):
         answer = Answer(tries=attempt)
         began = time.monotonic()
@@ -251,8 +291,14 @@ def ask(call: Call) -> Answer:
             SHAPES[call.model.api](call, answer, began)
         except (OSError, RuntimeError, http.client.HTTPException) as why:
             answer.error = f"{type(why).__name__}: {why}"
-            time.sleep(attempt * float(os.environ.get("TRIAL_RETRY_SECONDS", "3")))
+            lost = {name: lost[name] + used for name, used in answer.usage.items()}
+            answer.usage = dict.fromkeys(lost, 0)
+            if isinstance(why, RefusedError):
+                break
+            if attempt < TRIES:
+                time.sleep(attempt * float(os.environ.get("TRIAL_RETRY_SECONDS", "3")))
             continue
         answer.model_seconds = round(time.monotonic() - began, 2)
-        return answer
+        break
+    answer.usage = {name: lost[name] + used for name, used in answer.usage.items()}
     return answer

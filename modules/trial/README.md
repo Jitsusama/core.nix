@@ -8,9 +8,10 @@ of them, keeps each as a record, and draws the tables. Its words are the
 [glossary's][glossary], under Trials; [SKILL.md][skill] teaches a session to
 design a trial that isn't fooled.
 
-It is Python on the standard library alone, so it also runs from a checkout
-with no build: `python3 modules/trial/trial.py`. It names no model, endpoint or
-price: those are the trial's, in `models.toml`.
+It is Python on the standard library alone, 3.11 or later, so it also runs
+from a checkout with no build: `python3 modules/trial/trial.py`. It names no
+model, endpoint, price, harness or test runner: those are the trial's, in
+`models.toml` and in scripts of its own.
 
 ## The Folder
 
@@ -24,13 +25,20 @@ arms/<arm>.toml        one arm: a model, an effort, what it adds, or the arm it 
 items/<item>/item.toml one item: where it came from, its scenario and rung, its context, the ask
 texts/                 any text an arm adds, or the frame every arm holds an item's context in
 records/               what the command writes, and nothing else does
+work/                  the trees sessions work in, each gone once it is scored
+.gitignore             keeps records/ and work/ out of a repository the trial is kept in
 ```
+
+A file the declaration names lies inside the trial's folder, by a name with no
+`..` in it, though it may be a link to where real material lies.
 
 `models.toml` may sit outside the folder, since it names what a machine can
 reach: `--models FILE` names one, and with neither, the account's
 `~/.config/trial/models.toml` is read. A model's `api` is `anthropic-messages`,
 `openai-responses` or `google-generate`; its `key_env` names an environment
 variable holding a key where its endpoint wants one, never the key.
+`trial check` says where each model asked is reached and which variable its
+key is read from, and a run is refused while one of them holds nothing.
 
 An arm is a model at an effort. `system_add` lists texts put after what every
 arm holds, `ask_add` texts put before the person's line, and `[request]` is
@@ -40,12 +48,19 @@ sent the instruction, the person's line and the piece, and the item's context
 too only with `holds_context = true`. Arms sharing a `group` are read side by
 side by a panel.
 
+An arm with `way = "session"` is a whole headless session, not one call. Its
+`start` names a script of the trial's that runs the session; `[caps]` says the
+`turns`, `usd` and `minutes` it is stopped at. Each run is given a fresh tree,
+made by the item's `[tree] prepare` script, and what it changed there is kept
+as a patch. [Sessions](#sessions) says what each script is given.
+
 An item says where it came from (`from`), which is required. Its `context` is
 what an arm holds before the person's line, its `ask` that line. Items of one
 `scenario` are tabled together, and a `rung` names one of several asks of the
 same context. `[real]` names a piece really written at the time, with its
 maker, which is read beside the arms' as the arm `real`. An item is private
-unless it says `private = false`.
+unless it says `private = false`; nothing acts on that yet, and it marks what
+a step that copies results out must leave behind.
 
 ## The Measures
 
@@ -55,14 +70,24 @@ unless it says `private = false`.
 | `quiz`   | what a reader could answer of what the person most needed             | one piece, the questions  |
 | `panel`  | marks, yes-or-no checks, a rank, where the thread was lost, each pair | the ask, the pieces blind |
 | `truth`  | how many of a piece's claims the record contradicts                   | the context, one piece    |
+| `tests`  | whether a session's tree passes the tests a finished change must      | no reader                 |
 
 A quiz's key is drafted by the models in `drafted_by`, each holding the
 context, and merged by `merged_by` into the questions at least two drafts
 answer; `graded_by` grades each reader's answers right, partly, wrong or not
-said. A panel says who its reader is (`reader_is`), what each mark means
+said, and is of a maker that wrote no piece. A drafter sees no piece, so it
+may be an arm's own model; `trial check` notes a key drafted by some arms'
+makers and not others'. A panel says who its reader is (`reader_is`), what each mark means
 (`[measure.marks]`) and what each check asks (`[measure.checks]`); every
 reader meets the pieces under letters in an order made for that reading, and
 then in its mirror.
+
+Over a session arm, `counts` also tables each run's turns, tool calls a turn,
+tool errors and model minutes, and each of `[measure.habits]`: a name and a
+pattern, counted over the shell commands the session ran. `tests` runs the
+item's `[tests] score` script over the tree a session left and holds what
+passed against `expect`: a run solved its item when every test it had to make
+pass passes and it broke none that passed before.
 
 ## The Rules
 
@@ -76,13 +101,21 @@ by the key named, and every report prints what was argued:
   (`own_maker_counts`). `trial check` refuses a measure whose readers leave a
   piece nobody may judge, or a pair nobody may decide.
 - Every panel reading is made in an order and its mirror (`orders`), and a
-  verdict that flips between them is a tie.
+  verdict that flips between them is a tie. A reader that has read a pair in
+  one order alone, its mirror failed or not yet made, gives no verdict.
 - A key is drafted by two models or more (`drafted_by`).
+- A run stopped at its cap isn't a finished one: it is tabled apart, and
+  counts as not solved whatever its tree then passes (`capped_counts`).
 
-Others can't be argued out of. A failed call is set aside and never counted.
-The question, the primary measure and the stopping rule are kept when the
-first key or reading is made, and a report says when they changed after. Every
-table says how many readings of how many items it rests on, and why it is thin.
+Others can't be argued out of. A call that failed, was cut off at its limit
+of tokens or answered what can't be read is set aside and never counted. A
+reading counts only while the piece and key it was read from stand as they
+were: each record keeps the hash of what it was made from, and one whose piece
+was made again is stale, left out of every table and made anew by the next
+run. What the trial declares is kept by its hash when the first key or reading
+is made, every text, context and script it names with it, and a report says
+when that changed after. Every table says how many readings it rests on, of
+how many items that were read, and why it is thin.
 
 ## The Records
 
@@ -94,6 +127,8 @@ records/keys/<measure>/<item>/draft.<model>.json            trial.key-draft/1
 records/keys/<measure>/<item>/key.json                      trial.key/1
 records/readings/<measure>/<item>/<arm>.<repeat>.<reader>.json           quiz, truth
 records/readings/<measure>/<item>/<group>.<repeat>.<reader>.<take>.json  trial.panel-reading/1
+records/readings/<measure>/<item>/<arm>.<repeat>.json                    trial.tests-reading/1
+records/runs/<item>/<arm>/<repeat>.events.jsonl             a session's events, whole
 records/set-aside/<the same path>.<when>.json               a failed call, with why
 records/declared.json                                       trial.declared/1
 ```
@@ -101,20 +136,67 @@ records/declared.json                                       trial.declared/1
 Every record of a call holds its `usage` (`input`, `output`, `cache_read`,
 `cache_write`, `reasoning`, in tokens), its `usd` at the model's prices with
 cache read and write priced apart, its `model_seconds`, the call's own time
-from its request to the last byte of its answer, and `at`. A piece holds its
+from its request to the last byte of its answer, `at`, and under `read` the
+hash of each record it was made from. Where `tries` is over one, a try that
+broke may have used tokens its maker never reported, so `usd` is the least the
+record can have cost. A piece holds its
 `text`, what it was `given` by hash and size, and for an arm made from
 another, what that arm's piece cost under `from`. A panel reading holds the
 `letters` its pieces stood under, its `given` and its `marks`; a record set
-aside holds `why`, and `said`, what the model answered.
+aside holds `why`, and `said`, what the model answered. A session's piece
+holds what it said last as its `text`, its `patch`, the cap it was stopped at
+under `capped`, its `turns`, `tools`, `tool_errors` and the `shell` commands
+it ran, and `usd_said`, what the harness itself said the turns cost, beside
+`usd` at the trial's prices.
+
+## Sessions
+
+The scripts are the trial's own, so the command names no harness and no test
+runner. Each is an executable file under the trial's folder:
+
+- `start STATE PROMPT`, an arm's, is run in the fresh tree with `TRIAL_MODEL`,
+  `TRIAL_EFFORT`, `TRIAL_TREE` and `TRIAL_SYSTEM_ADD` (a file, or empty) in its
+  environment. It runs one headless session on the prompt in the file PROMPT,
+  keeping its state under STATE, and prints the session's events on stdout,
+  one JSON object a line, as pi's `--mode json` does: a `turn_end` carries the
+  turn's `usage`, `durationMs` and `stopReason`, a `tool_execution_start` the
+  tool's name and arguments. Dollars are those tokens at the trial's prices
+  and model time the turns' own durations, never the clock.
+- `prepare TREE`, an item's, makes the tree a session starts from.
+- `score TREE OUT`, an item's, runs its tests over a tree and writes OUT:
+  `{"compiled": true, "tests": {"<name>": "passed"}}`. The item's `expect`
+  file lists the tests a finished change must make pass (`fail_to_pass`) and
+  those it mustn't break (`pass_to_pass`).
+
+A session and a scoring are heavy. `[heavy]` in `trial.toml` says how many
+run `at_once`, the one-minute load (`load_most`) and the share of the disk
+(`disk_percent_most`) above which none starts, and how long one waits
+(`hold_minutes`) before it is left unmade for the next run, which is exit 75
+and never a failure. Machines share the places: two trials on one machine
+take turns. A tree goes once every `tests` measure has scored it, and is made
+again from its patch if it is ever scored anew.
+
+## A Run
+
+`trial run DIR` says how many records it has to make, each as it is made or
+set aside, and what it came to. Only one run works on a folder at a time; a
+second is refused with 75. `--usd-most` starts nothing more once this run has
+spent that much: calls under way end and are kept, so it is passed by at most
+what `calls_at_once` calls cost. Ctrl+C does the same and ends the sessions
+under way; a second leaves at once. A call refused for what it sent, as a
+wrong key is, is not sent again; any other failure is tried three times.
 
 ## The Report
 
 `trial report DIR` draws, for each scenario and rung of items and each group
-of arms: the counts; what got across; a panel's marks, its pairs and its
-readers; then truth, apart; then what the trial spent on pieces, keys and
-readings. A share carries a 95% interval, and so does a mean of marks, by
-drawing whole items again, since two readings of one item aren't two looks
-at the arm. A pair says how many readers' verdicts and how many items each
+of arms: the counts; what sessions' runs came to and what their tests say;
+what got across; a panel's marks, its pairs and its readers; then truth,
+apart; then what the trial spent on pieces, keys and readings, with what is
+stale and what was set aside and still fails. A share carries a 95% interval,
+and so does a mean of marks, by drawing whole items again, since two readings
+of one item aren't two looks at the arm; a clean sweep carries the Wilson
+interval over its items, and where every item gave the same figure none is
+given. A pair says how many readers' verdicts and how many items each
 side won, the exact sign test over items, how often the longer piece won, and
 why it is thin. The readers' table says how often each put the first piece
 shown first, flipped, and put its own maker's piece first against how often

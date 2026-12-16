@@ -8,8 +8,10 @@
 
 README.md beside this file draws the folder and the records; SKILL.md teaches a session to
 design a trial that isn't fooled. The files beside this one are its parts: trial_folder reads
-the declaration and holds it to the rules, trial_ask makes one call to a model, trial_makes
-says what is asked and reads the answers, trial_run works out what is owed and makes it,
+the declaration and holds it to the rules, with trial_work for what a session needs; trial_ask
+makes one call to a model, trial_makes says what is asked and reads the answers,
+trial_session runs a whole session in a fresh tree and scores what it left, trial_queue
+gives heavy work its turn on the machine, trial_run works out what is owed and makes it,
 trial_prose counts over a piece, trial_stats and trial_panel work the figures out,
 trial_report draws the tables and trial_says is how the command speaks.
 """
@@ -17,6 +19,7 @@ trial_report draws the tables and trial_says is how the command speaks.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import sys
 import time
@@ -35,6 +38,12 @@ if TYPE_CHECKING:
 VERSION = "1"
 # The folder `trial new` lays down, kept beside the program as the files a trial is made of.
 NEW = Path(__file__).resolve().parent / "new"
+# What a new trial's folder keeps out of a repository it is kept in.
+IGNORED = (
+    "# What a run writes holds every piece's text and what a session worked on, so none of\n"
+    "# it is committed with the trial unless somebody takes this out on purpose.\n"
+    "records/\nwork/\n"
+)
 
 MODELS = Option("--models", "FILE", "Read the models from FILE, not the trial's own")
 DIR = ("DIR", "The trial's folder")
@@ -65,7 +74,7 @@ ROOT = Command(
                 Option("--measure", "MEASURE", "Make only this measure's keys and readings"),
                 Option("--arm", "ARM", "Make only this arm's pieces"),
                 Option("--item", "ITEM", "Make only what is of this item"),
-                Option("--usd-most", "USD", "Start nothing more once this much is spent"),
+                Option("--usd-most", "USD", "Start nothing more once this run has spent it"),
                 Option("--dry-run", "", "Say what would be made, and make nothing"),
             ),
             examples=(
@@ -112,6 +121,7 @@ def new(asked: says.Asked) -> int:
     if into.exists():
         says.fail(says.FAILED, f"{into} is already there", "a trial is laid in a folder of its own")
     shutil.copytree(NEW, into)
+    (into / ".gitignore").write_text(IGNORED)
     laid = sorted(str(path.relative_to(into)) for path in into.rglob("*") if path.is_file())
     # What is copied out of a store is read-only, and these are to be filled in.
     for path in (into, *into.rglob("*")):
@@ -126,9 +136,11 @@ def new(asked: says.Asked) -> int:
 def _owed(trial: folder.Trial, only: run.Only) -> list[dict[str, object]]:
     """Give how many records each stage wants and how many of them are made."""
     rows: list[dict[str, object]] = []
+    every = run.steps(trial)
+    sound = run.stands(every, trial.records)
     for stage in run.STAGES:
-        steps = [step for step in run.steps(trial) if step.stage == stage and only.takes(step)]
-        made = sum(1 for step in steps if step.made())
+        steps = [step for step in every if step.stage == stage and only.takes(step)]
+        made = sum(1 for step in steps if step.path in sound)
         rows.append(
             {"stage": stage, "wanted": len(steps), "made": made, "missing": len(steps) - made}
         )
@@ -156,6 +168,7 @@ def check(asked: says.Asked) -> int:
         _answer(asked, held, unsound.problems)
         raise
     rows = _owed(trial, run.Only())
+    unset = trial.keys_unset()
     sound = (
         f"{trial.name} is sound: {len(trial.arms)} arms, {len(trial.items)} items, "
         f"{len(trial.measures)} measures, {trial.repeats} of each piece"
@@ -163,6 +176,8 @@ def check(asked: says.Asked) -> int:
     lines = [
         sound,
         *_owed_lines(rows),
+        *(f"asks: {said}" for said in trial.endpoints()),
+        *(f"note: {name} holds no key here, so a run would be refused" for name in unset),
         *(f"argued: {where}: {rule}, because {why}" for rule, where, why in trial.argued),
         *(f"note: {said}" for said in trial.notes()),
     ]
@@ -172,6 +187,8 @@ def check(asked: says.Asked) -> int:
         "problems": [],
         "argued": [{"rule": rule, "where": where, "why": why} for rule, where, why in trial.argued],
         "notes": trial.notes(),
+        "asks": trial.endpoints(),
+        "keys_unset": unset,
         "stages": rows,
     }
     _answer(asked, held, lines)
@@ -179,11 +196,14 @@ def check(asked: says.Asked) -> int:
 
 
 def _usd(said: str) -> float:
-    """Read a ceiling of dollars, refusing what isn't a number."""
+    """Read a ceiling of dollars, refusing what isn't an amount above nothing."""
     try:
-        return float(said)
+        most = float(said)
     except ValueError:
+        most = math.nan
+    if not math.isfinite(most) or most <= 0:
         says.fail(says.USAGE, f"--usd-most takes no {said}", "it takes dollars, as 25 or 7.50")
+    return most
 
 
 def run_it(asked: says.Asked) -> int:
@@ -211,25 +231,42 @@ def run_it(asked: says.Asked) -> int:
             asked, {"schema": "trial.run/1", "dry_run": True, "stages": rows}, _owed_lines(rows)
         )
         return says.DONE
+    unset = trial.keys_unset()
+    if unset:
+        says.fail(
+            says.UNAVAILABLE,
+            f"{unset[0]} holds no key",
+            "a model is asked with the key it names, and every call would be refused",
+            f"set {unset[0]}, or name the variable that holds the key in the models file",
+        )
     began = time.monotonic()
-    tally = run.run(trial, only, _usd(asked.options.get("--usd-most", "0")))
+    ceiling = asked.options.get("--usd-most")
+    tally = run.run(trial, only, _usd(ceiling) if ceiling is not None else 0.0)
     stopped = ", stopped at its ceiling of dollars" if tally.stopped else ""
+    stopped += ", stopped by Ctrl+C" if tally.interrupted else ""
+    held_back = f", {tally.held} held back by the machine's load" if tally.held else ""
     says.note(
-        f"\n{tally.made} made, {tally.aside} set aside, {tally.waiting} left unmade, "
-        f"${tally.usd:.2f} spent, in {run.elapsed(began)}{stopped}"
+        f"\n{tally.made} made, {tally.aside} set aside, {tally.waiting + tally.held} left unmade"
+        f"{held_back}, ${tally.usd:.2f} spent, in {run.elapsed(began)}{stopped}"
     )
     held: dict[str, object] = {
         "schema": "trial.run/1",
         "dry_run": False,
         "made": tally.made,
         "set_aside": tally.aside,
-        "left_unmade": tally.waiting,
+        "left_unmade": tally.waiting + tally.held,
+        "held_back": tally.held,
         "usd": round(tally.usd, 5),
         "stopped_at_ceiling": tally.stopped,
+        "interrupted": tally.interrupted,
     }
     if asked.form == "json":
         print(json.dumps(held))
-    return says.FAILED if tally.aside else says.DONE
+    if tally.interrupted:
+        return says.INTERRUPTED
+    if tally.aside:
+        return says.FAILED
+    return says.TRY_AGAIN if tally.held else says.DONE
 
 
 def status(asked: says.Asked) -> int:
@@ -284,7 +321,7 @@ def main(words: list[str]) -> int:
         # Whoever read the answer stopped reading it, as `head` does: that isn't a failure.
         return says.DONE
     # Anything not foreseen is a bug, said as one rather than as a trace nobody asked for.
-    except Exception as why:  # noqa: BLE001
+    except run.UNFORESEEN as why:
         bug = FailedError(
             says.BUG, "trial broke in a way it shouldn't", f"{type(why).__name__}: {why}"
         )

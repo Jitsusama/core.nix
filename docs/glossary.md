@@ -856,7 +856,7 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | rung | one of several asks of one context, from a line to a report, by which one context's answers are read side by side | | an item's `rung` |
 | piece | what an arm made of an item on one repeat, or what was really written at the time | | `records/pieces/` |
 | repeat | one more piece of an item by the same arm, to see how far an arm differs from itself | | `repeats` |
-| measure | one thing read of every piece: counts, a quiz, a panel or truth | | `[[measure]]` |
+| measure | one thing read of every piece: counts, a quiz, a panel, truth or tests | | `[[measure]]` |
 | maker | who made a model, by which a reader is kept from judging its own maker's piece | | a model's `maker` |
 | reader | a model, or the person, reading pieces for a measure, given only what a real reader of them would hold | grader, rater | a measure's `readers` |
 | reading | one reader's answer about one piece, or one item's pieces side by side, kept with what it was given | | `records/readings/` |
@@ -867,7 +867,15 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | cold | of a reading, made holding only what the real reader would: the person's line and the piece | | a measure's `holds` |
 | flip | a reader deciding a pair one way in an order and the other way in its mirror, counted as a tie | | a pair's `flipped` |
 | own-maker lift | how much more often a reader puts its own maker's piece first than the other readers do | self-preference | `own_maker_lift` |
-| set aside | of a call that failed or answered what couldn't be read: kept with why, never counted, made again by the next run | | `records/set-aside/` |
+| set aside | of a call that failed, was cut off or answered what couldn't be read: kept with why, never counted, made again by the next run | | `records/set-aside/` |
+| stale | of a record read from a piece or key since made again: left out of every table, made anew by the next run | | a record's `read` |
+| way | how an arm makes its piece: by one call to a model, or by a session | | an arm's `way` |
+| session | a whole headless run of an agent in a fresh tree, started by a script of the trial's and stopped at its caps | | `way = "session"` |
+| cap | the turns, dollars or minutes a session is stopped at; a capped run is kept, tabled apart and isn't a finished one | | an arm's `[caps]` |
+| tests | a measure in which an item's own script runs its hidden tests over the tree a session left | | `kind = "tests"` |
+| solved | of a session's run whose tree passes every test it had to make pass and breaks none that passed before | | a tests reading's `solved` |
+| habit | a pattern counted over the shell commands a session ran, declared by the trial | | `[measure.habits]` |
+| heavy | of a session or a scoring, which waits its turn on the machine and is left unmade while it stays loaded | | `[heavy]` |
 | argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
 | thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 

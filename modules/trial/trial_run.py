@@ -2,27 +2,36 @@
 
 A trial wants a piece of each item from each arm for each repeat, a key for each item of each
 quiz, and each measure's readings of those pieces. Each is one step with a place under
-`records/` and the records it needs first. A run makes every step whose record is missing and
-whose needs are met, a few at once, then looks again, until nothing more can be made: so a run
-taken up again fills only what is missing, and a step that failed is set aside, tried once more
-by the next run and never counted. Once the first key or reading is made, what the trial
-declared is kept by its hash, so a report can say when its question changed after reading began.
+`records/` and the records it needs first. A record stands when it is there and was read from
+what it needs as that now lies: each keeps the hash of every record it was made from, so a
+reading of a piece or key since made again counts for nothing and is owed anew. A run makes
+every step whose record doesn't stand and whose needs do, a few at once, as each ends, until
+nothing more can be made: so a run taken up again fills only what is missing, and a step that
+failed is set aside, tried once more by the next run and never counted. A session and a run
+of an item's tests are heavy: each waits its turn in the queue, is left unmade where the
+machine stays loaded, and its tree goes once every measure of tests has scored it. Once the
+first key or reading is made, what the trial declared is kept by its hash, so a report can say
+when its question changed after reading began.
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
+import os
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING
 
 import trial_makes as makes
+import trial_queue as queue
 import trial_records as records
+import trial_session as session
 from trial_folder import REAL
 from trial_makes import Made, Of
-from trial_says import MARK, note
+from trial_says import INTERRUPTED, MARK, TRY_AGAIN, FailedError, note
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -31,6 +40,18 @@ if TYPE_CHECKING:
     from trial_folder import Measure, Trial
 
 STAGES = ("piece", "key", "reading")
+# What a step, or the command, may raise that nobody foresaw: a step is set aside with it and
+# the run goes on, and the command says it as a bug.
+UNFORESEEN = (
+    ArithmeticError,
+    AttributeError,
+    LookupError,
+    NameError,
+    OSError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+)
 
 
 @dataclass(frozen=True)
@@ -45,14 +66,38 @@ class Step:
     measure: str = ""
     arm: str = ""
     item: str = ""
+    # A session or a test run, which waits its turn in the queue.
+    heavy: bool = False
 
-    def made(self) -> bool:
-        """Say whether its record is there."""
-        return self.path.is_file()
 
-    def ready(self) -> bool:
-        """Say whether every record it needs is there."""
-        return all(path.is_file() for path in self.needs)
+def _read_from(needs: tuple[Path, ...], root: Path, known: dict[Path, str]) -> dict[str, str]:
+    """Give the hash of each record a step needs, by its place under `records/`."""
+    read = {}
+    for path in needs:
+        if path not in known:
+            known[path] = hashlib.sha256(path.read_bytes()).hexdigest()
+        read[str(path.relative_to(root))] = known[path]
+    return read
+
+
+def stands(wanted: list[Step], root: Path) -> set[Path]:
+    """Give the records that stand: each there, and read from what it needs as that now is."""
+    by_path = {step.path: step for step in wanted}
+    known: dict[Path, bool] = {}
+    hashes: dict[Path, str] = {}
+
+    def standing(path: Path) -> bool:
+        if path not in known:
+            step = by_path[path]
+            held = records.read(path)
+            known[path] = (
+                held is not None
+                and all(standing(need) for need in step.needs)
+                and records.table_in(held, "read") == _read_from(step.needs, root, hashes)
+            )
+        return known[path]
+
+    return {path for path in by_path if standing(path)}
 
 
 def _piece_path(trial: Trial, item: str, arm: str, repeat: int) -> tuple[Path, ...]:
@@ -73,9 +118,10 @@ def _pieces(trial: Trial) -> list[Step]:
                         f"piece {item} {arm.name} {repeat}",
                         records.piece(trial.records, item, arm.name, repeat),
                         _piece_path(trial, item, arm.source, repeat) if arm.source else (),
-                        partial(makes.piece, trial, of),
+                        partial(session.piece if arm.session else makes.piece, trial, of),
                         arm=arm.name,
                         item=item,
+                        heavy=bool(arm.session),
                     )
                 )
     return steps
@@ -124,6 +170,9 @@ def _alone(trial: Trial, measure: Measure) -> list[Step]:
         for arm in arms:
             for repeat in range(1, (1 if arm == REAL else trial.repeats) + 1):
                 for reader in measure.readers:
+                    # A reading the report would leave out is never made, so never paid for.
+                    if not trial.judges(measure, trial.models[reader].maker, item, arm):
+                        continue
                     of = Of(item, arm, repeat, reader)
                     steps.append(
                         Step(
@@ -169,10 +218,48 @@ def _panels(trial: Trial, measure: Measure) -> list[Step]:
     return steps
 
 
+def _scored(trial: Trial, measure: Measure) -> list[Step]:
+    """Give a measure of tests' readings: the score of each session's tree by its item's tests."""
+    return [
+        Step(
+            "reading",
+            f"{measure.name} {item} {arm.name} {repeat}",
+            records.tests(trial.records, measure.name, item, (arm.name, repeat)),
+            (records.piece(trial.records, item, arm.name, repeat),),
+            partial(session.score, trial, measure, Of(item, arm.name, repeat)),
+            measure=measure.name,
+            arm=arm.name,
+            item=item,
+            heavy=True,
+        )
+        for item in trial.items
+        for arm in trial.arms.values()
+        if arm.session
+        for repeat in range(1, trial.repeats + 1)
+    ]
+
+
+def trees(trial: Trial) -> list[tuple[Of, list[Path]]]:
+    """Give each session's piece with the scores its tree is kept for."""
+    scores = [measure.name for measure in trial.measures.values() if measure.kind == "tests"]
+    return [
+        (
+            Of(item, arm.name, repeat),
+            [records.tests(trial.records, name, item, (arm.name, repeat)) for name in scores],
+        )
+        for item in trial.items
+        for arm in trial.arms.values()
+        if arm.session
+        for repeat in range(1, trial.repeats + 1)
+    ]
+
+
 def steps(trial: Trial) -> list[Step]:
     """Give every record the trial wants, as steps, pieces first."""
     wanted = _pieces(trial)
     for measure in trial.measures.values():
+        if measure.kind == "tests":
+            wanted.extend(_scored(trial, measure))
         if measure.kind == "quiz":
             wanted.extend(_keys(trial, measure))
         if measure.kind in {"quiz", "truth"}:
@@ -200,15 +287,23 @@ class Only:
 
 
 def declared_sha(trial: Trial) -> str:
-    """Give the hash of what the trial declares: its question, its measures, arms and items."""
-    files = [
+    """Give the hash of what the trial declares, with every file its declaration names.
+
+    Its question, measures, arms and items, and the models asked; and the texts an arm adds, an
+    item's context and real piece and what frames them, since in a trial of standing
+    instructions the text is what is compared. Each goes in under its place in the folder.
+    """
+    files = {
         trial.folder / "trial.toml",
-        *sorted((trial.folder / "arms").glob("*.toml")),
-        *sorted((trial.folder / "items").glob("*/item.toml")),
-    ]
+        trial.models_file,
+        *(trial.folder / "arms").glob("*.toml"),
+        *(trial.folder / "items").glob("*/item.toml"),
+        *trial.named_files(),
+    }
     whole = hashlib.sha256()
-    for path in files:
-        whole.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    for path in sorted(files):
+        place = os.path.relpath(path, trial.folder)
+        whole.update(place.encode() + b"\0" + path.read_bytes() + b"\0")
     return whole.hexdigest()
 
 
@@ -238,60 +333,190 @@ class Tally:
     waiting: int = 0
     usd: float = 0.0
     stopped: bool = False
+    # Stopped by Ctrl+C: what was under way was let end, and nothing more was started.
+    interrupted: bool = False
+    # Heavy steps left unmade because the machine stayed loaded past the trial's patience.
+    held: int = 0
 
 
-def _one(trial: Trial, step: Step) -> tuple[bool, float]:
-    """Make one step's record, or set it aside, say which on a line and give what it spent."""
+def _made(trial: Trial, step: Step) -> Made:
+    """Make one step's record, a heavy one once the queue gives it its turn."""
+    if not step.heavy:
+        return step.make()
+    with queue.turn(trial.heavy, step.label):
+        if session.STOP.is_set():
+            why = "the run was stopped before it began"
+            raise queue.HeldError(why)
+        return step.make()
+
+
+def _one(trial: Trial, step: Step) -> tuple[bool | None, float]:
+    """Make one step's record, or set it aside, say which on a line and give what it spent.
+
+    It gives whether the record was made, or nothing where the step was left for a next run.
+    """
     try:
-        made = step.make()
-    except OSError as why:
+        read = _read_from(step.needs, trial.records, {})
+        made = _made(trial, step)
+    except queue.HeldError as why:
+        note(f"{step.label} left unmade: {why}")
+        return None, 0.0
+    except UNFORESEEN as why:
         made = Made({"schema": "trial.unmade/1"}, f"{type(why).__name__}: {why}")
+        read = {}
     spent = records.number_in(made.record, "usd") or 0.0
     if made.failed:
         records.set_aside(trial.records, step.path, {**made.record, "why": made.failed})
         # Why it failed is the endpoint's own words, which may run to a page: one line of it.
         note(f"{MARK} {step.label} set aside: {' '.join(made.failed.split())[:160]}")
         return False, spent
-    records.write(step.path, made.record)
+    records.write(step.path, {**made.record, "read": read})
     seconds = records.number_in(made.record, "model_seconds") or 0.0
     note(f"{step.label}  ${spent:.2f}  {seconds:.0f} s")
     return True, spent
 
 
+@dataclass
+class _Round:
+    """A run as it goes: what stands, what is left to start and what is under way."""
+
+    trial: Trial
+    made: set[Path]
+    left: list[Step]
+    usd_most: float
+    tally: Tally = field(default_factory=Tally)
+    under_way: dict[Future[tuple[bool | None, float]], Step] = field(default_factory=dict)
+
+    def start(self, pools: dict[bool, ThreadPoolExecutor]) -> None:
+        """Start each step whose needs stand, as far as there is room and the dollars allow.
+
+        Only as many are started as can be under way at once, so the ceiling of dollars is
+        weighed again before each start and nothing waits in a queue it couldn't be taken from.
+        """
+        self.tally.stopped = self.tally.stopped or self.tally.usd >= self.usd_most > 0
+        if self.tally.stopped or self.tally.interrupted:
+            return
+        room = {False: self.trial.calls_at_once, True: self.trial.heavy.at_once}
+        for step in self.under_way.values():
+            room[step.heavy] -= 1
+        later = []
+        for step in self.left:
+            if room[step.heavy] > 0 and all(need in self.made for need in step.needs):
+                if step.stage != "piece":
+                    _freeze(self.trial)
+                room[step.heavy] -= 1
+                self.under_way[pools[step.heavy].submit(_one, self.trial, step)] = step
+            else:
+                later.append(step)
+        self.left = later
+
+    def ended(self) -> None:
+        """Wait for a step under way to end, and count what each that ended came to."""
+        ended, _ = wait(self.under_way, return_when=FIRST_COMPLETED)
+        for done in ended:
+            step = self.under_way.pop(done)
+            made, spent = done.result()
+            self.tally.made += 1 if made else 0
+            self.tally.aside += 1 if made is False else 0
+            self.tally.held += 1 if made is None else 0
+            self.tally.usd += spent
+            if made:
+                self.made.add(step.path)
+        session.clear(self.trial, trees(self.trial))
+
+    def interrupted(self) -> None:
+        """Stop starting, tell the sessions under way to end, and leave at a second Ctrl+C."""
+        if self.tally.interrupted:
+            note(f"{MARK} left at once: {len(self.under_way)} under way are dropped, uncounted")
+            # Threads waiting on a model can't be stopped, and would hold a plain exit open.
+            os._exit(INTERRUPTED)
+        self.tally.interrupted = True
+        session.STOP.set()
+        note(
+            f"stopping: {len(self.under_way)} under way are let end and kept, nothing more is "
+            "started; Ctrl+C again leaves at once"
+        )
+
+
+def _alone_here(trial: Trial) -> int:
+    """Take the trial's folder for this run alone, so two runs never make one record twice."""
+    trial.records.mkdir(parents=True, exist_ok=True)
+    lock = os.open(trial.records / "run.lock", os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as why:
+        os.close(lock)
+        raise FailedError(
+            TRY_AGAIN,
+            f"another run is making {trial.name}",
+            "two runs at once would each pay for every missing record",
+            f"wait for it to end, or see how it stands with trial status {trial.folder}",
+        ) from why
+    return lock
+
+
 def run(trial: Trial, only: Only, usd_most: float) -> Tally:
-    """Make every missing record whose needs are met, wave after wave, until none is left."""
-    tally = Tally()
-    tried: set[Path] = set()
-    wanted = [step for step in steps(trial) if only.takes(step)]
-    with ThreadPoolExecutor(trial.calls_at_once) as pool:
+    """Make every record that doesn't stand and whose needs do, as each ends, until none is left."""
+    lock = _alone_here(trial)
+    every = steps(trial)
+    made = stands(every, trial.records)
+    left = [step for step in every if only.takes(step) and step.path not in made]
+    session.clear(trial, trees(trial))
+    note(
+        f"{len(left)} records to make, {trial.calls_at_once} calls at once"
+        + (f", and no more once ${usd_most:.2f} is spent by this run" if usd_most else "")
+    )
+    going = _Round(trial, made, left, usd_most)
+    pools = {
+        False: ThreadPoolExecutor(trial.calls_at_once),
+        True: ThreadPoolExecutor(trial.heavy.at_once),
+    }
+    try:
         while True:
-            wave = [s for s in wanted if not s.made() and s.ready() and s.path not in tried]
-            if not wave or tally.stopped:
-                break
-            if any(step.stage != "piece" for step in wave):
-                _freeze(trial)
-            tried.update(step.path for step in wave)
-            for done in as_completed([pool.submit(_one, trial, step) for step in wave]):
-                made, spent = done.result()
-                tally.made += 1 if made else 0
-                tally.aside += 0 if made else 1
-                tally.usd += spent
-            # The dollars are checked between waves: calls under way are let end and be kept.
-            tally.stopped = bool(usd_most) and tally.usd >= usd_most
-    tally.waiting = sum(1 for step in wanted if not step.made() and step.path not in tried)
-    return tally
+            try:
+                going.start(pools)
+                if not going.under_way:
+                    break
+                going.ended()
+            except KeyboardInterrupt:
+                going.interrupted()
+    finally:
+        for pool in pools.values():
+            pool.shutdown(wait=True, cancel_futures=True)
+        os.close(lock)
+    going.tally.waiting = len(going.left)
+    return going.tally
 
 
 def standing(trial: Trial) -> dict[str, dict[str, float]]:
-    """Give how each stage stands: its records wanted, made and missing, and what they cost."""
-    held = {stage: {"wanted": 0.0, "made": 0.0, "usd": 0.0} for stage in STAGES}
-    for step in steps(trial):
+    """Give how each stage stands: its records wanted, made and stale, and what they cost.
+
+    A stale record is one there that was read from a piece or key since made again: it was
+    paid for and counts for nothing, so it is said apart and the next run makes it anew.
+    """
+    held = {stage: {"wanted": 0.0, "made": 0.0, "stale": 0.0, "usd": 0.0} for stage in STAGES}
+    every = steps(trial)
+    sound = stands(every, trial.records)
+    for step in every:
         held[step.stage]["wanted"] += 1
         record = records.read(step.path)
         if record is not None:
-            held[step.stage]["made"] += 1
+            held[step.stage]["made" if step.path in sound else "stale"] += 1
             held[step.stage]["usd"] += records.number_in(record, "usd") or 0.0
     return held
+
+
+def aside_unmade(trial: Trial) -> int:
+    """Count the records still unmade whose last try was set aside: what failed and still fails."""
+    every = steps(trial)
+    sound = stands(every, trial.records)
+    aside = trial.records / "set-aside"
+    return sum(
+        1
+        for step in every
+        if step.path not in sound
+        and any((aside / step.path.relative_to(trial.records)).parent.glob(f"{step.path.stem}.*"))
+    )
 
 
 def aside_usd(trial: Trial) -> float:

@@ -19,7 +19,8 @@ ID = re.compile(
 PATHS = re.compile(
     r"(?:~|\.{0,2})/[\w.\-]+/[\w.\-/]+|\b[\w\-]+\.(?:rs|ts|nix|md|py|sh|json|toml|qml)\b"
 )
-LISTED = re.compile(r"\s*(?:[-*]|\d+\.|\|)")
+# A list's mark is followed by a space: a line that opens in bold, or with 3.5, is prose.
+LISTED = re.compile(r"\s*(?:[-*+]\s|\d+[.)]\s|\|)")
 # A sentence past this many words is counted as long.
 LONG_WORDS = 30
 # A run of words this short isn't a sentence: a heading's end, a label.

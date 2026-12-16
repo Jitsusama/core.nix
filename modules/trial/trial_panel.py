@@ -22,6 +22,8 @@ from trial_folder import THIN_ITEMS
 from trial_stats import mean_interval, share_interval, straddles
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from trial_folder import Measure, Trial
 
 # A reader who puts the first piece shown first this often, or flips this often, is flagged.
@@ -66,13 +68,18 @@ class Cell:
 
     def judges(self, reading: Reading, *arms: str) -> bool:
         """Say whether a reading counts for these arms: its reader's maker wrote none of them."""
-        if self.measure.own_maker_counts:
-            return True
-        return all(reading.maker != self.trial.maker_of(arm, reading.item) for arm in arms)
+        return self.trial.judges(self.measure, reading.maker, reading.item, *arms)
+
+    def items_read(self) -> set[str]:
+        """Give the items the cell holds a reading of, which may be fewer than it declares."""
+        return {reading.item for reading in self.readings}
 
 
-def gather(trial: Trial, measure: Measure, items: list[str], group: str) -> Cell:
-    """Read every reading a panel has made of these items for one group."""
+def gather(
+    trial: Trial, measure: Measure, where: tuple[list[str], str], sound: frozenset[Path]
+) -> Cell:
+    """Read every reading that stands of a panel's, of these items for one group."""
+    items, group = where
     cell = Cell(trial, measure, items, group)
     for item, reader in itertools.product(items, measure.readers):
         for repeat in range(1, trial.repeats + 1):
@@ -80,7 +87,7 @@ def gather(trial: Trial, measure: Measure, items: list[str], group: str) -> Cell
                 path = records.panel(
                     trial.records, measure.name, item, (group, repeat, reader, take)
                 )
-                held = records.read(path)
+                held = records.read(path) if path in sound else None
                 if held is None:
                     continue
                 letters = {
@@ -118,8 +125,13 @@ def marks_rows(cell: Cell) -> list[dict[str, object]]:
     names = makes.mark_names(cell.measure)
     rows = []
     for arm in cell.arms():
-        counted = [reading for reading in cell.readings if cell.judges(reading, arm)]
-        got = [reading.marks.get(arm, {}) for reading in counted]
+        # A reading counts for the arms it showed: an item with no real piece shows none.
+        counted = [
+            reading
+            for reading in cell.readings
+            if arm in reading.marks and cell.judges(reading, arm)
+        ]
+        got = [reading.marks[arm] for reading in counted]
         by_item: dict[str, list[float]] = {}
         for reading in counted:
             overall = records.number_in(reading.marks.get(arm, {}), "overall")
@@ -150,17 +162,23 @@ def _number(value: object) -> float | None:
 
 
 def verdicts(cell: Cell, one: str, other: str) -> dict[tuple[str, int, str], float]:
-    """Give each deciding reader's verdict on a pair for each item: 1, 0, or a half for a flip."""
-    orders: dict[tuple[str, int, str], set[bool]] = {}
+    """Give each deciding reader's verdict on a pair for each item: 1, 0, or a half for a flip.
+
+    A reader decides only once it has read the pair in every order the measure asks for: one
+    order alone, its mirror failed or not yet made, is the order's pull as much as the
+    reader's view, so it gives no verdict.
+    """
+    orders: dict[tuple[str, int, str], list[bool]] = {}
     for reading in cell.readings:
         if not cell.judges(reading, one, other):
             continue
         if one in reading.rank and other in reading.rank:
             first = reading.rank.index(one) < reading.rank.index(other)
-            orders.setdefault((reading.item, reading.repeat, reading.reader), set()).add(first)
+            orders.setdefault((reading.item, reading.repeat, reading.reader), []).append(first)
     return {
-        which: (EVEN if len(said) > 1 else float(next(iter(said))))
+        which: (EVEN if len(set(said)) > 1 else float(said[0]))
         for which, said in orders.items()
+        if len(said) >= cell.measure.orders
     }
 
 
@@ -242,12 +260,17 @@ def pair_rows(cell: Cell) -> list[dict[str, object]]:
     return rows
 
 
-def _own_first(cell: Cell, maker: str, *, own: bool) -> tuple[int, int]:
-    """Count how often a maker's piece was put first, by its own readers or by the others."""
+def _own_first(cell: Cell, reader: str, maker: str, *, own: bool) -> tuple[int, int]:
+    """Count how often a maker's piece was put first, by one reader of its own or by the others.
+
+    The others are the readers of other makers: a second reader of the same maker is neither
+    the reader asked about nor a stranger to it.
+    """
     first = total = 0
     for reading in cell.readings:
         makers = [cell.trial.maker_of(arm, reading.item) for arm in reading.rank]
-        if (reading.maker == maker) != own or maker not in makers or len(set(makers)) == 1:
+        mine = reading.reader == reader if own else reading.maker != maker
+        if not mine or maker not in makers or len(set(makers)) == 1:
             continue
         total += 1
         first += 1 if makers[0] == maker else 0
@@ -274,8 +297,8 @@ def reader_rows(cell: Cell) -> list[dict[str, object]]:
             takes = [said for which, said in orders.items() if _takes(own, which) > 1]
             cells += len(takes)
             flips += sum(1 for said in takes if len(said) > 1)
-        mine, of_mine = _own_first(cell, maker, own=True)
-        theirs, of_theirs = _own_first(cell, maker, own=False)
+        mine, of_mine = _own_first(cell, reader, maker, own=True)
+        theirs, of_theirs = _own_first(cell, reader, maker, own=False)
         lift = mine / of_mine - theirs / of_theirs if of_mine and of_theirs else None
         flags = []
         if slot / len(own) > FIRST_SLOT_MOST:

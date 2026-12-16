@@ -5,16 +5,26 @@ speaks the three makers' APIs, and runs the command as a session would. The stan
 by what it is asked: a piece names the model that wrote it, a panel's reader called cedar or
 aspen ranks alder's piece first wherever it stands, and the one called dogwood ranks first
 whatever it is shown first, so its verdicts flip with the order. Every call reports the same
-tokens, so what a record cost can be worked out by hand.
+tokens and cedar costs twice what the others do, so what a record cost can be worked out by
+hand and a call priced at another model's table shows.
+
+The cases of sessions copy the trial in works/ beside this file, whose start script stands in
+for a headless session: it prints a session's events and changes the tree it is run in.
+
+Long because its cases share the one stand-in for every model and the helpers that lay a
+trial and read its tables, which a split would have each file carry again.
 
 usage: trial-test.py TRIAL
 """
 
 from __future__ import annotations
 
+import fcntl
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,10 +35,15 @@ from pathlib import Path
 USAGE = 64
 BAD_INPUT = 65
 NOT_FOUND = 66
+TRY_AGAIN = 75
+# What one stand-in call or turn costs at the stand-in's prices, in dollars.
+CALL_USD = 0.00675
 # The columns a level's help has to fit.
 SCREEN = 80
 # What every stand-in call says it used: fresh input, output, cache read and cache write.
 FRESH, OUTPUT, READ, WRITTEN = 1000, 100, 5000, 200
+# What the Google-shaped stand-in says it thought, which is priced as output.
+THOUGHT = 40
 
 MODELS = """
 [models.{name}]
@@ -38,22 +53,27 @@ url = "http://127.0.0.1:{port}{path}"
 id = "{name}-1"
 note = "{note}"
 [models.{name}.usd_per_million]
-input = 3.0
-output = 15.0
-cache_read = 0.3
-cache_write = 3.75
+input = {fresh}
+output = {output}
+cache_read = {read}
+cache_write = {written}
 """
+# A million tokens' dollars at the stand-in's prices: fresh, output, cache read and write.
+PRICES = (3.0, 15.0, 0.3, 3.75)
+# One call's dollars at those prices, and at cedar's, which are twice them.
+CALL = sum(n * usd for n, usd in zip((FRESH, OUTPUT, READ, WRITTEN), PRICES, strict=True)) / 1e6
+CEDAR = 2 * CALL
 SHAPES = {
     "anthropic-messages": "/v1/messages",
     "openai-responses": "/v1/responses",
     "google-generate": "/v1/models/{id}:streamGenerateContent?alt=sse",
 }
 MADE_BY = (
-    ("alder", "first-maker", "anthropic-messages"),
-    ("aspen", "first-maker", "anthropic-messages"),
-    ("birch", "second-maker", "openai-responses"),
-    ("cedar", "third-maker", "openai-responses"),
-    ("dogwood", "fourth-maker", "google-generate"),
+    ("alder", "first-maker", "anthropic-messages", 1),
+    ("aspen", "first-maker", "anthropic-messages", 1),
+    ("birch", "second-maker", "openai-responses", 1),
+    ("cedar", "third-maker", "openai-responses", 2),
+    ("dogwood", "fourth-maker", "google-generate", 1),
 )
 
 
@@ -114,7 +134,20 @@ class Models(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Asked)
         self.asked: list[tuple[str, str, dict[str, object]]] = []
         self.broken: set[str] = set()
+        # Models that answer prose whatever is asked, and models whose answers end at a limit.
+        self.rambling: set[str] = set()
+        self.cut_short: set[str] = set()
+        # Models that refuse what they are sent, and models that fail the first call only.
+        self.refusing: set[str] = set()
+        self.failing_once: set[str] = set()
+        # What every piece written from now on says after its own words.
+        self.says_more = ""
         threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    def server_close(self) -> None:
+        """Stop answering before the socket is closed, so no thread is left serving nothing."""
+        self.shutdown()
+        super().server_close()
 
     def held_by(self, model: str) -> list[str]:
         """Everything a model was sent, a call each."""
@@ -144,10 +177,17 @@ class Asked(BaseHTTPRequestHandler):
             system = [block["text"] for block in body.get("system", [])]
             held = "\n\n".join([*system, body["messages"][0]["content"]])
         models.asked.append((model, held, body))
-        if model in models.broken:
+        if model in models.broken or model in models.failing_once:
+            models.failing_once.discard(model)
             self.send_error(500, "the stand-in is broken")
             return
+        if model in models.refusing:
+            self.send_error(401, "the stand-in knows no such key")
+            return
         text = said_by(model, held)
+        text += models.says_more if "Written by" in text else ""
+        text = "That isn't what was asked." if model in models.rambling else text
+        cut = model in models.cut_short
         if self.path.endswith("/messages"):
             used = {
                 "input_tokens": FRESH,
@@ -157,7 +197,11 @@ class Asked(BaseHTTPRequestHandler):
             events: list[object] = [
                 {"type": "message_start", "message": {"usage": used}},
                 {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}},
-                {"type": "message_delta", "usage": {"output_tokens": OUTPUT}},
+                {
+                    "type": "message_delta",
+                    "delta": {"stop_reason": "max_tokens" if cut else "end_turn"},
+                    "usage": {"output_tokens": OUTPUT},
+                },
             ]
         elif self.path.endswith("/responses"):
             details = {"cached_tokens": READ, "cache_write_tokens": WRITTEN}
@@ -168,17 +212,26 @@ class Asked(BaseHTTPRequestHandler):
             }
             events = [
                 {"type": "response.output_text.delta", "delta": text},
-                {"type": "response.completed", "response": {"usage": usage}},
+                {
+                    "type": "response.incomplete",
+                    "response": {
+                        "usage": usage,
+                        "incomplete_details": {"reason": "max_output_tokens"},
+                    },
+                }
+                if cut
+                else {"type": "response.completed", "response": {"usage": usage}},
             ]
         else:
             counted = {
                 "promptTokenCount": FRESH + READ,
                 "cachedContentTokenCount": READ,
                 "candidatesTokenCount": OUTPUT,
+                "thoughtsTokenCount": THOUGHT,
             }
-            events = [
-                {"candidates": [{"content": {"parts": [{"text": text}]}}], "usageMetadata": counted}
-            ]
+            ended = "MAX_TOKENS" if cut else "STOP"
+            said = {"content": {"parts": [{"text": text}]}, "finishReason": ended}
+            events = [{"candidates": [said], "usageMetadata": counted}]
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
@@ -220,8 +273,12 @@ def laid(program: str, here: Path, models: Models) -> Path:
                 port=models.server_port,
                 path=SHAPES[api],
                 note="You have no tools here." if name == "dogwood" else "",
+                fresh=PRICES[0] * times,
+                output=PRICES[1] * times,
+                read=PRICES[2] * times,
+                written=PRICES[3] * times,
             )
-            for name, maker, api in MADE_BY
+            for name, maker, api, times in MADE_BY
         )
     )
     second = folder / "items" / "second"
@@ -229,6 +286,29 @@ def laid(program: str, here: Path, models: Models) -> Path:
     for name in ("item.toml", "context.txt"):
         (second / name).write_text((folder / "items" / "first" / name).read_text())
     return folder
+
+
+def worked(here: Path) -> Path:
+    """Lay the trial of sessions: works/ copied, its scripts run by this Python, two items."""
+    folder = here / "works"
+    shutil.copytree(Path(__file__).parent / "works", folder)
+    for path in (folder, *folder.rglob("*")):
+        # A copy out of a store that can't be written keeps that, and records land here.
+        path.chmod(0o755)
+    for script in (folder / "scripts").glob("*.py"):
+        # A build has no /usr/bin/env, so each script names the Python that runs this file.
+        script.write_text(f"#!{sys.executable}\n" + script.read_text().split("\n", 1)[1])
+    for name in ("first", "second"):
+        (folder / "items" / name).mkdir(parents=True)
+        shutil.copy(folder / "item.toml", folder / "items" / name / "item.toml")
+    return folder
+
+
+def held_in(path: Path) -> dict[str, object]:
+    """Give the record a file holds."""
+    held = json.loads(path.read_text())
+    assert isinstance(held, dict), path
+    return held
 
 
 def changed(path: Path, old: str, new: str) -> None:
@@ -384,10 +464,30 @@ def a_run_makes_what_is_missing_and_no_more(program: str, here: Path) -> None:
         again = trial(program, "run", str(folder))
         assert again.stderr.splitlines()[-1].startswith("0 made, 0 set aside, 0 left unmade"), again
         assert len(models.asked) == calls
+        with (folder / "records" / "run.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            beside = trial(program, "run", str(folder))
+        assert beside.returncode == TRY_AGAIN, beside
+        assert "another run is making" in beside.stderr, beside
+        # A piece made again is another piece: what was read of the old one counts no more,
+        # and is owed again with it. Birch's is read by a quiz's two calls and four panels.
         (folder / "records" / "pieces" / "second" / "birch-high" / "1.json").unlink()
+        owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+        assert isinstance(owed, list), owed
+        assert owed[0]["missing"] == 1, owed
+        assert owed[2] == {"stage": "reading", "wanted": 12, "made": 7, "missing": 5}, owed
+        stale = rows(answered(program, "status", str(folder)), "stage")["readings"]
+        assert (stale["made"], stale["stale"]) == (7, 5), stale
+        report = answered(program, "report", str(folder))
+        assert table(report, "read-cold", "marks")["rests_on"] == (
+            "4 readings of 1 items, of 2 declared"
+        ), "readings of a piece that is gone were counted"
+        models.says_more = " It says more this time."
         mended = trial(program, "run", str(folder), "--item", "second")
-        assert mended.stderr.splitlines()[-1].startswith("1 made"), mended
-        assert len(models.asked) == calls + 1
+        assert mended.stderr.splitlines()[-1].startswith("6 made"), mended
+        assert len(models.asked) == calls + 1 + 2 + 4
+        reread = [held for held in models.held_by("dogwood-1") if "more this time" in held]
+        assert len(reread) == len(("an order", "its mirror")), "the panel read the old piece"
         dry = answered(program, "run", str(folder), "--dry-run")
         assert dry["stages"] == [
             {"stage": "piece", "wanted": 4, "made": 4, "missing": 0},
@@ -405,7 +505,11 @@ def a_failed_call_is_set_aside_and_made_by_the_next_run(program: str, here: Path
         assert first.returncode == 1, first
         # Birch's two pieces and two drafts fail, so no key is merged and nothing reads them.
         assert "4 made, 4 set aside, 14 left unmade" in first.stderr.splitlines()[-1], first
-        assert len(first.stderr.splitlines()) == 4 + 4 + 2, "a line for each, and the closing one"
+        said = first.stderr.splitlines()
+        assert len(said) == 1 + 4 + 4 + 2, "an opening line, one for each, and the closing one"
+        assert said[0] == "22 records to make, 4 calls at once", first
+        tried = len(models.held_by("birch-1"))
+        assert tried == len(("a try", "again", "and again")) * 4, "a failed call is tried thrice"
         aside = sorted((folder / "records" / "set-aside").rglob("*.json"))
         kinds = [path.name.split(".")[0] for path in aside]
         assert kinds == ["draft", "draft", "1", "1"], aside
@@ -419,15 +523,18 @@ def a_failed_call_is_set_aside_and_made_by_the_next_run(program: str, here: Path
             mended
         )
         status = rows(answered(program, "status", str(folder)), "stage")
-        made = [status[stage]["made"] for stage in ("calls set aside", "pieces", "readings")]
-        assert made == [4, 4, 12], status
+        made = [
+            status[stage]["made"]
+            for stage in ("calls set aside", "of them, still unmade", "pieces", "readings")
+        ]
+        assert made == [4, 0, 4, 12], status
 
 
 def dollars_come_from_tokens_with_the_cache_counted_apart(program: str, here: Path) -> None:
     with Models() as models:
         folder = laid(program, here, models)
         assert trial(program, "run", str(folder)).returncode == 0
-    call = (FRESH * 3.0 + OUTPUT * 15.0 + READ * 0.3 + WRITTEN * 3.75) / 1e6
+    call = CALL
     piece = json.loads(
         (folder / "records" / "pieces" / "first" / "alder-high" / "1.json").read_text()
     )
@@ -439,14 +546,26 @@ def dollars_come_from_tokens_with_the_cache_counted_apart(program: str, here: Pa
         "reasoning": 0,
     }, piece
     assert piece["usd"] == round(call, 5), piece
-    # Google's API names no cache write, so a call by it is priced without one.
-    panel = folder / "records" / "readings" / "read-cold" / "first" / "all.1.dogwood.1.json"
-    assert json.loads(panel.read_text())["usd"] == round(call - WRITTEN * 3.75 / 1e6, 5)
+    # Google's API names no cache write, so a call by it is priced without one, and what it
+    # thought is priced as output.
+    google = call + (THOUGHT * 15.0 - WRITTEN * 3.75) / 1e6
+    panel = held_in(
+        folder / "records" / "readings" / "read-cold" / "first" / "all.1.dogwood.1.json"
+    )
+    assert panel["usd"] == round(google, 5), panel
+    assert panel["usage"] == {
+        "input": FRESH,
+        "output": OUTPUT + THOUGHT,
+        "cache_read": READ,
+        "cache_write": 0,
+        "reasoning": THOUGHT,
+    }, panel
     status = rows(answered(program, "status", str(folder)), "stage")
     assert round(float(str(status["pieces"]["usd"])), 5) == round(4 * call, 5), status
-    # A quiz's reading is two calls, its answers and their grading.
-    assert round(float(str(status["keys"]["usd"])), 5) == round(6 * call, 5), status
-    readings = 4 * 2 * call + 4 * call + 4 * (call - WRITTEN * 3.75 / 1e6)
+    # A key is two drafts by the arms' models and a merge by cedar, at cedar's own prices.
+    assert round(float(str(status["keys"]["usd"])), 5) == round(4 * call + 2 * CEDAR, 5), status
+    # A quiz's reading is two calls by cedar, its answers and their grading; a panel's is one.
+    readings = 4 * 2 * CEDAR + 4 * CEDAR + 4 * google
     assert round(float(str(status["readings"]["usd"])), 5) == round(readings, 5), status
 
 
@@ -475,11 +594,12 @@ def a_reader_is_sent_only_what_its_reader_would_hold(program: str, here: Path) -
         cold = [held for held in models.held_by("cedar-1") if "Check it against" not in held]
         assert not any(context in held for held in cold), "a quiz's reader holds one piece alone"
         checked = [held for held in models.held_by("cedar-1") if "Check it against" in held]
-        assert len(checked) == len(panels), len(checked)
+        assert len(checked) == len(("two arms", "of")) * 2, "truth reads each piece once"
         assert all(context in held for held in checked), "truth's reader holds the context"
-        assert not any(
-            "cache_control" in json.dumps(body) for _, held, body in models.asked if "PIECE" in held
-        ), "a panel's call was marked for the cache"
+        drafts = [body for _, held, body in models.asked if "List what they most need" in held]
+        marked = [body for body in drafts if "cache_control" in json.dumps(body)]
+        # Alder drafts each item's key by Anthropic's shape, which marks what it holds.
+        assert len(marked) == len(list((folder / "items").iterdir())), "a draft wasn't cached"
     reading = folder / "records" / "readings" / "read-cold" / "first" / "all.1.cedar.1.json"
     assert json.loads(reading.read_text())["given"]["held"] == ["ask", "pieces"]
     report = answered(program, "report", str(folder))
@@ -497,6 +617,9 @@ def a_pair_needs_both_orders_and_a_reader_of_neither_maker(program: str, here: P
         folder = laid(program, here, models)
         changed(folder / "trial.toml", '["cedar", "dogwood"]', '["cedar", "dogwood", "aspen"]')
         assert trial(program, "run", str(folder)).returncode == 0
+        panels = [body for name, _, body in models.asked if name == "aspen-1"]
+        # Aspen reads by Anthropic's shape, the one that marks a call for the cache.
+        assert (len(panels), [b for b in panels if "cache_control" in json.dumps(b)]) == (4, [])
     readings = folder / "records" / "readings" / "read-cold" / "first"
     orders = [
         list(json.loads((readings / f"all.1.cedar.{take}.json").read_text())["letters"].values())
@@ -510,7 +633,12 @@ def a_pair_needs_both_orders_and_a_reader_of_neither_maker(program: str, here: P
     assert (pair["first_wins"], pair["second_wins"], pair["flipped"]) == (2, 0, 2), pair
     assert (pair["share"], pair["items_won"], pair["items_lost"]) == (0.75, 2, 0), pair
     assert [pair["sign_test"]] == [0.5], pair
-    assert "under 12 items" in str(pair["thin"]), pair
+    # Every item gave the same share, which draws no interval, so nothing rules a split out.
+    assert pair["interval"] is None, pair
+    assert pair["thin"] == (
+        "under 12 items; its interval takes in an even split; "
+        "over a fifth of its verdicts flipped with the order"
+    ), pair
     marks = rows(table(report, "read-cold", "marks"), "arm")
     # Aspen's marks count for birch's pieces and never for alder's, its own maker's.
     assert (marks["alder-high"]["readings"], marks["birch-high"]["readings"]) == (8, 12), marks
@@ -525,6 +653,120 @@ def a_pair_needs_both_orders_and_a_reader_of_neither_maker(program: str, here: P
     assert readers["aspen"]["own_maker_first"] == "4 of 4", readers
     assert readers["aspen"]["others_put_it_first"] == "6 of 8", readers
     assert [readers["aspen"]["own_maker_lift"]] == [0.25], readers
+    # A reader whose mirror reading is gone has met the pair one way round: it decides nothing.
+    (readings / "all.1.cedar.2.json").unlink()
+    pair = rows(table(answered(program, "report", str(folder)), "read-cold", "pairs"), "pair")[
+        "alder-high against birch-high"
+    ]
+    assert (pair["first_wins"], pair["flipped"], pair["items_tied"]) == (1, 2, 1), pair
+    # A rule argued away reaches the figures, and the report says it was.
+    changed(
+        folder / "trial.toml",
+        "[measure.marks]",
+        'own_maker_counts = true\n[measure.argued]\nown_maker_counts = "A test."\n[measure.marks]',
+    )
+    argued = answered(program, "report", str(folder))
+    assert "'why': 'A test.'" in str(argued["argued"]), argued
+    assert argued["declaration_changed"] is True, argued
+    marks = rows(table(argued, "read-cold", "marks"), "arm")
+    assert marks["alder-high"]["readings"] == marks["birch-high"]["readings"], marks
+
+
+def a_real_piece_is_read_where_an_item_has_one(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        first = folder / "items" / "first"
+        (first / "real.txt").write_text("The backup failed. REAL words, written at the time.")
+        with (first / "item.toml").open("a") as item:
+            item.write('\n[real]\npiece = "real.txt"\nmaker = "fifth-maker"\n')
+        assert trial(program, "run", str(folder), "--measure", "read-cold").returncode == 0
+        shown = [held for held in models.held_by("cedar-1") if "REAL words" in held]
+        assert len(shown) == len(("an order", "its mirror")), "the real piece wasn't read"
+    marks = rows(table(answered(program, "report", str(folder)), "read-cold", "marks"), "arm")
+    # Only the first item has a real piece, so only its four readings showed one.
+    assert (marks["real"]["readings"], marks["alder-high"]["readings"]) == (4, 8), marks
+    assert marks["real"]["lost_the_thread"] == "4 of 4", marks
+
+
+def an_answer_cut_off_or_unreadable_is_set_aside(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        models.refusing.add("birch-1")
+        models.failing_once.add("alder-1")
+        assert trial(program, "run", str(folder)).returncode == 1
+        asked = len(models.held_by("birch-1"))
+        assert asked == len(("a piece", "a draft")) * 2, "a refused call was sent again"
+        models.refusing.clear()
+        models.cut_short.add("birch-1")
+        assert trial(program, "run", str(folder)).returncode == 1
+        aside = folder / "records" / "set-aside"
+        cut = max((aside / "pieces" / "first" / "birch-high").iterdir())
+        assert "cut off before it ended (max_output_tokens)" in str(held_in(cut)["why"]), cut
+        assert "Written by birch-1" in str(held_in(cut)["said"]), "what it said wasn't kept"
+        models.cut_short.clear()
+        models.rambling.add("cedar-1")
+        assert trial(program, "run", str(folder)).returncode == 1
+        unread = held_in(max((aside / "keys" / "got-across" / "first").glob("key.*")))
+        assert (unread["why"], unread["said"], unread["usd"]) == (
+            "its answer isn't a key",
+            "That isn't what was asked.",
+            round(CEDAR, 5),
+        ), unread
+        marks = table(answered(program, "report", str(folder)), "read-cold", "marks")
+        # Cedar's four readings said nothing readable, so the table rests on dogwood's alone.
+        assert marks["rests_on"] == "4 readings of 2 items", marks
+        status = rows(answered(program, "status", str(folder)), "stage")
+        # Two keys cedar couldn't merge and its four panel readings are what still fails.
+        assert status["of them, still unmade"]["made"] == 2 + 4, status
+        models.rambling.clear()
+        assert trial(program, "run", str(folder)).returncode == 0
+        whole = rows(answered(program, "status", str(folder)), "stage")
+        assert whole["of them, still unmade"]["made"] == 0, whole
+    # A call that failed once and then answered is one record of two tries.
+    alders = [
+        *(folder / "records" / "pieces").rglob("alder-high/*.json"),
+        *(folder / "records" / "keys").rglob("draft.alder.json"),
+    ]
+    tries = sorted(int(str(held_in(path)["tries"])) for path in alders)
+    assert tries == [1, 1, 1, 2], tries
+
+
+def a_ceiling_of_dollars_stops_a_run_partway(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        for wrong in ("0", "nan", "-3", "much"):
+            assert trial(program, "run", str(folder), "--usd-most", wrong).returncode == USAGE
+        # Room for one call and part of the next: the four under way end, and no more start.
+        ran = answered(program, "run", str(folder), "--usd-most", str(1.5 * CALL))
+        assert (ran["stopped_at_ceiling"], ran["set_aside"]) == (True, 0), ran
+        assert int(str(ran["left_unmade"])) >= len("the readings"), ran
+        started = len(models.asked)
+        assert started <= len(("two to pass it", "and")) + 4, "calls were started past the ceiling"
+        assert trial(program, "run", str(folder)).returncode == 0
+        assert len(models.asked) == 2 * (2 + 3 + 2 * 2 + 4), "the next run didn't fill the rest"
+
+
+def an_interval_is_drawn_over_items(program: str, here: Path) -> None:
+    assert here.is_dir(), here
+    beside = Path(program).resolve().parent / "trial_stats.py"
+    spec = importlib.util.spec_from_file_location("trial_stats", beside)
+    assert spec is not None, beside
+    assert spec.loader is not None, beside
+    stats = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stats)
+    mixed = {"a": [1.0, 1.0], "b": [0.0, 1.0], "c": [1.0, 1.0], "d": [0.0, 0.0]}
+    low, high = stats.share_interval(mixed, 1)
+    assert 0.0 <= low < 5 / 8 < high <= 1.0, (low, high)
+    assert stats.share_interval(mixed, 1) == (low, high), "a seed drew two intervals"
+    # Ten readings of an item are one look at it: the interval is no narrower for them.
+    many = {item: values * 10 for item, values in mixed.items()}
+    assert stats.share_interval(many, 1) == (low, high), "readings were drawn, not items"
+    # Six items of six is a sweep, not a certainty: the interval over six items says so.
+    swept = stats.share_interval({str(item): [1.0, 1.0] for item in range(6)}, 1)
+    assert (round(swept[0], 2), swept[1]) == (0.61, 1.0), swept
+    assert stats.share_interval({"a": [0.5], "b": [0.5]}, 1) is None, "a point was an interval"
+    assert stats.share_interval({"a": [1.0]}, 1) is None, "one item drew an interval"
+    assert stats.straddles(None, 0.5), "no interval ruled an even split out"
 
 
 def an_arm_made_from_another_is_sent_its_piece(program: str, here: Path) -> None:
@@ -559,6 +801,11 @@ def an_arm_made_from_another_is_sent_its_piece(program: str, here: Path) -> None
 def a_table_says_what_it_rests_on(program: str, here: Path) -> None:
     with Models() as models:
         folder = laid(program, here, models)
+        # A trial part made rests on the items read, and says how many it declares.
+        assert trial(program, "run", str(folder), "--item", "first").returncode == 0
+        part = table(answered(program, "report", str(folder)), "read-cold", "marks")
+        assert part["rests_on"] == "4 readings of 1 items, of 2 declared", part
+        assert (part["items"], part["items_read"]) == (2, 1), part
         assert trial(program, "run", str(folder)).returncode == 0
     report = answered(program, "report", str(folder))
     assert report["schema"] == "trial.report/1", report
@@ -569,12 +816,11 @@ def a_table_says_what_it_rests_on(program: str, here: Path) -> None:
     assert got["rests_on"] == "8 answers on 2 items", got
     assert got["thin"] == ["under 12 items"], got
     alder = rows(got, "arm")["alder-high"]
-    assert (alder["right"], alder["not_said"], alder["right_interval"]) == (0.5, 0.5, [0.5, 0.5]), (
-        alder
-    )
+    # Both items gave the same share, so drawing them again draws no interval.
+    assert (alder["right"], alder["not_said"], alder["right_interval"]) == (0.5, 0.5, None), alder
     marks = table(report, "read-cold", "marks")
     assert marks["rests_on"] == "8 readings of 2 items", marks
-    assert rows(marks, "arm")["alder-high"]["overall_interval"] == [8.0, 8.0], marks
+    assert rows(marks, "arm")["alder-high"]["overall_interval"] is None, marks
     text = trial(program, "report", str(folder))
     assert text.returncode == 0, text
     assert (
@@ -602,6 +848,79 @@ def the_declaration_is_kept_when_reading_begins(program: str, here: Path) -> Non
     assert "the declaration has changed since reading began" in said.stdout, said
 
 
+def a_session_works_in_a_fresh_tree_under_its_caps(program: str, here: Path) -> None:
+    folder = worked(here)
+    ran = answered(program, "run", str(folder))
+    assert (ran["made"], ran["set_aside"], ran["left_unmade"]) == (12, 0, 0), ran
+    piece = held_in(folder / "records" / "pieces" / "first" / "alder-works" / "1.json")
+    # Two turns at the trial's prices, whatever the session said its turns cost.
+    assert (piece["turns"], piece["usd"], piece["model_seconds"]) == (2, 2 * CALL_USD, 3.0), piece
+    assert (piece["capped"], piece["tools"]) == (None, {"bash": 1, "edit": 1}), piece
+    assert "+42" in str(piece["patch"]), piece
+    assert piece["text"] == "The answer is in answer.txt.", piece
+    events = (folder / "records" / str(piece["events"])).read_text()
+    assert "not an event" in events, events
+    stopped = held_in(folder / "records" / "pieces" / "first" / "alder-endless" / "1.json")
+    assert (stopped["capped"], stopped["patch"]) == ("turns", ""), stopped
+    assert int(str(stopped["turns"])) >= int("3"), stopped
+    counted = rows(table(answered(program, "report", str(folder)), "counts", "runs"), "arm")
+    assert counted["alder-endless"]["capped"] == "2 of 2", counted
+    assert counted["alder-works"]["piped-to-tail"] == 1, counted
+
+
+def hidden_tests_say_what_a_session_solved_and_broke(program: str, here: Path) -> None:
+    folder = worked(here)
+    assert trial(program, "run", str(folder)).returncode == 0
+    report = answered(program, "report", str(folder))
+    scored = rows(table(report, "hidden", "tests"), "arm")
+    works, breaks, endless = (
+        scored[arm] for arm in ("alder-works", "birch-breaks", "alder-endless")
+    )
+    assert (works["solved"], works["own_passed"], works["broke"]) == (1.0, "2 of 2", "0 of 2"), (
+        works
+    )
+    assert (breaks["solved"], breaks["own_passed"], breaks["broke"]) == (0.0, "0 of 2", "2 of 2"), (
+        breaks
+    )
+    assert (endless["solved"], endless["capped"]) == (0.0, "2 of 2"), endless
+    # Three runs of an item cost three turns' worth more than the one that solved it.
+    assert works["usd_a_solved"] == 2 * CALL_USD, works
+    # A tree goes once it is scored, and is made again from its patch to be scored anew.
+    assert not list((folder / "work").iterdir()), list((folder / "work").iterdir())
+    reading = folder / "records" / "readings" / "hidden" / "first" / "alder-works.1.json"
+    before = held_in(reading)
+    reading.unlink()
+    again = answered(program, "run", str(folder))
+    assert (again["made"], held_in(reading)["solved"]) == (1, before["solved"]), again
+    # A run stopped at its cap counts as it stands only where the trial argues for that.
+    changed(folder / "scripts" / "score.py", '== "42\\n"', '!= ""')
+    shutil.rmtree(folder / "records" / "readings")
+    assert trial(program, "run", str(folder)).returncode == 0
+    scored = rows(table(answered(program, "report", str(folder)), "hidden", "tests"), "arm")
+    assert scored["alder-endless"]["solved"] == 0.0, scored
+    assert scored["alder-endless"]["passing_capped"] == "2 of 2", scored
+    changed(folder / "trial.toml", 'kind = "tests"', 'kind = "tests"\ncapped_counts = true')
+    assert trial(program, "check", str(folder)).returncode == BAD_INPUT
+    changed(
+        folder / "trial.toml",
+        "capped_counts = true",
+        'capped_counts = true\n[measure.argued]\ncapped_counts = "The cap is the budget."',
+    )
+    scored = rows(table(answered(program, "report", str(folder)), "hidden", "tests"), "arm")
+    assert scored["alder-endless"]["solved"] == 1.0, scored
+
+
+def heavy_work_is_left_unmade_while_the_machine_is_loaded(program: str, here: Path) -> None:
+    folder = worked(here)
+    changed(folder / "trial.toml", "load_most = 100000.0", "load_most = -1.0")
+    ran = trial(program, "run", str(folder), "--json")
+    assert ran.returncode == TRY_AGAIN, ran
+    said = json.loads(ran.stdout)
+    assert (said["made"], said["set_aside"], said["held_back"]) == (0, 0, 6), ran
+    assert "left unmade: the one-minute load is" in ran.stderr, ran
+    assert not (folder / "records" / "set-aside").exists(), "waiting was counted as failing"
+
+
 def main() -> None:
     """Run each case in a folder of its own."""
     cases = [
@@ -617,6 +936,13 @@ def main() -> None:
         an_arm_made_from_another_is_sent_its_piece,
         a_table_says_what_it_rests_on,
         the_declaration_is_kept_when_reading_begins,
+        a_real_piece_is_read_where_an_item_has_one,
+        an_answer_cut_off_or_unreadable_is_set_aside,
+        a_ceiling_of_dollars_stops_a_run_partway,
+        an_interval_is_drawn_over_items,
+        a_session_works_in_a_fresh_tree_under_its_caps,
+        hidden_tests_say_what_a_session_solved_and_broke,
+        heavy_work_is_left_unmade_while_the_machine_is_loaded,
     ]
     for case in cases:
         with tempfile.TemporaryDirectory() as here:

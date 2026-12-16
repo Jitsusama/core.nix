@@ -23,6 +23,8 @@ BAD_INPUT = 65
 NOT_FOUND = 66
 UNAVAILABLE = 69
 BUG = 70
+TRY_AGAIN = 75
+INTERRUPTED = 130
 
 KINDS = {
     FAILED: "failed",
@@ -31,6 +33,7 @@ KINDS = {
     NOT_FOUND: "not-found",
     UNAVAILABLE: "unavailable",
     BUG: "bug",
+    TRY_AGAIN: "try-again",
 }
 EXITS = (
     (DONE, "done"),
@@ -38,8 +41,10 @@ EXITS = (
     (USAGE, "asked wrongly"),
     (BAD_INPUT, "the trial's folder doesn't read as a trial"),
     (NOT_FOUND, "the folder or the thing named isn't there"),
-    (UNAVAILABLE, "no model answered"),
+    (UNAVAILABLE, "a model's key isn't set, so it couldn't be asked"),
     (BUG, "it broke in a way it shouldn't"),
+    (TRY_AGAIN, "the machine stayed too loaded, or another run holds the trial; run it again"),
+    (INTERRUPTED, "stopped by Ctrl+C; what was under way was let end and kept"),
 )
 FORMS = ("text", "json", "markdown")
 # The mark every failure wears, the kit's own.

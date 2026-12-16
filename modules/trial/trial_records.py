@@ -36,6 +36,17 @@ def piece(records: Path, item: str, arm: str, repeat: int) -> Path:
     return records / "pieces" / item / arm / f"{repeat}.json"
 
 
+def events(records: Path, item: str, arm: str, repeat: int) -> Path:
+    """Give where the events of the session that made a piece are kept, whole."""
+    return records / "runs" / item / arm / f"{repeat}.events.jsonl"
+
+
+def tests(records: Path, measure: str, item: str, of: tuple[str, int]) -> Path:
+    """Give where the score of one piece's tree by an item's tests lies."""
+    arm, repeat = of
+    return records / "readings" / measure / item / f"{arm}.{repeat}.json"
+
+
 def draft(records: Path, measure: str, item: str, model: str) -> Path:
     """Give where one model's draft of an item's key lies."""
     return records / "keys" / measure / item / f"draft.{model}.json"

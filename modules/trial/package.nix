@@ -20,11 +20,14 @@ let
       ./trial_makes.py
       ./trial_panel.py
       ./trial_prose.py
+      ./trial_queue.py
       ./trial_records.py
       ./trial_report.py
       ./trial_run.py
       ./trial_says.py
+      ./trial_session.py
       ./trial_stats.py
+      ./trial_work.py
     ];
   };
 in
