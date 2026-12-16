@@ -95,9 +95,21 @@ impl ToDo {
     }
 
     /// This to-do as this machine may judge it, `ours` saying whether a
-    /// signal of an item that names a machine is this machine's to hear.
+    /// signal of an item that names a machine is this machine's to hear
+    /// (far.rs's `judges`): one whose isn't waits on no signal here, since
+    /// a boot, a switch, a sign-in, a device or a file of this machine
+    /// says nothing of the machine it names. Such a to-do is in this
+    /// folder where a session here raised it for another machine, or
+    /// was carried here with what it had raised. The item is kept as its
+    /// owner wrote it, so what is shown still says what it waits on.
     #[must_use]
-    pub fn judged_at(self, _ours: impl Fn(&str) -> bool) -> Self {
+    pub fn judged_at(mut self, ours: impl Fn(&str) -> bool) -> Self {
+        let named = self.item.pointer("/where/machine").and_then(Value::as_str);
+        if named.is_some_and(|named| !named.is_empty() && !ours(named)) {
+            let heard = |knowing: &Knowing| !matches!(knowing, Knowing::Signal(_));
+            self.done_when = self.done_when.filter(heard);
+            self.ready_when = self.ready_when.filter(heard);
+        }
         self
     }
 }
