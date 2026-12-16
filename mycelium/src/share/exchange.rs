@@ -48,6 +48,7 @@ use crate::record::Intent;
 use crate::wire::Draft;
 
 mod asked_given;
+mod begun_listed;
 mod carry_named;
 mod emptied;
 mod ended_here;
@@ -61,6 +62,7 @@ mod spent;
 mod taken_up;
 
 pub use asked_given::AskedGiven;
+pub use begun_listed::BegunListed;
 use carry_named::names_read;
 use gifts_moved::Looks;
 use quest_looked::shares_said;
@@ -1941,71 +1943,6 @@ impl Places {
         is_quest(id)
             && may_be_machine(worker)
             && self.state.join("begun").join(worker).join(id).exists()
-    }
-
-    /// Whether any worker began quest `id` ([`Self::began`]). A mark
-    /// that can't be looked at reads as none here, as it always has:
-    /// [`Self::begun_read`] says so instead.
-    #[must_use]
-    pub fn begun(&self, id: &str) -> bool {
-        self.begun_read(id).unwrap_or(false)
-    }
-
-    /// Whether any worker began quest `id`, for a reader that must
-    /// not take a mark it couldn't look at as no mark: one found is
-    /// the answer whatever else failed, and a name that isn't there,
-    /// or that hangs from what is no folder, is no mark.
-    ///
-    /// # Errors
-    ///
-    /// When no mark was found and the workers' marks couldn't be
-    /// listed, or one of them couldn't be looked at: the first such
-    /// fault, saying what couldn't be looked at as it lies under this
-    /// machine's state. That is the marks' folder or one worker's
-    /// where the fault is its own, so it reads the same whichever
-    /// quest was asked of, and a mark's own path only where its
-    /// worker's folder can be looked into.
-    pub fn begun_read(&self, id: &str) -> io::Result<bool> {
-        let at = |path: &Path, error: &io::Error| {
-            let path = path.strip_prefix(&self.state).unwrap_or(path);
-            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
-        };
-        let absent = |error: &io::Error| {
-            matches!(
-                error.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            )
-        };
-        if !is_quest(id) {
-            return Ok(false);
-        }
-        let begun = self.state.join("begun");
-        let workers = match fs::read_dir(&begun) {
-            Ok(workers) => workers,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(at(&begun, &error)),
-        };
-        let mut unread = None;
-        for worker in workers {
-            let folder = match worker {
-                Ok(worker) => worker.path(),
-                Err(error) => {
-                    unread = unread.or_else(|| Some(at(&begun, &error)));
-                    continue;
-                }
-            };
-            let mark = folder.join(id);
-            match fs::metadata(&mark) {
-                Ok(_) => return Ok(true),
-                Err(error) if absent(&error) => {}
-                Err(error) => {
-                    let looked_into = fs::metadata(folder.join(".")).is_ok();
-                    let unlooked = if looked_into { &mark } else { &folder };
-                    unread = unread.or_else(|| Some(at(unlooked, &error)));
-                }
-            }
-        }
-        unread.map_or(Ok(false), Err)
     }
 
     /// Whether quest `id` is one this machine knows, so none `worker`

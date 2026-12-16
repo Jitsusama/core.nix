@@ -629,6 +629,7 @@ WANTS = [
     "ask.raised",
     "ask.allowOther",
     "ask.recommended",
+    "panel",
 ]
 FIELDS = ["here", "presence.strip", "presence.looks", "events"]
 LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]

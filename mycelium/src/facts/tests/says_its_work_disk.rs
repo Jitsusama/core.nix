@@ -18,6 +18,7 @@ mod gives_up;
 mod in_time;
 // How often the log is told that a disk's read wasn't done in time.
 mod paced;
+mod under_a_second;
 
 /// What tells the log of a work disk said in a way that isn't read.
 const WHAT: &str = "a machine's work disk";
