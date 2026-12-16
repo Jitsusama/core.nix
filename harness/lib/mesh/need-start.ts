@@ -40,18 +40,25 @@ import { startWordsOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { userTextOf } from "../internal/session/driven.ts";
 
-/** The most cells one asker's needs may start in an hour. */
-export const NEED_STARTS_AN_ASKER = 8;
+/**
+ * The most cells one asker's needs may start in an hour. On 16 December
+ * 2026 one cell put twelve needs in fourteen seconds to learn who held
+ * what, none of which any cell worked on: at eight an hour that sweep
+ * alone would have started eight cells, each free to spend to its bound.
+ * The other askers of that day, on its busiest machine, put two between
+ * them.
+ */
+export const NEED_STARTS_AN_ASKER = 3;
 
 /** The most cells every asker's needs together may start on a machine in an hour. */
-export const NEED_STARTS_A_MACHINE = 32;
+export const NEED_STARTS_A_MACHINE = 12;
 
 /**
  * The most cells every asker's needs together may start on a machine
  * in a day: three hours at the hour's most, so a day of lost needs
  * nobody is watching ends at a number, not at the hour's most 24 times.
  */
-export const NEED_STARTS_A_MACHINE_A_DAY = 96;
+export const NEED_STARTS_A_MACHINE_A_DAY = 36;
 
 /**
  * The most a cell started for a need may spend in model calls, in US
