@@ -53,6 +53,9 @@ What `../wire.rs` keeps apart from itself for its length:
   what a program's label may be.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
+- `stands.rs`: how a session stands on the machine asked, as its
+  node says it of an id, the bounds of an ask for it and how it is
+  said in a terminal.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
 - `starts_act.rs`: what a node's book of starts is asked to do.
