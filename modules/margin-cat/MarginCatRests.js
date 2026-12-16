@@ -39,10 +39,15 @@ const EASES = {
 // to back and it's mostly still with small life in it: his eye is on
 // his work beside it.
 const SMALL = ["blinks", "winks", "breathes"];
-// How many strokes a scratch is, and under which roll it lies on where
-// it lay, so a lie down lasts a few rests and not one.
+// How many strokes a scratch is. A dog that lies down stays down: how
+// long it lies on at the least, in ms at the theme's pace, and from
+// which roll a rest after that has it up, one in six, so it's mostly
+// down for half a minute to a minute; what wants it has it up at once.
+// And how long after a wag it wags no more with a letter out, since two
+// wags ten seconds apart are a nag.
 const STROKES = 3;
-const LIES = 0.6;
+const LIES = { least: 25000, ends: 5 / 6 };
+const WAGS = 25000;
 
 // Its sit with its lids half down and shut, and its chest and head a
 // row up on a breath in, as the theme names them.
@@ -169,13 +174,21 @@ function scratches(to) {
     Mail.show(to, Mail.HELD.wags, "scratches", sat(Mail.DRAWN.sits));
 }
 
+// Whether, lain down, it's up at a rest with this `roll`: `at.since` ms
+// after it lay down, which is the last larger thing it did, as the view
+// counts them, and never where that isn't said.
+function rouses(to, roll, at) {
+    return (at.since ?? 0) >= LIES.least * to.slow && roll >= LIES.ends;
+}
+
 // What a `roll` gives it to do where it sits, at ease or holding a letter
 // out (EASES), all but its lying down done on its seat. Turned about
-// after her, or `calm` after a larger thing, it does only the small
-// ones, and looking up at her none. Where her top ends short of its
-// hind paw or its rump, it looks up at her and neither scratches nor
-// lies down.
-function eases(to, roll, calm) {
+// after her, or `at.calm` after a larger thing, it does only the small
+// ones, as it does with a letter out until WAGS after its last wag
+// (`at.since` ms ago, long ago where that isn't said), and looking up at
+// her none. Where her top ends short of its hind paw or its rump, it
+// looks up at her and neither scratches nor lies down.
+function eases(to, roll, at) {
     const { x, set, minds, pose } = to.now.puppy;
     if (minds === "up") {
         return;
@@ -186,7 +199,9 @@ function eases(to, roll, calm) {
     }
     const table = EASES[set];
     const [rolled] = table.find(([, under]) => roll < under) ?? table[0];
-    const ease = (calm || minds === "round") && SMALL.indexOf(rolled) < 0 ? "blinks" : rolled;
+    const nags = set === "offering" && (at.since ?? WAGS * to.slow) < WAGS * to.slow;
+    const small = at.calm || nags || minds === "round";
+    const ease = small && SMALL.indexOf(rolled) < 0 ? "blinks" : rolled;
     if (ease === "blinks" || ease === "winks") {
         blinks(to, ease === "winks" ? 2 : 1);
     } else if (ease === "breathes") {

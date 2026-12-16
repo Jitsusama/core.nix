@@ -103,11 +103,9 @@ QtObject {
             [[0.78, 0.85, 0.9, 0.97, 0.6].map(roll => poses(Posts.idles(sat3, roll, calm))[0]),
                 [0.78, 0.85, 0.9, 0.97].map(roll => Rests.large(idle(sat3, roll))),
                 [0.1, 0.5, 0.6].map(roll => Rests.large(idle(sat3, roll))),
-                Rests.large(idle(idle(sat3, 0.97).done, 0.9)),
-                Posts.idles(idle(sat3, 0.97).done, 0.9, calm),
                 [0, 0.5].map(roll => Rests.rests(roll, 1, sat3, true))],
             [[blink[0], blink[0], blink[0], blink[0], "puppyOfferingBreath"],
-                [true, true, true, true], [false, false, false], true, null, [4250, 5125]]);
+                [true, true, true, true], [false, false, false], [4250, 5125]]);
     }
 
     // Holding a letter out he does the same small things, so it's never
@@ -124,6 +122,12 @@ QtObject {
             [[blink, blink.concat(blink),
                 ["puppyOfferingWag", "puppyOffering", "puppyOfferingWag", "puppyOffering"]], true,
                 [false, true]]);
+        // Two wags ten seconds apart are a nag, whatever the average.
+        const since = ms => Object.assign({}, Ledge.pace, { since: ms });
+        expect("a letter out, he wags no more for 25 seconds after a wag: he blinks instead",
+            [[24999, 25000].map(ms => poses(Posts.idles(waiting, 0.9, since(ms)))[0]),
+                poses(Posts.idles(waiting, 0.9, Object.assign(since(49999), { slowdown: 2 })))[0]],
+            [[blink[0], "puppyOfferingWag"], blink[0]]);
         expect("and breathes, the letter a row up with his head and down again as he lets it out",
             [poses(inward), letters(inward), letters(idle(inward.done, 0.9)),
                 idle(inward.done, 0.9).done],
@@ -135,20 +139,24 @@ QtObject {
             [["puppyOffering", "puppyOfferingWag"], -2, -2]);
     }
 
-    // Lain down he lies on for a few rests, and is up and sat again.
+    // A dog that lies down stays down: half a minute or so, and what
+    // wants him has him up at once.
     function lies(expect) {
         const down = idle(sat3, 0.97);
         const lain = Ledge.drawn(down).map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
-        const up = idle(down.done, 0.9);
-        expect("or he lies down by his crouch, chin on his paws, lies on for most of his rests, "
-            + "and is up and sat again",
-            [lain, down.done.puppy.set, idle(down.done, 0.3), poses(up).slice(0, 4),
-                up.done.puppy, Ledge.beats(Ledge.plan(down.done, 4, false))[0]],
+        const after = (ms, roll) => Posts.idles(down.done, roll,
+            Object.assign({}, Ledge.pace, { since: ms }));
+        const up = after(25000, 0.9);
+        expect("or he lies down by his crouch, chin on his paws, lies on 25 seconds at the least "
+            + "and then through five rests in six, and is up and sat again; a letter has him up",
+            [lain, down.done.puppy.set, [idle(down.done, 0.9), after(24999, 0.9),
+                after(60000, 0.83)], poses(up).slice(0, 4), up.done.puppy, Rests.large(up),
+                Ledge.beats(Ledge.plan(down.done, 4, false))[0]],
             [[["puppySettling", 77], [Mail.DRAWN.squats, 78], ["puppyStanding", 78],
                 ["puppyCrouchingA", 78], ["puppyCrouchingB", 79], ["puppyCrouchingC", 80],
-                [Mail.DRAWN.downs, 80], ["puppyLying", 80]], "lying", null,
+                [Mail.DRAWN.downs, 80], ["puppyLying", 80]], "lying", [null, null, null],
                 [Mail.DRAWN.downs, "puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA"],
-                sat3.puppy, "fetches"]);
+                sat3.puppy, true, "fetches"]);
     }
 
     // His head goes after her as she plays in sight of him.
@@ -188,17 +196,19 @@ QtObject {
     // thing's over its rest and its own length, by a roll for each.
     function costs(expect) {
         const clocked = from => {
-            let [now, ms, clock, seed, calm] = [from, 0, 0, 12345, false];
+            let [now, ms, clock, seed, calm, large] = [from, 0, 0, 12345, false, -1e9];
             const roll = () => {
                 seed = (seed * 1103515245 + 12345) % 2147483648;
                 return seed / 2147483648;
             };
             for (let nth = 0; nth < 4000; nth += 1) {
                 ms += Rests.rests(roll(), 1, now, calm);
-                const next = Posts.idles(now, roll(), Object.assign({}, Ledge.pace, { calm }));
+                const next = Posts.idles(now, roll(),
+                    Object.assign({}, Ledge.pace, { calm, since: ms - large }));
                 calm = next !== null && Rests.large(next);
                 if (next !== null) {
                     ms += next.ends;
+                    large = calm ? ms : large;
                     clock += Math.round(next.ends / Trots.TICK);
                     now = next.done;
                 }

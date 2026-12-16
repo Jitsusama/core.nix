@@ -170,14 +170,16 @@ rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
 blink of 150 ms, two, or a breath, which is one drawing in, a hold of
 under a second with no frame drawn, and one drawing out, about one rest
 in five, since at this size a breath is a sigh. About one in four is
-larger: a wag, a look up at her, a scratch, or lying down, where it
-lies on at least two rests. After a larger one its next is small and
-its rest from the longer half, so no two come back to back. Holding a
-letter out it blinks and breathes the same, the letter a row up with
-its mouth on the breath, and wags about once in 44 seconds, since a
-letter held out must not nag. All of it clocks about 250 frames a
-minute at ease and 145 with a letter out, where its idles before
-clocked 504 and 226.
+larger: a wag, a look up at her, a scratch, or lying down. A dog that
+lies down stays down: 25 seconds at the least, then up at one rest in
+six, so mostly half a minute to a minute, and at once for a letter, her
+leaving or a hail. After a larger one its next is small and its rest
+from the longer half, so no two come back to back. Holding a letter
+out it blinks and breathes the same, the letter a row up with its
+mouth on the breath, and wags about once a minute and never within 25
+seconds of its last, since a letter held out must not nag. All of it
+clocks about 200 frames a minute at ease and 140 with a letter out,
+where its idles before clocked 504 and 226.
 
 Its head goes after her as she plays in sight of it, sat at ease: up at
 her once her square is 20 pixels over her ground and down under 8; and
@@ -190,8 +192,10 @@ fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
 over its last two pixels. Known wrong: no ear moves yet; holding a
-letter out its head doesn't go after her; with its bag on, or lying,
-it has no blink or breath.
+letter out its head doesn't go after her; sat with its bag on it has
+no blink or breath; lain it has no life, where its eyes should close
+to a doze and open before it rises; and it stands whole to lie down
+where a dog slides its forepaws out from its sit.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,

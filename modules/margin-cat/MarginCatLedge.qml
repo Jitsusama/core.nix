@@ -136,8 +136,11 @@ Item {
     // (Hops.heads), and that seat.
     property var leapt: null
     // Whether the last thing it did of its own at rest was a larger one,
-    // after which its next is small and its rest long (Rests.eases).
+    // after which its next is small and its rest long (Rests.eases), and
+    // when its last larger one ended, by the clock: lain down it lies on
+    // from then, and with a letter out it wags no more for a while.
     property bool calm: false
+    property real largeAt: 0
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -538,9 +541,11 @@ Item {
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
             && !ledge.unwatched && !ledge.rode.on
         onTriggered: {
-            const idle = Posts.idles(ledge.stands, Math.random(),
-                Object.assign(ledge.paced(), { calm: ledge.calm }));
+            const idle = Posts.idles(ledge.stands, Math.random(), Object.assign(ledge.paced(),
+                { calm: ledge.calm, since: Date.now() - ledge.largeAt }));
             ledge.calm = idle !== null && Rests.large(idle);
+            if (ledge.calm)
+                ledge.largeAt = Date.now() + idle.ends;
             interval = Rests.rests(Math.random(), Theme.motion.slowdown,
                 idle?.done ?? ledge.stands, ledge.calm);
             if (idle === null)
