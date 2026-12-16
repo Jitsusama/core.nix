@@ -427,6 +427,11 @@ pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 /// What stands where its time would in what a post's sayings fold by.
 const POSTS: &str = "posts";
 
+/// The kinds of notice a landing's session may say it is (the harness's
+/// `noticeKind`), by which the launcher places it; any other word is
+/// no kind.
+const NOTICE_KINDS: [&str; 3] = ["important", "interest", "none"];
+
 /// Who landed a landing, as its row and drawer say it, and whether that
 /// session `lives`, running or parked, so it can still be steered.
 struct Lander {
@@ -547,6 +552,14 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     if let Some(post) = post {
         said["posted"] = post;
     }
+    // Which of his kinds of notice it is, only where its session said
+    // one of them: one that said none is placed as before.
+    if let Some(kind) = one["noticeKind"]
+        .as_str()
+        .filter(|kind| NOTICE_KINDS.contains(kind))
+    {
+        said["noticeKind"] = json!(kind);
+    }
     (key, at, said)
 }
 
@@ -629,8 +642,12 @@ impl Listing {
 fn tried(record: &Value) -> Option<Value> {
     let said = &record["landed"];
     (said["tries"] == true && !said["read"].is_boolean()).then(|| {
+        let mut waits = json!({"landing": record["key"], "read": said["read"]});
+        if let Some(kind) = said.get("noticeKind") {
+            waits["noticeKind"] = kind.clone();
+        }
         json!({"key": format!("{TRY}:{PLACE}:{}", text(said, "key")), "kind": TRY,
-            "order": record["order"], "try": {"landing": record["key"], "read": said["read"]}})
+            "order": record["order"], "try": waits})
     })
 }
 
