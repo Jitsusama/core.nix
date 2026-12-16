@@ -67,6 +67,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -180,6 +181,15 @@ export interface WantLook {
 	readonly binary?: true;
 	/** Where the whole file lies in a quest's record (copy.ts). */
 	readonly copy?: LookCopy;
+	/**
+	 * Which of the person's kinds of notice its session says the look is
+	 * (notice-kind.ts), as the look's own record carries it: a want is the
+	 * only road a look takes from a machine no launcher reads, and without
+	 * this every such look reached the launcher unmarked. Only on a look
+	 * that offers no choice, since one that does needs the person by what
+	 * it is.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 }
 
 /**
@@ -270,6 +280,7 @@ export function lookFrom(value: unknown): WantLook | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const { kind, target, title, thread, text, cut, bytes, binary, copy } =
 		value as Record<string, unknown>;
+	const { noticeKind } = value as Record<string, unknown>;
 	const part = (one: unknown): one is string =>
 		typeof one === "string" &&
 		one.length <= LOOK_PART_CHARS &&
@@ -288,6 +299,9 @@ export function lookFrom(value: unknown): WantLook | undefined {
 		...(namesFile(kind, target)
 			? { ...textPart(text, cut), ...filePart(bytes, binary, copy) }
 			: {}),
+		// Any other word is left out and the look is still a look, so a
+		// reader is never handed a kind no session may say.
+		...(isSaidNoticeKind(noticeKind) ? { noticeKind } : {}),
 	};
 }
 

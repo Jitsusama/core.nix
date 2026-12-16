@@ -35,6 +35,7 @@ import {
 	fenceReadRefusal,
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
+import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
 import {
 	type GivenAnswer,
 	LOOK_PART_CHARS,
@@ -385,15 +386,24 @@ function threadOf(look: Look): string | undefined {
 	return look.thread?.trim() || undefined;
 }
 
-/** The look itself as its want says it, so a launcher draws it as one. */
+/**
+ * The look itself as its want says it, so a launcher draws it as one,
+ * with the kind of notice its session said it is where it offers no
+ * choice: a look with choices needs the person by what it is, and a
+ * kind beside one would let a reader file an ask as something to read.
+ */
 function lookSaid(look: Look, carried: Carried | undefined): WantLook {
 	const thread = threadOf(look);
+	const asksNothing = (look.choices?.length ?? 0) === 0;
 	return {
 		kind: look.kind,
 		target: look.target,
 		title: look.title,
 		...(thread === undefined ? {} : { thread }),
 		...carriedParts(carried),
+		...(asksNothing && isSaidNoticeKind(look.noticeKind)
+			? { noticeKind: look.noticeKind }
+			: {}),
 	};
 }
 
