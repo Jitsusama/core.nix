@@ -130,10 +130,10 @@ describe("the archive a carry packs of its quest's scratch", () => {
 			stayed: [
 				{ path: ".scripts/", why: "a hidden name" },
 				{ path: "labs/.env", why: "a hidden name" },
+				{ path: "tmp/", why: "the quest's temporary folder" },
 				{ path: "labs/node_modules/", why: "build output" },
 				{ path: "labs/result-bin/", why: "build output" },
 				{ path: "labs/target/", why: "build output" },
-				{ path: "tmp/", why: "the quest's temporary folder" },
 			],
 		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
@@ -479,10 +479,10 @@ describe("the archive a carry packs of its quest's scratch", () => {
 				},
 				{ path: `${apart}/notes.md`, why: TWICE, needed: true },
 				{ path: `${apart}/runs/.env`, why: "a hidden name", needed: true },
-				{ path: `${apart}/tmp/`, why: TMP, needed: false },
-				{ path: "tmp/", why: TMP, needed: false },
+				{ path: `${apart}/tmp/`, why: TMP, needed: true },
+				{ path: "tmp/", why: TMP, needed: true },
 			],
-			stayedNeeded: 5,
+			stayedNeeded: 7,
 		});
 		expect(heldIn(join(at.into, NAME))).toEqual({
 			Data: "/",

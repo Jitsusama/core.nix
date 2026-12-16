@@ -180,7 +180,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			"labs/.git/hooks/post-merge",
 			/a hidden name/,
 		],
-		["lies in the quest's temporary folder", "tmp/x", /temporary folder/],
+		["lies in the harness's cache", "tmp/jiti/x", /the harness keeps/],
 		["is build output", "labs/node_modules/x/index.js", /build output/],
 		["is the harness's own", "handover/skiff/x.done.json", /the harness keeps/],
 		["is the harness's own outbox", "outbox.from-skiff/x", /the harness keeps/],
@@ -189,7 +189,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			"Handover/skiff/x.done.json",
 			/the harness keeps/,
 		],
-		["is the temporary folder in another case", "TMP/x", /temporary folder/],
+		["is that cache in another case", "TMP/Jiti/x", /the harness keeps/],
 		["is named for a secret", "labs/server.pem", /named for a secret/],
 	])("ends at a path that %s", (_, path, why) => {
 		const outside = folder(made, "outside");

@@ -21,8 +21,8 @@ import { takesSaid } from "../../../../lib/internal/carry/arrival-takes.ts";
 import type { Part } from "../../../../lib/internal/carry/scratch-parts.ts";
 import { layParts } from "../../../../lib/internal/carry/scratch-parts-laid.ts";
 import {
+	laysFor,
 	packedWhole,
-	partsFor,
 } from "../../../../lib/internal/carry/scratch-parts-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, placesIn, wrote } from "./support/scratch-archive.ts";
@@ -299,25 +299,40 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 	});
 });
 
-describe("whether a carry may pack its scratch in parts", () => {
+describe("what the machine a carry goes to lays of its scratch", () => {
 	const lays = takesSaid({ isFolder: () => false });
 
-	it("is yes only where its node says its bulk road reaches and the landing says it lays parts", () => {
-		expect(partsFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
+	/** A landing's word from before it laid the temporary folder. */
+	const parts = '{"takes":1,"roomTrees":false,"scratchParts":true}';
+
+	it("is parts only where its node says its bulk road reaches and the landing says it lays parts", () => {
+		expect(laysFor({ to: "tern", bulk: true, takes: parts }, MACHINE)).toEqual({
 			parts: MACHINE,
 		});
 	});
 
-	it("is no where either word is missing, or the landing's is none it reads", () => {
+	it("is no parts where either word is missing, or the landing's is none it reads", () => {
 		const older = '{"takes":1,"roomTrees":false,"wants":true}';
 		for (const going of [
-			{ to: "tern", takes: lays },
+			{ to: "tern", takes: parts },
 			{ to: "tern", bulk: true as const },
 			{ to: "tern", bulk: true as const, takes: older },
 			{ to: "tern", bulk: true as const, takes: "unsaid" },
 			{ to: "tern", bulk: true as const, takes: `${lays.slice(0, -1)}` },
 		]) {
-			expect(partsFor(going, MACHINE), JSON.stringify(going)).toEqual({});
+			expect(laysFor(going, MACHINE), JSON.stringify(going)).toEqual({});
 		}
+	});
+
+	it("is the temporary folder by the landing's word alone, whatever its node says of a road", () => {
+		expect(laysFor({ to: "tern", takes: lays }, MACHINE)).toEqual({
+			tmpGoes: true,
+		});
+		expect(laysFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
+			parts: MACHINE,
+			tmpGoes: true,
+		});
+		const no = '{"takes":1,"roomTrees":false,"scratchTmp":"yes"}';
+		expect(laysFor({ to: "tern", takes: no }, MACHINE), "no true").toEqual({});
 	});
 });

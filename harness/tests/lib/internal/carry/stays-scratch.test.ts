@@ -70,6 +70,22 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		});
 	});
 
+	it("counts nothing of its tmp for a machine that lays it, and names what stays there", async () => {
+		const at = scratch();
+		written(at, "tmp/findings.md");
+		written(at, "tmp/run/.env");
+		written(at, "tmp/target/debug/app");
+		mkdirSync(join(at, "tmp", "jiti"));
+
+		expect(await scratchIn(at, QUEST, [], true)).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: ["tmp/run/.env", "tmp/target/"],
+			more: 0,
+			tmp: 0,
+		});
+	});
+
 	// Root reads a folder whatever its mode says.
 	it.skipIf(process.getuid?.() === 0)(
 		"names its tmp where that can't be listed, since it may hold a session's files",

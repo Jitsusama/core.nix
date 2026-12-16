@@ -72,10 +72,10 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 		expect(await packed(at)).toMatchObject({
 			files: 7,
 			stayed: [
+				{ path: "tmp/", why: "the quest's temporary folder", needed: true },
 				{ path: "target/", ...BUILT, bytes: 40 },
-				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
 			],
-			stayedNeeded: 0,
+			stayedNeeded: 1,
 		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
 			"KEEP",
@@ -261,7 +261,6 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 				{ path: "target/", ...BUILT },
 				{ path: "target/.gone", why: NOT_THERE, needed: false },
 				{ path: "target/gone/app", why: NOT_THERE, needed: false },
-				{ path: "tmp/", why: "the quest's temporary folder", needed: false },
 			],
 			stayedNeeded: 6,
 		});

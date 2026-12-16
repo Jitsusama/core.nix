@@ -127,13 +127,15 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 		expect(said.stayed).toEqual([{ path: "own/", why: LEFT, needed: true }]);
 	});
 
-	// The walk stops at a folder that stays by its name, and counts it
-	// as made again, so it never meets a tree that lies under one.
+	// The walk stops at a folder that stays by its name, so it never
+	// meets a tree that lies under one. Build output is counted as made
+	// again; the temporary folder, for a machine that doesn't lay it,
+	// is needed itself.
 	it.each([
-		["under the quest's temporary folder", "tmp/left"],
-		["under a name build output goes by", "result-left"],
-		["in a folder under such a name", "target/left"],
-	])("is counted as needed %s", async (_where, name) => {
+		["under the quest's temporary folder", "tmp/left", 2],
+		["under a name build output goes by", "result-left", 1],
+		["in a folder under such a name", "target/left", 1],
+	])("is counted as needed %s", async (_where, name, needed) => {
 		const { kinds, said } = await carriedWith(detachedAt(name));
 
 		expect(kinds).toEqual(["carried", "skipped"]);
@@ -142,7 +144,7 @@ describe("a tree a carry leaves that lies in its quest's scratch", () => {
 			why: LEFT,
 			needed: true,
 		});
-		expect(said.stayedNeeded).toBe(1);
+		expect(said.stayedNeeded).toBe(needed);
 	});
 
 	it("is named, and nothing of it packed, where git reads no tree in it", async () => {

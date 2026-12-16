@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	roomTreesSaid,
+	scratchTmpSaid,
 	takesKept,
 	takesSaid,
 	UNREAD,
@@ -24,7 +25,7 @@ const ROOM = diskOf("/world/world.git/objects", "/world/trees");
 describe("what a pi-carry says its arrival takes", () => {
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"wants":true,"scratchParts":true}',
+			'{"takes":1,"roomTrees":true,"wants":true,"scratchParts":true,"scratchTmp":true}',
 		);
 	});
 
@@ -38,7 +39,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true}';
+			'{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true,"scratchTmp":true}';
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});
@@ -106,6 +107,22 @@ describe("a room's word as a leaving side reads it", () => {
 		expect(yesOf(400)).toHaveLength(400);
 		expect(roomTreesSaid(yesOf(400)), "at the limit").toBe("made");
 		expect(roomTreesSaid(yesOf(401)), "past it").toBe("unread");
+	});
+});
+
+describe("a landing's word of what it lays of a scratch", () => {
+	it("says it lays the temporary folder only where the key is true", () => {
+		expect(scratchTmpSaid(takesSaid(ROOM)), "its own line").toBe(true);
+		for (const said of [
+			undefined,
+			"",
+			UNSAID,
+			'{"takes":1,"roomTrees":true,"scratchParts":true}',
+			'{"takes":1,"roomTrees":true,"scratchTmp":"true"}',
+			'{"takes":2,"roomTrees":true,"scratchTmp":true}',
+		]) {
+			expect(scratchTmpSaid(said), String(said)).toBe(false);
+		}
 	});
 });
 

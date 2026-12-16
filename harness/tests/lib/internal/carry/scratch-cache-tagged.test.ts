@@ -81,8 +81,8 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 		wrote(at.scratch, "notes.md");
 
 		expect((await packed(at))?.stayed).toEqual([
+			{ path: "tmp/", why: "the quest's temporary folder", needed: true },
 			{ path: "target/", why: "build output", needed: false, bytes: 300 },
-			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
 		]);
 	});
 
