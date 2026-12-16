@@ -440,9 +440,16 @@ def a_free_port() -> int:
 
 @contextmanager
 def serving(
-    folder: Path, mounts: Mapping[str, str], feeds: Mapping[str, object]
+    folder: Path,
+    mounts: Mapping[str, str],
+    feeds: Mapping[str, object],
+    acting: str | None = None,
 ) -> Iterator[Served]:
-    """Run the sites' server on `mounts` and `feeds`, giving its root and its process."""
+    """Run the sites' server on `mounts` and `feeds`, giving its root and its process.
+
+    It answers the acting name `acting` too where one is given, as a machine's does, so a
+    feed that names acts takes them from a page served there.
+    """
     port = a_free_port()
     documents = folder / "documents"
     documents.mkdir()
@@ -456,6 +463,7 @@ def serving(
         "documents": str(documents),
         "mounts": {**mounts, "local-sites": os.environ["LOCAL_SITES_SHARED"]},
         "feeds": feeds,
+        **({} if acting is None else {"acting": acting}),
     }
     (folder / "config.json").write_text(json.dumps(config))
     server = _listening(folder, port)

@@ -5,7 +5,9 @@
 //! words; a second for a session refused while the first waits; one the
 //! node never took told apart from one it took and never answered; the
 //! node's own refusal told with its why; and acts counted among the asks
-//! a daemon may keep waiting.
+//! a daemon may keep waiting. Before any of it a page's `hello` says what
+//! it may ask: the feed's acts on the acting name, none on a plain name
+//! with where it may, and none with nowhere on a feed that names none.
 
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
@@ -43,6 +45,62 @@ pub fn act(page: &mut WebSocket<TcpStream>, id: u64, act: &str, address: &str) {
 /// The error a page is answered under `id`, by its code and its words.
 fn error(id: u64, code: &str, message: &str) -> Value {
     json!({"id": id, "error": {"code": code, "message": message}})
+}
+
+/// What `page` is answered when it says hello.
+fn hello(page: &mut WebSocket<TcpStream>) -> Value {
+    ask(page, &json!({"id": 1, "ask": "hello"}));
+    told(page)
+}
+
+#[test]
+fn a_page_on_the_acting_name_is_told_the_acts_its_feed_takes() {
+    let served = served("hello-acts");
+    let said = hello(&mut live_page(&served, "acts"));
+    assert_eq!(
+        said["acts"],
+        json!(EVERY),
+        "a page that may act wasn't told the acts its feed takes: {said}"
+    );
+    assert_eq!(
+        said.get("acting"),
+        None,
+        "a page on the acting name was told to go somewhere to act: {said}"
+    );
+}
+
+#[test]
+fn a_page_on_a_plain_name_is_told_no_act_and_where_it_may_ask_one() {
+    let served = served("hello-plain");
+    let said = hello(&mut own_page(&served, "acts"));
+    assert_eq!(
+        said["acts"],
+        json!([]),
+        "a page barred from acting was told an act it may ask: {said}"
+    );
+    assert_eq!(
+        said["acting"],
+        json!(live_origin(&served)),
+        "a page on a plain name wasn't told the origin that may act: {said}"
+    );
+}
+
+#[test]
+fn a_feed_that_names_no_act_sends_no_page_anywhere_to_act() {
+    let served = served("hello-no-acts");
+    for mut page in [own_page(&served, "node"), live_page(&served, "node")] {
+        let said = hello(&mut page);
+        assert_eq!(
+            said["acts"],
+            json!([]),
+            "a feed that names no act told a page one: {said}"
+        );
+        assert_eq!(
+            said.get("acting"),
+            None,
+            "a feed that names no act sent a page off to act: {said}"
+        );
+    }
 }
 
 #[test]

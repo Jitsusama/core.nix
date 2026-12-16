@@ -70,6 +70,7 @@ const opened: Opened = {
   ],
   facts: ["context 12% of 1M", "", "$1.20 today"],
   ways: [{ href: "mycelium:cell/TERN02", words: "the launcher", key: "o" }],
+  acts: [],
 };
 
 /** Where each of `parts` first stands in `markup`, to say what order they come in. */

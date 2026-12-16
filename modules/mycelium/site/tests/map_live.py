@@ -318,6 +318,22 @@ def serve(folder: Path, node: StandIn) -> Iterator[Served]:
         yield served
 
 
+# The name the sites' server answers its acting pages by, as home.nix names it.
+ACTING = "live.localhost"
+
+
+def serve_acting(folder: Path, node: StandIn) -> Iterator[Served]:
+    """Serve the map beside `node` as a machine does, its feed taking the acts home.nix names."""
+    feed = {
+        "socket": str(node.path),
+        "kinds": json.loads(os.environ["NODE_KINDS"]),
+        "acts": json.loads(os.environ["NODE_ACTS"]),
+    }
+    mounts = {"mycelium": os.environ["MYCELIUM_SITE"]}
+    with serving(folder, mounts, {"node": feed}, acting=ACTING) as served:
+        yield served
+
+
 def serve_realm(folder: Path, kinds: Kinds) -> Iterator[Served]:
     """Serve the map beside a stand-in node holding `kinds`, which leaves once the case ends."""
     stand_in = StandIn(folder / "node.sock", "node", kinds).start()
@@ -338,6 +354,12 @@ def node(tmp_path: Path) -> Iterator[StandIn]:
 def served(tmp_path: Path, node: StandIn) -> Iterator[Served]:
     """Serve the map beside the stand-in node."""
     yield from serve(tmp_path, node)
+
+
+@pytest.fixture
+def acting_served(tmp_path: Path, node: StandIn) -> Iterator[Served]:
+    """Serve the map beside the stand-in node, on a server that lets its pages act."""
+    yield from serve_acting(tmp_path, node)
 
 
 @pytest.fixture

@@ -290,6 +290,11 @@ onLinux {
   # network bears said so over the whole map, the address followed as it
   # changes, a reading keeping the network, and the outline keeping it,
   # its cells leading each list and the rest standing back.
+  # And the map's acts (acts-live-test.py), through a server that answers
+  # the acting name: the map opened under a plain name gone there once
+  # with its cell, a key pausing the open cell as a steer from him, a stop
+  # asked at its second press, a press with the pointer, the node's
+  # refusal in its own words, and no act drawn or asked where none may be.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -317,6 +322,7 @@ onLinux {
       {
         MYCELIUM_SITE = "${map}";
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+        NODE_ACTS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.acts;
         FLEET = "${fleet}";
         # What stands the page up, map_live.py, is beside the test, which
         # imports it by name and takes its fixtures from it as a plugin,
@@ -324,7 +330,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
