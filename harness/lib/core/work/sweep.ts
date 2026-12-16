@@ -139,6 +139,11 @@ import {
 	standingRepository,
 	takeOrphan,
 } from "./sweep-orphan.ts";
+import {
+	leftForTheNextRun,
+	type PacedTakes,
+	pacedTakes,
+} from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
 import type { GitRefusal } from "./sweep-refused.ts";
 import { markEnded, restingSince, STOOD_DOWN_REST_MS } from "./sweep-rest.ts";
@@ -384,6 +389,12 @@ export interface SweepDeps extends UseSigns {
 	 * against `idleWithinMs`.
 	 */
 	betweenIdleTakes?: () => Promise<void>;
+	/**
+	 * The most takes a run tries of those it pauses between
+	 * (`sweep-paced.ts`), each tree past it kept for the next run; no
+	 * bound by default.
+	 */
+	pacedTakes?: number;
 	/**
 	 * What each tree's status runs through, so a runner can answer a tree
 	 * unchanged since the last sweep from what it said then; `exec` when
@@ -698,6 +709,8 @@ export interface SweepOutcome {
 	 * of them where another sweep took the lock in a share before theirs.
 	 */
 	endedLeft?: number;
+	/** How many trees it kept past its bound on paced takes, `pacedTakes`. */
+	pacedLeft?: number;
 	/**
 	 * How many folders of other providers' trees it left unjudged, when
 	 * `stopsJudgingAt` came with some left.
@@ -1474,8 +1487,8 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 							return listing;
 						},
 					};
-		/** The unpushed and landed trees taken, between which the runner pauses. */
-		const paced = { takes: 0 };
+		/** The takes the runner pauses between, held to the run's bound. */
+		const paced = pacedTakes(deps, outcome, left);
 		const keptDir = join(dirname(deps.lockPath), KEPT_BRANCHES);
 		/** Judge the ended worktrees, then drop the branches they settled. */
 		const walkEnded = async () => {
@@ -2816,11 +2829,8 @@ async function sweepRepository(
 		begins: (path: string) => void;
 		/** Where a tree stands in the run's order, the lowest asked first. */
 		rank: (path: string) => number;
-		/**
-		 * How many trees the run has taken that it pauses between, across
-		 * every repository and slice, so only the first goes unpaused.
-		 */
-		paced: { takes: number };
+		/** The run's takes it pauses between, across every repository. */
+		paced: PacedTakes;
 		/** Hears each claimed tree a stash was made on, where it truly lies. */
 		stashed: Set<string>;
 	},
@@ -3061,9 +3071,7 @@ async function sweepRepository(
 			return;
 		}
 		// Paced as every take of a backlog is, the first alone unpaused.
-		if (known.paused !== true && held.paced.takes++ > 0) {
-			await deps.betweenIdleTakes?.();
-		}
+		if (known.paused !== true && (await held.paced.spentBefore(tree))) return;
 		if (held.past()) return leftForTheNextRun(tree, outcome, held.left);
 		let unread = false;
 		await takeBack(
@@ -3232,9 +3240,7 @@ async function sweepRepository(
 		// files: each but the first waits the runner's pause between
 		// removals, which hold the directory locks Joel's windows stalled on.
 		const backlog = landed || offer.unpushed || offer.deletedAt !== undefined;
-		if (backlog && held.paced.takes++ > 0) {
-			await deps.betweenIdleTakes?.();
-		}
+		if (backlog && (await held.paced.spentBefore(tree))) continue;
 		// After the pause, which may itself pass the moment.
 		if (held.past()) {
 			leftForTheNextRun(tree, outcome, held.left);
@@ -3343,23 +3349,6 @@ async function sweepRepository(
 			},
 		);
 	}
-}
-
-/** Keeps an ended tree its rules offered, for a run with time to take it. */
-function leftForTheNextRun(
-	tree: HeldTree,
-	outcome: SweepOutcome,
-	left: Set<string>,
-): void {
-	left.add(resolved(tree.path));
-	outcome.kept.push({
-		path: tree.path,
-		why:
-			outcome.stoodDownFor === undefined
-				? "the run stopped judging to end inside its unit, so the next run judges it"
-				: `the run stood down for ${outcome.stoodDownFor}, so the next run judges it`,
-	});
-	outcome.endedLeft = (outcome.endedLeft ?? 0) + 1;
 }
 
 /**

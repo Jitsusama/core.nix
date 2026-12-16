@@ -64,6 +64,7 @@ import { questSealed } from "../../lib/internal/quest/discovery/sealed.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
+import { hostPaced } from "./host-paced.ts";
 import { rememberStatuses } from "./status-memory.ts";
 import {
 	ON_A_CALL,
@@ -209,6 +210,8 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 		standsDownFor: () => standsDownNow(call),
 		asksWithinMs: SWEEP_ASKS_WITHIN_MS,
 		judgesWithinMs: SWEEP_JUDGES_WITHIN_MS,
+		// Paced where no sweeper outside the hosts starts, as on a Mac.
+		...hostPaced(lock, now),
 	}).finally(() => call.stop());
 }
 
@@ -310,10 +313,16 @@ export interface SweepAsks {
 	/**
 	 * Waited on once between idle takes, before the next is judged or
 	 * taken; nothing by default.
-	 * Given, it marks a runner that paces its removals, the only one that
+	 * Given, it marks a runner that paces its removals. One given no
+	 * `pacedTakes` is the sweeper outside the hosts, the only one that
 	 * finishes removals stopped part way.
 	 */
 	betweenIdleTakes?: () => Promise<void>;
+	/**
+	 * The most takes the run tries of those it pauses between, for a
+	 * host's own sweep (`host-paced.ts`); no bound by default.
+	 */
+	pacedTakes?: number;
 	/**
 	 * How long a sweep that finds another running waits its turn for the
 	 * lock, in milliseconds of awake time; a host's stands down at once.
@@ -444,6 +453,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			...(asks.betweenIdleTakes === undefined
 				? {}
 				: { betweenIdleTakes: asks.betweenIdleTakes }),
+			...(asks.pacedTakes === undefined ? {} : { pacedTakes: asks.pacedTakes }),
 			...(asks.lockWaitMs === undefined ? {} : { lockWaitMs: asks.lockWaitMs }),
 			...(asks.listsMerged
 				? {
@@ -457,7 +467,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			// removals, off every host's thread: ten recursive removals back
 			// to back, one of 1.3 GiB, would fill a host's file pool while
 			// its sessions wait on it.
-			...(asks.betweenIdleTakes === undefined
+			...(asks.betweenIdleTakes === undefined || asks.pacedTakes !== undefined
 				? {}
 				: { treesDir: cutTreeDir() }),
 			...useSigns(machineBooted, parkedPassed),
@@ -691,6 +701,11 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		...(outcome.endedLeft === undefined
 			? {}
 			: { endedLeft: outcome.endedLeft }),
+		// The trees a host's own sweep kept past its bound on paced takes,
+		// each of which says the bound by its number in why it was kept.
+		...(outcome.pacedLeft === undefined
+			? {}
+			: { pacedLeft: outcome.pacedLeft }),
 		...(outcome.idlePast ? { idlePast: true } : {}),
 		// The trees held with no holder seen running and nothing else
 		// keeping them: those whose record names no pid namespace, which

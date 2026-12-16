@@ -27,6 +27,7 @@ import {
 	judgedProviders,
 	registerTreeSweeps,
 	sweepAndLog,
+	sweepLockPath,
 } from "../../../extensions/work-integration/sweep.ts";
 import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import type { Exec } from "../../../lib/core/exec/index.ts";
@@ -47,6 +48,7 @@ import {
 	registerTreeProvider,
 } from "../../../lib/core/work/register.ts";
 import type { SweepClaims } from "../../../lib/core/work/sweep.ts";
+import { markSweeperHere } from "../../../lib/core/work/sweep-rest.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** The claims each sweep was given. */
@@ -421,6 +423,19 @@ it("asks every sweep to rest 90 minutes after any sweep ends", async () => {
 			finishes: false,
 			most: 5,
 		},
+	]);
+});
+
+it("leaves a host's sweep unpaced where a sweeper outside has said it starts here", async () => {
+	// One loading none of this host's providers, so the host still sweeps.
+	markSweeperHere(sweepLockPath(), Date.now() - 60 * 1000, [
+		"another-provider",
+	]);
+
+	await sweepOn(createEventBus());
+
+	expect(idleAsks).toEqual([
+		{ takes: undefined, within: undefined, paused: false, finishes: false },
 	]);
 });
 
