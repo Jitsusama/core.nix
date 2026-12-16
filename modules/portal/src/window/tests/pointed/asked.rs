@@ -83,7 +83,7 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
             address: "GATE01".to_owned(),
             names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
             raised: Some(2),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: "no".to_owned(),
                 label: "No".to_owned(),
             })),
@@ -264,7 +264,7 @@ fn return_on_a_cell_that_needs_him_goes_in_to_the_answers_to_what_it_asks() {
             address: "MIRROR".to_owned(),
             names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
             raised: Some(2),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: "yes".to_owned(),
                 label: "Yes".to_owned(),
             })),

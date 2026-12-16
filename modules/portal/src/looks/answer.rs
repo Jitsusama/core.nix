@@ -61,13 +61,29 @@ pub enum Names {
     Look(String),
 }
 
-/// A choice of a look's that he picked.
+/// What he gave a look that asks: a choice of its own that he
+/// picked, or words of his.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pick {
-    /// What its session is told, letter for letter as it said it.
-    pub value: String,
-    /// What it read as where he picked it.
-    pub label: String,
+pub enum Pick {
+    Choice {
+        /// What its session is told, letter for letter as it said
+        /// it.
+        value: String,
+        /// What it read as where he picked it.
+        label: String,
+    },
+    /// His own words, as he typed them.
+    Words(String),
+}
+
+impl Pick {
+    /// What it reads as on the line that says what he did.
+    pub fn said(&self) -> &str {
+        match self {
+            Self::Choice { label, .. } => label,
+            Self::Words(words) => words,
+        }
+    }
 }
 
 /// What tells a session he has seen the look it wants seen, or
@@ -88,9 +104,14 @@ pub struct Answer {
 }
 
 impl Answer {
-    /// The value its session is told.
-    pub fn value(&self) -> &str {
-        self.picked.as_ref().map_or(SEEN, |pick| &pick.value)
+    /// What its session is told, under the word the steer says it
+    /// by: a `value` it offered, or his `other` words.
+    pub fn given(&self) -> (&'static str, &str) {
+        match self.picked.as_deref() {
+            None => ("value", SEEN),
+            Some(Pick::Choice { value, .. }) => ("value", value.as_str()),
+            Some(Pick::Words(words)) => ("other", words.as_str()),
+        }
     }
 }
 
@@ -232,7 +253,7 @@ pub fn picked(drawn: &Look, stands: Option<&Look>, nth: usize) -> Result<Answer,
         address,
         names,
         raised,
-        picked: Some(Box::new(Pick { value, label })),
+        picked: Some(Box::new(Pick::Choice { value, label })),
     })
 }
 
@@ -273,7 +294,7 @@ pub fn telling(node: Node, heard: impl Fn(Lowered) + Send + 'static) -> Sender<T
     thread::spawn(move || {
         for Tell { answer, by } in all {
             let went = node::saw(&node, &answer, cells::now());
-            let picked = answer.picked.map(|pick| pick.label);
+            let picked = answer.picked.map(|pick| pick.said().to_owned());
             heard(Lowered { by, went, picked });
         }
     });
@@ -439,14 +460,14 @@ mod tests {
             address: "MIRROR".to_owned(),
             names: Names::Want("look@2026-12-08T11:00:00.000Z".to_owned()),
             raised: Some(2),
-            picked: Some(Box::new(Pick {
+            picked: Some(Box::new(Pick::Choice {
                 value: value.to_owned(),
                 label: label.to_owned(),
             })),
         };
         let kept = picked(&drawn, Some(&drawn), 0);
         assert_eq!(kept, Ok(pick(" keep\tit", "Keep It")));
-        assert_eq!(kept.expect("sent").value(), " keep\tit");
+        assert_eq!(kept.expect("sent").given().1, " keep\tit");
         let rolled = picked(&drawn, Some(&drawn), 1);
         assert_eq!(rolled, Ok(pick("roll-back", "roll-back")));
         // A look that has gone, was raised again, began at another
@@ -502,7 +523,7 @@ mod tests {
         let sized = |bytes: usize| {
             let long = json!([{"value": "v".repeat(bytes), "label": "Long"}, {"value": "b"}]);
             let drawn = offering(wanting("s1", ("look", since), &long, 2));
-            picked(&drawn, Some(&drawn), 0).map(|answer| answer.value().len())
+            picked(&drawn, Some(&drawn), 0).map(|answer| answer.given().1.len())
         };
         assert_eq!(sized(VALUE_MOST), Ok(VALUE_MOST));
         assert_eq!(sized(VALUE_MOST + 1), Err(Unsent::Long));
@@ -521,7 +542,7 @@ mod tests {
         assert_eq!(sent.raised, Some(4), "the raising its presence says");
         // A presence's choice is told by its label, which is its
         // value in its look's own file.
-        assert_eq!(sent.value(), "Drop It");
+        assert_eq!(sent.given().1, "Drop It");
         assert_eq!(sent.address, "MIRROR");
     }
 

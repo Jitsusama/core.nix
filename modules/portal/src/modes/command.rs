@@ -825,7 +825,7 @@ impl Modes {
             // float over the cell shown, once the node says them.
             Some(Runs::Answers) => {
                 self.mode = Mode::Normal;
-                vec![Does::Answers]
+                vec![Does::Answers(String::new())]
             }
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }

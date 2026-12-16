@@ -102,7 +102,7 @@ impl<Out: Write> Window<Out> {
             Does::Buffers => self.lists_buffers(),
             Does::Browse => self.browses(),
             Does::Looks => self.lists_looks(),
-            Does::Answers => self.asks_what_it_asks(),
+            Does::Answers(_) => self.asks_what_it_asks(),
             Does::Complete { said, back, every } => self.completes(&said, back, every),
             Does::Lists { said, every } => self.lists(&said, every),
             Does::Sprout { words, place } => self.sprouts(words, place),
