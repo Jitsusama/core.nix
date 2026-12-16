@@ -9,9 +9,12 @@
 //! only once it is marked as one that may leave, and passes over
 //! one not marked yet, noting nothing of it, since the mark's
 //! landing is told as the line's own file changing is and the end
-//! reads it again then. One that says a word this node doesn't
-//! know stays, whatever is marked. Nothing here asks the node of a
-//! line, and what can't be read as cleared stays.
+//! reads it again then. One marked to stay is passed over the same
+//! way, nothing noted: a mark is one run of a node's answer, and a
+//! node that starts again may answer otherwise. One that says a
+//! word this node doesn't know stays, whatever is marked. Nothing
+//! here asks the node of a line, and what can't be read as cleared
+//! stays.
 //!
 //! A line heard over a link is asked of nothing: it left its own
 //! machine by that machine's judge, and a machine that only passes
@@ -62,9 +65,8 @@ pub(in crate::link) enum Leaves {
 /// from another machine, as [`crate::link::heard_over_a_link`]
 /// reads it.
 pub(crate) fn asked_of(said: &Map<String, Value>) -> Option<Bears> {
-    // A stand-in: the judge is asked of nothing yet.
     let heard = said.contains_key("worker") || said.contains_key(HEARD_FROM);
-    Some(mesh::bears(said.get(mesh::BEARS))).filter(|_| heard && !heard)
+    Some(mesh::bears(said.get(mesh::BEARS))).filter(|bears| *bears != Bears::Nothing && !heard)
 }
 
 /// What an end does with the line `id`, which says `body`, by what
@@ -76,13 +78,16 @@ pub(in crate::link) fn leaves(
     body: &Value,
     made: impl FnOnce() -> bool,
 ) -> Leaves {
-    // A stand-in: every line goes as it did.
-    let _ = (
-        store.marked_leaves(id),
-        body.as_object().and_then(asked_of),
-        made(),
-    );
-    Leaves::Goes
+    match body.as_object().and_then(asked_of) {
+        None => Leaves::Goes,
+        Some(Bears::TypedLine) if made() => Leaves::Goes,
+        Some(Bears::TypedLine) => match store.marked_leaves(id) {
+            Some(true) => Leaves::Goes,
+            Some(false) => Leaves::Kept,
+            None => Leaves::Unjudged,
+        },
+        Some(_) => Leaves::Stays,
+    }
 }
 
 impl<S: Store> End<S> {
@@ -122,12 +127,60 @@ impl Mirror {
 
     /// Takes in one answer of the watch and says into `store` what
     /// moved: the records whole, which take the place of all said
-    /// before, or those changed and the keys gone. A node that
+    /// before, or those changed and the keys gone, each marked in
+    /// the order the node listed it, so what this end's store lets
+    /// go first at its bound is what the node's does. A node that
     /// refuses the watch is one from before the kind: the end holds
     /// no mark under it, which the log is told once.
     pub(in crate::link) fn take(&mut self, line: &Value, store: &impl Marked) {
-        // A stand-in: nothing a watch says is kept yet.
-        let _ = (line, store.marked_leaves(""), &self.said, self.refused);
+        if line.get("error").is_some() {
+            if !std::mem::replace(&mut self.refused, true) {
+                said!(
+                    "mycelium: this machine's node keeps no watch of what its judge lets \
+                     leave, as one from before that kind keeps none, so this link, which runs \
+                     apart from it, sends no line that waits on that judge until a later \
+                     node stands; said once"
+                );
+            }
+            return;
+        }
+        let listed = |field: &str| line.get(field).and_then(Value::as_array);
+        let id = |key: &Value| {
+            Some(
+                key.as_str()?
+                    .strip_prefix(KIND)?
+                    .strip_prefix(':')?
+                    .to_owned(),
+            )
+        };
+        let whole = listed("records");
+        let mut now = if whole.is_some() {
+            HashMap::new()
+        } else {
+            self.said.clone()
+        };
+        let mut order = Vec::new();
+        for record in whole.into_iter().chain(listed("changed")).flatten() {
+            let message = record.get("key").and_then(id);
+            let leaves = record.get("leaves").and_then(Value::as_bool);
+            if let (Some(message), Some(leaves)) = (message, leaves) {
+                now.insert(message.clone(), leaves);
+                order.push(message);
+            }
+        }
+        for message in listed("gone").into_iter().flatten().filter_map(id) {
+            now.remove(&message);
+        }
+        for message in self.said.keys().filter(|said| !now.contains_key(*said)) {
+            store.forget_leaves(message);
+        }
+        for message in &order {
+            let leaves = now.get(message);
+            if let Some(leaves) = leaves.filter(|leaves| self.said.get(message) != Some(*leaves)) {
+                store.mark_leaves(message, *leaves);
+            }
+        }
+        self.said = now;
     }
 
     /// Lets go of every mark this end said into `store`, as a watch
@@ -195,9 +248,7 @@ mod tests {
         let record = |id: &String| json!({"key": format!("leaves:{id}"), "leaves": true});
         let records: Vec<Value> = ids.iter().map(record).collect();
         Mirror::default().take(&json!({"id": 2, "records": records}), &store);
-        let kept: Vec<String> = (store.marked().into_iter())
-            .map(|(id, ..)| id)
-            .collect();
+        let kept: Vec<String> = (store.marked().into_iter()).map(|(id, ..)| id).collect();
         assert_eq!(kept, ids, "the oldest first, as the node listed them");
     }
 }

@@ -57,10 +57,30 @@ impl Marks {
     /// says whether that is news: it was not marked, or was marked
     /// otherwise.
     pub fn keep(&self, id: &str, leaves: bool) -> bool {
-        // A stand-in: no mark is kept yet.
-        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = (id, leaves, kept.order.len() >= MOST, kept.full_said);
-        false
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = jiff::Timestamp::now().as_millisecond();
+        if let Some(marked) = kept.by_id.get_mut(id) {
+            let news = marked.0 != leaves;
+            if news {
+                *marked = (leaves, now);
+            }
+            return news;
+        }
+        kept.by_id.insert(id.to_owned(), (leaves, now));
+        if kept.order.len() >= MOST
+            && let Some(oldest) = kept.order.pop_front()
+        {
+            kept.by_id.remove(&oldest);
+            if !std::mem::replace(&mut kept.full_said, true) {
+                said!(
+                    "leaves: this machine keeps what its judge answered of {MOST} messages at \
+                     most, so the oldest is let go from here on: a line let go stays on this \
+                     machine until it is judged again; said once"
+                );
+            }
+        }
+        kept.order.push_back(id.to_owned());
+        true
     }
 
     /// Whether the message `id` may leave this machine, where it
@@ -68,8 +88,7 @@ impl Marks {
     #[must_use]
     pub fn of(&self, id: &str) -> Option<bool> {
         let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        // A stand-in: no mark is read yet.
-        (kept.by_id.get(id).map(|(leaves, _)| *leaves)).filter(|_| false)
+        kept.by_id.get(id).map(|(leaves, _)| *leaves)
     }
 
     /// Lets go what was kept of the message `id`, which reads as

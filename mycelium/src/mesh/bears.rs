@@ -27,9 +27,11 @@ pub enum Bears {
 /// [`crate::mesh::BEARS`].
 #[must_use]
 pub fn bears(said: Option<&Value>) -> Bears {
-    // A stand-in: nothing is read as borne yet.
-    let _ = said;
-    Bears::Nothing
+    match said {
+        None | Some(Value::Null) => Bears::Nothing,
+        Some(Value::String(word)) if word == crate::mesh::TYPED_LINE => Bears::TypedLine,
+        Some(_) => Bears::Unknown,
+    }
 }
 
 #[cfg(test)]

@@ -38,7 +38,10 @@ back from it, a file for each part of it.
   as one that may leave; one not marked yet is passed over and read
   again when the mark lands, and one marked to stay, or bearing a
   word the node doesn't know, stays. A line heard over a link is
-  asked of nothing.
+  asked of nothing, and on a machine made to work the end reads no
+  mark. An end run apart from its node keeps that node's marks in
+  its own store by a watch of them, which `presence/told/stuck.rs`
+  asks on the connection it holds.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which
   are owed again once it is said. The remembering of one, and the
   saying again, a keep's worth at a time. What is kept of such

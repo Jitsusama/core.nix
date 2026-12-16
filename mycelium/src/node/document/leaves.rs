@@ -34,17 +34,32 @@
 //! is a road too ([`Shared::session_may_be_carried`]): each carry
 //! a node keeps and tells, and the person's own that it only
 //! tells, asked on a machine nothing made.
+//!
+//! And a message that bears words none of its sender's own, as a
+//! line a person typed that is sent on as a need
+//! ([`crate::mesh::bears`]), is a road as well
+//! ([`Shared::judge_line`]): its session's harness lays it where
+//! the links read it, so the node marks its answer in the store
+//! and a link sends the message only once it is marked to leave.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read as _;
 
+use serde_json::{Value, json};
+
 use super::{README_READ, judged, opened};
-use crate::facts;
+use crate::group::Group;
+use crate::link::messages::sent::leaves::asked_of;
+use crate::link::messages::sent::theirs::{Holder, answering_here, holder};
+use crate::mesh::Bears;
 use crate::node::Shared;
-use crate::record::Session;
+use crate::record::{Intent, Message, Session};
 use crate::steer::Steer;
 use crate::store::Store;
-use crate::wire::By;
+use crate::store::leaves::KIND;
+use crate::wire::{By, Draft};
+use crate::{daemon, facts};
 
 /// The key of an ask for a carry by which the person says a session
 /// goes though nothing shows it to be the realm's work: `true`, said
@@ -62,6 +77,9 @@ pub(in crate::node) enum Road {
     /// The session itself carried to another machine, by the node
     /// or at the person's word ([`Shared::session_may_be_carried`]).
     Carry,
+    /// A message that bears a line its person typed, sent on as a
+    /// need ([`Shared::judge_line`]).
+    TypedLine,
 }
 
 impl Road {
@@ -70,6 +88,7 @@ impl Road {
         match self {
             Self::Entries => "entries",
             Self::Carry => "carry",
+            Self::TypedLine => crate::mesh::TYPED_LINE,
         }
     }
 
@@ -78,6 +97,7 @@ impl Road {
         match self {
             Self::Entries => "a read across a link",
             Self::Carry => "a carry",
+            Self::TypedLine => "a typed line sent on as a need",
         }
     }
 }
@@ -121,14 +141,6 @@ impl Stays {
 }
 
 impl<S: Store> Shared<S> {
-    /// A stand-in: the node says no record yet of what its judge
-    /// answered of a message.
-    pub(in crate::node) fn leaves_records(
-        &self,
-    ) -> std::collections::BTreeMap<String, serde_json::Value> {
-        std::collections::BTreeMap::new()
-    }
-
     /// Whether what `session` wrote may be sent to another machine
     /// by `road`: this node's record lists it on a quest whose
     /// README names this node's realm and whose documents this
@@ -192,11 +204,187 @@ impl<S: Store> Shared<S> {
     /// is asked, and its answer kept, only where this machine is
     /// none made and `to` is none of the person's own.
     fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
-        let made = (self.shares.as_deref())
-            .is_some_and(|places| matches!(places.maker(), Ok(Some(_))))
+        self.is_made()
+            || self.is_the_persons_own(to)
+            || self.words_may_leave(Road::Carry, session).is_ok()
+    }
+
+    /// Whether this machine is one made to work: its store names
+    /// the machine that made it and it declares itself a worker.
+    /// None where either can't be read.
+    fn is_made(&self) -> bool {
+        (self.shares.as_deref()).is_some_and(|places| matches!(places.maker(), Ok(Some(_))))
             && crate::declared::kept(&self.declared)
-                .is_some_and(|said| said.is_worker(&self.guarded));
-        made || self.is_the_persons_own(to) || self.words_may_leave(Road::Carry, session).is_ok()
+                .is_some_and(|said| said.is_worker(&self.guarded))
+    }
+
+    /// Marks in the store, for this node's links, whether `message`
+    /// may leave this machine, where it bears words the judge is
+    /// asked of and this machine didn't hear it over a link
+    /// ([`asked_of`]): asked once of each message a run of the
+    /// node reads, as it lands and as the store is read whole, so
+    /// one from before the node began is judged again. A link
+    /// sends such a message only once it is marked to leave, so
+    /// one this never reads, or can't judge, stays.
+    ///
+    /// One that bears a line its person typed leaves where every
+    /// session of this machine that answers to its sender's name
+    /// is shown to be the realm's work ([`Self::words_may_leave`]).
+    /// Its sender is known by that name alone, which is what the
+    /// message was signed with and no proof of who laid the file.
+    /// One under a name only sessions of other machines hold was
+    /// said there and left there by that machine's judge, where it
+    /// has one: a machine nothing made marks nothing it hears from
+    /// another, so the name is all that tells such a line here,
+    /// and it is passed on. One under a name no session holds
+    /// stays. On a machine made to work nothing is asked, as of a
+    /// carry ([`Self::session_may_be_carried`]). One that bears a
+    /// word this node doesn't know stays whoever said it.
+    ///
+    /// Each answer is a line of the day's record that names the
+    /// message and the session judged, every message its own, and
+    /// the sender of one that stays is told so by the node, once a
+    /// day for each reason.
+    pub(in crate::node) fn judge_line(&self, message: &Message) {
+        let Some(bears) = asked_of(&message.rest) else {
+            return;
+        };
+        if self.store.marked_leaves(&message.id).is_some() {
+            return;
+        }
+        let leaves = if bears == Bears::TypedLine {
+            self.line_may_leave(message)
+        } else {
+            let way = "say it again once this machine's node is of a later build";
+            self.line_stays(
+                message,
+                "it bears a word this node's build doesn't know",
+                way,
+            );
+            Some(false)
+        };
+        if let Some(leaves) = leaves {
+            self.store.mark_leaves(&message.id, leaves);
+            // An end apart from this node keeps the mark by its
+            // watch, which is told here: a message the node didn't
+            // take tells its watches nothing else.
+            self.said.messages.send_modify(|said| *said += 1);
+        }
+    }
+
+    /// What this node's judge answered of each message it marked
+    /// ([`Self::judge_line`]), as the daemon interface holds them:
+    /// a record a message, saying its id and whether it may leave,
+    /// and no word of it. An end of a link that runs apart from
+    /// the node keeps its own store's marks by a watch of these.
+    pub(in crate::node) fn leaves_records(&self) -> BTreeMap<String, Value> {
+        let marked = self.store.marked().into_iter();
+        marked
+            .map(|(message, leaves, at)| {
+                let fields = json!({"message": message, "leaves": leaves});
+                let record = daemon::record(KIND, &message, at, fields);
+                (daemon::key(KIND, &message), record)
+            })
+            .collect()
+    }
+
+    /// Whether `message`, which bears a line its person typed, may
+    /// leave this machine ([`Self::judge_line`]); nothing where the
+    /// presences held can't be read whole to say who holds its
+    /// sender's name, so it is marked neither way and stays until
+    /// the store is read whole again.
+    fn line_may_leave(&self, message: &Message) -> Option<bool> {
+        if self.is_made() {
+            return Some(true);
+        }
+        let reading = self.store.reading();
+        let stays = match holder(&reading, &message.from) {
+            None => {
+                let unread = format!(
+                    "leaves: who holds the name the message {} was said under can't be read \
+                     for now, so the line it bears stays on this machine unjudged",
+                    message.id
+                );
+                if self.untold.first(&unread) {
+                    said!("{unread}");
+                }
+                return None;
+            }
+            Some(Holder::Elsewhere) => return Some(true),
+            Some(Holder::Nobody) => Some(("", Stays::NoQuest)),
+            Some(Holder::Here) => (answering_here(&reading, &message.from).into_iter())
+                .find_map(|session| Some((session, self.shown_to_leave(session).err()?))),
+        };
+        let Some((session, stays)) = stays else {
+            for session in answering_here(&reading, &message.from) {
+                self.line_judged(message, session, None);
+            }
+            return Some(true);
+        };
+        self.line_judged(message, session, Some(stays));
+        let why = "its node finds your session on no quest its realm shares, so nothing shows \
+                   its words may leave";
+        self.line_stays(message, why, "say it to a cell here instead");
+        Some(false)
+    }
+
+    /// Keeps what the judge answered of `session` for the line
+    /// `message` bears as a line of the day's record, and says it
+    /// in the log: each message, none folded into a day's one.
+    fn line_judged(&self, message: &Message, session: &str, stays: Option<Stays>) {
+        let (id, by) = (&message.id, Road::TypedLine.said());
+        let whose = match session {
+            "" => "no session here".to_owned(),
+            session => format!("session {session}"),
+        };
+        match stays {
+            None => said!(
+                "leaves: the message {id} of {whose} may leave this machine as {by}: its \
+                 quest names this node's realm and sends its documents"
+            ),
+            Some(stays) => said!(
+                "leaves: the message {id} of {whose} stays on this machine, {by}: {}",
+                stays.why()
+            ),
+        }
+        let answer = stays.map_or(judged::MAY_LEAVE, Stays::name);
+        self.keep_answer((Road::TypedLine, session, answer), Some(id));
+    }
+
+    /// Tells the sender of `message` that it goes to no other
+    /// machine, in one line that says `why` and ends on `way`,
+    /// what its sender may do: a finding under the node's own
+    /// name, answering the message, once a day for each sender and
+    /// reason. The line names no quest and nothing to write in
+    /// one.
+    fn line_stays(&self, message: &Message, why: &str, way: &str) {
+        let day = judged::day_of(jiff::Timestamp::now());
+        let from = message.from.to_ascii_lowercase();
+        if !self
+            .untold
+            .first(&format!("{day} line of {from} stays: {why}"))
+        {
+            return;
+        }
+        let Ok(group) = Group::new(format!("peer.{from}")) else {
+            return;
+        };
+        let draft = Draft {
+            from: self.speaker(),
+            groups: vec![group],
+            intent: Some(Intent::Finding),
+            text: kept_here(&self.machine, &message.id, why, way),
+            re: Some(message.id.clone()),
+            realm: None,
+            proposes: false,
+        };
+        if let Err(error) = self.say(&draft) {
+            said!(
+                "leaves: {} couldn't be told that its line {} stays: {error}",
+                message.from,
+                message.id
+            );
+        }
     }
 
     /// What a carry of the session at `address` is refused with
@@ -254,10 +442,10 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) async fn told_carry_may_go(
         &self,
         steer: &Steer,
-        asked: &serde_json::Value,
+        asked: &Value,
         sessions: &[Session],
     ) -> Result<(), String> {
-        let said = |word: &str| steer.body.get(word).and_then(serde_json::Value::as_str);
+        let said = |word: &str| steer.body.get(word).and_then(Value::as_str);
         let (carries, to) = (said("act") == Some("carry"), said("to").unwrap_or_default());
         let unshown: Vec<&Session> = (sessions.iter())
             .filter(|one| carries && one.machine == self.machine && crate::node::stands(one))
@@ -270,7 +458,7 @@ impl<S: Store> Shared<S> {
         if !persons {
             return self.session_may_be_carried(&steer.address, &first.id, to);
         }
-        if asked.get(THOUGH) != Some(&serde_json::Value::Bool(true)) {
+        if asked.get(THOUGH) != Some(&Value::Bool(true)) {
             let way = "ask again with --though-unshown to carry it all the same";
             return Err(self.not_carried(&steer.address, way));
         }
@@ -281,7 +469,7 @@ impl<S: Store> Shared<S> {
                 one.id,
                 to.escape_debug()
             );
-            self.keep_answer((Road::Carry, &one.id, judged::PERSONS_WORD));
+            self.keep_answer((Road::Carry, &one.id, judged::PERSONS_WORD), None);
         }
         Ok(())
     }
@@ -335,17 +523,18 @@ impl<S: Store> Shared<S> {
         }
         said!("{line}; said once a day");
         let answer = stays.map_or(judged::MAY_LEAVE, Stays::name);
-        self.keep_answer((road, session, answer));
+        self.keep_answer((road, session, answer), None);
     }
 
-    /// Keeps `answer`, given of `session` on `road`, as a line of
+    /// Keeps `answer`, given of `session` on `road`, and of the
+    /// `message` that bore its words where one did, as a line of
     /// this day's record, saying once where the day's file is full
     /// and each time where it can't be written.
-    fn keep_answer(&self, (road, session, answer): (Road, &str, &str)) {
+    fn keep_answer(&self, (road, session, answer): (Road, &str, &str), message: Option<&str>) {
         let now = jiff::Timestamp::now();
         let day = judged::day_of(now);
         let folder = self.carries.with_file_name(judged::FOLDER);
-        match judged::keep(&folder, now, (road.name(), session, answer)) {
+        match judged::keep(&folder, now, (road.name(), session, answer), message) {
             Ok(true) => {}
             Ok(false) => {
                 let full = format!(
@@ -362,6 +551,13 @@ impl<S: Store> Shared<S> {
             }
         }
     }
+}
+
+/// What `machine`'s node tells the sender of the message `id` that
+/// it sends to no other machine: the machine first, `why`, and
+/// `way` last, what the sender may do.
+fn kept_here(machine: &str, id: &str, why: &str, way: &str) -> String {
+    format!("{machine} sends your line {id} to no other machine: {why}: {way}")
 }
 
 /// The realm `readme`, a quest's as [`opened`], names as the
