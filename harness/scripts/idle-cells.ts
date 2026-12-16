@@ -85,6 +85,7 @@ export interface Tally {
 
 /** The day summed over every cell. */
 export interface Sums {
+	/** Cells that rested or called a model in the day; one made since isn't of it. */
 	readonly cells: number;
 	readonly idleHours: number;
 	readonly parkedHours: number;
@@ -242,7 +243,7 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 		(cell) => cell.state !== "busy" && cell.state !== "gone",
 	);
 	return {
-		cells: cells.length,
+		cells: cells.filter((cell) => cell.idleMs > 0 || cell.calls > 0).length,
 		idleHours: sum(cells.map((cell) => cell.idleMs)) / HOUR_MS,
 		parkedHours: sum(cells.map((cell) => cell.parkedMs)) / HOUR_MS,
 		gbHours: sum(cells.map((cell) => cell.gbHours)),

@@ -126,6 +126,24 @@ describe("what a log says of a day's rests and wakes", () => {
 		);
 	});
 
+	it("counts no rest before a session was made", () => {
+		const made = (at: string) =>
+			JSON.stringify({ type: "session", version: 3, id: "s", timestamp: at });
+		const rests = (lines: readonly string[]) =>
+			Math.round(counted(lines).idleMs / 1000);
+		expect(
+			rests([made("2026-11-13T06:00:00.000Z")]),
+			"made the day after",
+		).toBe(0);
+		expect(rests([made(on("18:00:00"))]), "made at 18:00, no call yet").toBe(
+			6 * 3600,
+		);
+		expect(
+			rests([made("2026-10-01T06:00:00.000Z")]),
+			"made weeks before and silent since",
+		).toBe(24 * 3600);
+	});
+
 	it("says a first call cold where little of its prompt came from the cache", () => {
 		const day = counted([
 			call("10:00:00"),

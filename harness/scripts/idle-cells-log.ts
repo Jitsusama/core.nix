@@ -126,6 +126,8 @@ const MESH_HEAD =
 	/^Mesh message \[[0-9a-f]+\] \((\w+)\) from \S+ to ([^\n]*?) at \d\d:\d\d(, answering)?/;
 /** A mesh message that is context only and starts no turn of its own. */
 const CONTEXT_ONLY = new Set(["fyi", "finding"]);
+/** How a log's first line opens: the session's own record, with when it was made. */
+const SESSION_HEAD = '{"type":"session"';
 /** A shell command that only waits, then at most says the time: a session's own timer. */
 const ONLY_SLEEPS =
 	/^\s*sleep\s+\d+\s*(?:(?:;|&&)\s*(?:date|echo|true)\b[^;&|]*)?$/;
@@ -146,6 +148,8 @@ export class LogCount {
 	private lastEnd: number | undefined;
 	private atRest = true;
 	private began: number | undefined;
+	/** When the session was made, whenever that was: no rest is older. */
+	private born: number | undefined;
 	private came: Waker[] = [];
 	private parkedWaiting = 0;
 	private open: OpenWake | undefined;
@@ -168,6 +172,10 @@ export class LogCount {
 
 	/** Take one line of the log. One that isn't of the day or the day before is skipped unread. */
 	feed(line: string): void {
+		if (this.born === undefined && line.startsWith(SESSION_HEAD)) {
+			const made = Date.parse(String(parsed(line)?.timestamp));
+			if (Number.isFinite(made)) this.born = made;
+		}
 		if (!this.days.some((day) => line.includes(`"timestamp":"${day}T`))) {
 			return;
 		}
@@ -194,7 +202,7 @@ export class LogCount {
 		this.close();
 		const end = Math.min(now, this.until);
 		if (this.atRest) {
-			const since = this.lastEnd ?? this.began ?? this.from;
+			const since = this.lastEnd ?? this.born ?? this.from;
 			this.idleMs += within(since, end, this.from, this.until);
 		}
 		return {
@@ -309,7 +317,7 @@ export class LogCount {
 
 	/** Book the rest that a call beginning at `began` ended. */
 	private rested(began: number): void {
-		const since = this.lastEnd ?? this.began ?? this.from;
+		const since = this.lastEnd ?? this.born ?? this.from;
 		const idle = within(since, began, this.from, this.until);
 		this.idleMs += idle;
 		this.parkedMs += Math.min(this.parkedWaiting, idle);
