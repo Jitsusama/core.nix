@@ -630,7 +630,7 @@ impl Reclaimer for Reclaim<'_> {
             return Outcome::Kept("its ledgers share it now or can't be read".to_owned());
         }
         // A pass can come hours after its survey, and a carry meanwhile.
-        if matches!(action, Action::Scratch { .. }) && crate::carried::holds(action.root()) {
+        if action.carried_now() {
             let why =
                 "a carry took a session of its quest elsewhere, or its handover can't be read";
             return Outcome::Kept(why.to_owned());

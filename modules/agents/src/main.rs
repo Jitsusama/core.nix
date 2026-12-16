@@ -398,6 +398,9 @@ fn node_took(answer: &Value) -> bool {
 /// node may have taken is held taken (`node_took`), so no session is
 /// handed his answer twice. With no node none is handed, and each
 /// stays kept.
+///
+/// One for a session that is heard and asks it no more goes as a talk
+/// of words (kept.rs's `settled`), by [`kept_steer`].
 fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms: i64) {
     let Some(node) = node else {
         return;
@@ -406,9 +409,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
         let (node, to) = (node.to_owned(), to.clone());
         thread::spawn(move || {
             let now = u128::try_from(ms).unwrap_or(0);
-            let steer = wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now)
-                .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()));
-            let gave = match steer {
+            let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
                 Ok(steer) => {
                     let answer = acts::done_by(Ok(steer), &node, None);
@@ -423,6 +424,16 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let _ = to.send(Heard::WantGiven(give.address, gave));
         });
     }
+}
+
+/// The node's ask for an answer kept, as it is handed at `now`: a talk
+/// where what is kept says his answer in words, which answers no ask
+/// of its session's, and else his answer to the ask kept, held to what
+/// that ask says (wants.rs's `answer_of`).
+fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
+    acts::steer_of(&give.ask, now)
+        .or_else(|| wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now))
+        .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
