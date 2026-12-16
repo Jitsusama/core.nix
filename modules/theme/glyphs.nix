@@ -1714,10 +1714,11 @@ in
   # small envelope in its mouth that became the full letter once set down: "I don't
   # like how its size changees though, the letter should remain the same size"): the
   # letter is the ledge's own drawing (things.nix), one size from the moment it's
-  # seen, laid UNDER the puppy. Its head is up three rows, so the letter hangs clear
-  # of the ledge, and its jaws are a pixel apart, that row of its muzzle clear, so the
-  # letter's top edge is the line of its mouth, its nose over it and its chin over the
-  # paper. The letter's ink's top right pixel goes at its mouth: column 10 of the
+  # seen, laid OVER the puppy so none of it is hidden (Joel, 2026-12-16 16:33Z: "he
+  # holds a letter smaller than the ones that are put down"; under it its end was
+  # hidden). Its head is up three rows, so the letter hangs clear of the ledge, its top
+  # edge the line of its mouth, its nose over it and the paper before its chest. The
+  # letter's ink's top right pixel goes at its mouth: column 10 of the
   # drawing's 32 in every one, row 18, and row 19 in AOn and COn, where its trunk dips.
   # The letter rides that dip and nothing else, so it never swings loose of the jaw.
   puppyCarryingA = {
@@ -1769,7 +1770,7 @@ in
     pixels = animals.puppyCarryingDOn;
   };
   # Square to him between facing one way and the other while it carries, its head up
-  # and its tail behind. Here alone the letter is laid OVER it, the middle of its top
+  # and its tail behind. Here too the letter is laid OVER it, the middle of its top
   # edge at column 16, row 19, under its nose: from the front its chest is behind what
   # it holds.
   puppyCarryingFacing = {

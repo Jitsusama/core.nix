@@ -10,6 +10,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `balancing.rs`: what `mycelium balance` takes and prints, the
+  realm's balance now, each minute or over the hours kept, and, asked
+  of its providers' programs, what they rent against the node's book.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
