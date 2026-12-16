@@ -48,9 +48,14 @@ on its machine, a file for each part of it.
   session elsewhere holds against it and for how long, the keeping
   of one without those taken, whether a session it names was
   carried to it, and the giving back of a name once none holds it.
+- `past_few.rs`: the few lines of one kind a link's log says whole
+  of the other end's sessions in ten minutes, and the count of
+  those past them, with the first and the last, said by the clock
+  once that time is up or as the link ends.
 - `refusals.rs`: the sessions whose presence the store refused as
   not the other end's to say, remembered so each refusal is told
-  the log once.
+  the log once, and the few of those, and of the words let go as
+  of sessions this node holds, that a link's log says whole.
 - `unkept.rs`: the presences the other end said that are held
   unkept, to put again. What holds one back, the pass that puts
   each again as the sessions here move, the reading it is judged
