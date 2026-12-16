@@ -617,6 +617,12 @@ reader.
   and nothing printed where a word is no source (64), or where no
   node answers, its socket can't be dialled or it says what is no
   unit (1)
+- `receptors_listed.rs`: `mycelium receptors` alone and `mycelium
+  receptors list` against a stand-in node: the rows `mycelium cells`
+  draws under its receptors through a pipe and the lines it prints
+  for them with `-o json`, each byte for byte; a table at a terminal,
+  each count under its words, what it fed this hour going first at a
+  narrow one; and one line where no receptor says how it stands
 - `reviewed.rs`: `mycelium receptors say reviews` keeping the changes
   asking review in its own items file, its owner's alone, an author
   said with one kept as the address after its number's `@`, and
@@ -831,8 +837,9 @@ reader.
   ROOM CELL` reaching the room by the way its node says, SSH or a
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
-  ended and all it showed there, that `helped.rs`, `refused.rs`,
-  `sprouted_drawn.rs` and `tabled.rs` share
+  ended and all it showed there, that `helped.rs`,
+  `receptors_listed.rs`, `refused.rs`, `sprouted_drawn.rs` and
+  `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
