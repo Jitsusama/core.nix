@@ -45,9 +45,9 @@ pub fn words(said: &Value) -> bool {
 /// One whose sender couldn't be told, as where the account's manager
 /// gave no answer, is handed to `journal`, to say in one line
 /// ([`unmarked`]): which of the two it is and why, with no word of its
-/// sender's. One
-/// from another program says nothing, since any program sends those,
-/// and one that says `keyed` is the launcher's rule's to say.
+/// sender's. One from another program says nothing, since any program
+/// sends those, and one that says `keyed` is the launcher's rule's to
+/// say.
 pub fn on(
     said: &Value,
     sites: impl FnOnce() -> Result<(), String>,
@@ -79,7 +79,7 @@ pub fn on(
 pub fn unmarked(which: &str, why: &str) -> String {
     format!(
         "agents: {which} in its sender's words is steered naming no surface, whether a page \
-         of the person's sent it or not, since {why}"
+         of his sites sent it or not, since {why}"
     )
 }
 
@@ -217,7 +217,7 @@ mod tests {
             assert_eq!(surface, None, "{said} names no surface all the same");
         }
         let steered = "in its sender's words is steered naming no surface, whether a page of \
-                       the person's sent it or not, since";
+                       his sites sent it or not, since";
         assert_eq!(
             lines,
             [
