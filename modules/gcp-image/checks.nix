@@ -1,0 +1,65 @@
+# The checks of gcp-image, which checks.nix gathers with every other
+# folder's; its opening comment says what each kind of check proves.
+{
+  onLinux,
+  passesClippy,
+  pkgs,
+  ...
+}:
+let
+  built = pkgs.callPackage ./program.nix {
+    prefix = "made-gcp-machine-node-";
+    landedAs = "landed";
+  };
+in
+# It makes images for Compute Engine from a NixOS machine's build, and
+# builds only on Linux.
+onLinux {
+  # Its tests run as it builds, against stand-ins for gcloud, git and
+  # curl: a URL signed for more than one PUT of the build's md5 is never
+  # printed or used, a tarball unlike its build is never sent, each of
+  # the three refusals around the one PUT must come as it must, and no
+  # image is made from an object other than the build's, of a commit off
+  # main's first-parent line, or kept when the object moved under it, and
+  # one already made is never replaced or deleted; a make's log names the
+  # landed commit by the field it was built with, and a step built
+  # without its prefix or that field asks nothing
+  # (modules/gcp-image/tests/steps.rs).
+  gcp-image-sends-only-its-build = pkgs.callPackage ./package.nix { };
+
+  # clippy finds nothing in gcp-image, its tests included.
+  gcp-image-passes-clippy = passesClippy "gcp-image-passes-clippy" (
+    pkgs.callPackage ./package.nix { }
+  );
+
+  # The hashes the image's object is checked by are of its one tarball,
+  # and none are written for an image holding none or two
+  # (modules/gcp-image/the-image-hashes-are-of-its-one-tarball.sh).
+  the-image-hashes-are-of-its-one-tarball =
+    pkgs.runCommandLocal "the-image-hashes-are-of-its-one-tarball"
+      {
+        nativeBuildInputs = [
+          pkgs.coreutils
+          pkgs.openssl
+        ];
+      }
+      ''
+        ${pkgs.lib.getExe pkgs.bash} ${./the-image-hashes-are-of-its-one-tarball.sh} ${./image-hashes.sh}
+        touch $out
+      '';
+
+  # gcp-image as program.nix builds it knows its prefix and its log's
+  # field: a sign of a name under another prefix is refused by name,
+  # where the crate's own program, told neither, ends 78 before it reads
+  # a word (modules/gcp-image/a-built-gcp-image-knows-its-prefix.sh).
+  a-built-gcp-image-knows-its-prefix =
+    pkgs.runCommandLocal "a-built-gcp-image-knows-its-prefix"
+      {
+        nativeBuildInputs = [ pkgs.coreutils ];
+      }
+      ''
+        ${pkgs.lib.getExe pkgs.bash} ${./a-built-gcp-image-knows-its-prefix.sh} \
+          ${pkgs.lib.getExe built} ${pkgs.lib.getExe (pkgs.callPackage ./package.nix { })}
+        touch $out
+      '';
+}
