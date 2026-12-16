@@ -30,16 +30,17 @@ it("keeps a command told late through a refusal of a key an earlier command prin
 	await writeFile(program, 'console.log("the-key");\n');
 	const wrong = join(dir, "print-other.mjs");
 	await writeFile(wrong, 'console.log("not-the-key");\n');
-	const tellings: ToldCommand[] = [
-		{ command: [process.execPath, wrong] },
-		{ command: [process.execPath, program] },
-	];
+	// The config tells the wrong command first, then the right one.
+	const told: ToldCommand[] = [wrong, program].map((file) => ({
+		command: [process.execPath, file],
+	}));
+	const unknown: ToldCommand = { command: [join(dir, "osprey")] };
 	let asked = 0;
 	let letGo = 0;
 	const key = gatewayKey({
 		env: {},
 		stampFile: join(dir, "expires_at"),
-		toldNow: () => tellings[asked++] ?? { command: [join(dir, "osprey")] },
+		toldNow: () => told[asked++] ?? unknown,
 		refusedLate: () => letGo++,
 	});
 	const older = await key.current();
