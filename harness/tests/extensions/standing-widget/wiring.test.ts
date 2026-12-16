@@ -168,6 +168,37 @@ describe("the standing strip", () => {
 		).toEqual(["the fence fix", "the strip", "a review"]);
 	});
 
+	// 14 December: «why is there a merge machine? why can't every cell merge?»
+	it("answers a wait on one cell for a merge with the gate that decides it, and keeps the line", async () => {
+		const session = loaded();
+		await session.start();
+
+		const said = await session.call({
+			waitingOn: "the merge is the orchestrator's to give",
+		});
+
+		expect(said).toContain(
+			"Waiting on: the merge is the orchestrator's to give\n\"the merge is the orchestrator's to give\" reads as a wait on one cell for a merge, or leave to merge.",
+		);
+		expect(said).toContain("merge on its yes with review_offer merge");
+		expect(session.entries.at(-1)?.data).toMatchObject({
+			waitingOn: { text: "the merge is the orchestrator's to give" },
+		});
+	});
+
+	it("says no road for a wait on a program, nor in a call that says no wait", async () => {
+		const session = loaded();
+		await session.start();
+
+		expect(await session.call({ waitingOn: "the merge queue" })).not.toContain(
+			"reads as a wait",
+		);
+		await session.call({ waitingOn: "the owner's merge" });
+		expect(await session.call({ now: "the next change" })).not.toContain(
+			"reads as a wait",
+		);
+	});
+
 	// 14 December: a strip read "Waiting on: merge machine" twenty
 	// minutes after what it waited on had landed.
 	it("says a Waiting on line stands as it was when a later call says what landed, and only then", async () => {

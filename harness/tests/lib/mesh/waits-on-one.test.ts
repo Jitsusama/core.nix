@@ -17,6 +17,7 @@ import {
 	onceEach,
 	onOf,
 	renderWaits,
+	roadsOf,
 	type Said,
 	safelyOf,
 	type Wait,
@@ -233,6 +234,55 @@ describe("the waits a session's lines make", () => {
 			),
 		];
 		expect(onceEach(waits)).toHaveLength(2);
+	});
+});
+
+describe("what a session is told as it says what it waits on", () => {
+	const LEFT =
+		" If the words name something else, the line stands as you said it.";
+
+	it("says the gate decides a merge that waits on a cell, naming the words it read", () => {
+		expect(roadsOf("the merge is the orchestrator's to give")).toBe(
+			`"the merge is the orchestrator's to give" reads as a wait on one cell for a merge, or leave to merge. Nothing waits on one cell for that: a merge of your own change is no other cell's to give or to run: the repository's own gate decides it, so run that gate at your head and merge on its yes with review_offer merge.${LEFT}`,
+		);
+	});
+
+	it("says a need finds who holds a thing", () => {
+		expect(roadsOf("the hub to say who owns the fence")).toContain(
+			"a need put to the network with mesh_send to need",
+		);
+	});
+
+	it("knows a cell by a token shaped as an address that holds a letter and a digit", () => {
+		expect(roadsOf("CELL0K to merge the fold")).toContain("review_offer merge");
+		expect(roadsOf("MERGED means the merge is in")).toBeUndefined();
+	});
+
+	it("says each act's road once, for the first thing that names it", () => {
+		const said = roadsOf(
+			"the gate seat; the owner's merge; the hub on who owns it; the gate run",
+		);
+		expect(said?.match(/review_offer merge/g)).toHaveLength(1);
+		expect(said).toContain('"the gate seat" reads as');
+		expect(said).toContain('"the hub on who owns it" reads as');
+		expect(said?.endsWith(LEFT)).toBe(true);
+	});
+
+	it.each([
+		[""],
+		["Nothing of yours"],
+		["the merge queue"],
+		["my council's review"],
+		["You: leave to merge"],
+		["the 02:15Z read of the owner's change"],
+		["the disk owner's yes"],
+		["the lead's review of the fold"],
+		["the next laptop update, which carries the merge"],
+		["Thursday's reads from home by the keeper"],
+		["the owner's next head"],
+		["The orchestrator to end this session"],
+	])("says nothing of «%s»", (line) => {
+		expect(roadsOf(line)).toBeUndefined();
 	});
 });
 

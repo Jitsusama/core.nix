@@ -41,6 +41,14 @@
  * see what that landing left open. It rides the answer and nothing
  * else, so it starts no turn and the strip shows none of it.
  *
+ * The answer to a call that says a wait on one cell for something no
+ * cell need be asked for ends with the road that is open instead
+ * (`lib/mesh/waits-on-one.ts`): Joel, 14 December, «why is there a merge
+ * machine? why can't every cell merge?» One strip had said «the merge
+ * is the orchestrator's to give» five times, eighteen hours in all,
+ * over a merge the repository's gate decides. The moment a session says such a wait is
+ * the moment it can take the road, and the line stays its own to say.
+ *
  * On a cloud room only the hour counts. Its sessions once went away
  * as they started, since nobody sits at its screen, and one from then
  * may be away still; with that counted, every line ten minutes after
@@ -86,6 +94,7 @@ import { findJobHost, type Job } from "../../lib/jobs/host.ts";
 import { loadedQuest } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
 import type { ReadingLine } from "../../lib/mesh/own-reading.ts";
+import { roadsOf } from "../../lib/mesh/waits-on-one.ts";
 import { type Docked, dock } from "../../lib/ui/dock.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
@@ -716,11 +725,14 @@ export default function standingWidget(
 			const answer = answerFor(standing, shown, count);
 			// The session's own reading rides the answer to a landing, last.
 			const read = landed ? await readingFor(ctx, said) : undefined;
+			// A wait this call says on one cell, for what no cell need give.
+			const road =
+				params.waitingOn === undefined ? undefined : roadsOf(params.waitingOn);
 			return {
 				content: [
 					{
 						type: "text",
-						text: [answer, wait, read]
+						text: [answer, wait, road, read]
 							.filter((part) => part !== undefined)
 							.join("\n"),
 					},

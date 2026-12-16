@@ -37,6 +37,16 @@
  * keeper). What a session did while its line stood is not known: a
  * wait's hours are how long it was said, not how long nothing else
  * could be done.
+ *
+ * Counting is half of it. Where a road is open today that takes an act
+ * out of one cell's hands (a gate that decides a merge, a need put to
+ * the network), a session that says it waits on a cell for that act is
+ * told the road as it says so ({@link roadsOf}), by the same words that
+ * count it: on the first read of one machine, cells said 157 such waits
+ * for a merge in seven days and stood 74 hours in them. Only an act
+ * whose words sort well is given a road: of 22 drawn from the 104
+ * things that machine's sessions waited on that read as a cell's read
+ * of a change, 13 were reads of something else, so a read has none yet.
  */
 
 import { groupNamed } from "./group.ts";
@@ -76,6 +86,11 @@ export interface Act {
 	readonly safely: Safely;
 	/** What makes it safe, or which place must do it. */
 	readonly how: string;
+	/**
+	 * What a cell does in place of waiting, where that road is open
+	 * today: said to a session as it names such a wait.
+	 */
+	readonly road?: string;
 }
 
 /**
@@ -107,6 +122,7 @@ export const ACTS: readonly Act[] = [
 		words: /\bmerg(e|es|ed|ing)\b|\bgate seat\b/i,
 		safely: "itself",
 		how: "the repository's gate decides, and any cell merges on its yes",
+		road: "a merge of your own change is no other cell's to give or to run: the repository's own gate decides it, so run that gate at your head and merge on its yes with review_offer merge",
 	},
 	{
 		act: "restart",
@@ -152,6 +168,7 @@ export const ACTS: readonly Act[] = [
 		words: /\bwho (owns|holds)\b|\ban owner\b|\bname (of )?an? (owner|cell)\b/i,
 		safely: "itself",
 		how: "a need put to the network finds the cell or starts it",
+		road: "who works on a thing is found by a need put to the network with mesh_send to need, which answers whether or not one cell is awake",
 	},
 	{
 		act: "work",
@@ -233,6 +250,38 @@ export function onOf(item: string, heard: ReadonlySet<string>): On {
 	if (MACHINE.test(said)) return "machine";
 	if (TIME.test(said)) return "time";
 	return "unknown";
+}
+
+/** A token shaped as an address that holds a letter and a digit, as most do and few words do. */
+const LIKE_AN_ADDRESS = /^(?=.*[A-Z])(?=.*\d)/;
+
+/**
+ * What a session is told as it says what it waits on: for each thing
+ * in `line` that reads as a wait on a cell or a machine for an act with
+ * an open road, the road, once an act. Nothing where the line names
+ * none. The mesh's record is not read here, so a cell is known by the
+ * word for one or by a token shaped as an address that holds both a
+ * letter and a digit. The words missort some lines, so what is said
+ * names the words it read and leaves the line to the session.
+ */
+export function roadsOf(line: string): string | undefined {
+	const said: string[] = [];
+	const told = new Set<string>();
+	for (const item of itemsOf(line)) {
+		const heard = new Set(
+			(item.match(ADDRESS) ?? []).filter((one) => LIKE_AN_ADDRESS.test(one)),
+		);
+		const on = onOf(item, heard);
+		if (on !== "cell" && on !== "machine") continue;
+		const act = ACTS.find((one) => one.words.test(item));
+		if (act?.road === undefined || told.has(act.act)) continue;
+		told.add(act.act);
+		said.push(
+			`"${item}" reads as a wait on one cell for ${act.what}. Nothing waits on one cell for that: ${act.road}.`,
+		);
+	}
+	if (said.length === 0) return undefined;
+	return `${said.join(" ")} If the words name something else, the line stands as you said it.`;
 }
 
 /** The things a «waiting on» line names, each a wait of its own. */
