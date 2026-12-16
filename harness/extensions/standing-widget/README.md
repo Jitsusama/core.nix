@@ -307,6 +307,17 @@ left Landed naming the change before.
   - It reads this machine's record alone and says so. A line said at
     another machine is in that machine's record, which nothing sends
     here yet.
+- The daily measure counts, from the same record, the lines of the
+  last day that ask a cell what it is for, what it is called or
+  whether it still has a purpose
+  (`lib/internal/session/own-lines-asked.ts`), beside how many live
+  cells state a purpose that reads cold (`scripts/purpose-count.ts`).
+  Joel asked a cell that about thirty times in December, and each is
+  a cell's record failing to say it.
+  - A line is found by fixed shapes nobody checks against every
+    line, so one that reminds a cell of its mission counts and a
+    question put in other words is missed. It gives back a count and
+    no word of any line.
 - A fleet's subagent is never given the tool, since nobody watches its
   screen and its standing is its parent's to say; it is told none of
   the notes, is never sent back and has no line kept.

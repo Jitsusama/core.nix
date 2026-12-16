@@ -12,7 +12,9 @@ import {
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	idleSnapshots,
+	namesNoHolder,
 } from "../../../../lib/core/work/sweep-idle.ts";
+import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { RUNNING } from "../support/sweep-live.ts";
 
 /** Past the idle window by a minute. */
@@ -62,6 +64,31 @@ function idleFakes(count: number) {
 	const oldestFirst = trees.map((tree) => tree.path).reverse();
 	return { trees, choice, judgedIn, oldestFirst };
 }
+
+describe("a record naming no holder", () => {
+	it("is one with no list of holders, an empty one, or one nothing in which is a holder", () => {
+		const tree: HeldTree = {
+			identity: { key: "snapshot-fake", shareable: true },
+			path: "/nowhere/fake",
+			providerId: "git-worktree",
+		};
+		// The memory counts as holders only entries that identify a
+		// process, so one holding none of those is held for good by it.
+		const malformed = JSON.parse('[{"pid":"4002"}]');
+
+		expect({
+			noList: namesNoHolder(tree),
+			emptyList: namesNoHolder({ ...tree, owners: [] }),
+			noneAHolder: namesNoHolder({ ...tree, owners: malformed }),
+			aHolder: namesNoHolder({ ...tree, owners: [RUNNING] }),
+		}).toEqual({
+			noList: true,
+			emptyList: true,
+			noneAHolder: true,
+			aHolder: false,
+		});
+	});
+});
 
 describe("choosing the snapshots to take", () => {
 	it("chooses at most a sweep's takes, oldest first, none of them busy, though the busy are older", async () => {
@@ -225,6 +252,29 @@ describe("choosing the snapshots to take", () => {
 		}
 
 		expect(judgedAtEach).toEqual([1, 2, 3]);
+	});
+
+	it("tells which it passed over because pi's git was refused there, with the refusal's words, and no other", async () => {
+		// A git that ran and failed, or answered another commit, is a tree
+		// judged and kept; one pi wouldn't run judged nothing.
+		const many = idleFakes(3);
+		const [shut, failed, clean] = many.oldestFirst;
+		const refused: { path: string; said: string }[] = [];
+
+		const chosen = await idleSnapshots(many.trees, {
+			...many.choice,
+			exec: async (command, args) => {
+				if (args[1] === shut) {
+					return { code: GIT_REFUSED, stdout: "", stderr: "pi won't" };
+				}
+				if (args[1] === failed) return { code: 128, stdout: "", stderr: "" };
+				return many.choice.exec(command, args);
+			},
+			refused: (tree, said) => refused.push({ path: tree.path, said }),
+		});
+
+		expect(chosen.map((one) => one.tree.path)).toEqual([clean]);
+		expect(refused).toEqual([{ path: shut, said: "pi won't" }]);
 	});
 
 	it("keeps one whose record can't date its last ask, however old its own date", async () => {

@@ -205,7 +205,6 @@
         disk-guard = ./modules/disk-guard/home.nix;
         du = ./modules/du/home.nix;
         eero = ./modules/eero/home.nix;
-        elsewhere = ./modules/elsewhere/home.nix;
         ergodox = moduleFrom ./modules/ergodox/home.nix { inherit qmk lufa printf; };
         fd = ./modules/fd/home.nix;
         file-link-keys = ./modules/file-link-keys/home.nix;
@@ -296,6 +295,7 @@
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
         repos = moduleFrom ./modules/repos/home.nix { inherit mycelium; };
+        rests-on-battery = ./modules/rests-on-battery/home.nix;
         rhythm = ./modules/rhythm/home.nix;
         ripgrep = ./modules/ripgrep/home.nix;
         sccache = ./modules/sccache/home.nix;
@@ -356,6 +356,7 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;
         nix-daemon = ./modules/nix-daemon/darwin.nix;
@@ -770,6 +771,30 @@
       # waiting = ...; }` is a check that no name says a name the glossary
       # replaces, but those it keeps, each with why.
       lib.namesSayTheGlossary = pkgs: pkgs.callPackage ./tests/repository/names.nix { };
+
+      # How a machine repository holds its modules to being its owner's, so one
+      # any machine could use is seen to belong here: `core.lib.everyModuleSaysWhoseItIs
+      # pkgs { src = ./.; names = [ ... ]; whose = ...; waiting = { ... }; }` is a
+      # check that fails on a module whose opening names nothing of its owner's
+      # by the names given, but those it waits with, and on one waiting to say
+      # that says, or that's gone.
+      lib.everyModuleSaysWhoseItIs =
+        pkgs: pkgs.callPackage ./tests/rules/every-module-says-whose-it-is.nix { };
+
+      # How a repository built on core holds itself to reading core by these
+      # outputs: `core.lib.coreIsReadByItsOutputs pkgs { src = ./.; inputs = [
+      # "core" ]; waiting = { ... }; }` is a check that fails on a file of Nix
+      # holding more lines that follow the input with a path into core's source
+      # than it waits with, and on one holding fewer until its count is lowered.
+      lib.coreIsReadByItsOutputs =
+        pkgs: pkgs.callPackage ./tests/rules/core-is-read-by-its-outputs.nix { };
+
+      # How a repository built on core keeps a rule's waiting list as core
+      # does, a folder of a file an entry (tests/rules/waiting.nix), which
+      # code-health counts where it's named for one of the two rules above:
+      # `(core.lib.waitingLists pkgs).points ./every-module-says-whose-it-is-waiting`
+      # is the set the rule takes, and `.counts` and `.list` read the other kinds.
+      lib.waitingLists = pkgs: import ./tests/rules/waiting.nix { inherit (pkgs) lib; };
 
       # What VM tests' scripts share, for a repository built on core to give
       # its own: `extraPythonPackages = core.lib.vmHelpers pkgs;` lets a

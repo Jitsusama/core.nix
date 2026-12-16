@@ -76,6 +76,7 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
+import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
@@ -148,6 +149,9 @@ const HEADINGS: Record<CostDimension, string> = {
 	kind: "Cost by kind",
 	thinking: "Cost by thinking level",
 };
+
+/** How long one ask of GitHub for the missions report may take. */
+const GH_TIMEOUT_MS = 30_000;
 
 /**
  * What `query` is told about the ledger, so a question can be asked of it
@@ -620,6 +624,17 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 						"Start here when asked where the money went or what to fix.",
 				}),
 			),
+			missions: Type.Optional(
+				Type.Boolean({
+					description:
+						"Report what each quest spent in the last seven days against " +
+						"what it landed in them that is live on a machine the person " +
+						"works at, merged and not live, or not known, the quests with " +
+						"nothing live first by spend, instead of a spend report. " +
+						"Start here when asked what the spend delivered. It asks " +
+						"GitHub how unread changes stand, so it can take half a minute.",
+				}),
+			),
 			payback: Type.Optional(
 				Type.Boolean({
 					description:
@@ -684,6 +699,14 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 						.map((tool) => tool.name),
 				resourcesDir: resourcesDir(),
 				index,
+				gh: async (args) =>
+					(
+						await pi.exec("gh", [...args], {
+							timeout: GH_TIMEOUT_MS,
+							...(signal ? { signal } : {}),
+						})
+					).stdout,
+				built: () => builtFromAt(),
 			});
 			if (reported) return reported;
 

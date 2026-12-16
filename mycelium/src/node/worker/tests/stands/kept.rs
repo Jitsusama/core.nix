@@ -10,7 +10,7 @@ use std::path::Path;
 use serde_json::json;
 
 use super::super::leases::{held_for, lease};
-use super::super::presence;
+use super::on_own_quest as presence;
 use super::{P4242, P4343, connects, records, runs_below, says, stands};
 use crate::node::Shared;
 use crate::node::worker::{Holdings, Present};

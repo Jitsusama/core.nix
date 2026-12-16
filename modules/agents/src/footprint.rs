@@ -1,6 +1,7 @@
 //! Footprint (the place `footprint`): what the whole takes of its
-//! machines, as nine parts in one order: Processors, Memory, Disk,
-//! Traffic, Heavy Work, Idle, By Machine, By Cell and What Holds Disk.
+//! machines, as ten parts in one order: Processors, Memory, Disk,
+//! Traffic, Heavy Work, Idle, By Machine, By Cell, What Holds Disk and
+//! The Node Itself (`node_cost.rs`).
 //! Every sum is over the machines the node reaches now, from their own
 //! records, so it is what is taken now and never a lost machine's last
 //! measure. The three that measure name, under them, the machines that
@@ -18,6 +19,7 @@
 use serde_json::{Value, json};
 
 use crate::machines_place::{busy_said, cores_said};
+use crate::node_cost;
 use crate::page::{self, Glance, Row, figure, hued, kept, said};
 use crate::ready::{self, Made};
 use crate::rent;
@@ -165,6 +167,8 @@ pub fn place(survey: &Survey) -> Made {
     rows.extend(memory(survey, &whole));
     rows.extend(disk(survey, &whole));
     rows.extend(rest(survey, &whole));
+    let node = named(survey.spoken, "node");
+    rows.extend(node_cost::part(survey.spoken, &whole.reached, node));
     let rows = rows.into_iter().map(Row::made).collect();
     page::headed(PLACE, &glance_of(survey, &whole), rows)
 }
@@ -371,7 +375,7 @@ fn rest(survey: &Survey, whole: &Whole) -> Vec<Row> {
 }
 
 /// A machine's row in a list of what each takes.
-fn taking(spoken: &Spoken, place: &str, machine: &Value, side: Vec<Value>, bar: f64) -> Value {
+pub(crate) fn taking(spoken: &Spoken, place: &str, machine: &Value, side: Vec<Value>) -> Row {
     let name = survey::name_of(machine);
     let to = ready::named(&["machine", name]);
     Row::new(place, &format!("machine:{name}"), "machine", name)
@@ -381,9 +385,7 @@ fn taking(spoken: &Spoken, place: &str, machine: &Value, side: Vec<Value>, bar: 
             page::MACHINE,
         )
         .side(side)
-        .with("graph", page::bar(bar))
         .acts(vec![page::step_to(&to)])
-        .made()
 }
 
 /// What each machine takes (`footprint/machines`): every machine the
@@ -416,13 +418,9 @@ pub fn machines(survey: &Survey) -> Made {
                 disk.map(|disk| kept(disk, 1)),
             ];
             let bar = survey::busy(machine).unwrap_or(0.0);
-            taking(
-                spoken,
-                &place,
-                machine,
-                side.into_iter().flatten().collect(),
-                bar,
-            )
+            let side = side.into_iter().flatten().collect();
+            let row = taking(spoken, &place, machine, side);
+            row.with("graph", page::bar(bar)).made()
         })
         .collect();
     Made {
@@ -469,7 +467,8 @@ pub fn holds(survey: &Survey) -> Made {
                 side.insert(0, hued(filling, hue, Some(3)));
             }
             side.push(kept(spoken.unread(), 1));
-            taking(spoken, &place, machine, side, held)
+            let row = taking(spoken, &place, machine, side);
+            row.with("graph", page::bar(held)).made()
         })
         .collect();
     Made {
@@ -718,7 +717,8 @@ mod tests {
             "no queue read is not no work in hand"
         );
         assert_eq!(row(&made, "idle")["side"], json!([{"said": "none"}]));
-        assert_eq!(made.rows.len(), 9, "the nine parts hold their place");
+        assert_eq!(row(&made, "node")["side"], json!([unread]));
+        assert_eq!(made.rows.len(), 10, "the ten parts hold their place");
         assert_eq!(machines(&survey).rows, Vec::<Value>::new());
     }
 }

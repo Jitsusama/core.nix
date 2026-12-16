@@ -50,7 +50,10 @@ mod held;
 mod laid;
 pub(super) mod links;
 mod listed;
-mod rows;
+pub(crate) mod plain;
+pub(crate) mod rows;
+
+use plain::{plain_at, read_plain};
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
 ///
@@ -309,6 +312,9 @@ pub struct Folders {
     /// The machine rows last read of the claims folder, which every
     /// clone of this store reads and keeps between asks.
     rows: Arc<rows::Rows>,
+    /// What the files of the claims folder read by their path last
+    /// held, kept between asks as the rows are ([`plain`]).
+    plain: Arc<plain::Files>,
     /// The sessions gone last read of the claims folder, kept between
     /// asks as the rows are ([`gone`]).
     gone: Arc<gone::Kept>,
@@ -785,6 +791,7 @@ impl Folders {
             listing: Arc::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
+            plain: Arc::default(),
             gone: Arc::default(),
             watched: super::left::Watched::default(),
             #[cfg(test)]
@@ -816,7 +823,7 @@ impl Folders {
     /// ends with `asks`, none where none was written.
     fn asked_in(&self, machine: &str, asks: &str) -> io::Result<Option<i64>> {
         let file = self.claims.join(format!("{}{asks}", safe(machine)?));
-        match read_plain(&file).and_then(|bytes| {
+        match self.plain.bytes(&file).and_then(|bytes| {
             String::from_utf8(bytes)
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
         }) {
@@ -2310,7 +2317,7 @@ impl Store for Folders {
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.linked", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2320,7 +2327,7 @@ impl Store for Folders {
 
     fn told_whole_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.whole", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_told_whole(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2332,7 +2339,7 @@ impl Store for Folders {
         let file = self
             .claims
             .join(format!("{}.admitted", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2342,7 +2349,7 @@ impl Store for Folders {
 
     fn let_in_by_word_at(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.by-word", safe(machine).ok()?));
-        mark_in(&file)
+        self.plain.mark(&file)
     }
 
     fn mark_let_in_by_word(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -2351,7 +2358,7 @@ impl Store for Folders {
     }
 
     fn apart_until(&self) -> Option<i64> {
-        mark_in(&self.claims.join(APART))
+        self.plain.mark(&self.claims.join(APART))
     }
 
     fn mark_apart(&self, at: i64) -> io::Result<()> {
@@ -2437,7 +2444,7 @@ impl Store for Folders {
     }
 
     fn reached_over(&self, way: &str) -> io::Result<Vec<String>> {
-        ways_names(&self.claims.join(way_file(way)))
+        ways_names(&self.plain, &self.claims.join(way_file(way)))
     }
 
     fn keep_named_over(&self, way: &str, machine: &str) -> io::Result<()> {
@@ -2447,7 +2454,7 @@ impl Store for Folders {
         // no keep comes between another's read and its write. A file
         // that can't be read now is left as it is, the name unkept,
         // rather than written over with this name alone.
-        let kept = ways_names(&self.claims.join(&file))?;
+        let kept = ways_names(&self.plain, &self.claims.join(&file))?;
         let mut names = super::said_last(kept, machine);
         // One name is written as a build that kept one reads it, so a
         // node taken back to that build still knows it; a list reads
@@ -2464,7 +2471,7 @@ impl Store for Folders {
         let file = way_file(way);
         // Read and written with nothing awaited between, on the
         // node's one thread, as a keep is.
-        let mut names = ways_names(&self.claims.join(&file))?;
+        let mut names = ways_names(&self.plain, &self.claims.join(&file))?;
         let kept = names.len();
         names.retain(|name| name != machine);
         match names.len() {
@@ -2485,7 +2492,7 @@ impl Store for Folders {
 
     fn way_kept(&self, machine: &str) -> io::Result<bool> {
         let mut unread = None;
-        for names in ways(&self.claims)? {
+        for names in ways(&self.plain, &self.claims)? {
             match names {
                 Ok(names) if names.iter().any(|kept| kept == machine) => return Ok(true),
                 Ok(_) => {}
@@ -2502,7 +2509,8 @@ impl Store for Folders {
     }
 
     fn tally(&self, machine: &str) -> Option<Tally> {
-        read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
+        self.plain
+            .read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
     }
 
     fn put_presence_stuck(
@@ -3149,14 +3157,14 @@ impl Store for Folders {
             .filter_map(Result::ok)
             .filter_map(|entry| {
                 let machine = told(&entry.path())?;
-                Some((machine, read(&entry.path())?))
+                Some((machine, self.plain.read(&entry.path())?))
             })
             .collect()
     }
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
         let file = self.claims.join(format!("{}{TOLD}", safe(machine)?));
-        match read_plain(&file) {
+        match self.plain.bytes(&file) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -3545,43 +3553,6 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
     serde_json::from_slice(&read_plain(path).ok()?).ok()
 }
 
-/// The plain file at `path`, opened to be read, a link followed. It is
-/// opened without waiting, so a FIFO in its place never holds the
-/// reader for a writer, and anything but a plain file reads as garbled.
-fn plain_at(path: &Path) -> io::Result<fs::File> {
-    use rustix::fs::{Mode, OFlags};
-    let file = fs::File::from(rustix::fs::open(
-        path,
-        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    if !file.metadata()?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{} is no plain file", path.display()),
-        ));
-    }
-    Ok(file)
-}
-
-/// What the plain file at `path` holds ([`plain_at`]).
-fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
-    use io::Read as _;
-    let mut file = plain_at(path)?;
-    let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
-    Ok(bytes)
-}
-
-/// The mark of a time the plain file at `path` holds, if it holds one.
-fn mark_in(path: &Path) -> Option<i64> {
-    std::str::from_utf8(&read_plain(path).ok()?)
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
-}
-
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
 /// body; no body until the stamp moves, when the file was refused for what
 /// it is, as a fix to that moves the stamp; or nothing kept at all, so a
@@ -3878,9 +3849,10 @@ fn way_file(way: &str) -> String {
 /// named by is left out, then only as many as a way keeps are read,
 /// the last. No file, or one that holds neither, reads as none kept;
 /// one that can't be read is an error that names the file, which a
-/// hand mending it can't tell from the way's words.
-fn ways_names(path: &Path) -> io::Result<Vec<String>> {
-    let names = match read_plain(path) {
+/// hand mending it can't tell from the way's words. It is read from
+/// what `plain` keeps of it between asks.
+fn ways_names(plain: &plain::Files, path: &Path) -> io::Result<Vec<String>> {
+    let names = match plain.bytes(path) {
         Ok(body) => match serde_json::from_slice(&body) {
             Ok(Value::String(name)) => vec![Value::String(name)],
             Ok(Value::Array(names)) => names,
@@ -3912,23 +3884,25 @@ fn ways_names(path: &Path) -> io::Result<Vec<String>> {
 /// which says the file; none where no claim was ever kept, and
 /// why where the claims can't be listed, or their listing fails
 /// part-way, which says the folder.
-fn ways(claims: &Path) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
-    let at = claims.to_path_buf();
-    let unlisted =
-        move |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", at.display()));
-    let kept = match fs::read_dir(claims) {
-        Ok(kept) => Some(kept),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(unlisted(error)),
+fn ways(
+    plain: &plain::Files,
+    claims: &Path,
+) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
+    let at = claims.display().to_string();
+    let unlisted = move |kind, why: &str| io::Error::new(kind, format!("{at}: {why}"));
+    let named = match plain.names(claims) {
+        Ok(named) => named,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Arc::default(),
+        Err(error) => return Err(unlisted(error.kind(), &error.to_string())),
     };
-    Ok(kept
-        .into_iter()
-        .flatten()
-        .map(move |entry| entry.map(|entry| entry.path()).map_err(&unlisted))
-        .filter(|path| {
-            (path.as_ref()).map_or(true, |path| path.extension().is_some_and(|it| it == "way"))
-        })
-        .map(|path| ways_names(&path?)))
+    let unsaid = named.unsaid.as_ref();
+    let unsaid = unsaid.map(|(kind, why)| Err(unlisted(*kind, why)));
+    let ways = named.names.iter().map(|name| claims.join(name));
+    let ways: Vec<_> = ways
+        .filter(|path| path.extension().is_some_and(|it| it == "way"))
+        .collect();
+    let ways = ways.into_iter().map(move |path| ways_names(plain, &path));
+    Ok(unsaid.into_iter().chain(ways))
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write

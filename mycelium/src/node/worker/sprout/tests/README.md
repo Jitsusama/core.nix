@@ -99,6 +99,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   the typed word of an asker that may be fenced is dropped by its
   name, the count kept; and a join past the 256 a node keeps is
   refused in words until one leaves. Held to Linux.
+- `maker.rs`: a lane sprouted on the machine that made this one.
+  That machine is among no machines a refusal says a sprout could
+  name, and one only kept as having made this one is refused as its
+  home. Named with no zone or the word for no repository, it is
+  asked the lane as a sprout's own start, strict, in a folder of the
+  sprout's own, from a strict hold too, and booked toward the asking
+  cell; with a zone or a folder, or where no link reaches it, the
+  sprout is refused in a short line that ends on what to ask.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
@@ -259,6 +267,10 @@ to an area, each a module of `tests.rs` that shares its helpers:
   read, as off Linux they never can; and a session that says how its
   own hold stood is refused. The cases that read a start kept at the
   node's own socket are held to Linux.
+- `unlike.rs`: what a sprout refused the machine it names is counted
+  as. Each such refusal is counted in the file of the node's realm
+  as a difference from a machine made for the person, and a sprout
+  that begins as none; the helpers a run's cases count by are here.
 - `what_works.rs`: what a sprout refused for its asker's own fault
   ends on, held whole: words past the most a lane is told say how
   many they were, and a folder named that isn't there, isn't a folder

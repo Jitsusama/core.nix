@@ -75,6 +75,9 @@ struct Held {
     stands_said: stands::Paces,
     /// When a finding was last told of each hold ([`unsaid`]).
     told: unsaid::Paces,
+    /// What the judge of a hold that presents nothing keeps beside
+    /// each close ([`unsaid::Judge`]).
+    judge: unsaid::Judge,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -269,7 +272,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
-        Ok(Asked::Stands(asked)) => stands::tell(&shared, &asked, writing).await,
+        Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
             let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
@@ -381,7 +384,7 @@ impl<S: Store> Present<'_, S> {
                         own::joined(self.shared, (self.pid, self.started), &of).await
                     }
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
-                    Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),
+                    Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)
@@ -610,9 +613,7 @@ impl<S: Store> Present<'_, S> {
     /// for the person wouldn't meet ([`crate::unlike`]): in this
     /// node's own folder, where it says one.
     fn unlike(&self, kind: Kind, holding: &Holding) {
-        if let Ok(keeps) = &*self.shared.keeps {
-            crate::unlike::count_in(&keeps.state, kind, holding.first.as_deref());
-        }
+        unlike::counted(self.shared, kind, holding.first.as_deref());
     }
 }
 
@@ -653,8 +654,10 @@ mod sensed;
 mod share;
 mod socket;
 mod sprout;
+mod standing;
 pub(super) mod stands;
 mod unheld;
+mod unlike;
 mod unsaid;
 mod wanted;
 mod went;

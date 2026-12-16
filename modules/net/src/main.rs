@@ -195,7 +195,9 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "apps", act, app @ ..] => {
             let network = record()?;
             let app = app.join(" ");
-            television::apps::open::act(context, &network, named(&network, name)?, act, &app)
+            let device = named(&network, name)?;
+            let patience = television::apps::open::Patience::Shown;
+            television::apps::open::act(context, &network, device, (act, &app), patience).map(drop)
         }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;

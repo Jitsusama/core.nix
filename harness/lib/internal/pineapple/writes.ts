@@ -26,6 +26,7 @@
 import { isAbsolute, join, resolve } from "node:path";
 import { effectiveCwd, tokenize } from "../../command/index.ts";
 import type { CommandLine, SimpleCommand, Word } from "../../command/types.ts";
+import { needNamed } from "../../mesh/group.ts";
 import { unquote } from "../../shell/index.ts";
 import {
 	ansiUnquoted,
@@ -290,6 +291,12 @@ const OPENS = new Set(["propose", "propose-stack"]);
 /** The quest tool's actions that start a pi session. */
 const SPAWNS = new Set(["spawn", "spawn-tab", "spawn-pane", "spawn-window"]);
 
+/**
+ * mesh_send's intents that start a cell where they name a need no live
+ * cell holds (extensions/mesh-workflow/tools/need.ts).
+ */
+const NEED_STARTS = new Set(["question", "finding"]);
+
 /** review_ask's actions that only read the rounds already run. */
 const ASK_READS = new Set(["runs", "roster", "collect", "stop", "release"]);
 
@@ -324,6 +331,20 @@ export function writeInTool(
 		case "mesh_sprout":
 			// What `mycelium sprout` in a shell starts (starts.ts), by a tool.
 			return { action: "mesh_sprout", kind: "start" };
+		case "mesh_send":
+			// A need no live cell holds starts a cell, and whether one
+			// holds it is known only once it is routed, so a send that
+			// could start one is held as a start, on every machine, since
+			// which may start one isn't known here. One to a named peer
+			// goes, and one said by its text alone, which starts none.
+			return typeof args.to === "string" &&
+				needNamed(args.to).asked &&
+				typeof args.intent === "string" &&
+				NEED_STARTS.has(args.intent) &&
+				typeof args.about === "string" &&
+				args.about.trim() !== ""
+				? { action: "mesh_send to need", kind: "start" }
+				: undefined;
 		case "review_ask":
 			if (ASK_READS.has(action ?? "runs")) return undefined;
 			return { action: `review_ask ${action}`, kind: "start" };

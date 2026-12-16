@@ -137,6 +137,37 @@ impl Guard {
         held_at(&self.revived, self.alive_gave_up.as_ref(), now, met_out)
     }
 
+    /// The listing's dead paths that stay out of every batch at `now`:
+    /// what's gone, and each path `held`, called alive by Nix and still
+    /// held out, refused by the system or written since the listing, with
+    /// every dead path it refers to. Nix deletes no path while one
+    /// outside the delete refers to it, dead or not, and each refusal
+    /// costs its whole look for roots, so what's left out holds back
+    /// what it refers to.
+    pub(super) fn left_out<'a>(
+        &self,
+        listing: &'a Listing,
+        mut held: HashSet<String>,
+        now: f64,
+        met_out: bool,
+    ) -> HashSet<&'a str> {
+        held.extend(self.alive_held(now, met_out).into_iter().cloned());
+        held.extend(self.refused.iter().cloned());
+        let mut gone: Vec<&str> = Vec::new();
+        for dead in &listing.dead {
+            match Path::new(&dead.path).symlink_metadata() {
+                Ok(meta) if super::nix_garbage::written_since(&meta, listing.listed_at) => {
+                    held.insert(dead.path.clone());
+                }
+                Ok(_) => {}
+                Err(_) => gone.push(&dead.path),
+            }
+        }
+        let mut out = listing.held_back(&held);
+        out.extend(gone);
+        out
+    }
+
     /// Whether, at `now`, what the batch of what Nix called alive gave up
     /// meeting stays out by name, past the first hold after its give-up.
     pub(super) fn alive_met_out(&self, now: f64) -> bool {

@@ -1,7 +1,10 @@
 //! Opening and closing a TV's app as net names, proves, sends and waits
 //! on it, with no TV reached.
+//!
+//! Long because every case plays one made-up TV through the same
+//! helpers, which split files would each need again.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 use super::super::tests::app;
@@ -145,6 +148,92 @@ fn an_app_is_named_by_its_id_or_by_its_name_in_any_case() {
             .map(|app| app.id.as_str())
             .collect();
         assert_eq!(named, want, "{word:?} names other apps");
+    }
+}
+
+// A row's act asks the TV first of the apps a look heard that its word
+// names, with the other ids apps.txt lists under the same name, in
+// apps.txt's order, and none the record holds that isn't plain.
+#[test]
+fn an_act_asks_first_of_the_heard_apps_its_word_names_and_their_other_ids() {
+    let mut buggy = crate::television::tests::device("Buggy", &["television"], &["10.0.0.21"]);
+    let heard = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    buggy.television = Some(crate::model::Television {
+        power: Some("on".to_owned()),
+        answering: true,
+        app: None,
+        apps: vec![
+            heard(NETFLIX, "Netflix"),
+            heard("111299001912", "YouTube"),
+            heard("99", "Ninety Nine"),
+            heard("3201907018784", "Internet"),
+            heard("../../ws/api", "Netflix"),
+            heard("../../ws/api", "Api"),
+        ],
+    });
+    for (word, ids) in [
+        ("netflix", vec![OLD_NETFLIX, NETFLIX]),
+        (NETFLIX, vec![OLD_NETFLIX, NETFLIX]),
+        ("111299001912", vec!["111299001912"]),
+        (" ninety nine ", vec!["99"]),
+        (
+            "internet",
+            vec!["org.tizen.browser", "3201907018784", "3202010022079"],
+        ),
+        ("api", vec![]),
+        ("Plex", vec![]),
+        (DISNEY, vec![]),
+    ] {
+        assert_eq!(heard_ids(&buggy, word), ids, "{word:?} asks the wrong apps");
+    }
+    buggy.television = None;
+    assert!(
+        heard_ids(&buggy, "netflix").is_empty(),
+        "a TV no look heard asks its heard apps"
+    );
+}
+
+// Which way an act looks among the apps: the heard ids alone where the TV
+// says anything of them, and every app listed where none were heard or
+// the TV said nothing to them, so one lost ask isn't the TV's silence.
+#[test]
+fn an_act_lists_every_app_only_where_no_heard_app_was_said() {
+    let answering: fn() -> Sweep = || sweep_of(apps());
+    let silent: fn() -> Sweep = || Sweep {
+        unasked: vec![NETFLIX.to_owned()],
+        ..Sweep::default()
+    };
+    for (case, heard, answer, lists) in [
+        ("a heard app said", vec![NETFLIX], answering, false),
+        (
+            "a heard app unsaid, as just woken",
+            vec![NETFLIX],
+            silent,
+            true,
+        ),
+        ("no app heard", vec![], answering, true),
+    ] {
+        let heard: Vec<String> = heard.into_iter().map(str::to_owned).collect();
+        let (asked, listed) = (RefCell::new(Vec::new()), Cell::new(false));
+        let ask = |ids: &[&str]| {
+            asked
+                .borrow_mut()
+                .extend(ids.iter().map(|id| (*id).to_owned()));
+            answer()
+        };
+        let list = || {
+            listed.set(true);
+            sweep_of(apps())
+        };
+        let _ = swept(&heard, ask, list);
+        assert_eq!(
+            (asked.into_inner(), listed.get()),
+            (heard, lists),
+            "{case}: the wrong apps were asked, or listed otherwise"
+        );
     }
 }
 
@@ -375,7 +464,7 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
                 unasked: vec![NETFLIX.to_owned()],
                 ..Sweep::default()
             },
-            Unacted::Silent("it didn't say its apps within 10 seconds".to_owned()),
+            Unacted::Quiet("it didn't say its apps within 10 seconds".to_owned()),
         ),
     ] {
         let acted = acting(&asking(Act::Open, word), vec![], sweep, Ok(()), Stood::Yes);
