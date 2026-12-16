@@ -2284,17 +2284,25 @@ Scope {
     }
 
     // Lets go of the rows made of `keys` alone, the rest kept as made, where a place knows
-    // which of its rows read what changed; says how many it let go. One a search found
-    // apart from the watch (`foundMade`) is let go with them: made of its answer, it went
-    // only as another answer took that one's place, so a cell found before its session
-    // was heard kept the Return it was made with for as long as its words stayed typed.
+    // which of its rows read what changed; says how many it let go.
     function letGo(keys) {
-        const gone = keys.filter(key => key in made || key in foundMade);
-        for (const key of gone) {
-            if (key in made)
-                unmade(key);
+        const gone = keys.filter(key => key in made);
+        for (const key of gone)
+            unmade(key);
+        if (gone.length > 0)
+            placings += 1;
+        return gone.length;
+    }
+
+    // Lets go of the rows of `keys` that a search found apart from the watch (`foundMade`),
+    // and says how many. Made of its answer, such a row went only as another answer took
+    // that one's place, so a cell found before its session was heard kept the Return it
+    // was made with for as long as its words stayed typed. Apart from letGo, whose other
+    // callers name rows of the watch's own and let none of these go.
+    function foundLetGo(keys) {
+        const gone = keys.filter(key => key in foundMade);
+        for (const key of gone)
             delete foundMade[key];
-        }
         if (gone.length > 0)
             placings += 1;
         return gone.length;

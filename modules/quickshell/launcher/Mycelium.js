@@ -180,6 +180,31 @@ function turned(bare, nothing) {
         .filter(one => one[1].length > 0);
 }
 
+// A row kept in `bare` by its place and key with what it was made as, so
+// `turned` reads it. A place's rows have no prototype: a key is the daemon's
+// word, and one every object has would otherwise be kept as no row.
+function noted(bare, place, key, note) {
+    bare[place] = bare[place] ?? Object.create(null);
+    bare[place][key] = note;
+}
+
+// What `turned` names, each forgotten here before it's given, a place left
+// with none going with it: forgotten before any is let go, since a row let
+// go can be made again at once and note itself anew, which a forgetting
+// after it would take.
+function forgot(bare, nothing) {
+    const told = turned(bare, nothing);
+    for (const [place, keys] of told) {
+        for (const key of keys) {
+            delete bare[place][key];
+        }
+        if (Object.keys(bare[place]).length === 0) {
+            delete bare[place];
+        }
+    }
+    return told;
+}
+
 // What the Return of a cell that leads with its answer is made of (Agents.qml's
 // placeAnswer): "unheard" where the shell holds no session of it yet, so it
 // goes to the cell by its address; "goes" where it holds one whose ask his

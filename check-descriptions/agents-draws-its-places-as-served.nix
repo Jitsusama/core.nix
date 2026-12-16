@@ -34,5 +34,5 @@
   again once that collection holds its own no more; and a row gone unread long
   after a watch's answer that changed no row says its mark at once; and a cell found apart
   from its watch is held by its place, which serves none of it, and named by its key is let
-  go and made again as it's next found
+  go and made again as it's next found, where a place that watches nothing lets none go
 ''

@@ -293,13 +293,33 @@ QtObject {
         // such row with what its Return was made of, whichever that was, and looks at
         // them again as a want is told and as a session comes, goes, parks or wakes.
         // Kept only where no session was heard, a row made before what its session
-        // asks had come stood a Go To under a drawer saying Answer.
+        // asks had come stood a Go To under a drawer saying Answer. The note is written
+        // whatever the Return was made of, so it's pinned with the line before it; a want
+        // told with no row moving is looked at too, so its hook is pinned above the
+        // leaving for no row; and a row let go for its Return alone says the line it said
+        // before, so the view says the change itself, pinned with the count it hangs on.
+        // The drawer's line reads what the Return is made of, and so is pinned as that.
         const answered = [
-            "answersOwed[ready.place][key] = { address: address, line: made };\n"
+            "const made = answerMade(address);\n"
+                + "        Mycelium.noted(answersKept, ready.place, key, "
+                + "{ address: address, line: made });\n"
                 + "        if (made === \"unheard\")",
-            "places.holds(place, key) ? provider.answerMade(one.address) : null);",
+            "return answerMade(String(row?.held?.address ?? \"\")) === \"answers\" ? \"\"",
+            "const turned = Mycelium.forgot(answersKept, (one, place, key) =>\n"
+                + "            places.holds(place, key) ? provider.answerMade(one.address) "
+                + ": null);\n"
+                + "        let gone = 0;\n"
+                + "        for (const [place, keys] of turned)\n"
+                + "            gone += places.remadeAt(place, keys);\n"
+                + "        if (gone === 0)\n"
+                + "            return;",
+            "came: ${gone}`);\n"
+                + "        provider.changedWhy = \"its own rows\";\n"
+                + "        provider.changed();",
             "if (moved.some(key => String(key).startsWith(\"want:\")))\n"
-                + "            answersCome();",
+                + "            answersCome();\n"
+                + "        if (!moved.some(rowKey))\n"
+                + "            return;",
             "function onRunningChanged() {\n            provider.answersCome();",
             "function onParkedChanged() {\n            provider.answersCome();"]
             .filter(said => !view.includes(said)).join(" | ");

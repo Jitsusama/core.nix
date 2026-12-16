@@ -94,23 +94,29 @@ QtObject {
             Mycelium.turned(bare, (one, place) => place === "health" ? null : one.line),
             [["health", ["quay"]]]);
         // A cell's Return that leads with its answer is made of its session and of what
-        // it asks, each come to the shell apart from its row: kept with what it was made
-        // of, a row is named once that reads otherwise, one whose ask came after its
-        // session among them, which stood a Go To under a drawer saying Answer.
+        // it asks, each come to the shell apart from its row: noted with what it was made
+        // of, a row is named once that reads otherwise and forgotten as it's named, since
+        // let go it's made again and notes itself anew, a place left with none going too.
         Expect.same("a cell's answer is made of whether its session is heard and can be answered",
             [Mycelium.answerMade(false, false), Mycelium.answerMade(false, true),
                 Mycelium.answerMade(true, false), Mycelium.answerMade(true, true)],
             ["unheard", "unheard", "goes", "answers"]);
-        const owed = { cells: { reef: { address: "REEF01", line: "unheard" },
-                lamp: { address: "LAMP01", line: "goes" },
-                tide: { address: "TIDE01", line: "answers" },
-                kelp: { address: "KELP01", line: "goes" },
-                skiff: { address: "SKIF01", line: "unheard" } } };
-        const now = { REEF01: "unheard", LAMP01: "answers", TIDE01: "goes", KELP01: null,
-            SKIF01: "goes" };
-        Expect.same("the rows whose answer would be made of something else now, by place",
-            Mycelium.turned(owed, one => now[one.address]),
-            [["cells", ["lamp", "tide", "kelp", "skiff"]]]);
+        const kept = {};
+        for (const [key, address, line] of [["reef", "REEF01", "unheard"],
+            ["lamp", "LAMP01", "goes"], ["tide", "TIDE01", "answers"]])
+            Mycelium.noted(kept, "cells", key, { address: address, line: line });
+        Mycelium.noted(kept, "cell/KELP01", "kelp", { address: "KELP01", line: "goes" });
+        const now = { REEF01: "unheard", LAMP01: "answers", TIDE01: "goes", KELP01: null };
+        const made = one => now[one.address];
+        Expect.same("the rows whose answer would be made of something else now are named and "
+            + "forgotten, one its place holds no more with them, and named no second time",
+            [Mycelium.forgot(kept, made), Object.keys(kept), Object.keys(kept.cells),
+                Mycelium.forgot(kept, made)],
+            [[["cells", ["lamp", "tide"]], ["cell/KELP01", ["kelp"]]], ["cells"], ["reef"], []]);
+        // A key is the daemon's word, so one every object has is a row like any other.
+        Mycelium.noted(kept, "cells", "__proto__", { address: "LAMP01", line: "goes" });
+        Expect.same("a row keyed by a name every object has is noted and named as any is",
+            Mycelium.forgot(kept, made), [["cells", ["__proto__"]]]);
         // A kind a newer daemon serves is no place this shell knows, whatever it is called:
         // by a name every object has, as these, one read as a page, a list and a place of
         // the launcher's, and a watch was looked for where a function stood.

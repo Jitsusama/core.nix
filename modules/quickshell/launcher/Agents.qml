@@ -283,7 +283,7 @@ Provider {
     // that finds its session as it's pressed and says so where none has come (topGoTo),
     // which is all a Return can do of a session it knows nothing of. Left as served until
     // then, the foot said Answer and a Return stepped into its page (B3QV1X's ruling,
-    // 2026-12-14). What it's made of is kept with the row (answersOwed), since the
+    // 2026-12-14). What it's made of is kept with the row (answersKept), since the
     // session, what it asks and the row each come to the shell apart, so the row is made
     // again as any of them comes (answersCome).
     function placeAnswer(ready, key, one, row) {
@@ -291,8 +291,7 @@ Provider {
             return null;
         const address = String(row?.held?.address ?? "");
         const made = answerMade(address);
-        answersOwed[ready.place] = answersOwed[ready.place] ?? {};
-        answersOwed[ready.place][key] = { address: address, line: made };
+        Mycelium.noted(answersKept, ready.place, key, { address: address, line: made });
         if (made === "unheard")
             return sessionAct({ address: address, unheard: true }, "switch");
         // One whose ask his words here can't answer, a question with no choices to pick,
@@ -310,16 +309,17 @@ Provider {
     // The served act Return does on a cell that leads with its answer and is gone to instead,
     // as placeAnswer makes it, "" for every other row: its drawer's line names that one by
     // ↵, where it said Answer over a foot saying go to (a hand run, 2026-12-14). One whose
-    // session hasn't come is gone to as well, so its line says Go To until it has.
+    // session hasn't come is gone to as well, so its line says Go To until it has. Read
+    // as the Return is made (answerMade), so the two can't say otherwise of one moment.
     function placeReturns(row, acts) {
         if (acts[0]?.key !== "verb:agent:answer")
             return "";
-        const asking = sessionAt(String(row?.held?.address ?? ""));
-        return asking && answerable(asking) ? "" : "verb:agent:switch";
+        return answerMade(String(row?.held?.address ?? "")) === "answers" ? ""
+            : "verb:agent:switch";
     }
     // The rows that lead with an answer, by the place and the key each was made at, each
     // with its session's address and what its Return was made of (placeAnswer).
-    readonly property var answersOwed: ({})
+    readonly property var answersKept: ({})
     // Those whose Return would be made of something else now are let go with their acts,
     // so each is made again as it's next read, its Return what the session asks of him and
     // its drawer's line the same: the sessions' first hearing lets every row go
@@ -330,14 +330,21 @@ Provider {
     // on niri, 2026-12-15). One its place holds no more is forgotten, so a cell that
     // ended unheard is kept for no longer than its row is.
     function answersCome() {
-        const turned = Mycelium.turned(answersOwed, (one, place, key) =>
+        const turned = Mycelium.forgot(answersKept, (one, place, key) =>
             places.holds(place, key) ? provider.answerMade(one.address) : null);
-        for (const [place, keys] of turned) {
-            keys.forEach(key => delete answersOwed[place][key]);
-            if (Object.keys(answersOwed[place]).length === 0)
-                delete answersOwed[place];
-            places.remadeAt(place, keys);
-        }
+        let gone = 0;
+        for (const [place, keys] of turned)
+            gone += places.remadeAt(place, keys);
+        if (gone === 0)
+            return;
+        // A row made again for its Return alone says the line it said before, which tells
+        // the launcher nothing (Provider.qml's changedTo), and one found by typing is in
+        // no list of the top's. Said here, or the launcher listed the row it had, its foot
+        // saying go to, until his next key.
+        Report.say(`rows let go as what their answer is made of came: ${gone}`);
+        provider.changedWhy = "its own rows";
+        provider.changed();
+        provider.changedWhy = "";
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")

@@ -13,6 +13,7 @@
   making no longer says whether they hold anything, of those kept as a line or a step, are
   named by place, with those their place serves no more; a cell's answer is made of whether
   its session is heard and whether his words answer it, and the rows whose answer would be
-  made of something else now are named the same way; and
+  made of something else now are named once and forgotten as they're named, a place left
+  with none going with them and a key every object has kept as any other is; and
   every step the seam's own rows serve is one of the three
 ''

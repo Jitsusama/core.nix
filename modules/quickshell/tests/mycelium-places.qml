@@ -1106,10 +1106,13 @@ ShellRoot {
         Expect.same("a place holds a cell found apart from its watch, which serves none of it",
             [places.holds("cells", apart), places.serves("cells", apart),
                 places.holds("cells", "row:cells:cell:REEF01"),
-                places.holds("cells", "row:cells:cell:NONE01")], [true, false, true, false]);
-        Expect.same("named by its key it is let go, and made again as it's next found",
-            [places.remadeAt("cells", [apart]),
-                named(places.search("reef").rows, "Reef Wreck") !== stood], [1, true]);
+                places.holds("cells", "row:cells:cell:NONE01"),
+                places.holds("cell/NONE01", apart)], [true, false, true, false, false]);
+        Expect.same("named by its key it is let go, and made again as it's next found; a "
+            + "place that watches nothing lets none go",
+            [places.remadeAt("cell/NONE01", [apart]), places.remadeAt("cells", [apart]),
+                named(places.search("reef").rows, "Reef Wreck") !== stood,
+                places.remadeAt("cells", [apart])], [0, 1, true, 1]);
         const wreck = named(places.search("reef").rows, "Reef Wreck");
         theLauncher.walked = null;
         theLauncher.left = { typed: "reef" };

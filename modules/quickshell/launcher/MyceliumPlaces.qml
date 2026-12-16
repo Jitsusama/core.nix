@@ -1038,14 +1038,14 @@ Scope {
     }
     // The rows named of one place are let go with the acts kept for them, the rest kept as
     // made, so each is made again as it's next read: for a maker that knows which rows read
-    // what has come since, as Agents does those made before their session was heard. Says
-    // how many it let go.
+    // what has come since, as Agents does those made before their session was heard. One
+    // a search found apart from the watch is let go with them. Says how many it let go.
     function remadeAt(place, keys) {
         const ready = place === top.place ? top : watched[place];
         if (actsHeld[place] !== undefined)
             for (const key of keys)
                 delete actsHeld[place][key];
-        const gone = ready?.letGo(keys) ?? 0;
+        const gone = (ready?.letGo(keys) ?? 0) + (ready?.foundLetGo(keys) ?? 0);
         if (gone > 0)
             moved += 1;
         return gone;
