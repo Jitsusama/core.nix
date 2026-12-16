@@ -27,6 +27,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import type { CarriedWork } from "../../jobs/index.ts";
+import { timerOf } from "../priority/only-timer.ts";
 import { callShellNow } from "./darwin-ps.ts";
 import { endOf, outputOf, rollIfFull } from "./kept.ts";
 import { isMissing } from "./kept-removal.ts";
@@ -103,10 +104,15 @@ export function isCarriedShell(work: unknown): work is CarriedShell {
  * What any machine runs a carried call again from, where it says it is
  * a timer; nothing for any other call, and for one whose word of it
  * doesn't read, which is then carried as the plain call it also is.
+ * Its command is judged a timer here too: a record's word alone would
+ * have a build beside a well-formed `timer` claim no heavy work and
+ * be stopped by a carry unnamed.
  */
 export function timerOfCarried(work: CarriedShell): TimerWork | undefined {
 	const timer: unknown = work.timer;
-	return isTimerWork(timer) ? timer : undefined;
+	return isTimerWork(timer) && timerOf(timer.command) !== undefined
+		? timer
+		: undefined;
 }
 
 /** How a carried call's watch ended. */

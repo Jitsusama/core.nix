@@ -277,10 +277,17 @@ function isEntry(entry: unknown, type: string): boolean {
 	);
 }
 
+/** A job's id as a host gives one: letters, digits, `_` and `-`. */
+const PLAIN_ID = /^[\w-]{1,64}$/;
+
 function isCarriedJob(value: unknown): value is CarriedJob {
 	const work = field(value, "work");
+	const id = field(value, "id");
 	return (
-		typeof field(value, "id") === "string" &&
+		// Its id names the file its output is kept in, so it is a plain
+		// word: one from a log a fenced command wrote could climb folders.
+		typeof id === "string" &&
+		PLAIN_ID.test(id) &&
 		typeof field(value, "kind") === "string" &&
 		typeof field(value, "label") === "string" &&
 		typeof field(work, "kind") === "string"
@@ -468,7 +475,9 @@ function outcomeOf(
 	session: string,
 	at: number,
 ): JobOutcome | undefined {
-	const took = spoken(at - work.startedAt);
+	// A timer run again counts from its first start, on whichever
+	// machine that was, as the run that took it up there would have.
+	const took = spoken(at - (timerOfCarried(work)?.startedAt ?? work.startedAt));
 	// The command doesn't travel, so its output is read as a dump when the
 	// process that started it said it prints one, when its label does, or
 	// when its own lines read as one; a credential by its value or shape.

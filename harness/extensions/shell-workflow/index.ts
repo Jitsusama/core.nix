@@ -186,7 +186,16 @@ function isToolContext(ctx: object): ctx is ExtensionToolContext {
 /**
  * `ctx` as a tool's call is given one, for a command no call of the
  * model's started: it reads the session as `ctx` does, each property
- * still read as it is asked for, and runs no other tool.
+ * still read as it is asked for, and runs no other tool. pi makes its
+ * context an object of own getters and copies it the same way for a
+ * command's (its runner's `createCommandContext`).
+ *
+ * Such a command passes no `tool_call` guard, since no call of the
+ * model's carries it: the fence and the ssh guard hold, as they are
+ * laid by the bash that runs it, and what else refuses a command by
+ * its words never sees it. So the timer's shape
+ * (lib/internal/priority/only-timer.ts) is the only gate on what is
+ * run this way, and widening that shape widens what runs unguarded.
  */
 function forNoCall(ctx: ExtensionContext): ExtensionToolContext {
 	const context = Object.defineProperties(
@@ -264,20 +273,29 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// left that wait for it: the jobs' keeper may take them up, as its
 	// own start runs, before this extension's has.
 	let standing: ExtensionContext | undefined;
-	const onceStanding: ((ctx: ExtensionContext) => void)[] = [];
+	const onceStanding: {
+		readonly run: (ctx: ExtensionContext) => void;
+		readonly reject: (error: unknown) => void;
+	}[] = [];
+	// The bash each timer was run again by, under its signal: its carry
+	// within the machine is that bash's to say, and a reload retires
+	// the one this extension holds while the timer sleeps on.
+	const ranBy = new WeakMap<AbortSignal, AgentBash>();
 	takesUpCarried(pi.events, TIMER_WORK, (work) =>
 		takeUpTimer(work, {
 			label: labelOf,
 			// Asked as its run ends, which is after this session started.
 			session: () => session ?? "carried",
-			carryOf: (signal) => bash?.carryOf(signal),
+			carryOf: (signal) => ranBy.get(signal)?.carryOf(signal),
 			run: (command, timeout, signal) =>
 				new Promise((resolve, reject) => {
 					// Never throws: it may run inside this session's start.
 					const run = (ctx: ExtensionContext) => {
 						try {
 							if (!toldHost(ctx)) throw new Error(FENCE_UNSAID);
-							bashFor(ctx)
+							const ran = bashFor(ctx);
+							ranBy.set(signal, ran);
+							ran
 								.execute(
 									`timer-${randomUUID()}`,
 									{ command, ...(timeout !== undefined ? { timeout } : {}) },
@@ -291,24 +309,31 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 						}
 					};
 					if (standing) run(standing);
-					else onceStanding.push(run);
+					else onceStanding.push({ run, reject });
 				}),
 		}),
 	);
 	pi.on("session_start", async (_event, ctx) => {
 		session = sessionKeyOf(ctx);
-		// Before any command: every pi it starts compiles where the fence
-		// can't write (compile-cache-place.ts).
-		keepCompileCacheOutOfReach(sessionEnv(ctx));
-		// What node compiled into pi's state and nothing used for a week
-		// goes, at most once a day and with nothing waiting on it: a
-		// walk of every entry is long, and never rejects.
-		void ageCompiledInState(stateDir("node-compile-cache"));
-		retireBash();
-		bashFor(ctx);
-		toldHost(ctx);
+		try {
+			// Before any command: every pi it starts compiles where the
+			// fence can't write (compile-cache-place.ts).
+			keepCompileCacheOutOfReach(sessionEnv(ctx));
+			// What node compiled into pi's state and nothing used for a
+			// week goes, at most once a day and with nothing waiting on it:
+			// a walk of every entry is long, and never rejects.
+			void ageCompiledInState(stateDir("node-compile-cache"));
+			retireBash();
+			bashFor(ctx);
+			toldHost(ctx);
+		} catch (error) {
+			// No bash stands, so each timer waiting on one is said as
+			// stopped, with why, rather than listed as running for ever.
+			for (const { reject } of onceStanding.splice(0)) reject(error);
+			throw error;
+		}
 		standing = ctx;
-		for (const run of onceStanding.splice(0)) run(ctx);
+		for (const { run } of onceStanding.splice(0)) run(ctx);
 		tell = ctx.hasUI ? (why) => ctx.ui.notify(why, "warning") : onStderr;
 		sshGuard.start();
 		if (

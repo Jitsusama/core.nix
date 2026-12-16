@@ -127,7 +127,7 @@ describe("the jobs an ordered carry is told its close stops", () => {
 	it("is no timer run again where the session lands, which nothing stops for good", () => {
 		expect(
 			told([{ id: "j1", kind: "shell", label: "sleep 600", again: true }]),
-			"named as no wait, so no end is written and none is said",
-		).toEqual([{ id: "j1", label: "sleep 600", waits: false }]);
+			"named as no wait, so no end is written, and as run again, so a carry that left nothing of it names it",
+		).toEqual([{ id: "j1", label: "sleep 600", waits: false, again: true }]);
 	});
 });

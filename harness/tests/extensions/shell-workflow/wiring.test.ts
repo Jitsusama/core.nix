@@ -217,15 +217,18 @@ describe("the registered bash", () => {
 // the minute was killed as the run ended, and its result never came.
 describe("a run that ends with its prompts", () => {
 	const started: JobSpec[] = [];
+	// Stops what a case's job still runs once it has read it.
+	let stop: AbortController;
 
 	beforeEach(() => {
 		started.length = 0;
+		stop = new AbortController();
 		announceJobHost(bus, {
 			start: (spec) => {
 				started.push(spec);
 				return {
 					id: "j1",
-					signal: new AbortController().signal,
+					signal: stop.signal,
 					finish: () => undefined,
 					onDelivered: () => undefined,
 					withdraw: () => false,
@@ -267,6 +270,34 @@ describe("a run that ends with its prompts", () => {
 		).toContain("background command j1");
 		expect(started, "one job holds the command").toHaveLength(1);
 	});
+
+	it("hands a timer's job its time limit, for the machine that runs it again", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const before = Date.now();
+
+		await tool?.execute(
+			"t4",
+			{ command: "sleep 600", timeout: 900, background: true },
+			undefined,
+			undefined,
+			ctx(),
+		);
+		const work = started[0]?.carry?.anywhere?.();
+		stop.abort();
+
+		expect(work).toEqual({
+			kind: TIMER_WORK,
+			command: "sleep 600",
+			startedAt: expect.any(Number),
+			deadline: expect.any(Number),
+		});
+		const limit = Number(work?.deadline) - Number(work?.startedAt);
+		expect(limit, "fifteen minutes from its start").toBe(900_000);
+		expect(
+			Number(work?.startedAt) >= before,
+			`started as the call was made: ${work?.startedAt} against ${before}`,
+		).toBe(true);
+	});
 });
 
 // 16 December 2026: ninety-one sessions had waits out, most of them a
@@ -280,11 +311,11 @@ describe("a timer a carry to another machine left", () => {
 	});
 
 	/** A job as the jobs' keeper adopts one, keeping its end. */
-	function adopted() {
+	function adopted(stop = new AbortController()) {
 		const outcomes: JobOutcome[] = [];
 		const job: Job = {
 			id: "j5",
-			signal: new AbortController().signal,
+			signal: stop.signal,
 			finish: (outcome) => void outcomes.push(outcome),
 			onDelivered: () => {},
 			withdraw: () => false,
@@ -314,6 +345,60 @@ describe("a timer a carry to another machine left", () => {
 				),
 			},
 		]);
+	});
+
+	it("is run again at once where the session already stands", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const taking = offerCarried(bus, left("sleep 600; echo late"));
+		const { job, outcomes } = adopted();
+
+		taking?.start(job);
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.summary).toContain("exited 0");
+		expect(outcomes[0]?.summary).toContain("late");
+	});
+
+	it("is run again under what is left of its time limit", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		// An hour's sleep begun a second ago, its limit a second off.
+		const taking = offerCarried(bus, {
+			kind: TIMER_WORK,
+			command: "sleep 3600; echo never",
+			startedAt: Date.now() - 1000,
+			deadline: Date.now() + 1000,
+		});
+		const { job, outcomes } = adopted();
+
+		taking?.start(job);
+		await until("its end is said", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.failed, "ended by its limit").toBe(true);
+		expect(outcomes[0]?.summary).toContain("Command timed out after 1 seconds");
+	});
+
+	it("keeps its carry within the machine through a reload", async () => {
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const stop = new AbortController();
+		const taking = offerCarried(bus, {
+			kind: TIMER_WORK,
+			command: "sleep 3600",
+			startedAt: Date.now(),
+		});
+		taking?.start(adopted(stop).job);
+		await until("its shell is kept", () => taking?.carry?.what() !== undefined);
+
+		// A reload: the bash that ran it is retired, and another stands.
+		await sessionStart?.({ type: "session_start" }, ctx());
+		const work = taking?.carry?.what();
+		stop.abort();
+
+		expect(work, "still said by the bash that runs it").toEqual(
+			expect.objectContaining({
+				kind: "shell",
+				timer: expect.objectContaining({ command: "sleep 3600" }),
+			}),
+		);
 	});
 
 	it("is not taken up where what the log says reads as more than a timer", () => {

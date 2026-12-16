@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { answerWaits, type JobWait } from "../../../lib/jobs/waits.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { quietFor } from "../../support/until.ts";
 import {
 	fixture,
 	noNode,
@@ -161,8 +162,9 @@ describe("the jobs a session's presence says it waits on", () => {
 		emit("jobs:taken-up:v1", { ...takenUp, waits: true });
 		emit("jobs:waits:v1", { session, waits: [laid] });
 		expect(presence()?.waits).toEqual([laid]);
-		// A real pause: the test is that nothing is claimed in it.
-		await new Promise((done) => setTimeout(done, 50));
+		// A claim is made within a turn of the loop of the word that
+		// asks for one, so five of ten milliseconds would show it.
+		await quietFor(10);
 		expect(ownBoard(), "a lease would refuse its carry").toEqual([]);
 
 		// The same call taken up with no such word is read by its label.

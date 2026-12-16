@@ -34,7 +34,8 @@ export const carryNoteBy =
  * shell job's label is read when its command wasn't kept among
  * `waiting`, the calls judged waits as they were handed off. A job its
  * keeper runs again where the session lands, as a timer is, is no
- * wait the carry stops for good, so it is named as none. `leave`
+ * wait the carry stops for good, so it is named as none, and said
+ * `again` for a carry that finds nothing was left of it. `leave`
  * asks the jobs' keeper to write the ends of those it stops; a session
  * that can't be named is asked of nobody.
  */
@@ -53,6 +54,7 @@ export function carryJobs(
 					job.kind === "shell" && job.again !== true
 						? waits.has(job.id) || undefined
 						: false,
+				...(job.again === true ? { again: true } : {}),
 			}));
 		},
 		leave: (ends) => {

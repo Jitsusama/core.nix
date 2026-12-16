@@ -159,9 +159,13 @@ export interface JobHost {
 	 * The running jobs that hold a move, since they can't be carried, or
 	 * whose work `carriable` refuses, as a host restart refuses all but
 	 * the shell's. Optional, so a host from before it holds a move on all
-	 * `pending`.
+	 * `pending`. Where the session is `leaving` the machine, a job whose
+	 * work any machine takes up holds nothing.
 	 */
-	holds?(carriable?: (work: CarriedWork) => boolean): readonly JobHold[];
+	holds?(
+		carriable?: (work: CarriedWork) => boolean,
+		leaving?: boolean,
+	): readonly JobHold[];
 	/**
 	 * The jobs whose work is still under way, oldest first: not those
 	 * finished with results waiting to be said. Optional, so a host from

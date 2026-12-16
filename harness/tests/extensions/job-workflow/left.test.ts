@@ -278,6 +278,16 @@ describe("a timer's call, as a carry leaves it", () => {
 		]);
 	});
 
+	it("holds no carry that leaves the machine, and still holds a move within it", async () => {
+		// Said laid again and then refused each order, a mover orders it
+		// for ever (our own council, 16 December).
+		const { session, id } = await sleeping();
+		const host = findJobHost(session.events);
+
+		expect(host?.holds?.(undefined, true)).toEqual([]);
+		expect(host?.holds?.()).toEqual([{ id, kind: "shell", label: LABEL }]);
+	});
+
 	it("is left as its command and first start, and run again under its id with the sleep it has left", async () => {
 		const { session, id } = await sleeping();
 

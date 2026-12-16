@@ -32,6 +32,17 @@ describe("a command that is only a timer", () => {
 		["sleep 5m && echo due", 300, " && echo due"],
 		["sleep 1.5h\ndate", 5400, "\ndate"],
 		["  sleep 2d ; echo two days", 172_800, " ; echo two days"],
+		[
+			`sleep 60; date -u '+%F %T'; date -u -d "08:00" +%s; date -Iseconds`,
+			60,
+			`; date -u '+%F %T'; date -u -d "08:00" +%s; date -Iseconds`,
+		],
+		[
+			'sleep 60; echo "woke $n of $total at $(date -u +"%H:%M"), rc=$?"',
+			60,
+			'; echo "woke $n of $total at $(date -u +"%H:%M"), rc=$?"',
+		],
+		["sleep 60; echo 'a | b; c > d'", 60, "; echo 'a | b; c > d'"],
 	])("reads %j as one", (command, seconds, rest) => {
 		expect(timerOf(command)).toEqual({ seconds, rest });
 	});
@@ -58,6 +69,37 @@ describe("a command that is only a timer", () => {
 		'sleep 60; echo "a"; rm -rf x; echo "b"',
 		"sleep 60; echo `touch x`",
 		"sleep 60; echo $(touch x)",
+		// A step that says and then hands on to a command that reads.
+		"sleep 60; echo x | cat /tmp/result",
+		"sleep 60; echo x || tail -5 run.log",
+		"sleep 60; echo a | sleep 3000; date",
+		"sleep 5; echo watching | tail -f build.log",
+		"sleep 60; echo x & cat state",
+		"sleep 60; echo x < state",
+		"sleep 60; (cat state); echo x",
+		"sleep 60; echo x; { cat state; }",
+		// A substitution that runs more than `date`.
+		'sleep 30; echo "$(date ; cat state)"',
+		'sleep 30; echo "$(date | cat state)"',
+		'sleep 30; echo "$(date && cat state)"',
+		"sleep 30; echo $(date\ncat state)",
+		'sleep 30; echo "$(date -u +%s $(cat state))"',
+		'sleep 30; echo "$(dated)"',
+		// A quote paired to hide a step.
+		'sleep 60; echo "$(date +"%H"); cat x; echo "$(date)"',
+		// A variable worked on, or arithmetic, which may run what it holds.
+		// Bash's own `${}`, written in two so no template is misread.
+		['sleep 60; echo "$', '{x:=$(cat state)}"'].join(""),
+		"sleep 60; echo $((n + 1))",
+		// A word `date` reads a file by, or sets the clock by.
+		"sleep 60; date -f /etc/hostname",
+		"sleep 60; date -r run.log",
+		"sleep 60; date --file=/etc/hostname",
+		"sleep 60; date --set=12:00",
+		"sleep 60; date 11230440",
+		'sleep 60; echo "$(date -f /etc/hostname)"',
+		'sleep 60; echo "$(date -s 12:00)"',
+		"sleep 60; date -d",
 		// Not a sleep at its start.
 		"date; sleep 60",
 		"cd /tmp && sleep 60",

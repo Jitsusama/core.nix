@@ -331,7 +331,11 @@ when a reopen replaced that pi a minute later.
   lands offers the work on `jobs:take-up:v1` and runs it under the
   id it had, saying no end and spending no turn. A job taken up so
   is said on `jobs:taken-up:v1` with `waits: true`, so the mesh
-  claims no lease for it whatever its label reads as.
+  claims no lease for it whatever its label reads as. Such a job
+  holds no carry that leaves the machine (`holds(carriable, true)`),
+  whether or not its shell can be kept: the record runs it again.
+  It still holds a move within the machine where its shell can't
+  be kept, since nothing there reads the record.
 - A signal ends the pi without its children, so a pi signalled during
   its move carries nothing.
 - **Released:** a hosted conversation moving back to plain pi (a

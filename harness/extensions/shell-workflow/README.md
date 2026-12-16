@@ -565,24 +565,46 @@ when its timer was due and spends no turn on its move.
 - **What reads as a timer** is a closed list of shapes
   (`lib/internal/priority/only-timer.ts`), never a guess from words:
   one `sleep` of a plain number, with a unit of `s`, `m`, `h` or `d`
-  at most, then only `date` and `echo` steps, whose only
-  substitution is a `$(date …)`. It is judged by the whole command,
-  never by the job's label, which is cut at sixty characters.
-  Anything else that only waits (a loop polling a file, a `tail`, a
-  script) is stopped by the carry and named to the session as before.
+  at most, then only `date` and `echo` steps joined by `;`, `&&` or
+  a new line, whose only substitution is a `$(date …)` holding one
+  `date` and nothing else. It is read forwards, each word matched to
+  the shape, so a pipe, an `||`, a `&`, a redirect, a bracket, a
+  `${}` or a second command inside the substitution leaves it no
+  timer. A `date` takes a format, `-u`, `-R`, an `-I`, or `-d` with
+  one word: never `-s`, which sets the clock, nor `-f` or `-r`,
+  which read a file. It is judged by the whole command, never by the
+  job's label, which is cut at sixty characters. Anything else that
+  only waits (a loop polling a file, a `tail`, a script) is stopped
+  by the carry and named to the session as before.
+- **Run with no call of the model's.** A timer run again passes no
+  guard that reads a command as the model asks for it, since nothing
+  asks: the fence and the ssh guard still hold, laid by the bash
+  that runs it. The shape above is so the only gate on what runs
+  this way, and is kept that narrow for it.
 - **Judged again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so what its record
   names is run only where it reads as a timer there too; anything
   else is said as not taken up.
 - **A sleep spent on the way** runs as `sleep 0`, so what follows it
   is still said. A limit that passed on the way is said as the limit
-  would have said it, and nothing is run.
+  would have said it, and nothing is run. What is left is counted by
+  the landing machine's clock against a start the first machine's
+  clock wrote, so the two are trusted to agree: a machine whose
+  clock runs a minute fast wakes its timer a minute early.
+- **Only an ordered carry leaves it.** The person's own Carry of a
+  session to another machine goes by another road, which writes no
+  such record yet: it still stops a timer, unsaid. And where an
+  ordered carry can leave nothing, as for a session nobody can name,
+  the timer is named in the carry's note as a wait it stopped.
 - **Within its machine** it moves as any kept command does, still
   sleeping in the shell it had, with the timer beside its shell's
   record so its next carry may be to another machine.
 - **Where the machine it lands on runs a harness from before this,**
   nothing answers for the timer and the session is told it could not
-  be taken up, which begins its turn as a stopped wait did.
+  be taken up, which begins its turn as a stopped wait did. The
+  machine it leaves judges it movable all the same, so a fleet takes
+  this harness on every machine before a mover is let to count on
+  it.
 
 ## Limits
 
