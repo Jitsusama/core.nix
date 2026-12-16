@@ -165,15 +165,7 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
-	const waits = renderWaits(
-		waitsOnOne({
-			mesh: stateDir("mesh-workflow"),
-			sessions: sessionsDir(),
-			index: backupIndexPath(),
-			now: opts.now,
-			days: SENSED_DAYS,
-		}),
-	).replace(/^#/gm, "##");
+	const waits = waitsSection(opts.now);
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -290,6 +282,29 @@ export async function whileBusy<T>(
 			);
 			await wait(ms);
 		}
+	}
+}
+
+/**
+ * The waits on one named cell or machine, as the report's last section.
+ * It comes after everything else is made and is the newest part, so a
+ * failure in it is said in its place rather than costing the morning
+ * its whole report.
+ */
+function waitsSection(now: number): string {
+	try {
+		return renderWaits(
+			waitsOnOne({
+				mesh: stateDir("mesh-workflow"),
+				sessions: sessionsDir(),
+				index: backupIndexPath(),
+				now,
+				days: SENSED_DAYS,
+			}),
+		).replace(/^#/gm, "##");
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Waits on One Named Cell or Machine\n\nNot counted this time: ${why}\n`;
 	}
 }
 
