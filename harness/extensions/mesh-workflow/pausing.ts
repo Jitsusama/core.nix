@@ -29,7 +29,12 @@
  *   ended, every tree it holds and its own file are put in its quest's
  *   handover with a done file saying so (carrying.ts), and then it
  *   closes as Close does. A run that starts from then on is ended, so
- *   the file carried is the whole session. A carry that fails leaves it
+ *   the file carried is the whole session. Before that file is copied
+ *   the jobs' keeper is asked to write in it the end of each
+ *   background command that only waits, which the close stops, so the
+ *   session's start where it lands says each in a turn of its own
+ *   (lib/jobs/leaving.ts); what was written is taken back where the
+ *   carry doesn't go. A carry that fails leaves it
  *   open, saying why, so nothing is lost. A Carry pressed while one is
  *   already under way, the person's or one the node ordered, is left to
  *   that one, which closes the session once it has carried: it neither
@@ -91,6 +96,8 @@ import {
 	unhandedWindow,
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
+import type { OrderedCarryHost } from "./ordered-carry.ts";
+import { stoppedEnds, waitsAmong } from "./peer/carry-stops.ts";
 
 /**
  * Why a Park is refused where no park watch answers: one starts only for
@@ -146,6 +153,13 @@ export interface PausingHost {
 	 * settling once its done file is written.
 	 */
 	readonly carry: (to: string) => Promise<void>;
+	/**
+	 * The background jobs running as it closes, and how the end of each
+	 * wait among them is left in its log before that is carried, both
+	 * as an ordered carry is given them; left out, nobody is asked.
+	 */
+	readonly stopping?: OrderedCarryHost["stopping"];
+	readonly leave?: OrderedCarryHost["leave"];
 	/** The machine a carry under way takes its work to, if one is. */
 	readonly carryUnderWay: () => string | undefined;
 	/**
@@ -298,6 +312,9 @@ export function createPausing(host: PausingHost): Pausing {
 	let closing: CarriedClose | undefined;
 	// Whether a Carry is at its carrying, between its latch and its close.
 	let leaving = false;
+	// Takes back what the Carry that last went left of its waits' ends,
+	// for its node saying it never left.
+	let unleave: (() => void) | undefined;
 	// Whether a pause waits in its inbox, unread, as it starts.
 	let pauseAhead = false;
 	// When the run in progress began, unknown until one begins here.
@@ -561,17 +578,27 @@ export function createPausing(host: PausingHost): Pausing {
 			host.tell(
 				`Carrying this session's work to ${to}, from outside this window.`,
 			);
+			// This Carry's own, until it has gone: the one before it may be
+			// said never to have left while this one carries.
+			let left: (() => void) | undefined;
 			try {
-				await host.carry(to).finally(() => {
-					leaving = false;
-				});
+				// Asked before the log is copied, so each end is in the copy;
+				// with no wait to stop too, for a result not yet said.
+				left = host.leave?.(
+					stoppedEnds(waitsAmong(host.stopping?.() ?? []), to),
+				);
+				await host.carry(to);
 			} catch (error) {
+				left?.();
 				carrying = false;
 				host.tell(
 					`This session's work couldn't be carried to ${to}, so it stays open: ${error instanceof Error ? error.message : String(error)}`,
 				);
 				return;
+			} finally {
+				leaving = false;
 			}
+			unleave = left;
 			host.tell(`Carried to ${to}; closing.`);
 			closing = closeCarried({
 				to,
@@ -601,6 +628,8 @@ export function createPausing(host: PausingHost): Pausing {
 			// A Carry under way looks at the mark of the one before it, which
 			// is the one that never left: its own latch stays.
 			if (!leaving) carrying = false;
+			unleave?.();
+			unleave = undefined;
 			closing?.neverLeft();
 			closing = undefined;
 		},
