@@ -8144,6 +8144,16 @@ ShellRoot {
         same("and a filter holds it among For You's rows, after what needs him",
             now.filterable().map(row => row.name),
             ["Sign In", "Say Yes", "Read D", "Read A", "Read B"]);
+        // Might Interest You stands its kinds in the design's order however
+        // they came: what to look at, then to try, then to read.
+        const given = (kind, name) => ({ row: { key: `agent:${kind}:${name}`, name: name,
+            forYou: { kind: kind, source: "sessions" } },
+            thing: { kind: kind, since: Date.now(), due: null } });
+        agents.forYou = [given("read", "Read the Note"), given("try", "Try the Portal")];
+        same("Might Interest You holds what to look at, then to try, then to read",
+            now.waitingRows()[2].verbs().map(one => one.name),
+            ["To Look At", "To Try", "To Read"]);
+        agents.forYou = [];
         WaitingOnYou.now = [];
         now.lookTexts = {};
         laid();
