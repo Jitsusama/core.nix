@@ -4,4 +4,7 @@
 beside it so the file that counts a link's frames stays short: each
 kind's frames and bytes and their whole, what is counted as passed on
 for another machine, what is shared by its quest, and which quests
-are kept by name.
+are kept by name. And what a link's end keeps as received: a line
+read whole, two in one read, nothing for a read that fails, a line
+the link's end cut short, and the sum of two tallies, one kept
+before it was counted saying none.
