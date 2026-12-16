@@ -32,6 +32,7 @@ import { keepCarried } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
+	saidElsewhereBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -66,9 +67,9 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** The quest's change, found merged onto trunk as `stands` says. */
-function merged(stands: Partial<Stands> = {}): void {
-	keepProposed(dir, QUEST, [PULL]);
+/** The quest's change, kept in `into`, found merged onto trunk as `stands` says. */
+function merged(stands: Partial<Stands> = {}, into = dir): void {
+	keepProposed(into, QUEST, [PULL]);
 	const [change] = ownChanges(dir, QUEST);
 	if (change === undefined) throw new Error("the change is not kept");
 	keepStands(change, {
@@ -155,6 +156,21 @@ describe("a change found on trunk that nobody said landed", () => {
 
 		expect(second.landings).toEqual([]);
 		expect(second.told).toEqual([]);
+	});
+
+	// Its own machine says it landed; said from every machine that reads
+	// its file, one landing would be told as many times as it has readers.
+	it("is never said from here where another machine said it proposed the change", async () => {
+		merged({}, saidElsewhereBeside(dir));
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect([
+			ownChanges(dir, QUEST).map((one) => [one.url, one.stands?.onTrunk]),
+			landings,
+			told,
+		]).toEqual([[[PULL, true]], [], []]);
 	});
 
 	it("is left unsaid until ten minutes have passed since it merged", async () => {
