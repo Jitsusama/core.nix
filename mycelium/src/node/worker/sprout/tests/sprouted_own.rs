@@ -11,6 +11,7 @@ use super::ended::{SHARED, answers_to};
 use super::ends_with::{goes_unasked, lane};
 use super::*;
 use crate::node::Shared;
+use crate::node::ended::lost::{Telling, relayed_in};
 
 /// How long an answer of the worker socket is waited for: twice the
 /// five minutes a sprout's asker is kept for its lane's session,
@@ -241,6 +242,107 @@ async fn a_lane_that_ended_is_told_no_more() {
         told(&skiff).await,
         lanes(&json!([])),
         "one this node relayed an end of is told no more"
+    );
+}
+
+/// What 4UHC5Q is answered where the end it asked of the lane it
+/// sprouted on tern went to the link and no answer came.
+const UNANSWERED: &str = "7e7e7e7e may still end on tern, since the end went to the link to it: \
+                          the link to tern dropped before it answered";
+
+/// When skiff tells its cell the end of its one lane, on tern, was
+/// asked, having told that lane and no other with `address`.
+async fn end_asked_of_its_lane(skiff: &Shared<Memory>, address: &Value) -> jiff::Timestamp {
+    let told = told(skiff).await;
+    let asked = told.pointer("/Ok/SproutedOwn/lanes/0/end_asked");
+    let asked = asked.and_then(Value::as_str).map(str::parse);
+    let Some(Ok(asked)) = asked else {
+        panic!("wanted the lane told with when its end was asked, a time: {told}");
+    };
+    let lane = json!({"machine": "tern", "held": "7e7e7e7e", "address": address,
+                      "end_asked": asked});
+    assert_eq!(told, lanes(&json!([lane])), "the one lane, whole");
+    asked
+}
+
+// An end that went to the link and was not answered may have taken
+// the lane or left it running, and this node can't tell which. A
+// lane left out then is one its cell never ends and never hears of,
+// so it is told still, with when its end was asked, and the same by
+// what a node started again reads of the file this one kept.
+#[tokio::test]
+async fn a_lane_beside_whose_end_went_unanswered_is_told_with_when_it_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let kept = dir.path().join("lost-asked.jsonl");
+    let read_anew = |skiff: &mut Shared<Memory>| {
+        let told = crate::node::idle::Told::keeping_in(dir.path().join("lost-told.jsonl"));
+        let relayed = relayed_in(&kept, jiff::Timestamp::now());
+        skiff.lost = Arc::new(Telling::keeping(told, relayed));
+    };
+    read_anew(&mut skiff);
+    sprouts_on_tern(&skiff).await;
+    skiff.asks.dropping_unanswered_as("tern");
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let before = jiff::Timestamp::now();
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "the end goes to the link and no answer comes"
+    );
+    let asked = end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await;
+    let off = asked.duration_since(before).abs();
+    assert!(
+        off < jiff::SignedDuration::from_hours(1),
+        "wanted the end said as asked about when it was, and it is {off:?} off: {asked}"
+    );
+
+    read_anew(&mut skiff);
+    assert_eq!(
+        end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await,
+        asked,
+        "what a node started again reads of the file tells the same time"
+    );
+}
+
+// An end asked again that the lane's machine answers settles the
+// one that went unanswered: the lane ended, and is told no more.
+#[tokio::test]
+async fn a_lane_beside_whose_unanswered_end_is_answered_since_is_told_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    skiff.asks.dropping_unanswered_as("tern");
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "the end goes to the link and no answer comes"
+    );
+    end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await;
+
+    let _ends = skiff.asks.ending_as("tern", "7e7e7e7e", None);
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Ok": {"Ended": {"machine": "tern", "held": "7e7e7e7e", "ending": "gently"}}})],
+        "tern answers the end asked again"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "a lane whose end its machine answered is told no more"
+    );
+
+    skiff.asks.dropping_unanswered_as("tern");
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "an end asked once more goes unanswered"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "and the lane tern answered as ended stays told no more"
     );
 }
 
