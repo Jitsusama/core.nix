@@ -1,0 +1,279 @@
+/**
+ * A hypha a cell asked for is held as the person's where a line of
+ * their own stands in the log of any session on it, and not only in
+ * the log of the session that closes it.
+ *
+ * A hypha's record names its asker for good, so the closing session's
+ * log was read for a line of theirs as it closed. Work they took up
+ * by writing in another session on the hypha still closed on a
+ * session's word: the closing session's own log held no line of
+ * theirs. A session on the hypha whose log is not on this machine
+ * can't be read, and what can't be read is held as theirs.
+ */
+
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { automatedText } from "../../../../lib/internal/automated.ts";
+import { sessionsDir } from "../../../../lib/internal/paths.ts";
+import { sessionFileName } from "../../../../lib/internal/session/rollover.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
+import { aHomeEachCase } from "../../support/held-rows.ts";
+import { refused, succeeded } from "../_helpers.ts";
+import { theirSession } from "../support/their-session.ts";
+
+/** Why a session says it closes a hypha with something open. */
+const WHY = "no longer wanted";
+
+/** Another session on the hypha, by its id. */
+const ANOTHER = "0e9a51c2-77aa-4c1d-9d3e-5b6f2a1c8e04";
+
+/** A line the person writes. */
+const THEIRS = "and mend the far gate too";
+
+/** What the harness says to a session under its own header. */
+const HARNESS_SAID = automatedText("a peer answered", "the gate is green");
+
+aHomeEachCase("any-session-");
+
+let root: string;
+
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "any-session-hyphae-"));
+	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
+});
+
+afterEach(() => {
+	rmSync(root, { recursive: true, force: true });
+	vi.unstubAllEnvs();
+});
+
+/**
+ * A hypha whose record names a cell as its asker, made and loaded in
+ * a session whose own log holds no line of the person's: the verbs
+ * asked of that session, the row it raised and the hypha's README.
+ */
+async function aCellsHypha() {
+	const { state, act, row } = theirSession(root, [], true);
+	const made = succeeded(await act({ action: "create", title: "Calm Water" }));
+	const readme = (made.details as { path: string }).path;
+	writeFileSync(
+		readme,
+		readFileSync(readme, "utf8").replace(/^id: /mu, "asker: CELL42\nid: "),
+	);
+	const retire = () =>
+		act({ action: "retire", id: state.questId ?? "", reason: WHY });
+	return { state, act, row, readme, retire };
+}
+
+/** Have the README at `readme` list the session `id` among its hypha's. */
+function alsoOn(readme: string, id: string = ANOTHER) {
+	const kept = readFileSync(readme, "utf8");
+	const listed = kept.replace(
+		/^sessions:(?: \[\])?\n/mu,
+		`sessions:\n  - id: ${id}\n    status: detached\n`,
+	);
+	expect(listed, "the README lists no sessions to add one to").not.toBe(kept);
+	writeFileSync(readme, listed);
+}
+
+/**
+ * Have the hypha of the README at `readme` list the session `id` as
+ * another machine does, in the file it keeps beside the README.
+ */
+function alsoOnFromAfar(readme: string, id: string = ANOTHER) {
+	const beside = join(dirname(readme), "attachments");
+	mkdirSync(beside, { recursive: true });
+	writeFileSync(
+		join(beside, "sessions-from-osprey.json"),
+		JSON.stringify({ sessions: [{ id }], gone: [] }),
+	);
+}
+
+/** Where this machine keeps the log of the session `id`. */
+const logOf = (id: string) =>
+	join(sessionsDir(), sessionFileName(id, new Date(1_796_763_809_000)));
+
+/** A log's entry holding `content` as a user's message. */
+const said = (content: string, at: number) =>
+	`${JSON.stringify({
+		type: "message",
+		id: `m${at}`,
+		parentId: at === 0 ? null : `m${at - 1}`,
+		message: { role: "user", content, timestamp: at },
+	})}\n`;
+
+/** Keep on this machine a log of the session `id` holding `lines` as its user's. */
+function logged(lines: readonly string[], id: string = ANOTHER) {
+	const path = logOf(id);
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(
+		path,
+		`${JSON.stringify({ type: "session", version: 3, id, cwd: root })}\n${lines
+			.map(said)
+			.join("")}`,
+	);
+	return path;
+}
+
+describe("a cell's hypha the person wrote in another session of", () => {
+	it("is held for their word at a retire, which says they wrote in its session", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([HARNESS_SAID, THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("retired");
+		expect(refused(held).guidance).toContain(
+			"The person wrote in the session of",
+		);
+		expect(row()?.said).toContain("Held for your word");
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held for their word at a conclude with an item of its plan unchecked", async () => {
+		const { state, act, row, readme } = await aCellsHypha();
+		await act({ action: "think", kind: "plan", note: "scope" });
+		await act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+		alsoOn(readme);
+		logged([THEIRS]);
+
+		const held = await act({
+			action: "conclude",
+			id: state.questId ?? "",
+			reason: WHY,
+		});
+
+		expect(held.ok, "it concluded on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("concluded");
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held where the other session is one another machine keeps beside the README", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOnFromAfar(readme);
+		logged([THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	// A log read once is not read again while it has not grown, so one
+	// that grew is.
+	it("is held once they write in a session whose log was read before and held no line of theirs", async () => {
+		const before = await aCellsHypha();
+		alsoOn(before.readme);
+		const log = logged([HARNESS_SAID]);
+		succeeded(await before.retire());
+		const after = await aCellsHypha();
+		alsoOn(after.readme);
+		appendFileSync(log, said(THEIRS, 1));
+
+		const held = await after.retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(after.row()?.asked).toContain("since you wrote in its session");
+	});
+
+	// With a node to ask of a start, a log that keeps no start says
+	// nothing by its first line: it may be the words its start handed it.
+	it("is held on a worker machine by a line of theirs after the log's first, and not by its first alone", async () => {
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(root, "gone.sock"));
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOnFromAfar(readme);
+		const log = logged(["You are started for one small head."]);
+
+		succeeded(await retire());
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised over a start's words").toBeUndefined();
+
+		const again = await aCellsHypha();
+		alsoOnFromAfar(again.readme);
+		appendFileSync(log, said(THEIRS, 1));
+
+		expect((await again.retire()).ok, "it was retired").toBe(false);
+		expect(again.row()?.asked).toContain("since you wrote in its session");
+	});
+});
+
+describe("a cell's hypha with another session the person wrote nothing in", () => {
+	it("retires on the session's word, and raises no row", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([HARNESS_SAID]);
+
+		succeeded(await retire());
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+
+	it("concludes on the session's word once nothing of it is open, whatever the other session's log holds", async () => {
+		const { state, act, row, readme } = await aCellsHypha();
+		alsoOn(readme);
+		logged([THEIRS]);
+
+		succeeded(await act({ action: "conclude", id: state.questId ?? "" }));
+
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "a row was raised with nothing open").toBeUndefined();
+	});
+});
+
+describe("a cell's hypha with a session whose log is not on this machine", () => {
+	it("is held for their word at a retire, which says they may have written in it", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("retired");
+		const told = refused(held).guidance;
+		expect(told).toContain("The person may have written in a session of");
+		expect(told).not.toContain("The person wrote in the session of");
+		expect(row()?.said).toContain("Held for your word");
+		expect(row()?.asked).toContain(
+			"since you may have written in one of its sessions",
+		);
+	});
+
+	it("is held where its log is there and can't be read as a log", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		mkdirSync(logOf(ANOTHER), { recursive: true });
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("you may have written in one of its");
+	});
+
+	it("says they wrote in its session where another session's log holds a line of theirs", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme, "1f0b62d3-88bb-4d2e-8e4f-6c7a3b2d9f15");
+		alsoOn(readme);
+		logged([THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+});
