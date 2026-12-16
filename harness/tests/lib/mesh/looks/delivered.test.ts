@@ -4,7 +4,7 @@
  * undone on trunk, and never where the node or a host gave no answer.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,14 +13,24 @@ import {
 	buildsSaid,
 	concludeAwaits,
 	deliveryOf,
+	forgetConcludeAwaits,
 	heldAgainst,
 	keepConcludeAwaits,
 	keepHeldAgainst,
+	keepOnce,
+	keepTried,
 	leaveForGood,
+	MOST_TRIES_A_BUILD,
+	triedAgainst,
 	undoneAskOf,
 	undoneFrom,
+	undoneOnTrunk,
 } from "../../../../lib/mesh/looks/delivered.ts";
-import { ownChanges } from "../../../../lib/mesh/looks/own-landed.ts";
+import { ownerFolder } from "../../../../lib/mesh/looks/own-changes.ts";
+import {
+	landingsOf,
+	ownChanges,
+} from "../../../../lib/mesh/looks/own-landed.ts";
 import { keepOfCommit } from "../../../../lib/mesh/looks/trunk-held.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
 
@@ -69,9 +79,19 @@ function machines(kestrel: number, osprey?: number): BuiltFrom[] {
 	];
 }
 
-/** The host's answer to a search for the merge: the commits whose messages it gives. */
+/**
+ * The host's answer to a search for the merge: the merge itself, then
+ * a commit for each other message it gives.
+ */
 const searched = (...said: string[]) =>
-	JSON.stringify({ count: said.length, said });
+	JSON.stringify({
+		count: said.length,
+		cut: false,
+		said: said.map((message, at) => ({
+			sha: at === 0 ? MERGED_AS : `${at}`.padStart(40, "0"),
+			message,
+		})),
+	});
 
 /**
  * Hold the hypha's changes against `built`, the host answering each
@@ -166,7 +186,7 @@ describe("asking a host whether a merge was undone", () => {
 			"-f",
 			"per_page=100",
 			"--jq",
-			"{count: .total_count, said: [.items[].commit.message]}",
+			"{count: .total_count, cut: .incomplete_results, said: [.items[] | {sha, message: .commit.message}]}",
 		]);
 	});
 
@@ -183,10 +203,49 @@ describe("asking a host whether a merge was undone", () => {
 			"a revert of another commit undoes this one",
 		).toBe(false);
 		expect(
-			undoneFrom(searched(`This reverts commit ${MERGED_AS}.`), MERGED_AS),
+			undoneFrom(
+				searched("Merge it", `This reverts commit ${MERGED_AS}.`),
+				MERGED_AS,
+			),
 			"a revert of this commit is not read",
 		).toBe(true);
 		expect(undoneFrom("", MERGED_AS)).toBeUndefined();
+	});
+
+	it("knows nothing from an answer that is not whole or does not hold the merge itself", () => {
+		const whole = JSON.parse(searched("Merge it"));
+
+		expect(
+			undoneFrom(JSON.stringify({ ...whole, cut: true }), MERGED_AS),
+		).toBeUndefined();
+		expect(
+			undoneFrom(JSON.stringify({ ...whole, count: 101 }), MERGED_AS),
+		).toBeUndefined();
+		expect(
+			undoneFrom(JSON.stringify({ count: 0, cut: false, said: [] }), MERGED_AS),
+		).toBeUndefined();
+		expect(undoneFrom(searched("Merge it"), BUILD)).toBeUndefined();
+	});
+
+	it("asks nothing of a change merged beneath another, which stands with the one it merged into", async () => {
+		const [landing] = landingsOf(merged());
+		if (!landing?.change.stands) throw new Error("the merge landed");
+		const beneath = {
+			...landing,
+			change: {
+				...landing.change,
+				stands: { ...landing.change.stands, onTrunk: false },
+			},
+		};
+		const asked: (readonly string[])[] = [];
+
+		const undone = await undoneOnTrunk([beneath], async (args) => {
+			asked.push(args);
+			return undefined;
+		});
+
+		expect(undone).toEqual([]);
+		expect(asked).toEqual([]);
 	});
 });
 
@@ -194,11 +253,78 @@ describe("what a hypha's record keeps of delivery", () => {
 	it("keeps that a conclude of it was held for delivery", () => {
 		merged();
 
-		expect(concludeAwaits(dir, HYPHA), "kept before any was held").toBe(false);
-		keepConcludeAwaits(dir, HYPHA, NOON);
-		expect(concludeAwaits(dir, HYPHA), "the held conclude is not kept").toBe(
-			true,
+		expect(concludeAwaits(dir, HYPHA, [PULL]), "kept before any was held").toBe(
+			false,
 		);
+		keepConcludeAwaits(dir, HYPHA, [PULL]);
+		expect(
+			concludeAwaits(dir, HYPHA, [PULL]),
+			"the held conclude is not kept",
+		).toBe(true);
+	});
+
+	it("keeps a held conclude only for the changes it was held with, until it is forgotten", () => {
+		merged();
+		const later = "https://github.com/acme/widgets/pull/52";
+		keepConcludeAwaits(dir, HYPHA, [PULL]);
+
+		expect(
+			concludeAwaits(dir, HYPHA, [later, PULL]),
+			"a conclude held before a later change stands for it too",
+		).toBe(false);
+		forgetConcludeAwaits(dir, HYPHA);
+		expect(
+			concludeAwaits(dir, HYPHA, [PULL]),
+			"a held conclude that was forgotten still stands",
+		).toBe(false);
+	});
+
+	it("is tried against the same builds a few times and then waits for others", () => {
+		merged();
+		const builds = "kestrel=one";
+
+		keepTried(dir, HYPHA, builds, MOST_TRIES_A_BUILD - 1);
+		expect(triedAgainst(dir, HYPHA, builds)).toBe(MOST_TRIES_A_BUILD - 1);
+		expect(
+			heldAgainst(dir, HYPHA, builds),
+			"a hypha with a try left reads as held",
+		).toBe(false);
+
+		keepTried(dir, HYPHA, builds, MOST_TRIES_A_BUILD);
+		expect(
+			heldAgainst(dir, HYPHA, builds),
+			"a hypha tried as often as one is gets tried again",
+		).toBe(true);
+		expect(triedAgainst(dir, HYPHA, "kestrel=other")).toBe(0);
+		expect(
+			heldAgainst(dir, HYPHA, "kestrel=other"),
+			"tries against one build count against another",
+		).toBe(false);
+	});
+
+	it("leaves the time its record was last written as it was", () => {
+		merged();
+		const folder = ownerFolder(dir, HYPHA);
+		const before = new Date(NOON - 20 * 24 * 60 * MINUTE);
+		utimesSync(folder, before, before);
+
+		keepHeldAgainst(dir, HYPHA, "kestrel=one");
+		keepOnce(dir, HYPHA, ".delivery-said", NOON);
+
+		expect(statSync(folder).mtimeMs).toBe(before.getTime());
+	});
+
+	it("keeps a thing said once for one caller alone", () => {
+		merged();
+
+		expect(
+			keepOnce(dir, HYPHA, ".delivery-said", NOON),
+			"the first caller is refused",
+		).toBe(true);
+		expect(
+			keepOnce(dir, HYPHA, ".delivery-said", NOON),
+			"a second caller keeps it too",
+		).toBe(false);
 	});
 
 	it("is held once against the same builds, in whatever order they are said", () => {

@@ -120,9 +120,14 @@ another in a circle.
   open, or with a landing undone, is left as it is, and the cell
   that asked for it is told once, from the machine; the person
   is told nothing. A node or a host that gives no answer
-  concludes nothing. No scratch folder is removed, and `reopen`
-  takes the conclude back, after which delivery never concludes
-  that hypha again. Still wrong: a machine that is ended before
+  concludes nothing, and a hypha is tried three times against
+  the same builds before it waits for others. All of it is read
+  afresh just before the conclude, since the asks take a while.
+  No scratch folder is removed, and `reopen` takes the conclude
+  back, after which delivery never concludes that hypha again;
+  it is journalled as no session's, so no session's `undo`
+  takes it. Still wrong: a machine of theirs that says no build
+  is not held against; a machine that is ended before
   the update lands takes the record with it, so its hyphae stay
   open; a revert that names no commit is not read; and a revert
   of a revert still reads as undone
@@ -152,6 +157,7 @@ the name that holds each in code.
 | A session whose turn reached no host leaving the turn to the others | twenty minutes | `SITS_OUT_MS` | `left-quests.ts` |
 | Quests whose hosts one such turn asks | five with a change due, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
 | Hyphae one such turn holds against the machines' builds | five, each once for the same builds | `MOST_HELD_A_TURN` | `delivery-closes.ts` |
+| Times a hypha is tried against the same builds with no answer | three | `MOST_TRIES_A_BUILD` | `lib/mesh/looks/delivered.ts` |
 | How long a quest with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
 | Pull requests one ask of GitHub names | fifty, in one query | `MOST_PULLS_ASKED` | `lib/mesh/looks/own-landed.ts` |
 | Changes on other hosts one ask reads | ten, a read each | `MOST_ASKED_ELSEWHERE` | `lib/mesh/looks/own-landed.ts` |
