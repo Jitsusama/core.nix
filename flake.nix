@@ -528,10 +528,19 @@
 
       # What core.nix builds that a cache can hold apart from any machine: the
       # kernel for any x86-64 machine, the guide that installs and repairs
-      # one, and the image of the stick it runs on. A machine builds its own
-      # kernel from the same file, for its CPU.
+      # one, the image of the stick it runs on, and the harness whole as a
+      # machine with no checkout takes it. A machine builds its own kernel
+      # from the same file, for its CPU. The harness says the commit and the
+      # time this flake was read at, so a machine given a path and a commit
+      # can ask this output at that commit which path it gives; read from a
+      # tree with changes, which is no one commit, it says a commit of zeros.
       packages.x86_64-linux = {
         guide = nixpkgs.legacyPackages.x86_64-linux.callPackage ./modules/guide/package.nix { };
+        harness = import ./modules/pi/harness-whole/package.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          commit = self.rev or "0000000000000000000000000000000000000000";
+          committed = self.lastModified or 0;
+        };
         stick = stick.config.system.build.image;
         kernel = import ./modules/kernel/package.nix nixpkgs.legacyPackages.x86_64-linux {
           cpu = null;
