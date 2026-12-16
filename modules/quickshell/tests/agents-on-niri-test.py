@@ -2989,8 +2989,7 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
     # answer take went red on a loaded builder.
     deadline = time.monotonic() + 10
     while not any(
-        "networks of agents is held ahead of a step" in said
-        for said in shell.said_since(rested)[0]
+        "networks of agents is held ahead of a step" in said for said in shell.said_since(rested)[0]
     ):
         assert time.monotonic() < deadline, (
             "Networks, rested on, was never reported held ahead of its step"
@@ -3011,7 +3010,8 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
     assert not late, f"Networks' rows came as a change after the step, not with it: {late}"
     # The step says where its rows stood as it was taken: held ahead of it.
     steps = [said for said in reports if "a step into networks of agents" in said]
-    assert steps and steps[0].endswith("its rows were held ahead"), (
+    assert steps, f"the step into Networks said no line of where its rows stood: {reports}"
+    assert steps[0].endswith("its rows were held ahead"), (
         f"the step into Networks didn't say its rows were held ahead of it: {steps}"
     )
     shoot("agents-networks")
