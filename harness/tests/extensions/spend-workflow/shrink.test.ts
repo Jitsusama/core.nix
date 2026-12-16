@@ -4,31 +4,22 @@
  * work, and said in one line beside the ledger.
  */
 
-import {
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	truncateSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	SHRINK_SPARE_BYTES,
 	SHRUNK_NAME,
 	settleShrink,
 } from "../../../extensions/spend-workflow/shrink.ts";
 import { SHRINK_STOPPED } from "../../../lib/core/observability/ledger/index.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("ledger-shrunk-");
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "ledger-shrunk-"));
-});
-
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = scratch();
 });
 
 /** Noon on 16 December 2026. */

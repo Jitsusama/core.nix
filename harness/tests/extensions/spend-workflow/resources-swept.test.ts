@@ -6,31 +6,28 @@
 
 import {
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
-	rmSync,
 	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	formatUse,
 	SAMPLES_KEPT_MS,
 	sweepSamples,
 	useByQuest,
 } from "../../../extensions/spend-workflow/resources.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("resources-swept-");
+/** A folder beside the figures', for what a link there points at. */
+const elsewhere = scratchFolder("resources-outside-");
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "resources-swept-"));
-});
-
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = scratch();
 });
 
 /** Noon on 16 December 2026. */
@@ -71,7 +68,7 @@ describe("a sweep of the resource figures", () => {
 	it("takes only the figures' own files: nothing of another name, no folder, nothing behind a link", () => {
 		written("notes.txt", 200 * DAY);
 		mkdirSync(join(dir, "folder.jsonl"));
-		const outside = mkdtempSync(join(tmpdir(), "resources-outside-"));
+		const outside = elsewhere();
 		const target = join(outside, "elsewhere.jsonl");
 		writeFileSync(target, "kept");
 		utimesSync(target, new Date(NOON - 200 * DAY), new Date(NOON - 200 * DAY));
@@ -86,7 +83,6 @@ describe("a sweep of the resource figures", () => {
 			"notes.txt",
 		]);
 		expect(readdirSync(outside)).toEqual(["elsewhere.jsonl"]);
-		rmSync(outside, { recursive: true, force: true });
 	});
 
 	it("takes nothing from a folder that isn't there", () => {

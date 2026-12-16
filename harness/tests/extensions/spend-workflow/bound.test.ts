@@ -6,30 +6,25 @@
 
 import {
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
 	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { boundFolder } from "../../../extensions/spend-workflow/bound.ts";
 import { SHRUNK_NAME } from "../../../extensions/spend-workflow/shrink.ts";
 import { openTurnStore } from "../../../lib/core/observability/ledger/index.ts";
 import { droppedTable } from "../../core/observability/ledger/mostly-free.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
+const scratch = scratchFolder("ledger-bound-");
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "ledger-bound-"));
-});
-
-afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	dir = scratch();
 });
 
 /** Noon on 16 December 2026. */
