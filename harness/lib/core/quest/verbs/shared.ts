@@ -60,6 +60,8 @@ export interface QuestToolParams {
 	scope?: string;
 	force?: boolean;
 	dryRun?: boolean;
+	/** conclude, retire: the person answered the row that holds it in a line to this session. */
+	answered?: boolean;
 	limit?: number;
 	offset?: number;
 }

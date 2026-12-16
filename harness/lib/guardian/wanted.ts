@@ -30,7 +30,9 @@
  * the session is told at once, which starts it on the act. Leaving it
  * leaves it undone, and it is not asked again while it waits. A line
  * they type lowers the rows of what it answers. An act held where no
- * window stands goes by its row alone. A row is answered by a steer,
+ * window stands goes by its row, or by a line of theirs in its log
+ * that the session says answers it ({@link answeredInLine}). A row is
+ * answered by a steer,
  * and one is read as an answer only where it claims to be the
  * person's (lib/mesh/steer.ts): a cell's yes is no act at all. None is
  * said in a session started with no person, where the wants say
@@ -470,7 +472,8 @@ export function raiseKeptRows(
  * line ends the wait. Their line also ends each yes before it where
  * it `ends` them: one that begins other work or takes a yes back,
  * not one that speaks to the run a yes began. An act held where no
- * window stands waits on: its row alone answers it.
+ * window stands waits on: its row answers it, or a line of theirs
+ * the session says does ({@link answeredInLine}).
  */
 export function answerWanted(
 	session: ExtensionContext,
@@ -559,8 +562,43 @@ export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
  * which stands again when the session wakes.
  */
 export function heldOnRow(session: ExtensionContext, key: string): boolean {
+	return rowRoseAt(session, key) !== undefined;
+}
+
+/**
+ * When the act `key` was first held in `session` on the row it still
+ * waits on, in ms: nothing where no row holds it, or they answered
+ * the row by leaving the act undone.
+ */
+export function rowRoseAt(
+	session: ExtensionContext,
+	key: string,
+): number | undefined {
 	const held = wanted(session).held.get(key);
-	return held?.row !== undefined && held.left !== true;
+	return held?.row !== undefined && held.left !== true ? held.at : undefined;
+}
+
+/**
+ * Take `line`, a line of the person's own in `session`'s log, as
+ * their yes at `now` to the act `key`, where it waits on a row they
+ * have not answered: the row is lowered and no start raises it again,
+ * as on a yes picked on it. Whoever calls has read that the line is
+ * theirs and came after the row rose; this file reads no log. Answers
+ * whether a row was so answered.
+ */
+export function answeredInLine(
+	session: ExtensionContext,
+	key: string,
+	line: string,
+	now: number,
+): boolean {
+	if (rowRoseAt(session, key) === undefined) return false;
+	const state = wanted(session);
+	state.held.get(key)?.lower?.();
+	state.held.delete(key);
+	state.yeses.set(key, { line, at: now });
+	keepRows(idOf(session), state);
+	return true;
 }
 
 /**

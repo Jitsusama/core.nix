@@ -76,7 +76,9 @@
  * A quest closed by id, from a session that doesn't have it loaded,
  * is read the same way, under the same act (../endings/held-by-id.ts), and a
  * session that puts a quest down lowers the row it raised for it
- * (../endings/put-down.ts).
+ * (../endings/put-down.ts). In a session with no window, a line of
+ * theirs in its log answers the row where the session says so
+ * (../endings/answered-in-log.ts).
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody

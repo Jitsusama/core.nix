@@ -53,6 +53,7 @@ import {
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { saidOfTheirLine, takenInLog } from "./endings/answered-in-log.ts";
 import { heldAtSweep } from "./endings/held-by-id.ts";
 import { lettingGo } from "./endings/put-down.ts";
 import { logOf } from "./lifecycle.ts";
@@ -570,6 +571,11 @@ async function dispatch(
 		case "conclude":
 		case "retire": {
 			const { action } = params;
+			// A line of theirs, where the session says it answers the row.
+			const taken = takenInLog(ctx, action, params);
+			if (typeof taken === "object") return taken;
+			const said = (result: QuestResult) =>
+				saidOfTheirLine(result, ctx, action, params, taken);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -609,7 +615,7 @@ async function dispatch(
 			keepAwaitedAtSeal(state, params.action, held, undelivered);
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
-			if (held) return held;
+			if (held) return said(held);
 			const sealed = await concludeOrRetire(
 				state,
 				params.action,
@@ -622,7 +628,7 @@ async function dispatch(
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return saidWithSeal(sealed, undelivered);
+			return said(saidWithSeal(sealed, undelivered));
 		}
 		case "reopen":
 			return reopenQuest(state, params);

@@ -1086,7 +1086,13 @@ while it waits its turn leaves without running.
   no second row is raised. A session that puts a quest down, or
   takes up another in its place, lowers the row it raised and
   is told so, and a row they answered Keep It Open stays
-  (`endings/put-down.ts`).
+  (`endings/put-down.ts`). A session with no window has no typed
+  yes, so where they answer it in a line of their own, it says
+  the close again with `answered: true`: that goes on where a
+  line of theirs stands in its log since the row rose, and is
+  refused where none does. Only that a line is there is read,
+  not what it says, so the answer names what was taken
+  (`endings/answered-in-log.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
