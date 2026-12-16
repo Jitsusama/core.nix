@@ -15,8 +15,10 @@ use super::{COMMIT, OTHER, laid, linked, pointed_at, profile};
 /// The commit a measure says its sessions start under where its
 /// link is `link`, `moves` run once the look has found the build's
 /// file and before that file is read. The reading is waited for
-/// half a minute, so a busy machine reds no case.
-fn read_after(link: &Path, moves: impl FnOnce() + Send + 'static) -> Option<String> {
+/// half a minute, so a busy machine reds no case; one that says
+/// nothing fails here, in words of its own, since that is the
+/// case's own doing or the machine's and nothing a case asks of.
+fn read_after(link: &Path, moves: impl FnOnce() + Send + 'static) -> String {
     let look = move |link: &Path| {
         Looked::at_by(link, |link| {
             let found = stands_at(link);
@@ -25,12 +27,20 @@ fn read_after(link: &Path, moves: impl FnOnce() + Send + 'static) -> Option<Stri
         })
     };
     let read = BuiltFrom::starts_under_by(link, Duration::from_secs(30), look);
-    read.map(|read| read.commit)
+    let read = read.expect(
+        "a reading done and a commit read: none is, where the case's own move failed or the \
+         reading wasn't done within half a minute",
+    );
+    read.commit
 }
 
 // A link pointed at another build once the look has found its
 // build's file says the commit of the build that was looked at:
 // the place found is read, and the link is not followed again.
+// What a measure says then is that commit with the time of the
+// link as it stands after, the later one's: a word read across
+// the two, which the next measure mends, as the reading begun
+// after shows.
 #[test]
 fn a_link_pointed_anew_between_the_look_and_the_read_says_the_build_looked_at() {
     let home = tempfile::tempdir().expect("a folder");
@@ -39,23 +49,24 @@ fn a_link_pointed_anew_between_the_look_and_the_read_says_the_build_looked_at() 
     let link = profile(home.path());
     let under = home.path().to_owned();
     let says = read_after(&link, move || {
-        pointed_at(&under, "later", None);
+        pointed_at(&under, "later", Some(OTHER));
     });
     assert_eq!(
-        says.as_deref(),
-        Some(COMMIT),
+        says, COMMIT,
         "the build its look found is the one read, though the link names another by then"
     );
     assert_eq!(
-        read_after(&link, || ()).as_deref(),
-        Some(OTHER),
+        read_after(&link, || ()),
+        OTHER,
         "and the link was pointed anew, as a reading begun after says"
     );
 }
 
 // A link among a build's folders pointed at another of them once
 // the look has found the build's file is not followed anew either:
-// the file read is the one the look's own walk ended at.
+// the file read is the one the look's own walk ended at. This case
+// alone tells the real place from the walk's own path to it: where
+// no link lies among a build's folders the two are one path.
 #[test]
 fn a_link_in_the_build_pointed_anew_between_the_look_and_the_read_is_not_followed_again() {
     let home = tempfile::tempdir().expect("a folder");
@@ -74,13 +85,12 @@ fn a_link_in_the_build_pointed_anew_between_the_look_and_the_read_is_not_followe
         linked(Path::new("second"), &share);
     });
     assert_eq!(
-        says.as_deref(),
-        Some(COMMIT),
+        says, COMMIT,
         "the file its look's walk ended at is the one read, though the way leads to another by then"
     );
     assert_eq!(
-        read_after(&link, || ()).as_deref(),
-        Some(OTHER),
+        read_after(&link, || ()),
+        OTHER,
         "and the link in the build was pointed anew, as a reading begun after says"
     );
 }
