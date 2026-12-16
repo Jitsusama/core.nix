@@ -260,6 +260,20 @@ impl Rests {
             *rest = rest.filter(|rest| rest.after.outlasts_its_call());
         }
     }
+
+    /// Whether a call that waits on these waits for memory: either
+    /// model's rest, while it stands, is for want of it. So a call
+    /// whose larger model is short and whose smaller then failed is
+    /// still told as waiting for memory, which it is, the smaller's
+    /// failures being no count of the call's; one whose models both
+    /// failed isn't.
+    fn for_memory(&self) -> bool {
+        [self.larger, self.smaller]
+            .into_iter()
+            .flatten()
+            .filter_map(Rest::standing)
+            .any(|rest| matches!(rest.after, After::Short(_)))
+    }
 }
 
 /// The `rest` a model begins where `tried`, what came of asking it,
@@ -587,12 +601,13 @@ fn sum_up(
     loop {
         // Waiting, on a call, the charger or a time, takes the keys that
         // come meanwhile, so none is lost. What it waits on other than
-        // a time is said once as the wait begins: a time is said as
-        // it's set.
+        // a time is said once as the wait begins: a model's rest is
+        // said as it's set, and the minutes after a failed try or a
+        // sleep by the line that says the try failed or stopped.
         loop {
             let written = book.lock().record(call).is_some_and(|now| now.transcribing);
             let holds = held_by(summarizer.stop(), written);
-            if let Some(what) = holds.filter(|_| holds != held) {
+            if let Some(what) = begun(holds, held) {
                 eprintln!("call-transcripts: the summary of {call} waits for {what}");
             }
             held = holds;
@@ -630,18 +645,21 @@ fn sum_up(
             Turn::Waits(rest) => {
                 // Until the first of the models may be asked again,
                 // which is now where its rest is over already. Only a
-                // wait for memory is told in the notice: one that
-                // follows a failure is a failed try's, told if the
-                // call is given up on.
+                // wait for memory is told in the notice, whichever
+                // model's it is: a wait on failures alone is the
+                // failed tries', told if the call is given up on.
                 if let Some(rest) = rest.standing() {
-                    let memory = matches!(rest.after, After::Short(_));
                     eprintln!(
                         "call-transcripts: summing up waits {} min{}, {}",
                         rest.minutes(),
-                        if memory { " for memory" } else { "" },
+                        if matches!(rest.after, After::Short(_)) {
+                            " for memory"
+                        } else {
+                            ""
+                        },
                         rest.after.said()
                     );
-                    if memory && calls.owed.waits(call, now()) {
+                    if calls.rests.for_memory() && calls.owed.waits(call, now()) {
                         waiting.say(&record);
                     }
                     not_before = rest.until;
@@ -671,6 +689,13 @@ const fn held_by(stop: Option<Stop>, written: bool) -> Option<&'static str> {
         (None, true) => Some("the call to be written down"),
         (None, false) => None,
     }
+}
+
+/// What a wait `holds` for, where that isn't what it was `held` for a
+/// look ago: the wait has begun or changed, so it's said, once, and
+/// not again at each look while it stands.
+fn begun(holds: Option<&'static str>, held: Option<&'static str>) -> Option<&'static str> {
+    holds.filter(|_| holds != held)
 }
 
 impl Summarizer {
@@ -728,25 +753,23 @@ impl Summarizer {
             drop(model);
             return Tried::Stopped(stop);
         }
-        let (question, bytes) = asked;
-        tried(
-            summed.map_err(|why| at_question(&why, question, bytes)),
-            model.end(),
-        )
+        let tried = tried(summed, model.end());
+        if let (Tried::Failed(_), Some(sent)) = (&tried, last_sent(asked.0, asked.1)) {
+            eprintln!("call-transcripts: the summarizer's try failed after {sent}");
+        }
+        tried
     }
 }
 
-/// Why a try failed, with which of the call's questions it had got to
-/// and how long that one was: the questions come in one order, so two
-/// failures at the same one are the call's or the model's doing, and
-/// at different ones the machine's. Said as it stands where no
-/// question was asked.
-fn at_question(why: &str, question: u32, bytes: usize) -> String {
-    if question == 0 {
-        why.to_owned()
-    } else {
-        format!("{why}, at its question {question}, of {bytes} bytes")
-    }
+/// The last of a call's questions a try sent its model, and how long
+/// that one was, for the journal alone, or nothing where none was
+/// sent. The questions come in one order, so two failures after the
+/// same one are the call's or the model's doing, and after different
+/// ones the machine's. The first is sent while the model still loads,
+/// so a failure after it may be the load's: "the summarizer loaded
+/// in" having been said or not tells the two apart.
+fn last_sent(question: u32, bytes: usize) -> Option<String> {
+    (question > 0).then(|| format!("its question {question}, of {bytes} bytes, was sent"))
 }
 
 /// Whether the laptop runs from the wall: a supply in `power` says it's
@@ -1532,16 +1555,54 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_try_says_which_question_it_had_got_to_and_nothing_of_one_where_none_was_asked() {
+    fn a_failed_try_says_the_last_question_it_sent_and_nothing_of_one_where_none_was() {
         assert_eq!(
-            at_question("the summarizer ended before it answered", 41, 5230),
-            "the summarizer ended before it answered, at its question 41, of 5230 bytes",
+            last_sent(41, 5230).as_deref(),
+            Some("its question 41, of 5230 bytes, was sent"),
             "a try that failed doesn't say how far it had got"
         );
         assert_eq!(
-            at_question("systemd-inhibit wouldn't start", 0, 0),
-            "systemd-inhibit wouldn't start",
-            "a try that asked nothing says it failed at a question"
+            last_sent(0, 0),
+            None,
+            "a try that sent nothing says it failed after a question"
+        );
+    }
+
+    #[test]
+    fn a_wait_is_said_as_it_begins_or_changes_and_not_at_each_look_while_it_stands() {
+        let (charger, call) = (Some("the charger"), Some("the call that's on to end"));
+        assert_eq!(
+            [
+                begun(charger, None),
+                begun(charger, charger),
+                begun(call, charger),
+                begun(None, call),
+                begun(None, None),
+            ],
+            [charger, None, call, None, None],
+            "a wait is said at each look, or one that begins or changes isn't said"
+        );
+    }
+
+    #[test]
+    fn a_call_waits_for_memory_where_either_model_is_short_of_it_and_not_where_both_failed() {
+        use Which::{Larger, Smaller};
+        let spent = Rest::begun(AFTER_ASKING, After::Short(Short::Spent));
+        let failed = Rest::begun(AFTER_FAILING, After::Failure(Smaller));
+        let dead = Rest::begun(AFTER_DYING, After::Failure(Larger));
+        let over = Rest::begun(Duration::ZERO, After::Short(Short::Unasked));
+        let waits = |larger, smaller| Rests { larger, smaller }.for_memory();
+        assert_eq!(
+            [
+                waits(Some(spent), Some(failed)),
+                waits(Some(dead), Some(spent)),
+                waits(Some(dead), Some(failed)),
+                waits(Some(over), Some(failed)),
+                waits(None, None),
+            ],
+            [true, true, false, false, false],
+            "a call whose model is short isn't told as waiting for memory, or one is whose \
+             models both failed or whose short model's rest is over"
         );
     }
 
@@ -1652,7 +1713,7 @@ mod tests {
     }
 
     #[test]
-    fn a_call_the_smaller_is_spent_for_waits_out_the_larger_that_failed_and_then_asks_it() {
+    fn a_call_the_smaller_is_spent_for_waits_out_the_rest_of_the_larger_that_failed() {
         use Which::Larger;
         let mut failed_so_far = Failures {
             call: 1,
