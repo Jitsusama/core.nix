@@ -166,12 +166,12 @@ describe("a question in a session bound with no screen", () => {
 		const want = standing();
 		const id = wantId(want.kind, want.since);
 
-		expect(answer({ value: "neither" })).toBe(false);
+		expect(answer({ value: "neither" }), "a choice it didn't name").toBe(false);
 		// With no screen the want is all its person read, so an answer
 		// that doesn't say which raising it read could be one to a
 		// question said before this one.
-		expect(answerWant(id, { value: "keep" })).toBe(false);
-		expect(answer({ value: "keep" })).toBe(true);
+		expect(answerWant(id, { value: "keep" }), "naming no raising").toBe(false);
+		expect(answer({ value: "keep" }), "naming its raising").toBe(true);
 		await expect(asked).resolves.toEqual({ type: "option", value: "keep" });
 	});
 
@@ -215,7 +215,7 @@ describe("a question in a session bound with no screen", () => {
 			}),
 		);
 
-		expect(answer({ other: "Shorter" })).toBe(true);
+		expect(answer({ other: "Shorter" }), "his own words are taken").toBe(true);
 		await expect(asked).resolves.toEqual({
 			type: "option",
 			value: "__other__",

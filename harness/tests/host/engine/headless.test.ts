@@ -47,7 +47,7 @@ describe("bindHeadless", () => {
 			);
 
 			expect(marked, "before its extensions are bound").toEqual([true]);
-			expect(withSession("a", drawsNothing)).toBe(true);
+			expect(withSession("a", drawsNothing), "once it is bound").toBe(true);
 			expect(drawsNothing(ctx), "named by its context too").toBe(true);
 			expect(withSession("b", drawsNothing), "one beside it").toBe(false);
 			await installed.host.close("a", "done");
