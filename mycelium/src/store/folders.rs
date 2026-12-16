@@ -3890,9 +3890,9 @@ fn ways(
 ) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
     let at = claims.display().to_string();
     let unlisted = move |kind, why: &str| io::Error::new(kind, format!("{at}: {why}"));
-    let named = match plain::listed(claims) {
+    let named = match plain.names(claims) {
         Ok(named) => named,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => plain::Named::default(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Arc::default(),
         Err(error) => return Err(unlisted(error.kind(), &error.to_string())),
     };
     let unsaid = named.unsaid.as_ref();
