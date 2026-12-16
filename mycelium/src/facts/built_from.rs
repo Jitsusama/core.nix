@@ -106,8 +106,8 @@ impl BuiltFrom {
     /// link stands there, a folder in its place being none, where
     /// its build is gone and where its build names no commit either
     /// way, which is no fault. None too where the build's file
-    /// stands and is not read as a commit, or the way to it leaves
-    /// the build ([`strays`]), the log then told why as it is of
+    /// stands and is not read as a commit, or its way ends outside
+    /// the build ([`stands_at`]), the log then told why as it is of
     /// the system's files: a file that stands is the build's word,
     /// and its name is never read past it. It says what the next
     /// session there starts under, and nothing of a session that
@@ -116,13 +116,9 @@ impl BuiltFrom {
         if !is_link(link) {
             return None;
         }
-        let file = link.join(HARNESS_COMMIT);
-        let held = match strays(link, &file) {
-            Some(why) => Err(why.to_owned()),
-            None => text(&file),
-        };
+        let held = stands_at(link).and_then(|real| real.map_or(Ok(None), |real| text(&real)));
         let commit = told_or(
-            &file,
+            &link.join(HARNESS_COMMIT),
             held,
             "so this machine says nothing of the commit its harness was built from",
             |said| {
@@ -183,34 +179,51 @@ fn is_link(path: &Path) -> bool {
     path.symlink_metadata().is_ok_and(link)
 }
 
-/// Why the file `file` of the build `link` leads to is not the
-/// build's own to say: a part of the way from the build down to it
-/// is a link that leads out of the build, or leads nowhere. None
-/// where each part is the build's own, a link among them that stays
-/// within the build followed, as a build laid of links is. So what
-/// another may lay at the end of a link is never said as this
-/// machine's word, and a build half laid is not read by its name.
-/// The file's own place led nowhere is [`text`]'s to say. The way
-/// is looked at and then read: one moved between the two is read as
-/// it then stands, and the next measure looks again.
-fn strays(link: &Path, file: &Path) -> Option<&'static str> {
-    let links: Vec<&Path> = file
-        .ancestors()
-        .take_while(|part| *part != link)
-        .filter(|part| is_link(part))
-        .collect();
-    if links.is_empty() {
-        return None;
+/// Where the file that names the commit of the build `link` leads
+/// to really stands, each link on its way followed: the one place
+/// that is read, so what is looked at and what is read are never
+/// two. None where the build is gone or holds no such file, and why
+/// where the file is not the build's own to say: its way ends
+/// outside the build, where the deepest part of it that stands
+/// lies, or at a link that leads nowhere, or can't be followed.
+/// The link is followed once, to the build's real place, and the
+/// way is walked from there, so a link pointed anew meanwhile is
+/// read whole as it was or whole at the next measure. A way that
+/// leaves the build and ends at a file within it is read: that
+/// file is the build's own. So what another may lay at the end of
+/// a link is never said as this machine's word, and a build half
+/// laid is not read by its name.
+fn stands_at(link: &Path) -> Result<Option<PathBuf>, String> {
+    let unread = |error: io::Error| format!("can't be read: {error}");
+    let build = match link.canonicalize() {
+        Ok(build) => build,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(unread(error)),
+    };
+    let file = Path::new(HARNESS_COMMIT);
+    for part in file.ancestors().filter(|part| *part != Path::new("")) {
+        let at = build.join(part);
+        match at.canonicalize() {
+            Ok(real) if !real.starts_with(&build) => {
+                let out = real.display();
+                return Err(format!(
+                    "is reached by a link that leads out of its build, to {out}"
+                ));
+            }
+            Ok(real) => return Ok((part == file).then_some(real)),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(unread(error)),
+            Err(_) if !is_link(&at) => {}
+            Err(_) if part == file => return Err("is a link that leads to no file".to_owned()),
+            Err(_) => {
+                let part = link.join(part);
+                return Err(format!(
+                    "is reached by {}, a link that leads nowhere",
+                    part.display()
+                ));
+            }
+        }
     }
-    let build = link.canonicalize().ok()?;
-    links
-        .into_iter()
-        .find_map(|part| match part.canonicalize() {
-            Ok(real) if real.starts_with(&build) => None,
-            Ok(_) => Some("is reached by a link that leads out of its build"),
-            Err(_) if part == file => None,
-            Err(_) => Some("is reached by a link that leads nowhere"),
-        })
+    Ok(None)
 }
 
 /// The second the link `profile` was pointed where it points: its
