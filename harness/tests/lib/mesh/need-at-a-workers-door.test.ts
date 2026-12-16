@@ -175,7 +175,9 @@ describe("a need asked on a worker machine", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 
 		const found = await needAt(
 			join(root, "none.sock"),
