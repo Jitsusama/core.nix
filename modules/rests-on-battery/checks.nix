@@ -32,7 +32,7 @@ onLinux {
   # systemd itself reads as the condition meant: ConditionACPower for one
   # with no bound, and for one with a bound the look, asked as it reads
   # its words, of the look's own file or the unit's and of the charge
-  # it needs, each line in a section systemd reads it in. An account
+  # it needs where it names one, each line in a section systemd reads it in. An account
   # naming none gets no drop-in, a file or a charge named with no bound,
   # a timer's name and a service's whole name are each refused, a
   # template's is not, and a laptop's account can name them
@@ -105,7 +105,7 @@ onLinux {
             files.${dropIn "repack"}.source
             (lib.concatMapStringsSep " " refused [
               { tidy.ran = "%S/tidy.done"; }
-              { tidy.overCharge = 0; }
+              { tidy.overCharge = 50; }
               { "tidy.timer" = { }; }
               { "tidy.service" = { }; }
               { "tidy@".longestHours = 1; }

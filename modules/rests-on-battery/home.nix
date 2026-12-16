@@ -76,8 +76,11 @@ let
         [Service]
         ExecCondition=${lib.getExe look} %N ${
           toString (unit.longestHours * 3600)
-        } ${asked unit} ${toString unit.overCharge}
+        } ${asked unit}${charge unit}
       '';
+  # The charge a unit names, as the look's last word; one naming none
+  # says none, and the look takes half.
+  charge = unit: lib.optionalString (unit.overCharge != null) " ${toString unit.overCharge}";
 in
 {
   options.jitsusama.rests-on-battery.units = lib.mkOption {
@@ -142,14 +145,18 @@ in
             description = ''
               The charge, in percent, the machine's batteries must be over
               between them for a run past `longestHours` to go off the
-              charger: half unless set, for work heavy enough to wait for
-              the charger on a battery running low. 0 lets it go at any
-              charge, for a light unit other work depends on, which a
-              floor would stop for as long as a low battery is all the
-              machine has. It means nothing without `longestHours`.
+              charger. Null is half, the look's own, for work heavy
+              enough to wait for the charger on a battery running low. 0
+              lets it go at any charge, a battery read as empty among
+              them, for a light unit other work depends on, which a floor
+              would stop for as long as a low battery is all the machine
+              has. A unit counting from `ran` whose work keeps failing
+              starts at every beat while the charge allows, so at 0 it
+              does until the battery is spent. It means nothing without
+              `longestHours`.
             '';
-            type = lib.types.ints.between 0 99;
-            default = 50;
+            type = lib.types.nullOr (lib.types.ints.between 0 99);
+            default = null;
             example = 0;
           };
         };
@@ -164,7 +171,7 @@ in
         message = "rests-on-battery: ${name} names the file its runs write but no longestHours, so nothing reads it: give it longestHours or drop ran";
       }) units
       ++ lib.mapAttrsToList (name: unit: {
-        assertion = unit.overCharge == 50 || unit.longestHours != null;
+        assertion = unit.overCharge == null || unit.longestHours != null;
         message = "rests-on-battery: ${name} names the charge a run past its bound needs but no longestHours, so nothing reads it: give it longestHours or drop overCharge";
       }) units
       # A drop-in's folder is named for the unit, and the look is told the
