@@ -20,8 +20,11 @@ nix eval --raw github:Jitsusama/core.nix/MAIN#lib.harnessAt \
   --apply 'at: (at { commit = "COMMIT"; committed = TIME; }).outPath'
 ```
 
-`COMMIT` and `TIME` become words nix reads, so they are held first to forty
-letters of `0-9a-f` and to digits alone. An equal path is the harness folder
+`MAIN` is a commit's id, read with `git ls-remote` from the ref the machine
+trusts and held to main's own line. It is never a branch's name, which nix
+answers from a copy up to an hour old. `COMMIT` and `TIME` become words nix
+reads, so they are held first to forty letters of `0-9a-f` and to digits
+alone, and `package.nix` refuses any other. An equal path is the harness folder
 and the recipe of `MAIN`, whoever handed the path over. The commit and the
 time are only what the build says of itself, so the machine holds them to
 what it knows: a time no later than now. A machine never evaluates the flake
@@ -33,8 +36,12 @@ which names what went in: it rests on the key that signed them.
 
 The builder asks the flake itself, `packages.x86_64-linux.harness` of
 `github:Jitsusama/core.nix/COMMIT`, directly and with no `--impure`, no
-override of an input and no checkout. Asked any other way it can build a path
-no machine works out, and nothing on the builder says so.
+override of an input and no checkout. `COMMIT` is one the builder read for
+itself, as a machine reads `MAIN`, and never one it was handed: building is
+running what the commit says, on the machine that signs. Before it hands a
+path over it makes the machines' ask of that commit and hands over only the
+path the ask gives, since asked any other way it can build a path no machine
+works out.
 
 ## The Dependencies' Hash
 
@@ -42,4 +49,13 @@ The hash in `package.nix` follows `harness/package.json`,
 `harness/pnpm-lock.yaml`, `harness/pnpm-workspace.yaml`, nixpkgs and its
 pnpm. A change to one of them fails `the-harness-builds-whole` with the hash
 it got, which goes in `package.nix`. A pnpm in nixpkgs other than the one
-`harness/package.json` names fails it too, at the change that moves nixpkgs.
+`harness/package.json` names fails `the-flake-gives-the-harness-it-checks`,
+at the change that moves nixpkgs.
+
+A check can't make nix fetch: a store that already holds a path of the
+fetch's name and hash builds with what is there. So a change to the hash line
+is proven by fetching again:
+
+```sh
+nix build --rebuild .#packages.x86_64-linux.harness.pnpmDeps
+```

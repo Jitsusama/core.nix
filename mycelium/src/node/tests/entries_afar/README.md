@@ -51,4 +51,10 @@ it:
   staying on this machine. Said over a link no
   key proved, or by a session's own process, the word is refused in
   one fixed line; an id the node keeps no session of is refused
-  saying so; and no reader hears of any.
+  saying so; and no reader hears of any. What the judge of what
+  leaves answers is kept as a line of its day's file, naming the
+  road, the session and the answer, once for each however often
+  it is asked, and a refusal's line says which reason kept the
+  session's words; an ask the judge was never asked of keeps
+  none, and a day's file that is full takes no more, the log
+  saying so once.

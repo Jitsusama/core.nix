@@ -18,6 +18,7 @@ use rustix::fs::{Mode, OFlags};
 use super::gives_up::{Frees, until_freed};
 use super::{apart_from, disk_of, record_in};
 use crate::facts::WorkDisk;
+use crate::facts::work_disk::WITHIN;
 
 /// What the log knows the disk a measure reads as.
 const DISK: &str = "this machine's work disk";
@@ -34,7 +35,7 @@ const ANSWERS: Duration = Duration::from_secs(30);
 /// thread, the case's own, for good. One that isn't freed within
 /// half a minute gives up aloud, and what frees it says so as it
 /// is dropped ([`until_freed`]).
-fn held(
+pub(super) fn held(
     begun: &Arc<AtomicUsize>,
 ) -> (
     Frees,
@@ -105,7 +106,7 @@ fn a_work_disk_not_read_within_a_second_is_none_said_for_that_measure() {
     let (free, open) = held(&Arc::default());
 
     assert_eq!(
-        WorkDisk::read_by(apart, Some(&record), open),
+        WorkDisk::read_within(apart, Some(&record), open, WITHIN),
         None,
         "a disk that answers nothing until it is freed holds a measure a second"
     );
@@ -128,11 +129,12 @@ fn no_other_read_of_a_work_disk_is_begun_while_one_is_out() {
     let (free, open) = held(&begun);
 
     assert_eq!(
-        WorkDisk::read_by(apart, Some(&record), open),
+        WorkDisk::read_within(apart, Some(&record), open, WITHIN),
         None,
         "the measure whose read isn't done in time"
     );
-    let after = [(); 2].map(|()| WorkDisk::read_by(apart, Some(&record), held(&begun).1));
+    let after =
+        [(); 2].map(|()| WorkDisk::read_within(apart, Some(&record), held(&begun).1, WITHIN));
     assert_eq!(after, [None, None], "each measure after it says no disk");
     assert_eq!(
         begun.load(Ordering::SeqCst),
@@ -160,7 +162,7 @@ fn a_work_disk_is_read_anew_once_the_read_that_was_out_ends() {
     let (free, open) = held(&begun);
 
     assert_eq!(
-        WorkDisk::read_by(apart, Some(&record), open),
+        WorkDisk::read_within(apart, Some(&record), open, WITHIN),
         None,
         "the measure whose read isn't done in time"
     );
@@ -197,7 +199,7 @@ fn a_read_that_is_out_holds_no_other_data_homes_disk() {
     let (free, open) = held(&Arc::default());
 
     assert_eq!(
-        WorkDisk::read_by(apart, Some(&record_in(slow.path())), open),
+        WorkDisk::read_within(apart, Some(&record_in(slow.path())), open, WITHIN),
         None,
         "the measure whose read isn't done in time"
     );

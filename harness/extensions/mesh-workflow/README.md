@@ -218,10 +218,56 @@ Pieces, so a change to one piece touches that piece's note.
   gets SIGTERM, which pi takes as a closed window, and the window
   closes with it; the pid is signalled only while its start still
   matches the presence's. Anyone else is refused, as is a session
-  on another machine. A conversation a pi host holds may also end
-  itself by its own address, orchestrator or not: the host closes
-  it once the turn that asked ends (`selfEndTarget`). Loaded on
-  demand.
+  on another machine. Loaded on demand.
+  - On its own address any session ends itself, orchestrator or
+    not, with its work unfinished (`selfEndTarget`,
+    `tools/end-self.ts`): the cell that read from its own flow
+    that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
+    that ends it, and no other session may. A conversation a pi
+    host holds is closed by its host once the turn that asked
+    ends; a pi of its own quits then as it does once its quest has
+    ended, and is never signalled. Words that reach it before that
+    turn is over, or a close that fails, leave it running, and a
+    `carried-on` line and its quest's Journey say so.
+  - It first owes the work it leaves (`lib/mesh/remains.ts`), and
+    a call that can't do a step ends nothing. Where its quest's
+    record names the person as asker and nothing it holds is known
+    to have reached them, or names nobody and no cell is live on
+    its mission, one row is laid for their say and the session
+    waits on it. The row is the cell's own
+    (`ends-unfinished-<address>`, a name mesh_wait refuses), and
+    their say is their own answer to it, kept as it is taken
+    (`wait.ts`): a row gone by any other hand is no say and is
+    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
+    steward's relay reached. Then its remains (what its quest holds open by
+    kind, and its own words of what it learnt and leaves undone)
+    go as one question to the cells live on its mission, three at
+    most: those on its quest, above it, under it, and the cell
+    its record or its node names as having started it
+    (`lib/mesh/started-by.ts`). A cell is live there by the
+    census a send reads, and on its mission by the quest group
+    its work puts it in, never one it only joined. It ends at a
+    later call, once a cell they were put to answered; with
+    `carryOn` it forgets them instead. Remains put stand for an
+    end for a day, and only while the call brings no words they
+    don't hold: otherwise they are put anew.
+  - With no cell live on its mission, or none answering in two
+    hours, the remains as they were put go to the network as a
+    need, as a finding about the quest's title, and it ends in
+    the same call, the quest left open with a Journey line that
+    says who holds them. Its own process tells it once the two
+    hours have passed (standing-widget's `flow.ts`). A need the
+    network took and found no other cell for is put all the same
+    (`lost` in the send's details says which); one that could not
+    be asked ends nothing, and neither does an end whose line, or
+    whose Journey line where no cell took the remains, can't be
+    written.
+  - Each end is one line of the machine's fallow record (`kind:
+    "end"`, by itself, the question its remains went as, who they
+    were put to and who took them, whether the person had their
+    say), a file a UTC day under the state folder's `fallow/`,
+    beside the readings that told it. A session on no quest holds
+    nothing a record names and closes at once.
 - `mesh_sprout`: start new work as a cell of its own, in one
   step, from words or a link (`lib/mesh/sprout.ts`). Its words,
   and its rule in the index of tools every session reads, tell a
