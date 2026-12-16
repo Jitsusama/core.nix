@@ -32,7 +32,8 @@
  * parked on a worker machine names none, and one parked on another
  * machine has no marker here: each is woken by its node for a message
  * alone, so the call that seals asks the mesh to send it the ask
- * below (lib/internal/session/sealed-parks.ts) and it ends the same.
+ * below (lib/internal/session/sealed-parks.ts), whose words say to
+ * disregard it where the quest reads open again, and it ends the same.
  *
  * Before it ends, a session is asked once to write its necromass line,
  * what it learnt and left undone, for the next cell on its quest
@@ -277,8 +278,8 @@ export interface WakingSealed {
  * itself; answers what to say of it, or nothing when none was parked.
  * One whose marker names no wake file, parked on a worker machine, is
  * woken by its node for a message alone: it is left to the ask the
- * mesh sends it, which the call says of after this
- * (lib/internal/session/sealed-parks.ts).
+ * mesh sends it, which the call says of after this, naming it where
+ * nothing was sent (lib/internal/session/sealed-parks.ts).
  */
 export function wakeSealedQuestParks(
 	questId: string,

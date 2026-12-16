@@ -31,6 +31,7 @@ import {
 	readyQuests,
 	signingGaveUp,
 } from "../../lib/internal/quest/discovery/discovery.ts";
+import { appendHarnessLog } from "../../lib/internal/quest/documents/harness-log.ts";
 import { questKeepsHome } from "../../lib/internal/quest/documents/kept-home.ts";
 import {
 	linesAnswer,
@@ -40,6 +41,7 @@ import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
+import { parkedWithQuest } from "../../lib/internal/session/park.ts";
 import {
 	askSealedParks,
 	sealedParksSaid,
@@ -178,6 +180,7 @@ export async function handle(
 					// Read before it ends: a sealed quest is put down. Only an
 					// ending says anything past this session, so only one reads it.
 					const kept = ends(params) && keepsHome(state, actedOn);
+					const sealed = ends(params) ? sealedNow(state, actedOn) : undefined;
 					const was = state.questId;
 					const result = await dispatch(state, pi, ctx, params, signal);
 					// Said before anything else of this call, so whoever tells of
@@ -187,7 +190,8 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
-					return withFarParksAsked(state, pi, params, actedOn, result);
+					if (!sealed) return result;
+					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
 				{ signal },
 			);
@@ -403,37 +407,57 @@ function tellConcluded(
  * Ask the mesh to wake the sessions parked on the hyphae this call
  * sealed that no wake file here reaches, one parked on a worker
  * machine or on another machine (lib/internal/session/sealed-parks.ts),
- * and say after the call's answer whom it asked. A refusal or a dry
- * run sealed nothing, and asks nothing.
+ * and say after the call's answer, hypha by hypha, whom it sent the
+ * ask and whom it could not, keeping each line in that hypha's log.
+ * `before` is what read sealed as the call began: a hypha is asked of
+ * only where this call sealed it, so a refusal, a dry run and a call
+ * that found it sealed already ask nothing, and nobody is sent an
+ * ending's ask again by a call that ended nothing.
  */
 function withFarParksAsked(
 	state: QuestState,
 	pi: ExtensionAPI,
 	params: QuestToolParams,
 	ids: readonly string[],
+	before: ReadonlyMap<string, string>,
 	result: QuestResult,
 ): QuestResult {
-	if (!ends(params)) return result;
-	if (!result.ok || params.dryRun === true || !pi.events) return result;
+	if (!result.ok) return result;
+	const sealed = [...sealedNow(state, ids)].filter(([id]) => !before.has(id));
+	if (sealed.length === 0) return result;
 	const how = params.action === "conclude" ? "concluded" : "retired";
-	const said = sealedParksSaid(
-		askSealedParks(pi.events, sealedNow(state, ids), how),
-	);
-	return said ? { ...result, message: `${result.message} ${said}` } : result;
+	const named = sealed.map(([id]) => id);
+	const said = pi.events ? askSealedParks(pi.events, named, how) : undefined;
+	const lines: string[] = [];
+	for (const [id, dir] of sealed) {
+		const line = sealedParksSaid(id, said, parkedWithQuest(id));
+		if (!line) continue;
+		appendHarnessLog(dir, line);
+		lines.push(sealed.length > 1 ? `${id}: ${line}` : line);
+	}
+	if (lines.length === 0) return result;
+	return { ...result, message: `${result.message} ${lines.join(" ")}` };
 }
 
 /**
- * The hyphae among `ids` that read concluded or retired now. A call
- * ends a document too, which parks no session, and a batch may leave
- * one of its hyphae open: asked of one still open, a session parked
- * on it would be woken to an ending that isn't.
+ * The hyphae among `ids` that read concluded or retired now, each with
+ * its folder. A call ends a document too, which parks no session, and
+ * a batch may leave one of its hyphae open: asked of one still open, a
+ * session parked on it would be woken to an ending that isn't.
  */
-function sealedNow(state: QuestState, ids: readonly string[]): string[] {
+function sealedNow(
+	state: QuestState,
+	ids: readonly string[],
+): Map<string, string> {
 	const { index } = discoverQuests(state.questsRoot);
-	return ids.filter((id) => {
-		const status = index.quests.get(id)?.doc.frontMatter.status;
-		return status === "concluded" || status === "retired";
-	});
+	const sealed = new Map<string, string>();
+	for (const id of ids) {
+		const entry = index.quests.get(id);
+		const status = entry?.doc.frontMatter.status;
+		if (entry && (status === "concluded" || status === "retired"))
+			sealed.set(id, entry.dir);
+	}
+	return sealed;
 }
 
 /** Whether a call concludes or retires something. */

@@ -379,7 +379,8 @@ export function onBus(m: MeshState, f: Handing) {
 	// A sealer asks that what is parked on what it sealed, out of a wake
 	// file's reach, be woken to end: each is sent its ending's ask, which
 	// its node wakes it for. A marker here that names a wake file is one
-	// the sealer woke by it already.
+	// the sealer woke by it already, and one gone is a park that ended
+	// with its boot.
 	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
 		if (!isSealedParksAsk(data)) return;
 		const send: Transport["send"] = (draft) => {
@@ -389,7 +390,8 @@ export function onBus(m: MeshState, f: Handing) {
 		};
 		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
 			const parked = readParked(session);
-			return parked !== undefined && wakesByFile(parked);
+			if (parked === undefined) return undefined;
+			return wakesByFile(parked) ? "by-file" : "by-message";
 		});
 	});
 

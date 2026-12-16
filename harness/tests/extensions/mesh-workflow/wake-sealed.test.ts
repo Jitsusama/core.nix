@@ -1,11 +1,14 @@
 /**
  * A hypha sealed while a session parked on it sleeps where no wake
- * file reaches: the mesh sends that session its ending's ask, which its
- * node wakes it for, and says whom it asked.
+ * file reaches: the mesh sends that session its ending's ask, as a
+ * question its node wakes it for, and says whom it was sent to.
  */
 
 import { describe, expect, it } from "vitest";
-import { wakeSealed } from "../../../extensions/mesh-workflow/peer/wake-sealed.ts";
+import {
+	type ParkedHere,
+	wakeSealed,
+} from "../../../extensions/mesh-workflow/peer/wake-sealed.ts";
 import type { SealedParksAsk } from "../../../lib/internal/session/sealed-parks.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
@@ -43,7 +46,11 @@ function sending(refuses: (to: string) => boolean = () => false): {
 	return { transport, sent };
 }
 
-/** A presence as a session on a hypha says it, parked unless told. */
+/**
+ * A presence as a session on another machine says it, parked on the
+ * sealed hypha unless told, listing how it signs and the address only
+ * it has.
+ */
 function on(
 	session: string,
 	signature: string,
@@ -51,37 +58,57 @@ function on(
 ): Presence {
 	return {
 		session,
-		addresses: [signature],
+		addresses: [signature, session.slice(-8).toUpperCase()],
 		quest: SEALED,
 		state: "parked",
+		machine: "osprey",
 		...more,
 	} as unknown as Presence;
 }
 
 const TERN = "01a27d63-0000-7000-8000-0000bbbb0002";
 const SKIFF = "01a27d63-0000-7000-8000-0000cccc0003";
+const KESTREL = "01a27d63-0000-7000-8000-0000eeee0005";
+
+const far = (session: string, name: string, hypha = SEALED) => ({
+	session,
+	name,
+	hypha,
+});
 
 const asking = (): SealedParksAsk => ({ ids: [SEALED], how: "concluded" });
 
 describe("a hypha sealed with sessions parked on it", () => {
-	it("sends each its ending's ask at the address only it has", () => {
+	it("sends each its ending's ask as a question at the address only it has", () => {
 		const { transport, sent } = sending();
 		const ask = asking();
 
 		wakeSealed(peer, transport, ask, [on(TERN, "TERN"), on(SKIFF, "SKIFF")]);
 
 		expect(sent.map((one) => [one.from, one.intent, one.to])).toEqual([
-			["HARBOR", "pivot", ["@BBBB0002"]],
-			["HARBOR", "pivot", ["@CCCC0003"]],
+			["HARBOR", "question", ["@BBBB0002"]],
+			["HARBOR", "question", ["@CCCC0003"]],
 		]);
-		expect(sent[0]?.text).toMatch(
-			/^This session is being ended \(HARBOR, which concluded its hypha QEST-20261216-KESTRL\)\./,
-		);
-		expect(ask.asked).toEqual(["TERN", "SKIFF"]);
+		expect(ask.asked).toEqual([far(TERN, "TERN"), far(SKIFF, "SKIFF")]);
 		expect(ask.refused).toEqual([]);
 	});
 
-	it("asks only a session that is parked, on that hypha, and not ended", () => {
+	it("says who ended it, to disregard it where the hypha reads open, and that no answer is owed", () => {
+		const { transport, sent } = sending();
+
+		wakeSealed(peer, transport, asking(), [on(TERN, "TERN")]);
+
+		const text = sent[0]?.text ?? "";
+		expect(text).toMatch(
+			/^This session is being ended \(HARBOR, which concluded its hypha QEST-20261216-KESTRL; where that hypha reads open again as you read this, disregard this and carry on\)\./,
+		);
+		expect(text).toContain('necromass: {"learnt": [...], "undone": [...]}');
+		expect(text.split("\n").at(-1)).toBe(
+			"Put as a question only so that it wakes you: the line is its answer, and nothing more is owed.",
+		);
+	});
+
+	it("asks only a session that is parked, on that hypha, not ended and not the sealer", () => {
 		const { transport, sent } = sending();
 		const ask = asking();
 
@@ -91,39 +118,62 @@ describe("a hypha sealed with sessions parked on it", () => {
 			on("01a27d63-0000-7000-8000-0000dddd0004", "OSPREY", {
 				ended: "2026-12-16T13:00:00.000Z",
 			}),
-			on("01a27d63-0000-7000-8000-0000eeee0005", "KESTREL", {}),
-			{ ...on(peer.session, "HARBOR") },
+			on(KESTREL, "KESTREL"),
+			on(peer.session, "HARBOR"),
 		]);
 
 		expect(sent.map((one) => one.to)).toEqual([["@EEEE0005"]]);
-		expect(ask.asked).toEqual(["KESTREL"]);
+		expect(ask.asked).toEqual([far(KESTREL, "KESTREL")]);
 	});
 
-	it("leaves one its sealer woke by its file, which ends at its looks", () => {
+	it("asks none whose presence doesn't list the address its id gives, which may be another's", () => {
 		const { transport, sent } = sending();
 		const ask = asking();
+
+		wakeSealed(peer, transport, ask, [
+			on(TERN, "TERN", { addresses: ["TERN"] }),
+			on(SKIFF, "SKIFF", { addresses: ["SKIFF", "cccc0003"] }),
+		]);
+
+		expect(sent.map((one) => one.to)).toEqual([["@CCCC0003"]]);
+		expect(ask.asked).toEqual([far(SKIFF, "SKIFF")]);
+	});
+
+	it("asks one of this machine's only where a marker of this boot names no wake file", () => {
+		const { transport, sent } = sending();
+		const ask = asking();
+		const markers: Record<string, ParkedHere> = {
+			// Woken by its file already, by the sealer.
+			[TERN]: "by-file",
+			[SKIFF]: "by-message",
+			// KESTREL has none: its park ended with an earlier boot.
+		};
 
 		wakeSealed(
 			peer,
 			transport,
 			ask,
-			[on(TERN, "TERN"), on(SKIFF, "SKIFF")],
-			(session) => session === TERN,
+			[
+				on(TERN, "TERN", { machine: undefined }),
+				on(SKIFF, "SKIFF", { machine: undefined }),
+				on(KESTREL, "KESTREL", { machine: undefined }),
+			],
+			(session) => markers[session],
 		);
 
 		expect(sent.map((one) => one.to)).toEqual([["@CCCC0003"]]);
-		expect(ask.asked).toEqual(["SKIFF"]);
+		expect(ask.asked).toEqual([far(SKIFF, "SKIFF")]);
 	});
 
-	it("says which it couldn't ask, and still asks the rest", () => {
+	it("says which it couldn't send to, and still sends the rest", () => {
 		const { transport, sent } = sending((to) => to === "@BBBB0002");
 		const ask = asking();
 
 		wakeSealed(peer, transport, ask, [on(TERN, "TERN"), on(SKIFF, "SKIFF")]);
 
 		expect(sent.map((one) => one.to)).toEqual([["@CCCC0003"]]);
-		expect(ask.asked).toEqual(["SKIFF"]);
-		expect(ask.refused).toEqual(["TERN"]);
+		expect(ask.asked).toEqual([far(SKIFF, "SKIFF")]);
+		expect(ask.refused).toEqual([far(TERN, "TERN")]);
 	});
 
 	it("names the hypha each was on, where a call sealed several", () => {
@@ -133,8 +183,9 @@ describe("a hypha sealed with sessions parked on it", () => {
 		wakeSealed(peer, transport, ask, [on(TERN, "TERN", { quest: OPEN })]);
 
 		expect(sent[0]?.text).toContain(
-			"(HARBOR, which retired its hypha QEST-20261216-OSPREY)",
+			"(HARBOR, which retired its hypha QEST-20261216-OSPREY;",
 		);
+		expect(ask.asked).toEqual([far(TERN, "TERN", OPEN)]);
 	});
 
 	it("answers nothing where this session is not on the mesh", () => {

@@ -42,10 +42,13 @@ another in a circle.
   keeps, and what will wake it.
 - `wake-sealed.ts`: the answer to a sealer asking that what is
   parked on a hypha it sealed be woken to end. Each session whose
-  presence says it is parked on one, on any machine of the realm,
-  is sent the ask an ending session is sent, as a pivot at the
-  address only it has, which its node wakes it for; one the sealer
-  woke by its wake file is left to that.
+  presence says it is parked on one, on this machine or on another
+  whose whole presence is held here, is sent the ask an ending
+  session is sent, as a question at the address only it has: the
+  one word a sealer on any machine may say that every node wakes a
+  parked session for. One the sealer woke by its wake file is left
+  to that, and one of this machine's with no marker of this boot is
+  a park that ended with its boot.
 - `sensing.ts`: the session's sense watcher, announced on pi's bus
   for the watches other extensions run, and ended with its load.
 - `commands.ts`: how the peer draws on screen, and its `/host` and

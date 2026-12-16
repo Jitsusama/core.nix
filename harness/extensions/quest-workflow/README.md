@@ -995,7 +995,8 @@ while it waits its turn leaves without running.
   on another machine, is woken by its node for a message alone: the
   call asks the mesh to send each such session its ending's ask
   (`lib/internal/session/sealed-parks.ts`), and says after its
-  answer whom the mesh asked and whom it could not.
+  answer, and in the hypha's log, whom the mesh sent it and whom
+  nothing reached. Only a hypha the call itself sealed is asked of.
   `mesh_end` on a parked session wakes it rather than signalling
   nothing. Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
