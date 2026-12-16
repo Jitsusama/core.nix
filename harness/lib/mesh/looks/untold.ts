@@ -18,11 +18,9 @@
  * beside the change's own, written once and by one session, so no
  * landing is said twice:
  *
- * - A landing of it is kept on this machine, or a session here heard
- *   the mesh say it landed and kept it as said (the mesh workflow's
- *   `peer/landing-heard.ts`), or its merge commit ends on the trailer
- *   `review_offer merge` writes: somebody said it, here or on another
- *   machine, and nothing more is said.
+ * - A landing of it is kept on this machine, or its merge commit ends
+ *   on the trailer `review_offer merge` writes: somebody said it,
+ *   here or on another machine, and nothing more is said.
  * - A session that still runs keeps a note of queueing it: that
  *   session says it, with its own line, so it is left for a later
  *   pass.
