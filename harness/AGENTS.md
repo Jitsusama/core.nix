@@ -224,11 +224,10 @@ lowers the file's row there.
 
 ## Who Has the Say Before the Gate
 
-No head here asks this folder's owner for a yes. One that touches
-the fence, a guard, a token's reach, an ask of the person's, a
-sweep of disk or a post in the person's name has a holder to tell
-or ask first:
-[`docs/before-the-gate.md`](./docs/before-the-gate.md) says who.
+No head here asks this folder's owner for a yes. One on the fence,
+a guard, a token's reach, an ask of the person's, a disk sweep or
+a post in the person's name tells or asks its holder first:
+[`docs/before-the-gate.md`](./docs/before-the-gate.md).
 
 ## Bindings
 
@@ -318,8 +317,7 @@ rules, and where it doesn't yet.
 - **After pi upgrades, restart rather than reload.** Subagents are
   pinned to the install the session started from.
 - **A test that spawns node from node goes in the `process`
-  lane** listed in `vitest.config.ts`, which runs one file at a
-  time; keep its budget small enough that a starved run says so
+  lane**; keep its budget small enough that a starved run says so
   in seconds.
 
 ## What Not to Do
@@ -339,8 +337,7 @@ rules, and where it doesn't yet.
   `package.json`'s `dependencies`, not in extension-local
   package.json files. Library code lives in `lib/` and
   resolves dependencies from the root `node_modules`.
-- Do not create `.md` files directly in the `skills/` root
-  (other than inside subdirectories).
+- Do not create `.md` files directly in the `skills/` root.
 - Do not introduce class hierarchies for guardians or
   workflows. Use interfaces and composition.
 - Do not merge PR and issue guardians into a shared factory.
