@@ -8225,12 +8225,11 @@ it.
 
 `"Regrow"` begins a session of this machine again on its own
 conversation under a new hold, as `mycelium regrow <session>` asks:
-the same session id, no fork and no new one. On 16 December 2026 a
-lead session was begun again by a bare `pi --session <id>` in its
-account's home, stood at a question on a terminal nobody had, and
-took thirty-two minutes and root's hands three times to bring back.
+the same session id, no fork and no new one.
 `session` names it by its id or the address its hold's line keeps,
-and the ask says nothing else: a key beside it is no ask at all.
+in 1 to 128 bytes, and one that names none or more is refused whole,
+`a regrow names one session`, before any session is looked for. The
+ask says nothing else: a key beside it is no ask at all.
 Where it begins is what this node kept of its last hold, in that
 hold's line (What Is Kept): pi's bare resume of the session, in the
 folder and the tree the line names, on the model it ran on, in the
@@ -8266,9 +8265,11 @@ It regrows none, saying why, where:
   account may write there, so such a line refuses a regrow and
   proves nothing;
 - its hold was ended as asked, by anything but a regrow;
-- the person stopped agents' starts and it ran in a fence, or its
-  line's tree or fence isn't believed, each read before any hold is
-  ended;
+- the person stopped agents' starts and it ran in a fence or a cell
+  asks, since either is an agent's start, or its line's tree or
+  fence isn't believed, each read before any hold is ended. The
+  person's own regrow of a session that ran in no fence is held by
+  no stop, as a boot's return of one isn't;
 - this node set out to regrow it three times within the hour, which
   the refusal says with the time the next may be asked.
 
