@@ -260,6 +260,9 @@ impl<S: Store> End<S> {
     /// in the second not at all: the keep is handed every living
     /// session and a pass only those told, and what the one asked of
     /// an untold session the other would forget, each minute anew.
+    /// Then, whether or not a node's socket is known here, how the
+    /// holds the other machine relayed ended
+    /// ([`Self::ask_ended`]).
     pub(in crate::link) fn ask_starters(
         &mut self,
         living: &BTreeMap<String, (Arc<Value>, Option<String>)>,
@@ -277,6 +280,7 @@ impl<S: Store> End<S> {
                 .collect();
             self.returns.ask(node, &held);
         }
+        self.ask_ended();
     }
 }
 

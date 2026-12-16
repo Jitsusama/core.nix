@@ -150,11 +150,11 @@ use asks::asking::{Piece, asked_of};
 use asks::lends::{Lending, hand_of, handing_through, lends_to};
 use asks::older::cannot_carry;
 use asks::running::{Runs, know_how_it_runs, runs_asked_anew};
-pub use asks::senses::Senses;
 pub(crate) use asks::senses::{SENSED_LONGEST, SENSED_MOST, SENSES_MOST};
 use asks::senses::{SENSES_WITHIN, Sensing, fences_of};
 use asks::starting::{MARKS_AT_ONCE, MARKS_IN_HAND, Unlet, gates_of};
 use asks::talks::Unfollowed;
+pub use asks::{relayed_ends::Book, senses::Senses};
 use before::Before;
 use before_it_stood::{ClosedUnheard, Unanswered, turned_away, unheard_write};
 pub use before_it_stood::{closed_unheard, failure_said, never_stood, never_up, taken_over_by};
@@ -1621,6 +1621,9 @@ async fn run_paced<S: Store>(
                 Some(found) = learned.recv() => end.learned(found, &mut writing).await,
                 Some(found) = returns_learned.recv() => {
                     end.learned_returns(found, &mut writing).await
+                }
+                Some(found) = end.handed_on.ended.answers.recv() => {
+                    end.ended_learned(found, &mut writing).await
                 }
                 Some(answer) = next(&mut fared_heard) => {
                     end.fared_answered(answer);
@@ -4090,6 +4093,7 @@ impl<S: Store> End<S> {
             Frame::Away { since, sessions } => self.hear_away(since, sessions),
             Frame::Back { at } => self.hear_back(at),
             told @ (Frame::Bidding { .. } | Frame::Arrangement { .. }) => self.take_said(told),
+            Frame::EndedHere { ended } => self.take_ended(ended),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -4352,9 +4356,9 @@ impl<S: Store> End<S> {
             // Made whole before a frame is weighed ([`patch::Heard`]), so
             // one is weighed as a presence.
             | Frame::Patch { .. }
-            | Frame::Ended { .. }
-            | Frame::Away { .. }
-            | Frame::Back { .. } | Frame::Bidding { .. } | Frame::Arrangement { .. }
+            | Frame::Ended { .. } | Frame::Away { .. } | Frame::Back { .. }
+            // Taken or let go as each is heard, a worker's as any.
+            | Frame::Bidding { .. } | Frame::Arrangement { .. } | Frame::EndedHere { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each

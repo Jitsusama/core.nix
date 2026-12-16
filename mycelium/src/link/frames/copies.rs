@@ -464,6 +464,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Back { .. }
         | Frame::Bidding { .. }
         | Frame::Arrangement { .. }
+        | Frame::EndedHere { .. }
         | Frame::Start { .. }
         | Frame::Steer { .. }
         | Frame::Update { .. }
