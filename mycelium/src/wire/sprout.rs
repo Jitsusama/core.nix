@@ -37,9 +37,17 @@ pub struct Sprout {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// The cell that asks it, by its address, where its asker says a
-    /// cell asks and not the person. A stand-in its tests build on:
-    /// nothing reads it yet.
-    #[serde(default)]
+    /// cell asks and not the person ([`crate::sprout::asker`]): its
+    /// session is then told what a worker socket's lane is, that a
+    /// cell's words began it, to be weighed as a peer's. It is its
+    /// asker's word alone, at the node's own socket, which proves no
+    /// asker: the node keeps nothing of it and trusts nothing by it,
+    /// and it only lowers what the words may ask. Said with words,
+    /// never a link alone, and never with `typed` or `behind`. Left
+    /// out where it names none. A node from before it refuses a
+    /// sprout that says it, as any field it doesn't know, so no
+    /// session is told the person asked where a cell did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asker: Option<String>,
     /// The machine it starts on, by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]

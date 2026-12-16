@@ -20,16 +20,18 @@ use crate::placement::Need;
 use crate::places::{self, Kind, Place, Unfound};
 use crate::wire::{Model, Sprout, Start};
 
+mod asker;
 mod asks;
 mod guards;
 mod left_out;
 mod quest;
 
-use asks::placed_by_needs;
+pub use asker::cells_first;
 pub use asks::start;
+use asks::{placed_by_needs, start_as};
 pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known};
-pub use quest::{QUEST_KEY, a_quests_id, came_from, quest_refused, works_in};
-use quest::{SEED_QUESTED, left_to_first_words, makes_first, told_first};
+pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, quest_refused, works_in};
+use quest::{SEED_QUESTED, left_to_first_words};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -972,21 +974,6 @@ pub(crate) fn said_back(word: &str) -> String {
     format!("{word:?}").replace('`', "\\u{60}")
 }
 
-/// The words a sprouted session is told first: to make the work its own
-/// quest at the top of the tree, seeded from the link or named by the
-/// words, and to own all of it, the cell it came `from` named beside
-/// who sprouted it ([`came_from`]) and tied by no call: no map reads
-/// a tie a session makes. Where its sprout names the `quest` it works,
-/// it is told to load that one and make none ([`works_in`]), owning
-/// no quest of its own.
-#[must_use]
-pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
-    quest.map_or_else(
-        || makes_first(seed, from),
-        |quest| told_first(seed, from, quest),
-    )
-}
-
 /// What an older build's guard says where it ends a session beginning in
 /// home: a command behind it is known a sprout's still ([`guards::known`]).
 const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this session would begin in its home; nothing was started";
@@ -1454,6 +1441,7 @@ pub fn starting(
         None if kept_here => Some(here),
         None => None,
     };
+    let cell = asker::said(asked, &seed)?;
     let id = sprout_id();
     // Named by its id from home, never as this machine's disk spells
     // the way there, so the node it lands on reads its own by its
@@ -1463,7 +1451,8 @@ pub fn starting(
     } else {
         within_home(found, home)
     };
-    let mut sprouted = start(
+    let mut sprouted = start_as(
+        cell,
         machine,
         Some(begun.clone()),
         &seed,
@@ -1471,7 +1460,7 @@ pub fn starting(
         &id,
     );
     sprouted.out = out.map(|zone| {
-        let plain = start(machine, Some(begun), &seed, (from, None, quest), &id);
+        let plain = start_as(cell, machine, Some(begun), &seed, (from, None, quest), &id);
         Out {
             zone,
             command: plain.start.command,
