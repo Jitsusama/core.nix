@@ -414,7 +414,8 @@ export function createMoving(host: MovingHost): MovingSession {
  * A carry of its work under way holds it before all of these, but for
  * `ownCarry`, the hold of the ordered carry asking. With `runAside`, a
  * run under way isn't counted, for an ordered carry that ends the run
- * itself once nothing else holds.
+ * itself once nothing else holds. With `leaving`, for a carry to
+ * another machine, a job whose work any machine takes up isn't one.
  */
 export function holdsOf(
 	ctx: ExtensionContext | undefined,
@@ -423,6 +424,7 @@ export function holdsOf(
 	options: {
 		readonly runAside?: boolean;
 		readonly ownCarry?: CarryHold;
+		readonly leaving?: boolean;
 	} = {},
 ): string | undefined {
 	if (!ctx) return "the session isn't there yet";
@@ -437,7 +439,7 @@ export function holdsOf(
 		// A screen with no editor to read holds no typed words.
 	}
 	const host = events ? findJobHost(events) : undefined;
-	const heldBy = host?.holds?.();
+	const heldBy = host?.holds?.(undefined, options.leaving === true);
 	return whatHolds({
 		agentIdle: options.runAside === true || ctx.isIdle(),
 		pendingMessages: ctx.hasPendingMessages(),

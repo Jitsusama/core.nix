@@ -64,21 +64,32 @@ describe("a tool call of a need's cell", () => {
 		const refused = spendRefusal(CELL, 36, "bash");
 
 		expect(refused?.reason).toBe(
-			"This cell was started for a need of 7M6JKG's (7M6JKG/mxp1.abc) with nobody's word, so it may spend at most $40 in model calls, and its log says it has spent $36.00. Only mesh_send and quest still run: say where the work stands to 7M6JKG in one message, write it in the quest's Journey, and stop.",
+			"This cell was started for a need of 7M6JKG's (7M6JKG/mxp1.abc) with nobody's word, so it may spend at most $40 in model calls, and its log says it has spent $36.00. Only mesh_send and hypha still run, and hypha starts no session: say where the work stands to 7M6JKG in one message, write it in the hypha's Journey, and stop.",
 		);
 		expect(spendRefusal(CELL, 36, "mesh_send")).toBe(undefined);
+		expect(spendRefusal(CELL, 39.99, "hypha")).toBe(undefined);
 		expect(spendRefusal(CELL, 39.99, "quest")).toBe(undefined);
 	});
 
-	it("is refused close to the bound where the quest tool would start a session, which is no last word", () => {
-		for (const action of ["spawn", "spawn-tab", "reopen-sessions"]) {
-			expect(
-				spendRefusal(CELL, 36, "quest", action)?.reason,
-				`quest ${action} ran close to the bound`,
-			).toMatch(/Only mesh_send and quest still run/);
+	it("is refused close to the bound where the hypha tool would start a session, which is no last word", () => {
+		// The tool's name and the one it had, in the word said now and
+		// each word kept: a call reaches the guard reworded or as said.
+		for (const tool of ["hypha", "quest"]) {
+			for (const action of [
+				"inoculate",
+				"spawn",
+				"spawn-tab",
+				"reopen-sessions",
+			]) {
+				expect(
+					spendRefusal(CELL, 36, tool, action)?.reason,
+					`${tool} ${action} ran close to the bound`,
+				).toMatch(/Only mesh_send and hypha still run/);
+			}
+			expect(spendRefusal(CELL, 36, tool, "journal")).toBe(undefined);
+			expect(spendRefusal(CELL, 36, tool, "germinate")).toBe(undefined);
+			expect(spendRefusal(CELL, 35.99, tool, "inoculate")).toBe(undefined);
 		}
-		expect(spendRefusal(CELL, 36, "quest", "journal")).toBe(undefined);
-		expect(spendRefusal(CELL, 35.99, "quest", "spawn")).toBe(undefined);
 	});
 
 	it("is refused at the bound whatever the tool", () => {
