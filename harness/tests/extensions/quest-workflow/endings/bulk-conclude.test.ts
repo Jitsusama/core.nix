@@ -193,7 +193,7 @@ describe("sweeping quests by id", () => {
 
 		const result = await sweep("retire");
 
-		const said = `Closed 1 draft it proposed, since nothing takes an abandoned quest's draft up: ${draft}. review_offer reopen with its link opens one again.`;
+		const said = `Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${draft}. review_offer reopen with its link opens one again.`;
 		if (!result.ok) throw new Error(result.guidance);
 		expect(closed.map((one) => one.url)).toEqual([draft]);
 		expect(result.message).toContain(

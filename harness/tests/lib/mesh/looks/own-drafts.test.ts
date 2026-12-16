@@ -34,7 +34,7 @@ const CLOSE_THE_REST =
 
 /** What the session that made a machine's first close is told to do. */
 const FIRST =
-	"It is the first draft a retire closed from this machine: before another quest is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
+	"It is the first draft a retire closed from this machine: before another hypha is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
 
 const QUEST = "QEST-20261201-DRAFT1";
 const OTHER = "QEST-20261202-DRAFT2";
@@ -117,7 +117,7 @@ describe("the drafts a retiring quest proposed", () => {
 		expect(host.closed).toEqual([{ url: pull(1), why: DRAFT_CLOSED_WHY }]);
 		expect(stands(pull(1))).toBe("closed");
 		expect(draftsEndedSaid(ended)).toBe(
-			`Closed 1 draft it proposed, since nothing takes an abandoned quest's draft up: ${pull(1)}. review_offer reopen with its link opens one again. ${FIRST}`,
+			`Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${pull(1)}. review_offer reopen with its link opens one again. ${FIRST}`,
 		);
 	});
 
@@ -232,7 +232,7 @@ describe("the drafts a retiring quest proposed", () => {
 		expect(closed).toEqual([pull(11)]);
 		expect(stands(pull(10))).toBeUndefined();
 		expect(draftsEndedSaid(ended)).toBe(
-			`Closed 1 draft it proposed, since nothing takes an abandoned quest's draft up: ${pull(11)}. review_offer reopen with its link opens one again. ${FIRST} Couldn't close 1: ${pull(10)} (its host said 403). ${CLOSE_THE_REST}`,
+			`Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${pull(11)}. review_offer reopen with its link opens one again. ${FIRST} Couldn't close 1: ${pull(10)} (its host said 403). ${CLOSE_THE_REST}`,
 		);
 	});
 
@@ -352,7 +352,7 @@ describe("the drafts a retiring quest proposed", () => {
 
 		expect(draftsEndedSaid(first)).toContain(FIRST);
 		expect(draftsEndedSaid(second)).toBe(
-			`Closed 1 draft it proposed, since nothing takes an abandoned quest's draft up: ${pull(26)}. review_offer reopen with its link opens one again.`,
+			`Closed 1 draft it proposed, since nothing takes an abandoned hypha's draft up: ${pull(26)}. review_offer reopen with its link opens one again.`,
 		);
 	});
 
@@ -364,7 +364,7 @@ describe("the drafts a retiring quest proposed", () => {
 		const ended = await endOwnDrafts(dir, QUEST, host, NOON);
 
 		expect(draftsEndedSaid(ended)).toBe(
-			`Closed 11 drafts it proposed, since nothing takes an abandoned quest's draft up: ${urls.join(", ")}. review_offer reopen with its link opens one again. ${FIRST}`,
+			`Closed 11 drafts it proposed, since nothing takes an abandoned hypha's draft up: ${urls.join(", ")}. review_offer reopen with its link opens one again. ${FIRST}`,
 		);
 	});
 });

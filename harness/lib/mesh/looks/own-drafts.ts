@@ -331,7 +331,7 @@ export async function endOwnDrafts(
 
 /** What the session that made a machine's first close is told to do. */
 const FIRST_CLOSE_SAID =
-	"It is the first draft a retire closed from this machine: before another quest is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
+	"It is the first draft a retire closed from this machine: before another hypha is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
 
 /** What ends a change a retire left, said once after those it names. */
 const CLOSE_THE_REST =
@@ -351,7 +351,7 @@ export function draftsEndedSaid(ended: DraftsEnded): string | undefined {
 	const said: string[] = [];
 	if (ended.closed.length > 0) {
 		said.push(
-			`Closed ${count(ended.closed.length, "draft")} it proposed, since nothing takes an abandoned quest's draft up: ${ended.closed.join(", ")}. review_offer reopen with its link opens one again.`,
+			`Closed ${count(ended.closed.length, "draft")} it proposed, since nothing takes an abandoned hypha's draft up: ${ended.closed.join(", ")}. review_offer reopen with its link opens one again.`,
 		);
 		if (ended.first) said.push(FIRST_CLOSE_SAID);
 	}
