@@ -11,3 +11,11 @@ Cases that share the helpers of `../kept_since.rs`:
   first doesn't read are kept so whole; a file passed over later
   takes the place of the one kept; and an end takes it away with
   the ledger.
+- `read_unopened.rs`: a ledger read where its whole stands as
+  this process last read or kept it. A look, a read and a hold
+  are each answered the copy kept and open no whole; a line
+  added since is read from the lines alone; a whole another
+  process wrote is opened once and read; one never read here is
+  opened by its first look and by none after; one taken away is
+  found gone by its path; and a path that can't be asked of
+  fails the look.

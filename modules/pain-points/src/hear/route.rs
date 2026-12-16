@@ -20,7 +20,7 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod file;
-pub use file::{Routes, shows_set_up};
+pub use file::{Routes, set_up};
 
 /// How many pains one finding names; the rest wait for the next run.
 pub const NAMED_AT_MOST: usize = 5;
@@ -132,28 +132,57 @@ fn opened_on(one: &serde_json::Value) -> Option<String> {
 }
 
 /// The address each live cell went by before, read whatever its case, to
-/// the one it has now: none another cell has now, ended or not, since its
-/// misses are that cell's, nor one of the sessions `unnamed` holds, nor
-/// one two cells went by, an ended one among them, since a quest's short
-/// taken up again names a new cell, nor to one the `routes` say never to
-/// send to, as no pain goes there.
+/// the one it has now, as [`readdressed`] gives each cell's: none to a
+/// cell that has ended, nor to one the `routes` say never to send to, as
+/// no pain goes there.
 #[must_use]
 pub fn renamed(
     cells: &BTreeMap<String, Cell>,
     unnamed: &BTreeSet<String>,
     routes: &Routes,
 ) -> BTreeMap<String, String> {
-    let now: BTreeSet<String> = cells
-        .values()
-        .map(|cell| cell.address.to_uppercase())
-        .chain(unnamed.iter().map(|address| address.to_uppercase()))
-        .collect();
     // Each address a cell has now, and whether any session at it is live,
     // so sessions at one address are one cell, ended or not.
     let mut live_at: BTreeMap<&str, bool> = BTreeMap::new();
     for cell in cells.values() {
         *live_at.entry(cell.address.as_str()).or_default() |= cell.live;
     }
+    readdressed(cells, unnamed)
+        .into_iter()
+        .filter(|(_, at)| live_at.get(at.as_str()).is_some_and(|live| *live))
+        .filter(|(_, at)| !routes.refuses(at))
+        .collect()
+}
+
+/// Both readings of the addresses cells went by before, for one run:
+/// [`renamed`], and after it [`readdressed`].
+#[must_use]
+pub fn addresses_now(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+    routes: &Routes,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    (renamed(cells, unnamed, routes), readdressed(cells, unnamed))
+}
+
+/// The address each cell went by before, live or ended, read whatever
+/// its case, to the one it has now: none another cell has now, ended or
+/// not, since its misses are that cell's, nor one of the sessions
+/// `unnamed` holds, nor one two cells went by, an ended one among them,
+/// since a quest's short taken up again names a new cell. What the
+/// routes keep apart is judged by this, as a cell that has ended, or
+/// that the routes refuse, is kept apart by its new address all the same
+/// (round 20261216T065003337, F11, F24).
+#[must_use]
+pub fn readdressed(
+    cells: &BTreeMap<String, Cell>,
+    unnamed: &BTreeSet<String>,
+) -> BTreeMap<String, String> {
+    let now: BTreeSet<String> = cells
+        .values()
+        .map(|cell| cell.address.to_uppercase())
+        .chain(unnamed.iter().map(|address| address.to_uppercase()))
+        .collect();
     // Each address gone by, to the one cell that went by it, or none for
     // two.
     let mut to: BTreeMap<String, Option<&str>> = BTreeMap::new();
@@ -172,8 +201,7 @@ pub fn renamed(
         }
     }
     to.into_iter()
-        .filter_map(|(was, at)| at.filter(|at| live_at[at]).map(|at| (was, at.to_owned())))
-        .filter(|(_, at)| !routes.refuses(at))
+        .filter_map(|(was, at)| Some((was, at?.to_owned())))
         .collect()
 }
 
