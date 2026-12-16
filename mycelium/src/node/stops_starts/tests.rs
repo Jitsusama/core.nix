@@ -67,20 +67,46 @@ fn looked(looks: &[Vec<Machine>], began: Instant) -> Vec<(Line, Option<String>)>
         .collect()
 }
 
-// A node that hears no other is the one to act at its first look,
-// and its line says whose it is and the word it looked by, so no
-// reader takes a dry line for an act or one node's line for
-// another's.
+// A node that hears no other is the one to act, and its line says
+// whose it is and the word it looked by, so no reader takes a dry
+// line for an act or one node's line for another's.
 #[test]
 fn a_node_alone_is_the_one_to_act_and_its_line_says_it_asked_nothing() {
-    let found = looked(&[vec![machine("skiff", Some(0))]], Instant::now());
-    let (line, said) = &found[0];
+    let alone = vec![vec![machine("skiff", Some(0))]; 4];
+    let found = looked(&alone, Instant::now());
+    let (line, said) = &found[3];
     assert_eq!(
         serde_json::to_value(line).expect("a line"),
-        json!({"at": at(0), "machine": "skiff", "word": "dry", "acts": true}),
+        json!({"at": at(3), "machine": "skiff", "word": "dry", "acts": true}),
         "the line of a node alone"
     );
     assert_eq!(*said, None, "it stood back from nothing");
+}
+
+// A node just started has met no machine a link hasn't spoken of
+// yet, so it would judge itself alone at every restart: until it
+// has looked for as long as a word may stand before it is taken as
+// silent it is the one to act on nothing, and its line says that it
+// listens still, which is no standing back.
+#[test]
+fn a_node_just_begun_listens_before_it_is_the_one_to_act() {
+    let alone = vec![vec![machine("skiff", Some(0))]; 4];
+    let found = looked(&alone, Instant::now());
+    for (line, said) in &found[..3] {
+        assert!(
+            !line.acts && line.listening && said.is_none(),
+            "a node inside its first three minutes: {line:?}, {said:?}"
+        );
+    }
+    assert_eq!(
+        serde_json::to_value(&found[0].0).expect("a line"),
+        json!({
+            "at": at(0), "machine": "skiff", "word": "dry", "acts": false, "listening": true
+        }),
+        "the line of a node just begun"
+    );
+    let (line, _) = &found[3];
+    assert!(line.acts && !line.listening, "three minutes on: {line:?}");
 }
 
 // A machine met and not yet seen to change keeps the node from
@@ -182,8 +208,10 @@ fn a_node_later_by_name_than_one_it_hears_says_nothing_of_it() {
     let (line, _) = &found[11];
     assert_eq!(
         serde_json::to_value(line).expect("a line"),
-        json!({"at": at(11), "machine": "skiff", "word": "dry", "acts": false}),
-        "the line of a node that isn't the one, heron being before it by name"
+        json!({
+            "at": at(11), "machine": "skiff", "word": "dry", "acts": false, "yields_to": "heron"
+        }),
+        "the line of a node that isn't the one, naming heron, before it by name"
     );
 }
 
@@ -221,12 +249,14 @@ fn a_record_no_link_spoke_of_this_run_is_not_judged() {
         vec![machine("skiff", Some(0)), heron]
     };
     let looks: Vec<Vec<Machine>> = (0..=3).map(unheard).collect();
-    for (line, said) in looked(&looks, Instant::now()) {
+    let found = looked(&looks, Instant::now());
+    for (line, said) in &found {
         assert!(
-            line.acts && line.unknown.is_empty() && said.is_none(),
+            line.unknown.is_empty() && line.yields_to.is_none() && said.is_none(),
             "a record unheard is judged: {line:?}, {said:?}"
         );
     }
+    assert!(found[3].0.acts, "a record unheard keeps it from acting");
 }
 
 // A record whose name could be no machine's isn't judged either: its
@@ -239,8 +269,8 @@ fn a_record_whose_name_could_be_no_machines_is_not_judged() {
         machine(&long, Some(0)),
         machine("a tern", Some(0)),
     ];
-    let found = looked(&[named], Instant::now());
-    let (line, said) = &found[0];
+    let found = looked(&vec![named; 4], Instant::now());
+    let (line, said) = &found[3];
     assert!(
         line.acts && line.unknown.is_empty() && said.is_none(),
         "a name no machine has is judged"
@@ -309,6 +339,7 @@ fn only_the_word_dry_read_whole_has_a_node_look() {
     let file = folder.join(WORD_FILE);
     assert_eq!(word(&folder), Word::None, "no folder");
     fs::create_dir(&folder).expect("the folder");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("its mode");
     assert_eq!(word(&folder), Word::None, "no word");
     fs::write(&file, "").expect("the word's file");
     fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("its mode");
@@ -349,6 +380,47 @@ fn only_the_word_dry_read_whole_has_a_node_look() {
     );
 }
 
+// A word is taken past no link and only from a folder held to what
+// its file is: a link to a word that would be taken, a folder its
+// group may write, where anyone of the group could lay or swap the
+// file, and a link where the folder goes are each a word not taken.
+#[test]
+fn a_word_is_taken_past_no_link_and_from_no_folder_others_may_write() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let folder = dir.path().join("stops-and-starts");
+    fs::create_dir(&folder).expect("the folder");
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode");
+    };
+    mode(&folder, 0o700);
+    let elsewhere = dir.path().join("a-word");
+    fs::write(&elsewhere, DRY).expect("a word that would be taken");
+    mode(&elsewhere, 0o600);
+    let file = folder.join(WORD_FILE);
+    std::os::unix::fs::symlink(&elsewhere, &file).expect("a link where the word goes");
+    assert!(
+        matches!(word(&folder), Word::Untaken(_)),
+        "a word read through a link: {:?}",
+        word(&folder)
+    );
+    fs::remove_file(&file).expect("the link taken away");
+    fs::rename(&elsewhere, &file).expect("the word laid");
+    assert_eq!(word(&folder), Word::Dry, "the word in its own folder");
+    mode(&folder, 0o770);
+    assert!(
+        matches!(word(&folder), Word::Untaken(why) if why.contains("may write its folder")),
+        "a word in a folder its group may write"
+    );
+    mode(&folder, 0o700);
+    let linked = dir.path().join("linked");
+    std::os::unix::fs::symlink(&folder, &linked).expect("a link where the folder goes");
+    assert!(
+        matches!(word(&linked), Word::Untaken(_)),
+        "a word in a folder a link stands for: {:?}",
+        word(&linked)
+    );
+}
+
 // Each look's line is appended to its day's file, which only this
 // user reads, and making a day's file lets go of the days a
 // fortnight before it. A line the day's bound has no room for is let
@@ -363,6 +435,8 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
         machine: "skiff".to_owned(),
         word: DRY,
         acts: true,
+        listening: false,
+        yields_to: None,
         unknown: Vec::new(),
         unknown_more: 0,
         would: None,
@@ -418,9 +492,12 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
 
     fs::remove_file(&file).expect("the day's file taken away");
     let elsewhere = dir.path().join("elsewhere");
+    fs::write(&elsewhere, "another's\n").expect("a file elsewhere");
     std::os::unix::fs::symlink(&elsewhere, &file).expect("a link in its place");
-    assert!(
-        keep(dir.path(), &line(4)).is_err() && !elsewhere.exists(),
+    assert!(keep(dir.path(), &line(4)).is_err(), "a link is kept to");
+    assert_eq!(
+        fs::read_to_string(&elsewhere).expect("the file elsewhere"),
+        "another's\n",
         "a line is written through a link"
     );
     assert!(
@@ -429,11 +506,51 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
     );
 }
 
-// The word laid, unread at a look, taken away, laid by another and
-// laid again: the node's log is told once at each change and never
-// at a look between; its machine's record says when it looked only
-// while it looks; a read that fails costs nothing it held; and what
-// it held begins anew once the word has gone.
+// A link where the day's file goes may lead nowhere: a line is kept
+// through no such link either, the refusal is that of a name with a
+// link at its end, and nothing is made where the link leads or
+// beside it.
+#[test]
+fn a_line_is_kept_through_no_link_that_leads_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let found = looked(&[vec![machine("skiff", Some(0))]], Instant::now());
+    let [(line, _)] = found.as_slice() else {
+        panic!("wanted the one line of one look: {found:?}");
+    };
+    let elsewhere = dir.path().join("elsewhere");
+    let file = dir.path().join("2026-12-15.jsonl");
+    std::os::unix::fs::symlink(&elsewhere, &file).expect("a link that leads nowhere");
+    let refused = keep(dir.path(), line).expect_err("a line kept through a link");
+    assert_eq!(
+        refused.raw_os_error(),
+        Some(rustix::io::Errno::LOOP.raw_os_error()),
+        "wanted the refusal of a name that ends in a link: {refused}"
+    );
+    let held = fs::symlink_metadata(&elsewhere).map(|held| held.len());
+    assert_eq!(
+        held.map_err(|none| none.kind()),
+        Err(io::ErrorKind::NotFound),
+        "wanted nothing made where the link leads"
+    );
+    let mut stands: Vec<_> = (fs::read_dir(dir.path()).expect("the folder read"))
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    stands.sort();
+    assert_eq!(
+        stands,
+        ["2026-12-15.jsonl"],
+        "wanted the link alone left in the folder"
+    );
+    assert!(
+        fs::symlink_metadata(&file).is_ok_and(|link| link.is_symlink()),
+        "wanted the link left a link"
+    );
+}
+
+// The word laid, taken away, laid by another and laid again: the
+// node's log is told once at each change and never at a look
+// between; its machine's record says when it looked only while it
+// looks; and what it held begins anew once the word has gone.
 #[test]
 fn its_log_and_its_record_are_told_as_the_word_comes_and_goes() {
     let folder = Path::new("/state/stops-and-starts");
@@ -464,31 +581,6 @@ fn its_log_and_its_record_are_told_as_the_word_comes_and_goes() {
         "a line at a look between"
     );
     assert_eq!(said(&looped), Some(when(2)), "its record at the next look");
-
-    let unread = || Word::Unread("too many open files".to_owned());
-    let (looking, missed) = looped.take(folder, unread(), when(3));
-    assert!(looking.is_none(), "it looks by a word it couldn't read");
-    assert!(
-        missed.is_some_and(|missed| {
-            missed.contains("missed a look") && missed.contains("too many open files")
-        }),
-        "a look missed isn't said with why"
-    );
-    assert_eq!(
-        looped.take(folder, unread(), when(4)).1,
-        None,
-        "the same again"
-    );
-    assert_eq!(
-        said(&looped),
-        Some(when(2)),
-        "its record says the last look"
-    );
-    assert_eq!(
-        looped.take(folder, Word::Dry, when(5)).1,
-        None,
-        "it begins anew after a read that failed"
-    );
 
     let ended = looped.take(folder, Word::None, when(6)).1;
     let ended = ended.expect("a line as it looks no more");
@@ -539,6 +631,60 @@ fn its_log_and_its_record_are_told_as_the_word_comes_and_goes() {
                 && ended.ends_with("reads dry no longer: its group or anyone may write it")
         }),
         "as it ends on a word not taken it doesn't say why"
+    );
+}
+
+// A word that can't be read at a look costs that look and nothing
+// the node held: its log is told once that it missed a look and
+// why, its record says the last look it made, and its log is told
+// once more as the word is read again, so one line that it missed a
+// look never stands for good.
+#[test]
+fn a_look_missed_costs_nothing_it_held_and_its_log_is_told_as_it_looks_again() {
+    let folder = Path::new("/state/stops-and-starts");
+    let mut looped = Looped::default();
+    let said = |looped: &Looped| looped.slot.said().map(|said| said.looked);
+    let both = [machine("skiff", Some(0)), machine("tern", Some(0))];
+    let first = Instant::now();
+    let (looking, _) = looped.take(folder, Word::Dry, when(1));
+    let looking = looking.expect("it looks");
+    looking.look("skiff", &both, read(None, 1), first);
+    looped.take(folder, Word::Dry, when(2));
+
+    let unread = || Word::Unread("too many open files".to_owned());
+    let (looking, missed) = looped.take(folder, unread(), when(3));
+    assert!(looking.is_none(), "it looks by a word it couldn't read");
+    assert!(
+        missed.is_some_and(|missed| {
+            missed.contains("missed a look") && missed.contains("too many open files")
+        }),
+        "a look missed isn't said with why"
+    );
+    assert_eq!(
+        looped.take(folder, unread(), when(4)).1,
+        None,
+        "the same again"
+    );
+    assert_eq!(
+        said(&looped),
+        Some(when(2)),
+        "its record says the last look"
+    );
+    assert_eq!(
+        looped.take(folder, Word::Dry, when(5)).1.as_deref(),
+        Some(
+            "looks again at what it would stop or start: the word in /state/stops-and-starts \
+             is read again"
+        ),
+        "a word read again after a read that failed"
+    );
+    let (looking, again) = looped.take(folder, Word::Dry, when(6));
+    assert_eq!(again, None, "a line at the look after");
+    let looking = looking.expect("it looks on");
+    let (line, _) = looking.look("skiff", &both, read(None, 6), first + HEARD_WITHIN * 2);
+    assert!(
+        line.unknown.is_empty() && !line.listening,
+        "what it held is begun anew by a look missed: {line:?}"
     );
 }
 

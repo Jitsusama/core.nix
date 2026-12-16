@@ -8,10 +8,18 @@
  * blocking on me". A draft saved for him is his to send when he
  * likes, and nothing waits on it: the session says once where it is
  * and goes on.
+ *
+ * 15 December: only that line lists a session as needing him. A
+ * question a reply merely ends on lists nothing and rings nothing.
+ * And a step a session can undo asks him nothing: it is taken, and
+ * he is told after.
  */
 
 import { describe, expect, it } from "vitest";
-import { needsNothing } from "../../../extensions/away-workflow/asking.ts";
+import {
+	askIn,
+	needsNothing,
+} from "../../../extensions/away-workflow/asking.ts";
 import { AWAY_TOOL } from "../../../extensions/away-workflow/tool-words.ts";
 
 describe("what the away tool teaches of a message saved as a draft", () => {
@@ -85,6 +93,139 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	});
 });
 
+// Joel, 15 December, of the page that says only what waits on him
+// rings: "let's build it and iterate as we go along". A reply that
+// closed on a question listed its session and rang, so the line that
+// teaches the mark says the mark alone lists, and what goes on it.
+describe("what the away tool teaches of an ask work can't go on without", () => {
+	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
+		line.includes("a last line starting `Needs you:`"),
+	);
+
+	// A session that goes on with other work while one thing waits on
+	// its person marks that one thing, or it would reach no list at all.
+	it("says in one line of its own that the mark is for what work can't go on without, though other work goes on", () => {
+		expect(taught).toHaveLength(1);
+		expect(taught[0]).toMatch(
+			/^When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a last line starting `Needs you:` /,
+		);
+	});
+
+	// The page's five parts of a question put to him: what it is, what
+	// led to it, its answers, the one recommended and what it holds up.
+	// His words, 14 December, of a choice put to him: "that I have the
+	// context needed to handle it in that dialog".
+	it("says the ask whole, with what led to it, so it can be answered where it is read", () => {
+		expect(taught[0]).toContain(
+			"that says it whole: what is being decided, what led to it, the options, where each leads, which you would choose and what it holds up.",
+		);
+	});
+
+	it("says only the mark lists it, and that a closing question is listed nowhere and rings nothing", () => {
+		expect(taught[0]).toContain(
+			"In a session of theirs only that line lists it as needing them.",
+		);
+		expect(taught[0]).toMatch(
+			/A closing question without it is listed nowhere and rings nothing: they read it only when they next come to the session, so close on one only where nothing waits on its answer\.$/,
+		);
+	});
+
+	// No line may still teach that a question a reply ends on stands.
+	it("teaches nowhere that a question a reply ended on stands", () => {
+		expect(
+			AWAY_TOOL.promptGuidelines.filter((line) =>
+				line.includes("a question a reply ended on"),
+			),
+		).toEqual([]);
+	});
+
+	// What the line says lists a session is what the code reads as
+	// asking, and what it says is listed nowhere is read as asking nothing.
+	it("teaches what the reader takes as asking, and as not", () => {
+		expect(
+			askIn("Both build.\n\nNeeds you: pick the first or the second."),
+		).toBe("pick the first or the second.");
+		expect(askIn("Both build.\n\nShall I take the first?")).toBeUndefined();
+	});
+});
+
+// The page Joel said to build on 15 December: "A session takes a step
+// it can reverse without asking, and tells you after." It isn't
+// stuck, so it doesn't ring. His words, 8 December, to a session
+// holding a merge for his word: "fuck, stop blocking on me". No gate
+// held that merge: the session judged it his to allow, as the line
+// that teaches the mark let it, since a go is something work "can't
+// go on without". So the leave is taught, with what still waits.
+describe("what the away tool teaches of a step it can undo", () => {
+	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
+		line.includes("A step you can undo"),
+	);
+
+	it("says in one line of its own that it needs nobody's word, and is told after with what undoes it", () => {
+		expect(taught).toHaveLength(1);
+		expect(taught[0]).toMatch(
+			/^A step you can undo needs nobody's word, away or not: take it, and tell them after, in the reply that ends the run, what you did and what undoes it\./,
+		);
+	});
+
+	// Going ahead means not asking him, never passing a gate, and only
+	// for the session's own change: another's stays its writer's.
+	it("names a merge of its own change, past the repository's own gate, where a revert undoes it", () => {
+		expect(taught[0]).toContain(
+			"A merge of a change you put up yourself is such a step where a revert undoes it, it goes through the repository's own gate (its checks, its required reviews, its merge queue) and you can show that merging releases nothing to production.",
+		);
+	});
+
+	// Each of these lists the session as needing him, or leaves the
+	// step untaken until he answers.
+	it("names every way of making such a step wait on them", () => {
+		expect(taught[0]).toContain(
+			"Never ask their go for such a step: end on no `Needs you:` line, `Blocked:` line or closing question over one, and lay no ask, wait or look for one.",
+		);
+	});
+
+	// The costly error is a release in his name he never saw, so a
+	// merge the session can't show releases nothing is a release. It
+	// is asked as any ask is, by the ending its run rests on.
+	it("has a merge that deploys, or that it can't tell of, wait as a release", () => {
+		expect(taught[0]).toContain(
+			"What waits for their word, asked as any ask is (a `Needs you:` line, or `Blocked:` while away), is a release to production, which a merge is where the repository's guide or its pipeline says its trunk deploys, and any merge where you can't tell whether it does;",
+		);
+	});
+
+	// Every council, fleet and machine a session starts spends some
+	// money, and none of those waits on him: what waits is a purchase.
+	it("has a purchase, anything in their name and what nothing undoes wait", () => {
+		expect(taught[0]).toContain(
+			"spending money, as a purchase or a paid plan; anything in their name, as a post, a message or an act on a change another put up, which stays its writer's to merge; and a step nothing undoes.",
+		);
+	});
+
+	// A rule his machine or a repository's guide already gives,
+	// narrower or wider, is his word and this line is not. Nor does
+	// it unsay the lines beside it: a review he asked for is still
+	// published, and a push to trunk is still not a plain push.
+	it("passes no gate, and gives way to a rule that speaks of the step itself", () => {
+		expect(taught[0]).toMatch(
+			/ This passes no gate, and where the user, the repository's guide or another of these rules speaks of the step itself, narrower or wider, that wins\.$/,
+		);
+	});
+
+	// The line on a push said a merge was as it had been, which read
+	// beside this one would have a merge both go ahead and wait.
+	it("is the one line that says what a merge waits on", () => {
+		const others = AWAY_TOOL.promptGuidelines.filter(
+			(line) =>
+				/\bmerges?\b/.test(line) && !line.includes("A step you can undo"),
+		);
+
+		expect(others).toHaveLength(1);
+		expect(others[0]).toMatch(
+			/nor is a post in the user's name or a go to production, which are as they were\. A merge goes by the rule on a step you can undo\.$/,
+		);
+	});
+});
+
 describe("what the away tool teaches of an ask that no longer needs them", () => {
 	const line = AWAY_TOOL.promptGuidelines.find((one) =>
 		one.includes("`Needs you: nothing`"),
@@ -96,7 +237,7 @@ describe("what the away tool teaches of an ask that no longer needs them", () =>
 
 	it("says in one line of its own what takes a standing ask back", () => {
 		expect(taught).toHaveLength(1);
-		expect(line).toMatch(/^With the user not away, an ask so listed,/);
+		expect(line).toMatch(/^With the user not away, an ask so listed stands /);
 		expect(line).toContain("stands until they answer it");
 		expect(line).toContain(
 			"Only once that ask no longer needs them, as when a peer answered it, end a reply with the last line `Needs you: nothing`",
@@ -170,10 +311,10 @@ describe("what the away tool teaches of a push of a branch", () => {
 	// The same council: the limits stood in the skill alone, and what
 	// stays the person's was said by whether it was asked for, which
 	// read as leave for the asked-for kind. It is said as what does
-	// not change.
+	// not change. A merge has had a line of its own since 15 December.
 	it("leaves out a replacing push and a push to trunk, and gives leave for nothing else", () => {
 		expect(taught[0]).toMatch(
-			/A push that replaces what the remote holds, and a push to trunk, are not this; nor is a merge, a post in the user's name or a go to production, which are as they were\.$/,
+			/A push that replaces what the remote holds, and a push to trunk, are not this; nor is a post in the user's name or a go to production, which are as they were\. A merge goes by the rule on a step you can undo\.$/,
 		);
 	});
 });

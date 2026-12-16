@@ -71,10 +71,11 @@ impl Exchange {
         // given them as a link first says the file's quest: here,
         // with neither the quest's lock nor its ledger held. What
         // the walk gave, left or failed at is said, never dropped.
-        if !self.told.contains_key(&id)
-            && let Some(found) = carried.give_group().said(&id)
-        {
-            said!("{found}");
+        if !self.told.contains_key(&id) {
+            let walked = carried.give_group();
+            for found in walked.links_said(&id).into_iter().chain(walked.said(&id)) {
+                said!("{found}");
+            }
         }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
         let anew = !self.told.contains_key(&id)

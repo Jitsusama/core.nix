@@ -252,6 +252,28 @@ function bends(way, stop, down, inStride) {
     planted(way, rounding(corner, stop.side, down, wide), inStride ? wide : 0);
 }
 
+// What's left of the beat `route` has her in `t` ms in, where she's set against a corner
+// in it, planted: how long (`ms`), its `stages` and the share of them she's `begun`, where
+// it ends (`to`), where and how she `was` on its way, and the way she faces and is turned
+// once it's done, as the beat after it has her. Null in any other beat. A walk set off
+// again from there can finish the corner first: a leg of those `stages` that says the
+// share `begun` is drawn from that share on (MarginCatWays.js's frame).
+function remains(route, t) {
+    const i = route.beats.findIndex(one => t < one.ends);
+    const beat = route.beats[i];
+    if (beat?.stages?.[0]?.x === undefined) {
+        return null;
+    }
+    const p = Math.max(0, (t - beat.begins) / (beat.lasts ?? beat.ends - beat.begins));
+    const next = route.beats[i + 1];
+    const along = axis => beat.from[axis] + (beat.to[axis] - beat.from[axis]) * p;
+    const had = beat.begun ?? 0;
+    return { name: beat.name, to: beat.to, ms: beat.ends - t, flows: beat.flows === true,
+        was: { x: along("x"), y: along("y"), facing: beat.facing, turn: beat.turn },
+        stages: beat.stages, begun: had + (1 - had) * p,
+        facing: next?.facing ?? route.facing, turn: next?.turn ?? 0 };
+}
+
 // The leg `way` was last given is drawn in `stages`, each planted where it says. It's no
 // leap, so it lasts as her drawings need and not as a fall of its height would; come up to
 // in her stride it takes her as long as `ground` that far at her pace (0: she'd stopped).
@@ -278,6 +300,27 @@ function alights(way, clung, inStride) {
     planted(way, drawn.concat([Object.assign({}, drawn[1], { pose: "pouncing" })])
         .map((one, i) => Object.assign(one,
             { x: from.x + dx * ALIGHTS[i][0], y: from.y + dy * ALIGHTS[i][1] })),
+    inStride ? Math.hypot(dx, dy) : 0);
+}
+
+// How far across and how far up her reach off a ledge's end onto the side over it she's
+// planted in each drawing of it: stretched out past the end, upright with her belly to the
+// side, reaching for it, and on it head up. She goes out before she goes up, so no pixel of
+// her is in the corner of the window over her, each under half her height from the last.
+const BOARDS = [[0.3, 0], [0.7, 0], [1, 0.35], [1, 0.7]];
+
+// The leg `way` was last given is her reach off the end of a ledge up onto the side over
+// it, which she's set to climb (Ways.clings): she stretches out past the end, comes upright
+// with her belly to the side and never her back, reaches for it and is on it in her climb's
+// first stride, planted in each drawing and never slid in one, and `inStride` at her pace
+// over the ground between, as she steps down (alights).
+function boards(way, inStride) {
+    const { from, to } = way.legs[way.legs.length - 1];
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const on = pose => ({ pose, facing: way.facing, turn: way.turn });
+    const out = { pose: "leaping", facing: Math.sign(dx), turn: 0 };
+    planted(way, [out, on("leaping"), on("falling"), on("walkingD")].map((one, i) =>
+        Object.assign(one, { x: from.x + dx * BOARDS[i][0], y: from.y + dy * BOARDS[i][1] })),
     inStride ? Math.hypot(dx, dy) : 0);
 }
 

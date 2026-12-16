@@ -2058,7 +2058,15 @@ A change found while hearing the other end is said at the next look:
   and nothing crosses for it, and the log says on how many, and how
   many that lack it were left as they were and why: a file with a
   second name, or one this account could not open or change. A walk
-  that ends before its last file says so, with what it gave.
+  that ends before its last file says so, with what it gave. A folder
+  that is a link, or lies under one, gives nothing, as nothing
+  crosses through one; of a named folder of the scratch that is a
+  link the log is told once while the program that walks it runs,
+  by the folder's name and with the way to mend it. The walk lists
+  the files the look lists straight after it, so it adds one listing
+  and its stats to the look that first says a quest and nothing to
+  any other; where two machines first say one quest at once, each
+  one's link walks it, and the second finds none to give.
   Each file is written under a hidden name beside it, flushed to its
   disk and then renamed into place. Where its mode can't be set, or
   its write, flush or rename fails, the hidden file is removed, tried

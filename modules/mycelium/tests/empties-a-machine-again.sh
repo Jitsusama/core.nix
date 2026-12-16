@@ -79,10 +79,12 @@ carries() {
 fresh
 run --all --again soon
 ends 64 "a time to go round that is no number"
-grep -qxF "empties-a-machine: --again wants whole seconds, 999999 at the most, and soon is none" \
+grep -qxF "empties-a-machine: --again wants whole seconds, 1800 at the most, and soon is none" \
 	"$WORK/err" || fail "a time to go round that is no number: it isn't told so"
-run --all --again 1000000
+run --all --again 1801
 ends 64 "a time to go round past its most"
+grep -qxF "empties-a-machine: --again wants whole seconds, 1800 at the most, and 1801 is none" \
+	"$WORK/err" || fail "a time to go round past its most: it isn't told so"
 [[ ! -e "$WORK/calls" ]] || fail "a time to go round asked wrongly: the node was asked"
 bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "  --again SECONDS    how long the sessions a minute may" "its help"
@@ -119,6 +121,41 @@ ends 0 "$case"
 closes "passes over skiff: it has a command out: cargo test" "$case"
 ordered "share Q-ONE carry Q-ONE" "$case"
 closes "went round 2 times, a minute apart, and asked 1 carry" "$case"
+
+# A landing machine at work on over half its cores is landed on no
+# more that time round, and is read again as the run next goes round:
+# at work on a half or less by then, its sessions are asked.
+case="a landing machine at work that rests"
+fresh
+working=$(machine osprey '{"cpu":{"cores":16,"busy":0.9}}')
+made "$kestrel" "$working"
+listing "$one"
+cat >"$WORK/on-sleep" <<'EOF'
+jq -c '.Ok.Machines |= map(.cpu = {cores: 16, busy: 0.5})' "$WORK/machines" >"$WORK/machines.next"
+mv "$WORK/machines.next" "$WORK/machines"
+EOF
+run --all --again 1800
+ends 0 "$case"
+closes "passes over skiff: osprey is at work on 0.9 of its cores, and nothing lands past a half" \
+	"$case"
+closes "$again: 1 session may yet move" "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
+says "moved skiff to osprey in" "$case"
+closes "went round 2 times, a minute apart, and asked 1 carry" "$case"
+never_says "stopped short" "$case"
+
+# One asked after the others is said so once, however often it is
+# asked.
+case="one the person spoke to that refuses each time"
+fresh
+lately=$("$clock" -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S.123Z)
+spoken=$(session skiff kestrel Q-ONE "{\"presence\":{\"spoken_at\":\"$lately\"}}")
+listing "$spoken"
+touch "$WORK/carry-refuses.Q-ONE"
+run --all --again 120
+ends 0 "$case"
+carries 2 "$case"
+said_times "asks skiff after the others: the person spoke to it inside a day" 1 "$case"
 
 # A session that refuses its carry is asked again each time round,
 # and no oftener: three times in three minutes, each refusal said,

@@ -13715,11 +13715,10 @@ impl<S: Store> Shared<S> {
     fn sources(&self) -> facts::Sources {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
-            taken: self.builds.kept.clone(),
             busy: self.counts_busy,
             told_queue: self.queue_record.as_ref().map(|told| told.file.clone()),
             found_queue: self.found_queue.file.clone(),
-            ..facts::Sources::here()
+            ..facts::Sources::taking(&self.builds)
         };
         // Its room's minute is read from the kernel easing reads, so the
         // two judge this machine by the same pressure.
@@ -15051,7 +15050,7 @@ impl<S: Store> Shared<S> {
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
-            Request::Bidden(heard) => self.bidden_asked(heard),
+            Request::Bidden(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -25541,8 +25540,8 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
-        Ok(Request::Arrange(asked)) => shared.arrange_asked(asked).await.into(),
+        Ok(of @ (Request::Bid(_) | Request::Arrange(_))) => shared.of_a_surface(of).await.into(),
+        Ok(Request::Bidden(heard)) => shared.bidden_asked(heard).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -28220,6 +28219,7 @@ mod tests {
             linked: Arc::new(|_| false),
             own: None,
             counted: false,
+            starts_under: None,
             harness: crate::take::harness::Places {
                 profile: &crate::take::harness::HARNESS,
                 asks: beside("asks"),

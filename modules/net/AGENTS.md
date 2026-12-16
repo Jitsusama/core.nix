@@ -504,10 +504,12 @@ changed is served
 before it's answered (`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
-lists no such device, as one that couldn't read eero's record lists none,
-and given up once a round lists the device with no thermostat; an act
-that ends on a device the house no longer holds a thermostat on serves
-nothing, though it answers done; and a TV's power as set or an app opened or
+lists no such device, as one that couldn't read eero's record lists none
+and one where eero lists the thermostat off the network, and given up
+once a round lists the device with no thermostat; an act that ends while
+the house lists no such device is kept for the next round that lists it,
+and one that ends on a device listed with no thermostat serves nothing,
+though it answers done; and a TV's power as set or an app opened or
 closed, made to the TV as served when the act ends rather than as the
 act found it, so a round served while the act ran keeps what it read,
 and a TV a round no longer holds isn't put back. Without that the
@@ -631,9 +633,13 @@ that lock yet.
   past 100 characters, is no app's, since it's said on a terminal. A
   TV that says nothing of any app within ten seconds, or fails the
   first ask of each four with none answered, is listed again, with a
-  wait shown, for up to 45 seconds, since a TV just woken says nothing
-  of its apps for ten to forty seconds after its page says it's on; one
-  that refused or answered otherwise is not. Still silent, it fails the
+  wait shown, for up to 45 seconds, but only where its own page, giving
+  its hardware address, says it's on, since a TV just woken says nothing
+  of its apps for ten to forty seconds after its page says so. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds. A
+  list is listed again only while some id went unasked or failed for a
+  reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
+  one refused or answered otherwise at every id. Still silent, it fails the
   list as a TV in standby, offering `wake`; one that says some lists them, and
   says how many ids net didn't learn either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with

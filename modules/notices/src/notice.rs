@@ -4,7 +4,7 @@
 //! record (Y2YBTS, 2026-11-11: "cards and rows come off one record"), so
 //! its fields keep the names the shell's history gave them.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 /// The shell's own programs whose notices For You lists as what they ask,
@@ -36,6 +36,31 @@ impl Urgency {
             _ => Urgency::Normal,
         }
     }
+}
+
+/// Which of Joel's four kinds of notice one is, from the least it asks
+/// of him to the most, as For You's four menus place it. It says what a
+/// thing is, never whether it was shown or sounded, so Quiet and a
+/// sender's level change none of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// It only happened: his to find in History.
+    #[serde(rename = "none")]
+    NoReaction,
+    /// Sent to a place he follows among many: his to glance at.
+    Interest,
+    /// His to read today, with nobody stuck until he does.
+    Important,
+    /// Somebody, or the machine, is stuck until he answers or acts.
+    Needs,
+}
+
+/// A kind as it was kept, or none for a word this build doesn't know,
+/// as one a later build wrote: that notice then says no kind, where
+/// failing to read it would set the whole history aside.
+fn known<'de, D: Deserializer<'de>>(kept: D) -> Result<Option<Kind>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(kept)?).ok())
 }
 
 /// One of the actions its sender offers, by the key the sender hears it
@@ -109,15 +134,21 @@ pub struct Notice {
     /// the machine says who he is in, that its card would show: his to
     /// read with no one waiting on him, so it lies for him as one to him
     /// does and the shell makes no sound for it (judged.rs). One that
-    /// took such a reply's place while it was unread is too, since it
-    /// stands for the conversation that holds it (daemon.rs's notify).
-    /// One that came while notices were held isn't, as one to him then
-    /// doesn't chime.
+    /// came while notices were held isn't, as one to him then doesn't
+    /// chime.
     pub followed: bool,
     /// Whether the shell sounds it even while notices are held or a call
     /// is on: one Joel's safe word sends when someone stops his agents
     /// (judged.rs).
     pub alarms: bool,
+    /// Which of his four kinds it is (judged.rs), whatever its level or
+    /// Quiet kept from the screen. None, and then left out of what's
+    /// served, for one judged before the daemon said a kind, for the
+    /// shell's own that For You lists as what they ask, and for a
+    /// sender's the daemon can't tell the kind of: the shell places
+    /// those itself.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "known")]
+    pub notice_kind: Option<Kind>,
 
     pub read: bool,
     /// How it was read where that wasn't here, as `readInSlack`.
@@ -139,6 +170,11 @@ pub struct Notice {
     /// How many earlier ones from the same conversation it took the place
     /// of, so its card says how many came, not only the newest.
     pub folds: u32,
+    /// When the newest one for Joel that this took the place of unread
+    /// came, one to him or a reply in a thread he follows, where it took
+    /// such a one's place: the conversation's one notice lies for it from
+    /// then, as that one did (daemon.rs's notify).
+    pub stands_for: Option<i64>,
 }
 
 /// How a session's link begins, as the mycelium names it.
@@ -270,11 +306,16 @@ impl Notice {
         }
     }
 
+    /// Whether it's one of the shell's own that For You lists as what it
+    /// asks, a session's question or a want (launcher/Lately.js's ours).
+    pub fn listed(&self) -> bool {
+        LISTED.contains(&self.app.as_str())
+    }
+
     /// Whether For You's History keeps it: read, kept, and not the shell's
-    /// own, which For You lists as what they ask (launcher/Lately.js's
-    /// ours).
+    /// own, which For You lists as what they ask.
     pub fn in_history(&self) -> bool {
-        self.read && !self.transient && !LISTED.contains(&self.app.as_str())
+        self.read && !self.transient && !self.listed()
     }
 
     /// Whether it's served as a record at `now`: while it's unread, open
@@ -334,18 +375,70 @@ mod tests {
             urgency: Urgency::Low,
             hints,
             followed: true,
+            stands_for: Some(7),
             ..Notice::default()
         };
         let record = notice.record("here");
         // The names the shell reads what sounds and what lies for him by.
         assert_eq!(record["notice"]["followed"], true);
         assert_eq!(record["notice"]["chimes"], false);
+        assert_eq!(record["notice"]["standsFor"], 7);
         assert_eq!(record["key"], "notice:12");
         assert_eq!(record["kind"], "notice");
         assert_eq!(record["notice"]["low"], true);
         assert_eq!(record["notice"]["waits"], "todo:7");
         assert_eq!(record["notice"]["urgency"], "low");
         assert_eq!(record["notice"]["readAt"], Value::Null);
+    }
+
+    #[test]
+    fn a_record_says_its_kind_by_his_word_for_it_and_one_with_none_leaves_it_out() {
+        let of = |notice_kind| {
+            let notice = Notice {
+                notice_kind,
+                ..Notice::default()
+            };
+            notice.record("here")["notice"].clone()
+        };
+        let said = |kind| of(Some(kind))["noticeKind"].clone();
+        assert_eq!(said(Kind::Needs), "needs");
+        assert_eq!(said(Kind::Important), "important");
+        assert_eq!(said(Kind::Interest), "interest");
+        assert_eq!(said(Kind::NoReaction), "none");
+        // One kept before a kind was said reads as it was written, and
+        // says none: the shell places it by what it did before.
+        let kept: Notice = serde_json::from_str(r#"{"id": 3}"#).expect("it reads");
+        assert_eq!(kept.notice_kind, None);
+        assert!(of(None).get("noticeKind").is_none(), "a kind was made up");
+        // So does one kept with a word this build doesn't know, as a
+        // later build may write: failing on it would lose the history.
+        for later in [r#""pressing""#, "7", "null"] {
+            let kept = format!(r#"{{"id": 3, "noticeKind": {later}, "read": true}}"#);
+            let kept: Notice = serde_json::from_str(&kept).expect("it reads");
+            assert_eq!((kept.notice_kind, kept.read), (None, true), "{later}");
+        }
+        // The kinds stand in the order of how much each asks of him.
+        let mut kinds = [
+            Kind::Needs,
+            Kind::NoReaction,
+            Kind::Important,
+            Kind::Interest,
+        ]
+        .map(Some);
+        kinds.sort();
+        let ordered = [
+            Kind::NoReaction,
+            Kind::Interest,
+            Kind::Important,
+            Kind::Needs,
+        ]
+        .map(Some);
+        assert_eq!(kinds, ordered, "the kinds' order");
+        assert_eq!(
+            None.max(Some(Kind::NoReaction)),
+            Some(Kind::NoReaction),
+            "none said"
+        );
     }
 
     fn hinted(cell: &str) -> Notice {
@@ -606,6 +699,8 @@ mod tests {
             left: Some("expired".into()),
             chimes: true,
             followed: true,
+            stands_for: Some(5),
+            notice_kind: Some(Kind::NoReaction),
             ..Notice::default()
         };
         let text = serde_json::to_string(&notice).expect("it's written");

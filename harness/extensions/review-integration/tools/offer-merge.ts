@@ -101,7 +101,8 @@ async function headGuard(
  * session's presence for an orchestrator to read rather than be told
  * (lib/internal/session/landings.ts). Named as `repo#number`, without
  * the owner, as people write it, so its web page goes beside it for the
- * launcher to open; `person` is the line the merge was asked to carry,
+ * launcher to open; `carried` is the line the merge was asked to carry
+ * for the person and the kind of notice it said the landing is,
  * and `commit` the one it landed as, on the branch `onto`, by which the
  * launcher tells when a switch has brought it to the machine. The read
  * back runs once, straight after the merge: a host that answers it late
@@ -116,10 +117,11 @@ async function sayMerged(
 	bus: EventBus,
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
-	person: string | undefined,
+	carried: Pick<OfferParams, "person" | "noticeKind">,
 	commit: string | undefined,
 	readBack: Promise<Change | null>,
 ): Promise<void> {
+	const { person, noticeKind } = carried;
 	const pathsRead = changedPaths(bound);
 	const read = await readBack;
 	const areas = areasOf(await pathsRead);
@@ -137,10 +139,25 @@ async function sayMerged(
 		what: read?.title ?? `${change.label} merged`,
 		...(read?.url ? { url: read.url } : {}),
 		...(person ? { person } : {}),
+		...(noticeKind ? { noticeKind } : {}),
 		...(landedAs ? { commit: landedAs } : {}),
 		...(read?.base ? { onto: read.base } : {}),
 		...(areas.length > 0 ? { areas } : {}),
 	});
+}
+
+/**
+ * What a merge that says its landing is important without the person's
+ * line is refused with. The page's one unknown is whether sessions
+ * call too much of their own news important, so the kind costs a
+ * sentence of what changes for them.
+ */
+export const IMPORTANT_NEEDS_PERSON =
+	"A landing said as important says what changes for the person. Call merge again with person as one sentence of what they will meet today, or with noticeKind as interest or none.";
+
+/** Whether a merge says its landing is important and gives no line for the person. */
+function importantUnsaid(params: OfferParams): boolean {
+	return params.noticeKind === "important" && !params.person?.trim();
 }
 
 /**
@@ -468,6 +485,10 @@ export async function merge(
 	// optional. The head this change is at is already in hand.
 	const guard = await headGuard(bound, change.label, params.expectedHead);
 	if ("refusal" in guard) return refuse(guard.refusal);
+	// Before anything merges, so the landing is never said without it:
+	// nothing reaches the person's important without one sentence, in
+	// their words, of what changes for them.
+	if (importantUnsaid(params)) return refuse(IMPORTANT_NEEDS_PERSON);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -527,7 +548,7 @@ export async function merge(
 		// written is said after that, never in place of it.
 		let unnoted = "";
 		try {
-			noteQueued(change, params.person);
+			noteQueued(change, params);
 		} catch (error) {
 			unnoted = ` It couldn't be noted as queued here (${messageOf(error)}), so nothing here says when it lands: read the change to see.`;
 		}
@@ -567,14 +588,7 @@ export async function merge(
 	}
 	const readBack = readAgain(bound);
 	if (bus) {
-		await sayMerged(
-			bus,
-			bound,
-			change,
-			params.person,
-			outcome.commit,
-			readBack,
-		);
+		await sayMerged(bus, bound, change, params, outcome.commit, readBack);
 	}
 	// The tool that ends a branch's work takes the branch away as it
 	// does, rather than leave it for a sweep that reads no remote. After

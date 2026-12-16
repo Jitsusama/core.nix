@@ -366,8 +366,8 @@ impl Told {
     /// the machine holding the stop ([`Landed::said`]) is no part
     /// of them, so a line that would say so first under a reason
     /// told within the hour is held back. The ask that made it so
-    /// failed in words of its own, and its line said it
-    /// (`tests/pause/node/may.rs`).
+    /// failed in words of its own, and its line said it where the
+    /// hour's lines weren't spent (`tests/pause/node/may.rs`).
     fn tells(&mut self, one: &Carried, at: u64) -> bool {
         self.read_as_now(at);
         if over(one) {
@@ -576,7 +576,7 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         (Some(why), None) => format!(
             "<4>couldn't give {machine} {what} {name}{}, tried again in {}, told \
              again hourly while it fails the same way{}: {why}",
-            one.landed.said(),
+            one.landed.said(one.gift),
             waited(wait),
             one.by_hand
                 .as_ref()

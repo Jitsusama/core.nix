@@ -7,7 +7,10 @@
 # (a-node-an-emptying-asks.sh, which says what marks a case lays for
 # it). Sleep is a stand-in so a wait takes no time and is counted, and
 # a case may say what happens during one (`on-sleep`, a script run
-# once).
+# once). A carry the stand-in mycelium took to land later (`landings`:
+# its quest, its machine and the count of sleeps it lands at, a line
+# each) lands as that sleep ends: its quest's sessions stand on that
+# machine in the list, and their arrival files say they came whole.
 set -euo pipefail
 
 empties=$1
@@ -35,6 +38,27 @@ echo "$*" >>"$WORK/sleeps"
 if [[ -e "$WORK/on-sleep" ]]; then
 	mv "$WORK/on-sleep" "$WORK/on-sleep.ran"
 	bash "$WORK/on-sleep.ran"
+fi
+if [[ -s "$WORK/landings" ]]; then
+	slept=$(wc -l <"$WORK/sleeps")
+	: >"$WORK/landings.next"
+	while read -r quest to due; do
+		if ((due > slept)); then
+			echo "$quest $to $due" >>"$WORK/landings.next"
+			continue
+		fi
+		at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+		for id in $(jq -r --arg quest "$quest" \
+			'.Ok.Sessions[] | select(.quest == $quest) | .id' "$WORK/sessions"); do
+			echo "{\"at\":\"$at\",\"whole\":true}" \
+				>"$WORK/arrivals/$quest/outbox.from-$to/$id.arrival.json"
+		done
+		jq -c --arg quest "$quest" --arg to "$to" \
+			'.Ok.Sessions |= map(if .quest == $quest then .machine = $to else . end)' \
+			"$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+	done <"$WORK/landings"
+	mv "$WORK/landings.next" "$WORK/landings"
 fi
 EOF
 printf '#!%s\n' "$BASH" >"$WORK/bin/mycelium"
@@ -91,7 +115,8 @@ fresh() {
 run() {
 	ended=0
 	bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
-		--arrivals "$WORK/arrivals" --again 0 "$@" >"$WORK/out" 2>"$WORK/err" || ended=$?
+		--arrivals "$WORK/arrivals" --again 0 --at-once 1 "$@" \
+		>"$WORK/out" 2>"$WORK/err" || ended=$?
 }
 
 ends() {

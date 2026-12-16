@@ -8831,7 +8831,7 @@ Scope {
 
     function search(letters) {
         const searchBegan = Date.now();
-        lateAnswers.drop();
+        lateAnswers.searched(!steadying);
         // Only what's typed is a search of its own; a list said again in
         // place is a refresh. Its letters are counted, never kept.
         if (!steadying) {

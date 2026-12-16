@@ -3,7 +3,8 @@
 //! once, mid-answer, when a call starts or the laptop sleeps, and so its
 //! leaving frees every buffer the GPU held, which no cgroup is charged
 //! for. A failure in OpenVINO, as when the GPU runs out of memory
-//! (`CL_OUT_OF_RESOURCES`), ends this process, never the daemon.
+//! (`CL_OUT_OF_RESOURCES`), ends this process, never the daemon, and
+//! by abort, so it's told first to leave no core (dumps.rs).
 //!
 //! It reads a prompt a line, as JSON, `{"prompt": ..., "tokens": n}`,
 //! and answers each with a line, `{"answer": ...}`, until its input ends.
@@ -65,9 +66,9 @@ use dictation::openvino::Priority;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure};
 
-use crate::bar;
 use crate::freed::{self, Made, Memory, Reclaimed};
 use crate::room::{self, Rooted};
+use crate::{bar, dumps};
 
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
@@ -173,6 +174,10 @@ pub enum Unloaded {
 /// When there's too little memory available or free, or it fails to
 /// load.
 pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
+    // Before anything of the model is in this process (dumps.rs).
+    if let Err(why) = dumps::leave_none() {
+        eprintln!("call-transcripts: the summarizer may leave a core where it dies: {why}");
+    }
     let size = size_of(dir).map_err(Unloaded::Failed)?;
     let device = std::env::var("SUMMARIZER_DEVICE").unwrap_or_else(|_| "GPU".to_owned());
     let cache = std::env::var_os("SUMMARIZER_CACHE").map(std::path::PathBuf::from);

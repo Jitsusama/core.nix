@@ -23,6 +23,8 @@ module:
   its presence then. And an answer a session gave before it came to
   live on a worker this machine reached: it goes to that worker once
   a session there says the name that signed it, noted as held there.
+  It goes to no worker whose lane only shares that address with the
+  session that gave it, which lives here.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its key proved to its
   own node for the machine at the other end, and says back what that

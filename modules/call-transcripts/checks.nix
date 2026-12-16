@@ -33,7 +33,7 @@ onLinux {
 
   # Only a machine whose hardware names a device for the summarizer sums
   # calls up, on that device; any other graphical machine is given no
-  # summarizer, so never fetches its 15 GB model.
+  # summarizer, so never fetches its 6 GB model.
   calls-are-summed-up-only-where-the-model-runs =
     let
       service = machine: (account machine).systemd.user.services.call-transcripts.Service;
@@ -52,32 +52,47 @@ onLinux {
   # model's command inside it: the VM test of a call shows what that
   # program does around a stand-in, and this that the service runs the
   # model through it. Read as the program's name in the store, which is
-  # made of its every word, so nothing of the model is fetched. The
-  # smaller model's program follows it, as the daemon takes the two,
-  # and is barred-smaller.nix's around that model's command, which the
-  # VM test of calls summed up runs around a stand-in; it ends where
-  # it's named no cache folder, and a load lets go of whatever else
-  # its folder holds, so the service must name each model its own.
+  # made of its every word, so nothing of the model is fetched. That
+  # model is Gemma 4 E4B and the service is given no second program:
+  # the 26B it was first given died every time it loaded there
+  # (nixos.nix), so nothing may name it to the XPS 14 by default.
+  # Where a machine names a larger model and a smaller beside it, the
+  # smaller's program follows the larger's, as the daemon takes the
+  # two, and is barred-smaller.nix's around that model's command, which
+  # the VM test of calls summed up runs around a stand-in; it ends
+  # where it's named no cache folder, and a load lets go of whatever
+  # else its folder holds, so the service must name each model its own.
   the-model-is-run-held-to-its-bar =
     let
-      xps = bareNixos [
+      xps = [
         self.nixosModules.graphical
         self.nixosModules.dell-xps-14-da14260
       ];
-      service = (account xps).systemd.user.services.call-transcripts.Service;
-      given = toString service.ExecStart;
-      asks =
-        model:
-        "${
-          pkgs.callPackage ../dictation/package.nix { }
-        }/bin/call-transcripts ask ${pkgs.callPackage model { }}";
-      barred = pkgs.callPackage ./barred.nix { } (asks ./summarizer.nix);
-      smaller = pkgs.callPackage ./barred-smaller.nix { } (asks ./summarizer-smaller.nix);
+      larger = pkgs.callPackage ./summarizer.nix { };
+      smallerModel = pkgs.callPackage ./summarizer-smaller.nix { };
+      both = {
+        jitsusama.call-transcripts.summarizerModel = larger;
+        jitsusama.call-transcripts.summarizerSmallerModel = smallerModel;
+      };
+      serviceOf = modules: (account (bareNixos modules)).systemd.user.services.call-transcripts.Service;
+      service = serviceOf xps;
+      given = modules: toString (serviceOf modules).ExecStart;
+      # The room root makes is sized by the model its unit names, so
+      # that one follows the model the account's service asks.
+      room =
+        modules: (bareNixos modules).config.systemd.services."summarizer-room@".serviceConfig.ExecStart;
+      asks = model: "${pkgs.callPackage ../dictation/package.nix { }}/bin/call-transcripts ask ${model}";
+      barred = model: pkgs.callPackage ./barred.nix { } (asks model);
+      smaller = pkgs.callPackage ./barred-smaller.nix { } (asks smallerModel);
+      has = words: lib.hasInfix (builtins.unsafeDiscardStringContext words);
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around the larger model's command and then barred-smaller.nix's around the smaller's, or doesn't name each a cache folder of its own."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first."
       (
-        lib.hasInfix (builtins.unsafeDiscardStringContext "${barred} ${smaller} ") given
+        has "${barred smallerModel} %h/" (given xps)
+        && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
+        && has " room ${smallerModel} " (room xps)
+        && has " room ${larger} " (room (xps ++ [ both ]))
         && lib.elem "SUMMARIZER_CACHE=%C/call-transcripts/gemma" service.Environment
         && lib.elem "SUMMARIZER_SMALLER_CACHE=%C/call-transcripts/gemma-smaller" service.Environment
       );

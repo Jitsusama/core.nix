@@ -458,6 +458,52 @@ or launchd, and [`home.nix`][2] the account's.
   windows of a quest nobody works on, whichever machine's sessions
   might yet take the quest up; `disk-guard keeps` spares a folder
   until then.
+  A quest a carry took a session of to another machine keeps all it
+  left beside `tmp/`, for as long as a mark of the carry stands in
+  its scratch: a file whose name ends .going or .done.json, after
+  the session's name or the quest's, in this machine's folder of
+  its `handover/`. The handover is shared between the machines
+  holding a quest, so a carry's marks stand on each, and only the
+  machine a carry left has its quest worked elsewhere: the folder
+  read is the one named for this machine, by the name its mycelium
+  node recorded, as a session names it, or by its hostname, as the
+  node does, each by its first label in either case. The source's
+  `machine` names that record; with none named, one that can't be
+  read as a small file or names no machine, or a hostname that
+  names none, a mark in any machine's folder holds, which keeps
+  more and never less. Its `tmp/` goes as a quest's nobody works on does:
+  held as a live quest's, the build roots in it would never go and
+  each survey would read its old entries whole, for as long as a
+  mark stands. A carried session writes its mark before it ends,
+  and a survey reads the marks after the sessions, never before,
+  so no survey finds a quest between the two with neither; a pass
+  asks the marks again of what a survey offered beside `tmp/`,
+  just before it goes, by the names its survey read and by those
+  the machine goes by then, since a node records a name at each
+  start. A mark holds
+  whatever its age and through any boot, since only whoever
+  carried the session knows it came back or ended. A
+  link or a folder by a mark's name is none, nor is a mark reached
+  through a link where `handover/` or a machine's folder goes, and
+  what can't be read holds: a folder of handovers or this
+  machine's in it that won't list, and a mark listed that can't be
+  looked at.
+  `src/carried.rs` holds the reading, and repeats the two endings
+  mycelium's carry gives its marks, which no check ties together.
+  Known and left: nothing takes a mark away when its session comes
+  home or ends elsewhere,
+  so a quest once carried is held until its mark goes, and one is
+  never removed by hand, since the share carries a removal to the
+  machine that may yet read it; no line counts what the marks hold
+  or says at a survey that one holds; a quest that is over gives up
+  its whole workspace, marks and all, unless its ledgers share it;
+  a machine given a new name reads the marks of its earlier carries
+  as another machine's once its node has started under it, so what
+  those quests left goes by age, and no line says a survey couldn't
+  tell the machine's name and read every folder as its own; what a
+  carry lays on the machine it arrives at is held by nothing until
+  its session lives there;
+  and the trees of a carried quest are held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -2846,10 +2892,24 @@ or launchd, and [`home.nix`][2] the account's.
   mounted where it was, asked of that place; where a disk
   first watched is mounted, each directory above its folder
   an asking of its own, up to the first on another disk, the
-  first that fails, or the root; and which image backs it and
-  where its links lead, one asking of the folder, which no
-  case sees made. A look above that fails ends the walk there,
-  and is said as failed where it had been said out. Held as
+  first that fails, or the root; which image it lives in and
+  where its links lead, one asking of the folder; the disk
+  that image lies on, asked of the
+  image, which a case hands a guard (`Guard::image_with`)
+  since none mounts a disk in a file; and the place its
+  links lead to, where that isn't the folder itself, asked
+  before the walk above it. A folder names its own disk
+  where its links can't be followed, where the place they
+  lead to can't be looked up or lies off that disk, and
+  where the walk ends at a name no line says as it is
+  though the folder's own can be said; each is said once,
+  since the name stays for as long as the disk is watched
+  and what the guard remembers of the disk is kept under
+  it. A look above that fails ends the walk there: it
+  is said as failed where it had been said out, and the
+  disk is said as named below its mount whichever. An image
+  that can't be looked up is said, and backs nothing the
+  guard counts for as long as its disk is watched. Held as
   out the same way are the looks it makes beside its watch,
   each through the one door (`Guard::lies`): the
   store's disk as its generations, its garbage, its floor and
@@ -3653,7 +3713,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/pace.rs`             | resting between batches, by the disk's own feel          |
 | `src/giving_way.rs`       | what a pass ends its rests and itself for                |
 | `src/survey.rs`           | each source's candidates                                 |
-| `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
+| `src/survey/`             | what builds and every other kind of source offer, what a workspaces source reads of its sessions and its machine's names, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
 | `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
@@ -3674,6 +3734,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
 | `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
 | `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
+| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
@@ -3758,6 +3819,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
 | `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
 | `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
+| `src/daemon/watching/first.rs` | what a disk first watched is named by, what backs it, and what is said of either |
 | `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

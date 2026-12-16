@@ -197,11 +197,6 @@ line "$listed" '    let hours = rent.get("hours").and_then(Value::as_array);'
 within "$collection" Collection '    pub hold: bool,' \
   '#[serde(skip_serializing_if = "std::ops::Not::not")];'
 line "$listed" '    read.get("hold").and_then(Value::as_bool) == Some(true)'
-# Whether a hold's config rents: one that doesn't say it rents nothing
-# and writes no rent leaves the measure unjudged, not unmade.
-within "$collection" Collection '    pub rents: Option<bool>,' \
-  '#[serde(skip_serializing_if = "Option::is_none")];'
-line "$listed" '    held(read) && read.get("rents").and_then(Value::as_bool) != Some(false)'
 within "$collection" Collection '    pub findings: Vec<Line>,'
 line "$listed" '    let findings = read.get("findings").and_then(Value::as_array);'
 derived "$collection" Line
@@ -210,3 +205,13 @@ within "$collection" Line '    pub key: String,'
 line "$listed" \
   '    let finding = |one: &Value| one.get("key").and_then(Value::as_str) == Some(HELD);'
 line "$listed" 'const HELD: &str = "held";'
+# What says a pass rents nothing, the one answer that unmakes the
+# measure: the measure's own reads of the three keys a pass's collection
+# says or leaves out. One read by another name would take every pass
+# as renting nothing, the measure unmade where a list goes stale, or
+# none as such, the line unjudged for good where nothing is rented. A
+# hold's `rents` isn't read: no hold's word unmakes the measure.
+line "$listed" '    let hold = read.get("hold");'
+line "$listed" '    let findings = read.get("findings");'
+line "$listed" \
+  '    findings.is_some_and(Value::is_array) && read.get("rent").is_none() && pass && !held(read)'

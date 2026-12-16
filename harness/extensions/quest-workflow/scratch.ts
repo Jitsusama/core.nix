@@ -25,6 +25,8 @@ import {
 	readlinkSync,
 	realpathSync,
 	renameSync,
+	rmdirSync,
+	statSync,
 	symlinkSync,
 	unlinkSync,
 } from "node:fs";
@@ -168,6 +170,59 @@ function linkTo(link: string, target: string): string | undefined {
 	return link;
 }
 
+/**
+ * Make the quest's name under `cacheRoot`, the cache's own
+ * workspaces, a link to its workspace at `dir`, where workspaces lie
+ * under another root. A session is told its scratch is under the
+ * cache, and a path it keeps by that name must hold on whichever
+ * machine it is carried to: written through the link, its files land
+ * in the scratch, which a carry takes. An empty folder there is taken
+ * away first. A folder that holds anything is left, since a carry
+ * takes what it holds as the scratch's own
+ * (lib/internal/carry/scratch-packed.ts), and so is a file there,
+ * and a link that leads somewhere. A link that leads nowhere is taken
+ * away first too.
+ */
+function nameUnderCache(dir: string, questId: string, cacheRoot: string): void {
+	const named = path.join(cacheRoot, questId);
+	try {
+		mkdirSync(cacheRoot, { recursive: true });
+		const stat = lstatSync(named, { throwIfNoEntry: false });
+		// The workspace by this name or another is never taken away.
+		if (stat && leadsTo(named) === leadsTo(dir)) return;
+		// A folder that holds anything throws here, and is left.
+		if (stat?.isDirectory()) rmdirSync(named);
+		// A link that leads nowhere holds nothing, no carry names it, and
+		// nothing could be written by this name while it stood.
+		else if (stat?.isSymbolicLink() && leadsNowhere(named)) unlinkSync(named);
+		// A link that leads somewhere, or a file, throws here and is
+		// left: a carry names it.
+		symlinkSync(dir, named);
+	} catch {
+		// A folder that holds something, a link or a file left there, or
+		// a cache that can't be written: the name is made no link.
+	}
+}
+
+/** Whether what the link `at` leads to isn't there. */
+function leadsNowhere(at: string): boolean {
+	try {
+		statSync(at);
+		return false;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ENOENT";
+	}
+}
+
+/** Where `at` really lies, or nothing where that can't be read. */
+function leadsTo(at: string): string | undefined {
+	try {
+		return realpathSync(at);
+	} catch {
+		return undefined;
+	}
+}
+
 /** The variable that names the quest a command's work is for. */
 const QUEST_ENV = "PI_QUEST";
 
@@ -179,12 +234,15 @@ const QUEST_ENV = "PI_QUEST";
  * held 6.4 GB that no quest owned. Cargo's needs no variable: its build
  * folder is in the project, so a tree's goes with the tree. The id
  * stays when the temp folder can't be made, since a command that keeps
- * its files elsewhere still does the quest's work.
+ * its files elsewhere still does the quest's work. Where `cacheRoot`
+ * names the cache's own workspaces, the quest is named there too
+ * ({@link nameUnderCache}).
  */
 export function questCommandEnvironment(
 	workspaceRoot: string,
 	questId: string | null,
 	linkRoot: string = shortLinkRoot(),
+	cacheRoot?: string,
 ): Record<string, string> | undefined {
 	if (!questId) return undefined;
 	let tmp: string | undefined;
@@ -196,6 +254,7 @@ export function questCommandEnvironment(
 	// Go's caches only beside a TMPDIR: a workspace that could not be
 	// made for one could not hold them either.
 	const dir = tmp ? workspaceDirOf(workspaceRoot, questId) : undefined;
+	if (dir && cacheRoot) nameUnderCache(dir, questId, cacheRoot);
 	return {
 		[QUEST_ENV]: questId,
 		...(tmp ? { TMPDIR: tmp } : {}),
@@ -211,18 +270,22 @@ export function questCommandEnvironment(
 /**
  * Take away a quest's short links once its workspace is gone, when each
  * is still ours and points there: where links go now, and in the system
- * temp directory, where they went before.
+ * temp directory, where they went before. Its name under `cacheRoot`,
+ * the cache's own workspaces, goes the same way where one is named.
  */
 export function dropTempLink(
 	questId: string,
 	linkRoots: readonly string[] = [shortLinkRoot(), systemTemp()],
+	cacheRoot?: string,
 ): void {
-	for (const root of new Set(linkRoots)) dropLinkIn(root, questId);
+	for (const root of new Set(linkRoots)) {
+		dropLink(path.join(root, `${TEMP_LINK_PREFIX}${questId}`), questId);
+	}
+	if (cacheRoot) dropLink(path.join(cacheRoot, questId), questId);
 }
 
-/** Take away the quest's link in `linkRoot`, when it is ours and points there. */
-function dropLinkIn(linkRoot: string, questId: string): void {
-	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
+/** Take away the quest's link at `link`, when it is ours and points there. */
+function dropLink(link: string, questId: string): void {
 	try {
 		const stat = lstatSync(link);
 		if (!stat.isSymbolicLink()) return;

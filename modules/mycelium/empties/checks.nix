@@ -21,24 +21,26 @@ let
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
-  # machine, the next is asked only once the one before is read back whole,
-  # a carry not read back stops the run, a session at work or one the
-  # person is at is passed over and never asked, and a machine that isn't
-  # fit is refused before anything is asked (a-machine.sh). The script is
+  # machine, four carries are out at once at the most and one more is
+  # asked only once one came in, a carry not read back stops the run, a
+  # session at work is passed over and never asked, one the person spoke
+  # to is asked after the others, and a machine that isn't fit is refused
+  # before anything is asked (a-machine.sh). The script is
   # held to each case in ../tests/empties-a-machine.sh (how a session is
   # moved), ../tests/empties-a-machine-asks.sh (whom it asks and where
   # it lands them), ../tests/empties-a-machine-arrives.sh (what it makes
   # of an arrival under way), ../tests/empties-a-machine-brings.sh (what
-  # it says a carry brought of a session's scratch) and
+  # it says a carry brought of a session's scratch),
   # ../tests/empties-a-machine-keeps.sh (what it keeps of what stayed
-  # and says of letting the machine go) and
+  # and says of letting the machine go),
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
-  # again), whose stand-in mycelium
+  # again) and ../tests/empties-a-machine-at-once.sh (how many carries
+  # it has out at once), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them.
-  mycelium-empties-a-machine-one-session-at-a-time =
-    pkgs.runCommandLocal "mycelium-empties-a-machine-one-session-at-a-time"
+  mycelium-empties-a-machine-each-carry-read-back =
+    pkgs.runCommandLocal "mycelium-empties-a-machine-each-carry-read-back"
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         bash ${../tests/empties-a-machine.sh} ${held}
@@ -47,6 +49,7 @@ onLinux {
         bash ${../tests/empties-a-machine-brings.sh} ${held}
         bash ${../tests/empties-a-machine-keeps.sh} ${held}
         bash ${../tests/empties-a-machine-again.sh} ${held}
+        bash ${../tests/empties-a-machine-at-once.sh} ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';
