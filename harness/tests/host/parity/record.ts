@@ -20,6 +20,11 @@ import { type Launch, rpcClient } from "./rpc-client.ts";
 /** Which side a recording is of. */
 export type Side = "pi" | "hosted";
 
+/** The folder under the root that a side records in. */
+export function sideFolder(side: Side): string {
+	return side;
+}
+
 /** What a recording saw. */
 export interface Recording {
 	readonly dir: string;
@@ -45,7 +50,7 @@ export async function record(options: {
 	readonly extensions: readonly string[];
 }): Promise<Recording> {
 	const { side, scenario } = options;
-	const dir = join(options.root, side, scenario);
+	const dir = join(options.root, sideFolder(side), scenario);
 	const home = join(dir, "home");
 	const cwd = join(dir, "repo");
 	const tmp = join(dir, "tmp");
