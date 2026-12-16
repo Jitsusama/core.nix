@@ -340,12 +340,20 @@ export function neverKept(name: string): boolean {
  * landrun splits each rule's value at its commas, so a working folder
  * named `x,/home/someone` would grant the whole home beside it; a rule
  * holding a comma refuses the command.
+ *
+ * Where the machine's grants close the network (`closed`), landrun is
+ * told of no network, so Landlock refuses TCP, and the command runs
+ * in a network namespace of its own, since a datagram leaves under
+ * Landlock alone: the root it already runs in has one, or bubblewrap
+ * lays one around landrun, and where no bubblewrap was found no
+ * command runs.
  */
 export function sandboxedCommand(
 	command: string,
 	rules: readonly Rule[],
 	landrun: string,
 	passed: Readonly<Record<string, string>> = {},
+	closed?: NetworkClosed,
 ): string {
 	const split = rules.find(([, value]) => value.includes(","));
 	if (split) {
@@ -353,6 +361,15 @@ export function sandboxedCommand(
 			`the strict sandbox won't run in or grant ${split[1]}, whose comma landrun would read as two paths, so no command runs`,
 		);
 	}
+	if (closed?.by === "bwrap" && closed.bwrap === undefined) {
+		return refusedCommand(
+			"this machine's grants close the network to strict commands, which needs bwrap to lay each command a network of its own, and none was found among the system's programs, so no command runs",
+		);
+	}
+	const apart =
+		closed?.by === "bwrap" && closed.bwrap !== undefined
+			? [quoted(closed.bwrap), NETWORK_OF_ITS_OWN]
+			: [];
 	const refused = [...WITHHELD, ...NEVER].join("|");
 	const kept = KEPT.join("|");
 	const flags = rules.map(([flag, value]) => `${flag} ${quoted(value)}`);
@@ -363,15 +380,33 @@ export function sandboxedCommand(
 		[
 			`${SANDBOXED_COMMAND}=${quoted(command)}`,
 			...handed.map(([name, value]) => `${name}=${quoted(value)}`),
+			...apart,
 			quoted(landrun),
 			...flags,
-			"--unrestricted-network --ignore-missing",
+			closed ? "--ignore-missing" : "--unrestricted-network --ignore-missing",
 			...handed.map(([name]) => `--env ${name}`),
 			`"\${__pi_env[@]}" --env ${SANDBOXED_COMMAND}`,
 			`-- bash -c ${quoted(stub)}`,
 		].join(" "),
 	].join("\n");
 }
+
+/**
+ * How a strict command's network is closed where its machine's grants
+ * close it: by the root it runs in, which has a network namespace of
+ * its own, or by bubblewrap laid around landrun, which is none where
+ * the machine has no bubblewrap.
+ */
+export type NetworkClosed =
+	| { readonly by: "root" }
+	| { readonly by: "bwrap"; readonly bwrap: string | undefined };
+
+/**
+ * What bubblewrap is told so a command runs as it would, in a network
+ * namespace of its own with nothing in it: every path as it is, the
+ * devices too, and the account mapped to itself.
+ */
+const NETWORK_OF_ITS_OWN = "--unshare-user --unshare-net --dev-bind / / --";
 
 /**
  * Variables a strict command keeps on a Mac beside `KEPT`, where pi's
@@ -511,6 +546,11 @@ export type Sandbox =
 	| (Logged & {
 			readonly kind: "strict";
 			readonly landrun: string;
+			/**
+			 * bubblewrap, where the machine has it: what lays a command a
+			 * network of its own where the machine's grants close the network.
+			 */
+			readonly bwrap?: string;
 			readonly github?: GitHubTokenSource;
 			readonly gcloud?: CloudGrantSource;
 			/** Drawn for a language server, with no way to gcloud's settings. */
@@ -843,7 +883,14 @@ function askedFor(
 			reason: `${SANDBOX_VARIABLE}=${STRICT} asks for a sandbox, but ${because}, so no command runs unfenced.${fix ? ` ${fix}` : ""}`,
 		};
 	}
-	return { kind: "strict", landrun, github, gcloud };
+	const bwrap = find("bwrap");
+	return {
+		kind: "strict",
+		landrun,
+		...(bwrap ? { bwrap } : {}),
+		github,
+		gcloud,
+	};
 }
 
 /**
@@ -1209,13 +1256,25 @@ export function wrapFor(
 			const unmade = makeSandboxFolders(home, place.env);
 			if (unmade) return () => refused(unmade);
 			const served = sandbox.served === true;
-			// A language server runs no one's ask, so it reaches no node.
-			const workerSocket = served
-				? undefined
-				: fencedWorkerSocket(place.env, sandbox.workerSockets);
 			const runtimeDir = fenceRuntimeDir(place.env);
 			// A strict session's own command never reaches a room's door.
 			const nixAgents = agentsNixDoor(sandbox.nixDoors, { room: false });
+			// A language server runs for no one's ask, so the machine
+			// grants it nothing: its grants are for the person's commands.
+			const grants = served
+				? NO_GRANTS
+				: (sandbox.grants ?? machineGrants)(grantPlace(home, runtimeDir));
+			const closed: NetworkClosed | undefined =
+				grants.network === false
+					? { by: "bwrap", bwrap: sandbox.bwrap }
+					: undefined;
+			// A language server runs no one's ask, so it reaches no node;
+			// nor does a command whose network the grants close, since the
+			// node's socket leads to the mesh and every machine on it.
+			const workerSocket =
+				served || closed
+					? undefined
+					: fencedWorkerSocket(place.env, sandbox.workerSockets);
 			const rules = strictRules({
 				home,
 				env: place.env,
@@ -1225,11 +1284,7 @@ export function wrapFor(
 				...(served ? { served } : {}),
 				...(workerSocket ? { workerSocket } : {}),
 				...(nixAgents ? { nixAgents } : {}),
-				// A language server runs for no one's ask, so the machine
-				// grants it nothing: its grants are for the person's commands.
-				grants: served
-					? NO_GRANTS
-					: (sandbox.grants ?? machineGrants)(grantPlace(home, runtimeDir)),
+				grants,
 				// A language server dispatched no fleet, so reads no report.
 				...(served ? {} : { fleetRuns: ownFleetRuns(place.env.PI_SESSION_ID) }),
 			});
@@ -1251,6 +1306,7 @@ export function wrapFor(
 					given,
 					sandbox.landrun,
 					passed,
+					closed,
 				);
 		}
 	}

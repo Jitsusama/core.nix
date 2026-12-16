@@ -7,13 +7,17 @@
  * Landlock refuses only TCP, and a datagram still left the machine
  * under it on 16 December 2026, so the command also runs in a network
  * namespace of its own, laid by bubblewrap; where that can't be had no
- * command runs.
+ * command runs. The node's worker socket is a road out too, to the
+ * mesh and every machine on it, so such a command isn't let through
+ * to it either: on the same day a strict command on a cloud machine
+ * listed the mesh's sessions through it.
  */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SocketDisk } from "../../../../lib/internal/fence/fence-worker-socket.ts";
 import type { MachineGrants } from "../../../../lib/internal/sandbox/machine-grants.ts";
 import {
 	type Sandbox,
@@ -34,15 +38,28 @@ beforeEach(() => {
 
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
+/** The node's worker socket, as a machine with one serves it. */
+const WORKER = "/run/mycelium/work-worker.sock";
+
+/** A disk where the node serves its worker socket. */
+const SERVED: SocketDisk = {
+	real: (path) => path,
+	present: (path) => path === WORKER,
+	isSocket: (path) => path === WORKER,
+	keptByItsOwner: () => true,
+};
+
 /** The text a strict command runs as in the work, under `grants`. */
 function wrapped(grants: MachineGrants, bwrap?: string): string {
 	const sandbox: Sandbox = {
 		kind: "strict",
 		landrun: "/bin/landrun",
 		grants: () => grants,
+		workerSockets: SERVED,
 		...(bwrap ? { bwrap } : {}),
 	};
-	const wrap = wrapFor(sandbox, { cwd: work, env: { PATH: "/bin" } }, home);
+	const env = { PATH: "/bin", MYCELIUM_WORKER_SOCKET: WORKER };
+	const wrap = wrapFor(sandbox, { cwd: work, env }, home);
 	if (!wrap) throw new Error("no wrap for a strict sandbox");
 	return wrap("true");
 }
@@ -73,10 +90,21 @@ describe("a strict command's network", () => {
 	it("runs no command where the grants close it and no bubblewrap is found", () => {
 		const text = wrapped(CLOSED);
 
-		expect(text).toMatch(
-			/this machine's grants close the network to strict commands, which needs bwrap/u,
+		expect(text).toContain(
+			"grants close the network to strict commands, which needs bwrap",
 		);
 		expect(text).not.toContain("/bin/landrun");
+	});
+
+	it("reaches the node's worker socket where the network is open", () => {
+		const text = wrapped(OPEN, "/bin/bwrap");
+
+		expect(text).toContain("'/run/mycelium'");
+		expect(text).toContain(`MYCELIUM_WORKER_SOCKET='${WORKER}'`);
+	});
+
+	it("reaches no worker socket where the grants close the network, the mesh being a road out", () => {
+		expect(wrapped(CLOSED, "/bin/bwrap")).not.toContain("/run/mycelium");
 	});
 });
 

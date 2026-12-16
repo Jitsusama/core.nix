@@ -115,7 +115,9 @@ describe("the grants file a session's launcher names", () => {
 		expect(
 			machineGrants(PLACE, grantsFile({ PI_STRICT_GRANTS: "../x" }), given),
 		).toEqual({ read: [], write: [] });
-		expect(given.said.join(" ")).toMatch(/PI_STRICT_GRANTS names no grants file/u);
+		expect(given.said.join(" ")).toMatch(
+			/PI_STRICT_GRANTS names no grants file/u,
+		);
 	});
 });
 

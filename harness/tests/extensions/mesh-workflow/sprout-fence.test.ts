@@ -114,18 +114,21 @@ describe("what mesh_sprout says of the fence its node declared", () => {
 		["the agent fence", "fence", /its node declared the agent fence/u],
 		["no fence", "none", /its node declared no fence/u],
 		["nothing its answer says", undefined, /its node's answer says no fence/u],
-	])("says a lane asked strict and declared %s takes no stranger's text", async (_what, fence, why) => {
-		const { answer } = await asked(
-			{ words: "tea", fence: "strict" },
-			sprouted(fence),
-		);
+	])(
+		"says a lane asked strict and declared %s takes no stranger's text",
+		async (_what, fence, why) => {
+			const { answer } = await asked(
+				{ words: "tea", fence: "strict" },
+				sprouted(fence),
+			);
 
-		expect(said(answer)).toMatch(/It was asked strict and /u);
-		expect(said(answer)).toMatch(why);
-		expect(said(answer)).toMatch(
-			/give it no stranger's text and nothing a stranger wrote to build or run/u,
-		);
-	});
+			expect(said(answer)).toMatch(/It was asked strict and /u);
+			expect(said(answer)).toMatch(why);
+			expect(said(answer)).toMatch(
+				/give it no stranger's text and nothing a stranger wrote to build or run/u,
+			);
+		},
+	);
 
 	it("says nothing of a fence where none was asked and the node said none", async () => {
 		const { answer } = await asked({ words: "tea" }, sprouted());

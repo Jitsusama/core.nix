@@ -29,18 +29,18 @@ const STRICT = { words: "tea", worker: true, fence: "strict" } as const;
 
 describe("a sprout that asks for the strict fence", () => {
 	it("says so first of its flags, so a mycelium from before the word refuses it before any other", () => {
-		expect(sproutArguments({ ...STRICT, once: "sprout-1", behind: true })).toEqual(
-			[
-				"sprout",
-				"-o",
-				"json",
-				"--fence=strict",
-				"--once=sprout-1",
-				"--behind",
-				"--",
-				"tea",
-			],
-		);
+		expect(
+			sproutArguments({ ...STRICT, once: "sprout-1", behind: true }),
+		).toEqual([
+			"sprout",
+			"-o",
+			"json",
+			"--fence=strict",
+			"--once=sprout-1",
+			"--behind",
+			"--",
+			"tea",
+		]);
 	});
 
 	it("says no fence where none is asked", () => {
@@ -56,19 +56,22 @@ describe("a sprout that asks for the strict fence", () => {
 			64,
 			"mycelium: unexpected argument '--fence' found\n",
 		],
-	])("begins nothing where this machine's mycelium takes no fence, by %s, and never asks without it", async (_how, code, stderr) => {
-		const { run, asked } = answering({ code, stdout: "", stderr });
+	])(
+		"begins nothing where this machine's mycelium takes no fence, by %s, and never asks without it",
+		async (_how, code, stderr) => {
+			const { run, asked } = answering({ code, stdout: "", stderr });
 
-		const answer = await sprout(STRICT, "/work", run);
+			const answer = await sprout(STRICT, "/work", run);
 
-		expect(answer).toMatchObject({
-			ok: false,
-			reason: expect.stringMatching(
-				/takes no fence on a sprout, so nothing was asked and nothing began: a start asked strict is never begun looser/u,
-			),
-		});
-		expect(asked).toHaveLength(1);
-	});
+			expect(answer).toMatchObject({
+				ok: false,
+				reason: expect.stringMatching(
+					/takes no fence on a sprout, so nothing was asked and nothing began: a start asked strict is never begun looser/u,
+				),
+			});
+			expect(asked).toHaveLength(1);
+		},
+	);
 
 	it("gives back no name to ask again under where mycelium took no fence, since nothing was asked", async () => {
 		const { run } = answering({

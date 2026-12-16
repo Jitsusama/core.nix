@@ -58,12 +58,20 @@ export function strictGrants(
 	return read(grantPlace(home, fenceRuntimeDir(env)));
 }
 
-/** Says the strict sandbox to a session, as `grants` widen it. */
+/** What a session is told where its machine's grants close the network. */
+const NO_NETWORK =
+	" Its commands reach no network: a fetch, a clone or a download there is refused, so what the work needs is laid in its folder before it starts. Nor do they reach the node, so `mycelium` run in one finds none, while the session's own mesh tools still do.";
+
+/**
+ * Says the strict sandbox to a session, as `grants` widen it, and as
+ * they close its network where they do.
+ */
 export function strictSaid(grants: MachineGrants): string {
 	const count = grants.read.length + grants.write.length;
+	const network = grants.network === false ? NO_NETWORK : "";
 	if (count === 0) {
-		return `${STRICT} no credentials, ${KEPT_OUT} ${REFUSAL}`;
+		return `${STRICT} no credentials, ${KEPT_OUT}${network} ${REFUSAL}`;
 	}
 	const paths = count === 1 ? "1 path" : `${count} paths`;
-	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a World node's Delta token and signing key for git. ${GRANTED_RULES} ${REFUSAL}`;
+	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a World node's Delta token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
 }

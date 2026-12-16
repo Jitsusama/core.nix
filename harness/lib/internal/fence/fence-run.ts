@@ -456,8 +456,6 @@ export function fenceRunText(
 	const unmade = makeSandboxFolders(home, env);
 	if (unmade) return { refused: unmade };
 	const runtimeDir = fenceRuntimeDir(env);
-	const workerSocket = fencedWorkerSocket(env, sandbox.workerSockets);
-	const worker = workerSocket ? { workerSocket } : {};
 	const inboxes = steerInboxes(env);
 	const steer = inboxes ? { steerInboxes: inboxes } : {};
 	// Kept in a strict run's root too, whose folder may hold it; a
@@ -475,6 +473,13 @@ export function fenceRunText(
 	const grants = (sandbox.grants ?? machineGrants)(
 		grantPlace(home, runtimeDir),
 	);
+	// Where the grants close the network the node's socket is closed
+	// too, since it leads to the mesh and every machine on it.
+	const workerSocket =
+		grants.network === false
+			? undefined
+			: fencedWorkerSocket(env, sandbox.workerSockets);
+	const worker = workerSocket ? { workerSocket } : {};
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
 		...place.nest,
@@ -498,6 +503,8 @@ export function fenceRunText(
 		],
 		sandbox.landrun,
 		{ ...workerSocketPassed(workerSocket), ...nest?.passed },
+		// The root laid below is given a network of its own.
+		grants.network === false ? { by: "root" } : undefined,
 	);
 	const inner = nest ? nest.served(landlocked) : landlocked;
 	const offload = offloadHidden(home);
@@ -524,6 +531,9 @@ export function fenceRunText(
 			place.disk,
 		),
 		...(nest?.hidden ?? []),
+		// Where the machine's grants close the network, a namespace with
+		// nothing in it, since Landlock refuses TCP alone.
+		...(grants.network === false ? ["--unshare-net"] : []),
 	];
 	const made = strictText(sandbox.bwrap, root, inner, command, {
 		home,
