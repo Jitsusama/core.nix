@@ -146,8 +146,24 @@ describe("a program that only writes out words naming a grave call", () => {
 		["pipes what it prints into a shell", "python3 gen.py | sh"],
 		["runs what it prints", 'eval "$(python3 gen.py)"'],
 		["feeds what it prints to a shell", "bash <(python3 gen.py)"],
+		[
+			"writes what it prints to a file it runs after",
+			"python3 gen.py > run.sh && sh run.sh",
+		],
+		["adds what it prints to a file", "python3 gen.py >> run.sh"],
+		["writes its errors to a file", "python3 gen.py 2> run.sh"],
+		["writes both streams to a file", "python3 gen.py &> run.sh"],
 	])("is held where the command %s", (_how, command) => {
 		expect(guardian.parse(command, here)?.grave).toHaveLength(1);
+	});
+
+	it.each([
+		["throws away what it prints", "python3 gen.py > /dev/null"],
+		["joins its two streams", "python3 gen.py 2>&1"],
+		["prints to its errors", "python3 gen.py >&2"],
+		["throws away both streams", "python3 gen.py >/dev/null 2>&1"],
+	])("is not held where the command %s", (_how, command) => {
+		expect(guardian.parse(command, here)).toBeNull();
 	});
 
 	it("takes no line from a file beside it that runs one", async () => {
