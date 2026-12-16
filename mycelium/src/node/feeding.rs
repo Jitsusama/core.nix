@@ -6,23 +6,24 @@
 //! person's review notices to itself.
 //!
 //! A change no live cell here claims goes to a desk where the person's
-//! sealed table names one for its author: to the desk's live cells
-//! here, at most once in ten minutes, everything held for a cell said
+//! sealed table names one for its author: to the desk's cells that
+//! run, at most once in ten minutes, everything held for a cell said
 //! together: each but the last as an fyi from the receptor's cell, and
 //! the last as a question from the node itself, which starts the
-//! cell's turn, each source keeping its own ten minutes. A desk's
-//! cell parked here, its park marked since the machine started with
-//! a wake file a holder that still runs reads, or one of the shape
-//! a host of the harness's own keeps for its session where a host
-//! of that key still runs, is fed the same and then woken by that
-//! mark, as a sender here wakes a parked peer it questions. Nothing
-//! else is started or woken for a desk, and while
-//! any running cell's quest is still unread no desk is fed, since what
-//! that quest claims isn't known; the wait ends once the quest was
-//! read for, whatever was found. What the node fed its desks it keeps
-//! in the receptors' folder as each pass ends, and takes up as it
-//! first reads a source, so a node started again feeds a desk only
-//! what the one before it hadn't.
+//! cell's turn, each source keeping its own ten minutes. One running
+//! on another machine in reach is said that question alone, naming
+//! all that was held, since a link carries it and no fyi. Where none
+//! runs, a cell parked here, its park marked since the machine started
+//! with a wake file a holder that still runs reads, or one of the
+//! shape a host of the harness's own keeps for its session where a
+//! host of that key still runs, is fed the same and then woken by
+//! that mark, as a sender here wakes a parked peer it questions.
+//! Nothing else is started or woken for a desk, and while any running
+//! cell's quest is still unread no desk is fed, since what it claims
+//! isn't known; the wait ends once the quest was read for, whatever
+//! was found. What the node fed its desks it keeps in the receptors'
+//! folder as each pass ends, and takes up as it first reads a source,
+//! so a node started again feeds a desk only what the one before hadn't.
 //!
 //! Long because a pass is one walk over a say: what a claimant, a
 //! desk's running cell and a desk's parked cell are each fed is
@@ -360,9 +361,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// Feeds the `items` just read by `table` at `now`, as
-    /// [`Shared::feed_at`] says: whether what is served of it moved,
-    /// and what each feeder fed its desks that its file doesn't hold
-    /// yet.
+    /// [`Shared::feed_at`] says: whether what is served of it moved, and
+    /// what each feeder fed its desks that its file doesn't hold yet.
     fn feed_read(
         &self,
         items: Vec<(Source, Vec<Item>)>,
@@ -490,20 +490,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// The running cells that work on a quest, here and, where `far`,
     /// elsewhere, each with what its quest's README claims, asking for
     /// each quest not yet read to be read, and whether every one was
-    /// read. Only this machine's are live, so only they are fed; one
-    /// running elsewhere is held for what its quest claims, which says
-    /// whether a change is a desk's and which quest the desk is told
-    /// of, so it is held only where a desk is named. So is a cell that
-    /// ended parked here and is marked in `parks`, which holds only
-    /// the parks of a desk's quest: it isn't live, so what its quest
-    /// claims feeds it nothing, and a desk's feeding reaches it only
-    /// where the node can wake it. Any other cell ended or
-    /// out of reach claims nothing, so its quest isn't read for it. A
-    /// cell whose quest isn't read yet claims nothing until it is,
-    /// which it is once the quests' reader read for it,
-    /// a quest with no README here reading as one that claims nothing;
-    /// and one saying what names no quest's folder claims nothing and
-    /// is never waited on, since nothing reads such a name.
+    /// read. Only this machine's are live, so only they are fed what
+    /// their quests claim; one running elsewhere is held for what its
+    /// quest claims and as a desk's cell, which the node's question
+    /// reaches, so it is held only where a desk is named. So is a cell
+    /// that ended parked here and is marked in `parks`, the parks of
+    /// a desk's quest alone: it isn't live, and a desk's feeding
+    /// reaches it only where the node can wake it. Any other cell
+    /// ended or out of reach claims nothing, so its quest isn't read
+    /// for it. A cell whose quest isn't read yet claims nothing until
+    /// the quests' reader read for it, a quest with no README here
+    /// reading as one that claims nothing; and one saying what names no
+    /// quest's folder is never waited on, since nothing reads such a name.
     fn claimants(&self, far: bool, parks: &[Parked]) -> (Vec<Claimant>, bool) {
         let sessions = self.lock().state.sessions();
         let mut unread = Vec::new();
@@ -530,11 +528,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         return None;
                     };
                     let claims = read.claims.clone();
+                    let here = session.machine == self.machine;
                     Some(Claimant {
                         quest,
                         address: session.address,
                         session: session.id,
-                        live: session.machine == self.machine && runs,
+                        live: here && runs,
+                        afar: !here && runs,
                         realm: claims.realm,
                         changes: claims.changes,
                         events: claims.events,

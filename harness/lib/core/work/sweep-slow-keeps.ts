@@ -75,12 +75,14 @@ function restsOn({ path, usedAt }: MaybeKept): string | undefined {
  * earlier sweep remembered of a slow judging, where the tree reads
  * the same, and otherwise what `ask` says now, remembered in its turn
  * where it kept the tree and was slow. With no `keeps`, what `ask`
- * says. What `ask` throws is thrown, and nothing is remembered of it.
+ * says. What `ask` throws is thrown, and nothing is remembered of it,
+ * nor of a keep `waits` says only waits its turn (`keep-waits.ts`).
  */
 export async function keptBeforeOrAsked(
 	keeps: SlowKeeps | undefined,
 	tree: MaybeKept,
 	ask: () => Promise<string | undefined>,
+	waits?: (why: string) => boolean,
 ): Promise<string | undefined> {
 	if (keeps === undefined) return ask();
 	// Read before the asking, so a tree that moves while it is judged
@@ -101,7 +103,8 @@ export async function keptBeforeOrAsked(
 	if (
 		stamp !== undefined &&
 		why !== undefined &&
-		keeps.awake() - began >= SLOW_JUDGING_MS
+		keeps.awake() - began >= SLOW_JUDGING_MS &&
+		waits?.(why) !== true
 	) {
 		keeps.verdicts.kept(path, stamp, why);
 	}

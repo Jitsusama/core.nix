@@ -43,6 +43,7 @@
  */
 
 import { connect, type Socket } from "node:net";
+import { socketName } from "../internal/socket-name.ts";
 import type { Message } from "./message.ts";
 import { oneLine } from "./one-line.ts";
 import type { Presence } from "./presence.ts";
@@ -61,6 +62,7 @@ import {
 	type UnlikeKind,
 	unlikeSaidBy,
 } from "./worker-unlike.ts";
+import { createUnreached } from "./worker-unreached.ts";
 
 /** How long a dropped connection waits before it is first opened again. */
 export const FIRST_RETRY_MS = 1000;
@@ -157,6 +159,11 @@ export interface WorkerLinkOptions {
 	 * the node couldn't be reached, so that word isn't left standing.
 	 */
 	readonly reachedAgain?: () => void;
+	/**
+	 * How long the node may stay out of reach before the session is told
+	 * (worker-unreached.ts); tests shorten it.
+	 */
+	readonly unreachedGraceMs?: number;
 	/** What the session holds now, said to the node (worker-leases.ts). */
 	readonly leases?: LeaseSayerOptions["leases"];
 	/** Tell the session its node is one from before it took leases. */
@@ -213,9 +220,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const firstRetry = options.retryMs ?? FIRST_RETRY_MS;
 	const mostLine = options.mostLine ?? MOST_LINE;
 	let closed = false;
-	// Whether the session was told the node can't be reached, and not yet
-	// that it was reached again.
-	let toldUnreachable = false;
+	const unreached = createUnreached(options.socket, options.unreachedGraceMs);
 	// Each refusal is told once until the node takes something of the same
 	// kind, so a node that refuses on each reconnect or each presence fills
 	// no conversation, and a presence taken doesn't bring back a watch's.
@@ -371,10 +376,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 				retries.hold = firstRetry;
 				refused = false;
 				taken("presence");
-				if (toldUnreachable) {
-					toldUnreachable = false;
-					tell(options.reachedAgain);
-				}
+				if (unreached.reached()) tell(options.reachedAgain);
 				// Said whole at every presence, so told only when it differs.
 				const words = uncountedText(uncountedIn(line), asked.groups);
 				if (words !== toldUncounted) {
@@ -434,7 +436,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const openHold = () => {
 		again = undefined;
 		if (closed || held !== undefined || presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		held = socket;
 		let reached = false;
 		socket.setEncoding("utf8");
@@ -449,19 +451,16 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		);
 		// A drop takes the watch with it, since the node watches only for a
 		// session whose presence is held; what wasn't answered goes again.
-		// A node that can't be reached at all is told once, so a session
-		// cut off by a node that's down or a socket misnamed knows it, by the
-		// first error's code; told once whatever the error, so a node moving
-		// from one to the next mid-start is told once, and told again only
-		// once its presence was taken between.
+		// A node that stays out of reach past its grace is told once, so a
+		// session cut off by a node that's down or a socket misnamed knows
+		// it, by the code of the error that found it so, and one whose node
+		// only started again is told nothing (worker-unreached.ts); told
+		// again only once its presence was taken between.
 		socket.on("error", (error: NodeJS.ErrnoException) => {
-			if (!reached && !toldUnreachable) {
-				toldUnreachable = true;
-				refuse({
-					what: "presence",
-					why: `the node's worker socket at ${options.socket} can't be reached (${error.code ?? error.message}), so it tries again`,
-				});
-			}
+			const why = reached
+				? undefined
+				: unreached.failed(error.code ?? error.message);
+			if (why !== undefined) refuse({ what: "presence", why });
 			socket.destroy();
 		});
 		socket.on("close", () => {
@@ -549,7 +548,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		watchAgain = undefined;
 		if (closed || !holding || watching !== undefined) return;
 		if (presence === undefined) return;
-		const socket = connect(options.socket);
+		const socket = connect(socketName(options.socket));
 		watching = socket;
 		socket.setEncoding("utf8");
 		const since = takeUpFrom(presence.addresses);

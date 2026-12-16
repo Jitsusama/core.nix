@@ -165,7 +165,7 @@ fn cure(look: &Look, asks: &[Ask]) -> (usize, String) {
         )
     } else {
         format!(
-            "one that waits on a room or on its quest is the rooms' owner's, told by this same \
+            "one that waits on a room or on its hypha is the rooms' owner's, told by this same \
              signal; one that failed is asked again once {}'s record says why",
             look.who.rooms_owner
         )

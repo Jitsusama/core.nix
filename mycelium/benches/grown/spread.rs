@@ -361,7 +361,14 @@ impl Spread {
             let mut measures = many_until("workers", "a worker's node", &nodes, &done);
             // A way is ended by its age and another dialled in its
             // place, so the links are those that stand at the end.
-            measures.extend(read_once("links", "a link's process", &children(person)));
+            measures.extend(read_once("links", "a link's process", &children(&[person])));
+            // What the workers dial each other by is no node's own
+            // time, and with every pair linked it is most of the links.
+            measures.extend(read_once(
+                "links",
+                "a worker's own link's process",
+                &children(&nodes),
+            ));
             measures
         })
     }
@@ -488,8 +495,8 @@ fn lined<'a>(
     Ok(file)
 }
 
-/// The processes `parent` started that still run.
-fn children(parent: u32) -> Vec<u32> {
+/// The processes any of `parents` started that still run.
+fn children(parents: &[u32]) -> Vec<u32> {
     let Ok(processes) = fs::read_dir("/proc") else {
         return Vec::new();
     };
@@ -504,7 +511,7 @@ fn children(parent: u32) -> Vec<u32> {
                     let after = stat.rsplit_once(')')?.1.to_owned();
                     after.split_whitespace().nth(1)?.parse::<u32>().ok()
                 })
-                == Some(parent)
+                .is_some_and(|parent| parents.contains(&parent))
         })
         .collect()
 }

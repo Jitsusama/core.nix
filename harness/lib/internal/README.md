@@ -76,6 +76,10 @@ no caller reads by.
 - **`machine/`**: this machine: its name as its realm's other
   machines say it, the realm a session lives in, when it booted, and
   whether it has room for heavy work now.
+- **`pain/`**: what a machine's sessions ran into: which finished
+  calls are a pain, the machine's one file of them, a pain met five
+  times in a day and the mark that has one session told of it, and a
+  day's count, for `own-pain-workflow`.
 - **`people/`**: the built-in handle types (Slack, GitHub, email),
   the resolvers and where people are stored.
 - **`pineapple/`**: Joel's safe word at the tool call: the stops
@@ -188,6 +192,9 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`web/`**: the token a page is lent as the package's config
+  names its host, for a read and for a browser sent there, and what
+  each says of one that went unsent.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
@@ -232,6 +239,15 @@ no caller reads by.
   afford, kept by a timer of its own: the mesh's routing and what a
   message concerns wait on a classifier no longer than that, and a
   review's changed paths wait on its host's diff no longer than that.
+- **`socket-name.ts`**: the name a Unix socket is bound and reached
+  by, short enough for an address whatever folder it lies in: its
+  path where that fits, else the same file through a link to its
+  folder, kept in the runtime folder's `pi-s` or in a folder
+  `PI_SOCKET_NAMES` names, never in a temp folder a fenced command
+  or another account writes. Where none gives a name the path comes
+  back for node to refuse, and `noSocketName` says why. Every bind
+  and connect to a path goes through it, as
+  `tests/package/code/sockets-go-by-their-name.test.ts` holds.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	isTimedWait,
+	stepsOf,
 	timedWaitAgain,
+	waitProgramOf,
 } from "../../../../lib/internal/priority/timed-wait.ts";
 
 /** A time spent that every case here cuts a plain sleep by. */
@@ -46,9 +48,16 @@ describe("a wait whose whole meaning is a time", () => {
 			'while [ "$(date -u +%s)" -lt "$(date -u -d \'2026-12-16 08:04\' +%s)" ]; do sleep 20; done; date -u',
 			'while [ "$(date -u +%s)" -lt "$(date -u -d \'2026-12-16 08:04\' +%s)" ]; do sleep 20; done; date -u',
 		],
+		// An `until` loop is said as the `while` it is the same as: where
+		// `date` can't read the time its test only fails, and `until`
+		// would go round for good.
 		[
 			'until [ "$(date +%s)" -ge "$(date -u -d \'07:30\' +%s)" ]; do sleep 5; done',
-			'until [ "$(date +%s)" -ge "$(date -u -d \'2026-12-16 07:30\' +%s)" ]; do sleep 5; done',
+			'while [ "$(date +%s)" -lt "$(date -u -d \'2026-12-16 07:30\' +%s)" ]; do sleep 5; done',
+		],
+		[
+			'date -u; until [ "$(date -u +%s)" -ge "$(date -u -d \'2026-12-16 08:04\' +%s)" ]; do sleep 20; done; echo until 08:04',
+			'date -u; while [ "$(date -u +%s)" -lt "$(date -u -d \'2026-12-16 08:04\' +%s)" ]; do sleep 20; done; echo until 08:04',
 		],
 	])("reads %j as one, run again as %j", (command, again) => {
 		expect(isTimedWait(command), command).toBe(true);
@@ -177,22 +186,63 @@ describe("a wait whose whole meaning is a time", () => {
 	});
 });
 
+describe("the steps a command is read by", () => {
+	it("cuts at `;`, `&&` and a new line, and never inside quotes", () => {
+		expect(
+			stepsOf("date -u; echo \"a; b\" && sleep 5\necho 'c && d'")?.map(
+				(step) => step.text,
+			),
+		).toEqual(["date -u", 'echo "a; b"', "sleep 5", "echo 'c && d'"]);
+	});
+
+	it("says where each step lies in its command", () => {
+		const command = "date -u;  sleep 5";
+
+		expect(
+			stepsOf(command)?.map(({ start, end }) => command.slice(start, end)),
+		).toEqual(["date -u", "sleep 5"]);
+	});
+
+	// Each is a place bash cuts otherwise than a reader of `;` would,
+	// refused here whatever a later reader makes of its pieces.
+	it.each([
+		["a substitution open across a cut", "echo $(date; date)"],
+		["one left open at the end", "echo $(date"],
+		["a bracket closed that none opened", "date); date"],
+		["a substitution open inside a quoted word", 'echo "$(echo "a; b")"'],
+		["a quote left unpaired", 'date; echo "unpaired'],
+		["a backslash", "date \\\n-u"],
+		["a backquote", "echo `date`"],
+		["a comment", "date # then\ndate"],
+		["a here-document", "cat <<date\ndate"],
+		["a character no command here is written in", "echo caf\u00e9"],
+	])("reads no steps in %s", (_what, command) => {
+		expect(stepsOf(command)).toBeUndefined();
+	});
+});
+
 describe("a wait on a program the machine names", () => {
 	const WAITS = "/srv/runs/wait.sh";
-	const named = () => [WAITS];
+	/** The program's text as its machine read it, a quote in it. */
+	const TEXT = "until [ -s \"$1\" ]; do sleep 5; done\necho 'ended'\n";
+	const named = (path: string) => (path === WAITS ? TEXT : undefined);
+	/** How bash is handed that text as its own words, under its path. */
+	const RUN = `bash -c 'until [ -s "$1" ]; do sleep 5; done\necho '\\''ended'\\''\n' ${WAITS}`;
 
 	it.each([
 		// Its limit is what it has left.
-		[`bash ${WAITS} skiff-build-1 3000`, `bash ${WAITS} skiff-build-1 2900`],
+		[`bash ${WAITS} skiff-build-1 3000`, `${RUN} skiff-build-1 2900`],
 		// Given none, it keeps the program's own.
-		[`bash ${WAITS} skiff-build-1`, `bash ${WAITS} skiff-build-1`],
+		[`bash ${WAITS} skiff-build-1`, `${RUN} skiff-build-1`],
 		// Words said around it.
 		[
 			`date -u; bash ${WAITS} tern-7 300 && echo ended`,
-			`date -u; bash ${WAITS} tern-7 200 && echo ended`,
+			`date -u; ${RUN} tern-7 200 && echo ended`,
 		],
 		// A limit that passed on the way ends it at once.
-		[`bash ${WAITS} tern-7 60; date -u`, `bash ${WAITS} tern-7 1; date -u`],
+		[`bash ${WAITS} tern-7 60; date -u`, `${RUN} tern-7 1; date -u`],
+		// A limit of nothing is never said as more than it was.
+		[`bash ${WAITS} tern-7 0`, `${RUN} tern-7 0`],
 	])("runs %j again as %j", (command, again) => {
 		expect(isTimedWait(command, named), command).toBe(true);
 		expect(timedWaitAgain(command, SPENT, named)).toBe(again);
@@ -204,8 +254,31 @@ describe("a wait on a program the machine names", () => {
 
 		for (const spent of [-3 * DAY, Number.NaN, 0])
 			expect(timedWaitAgain(command, spent, named), String(spent)).toBe(
-				command,
+				`${RUN} tern-7 300`,
 			);
+	});
+
+	// What is given a date is the command's own clock times: a program's
+	// text stands in what is said again, and is the text that was summed.
+	it("says a program's text again as it was read, a clock time in it too", () => {
+		const text = "sleep $(( $(date -u -d '08:08' +%s) - $(date +%s) ))\n";
+
+		expect(timedWaitAgain(`bash ${WAITS} tern-7`, SPENT, () => text, NOW)).toBe(
+			`bash -c 'sleep $(( $(date -u -d '\\''08:08'\\'' +%s) - $(date +%s) ))\n' ${WAITS} tern-7`,
+		);
+	});
+
+	it("names the program a command waits on, whatever its machine names", () => {
+		expect(waitProgramOf(`date -u; bash ${WAITS} tern-7 300`)).toBe(WAITS);
+		expect(waitProgramOf("sleep 300; date -u"), "a timer").toBeUndefined();
+		expect(
+			waitProgramOf(`bash ${WAITS} tern-7; cut -c1-200 out`),
+			"more than a wait",
+		).toBeUndefined();
+		expect(
+			waitProgramOf(`bash ${WAITS} tern-7; bash ${WAITS} skiff-build-1`),
+			"two waits",
+		).toBeUndefined();
 	});
 
 	it.each([
@@ -241,35 +314,38 @@ describe("a wait on a program the machine names", () => {
 
 		expect(isTimedWait(command), "with none named").toBe(false);
 		expect(
-			isTimedWait(command, () => []),
+			isTimedWait(command, () => undefined),
 			"with none here",
 		).toBe(false);
 	});
 
-	it("asks which programs wait only where a step runs one", () => {
-		let asked = 0;
-		const counted = () => {
-			asked += 1;
-			return [WAITS];
+	it("asks for a program's text only where a step runs one", () => {
+		const asked: string[] = [];
+		const counted = (path: string) => {
+			asked.push(path);
+			return TEXT;
 		};
 
 		isTimedWait("sleep 300; date -u", counted);
 		isTimedWait("pnpm test", counted);
 		isTimedWait("now=$(date +%s); sleep 5", counted);
 
-		expect(asked).toBe(0);
+		expect(asked).toEqual([]);
 	});
 
-	// Each asking reads the machine's setting and its files from disk.
-	it("asks once for a command, however many of its steps run one", () => {
-		let asked = 0;
-		const counted = () => {
-			asked += 1;
-			return [WAITS];
+	// Each asking reads the machine's setting and a file from disk.
+	it("asks once for a command, and only for the program it runs", () => {
+		const asked: string[] = [];
+		const counted = (path: string) => {
+			asked.push(path);
+			return TEXT;
 		};
 
-		isTimedWait(`bash ${WAITS} tern-7; bash ${WAITS} skiff-build-1`, counted);
+		isTimedWait(
+			`bash ${WAITS} tern-7; bash /srv/runs/other.sh tern-7`,
+			counted,
+		);
 
-		expect(asked).toBe(1);
+		expect(asked).toEqual([WAITS]);
 	});
 });

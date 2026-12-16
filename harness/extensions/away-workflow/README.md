@@ -525,6 +525,18 @@ send-back leaves an `away-settle-first` entry in the session's log,
 which the ask sensor counts apart from the asks that reached you
 (`scripts/ask-sensor.ts`). `PI_SETTLE_FIRST=off` turns it off.
 
+A session its node says was started with no person has nobody for a
+`Needs you:` line to reach, and what it wants is said to no one. Its
+run is sent back once all the same, and never with the words above,
+which promise the line a reader: it is told its line, that no person
+is here, and to decide from what it has, end, or send what it can't
+decide to the cell that asked for the work or to the network. The
+run that answers is never sent back, whatever it ends on, and no
+`away-settle-first` entry is left, since no ask was kept from
+anyone. `PI_SETTLE_FIRST=off` leaves it on. It is not said while the
+person's own machine says they are away, when a run is sent back as
+any other is.
+
 ## When an Approval Panel Goes Unanswered
 
 An approval panel waits for you, and the session behind it does

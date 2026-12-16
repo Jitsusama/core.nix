@@ -11,16 +11,16 @@
 use super::*;
 
 /// The hold the asking session runs in on tern, as tern's node says.
-const HELD: &str = "5e551011";
+pub(super) const HELD: &str = "5e551011";
 
 /// The session tern's node lists in [`HELD`].
-const SESSION: &str = "20261205-0a1b2c3d4e5f";
+pub(super) const SESSION: &str = "20261205-0a1b2c3d4e5f";
 
 /// Who asked tern's node, in its words.
-const BY: &str = "the worker's session in 5e551011";
+pub(super) const BY: &str = "the worker's session in 5e551011";
 
 /// A quest skiff holds, shares with nobody and gave to no machine.
-const OURS: &str = "QEST-20261124-SKIFF7";
+pub(super) const OURS: &str = "QEST-20261124-SKIFF7";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
 const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
@@ -28,11 +28,11 @@ const UNREACHED: &str = "skiff answers tern for a quest it was given that is sha
                          is answered yet. Ask for a share of it";
 
 /// The node's yes: its book started the hold, and not strict.
-const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
+pub(super) const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
 
 /// The node's no for a hold its book never started, with its reason
 /// in the node's own words.
-const NO_START: &str =
+pub(super) const NO_START: &str =
     r#"{"Ok":{"ReadsAsHere":{"No":"skiff's book holds no start of that hold"}}}"#;
 
 /// What [`book_node`] is given to say where it hears an ask of a

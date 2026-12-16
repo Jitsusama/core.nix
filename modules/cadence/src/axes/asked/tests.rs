@@ -238,7 +238,7 @@ fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_th
             &Value::Null,
             &json!([{"key": "verb:more", "step": "rows"}]),
         ),
-        "a seat on it said more than its quest and its count, or Return didn't step in"
+        "a seat on it said more than its hypha and its count, or Return didn't step in"
     );
     assert_eq!(
         (&on["kind"], &on["owner"]),
@@ -260,7 +260,7 @@ fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_th
             &json!([{"said": "1 open"}, {"said": "not on it"}]),
             &json!("failed"),
         ),
-        "a seat not on it didn't say so under the failed mark, or one with no quest \
+        "a seat not on it didn't say so under the failed mark, or one with no hypha \
          wasn't told apart by its address"
     );
     assert_eq!(
@@ -486,7 +486,7 @@ fn a_must_alone_gives_its_seat_no_rank_and_an_owner_is_read_in_one_form() {
             "row:asked:RANKED:must:x:forged",
         ],
         "a seat holding only a must led by a rank he gave its address, or one seat \
-         written in another case, by its quest or with a helper was two rows"
+         written in another case, by its hypha or with a helper was two rows"
     );
     assert_eq!(
         [

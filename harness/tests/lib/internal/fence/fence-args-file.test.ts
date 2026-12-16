@@ -44,6 +44,7 @@ import {
 } from "../../../../lib/internal/fence/fence-command.ts";
 import { fenceCopy } from "../../../../lib/internal/fence/fence-copy.ts";
 import { wrapFor } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import {
 	cutTreeDir,
 	treeRecordDir,
@@ -466,7 +467,7 @@ describe("bubblewrap's arguments from a file", () => {
 		const socket = createServer();
 		await new Promise<void>((listening, failed) => {
 			socket.once("error", failed);
-			socket.listen(join(doorFolder, "door.sock"), listening);
+			socket.listen(socketName(join(doorFolder, "door.sock")), listening);
 		});
 		try {
 			const ran = runAsTheShell(

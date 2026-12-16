@@ -113,7 +113,7 @@ let
   listing = {
     services.open-quests = {
       Unit = {
-        Description = "Writes what every open quest leaves open";
+        Description = "Writes what every open hypha leaves open";
         # An account that has never kept a quest has nothing to list,
         # which is no failure.
         ConditionPathExists = quests;
@@ -169,7 +169,7 @@ let
       };
     };
     timers.open-quests = {
-      Unit.Description = "Writes what every open quest leaves open each hour";
+      Unit.Description = "Writes what every open hypha leaves open each hour";
       Timer = {
         # Ten past, so the ledger's own pass later in the hour reads this
         # hour's list.
