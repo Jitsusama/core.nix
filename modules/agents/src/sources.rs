@@ -441,7 +441,10 @@ impl Inputs {
     /// whose session came back without it, and an answer the node took
     /// for the session that ended is owed again.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
-        let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
+        // One whose presence says it ended asks nothing as a session
+        // that runs, whatever standing the record still says.
+        let running = self.sessions.records().map(|(_, one)| Session(one));
+        let live = session::in_order(running.filter(|one| ended_at(*one).is_none()), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
@@ -503,6 +506,15 @@ impl Inputs {
             })
             .map(|(address, _)| address.clone())
             .collect();
+        // A session that said it ended took back what its last word
+        // names no more, where no session heard says a newer one.
+        let heard_now =
+            |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
+        for (address, word) in last_words(&self.sessions, &heard_now) {
+            for line in self.kept_wants.taken_back(&address, &word) {
+                eprintln!("{line}");
+            }
+        }
         let stands = |address: &str| {
             if let Some(parked) = holding.get(address) {
                 return wants::kept::Heard::Holding { parked: *parked };
@@ -989,6 +1001,59 @@ pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
         eprintln!("agents: the node's {listed} don't each say a key, so that list is unread");
     }
     Some(read)
+}
+
+/// When the session of a record said it ended, where its presence
+/// says so (`ended`, a time): its last word, which the node lists
+/// for a while after (mycelium's src/node/worker).
+fn ended_at(one: Session) -> Option<i64> {
+    clock::ms_of(one.presence()?.get("ended")?)
+}
+
+/// The newest last word under each address no session heard now goes
+/// by (`heard_now`), by that address: when its session said it ended,
+/// and each thing it asks him still by then, its kind and its start:
+/// its presence's `wants`, everything in `wanting`, whoever that is
+/// for, and each ask it names as held for a wake (`heldAsks`, by the
+/// want's id, its kind and start), which a session started again
+/// raises anew. Naming more only keeps more.
+fn last_words(
+    sessions: &Held,
+    heard_now: &dyn Fn(&str) -> bool,
+) -> HashMap<String, wants::kept::LastWord> {
+    let mut words: HashMap<String, wants::kept::LastWord> = HashMap::new();
+    for (_, one) in sessions.records() {
+        let one = Session(one);
+        let address = capitals(one.address());
+        let (Some(ended), Some(presence)) = (ended_at(one), one.presence()) else {
+            continue;
+        };
+        let older = words
+            .get(&address)
+            .is_some_and(|word| word.ended_ms >= ended);
+        if address.is_empty() || heard_now(&address) || older {
+            continue;
+        }
+        let first = presence.get("wants").into_iter();
+        let beside = presence.get("wanting").and_then(Value::as_array);
+        let asked = first
+            .chain(beside.into_iter().flatten())
+            .filter_map(|wants| {
+                let since = clock::ms_of(&wants["since"])?;
+                Some((wants["kind"].as_str().unwrap_or("").to_owned(), since))
+            });
+        let held = presence.get("heldAsks").and_then(Value::as_array);
+        let held = held.into_iter().flatten().filter_map(|name| {
+            let (kind, since) = name["want"].as_str()?.split_once('@')?;
+            Some((kind.to_owned(), clock::ms_of(&Value::from(since))?))
+        });
+        let word = wants::kept::LastWord {
+            ended_ms: ended,
+            still: asked.chain(held).collect(),
+        };
+        let _ = words.insert(address, word);
+    }
+    words
 }
 
 /// Holds `now` in place of what `held` was, saying whether it reads
@@ -2173,13 +2238,16 @@ pub(crate) mod tests {
     /// with nobody to take an answer (2026-12-16). One the last word
     /// still names stands, unheard; so does one asked since that end,
     /// which is another session's; and one a session running under the
-    /// address says, whose word is the newer. A record closed says the
-    /// same as one of no standing.
+    /// address says, whose word is the newer; and one the word names
+    /// as held for a wake, which a session started again raises anew.
+    /// A record closed says the same as one of no standing.
     #[test]
     fn an_ask_its_session_took_back_as_it_ended_is_let_go() {
         let after = "2026-12-15T12:00:03.000Z";
         let asked = skiff_asking()["presence"]["wants"].clone();
         let naming = json!({"wants": asked});
+        let holding = json!({"heldAsks": [{"want": "question@2026-12-15T12:00:00.000Z",
+            "raised": 1}]});
         let none = json!({});
         let mut closed = skiff_ended(after, &none);
         closed["standing"] = json!("closed");
@@ -2191,6 +2259,7 @@ pub(crate) mod tests {
                 skiff_after(&skiff_asking(), &[skiff_ended(after, &none)]),
                 skiff_after(&skiff_asking(), &[closed]),
                 skiff_after(&skiff_asking(), &[skiff_ended(after, &naming)]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &holding)]),
                 skiff_after(
                     &skiff_asking(),
                     &[skiff_ended("2026-12-15T11:59:00.000Z", &none)]
@@ -2201,13 +2270,14 @@ pub(crate) mod tests {
                 None,
                 None,
                 stands.clone(),
+                stands.clone(),
                 stands,
                 Some((json!("question"), Value::Null, 0)),
             ),
             "what is served of an ask once its session is listed ended, as (kind, unheard, \
              how many beside), by a last word: naming it no more, the same of a closed \
-             record, naming it still, said before it was asked, and with a session \
-             running under the address that says it"
+             record, naming it still, naming it held for a wake, said before it was \
+             asked, and with a session running under the address that says it"
         );
     }
 

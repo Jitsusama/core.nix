@@ -294,6 +294,15 @@ fn unwritten(record: &mut Value) {
 /// with the rest beside it, and says it was moved up (`movedUp`).
 /// None where nothing stands beside.
 fn moved_up(record: &Value) -> Option<Value> {
+    let mut first = next_first(record)?;
+    first["movedUp"] = json!(true);
+    Some(first)
+}
+
+/// What stands beside a `record`'s first as a record of its own, the
+/// first thing beside it the record's first, as `moved_up` says it
+/// but for the mark: for when the first is the record's no more.
+fn next_first(record: &Value) -> Option<Value> {
     let mut beside = record["also"].as_array()?.clone();
     if beside.is_empty() {
         return None;
@@ -309,8 +318,29 @@ fn moved_up(record: &Value) -> Option<Value> {
     let line = first["said"].as_str().filter(|said| !said.is_empty());
     first["asked"] = line.map_or_else(|| record["title"].clone(), |said| json!(said));
     first["also"] = Value::Array(beside);
-    first["movedUp"] = json!(true);
     Some(first)
+}
+
+/// The last word of a session that said it ended: when it said so,
+/// and each thing it asks him still by then, its kind and its start.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LastWord {
+    pub ended_ms: i64,
+    pub still: Vec<(String, i64)>,
+}
+
+impl LastWord {
+    /// Whether its session took back the `thing` it asked: one begun
+    /// by its end that the word names no more. One begun since, or
+    /// saying no time, is no ask that end could take back.
+    fn takes_back(&self, thing: &Value) -> bool {
+        let Some(since) = clock::ms_of(&thing["since"]) else {
+            return false;
+        };
+        let kind = thing["wants"].as_str().unwrap_or("");
+        let named = |(one, began): &(String, i64)| one == kind && *began == since;
+        since <= self.ended_ms && !self.still.iter().any(named)
+    }
 }
 
 /// The id a record's want is known to its session by, its kind and
@@ -992,6 +1022,82 @@ impl Kept {
         thing["putOff"] = json!(true);
         self.unwritten = true;
         true
+    }
+
+    /// Takes the last `word` of the session at `address`, which said
+    /// it ended and asks him only what the word names still: each
+    /// thing kept of it that the
+    /// word names no more is its session's to take back, and is let
+    /// go at once with the journal's line, a thing beside the first
+    /// too. Where the first goes and something beside it stands, that
+    /// is the record's first from now. His answer kept for one taken
+    /// back is let go with it, never given, which its line says; one
+    /// the node took was the session's to read. One the word still
+    /// names stands, as does one begun since that end, which another
+    /// session asked. It is a word of the session's own: no ask is
+    /// let go for its session only being gone (DM2UB0, 2026-12-16).
+    #[must_use = "its lines are the journal's"]
+    pub fn taken_back(&mut self, address: &str, word: &LastWord) -> Vec<String> {
+        let address = capitals(address);
+        let mut lines = Vec::new();
+        let mut moved = false;
+        self.asks.retain_mut(|one| {
+            if one.address != address {
+                return true;
+            }
+            // Each ask let go says its own line, by its address, kind
+            // and start, so a reader counts it as taken back by its
+            // session's word and not as lost.
+            let said = |thing: &Value| {
+                format!(
+                    "agents: let go what {address} asked ({}) at {}: its session ended and \
+                     took it back",
+                    thing["wants"].as_str().unwrap_or(""),
+                    thing["since"].as_str().unwrap_or("")
+                )
+            };
+            if let Some(beside) = one.record["also"].as_array_mut() {
+                let gone = |thing: &Value| word.takes_back(thing);
+                lines.extend(beside.iter().filter(|thing| gone(thing)).map(&said));
+                let stood = beside.len();
+                beside.retain(|thing| !gone(thing));
+                moved |= beside.len() != stood;
+            }
+            if !word.takes_back(&one.record) {
+                return true;
+            }
+            moved = true;
+            lines.push(said(&one.record));
+            if one.owed() {
+                lines.push(format!(
+                    "agents: his answer kept for {address} wasn't given: its session ended, \
+                     taking back what it asked at {}",
+                    one.record["since"].as_str().unwrap_or("")
+                ));
+            }
+            let Some(next) = next_first(&one.record) else {
+                return false;
+            };
+            *one = Stood {
+                address: address.clone(),
+                record: next,
+                unheard: true,
+                back_at: None,
+                answer: None,
+                taken: false,
+                tried_at: None,
+                missed: false,
+                lost_at: None,
+                out: Out::No,
+                words: 0,
+                park: one.park.past(),
+                woke_at: None,
+                listing: one.listing,
+            };
+            true
+        });
+        self.unwritten |= moved;
+        lines
     }
 
     /// The journal's line as his answer to the first thing `address`
@@ -1680,6 +1786,51 @@ mod tests {
             [wanted],
             "what is served of an unheard record once he answered its first: the next \
              thing it asks, as it was beside, with the last beside it"
+        );
+    }
+
+    /// Each thing a session's last word takes back says its own line,
+    /// by its address, kind and start, and an answer of his kept for
+    /// one says it was never given: what the word still names stands
+    /// and says nothing, the next of it the record's first.
+    #[test]
+    fn each_ask_a_last_word_takes_back_says_its_line_and_an_answer_its_own() {
+        let (mut kept, _, third) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let began = clock::ms_of(&third["since"]).unwrap_or(0);
+        let word = LastWord {
+            ended_ms: NOON + 20_000,
+            still: vec![("question".to_owned(), began)],
+        };
+        let lines = kept.taken_back("skiff", &word);
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
+        let first = after.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (lines, after.len(), &first["known"], &first["movedUp"]),
+            (
+                vec![
+                    "agents: let go what SKIFF asked (question) at 2026-12-15T12:00:05.000Z: \
+                     its session ended and took it back"
+                        .to_owned(),
+                    "agents: let go what SKIFF asked (question) at 2026-12-15T12:00:00.000Z: \
+                     its session ended and took it back"
+                        .to_owned(),
+                    "agents: his answer kept for SKIFF wasn't given: its session ended, \
+                     taking back what it asked at 2026-12-15T12:00:00.000Z"
+                        .to_owned(),
+                ],
+                1,
+                &third["known"],
+                &Value::Null
+            ),
+            "a last word that names the third thing alone, as (the journal's lines, how \
+             many records are served after, the name of its first, whether it says it was \
+             moved up)"
+        );
+        assert!(
+            kept.taken_back("SKIFF", &word).is_empty(),
+            "the same word heard again said lines again"
         );
     }
 
