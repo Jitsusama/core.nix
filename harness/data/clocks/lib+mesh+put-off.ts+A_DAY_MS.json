@@ -1,0 +1,7 @@
+{
+	"name": "A_DAY_MS",
+	"where": "lib/mesh/put-off.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "A day's length, by which a day or a date a message names is counted as so many days ahead of the clock or behind it."
+}

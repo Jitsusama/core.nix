@@ -24,6 +24,7 @@ import {
 	type GoingMark,
 	waitWhileGoing,
 } from "./going.ts";
+import { heldByOthers } from "./holders.ts";
 import { TreeGoing, TreeHalfGone, type TreeMemory } from "./memory.ts";
 import { chooseTreeProvider, type TreeProviderInfo } from "./provider.ts";
 import { StuckAside } from "./stranded.ts";
@@ -541,10 +542,7 @@ export function createTreeBroker(
 				if (!found.identity.shareable && !ours) {
 					const others = await memory.otherHolders(found.path);
 					if (others.length > 0) {
-						const pids = others.map((owner) => `pid ${owner.pid}`).join(", ");
-						throw new Error(
-							`${found.path} is the worktree for this branch, and another running session (${pids}) is working in it. A worktree is one session's at a time, so name a different branch for this work.`,
-						);
+						throw new Error(heldByOthers(found.path, others));
 					}
 				}
 				// Taking a tree is holding it, however it was obtained. A

@@ -737,5 +737,6 @@ pub fn disk(
         disk_read: walked.read,
         kept_bytes: count.kept_bytes,
         notes,
+        walked_of: None,
     }))
 }

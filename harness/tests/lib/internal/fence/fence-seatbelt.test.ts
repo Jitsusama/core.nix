@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import {
+	JOB_CREATION_DENIED,
 	MAC_HIDDEN,
 	MAC_PROGRAMS,
 	MAC_READ_ONLY,
@@ -387,6 +388,25 @@ describe("what a fenced command reaches beyond its files", () => {
 		]) {
 			expect(MACH_ALLOWED, `${way} stays refused`).not.toContain(way);
 		}
+	});
+
+	it("hands launchd no job, by a rule of its own and never one that allows it", () => {
+		// What stands in for a user manager on a Mac: a job submitted to
+		// the account's launchd domain runs outside every profile. macOS
+		// refuses a sandboxed `launchctl submit` or bootstrap unless the
+		// profile allows the operation by name (macOS 26, 16 December), so
+		// the deny is written, and no line may ever allow it. Read on the
+		// profile's fixed opening, which every fenced command's holds; no
+		// case here runs launchctl under it.
+		expect(JOB_CREATION_DENIED).toBe("(deny job-creation)");
+		const lines = profile.split("\n");
+		expect(lines, "the profile lost its own refusal").toContain(
+			JOB_CREATION_DENIED,
+		);
+		expect(
+			lines.filter((line) => /\(allow[^)]*\bjob-creation\b/.test(line)),
+			"a line of the profile lets a fenced command submit a job",
+		).toEqual([]);
 	});
 
 	it("signals and reads only processes of its own sandbox", () => {
