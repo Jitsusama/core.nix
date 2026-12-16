@@ -256,7 +256,7 @@ describe("what a session is told as it says what it waits on", () => {
 
 	it("says it once, of the first thing in a line that reads so", () => {
 		const said = roadOf("the gate run; the owner's merge; the gate seat");
-		expect(said?.startsWith('"the owner\'s merge" reads as')).toBe(true);
+		expect(said).toMatch(/^"the owner's merge" reads as/);
 		expect(said?.match(/review_offer merge/g)).toHaveLength(1);
 	});
 
