@@ -22,6 +22,7 @@
   "Commands.js" = [ "Ex.js" ];
   "ConnectedKeyboards.qml" = [ "launcher/Keyboards.js" ];
   "Copied.qml" = [ "Copied.js" ];
+  "Crumbs.js" = [ "Reading.js" ];
   "Daemon.qml" = [
     "Hearing.js"
     "Mending.js"
@@ -76,6 +77,7 @@
   "Prompt.qml" = [
     "Bands.js"
     "Confirm.js"
+    "Crumbs.js"
     "Editing.js"
     "KeyActs.js"
     "KeyNames.js"

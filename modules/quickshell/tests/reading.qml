@@ -1,10 +1,11 @@
 // How a long name slides, how words too long for their room give way, and
 // how the field's path shares its room, a folder's path giving way first,
 // run in Qt's own JavaScript engine, the one the shell runs it in. The `a-long-name-reads-at-one-pace` check copies
-// Reading.js and Measures.js beside this file and runs `qml -platform offscreen reading.qml`.
+// Crumbs.js, Reading.js and Measures.js beside this file and runs `qml -platform offscreen reading.qml`.
 import QtQuick
 import "Measures.js" as Measures
 import "Reading.js" as Reading
+import "Crumbs.js" as Crumbs
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -155,7 +156,7 @@ QtObject {
         const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
         const asked = [{ text: "Open the Notes", yields: false },
             { text: "~/src/core.nix/notes", yields: true }, { text: "Gathered", yields: false }];
-        const crumbs = (steps, room) => Reading.crumbs(steps, room, width, 30);
+        const crumbs = (steps, room) => Crumbs.crumbs(steps, room, width, 30);
         const said = (steps, room) => crumbs(steps, room).said;
         expect("steps whole where they fit", same(said(asked, 480),
             ["Open the Notes", "~/src/core.nix/notes", "Gathered"]), said(asked, 480));
@@ -205,15 +206,15 @@ QtObject {
         // draw each to measure it as it's drawn.
         const unlisted = [];
         for (const steps of [asked, home, there, deep]) {
-            const listed = Reading.crumbTexts(steps);
+            const listed = Crumbs.crumbTexts(steps);
             const noting = text => {
                 if (!listed.includes(text) && !unlisted.includes(text))
                     unlisted.push(text);
                 return width(text);
             };
-            Reading.crumbsLeast(steps, noting, 30);
+            Crumbs.crumbsLeast(steps, noting, 30);
             for (let room = 0; room <= 500; room += 5)
-                Reading.crumbs(steps, room, noting, 30);
+                Crumbs.crumbs(steps, room, noting, 30);
         }
         expect("every text a path measures is listed", unlisted.length === 0,
             JSON.stringify(unlisted));

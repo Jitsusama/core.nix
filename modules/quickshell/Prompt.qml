@@ -29,6 +29,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import "Reading.js" as Reading
+import "Crumbs.js" as Crumbs
 import "Measures.js" as Measures
 import "MarkSize.js" as MarkSize
 import "Editing.js" as Editing
@@ -1371,7 +1372,7 @@ Item {
             + betweenWide * (chips.length - 1) + pathGap - Theme.space.rung.apart
 
     // The path's steps as they're drawn, given way at whole names where
-    // they don't fit (Reading.crumbs): a folder's path a folder at a time,
+    // they don't fit (Crumbs.crumbs): a folder's path a folder at a time,
     // then the middle steps folded into one mark, so no name is cut. What's
     // typed takes room from the path only down to its least, the ask and
     // where Joel is whole; past it, what's typed scrolls in what's left, as
@@ -1380,7 +1381,7 @@ Item {
         void crumbsMade;
         const width = text => Math.ceil(Measures.drawnWidth(crumbsFace, text)
             ?? titleMeasure.widthOf(text)) + 1;
-        return Reading.crumbs(crumbSteps, pathRoom, width, betweenWide);
+        return Crumbs.crumbs(crumbSteps, pathRoom, width, betweenWide);
     }
     // The room the path is given way into. A last step too long for it
     // whole, whose name is all that's left to give, is cut there, so no
@@ -1391,7 +1392,7 @@ Item {
         const line = end - Theme.space.rung.inset - ledWidth - pathGap;
         const width = text => Math.ceil(Measures.drawnWidth(crumbsFace, text)
             ?? titleMeasure.widthOf(text)) + 1;
-        const least = Reading.crumbsLeast(crumbSteps, width, betweenWide);
+        const least = Crumbs.crumbsLeast(crumbSteps, width, betweenWide);
         // Composed, what's typed is on lines of its own, so the path has the line.
         return composes ? Math.max(0, line)
             : Math.max(0, line - typingRoom, Math.min(least, line));
@@ -1413,7 +1414,7 @@ Item {
 
     Repeater {
         id: crumbsDrawn
-        model: Reading.crumbTexts(prompt.crumbSteps)
+        model: Crumbs.crumbTexts(prompt.crumbSteps)
             .filter(text => Measures.drawnWidth(prompt.crumbsFace, text) === undefined)
 
         Text {
