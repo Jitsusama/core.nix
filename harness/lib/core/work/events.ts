@@ -102,6 +102,12 @@ export interface TreeClaims {
 	 */
 	claimedBy?: Map<string, string[]>;
 	/**
+	 * Written by a holder whose claims may leave a tree out: why they
+	 * couldn't all be read, as when a quest was left out of its reading.
+	 * An asker then takes no tree only a claim would have kept.
+	 */
+	unread?: string;
+	/**
 	 * Offered by an asker that can wait: a holder whose quick answer may
 	 * be out of date pushes a promise here that ends once it has written
 	 * its up-to-date answer into {@link paths} or {@link untilSpent}, and

@@ -522,9 +522,9 @@ fn compare(
         let took = began.elapsed();
         // The tree and its base are evaluated once the base is had, which
         // a tree that failed early didn't wait for, and those are what a
-        // turn bounds. The build beside goes on; the one evaluator it may
-        // still start, for a check whose derivation the store no longer
-        // holds, reads the checks it names alone (`building::build`).
+        // turn bounds. The build beside goes on, and evaluates only what
+        // the store has lost since: one evaluator over those checks, and
+        // one for each built alone, six at once (`building::build`).
         let _ = before.had();
         turn::evaluated();
         let building = building.map(|began| {
