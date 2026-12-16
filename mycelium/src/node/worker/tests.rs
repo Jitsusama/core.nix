@@ -213,14 +213,25 @@ fn a_worker_says_only_its_own_names_at_its_own_time() {
     );
 }
 
+// A session gathers cells of other quests around one piece of work,
+// on a worker as anywhere, so it invites wherever it may say to.
 #[test]
-fn a_worker_invites_only_to_its_own_quest_and_keeps_nothing_else_it_said() {
+fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() {
     let mut invite = message(NOW, &["@P9R1KI"], "fyi");
-    invite["invite"] = json!("#quest/wcjqsg");
-    assert!(
-        rebuilt(&invite, &holding(), PID, NOW).is_err(),
-        "a foreign invite"
-    );
+    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a"] {
+        invite["invite"] = json!(group);
+        let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("a group it may say to");
+        assert_eq!(body["invite"], group);
+    }
+    for beyond in ["#machine", "#quest", "#outside/github", "harness"] {
+        invite["invite"] = json!(beyond);
+        let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("an invite beyond it");
+        let said = rebuilt(&message(NOW, &[beyond], "fyi"), &holding(), PID, NOW);
+        assert_eq!(Err(refused), said.map(drop), "in the words its `to` is");
+    }
+    invite["invite"] = json!("@P9R1KI");
+    let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("a peer is no group");
+    assert!(refused.contains("invites to a group"), "{refused:?}");
     invite["invite"] = json!("#quest/kp0l6a");
     invite["steer"] = json!({"act": "stop"});
     invite["hosted"] = json!(true);

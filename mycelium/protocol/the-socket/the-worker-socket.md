@@ -1755,8 +1755,8 @@ quests, so it says to their groups as any session does: a root
 quest's, which every quest under it hears, and a group of one part
 such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
-no hold, invites only to its own quest, the group its `quest`
-field's last part names, and withdraws (`supersedes`) only a message
+no hold, invites only to a group it may say to, never a peer by
+address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
 whose id names its own sender, the name it is from. Beside the
 fields the mesh reads it keeps one, `omni`, where that is an object
 the node writes in 8 KiB or fewer that nests objects and lists no
