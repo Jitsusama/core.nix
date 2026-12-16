@@ -35,10 +35,12 @@ import { parseQuestFrontMatter } from "./frontmatter.ts";
 import { journeyEntriesFrom } from "./journey.ts";
 import { readmeKeepsHome } from "./kept-home.ts";
 
+// Purpose and Cast are read under the mycelium's words for them too
+// (keptHeading in lib/core/quest/said.ts), which nothing writes yet.
 const SECTION_HEADERS = {
 	summary: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Summary\s*$/u,
-	purpose: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Purpose\s*$/u,
-	cast: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Cast\s*$/u,
+	purpose: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?(?:Purpose|Tropism)\s*$/u,
+	cast: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?(?:Cast|Symbionts)\s*$/u,
 	journey: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Journey\s*$/u,
 	milestones: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Milestones\s*$/u,
 	spirit: /^##\s+(?:[\u{1F300}-\u{1FFFF}]\s+)?Spirit\s*$/u,

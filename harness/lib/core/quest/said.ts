@@ -198,6 +198,30 @@ export function saidStanding(at: Standing): string {
 	return `kind: ${saidKind(at.kind)}  status: ${saidStatus(at.status)}  priority: ${saidGrowth(at.priority)}  leading: ${at.parent ?? "none"}`;
 }
 
+/**
+ * The heading a README's section is read under in the mycelium's
+ * words, by the words it was written under: what a hypha grows toward
+ * is its tropism, and those it lives with are its symbionts. Nothing
+ * writes these yet. A README is read under either first, on every
+ * machine, so that one written with the new headings later is read by
+ * every reader that meets it.
+ */
+const HEADING_SAID: ReadonlyMap<string, string> = new Map([
+	["purpose", "tropism"],
+	["cast", "symbionts"],
+]);
+
+/**
+ * The words a section's heading is kept under, for `words` as kept or
+ * as said, in lower case: `tropism` names the section `purpose` does.
+ */
+export function keptHeading(words: string): string {
+	for (const [kept, said] of HEADING_SAID) {
+		if (words === said) return kept;
+	}
+	return words;
+}
+
 /** The key of `said` that `word` names, as kept or as said, or undefined. */
 function keptFor<Kept extends string>(
 	said: Readonly<Record<Kept, string>>,
