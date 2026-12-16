@@ -1109,25 +1109,27 @@ def test_a_start_he_left_is_a_notice_that_opens_its_cell_at_one_press(desktop: D
         # He leaves before its session says it's up, so nothing may open under him.
         desktop.as_account("qs ipc call launcher toggle")
         desktop.launcher_until(lambda shown: shown["open"] is False)
+        # What the shut noticed of the foot's words leaves the screen first, so the notice in
+        # front, which Super+N opens the launcher on, is the one that says it's up.
+        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
         began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
         presents(desktop, "sprouted", "SPROUT", {"cwd": began})
         machine.wait_until_succeeds(
             desktop.in_session(f"test $({counted}) -gt {noticed_before}"),
             timeout=dt.timedelta(seconds=90),
         )
-        start_ended_once(desktop, since, "its address is said, nothing moved under him")
         brought = [one for one in desktop.windows() if one["id"] not in before]
         assert not brought, f"a window opened under him: {brought}"
-        # With none on screen, Super+N opens the notices, the newest first, and Return on one
-        # opens what it's about.
-        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
+        # Super+N opens the notices on the one in front, and Return on it opens what it's
+        # about, which for this one is its cell.
         machine.send_key("meta_l-n")
         desktop.launcher_ready()
         desktop.launcher_until(
-            lambda shown: str((shown.get("drawer") or {}).get("body") or "").startswith("SPROUT")
+            lambda shown: (shown["selected"] or {}).get("name", "").startswith("Start New Work")
         )
         machine.send_key("ret")
         opened_focused(desktop, before)
+        start_ended_once(desktop, since, "its address is said, nothing moved under him")
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
