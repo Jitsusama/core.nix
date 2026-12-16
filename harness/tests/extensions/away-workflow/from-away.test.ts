@@ -107,7 +107,7 @@ describe("the reply after the person wrote", () => {
 		hereWants(
 			{
 				raised: () => undefined,
-				settle: () => undefined,
+				endedByWord: () => undefined,
 				standing: () => undefined,
 			} as never,
 			() => false,

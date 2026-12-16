@@ -105,8 +105,39 @@ export type WantEvent =
 			 * a question waits on their answer.
 			 */
 			readonly answer?: true;
+			/**
+			 * When this ask first stood, as an ISO time earlier than
+			 * `since`: set where the person's words ended it and it is
+			 * asked again, so it is raised anew, as `since` says, and can
+			 * still be ordered and aged by how long it has waited in all.
+			 * Left out where the ask never stood before.
+			 */
+			readonly firstSince?: string;
 	  }
 	| { readonly kind: WantKind; readonly said: null };
+
+/** What a want may say beside its line, its whole and its start. */
+export interface WantMore {
+	/** When the ask first stood, where that was before this raising of it. */
+	readonly firstSince?: string;
+}
+
+/**
+ * When an ask first stood, as a want says it: `first` as an ISO time
+ * where it reads as a time earlier than `since`, and nothing where it
+ * doesn't, so a reader never takes a later or unreadable one for an
+ * age.
+ */
+export function firstSinceOf(
+	first: unknown,
+	since: string,
+): string | undefined {
+	if (typeof first !== "string") return undefined;
+	const at = Date.parse(first);
+	return Number.isFinite(at) && at < Date.parse(since)
+		? new Date(at).toISOString()
+		: undefined;
+}
 
 /** One answer an ask offers. */
 export interface WantChoice {
@@ -490,7 +521,8 @@ export interface Wants {
 	 * want says for as long as that raising is the one it says: it is
 	 * raised beneath every raising somebody can answer now. `answer`
 	 * says it is a reply that answered the person, which asks only to
-	 * be read.
+	 * be read. `more` is said with the want where this raising begins
+	 * it, and is nothing to one already standing.
 	 */
 	raise(
 		kind: WantKind,
@@ -500,6 +532,7 @@ export interface Wants {
 		asked?: string,
 		held?: boolean,
 		answer?: boolean,
+		more?: WantMore,
 	): () => void;
 	/**
 	 * Change what the raising `lower` lowers says, where it stands, keeping
@@ -587,6 +620,8 @@ interface Standing {
 	 * Gone once only answers stand again, which are as they first were.
 	 */
 	anew?: string;
+	/** When its ask first stood, where that was before this want began. */
+	readonly first?: string;
 	readonly raisings: Raising[];
 }
 
@@ -711,6 +746,7 @@ export function createWants(from = Date.now()): Wants {
 			...(now.ask ? { ask: choicesOf(now.ask, now.raised) } : {}),
 			...(now.held ? { held: true as const } : {}),
 			...(now.answer ? { answer: true as const } : {}),
+			...(want.first === undefined ? {} : { firstSince: want.first }),
 		});
 	};
 	const end = (kind: WantKind) => {
@@ -743,12 +779,16 @@ export function createWants(from = Date.now()): Wants {
 		beneath: boolean,
 		held: boolean,
 		answer: boolean,
+		more: WantMore | undefined = undefined,
 	): (() => void) => {
 		const line = lineOf(said);
 		const whole = wholeOf(asked, line);
 		const current = standing.get(kind);
+		const since = now.toISOString();
+		const first = firstSinceOf(more?.firstSince, since);
 		const want: Standing = current ?? {
-			since: now.toISOString(),
+			since,
+			...(first === undefined ? {} : { first }),
 			raisings: [],
 		};
 		const before = saidBy(want);
@@ -823,7 +863,8 @@ export function createWants(from = Date.now()): Wants {
 			asked = undefined,
 			held = false,
 			answer = false,
-		) => raise(kind, said, now, ask, asked, false, held, answer),
+			more = undefined,
+		) => raise(kind, said, now, ask, asked, false, held, answer, more),
 		raiseBeneath: (kind, said) =>
 			raise(kind, said, new Date(), undefined, undefined, true, false, false),
 		relook(lower, change) {
@@ -913,7 +954,8 @@ export interface OwnWants {
 	 * Say this kind is wanted, keeping when it was first wanted, with the
 	 * whole of what it asks when that says more than its line, whether
 	 * it is a call held while the person is away, and whether it is a
-	 * reply that answered them, which asks only to be read.
+	 * reply that answered them, which asks only to be read. `more` is
+	 * said with it where this say begins the want.
 	 */
 	say(
 		kind: WantKind,
@@ -922,6 +964,7 @@ export interface OwnWants {
 		asked?: string,
 		held?: boolean,
 		answer?: boolean,
+		more?: WantMore,
 	): void;
 	/** This caller no longer wants this kind. */
 	settle(kind: WantKind): void;
@@ -1002,7 +1045,15 @@ export function createOwnWants(wants: Wants): OwnWants {
 		{ lower: () => void; held: boolean; answer: boolean }
 	>();
 	return {
-		say(kind, said, now, asked, held = false, answer = false) {
+		say(
+			kind,
+			said,
+			now,
+			asked,
+			held = false,
+			answer = false,
+			more = undefined,
+		) {
 			// Said in place where it still stands, so it keeps its place under
 			// any newer raising; else raised anew before the old is lowered,
 			// so the want never ends between the two and keeps its start. A
@@ -1025,6 +1076,7 @@ export function createOwnWants(wants: Wants): OwnWants {
 				asked,
 				held,
 				answer,
+				more,
 			);
 			before?.lower();
 			raised.set(kind, { lower, held, answer });
