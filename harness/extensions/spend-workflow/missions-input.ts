@@ -27,7 +27,10 @@
 import { join } from "node:path";
 import { sqlFile } from "../../lib/core/internal/sqlite/sql-file.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
-import { shareQuestChanges } from "../../lib/mesh/looks/changes-shared.ts";
+import {
+	type ShareRead,
+	shareQuestChanges,
+} from "../../lib/mesh/looks/changes-shared.ts";
 import {
 	changesKeptHere,
 	dueToAsk,
@@ -181,14 +184,18 @@ function keptHere(dir: string, quest: string): number {
 /**
  * Make the pass over one quest with spend, where this machine's quests
  * are told: its own changes written beside the quest's record, the
- * other machines' taken in. Answers the machines whose file says the
- * whole of what their sessions proposed.
+ * other machines' taken in. Answers what it read of the others. That
+ * its sessions proposed with no change kept is said only where the
+ * window shows it and never unsaid, since the calls leave the window
+ * and the change they made is no more kept for that.
  */
 function sharedWith(
 	sources: MissionsSources,
 	spend: MissionSpend & { readonly quest: string },
-): ReadonlySet<string> {
-	if (sources.shared === undefined) return new Set();
+): ShareRead {
+	if (sources.shared === undefined) return { whole: new Set(), unread: [] };
+	const unkept =
+		spend.offers > 0 && keptHere(sources.ownChanges, spend.quest) === 0;
 	return shareQuestChanges({
 		ownChanges: sources.ownChanges,
 		questDir: join(sources.shared.quests, spend.quest),
@@ -196,7 +203,7 @@ function sharedWith(
 		machine: sources.shared.machine,
 		now: sources.now,
 		ran: spend.here > 0,
-		unkept: spend.offers > 0 && keptHere(sources.ownChanges, spend.quest) === 0,
+		...(unkept ? { unkept } : {}),
 	});
 }
 
@@ -286,12 +293,13 @@ function changesRead(
 	sources: MissionsSources,
 	quest: string,
 	proposed: ReadonlyMap<string, OwnChange[] | undefined>,
-	filed: ReadonlyMap<string, ReadonlySet<string>>,
+	filed: ReadonlyMap<string, ShareRead>,
 ): MissionChanges {
 	return {
 		changes: proposed.get(quest),
 		here: keptHere(sources.ownChanges, quest),
-		filed: filed.get(quest) ?? new Set(),
+		filed: filed.get(quest)?.whole ?? new Set(),
+		unread: filed.get(quest)?.unread.length ?? 0,
 	};
 }
 

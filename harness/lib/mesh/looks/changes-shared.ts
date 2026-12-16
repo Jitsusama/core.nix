@@ -14,14 +14,17 @@
  * machines' files there, keeping each change they name, and how they
  * last read it to stand, in a record beside this machine's own
  * (`saidElsewhereBeside`), which every reader of a quest's changes
- * lays over its own (`ownChanges`).
+ * reads after its own (`ownChanges`): a change this machine keeps
+ * itself stands as this machine read it, whatever a file says of it.
  *
  * What another machine said is kept as this machine keeps its own, a
  * file a change and its standing beside it, so a change another
  * machine last read open is asked of its host again from here on the
  * clock its own are, and what the host says replaces what the machine
  * said. A standing is taken only where it was read later than the one
- * kept, and never over one that settled the change.
+ * kept, and never over one that settled the change. One a file says
+ * is settled is asked of no more here: it is that machine's word, as
+ * what its sessions spent is, and nothing here checks it.
  *
  * It stays another machine's word. Nothing of it is written into this
  * machine's own record, so this machine says no landing and refuses no
@@ -29,7 +32,9 @@
  * it into its own file beside the record, which would send it round
  * again as its own.
  *
- * Known thin: a machine that is gone wrote no file, so what its
+ * Known thin: what is taken in is never let go, so a row a machine
+ * wrote once is kept here though its file no longer says it, up to
+ * {@link SAID_MOST} a quest. A machine that is gone wrote no file, so what its
  * sessions proposed is read nowhere, and a file says only what its
  * machine kept when it last wrote it. A machine says that it kept no
  * change its sessions proposed only where something there counted
@@ -70,8 +75,19 @@ import {
 	type Stands,
 } from "./own-landed.ts";
 
-/** The most quests one sweep of a machine's record says beside their records. */
-const MOST_SWEPT = 2000;
+/**
+ * The most quests one sweep of a machine's record says beside their
+ * records, the newest first: a sweep runs on a session's thread, and a
+ * quest older than these had its day's sweeps while it was among them.
+ */
+const MOST_SWEPT = 500;
+
+/**
+ * The most changes kept for one quest as other machines said them:
+ * past it a file's new rows aren't taken, and its machine isn't
+ * counted as having said the whole.
+ */
+export const SAID_MOST = 2000;
 
 /** An owner's folder that is a quest's, rather than a session's. */
 const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]+$/;
@@ -92,8 +108,19 @@ export interface SharePass {
 	readonly unkept?: boolean;
 }
 
+/** What one pass read of a quest's other machines. */
+export interface ShareRead {
+	/**
+	 * The machines whose file says the whole of what their sessions
+	 * proposed, and whose every row is kept here.
+	 */
+	readonly whole: ReadonlySet<string>;
+	/** The files beside the record that weren't read as a machine's, and why. */
+	readonly unread: SharedChangesView["unread"];
+}
+
 /** No other machine's word of a quest. */
-const NOBODY: ReadonlySet<string> = new Set();
+const NOTHING_READ: ShareRead = { whole: new Set(), unread: [] };
 
 /** Whether what lies at `path` is a folder. */
 function isFolder(path: string): boolean {
@@ -112,53 +139,66 @@ function takes(said: Stands, kept: Stands | undefined): boolean {
 	return said.readAt > kept.readAt;
 }
 
+/** The changes kept for a quest as other machines said them, by their compared address. */
+type Said = Map<string, OwnChange | undefined>;
+
 /**
  * Keep what `file` says its machine proposed for `quest`, and how each
  * change stood there, in `dir`, beside what is kept there already.
+ * Throws where a row of it couldn't be kept, or would pass
+ * {@link SAID_MOST}.
  */
 function takeIn(
 	dir: string,
 	quest: string,
-	kept: ReadonlyMap<string, OwnChange>,
+	kept: Said,
 	file: SharedChanges,
 ): void {
 	const fresh = file.changes.filter((one) => !kept.has(proposedKey(one.url)));
+	if (kept.size + fresh.length > SAID_MOST) {
+		throw new Error(`more than ${SAID_MOST} changes said for ${quest}`);
+	}
 	if (fresh.length > 0) {
 		keepProposed(
 			dir,
 			quest,
 			fresh.map((one) => one.url),
 		);
+		for (const one of fresh) kept.set(proposedKey(one.url), undefined);
 	}
 	for (const one of file.changes) {
 		takeStanding(dir, quest, kept, one);
 	}
 }
 
-/** Keep how `one` stood where its machine read it, where that is later than what is kept. */
+/**
+ * Keep how `one` stood where its machine read it, where that is later
+ * than what is kept; throws where it can't be written.
+ */
 function takeStanding(
 	dir: string,
 	quest: string,
-	kept: ReadonlyMap<string, OwnChange>,
+	kept: Said,
 	one: SharedChange,
 ): void {
 	if (one.stands === undefined) return;
 	const before = kept.get(proposedKey(one.url));
 	if (before !== undefined && !takes(one.stands, before.stands)) return;
 	const at = before?.file ?? proposedFileOf(dir, quest, one.url);
-	if (at === undefined) return;
-	try {
-		keepStands({ file: at }, one.stands);
-	} catch {
-		// Unwritable now: taken at the next pass.
-	}
+	if (at === undefined) throw new Error(`${one.url} is kept nowhere`);
+	keepStands({ file: at }, one.stands);
 }
 
-/** Take every machine's file of `view` into the record beside this machine's own. */
-function takeSaid(pass: SharePass, view: SharedChangesView): void {
-	if (view.from.length === 0) return;
+/**
+ * Take every machine's file of `view` into the record beside this
+ * machine's own, answering the machines whose every row is kept there
+ * now.
+ */
+function takeSaid(pass: SharePass, view: SharedChangesView): Set<string> {
+	const taken = new Set<string>();
+	if (view.from.length === 0) return taken;
 	const dir = saidElsewhereBeside(pass.ownChanges);
-	let kept: Map<string, OwnChange>;
+	let kept: Said;
 	try {
 		kept = new Map(
 			changesKeptHere(dir, pass.quest).map((one) => [
@@ -168,28 +208,32 @@ function takeSaid(pass: SharePass, view: SharedChangesView): void {
 		);
 	} catch {
 		// There and unreadable: nothing is written over it blind.
-		return;
+		return taken;
 	}
 	for (const file of view.from) {
 		try {
 			takeIn(dir, pass.quest, kept, file);
+			taken.add(file.machine);
 		} catch {
 			// One machine's word unkept now: taken at the next pass.
 		}
 	}
+	return taken;
 }
 
 /**
  * One pass over a quest's changes: this machine's own written beside
  * the quest's record where they differ from what its file says, and
- * the other machines' files there taken in. Answers the machines whose
- * file says the whole of what their sessions proposed: none where this
- * machine doesn't hold the quest. A record that can't be written or
- * read is left for the next pass, since a pass is made again on a
- * clock.
+ * the other machines' files there taken in. Answers what it read of
+ * the others: nothing where this machine doesn't hold the quest, nor
+ * where `quest` is no quest's id, which a name another machine said
+ * may not be. A record that can't be written or read is left for the
+ * next pass, since a pass is made again on a clock.
  */
-export function shareQuestChanges(pass: SharePass): ReadonlySet<string> {
-	if (!isFolder(pass.questDir)) return NOBODY;
+export function shareQuestChanges(pass: SharePass): ShareRead {
+	if (!QUEST_FOLDER.test(pass.quest) || !isFolder(pass.questDir)) {
+		return NOTHING_READ;
+	}
 	try {
 		keepSharedChanges({
 			questDir: pass.questDir,
@@ -209,8 +253,11 @@ export function shareQuestChanges(pass: SharePass): ReadonlySet<string> {
 		pass.machine,
 		pass.now,
 	);
-	takeSaid(pass, view);
-	return new Set(view.from.filter(saysWhole).map((one) => one.machine));
+	const taken = takeSaid(pass, view);
+	const whole = view.from
+		.filter((one) => saysWhole(one) && taken.has(one.machine))
+		.map((one) => one.machine);
+	return { whole: new Set(whole), unread: view.unread };
 }
 
 /** The file that says which UTC day a machine's record was last swept. */
@@ -244,7 +291,7 @@ function questsToSay(sweep: Sweep): string[] {
 	const ran = questsIn(sweep.quests).filter((quest) =>
 		existsSync(seatSessionsPath(join(sweep.quests, quest), sweep.machine)),
 	);
-	return [...new Set([...questsIn(sweep.ownChanges), ...ran])].sort();
+	return [...new Set([...questsIn(sweep.ownChanges), ...ran])].sort().reverse();
 }
 
 /** A sweep of everything a machine keeps. */

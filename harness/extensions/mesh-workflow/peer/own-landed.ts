@@ -223,16 +223,17 @@ async function askElsewhere(
 /** How long a quest's changes go between two passes that share them. */
 export const SHARE_EVERY_MS = 5 * 60_000;
 
-/** When this process last shared each quest's changes. */
+/** When this process last shared each quest's changes, by its folder. */
 const SHARED_AT = new Map<string, number>();
 
 /**
  * Share `quest`'s changes with its other machines, where this machine
  * keeps what its quests proposed: its own written beside the quest's
  * record and theirs taken in, once in {@link SHARE_EVERY_MS} a quest
- * unless `atOnce`. The first pass of a UTC day on the machine is made
- * over every quest it keeps changes for, so what a quest with no
- * session left here proposed goes too.
+ * unless `atOnce`. The first pass on the clock of a UTC day on the
+ * machine is made over every quest it keeps changes for, so what a
+ * quest with no session left here proposed goes too; a pass made at
+ * once, as a proposal ends, never waits on that.
  */
 export function shareThisQuests(
 	m: Pick<MeshState, "paths">,
@@ -242,16 +243,17 @@ export function shareThisQuests(
 	machine: string = thisMachine(),
 ): void {
 	if (!m.paths.looks || !m.paths.quests) return;
-	const last = SHARED_AT.get(quest);
-	if (!atOnce && last !== undefined && now - last < SHARE_EVERY_MS) return;
-	SHARED_AT.set(quest, now);
-	const ownChanges = ownChangesBeside(m.paths.looks);
 	const { quests } = m.paths;
+	const questDir = join(quests, quest);
+	const last = SHARED_AT.get(questDir);
+	if (!atOnce && last !== undefined && now - last < SHARE_EVERY_MS) return;
+	SHARED_AT.set(questDir, now);
+	const ownChanges = ownChangesBeside(m.paths.looks);
 	try {
-		shareEveryQuests({ ownChanges, quests, machine, now });
+		if (!atOnce) shareEveryQuests({ ownChanges, quests, machine, now });
 		shareQuestChanges({
 			ownChanges,
-			questDir: join(quests, quest),
+			questDir,
 			quest,
 			machine,
 			now,

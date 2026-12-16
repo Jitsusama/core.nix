@@ -9,6 +9,11 @@
  * itself, since an open change may be waiting on its reviewer and is
  * not the quest's alone to end; it says which they are, once, where
  * the one sealing reads it.
+ *
+ * A change is the quest's whichever machine its session proposed it
+ * on, so one only another machine said the quest proposed
+ * (changes-shared.ts) is counted and named with this machine's own:
+ * sealed here, it would be left with nobody all the same.
  */
 
 import { count, verb } from "../../ui/count.ts";

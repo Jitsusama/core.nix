@@ -467,13 +467,10 @@ describe("asking about the quest a session is on", () => {
 	});
 
 	/** What osprey reads this machine wrote beside `quest`'s record. */
-	const saidHere = (quest: string) =>
-		sharedChangesFrom(
-			join(dir, "quests", quest),
-			quest,
-			"osprey",
-			Date.now(),
-		).from.map((one) => one.changes.map((change) => change.url).sort());
+	const saidHere = (quest: string, at = Date.now()) =>
+		sharedChangesFrom(join(dir, "quests", quest), quest, "osprey", at).from.map(
+			(one) => one.changes.map((change) => change.url).sort(),
+		);
 
 	// Home knew what a quest's sessions on another machine spent and
 	// nothing of what they merged: 45 of 585 rows whole, 16 December.
@@ -507,7 +504,7 @@ describe("asking about the quest a session is on", () => {
 		]);
 	});
 
-	it("shares a quest once in five minutes, and at once when asked to", () => {
+	it("shares a quest once in five minutes, at once when asked to, and again once five have passed", () => {
 		const other = "QEST-20261201-DEF456";
 		questHeld(join(dir, "quests"), other);
 		const kept = ownChangesBeside(looks);
@@ -519,10 +516,15 @@ describe("asking about the quest a session is on", () => {
 		shareThisQuests(mesh(), other, false, now + SHARE_EVERY_MS - 1);
 		const within = saidHere(other);
 		shareThisQuests(mesh(), other, true, now + SHARE_EVERY_MS - 1);
+		const atOnce = saidHere(other);
+		keepProposed(kept, other, [pull(3)]);
+		const later = now + 2 * SHARE_EVERY_MS - 1;
+		shareThisQuests(mesh(), other, false, later);
 
-		expect([within, saidHere(other)]).toEqual([
+		expect([within, atOnce, saidHere(other, later)]).toEqual([
 			[[pull(1)]],
 			[[pull(1), pull(2)]],
+			[[pull(1), pull(2), pull(3)]],
 		]);
 	});
 

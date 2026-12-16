@@ -4,7 +4,7 @@
  * the other machines' files, and how a quest's changes then read.
  */
 
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -17,6 +17,7 @@ import {
 	keepProposed,
 	proposedOnThisMachine,
 	proposingQuest,
+	saidElsewhereBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	changesKeptHere,
@@ -26,6 +27,7 @@ import {
 	type Stands,
 	tallyOf,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import { openLeftCount } from "../../../../lib/mesh/looks/own-open.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
 import {
 	fileFrom,
@@ -82,7 +84,7 @@ describe("a pass over a quest's changes", () => {
 		]);
 	});
 
-	it("lays what another machine said it proposed over this machine's own", () => {
+	it("reads what another machine said it proposed after this machine's own, marked as said", () => {
 		keepStanding(own, QUEST, pull(1), { state: "open", readAt: NOON - HOUR });
 		fileFrom(
 			questDir,
@@ -95,20 +97,27 @@ describe("a pass over a quest's changes", () => {
 			{ written: NOON - HOUR },
 		);
 
-		const whole = pass();
+		const { whole } = pass();
 
 		expect([
 			[...whole],
-			read(ownChanges(own, QUEST)),
+			ownChanges(own, QUEST).map((one) => [
+				one.url,
+				one.stands?.state ?? "unread",
+				one.said === true,
+			]),
 			tallyOf(ownChanges(own, QUEST))?.onMain,
+			// Sealed here, the one osprey left unread would be left with nobody.
+			openLeftCount(own, QUEST),
 		]).toEqual([
 			["osprey"],
 			[
-				[pull(1), "open"],
-				[pull(2), "merged"],
-				[pull(3), "unread"],
+				[pull(1), "open", false],
+				[pull(2), "merged", true],
+				[pull(3), "unread", true],
 			],
 			1,
+			2,
 		]);
 	});
 
@@ -132,7 +141,9 @@ describe("a pass over a quest's changes", () => {
 		]).toEqual([[], false, undefined, []]);
 	});
 
-	it("reads a change both machines keep as whichever read it last, a settled one before any", () => {
+	// A file is whoever could write there: its «merged» must not end this
+	// machine's asks about a change of its own.
+	it("reads a change this machine keeps as this machine read it, whatever another said", () => {
 		keepStanding(own, QUEST, pull(1), { state: "open", readAt: NOON - HOUR });
 		keepStanding(own, QUEST, pull(2), mergedOnTrunk(NOON - 5 * HOUR));
 		keepStanding(own, QUEST, pull(3), { state: "open", readAt: NOON });
@@ -152,18 +163,39 @@ describe("a pass over a quest's changes", () => {
 
 		expect([
 			read(ownChanges(own, QUEST)),
-			read(changesKeptHere(own, QUEST)),
+			ownChanges(own, QUEST).filter((one) => one.said),
+			dueToAsk(ownChanges(own, QUEST), NOON + HOUR).pulls.map((one) => one.url),
 		]).toEqual([
-			[
-				[pull(1), "merged"],
-				[pull(2), "merged"],
-				[pull(3), "open"],
-			],
 			[
 				[pull(1), "open"],
 				[pull(2), "merged"],
 				[pull(3), "open"],
 			],
+			[],
+			[pull(1), pull(3)],
+		]);
+	});
+
+	it("asks of this machine's own before any another machine said, however long ago that was read", () => {
+		keepStanding(own, QUEST, pull(1), { state: "open", readAt: NOON });
+		fileFrom(
+			questDir,
+			QUEST,
+			"osprey",
+			[
+				{ url: pull(2) },
+				{ url: pull(3), stands: { state: "open", readAt: NOON - 9 * HOUR } },
+			],
+			{ written: NOON },
+		);
+		pass();
+
+		const due = dueToAsk(ownChanges(own, QUEST), NOON + HOUR);
+
+		expect(due.pulls.map((one) => one.url)).toEqual([
+			pull(1),
+			pull(2),
+			pull(3),
 		]);
 	});
 
@@ -202,16 +234,39 @@ describe("a pass over a quest's changes", () => {
 			names: { quest: OTHER },
 		});
 
-		expect([[...pass()], read(ownChanges(own, QUEST))]).toEqual([
+		const { whole, unread } = pass();
+
+		expect([[...whole], unread, read(ownChanges(own, QUEST))]).toEqual([
 			["osprey"],
+			[
+				{
+					name: "changes-from-tern-2.json",
+					why: "it names another quest, or none",
+				},
+			],
 			[[pull(1), "unread"]],
 		]);
+	});
+
+	// A row that read whole with a machine's changes left out is the
+	// reading the whole count is there to end.
+	it("counts no machine whole whose rows it couldn't keep", () => {
+		fileFrom(
+			questDir,
+			QUEST,
+			"osprey",
+			[{ url: pull(2), stands: mergedOnTrunk(NOON - HOUR) }],
+			{ written: NOON },
+		);
+		writeFileSync(saidElsewhereBeside(own), "a file where the record goes");
+
+		expect([[...pass().whole], read(ownChanges(own, QUEST))]).toEqual([[], []]);
 	});
 
 	it("does nothing for a quest this machine doesn't hold", () => {
 		keepProposed(own, OTHER, [pull(1)]);
 
-		const whole = shareQuestChanges({
+		const { whole } = shareQuestChanges({
 			ownChanges: own,
 			questDir: join(quests, OTHER),
 			quest: OTHER,
@@ -220,7 +275,23 @@ describe("a pass over a quest's changes", () => {
 			ran: true,
 		});
 
-		expect([[...whole], existsSync(join(quests, OTHER))]).toEqual([[], false]);
+		expect([[...whole], readdirSync(quests)]).toEqual([[], [QUEST]]);
+	});
+
+	// The gathering hands over a quest's name as another machine said it.
+	it("writes nothing for a name that is no quest's id, though a folder answers to it", () => {
+		const beside = questHeld(root, "beside");
+
+		shareQuestChanges({
+			ownChanges: own,
+			questDir: join(quests, "../beside"),
+			quest: "../beside",
+			machine: "kestrel",
+			now: NOON,
+			ran: true,
+		});
+
+		expect(readdirSync(join(beside, "attachments"))).toEqual([]);
 	});
 });
 

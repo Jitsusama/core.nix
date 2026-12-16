@@ -74,6 +74,18 @@ export const SHARED_CHANGE_FILES_MOST = 32;
 /** The longest a change's address may be in a row. */
 const URL_MOST = 500;
 
+/**
+ * A change's address as a row may hold one: https, a host and plain
+ * path segments, with no space, quote, query or fragment. A row is
+ * said to an agent and asked of a host as it stands, so words after an
+ * address, or a mark a query would read, are no address.
+ */
+const ADDRESS =
+	/^https:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?(?:\/[A-Za-z0-9._~@+-]+)+$/;
+
+/** A number in an address longer than any host numbers a change by. */
+const NUMBER_TOO_LONG = /\/\d{13,}(?:\/|$)/;
+
 /** What a file begins and ends its name with, around its machine. */
 const NAME = /^changes-from-(.+)\.json$/;
 
@@ -114,13 +126,25 @@ export function saysWhole(file: SharedChanges): boolean {
 	return file.more === 0 && !file.unkept;
 }
 
+/**
+ * Whether `url` is an address a row may hold, which a writer leaves
+ * out and a reader refuses the file for: one rule for both, so no
+ * machine writes a file its readers can't read.
+ */
+function mayBeSaid(url: string): boolean {
+	return (
+		url.length <= URL_MOST &&
+		ADDRESS.test(url) &&
+		!NUMBER_TOO_LONG.test(url) &&
+		namesChange(proposedKey(url))
+	);
+}
+
 /** A row as `value` says one, or nothing where it is no change. */
 function changeIn(value: unknown, now: number): SharedChange | undefined {
 	if (!isRecord(value) || typeof value.url !== "string") return undefined;
-	const url = value.url.trim();
-	if (url.length > URL_MOST || !namesChange(proposedKey(url))) {
-		return undefined;
-	}
+	const { url } = value;
+	if (!mayBeSaid(url)) return undefined;
 	const stands = standsSaid(value);
 	// A standing read tomorrow would stand before every later read.
 	return stands === undefined || stands.readAt > now + AHEAD_MOST_MS
@@ -261,23 +285,36 @@ export interface KeptHere {
  * Keep what this machine holds of a quest's changes beside the quest's
  * record, answering whether it wrote: not where the file already says
  * it, nor where the machine keeps nothing and its sessions never ran
- * on the quest. A write through a linked folder, or one the record
- * refuses, throws.
+ * on the quest, nor where the machine's name makes no file's name. A
+ * change whose address no row may hold is left out and counted among
+ * those the file says it leaves out. A write through a linked folder,
+ * or one the record refuses, throws.
  */
 export function keepSharedChanges(kept: KeptHere): boolean {
 	const path = sharedChangesPath(kept.questDir, kept.machine);
+	if (
+		!namesAFile(kept.machine) ||
+		!SHARED_CHANGES_ATTACHMENT.test(
+			`${ATTACHMENTS_FOLDER}/changes-from-${kept.machine}.json`,
+		)
+	) {
+		return false;
+	}
 	const seen = textNow(path, "over");
 	const read =
 		seen === undefined
 			? undefined
 			: sharedChangesIn(seen, kept.quest, kept.machine, kept.now);
 	const before = typeof read === "string" ? undefined : read;
-	const newest = [...kept.changes].sort((a, b) => readAt(b) - readAt(a));
+	const newest = kept.changes
+		.map((one) => ({ ...one, url: one.url.trim() }))
+		.filter((one) => mayBeSaid(one.url))
+		.sort((a, b) => readAt(b) - readAt(a));
 	const changes = newest.slice(0, SHARED_CHANGES_MOST);
 	const unkept =
-		changes.length === 0 && (kept.unkept ?? before?.unkept ?? false);
+		kept.changes.length === 0 && (kept.unkept ?? before?.unkept ?? false);
 	const next = {
-		more: newest.length - changes.length,
+		more: kept.changes.length - changes.length,
 		unkept,
 		changes,
 	};
@@ -300,8 +337,9 @@ export function keepSharedChanges(kept: KeptHere): boolean {
  * What the other machines of the quest at `questDir` wrote beside its
  * record, read at `now`: every machine's file but `machine`'s own,
  * {@link SHARED_CHANGE_FILES_MOST} at the most, by name. A file that
- * is a link, a pipe, past what an attachment may be or no such record
- * is named unread with why, and nothing of it is read.
+ * is a link, a pipe, past what an attachment may be, no such record or
+ * past the most files is named unread with why, and nothing of it is
+ * read.
  */
 export function sharedChangesFrom(
 	questDir: string,
@@ -323,13 +361,22 @@ export function sharedChangesFrom(
 	const from: SharedChanges[] = [];
 	const unread: { name: string; why: string }[] = [];
 	const files = names
-		.filter((name) =>
-			SHARED_CHANGES_ATTACHMENT.test(`${ATTACHMENTS_FOLDER}/${name}`),
+		.filter(
+			(name) =>
+				SHARED_CHANGES_ATTACHMENT.test(`${ATTACHMENTS_FOLDER}/${name}`) &&
+				NAME.exec(name)?.[1] !== machine,
 		)
 		.sort();
+	for (const name of files.slice(SHARED_CHANGE_FILES_MOST)) {
+		unread.push({
+			name,
+			why: `it is past the ${SHARED_CHANGE_FILES_MOST} files read for a quest`,
+		});
+	}
 	for (const name of files.slice(0, SHARED_CHANGE_FILES_MOST)) {
 		const writer = NAME.exec(name)?.[1];
-		if (writer === undefined || !namesAFile(writer) || writer === machine) {
+		if (writer === undefined || !namesAFile(writer)) {
+			unread.push({ name, why: "its name holds no machine's name" });
 			continue;
 		}
 		const text = textNow(join(questDir, ATTACHMENTS_FOLDER, name), "over");

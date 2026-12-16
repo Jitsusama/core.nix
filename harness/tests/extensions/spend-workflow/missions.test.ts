@@ -283,10 +283,53 @@ describe("a mission whose sessions ran on other machines", () => {
 			onKestrel(),
 		);
 
-		expect(missionsOrdered(input.rows).map(read)).toEqual([
-			{ quest: MERGES, live: 0, merged: 0, unknown: 0, open: 0, whole: false },
-			{ quest: AWAY, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
-			{ quest: TALKS, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+		const rows = missionsOrdered(input.rows);
+		expect([rows.map(read), rows.map((row) => row.partly)]).toEqual([
+			[
+				{
+					quest: MERGES,
+					live: 0,
+					merged: 0,
+					unknown: 0,
+					open: 0,
+					whole: false,
+				},
+				{ quest: AWAY, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+				{ quest: TALKS, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+			],
+			[
+				"no whole record here from the other machine it ran on",
+				"no whole record here from 1 of the 2 other machines it ran on",
+				"no whole record here from the other machine it ran on",
+			],
+		]);
+	});
+
+	// What another machine landed is no sign that this one kept what
+	// its own sessions proposed.
+	it("is in part where its sessions here proposed with nothing kept, whatever another machine landed", async () => {
+		fileFrom(
+			held(AWAY),
+			AWAY,
+			"osprey",
+			[{ url: pull(1), stands: mergedOnTrunk(NOW - DAY) }],
+			{ written: NOW - HOUR },
+		);
+
+		const input = await gatherMissions(
+			ledger({
+				here: { [AWAY]: 40 },
+				saidBy: { [AWAY]: { osprey: 300 } },
+				offers: { [AWAY]: 3 },
+			}),
+			onKestrel(),
+		);
+
+		expect(input.rows.map((row) => [read(row), row.partly])).toEqual([
+			[
+				{ quest: AWAY, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+				"its sessions here proposed and no change of theirs is kept here",
+			],
 		]);
 	});
 
@@ -304,6 +347,11 @@ describe("a mission whose sessions ran on other machines", () => {
 			}),
 			onKestrel(),
 		);
+		// A week on the calls have left the window; what they kept hasn't changed.
+		await gatherMissions(ledger({ here: { [SHIPS]: 120, [TALKS]: 40 } }), {
+			...onKestrel(),
+			now: NOW + 8 * DAY,
+		});
 
 		const said = (questDir: string, quest: string) =>
 			sharedChangesFrom(questDir, quest, "osprey", NOW).from.map((one) => [
@@ -340,12 +388,12 @@ describe("the missions report", () => {
 				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
 				"  3 missions spent $2,401: $1,201 in this machine's logs, $1,200 as sessions on other machines said it",
 				"  nothing live: 2 missions, $1,501",
-				"  rows this machine's record is the whole of: 2 of 3, with what each quest's other machines wrote beside it; a row «in part» had sessions on a machine that wrote no whole record of its changes here, as one that is gone, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says",
+				"  rows this machine's record is the whole of: 2 of 3, with what each quest's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says",
 				"  spend whose session named no mission: $7.00",
 				"",
 				"Nothing live",
 				`  ${MERGES}`,
-				"      $50.50 + $1,200 said · live 0 · merged, not live 1 · open 0 · in part",
+				"      $50.50 + $1,200 said · live 0 · merged, not live 1 · open 0 · in part: no whole record here from the other machine it ran on",
 				"      merged 16 Dec, not live: «Count the gulls»",
 				`  ${TALKS}`,
 				"      $250 · live 0 · merged, not live 0 · open 0",

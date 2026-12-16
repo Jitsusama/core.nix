@@ -34,10 +34,12 @@
  * A quest's sessions run on more than one machine, and each machine
  * keeps only what its own proposed. What the others said they proposed
  * is kept beside this record, apart from it (changes-shared.ts), and a
- * quest's changes are read with those laid over this machine's own:
- * one only another machine keeps is among them, and one both keep
- * stands as whichever read it last, a settled one before any. This
- * machine's own record is never written from another's word.
+ * quest's changes are read with those after this machine's own: one
+ * only another machine keeps is among them, marked as said, and stands
+ * as that machine read it until this one asks its host. One this
+ * machine keeps stands as this machine read it and no other way:
+ * another's word never settles it, and its record is never written
+ * from another's word.
  */
 
 import { readFileSync } from "node:fs";
@@ -139,6 +141,12 @@ export interface OwnChange extends Kept {
 	readonly url: string;
 	/** The file that keeps the change. */
 	readonly file: string;
+	/**
+	 * That another machine said its sessions proposed it and this one
+	 * keeps no change of its own for it, so it is known here by that
+	 * machine's word.
+	 */
+	readonly said?: true;
 }
 
 /** The file a change's standing is kept in, beside the change's own. */
@@ -289,43 +297,13 @@ export function changesKeptHere(dir: string, owner: string): OwnChange[] {
 	});
 }
 
-/** Whether `said` is read in place of `mine`: settled, or read later, and `mine` not settled. */
-function saidLater(
-	said: Stands | undefined,
-	mine: Stands | undefined,
-): boolean {
-	if (said === undefined || settled(mine)) return false;
-	return mine === undefined || settled(said) || said.readAt > mine.readAt;
-}
-
-/**
- * `here` with `said` laid over: each change only `said` holds among
- * them, and each both hold standing as whichever was read later, kept
- * in this machine's own file all the same.
- */
-function laidOver(
-	here: readonly OwnChange[],
-	said: readonly OwnChange[],
-): OwnChange[] {
-	if (said.length === 0) return [...here];
-	const others = new Map(said.map((one) => [proposedKey(one.url), one]));
-	const own = here.map((mine) => {
-		const key = proposedKey(mine.url);
-		const other = others.get(key);
-		others.delete(key);
-		return other?.stands !== undefined && saidLater(other.stands, mine.stands)
-			? { ...mine, stands: other.stands }
-			: mine;
-	});
-	return [...own, ...others.values()];
-}
-
 /**
  * Every change kept as proposed under `owner`, with how each stands:
- * this machine's own ({@link changesKeptHere}), with what the quest's
- * other machines said they proposed laid over. A record of this
- * machine's that is there and can't be listed throws (own-changes.ts);
- * what other machines said, unreadable, is left out.
+ * this machine's own ({@link changesKeptHere}) as this machine read
+ * them, then each the quest's other machines said they proposed that
+ * this one keeps none of, marked `said`. A record of this machine's
+ * that is there and can't be listed throws (own-changes.ts); what
+ * other machines said, unreadable, is left out.
  */
 export function ownChanges(dir: string, owner: string): OwnChange[] {
 	const here = changesKeptHere(dir, owner);
@@ -334,9 +312,16 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 		said = changesKeptHere(saidElsewhereBeside(dir), owner);
 	} catch {
 		// Unreadable now: the quest reads as this machine alone knows it.
-		said = [];
+		return here;
 	}
-	return laidOver(here, said);
+	if (said.length === 0) return here;
+	const mine = new Set(here.map((one) => proposedKey(one.url)));
+	return [
+		...here,
+		...said
+			.filter((one) => !mine.has(proposedKey(one.url)))
+			.map((one): OwnChange => ({ ...one, said: true })),
+	];
 }
 
 /** Write what is kept beside a change, whole. */
@@ -435,8 +420,10 @@ export interface Due {
 /**
  * The changes to ask of at `now`: each whose wait has passed, the one
  * asked longest ago first and those never asked before any, so every
- * one is asked in its turn however many there are. A settled change is
- * never among them.
+ * one is asked in its turn however many there are. This machine's own
+ * go before those another machine said, so no file a machine wrote
+ * holds back the asks about what this one proposed. A settled change
+ * is never among them.
  */
 export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 	const due = changes
@@ -444,7 +431,11 @@ export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 			(change) =>
 				!settled(change.stands) && now - lastAsked(change) >= waits(change),
 		)
-		.sort((a, b) => lastAsked(a) - lastAsked(b));
+		.sort(
+			(a, b) =>
+				Number(a.said === true) - Number(b.said === true) ||
+				lastAsked(a) - lastAsked(b),
+		);
 	const pulls: (OwnChange & { pull: PullRef })[] = [];
 	const elsewhere: OwnChange[] = [];
 	for (const change of due) {
