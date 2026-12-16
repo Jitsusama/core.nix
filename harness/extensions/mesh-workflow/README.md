@@ -337,7 +337,15 @@ Pieces, so a change to one piece touches that piece's note.
   finding says if it ends at once. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
-  as safe to ask again. Loaded on demand.
+  as safe to ask again. A call may ask for the strict fence
+  (`fence: "strict"`), for a session that will read, build or run
+  what a stranger wrote: it goes to mycelium as `--fence=strict`,
+  first of its flags, and where this machine's mycelium takes no
+  such word nothing starts, since a start asked strict is never
+  begun looser. The answer says the fence the node declared for
+  the lane, its `fence` key, and says of a lane asked strict and
+  declared anything else, or nothing, that no stranger's text
+  goes to it. Loaded on demand.
 - `mesh_sense`: ask for word of something outside the machine
   rather than polling it ([`mesh_sense`](notes/mesh-sense.md)).
   Loaded on demand.
@@ -346,7 +354,8 @@ Pieces, so a change to one piece touches that piece's note.
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
   pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)).
+  open it ([`show_person`](notes/show-person.md)). It loads on
+  demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 
