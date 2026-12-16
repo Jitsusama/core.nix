@@ -80,7 +80,7 @@ import {
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
 import { scratchArchiveOf, wentThenLeft } from "./scratch-packed.ts";
-import { type PartsGo, packedWhole } from "./scratch-parts-packed.ts";
+import { type Lays, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { handedAs, ranIn, type StartPlaced, startAt } from "./start-placed.ts";
@@ -94,7 +94,7 @@ import {
 } from "./waiting-along.ts";
 
 /** What is carried, and where. */
-export interface Carrying extends StandingCarried, PartsGo {
+export interface Carrying extends StandingCarried, Lays {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;

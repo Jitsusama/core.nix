@@ -9,8 +9,10 @@
  * and a session reads no done file: so the paths that stay are
  * listed here too, as a walk of the scratch tells them before
  * anything is packed, for the session to be told of in its own
- * conversation (stays-unsaid.ts). What `tmp` holds is counted: named,
- * its entries would bury the rest.
+ * conversation (stays-unsaid.ts). For a machine that doesn't lay the
+ * quest's temporary folder, what `tmp` holds is counted: named, its
+ * entries would bury the rest. For one that does, the folder goes
+ * as the rest does, and what stays in it is named with the rest.
  *
  * Left out, as a carry leaves them out without a word: the handover,
  * what the harness itself keeps in a scratch, a tree the carry takes
@@ -20,6 +22,7 @@
 
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { scratchTmpSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import { staysOf } from "./scratch-packed.ts";
 
@@ -57,23 +60,42 @@ export interface ScratchUnlisted {
 	readonly unread: string;
 }
 
-/** The quest `quest` and where its scratch folder is under `workspaces`. */
+/** A quest's scratch folder here, as a carry is told of it. */
+export interface ScratchHere {
+	readonly quest: string;
+	readonly folder: string;
+	/** Whether the machine the carry goes to lays its temporary folder. */
+	readonly tmpGoes?: boolean | undefined;
+}
+
+/**
+ * The quest `quest` and where its scratch folder is under
+ * `workspaces`, for a carry to a machine whose own word of what its
+ * arrival takes is `takes`, where an order held one.
+ */
 export function scratchOf(
 	workspaces: string,
 	quest: string,
-): { readonly quest: string; readonly folder: string } {
-	return { quest, folder: join(workspaces, quest) };
+	takes?: string,
+): ScratchHere {
+	return {
+		quest,
+		folder: join(workspaces, quest),
+		tmpGoes: scratchTmpSaid(takes),
+	};
 }
 
 /**
  * What of the scratch folder at `folder`, of `quest`, stays when a
- * carry of the trees at `taken` packs the rest; nothing where nothing
- * stays, or no scratch is there.
+ * carry of the trees at `taken` packs the rest, its temporary folder
+ * too where `tmpGoes`; nothing where nothing stays, or no scratch is
+ * there.
  */
 export async function scratchIn(
 	folder: string,
 	quest: string,
 	taken: readonly string[],
+	tmpGoes = false,
 ): Promise<ScratchThere | ScratchUnlisted | undefined> {
 	try {
 		const at = lstatSync(folder, { throwIfNoEntry: false });
@@ -81,8 +103,8 @@ export async function scratchIn(
 		if (at?.isDirectory() === false) {
 			return { quest, folder, unread: NO_FOLDER };
 		}
-		const stays = (await staysOf(folder, taken)) ?? [];
-		const tmp = heldIn(join(folder, TMP));
+		const stays = (await staysOf(folder, taken, tmpGoes)) ?? [];
+		const tmp = tmpGoes ? 0 : heldIn(join(folder, TMP));
 		const names = stays
 			.map((one) => one.path)
 			.filter((path) => path !== `${TMP}/` || tmp === undefined)

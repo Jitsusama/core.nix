@@ -14,7 +14,7 @@
  * their SHA-256, and no archive; the one written first is taken away.
  *
  * A carry may pack parts only on two words, each its owner's alone
- * ({@link partsFor}): its node's, in the order to carry, that its
+ * ({@link laysFor}): its node's, in the order to carry, that its
  * road for large files reaches the machine the session lands on; and
  * that machine's harness's, in what its arrival takes, that it lays a
  * scratch that came in parts (arrival-takes.ts). With either missing
@@ -52,7 +52,7 @@ import {
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
-import { scratchPartsSaid } from "./arrival-takes.ts";
+import { scratchPartsSaid, scratchTmpSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
 import {
@@ -64,15 +64,13 @@ import {
 	saidOf,
 	WHY,
 } from "./scratch-goes.ts";
+import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
 import {
-	blocksOf,
-	type Going,
 	liesAt,
 	packedBeside,
 	planned,
 	READ_AS_FILE,
 	type ScratchPacked,
-	saidAt,
 	scratchArchiveOf,
 	unread,
 } from "./scratch-packed.ts";
@@ -86,16 +84,19 @@ import {
 import { WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
 import { BLOCK, endOfArchive, headerOf, paddingAfter } from "./scratch-tar.ts";
 
-/**
- * The machine a carry leaves, by name, where it may pack its scratch
- * in parts; left out, or nothing, where it may not.
- */
-export interface PartsGo {
+/** What the machine a carry goes to lays of its scratch. */
+export interface Lays {
+	/**
+	 * The machine the carry leaves, by name, where it may pack its
+	 * scratch in parts; left out, or nothing, where it may not.
+	 */
 	readonly parts?: string | undefined;
+	/** Whether it lays the quest's temporary folder, which then goes. */
+	readonly tmpGoes?: boolean | undefined;
 }
 
 /** What of a carry the packing of its scratch reads. */
-interface Leaving extends PartsGo {
+interface Leaving extends Lays {
 	readonly scratch?: string | undefined;
 	readonly session: { readonly id: string };
 }
@@ -185,16 +186,20 @@ const LIMITS: Limits = {
 };
 
 /**
- * Whether the carry `going` names may pack its scratch in parts, as
- * a field to spread: the machine it leaves, `machine`, where its
- * node's order says its bulk road reaches the machine it goes to
- * and that machine's own word says its arrival lays parts. Neither
- * word stands in for the other.
+ * What the machine the carry `going` names lays of a scratch, as
+ * fields to spread. Parts: the machine it leaves, `machine`, where
+ * its node's order says its bulk road reaches the machine it goes
+ * to and that machine's own word says its arrival lays parts;
+ * neither word stands in for the other. The quest's temporary
+ * folder: where that machine's own word says its arrival lays it.
  */
-export function partsFor(going: GoingTo, machine: string): PartsGo {
-	return going.bulk === true && scratchPartsSaid(going.takes)
-		? { parts: machine }
-		: {};
+export function laysFor(going: GoingTo, machine: string): Lays {
+	return {
+		...(going.bulk === true && scratchPartsSaid(going.takes)
+			? { parts: machine }
+			: {}),
+		...(scratchTmpSaid(going.takes) ? { tmpGoes: true } : {}),
+	};
 }
 
 /**
@@ -217,10 +222,12 @@ export async function packedWhole(
 	const held = { ...LIMITS, ...limits };
 	const { scratch, parts: machine } = carrying;
 	const session = carrying.session.id;
-	const one = await packedBeside(scratch, into, session, went, left, held.one);
+	const tmpGoes = carrying.tmpGoes === true;
+	const lays = { bounds: held.one, tmpGoes };
+	const one = await packedBeside(scratch, into, session, went, left, lays);
 	if (scratch === undefined || machine === undefined) return one;
 	if (one === undefined || !stayedForSize(one.said, held.one)) return one;
-	const packing = { scratch, into: "", name: "", taken: went, left };
+	const packing = { scratch, into: "", name: "", taken: went, left, tmpGoes };
 	const weigh = { left: WEIGHED_MOST, until: Date.now() + WEIGHED_FOR_MS };
 	const plan = await planned(packing, held.wide, weigh);
 	if (plan === undefined || fitsOne(plan.within, held.one)) return one;

@@ -13,11 +13,12 @@
  * and with whether it is needed ({@link StayedNamed}), since a
  * machine is turned down on a count of what it alone still holds:
  *
- * - the quest's temporary folder, `tmp`, which is never shared;
- *   of it, of build output and of a tagged folder a session takes
- *   what it names in its list, `KEEP` (scratch-keep.ts);
  * - build output, which is made again: a `target` or `node_modules`,
- *   and a `result` or `result-NAME`, as nix names its links;
+ *   and a `result` or `result-NAME`, as nix names its links; of it
+ *   and of a tagged folder a session takes what it names in its
+ *   list, `KEEP` (scratch-keep.ts);
+ * - a path its session names in its other list, `LEAVE`, which it
+ *   says is made again;
  * - a folder a cache's tag marks, whatever it is named, which is
  *   made again too (scratch-tagged.ts);
  * - a hidden name, and a git checkout, by the `.git` it holds: a file
@@ -26,10 +27,21 @@
  * - a file named for a secret, by the names a node refuses to hand a
  *   worker ({@link namesASecret}): an archive shows a node one name,
  *   its own, so what it holds is judged here;
- * - a link, a pipe, a socket or a device;
+ * - a link, a pipe, a socket or a device, which in the quest's
+ *   temporary folder is a run's leaving and not needed
+ *   ({@link isTmpLeaving});
  * - a file past 64 MiB, and the largest files past 448 MiB in all,
  *   the archive's own bytes: a share takes one file of a scratch up
  *   to 512 MiB ({@link BOUNDS}).
+ *
+ * The quest's temporary folder, `tmp`, is where a session's commands
+ * write, and what they wrote there is lost with the machine as
+ * anything else is. So it goes, by the rules above, for a machine
+ * whose harness lays it, and it goes last: where an archive's bytes
+ * or entries run out, what stays is the temporary folder's first
+ * (scratch-packed.ts). For a machine whose harness is from before
+ * this it stays whole, named and needed, less what a list keeps: such
+ * a harness ends its laying at the first path under it.
  *
  * What the harness keeps in a scratch (its handover, its records of
  * arrivals and of workers' runs, Go's caches, its note of writes
@@ -146,6 +158,7 @@ export const WHY = {
 	hidden: "a hidden name",
 	checkout: "a git checkout",
 	left: "a tree its carry left",
+	leave: "its session's list leaves it",
 	link: "a link",
 	noFolder: "not a folder",
 	other: "neither a plain file nor a folder",
@@ -249,16 +262,18 @@ export function namesASecret(name: string): boolean {
  * lies right in the scratch; nothing where its name keeps it from
  * nothing. Its session's list takes a path it names out of the
  * names made again and no others (scratch-keep.ts), which `kept`
- * says of this one.
+ * says of this one. The quest's temporary folder stays by its name
+ * only for a machine that doesn't lay it, which `tmpGoes` denies.
  */
 export function staysByName(
 	name: string,
 	top: boolean,
 	kept = false,
+	tmpGoes = true,
 ): string | undefined {
 	const lower = name.toLowerCase();
 	if (name.startsWith(".")) return WHY.hidden;
-	if (!kept && top && lower === TMP) return WHY.tmp;
+	if (!kept && !tmpGoes && top && lower === TMP) return WHY.tmp;
 	if (!kept && (BUILT.includes(lower) || NIX_LINK.test(lower))) {
 		return WHY.built;
 	}
@@ -288,15 +303,26 @@ export function whyNotLaid(path: string, kept = false): string | undefined {
 }
 
 /**
- * Whether what stays for `why` is made again, so not needed: the
- * quest's temporary folder, build output or a cache its tag marks,
- * where `folderOrLink` says it is what such a name stands for. A plain file under such a
- * name is a session's own, and so is what has one of the harness's
- * names: what the harness keeps there is never named.
+ * Whether what stays for `why` is made again, so not needed: build
+ * output or a cache its tag marks, where `folderOrLink` says it is
+ * what such a name stands for. A plain file under such a name is a
+ * session's own, and so is what has one of the harness's names: what
+ * the harness keeps there is never named.
  */
 export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
+	return folderOrLink && (why === WHY.built || why === WHY.cache);
+}
+
+/**
+ * Whether what stays at `path` for `why` is a leaving of a run in
+ * the quest's temporary folder, so not needed: a link there, or a
+ * pipe, a socket or a device, which a program that ran left and none
+ * reads on another machine.
+ */
+export function isTmpLeaving(path: string, why: string): boolean {
 	return (
-		folderOrLink && (why === WHY.tmp || why === WHY.built || why === WHY.cache)
+		path.toLowerCase().startsWith(`${TMP}/`) &&
+		(why === WHY.link || why === WHY.other)
 	);
 }
 

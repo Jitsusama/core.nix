@@ -33,16 +33,30 @@
  * names in a folder left, where nothing stands, is said and not
  * needed: a list outlives what it names. One list serves every
  * session of a hypha, so a session adds its lines and rewrites none.
+ *
+ * Its other list, `LEAVE`, is the same file by another name and
+ * says the opposite: a path it names stays where it is, with all it
+ * holds, said with its bytes and as not needed ({@link leftAs}),
+ * whatever `KEEP` names of it. It is how a session says that a
+ * large thing it made is made again, which no name or tag tells. It
+ * is read as `KEEP` is and held to the same bounds; a line of it
+ * that is no path, and a list past those bounds, leave nothing, so
+ * all goes, and nothing is said. The machine a scratch lands on
+ * reads none: what a list left is not in the archive. A fenced
+ * command can write one, as it can remove what the list names.
  */
 
 import type { Dirent } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { type Stayed, WHY, whyNotLaid } from "./scratch-goes.ts";
-import { openingOf } from "./scratch-tagged.ts";
+import { bytesUnder, openingOf, type Weighing } from "./scratch-tagged.ts";
 
 /** The list's name, right in a scratch. */
 export const KEEP_NAME = "KEEP";
+
+/** The name of the list of what a session leaves, right in a scratch. */
+export const LEAVE_NAME = "LEAVE";
 
 /** The most bytes a list is read to; a longer one keeps nothing. */
 const BYTES_MOST = 64 * 1024;
@@ -77,6 +91,8 @@ export interface Keep {
 	 * for none: each once, and none that lies under another.
 	 */
 	under(path: string): readonly string[];
+	/** Whether `path` is one its session's other list leaves, or lies under one. */
+	leaves(path: string): boolean;
 	/** Each line of it that is no path, as one that stays and is needed. */
 	readonly amiss: readonly Stayed[];
 	/** Why the list itself stays, where it is longer than one is read. */
@@ -92,6 +108,7 @@ export interface Keep {
 export const KEEPS_NONE: Keep = {
 	holds: () => false,
 	under: () => [],
+	leaves: () => false,
 	amiss: [],
 };
 
@@ -142,6 +159,7 @@ export function keepOf(held: Buffer): Keep {
 		holds: (path) => all.has(path) || above(path),
 		under: (path) =>
 			path === "" ? named : named.filter((one) => one.startsWith(`${path}/`)),
+		leaves: KEEPS_NONE.leaves,
 		amiss: [...notPaths].map((path) => ({ path, why: NO_PATH, needed: true })),
 	};
 }
@@ -196,15 +214,40 @@ export async function keptAt(
 }
 
 /**
- * The list the scratch at `scratch` holds, with the bytes it was
- * read from: nothing kept where its `KEEP` is no plain file, isn't
- * there or can't be read.
+ * What is said of `entry`, standing at `at` and named `path`, which
+ * its session's list leaves: that it stays and is not needed, with
+ * the bytes a file holds, and a folder's where `weigh` has entries
+ * left for it.
+ */
+export async function leftAs(
+	entry: Entry,
+	{ at, path }: { readonly at: string; readonly path: string },
+	weigh: Weighing | undefined,
+): Promise<Stayed> {
+	const folder = entry.isDirectory();
+	const weighed = folder && weigh ? await bytesUnder(at, weigh) : undefined;
+	const bytes = entry.isFile() ? (await stoodAt(at))?.size : weighed;
+	return {
+		path: folder ? `${path}/` : path,
+		why: WHY.leave,
+		needed: false,
+		...(bytes === undefined ? {} : { bytes }),
+	};
+}
+
+/**
+ * The lists the scratch at `scratch` holds, with the bytes `KEEP`
+ * was read from: nothing kept where its `KEEP` is no plain file,
+ * isn't there or can't be read, and nothing left where its `LEAVE`
+ * is none, or is longer than a list is read.
  */
 export async function keepIn(scratch: string): Promise<Keep> {
+	const other = await openingOf(join(scratch, LEAVE_NAME), KEEP_READ);
+	const leaves = other === undefined ? KEEPS_NONE.leaves : keepOf(other).holds;
 	const file = join(scratch, KEEP_NAME);
 	const held = await openingOf(file, KEEP_READ);
-	if (held === undefined) return KEEPS_NONE;
-	const keep = keepOf(held);
+	if (held === undefined) return { ...KEEPS_NONE, leaves };
+	const keep = { ...keepOf(held), leaves };
 	if (keep.long !== undefined) return keep;
 	const written = (await stoodAt(file))?.mtimeMs ?? Date.now();
 	return { ...keep, read: { held, modified: Math.floor(written / 1000) } };

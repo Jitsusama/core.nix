@@ -18,8 +18,9 @@
  * So the session is told, in its own conversation and before that is
  * carried, so that it reads it where it arrives: each tree's ignored
  * paths by name, a folder holding nothing else as one name, how many
- * facts stay, the scratch folder's paths that stay by name and how
- * many its `tmp` holds. Nothing is refused for them and none is carried:
+ * facts stay, the scratch folder's paths that stay by name and, for a
+ * machine that doesn't lay it, how many its `tmp` holds. Nothing is
+ * refused for them and none is carried:
  * an ignored file is as often a credential or a gigabyte of packages
  * as it is work, and which it is isn't the carry's to say. What that
  * costs is one listing a tree, which walks no folder git ignores
@@ -57,6 +58,7 @@ import {
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
 import {
+	type ScratchHere,
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
@@ -157,9 +159,7 @@ export interface Leaving {
 	/** How many facts are remembered in a folder under no quest. */
 	readonly loose: (folder: string) => Promise<number>;
 	/** Its quest and that quest's scratch folder here, where it has one. */
-	readonly scratch?:
-		| { readonly quest: string; readonly folder: string }
-		| undefined;
+	readonly scratch?: ScratchHere | undefined;
 }
 
 /** How a carry writes a note into its session's conversation. */
@@ -300,6 +300,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
+						leaving.scratch.tmpGoes,
 					),
 	});
 }
@@ -457,8 +458,9 @@ function reasonSaid(reason: string): string {
 /**
  * The line for the quest's scratch folder, where it holds what stays
  * or couldn't be listed: the paths its archive leaves out, then how
- * many entries its `tmp` holds. A quest's name and a folder's are written as
- * a tree's is, so neither starts a line of its own.
+ * many entries its `tmp` holds where that stays. A quest's name and
+ * a folder's are written as a tree's is, so neither starts a line of
+ * its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 	if (scratch === undefined) return [];

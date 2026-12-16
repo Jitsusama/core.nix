@@ -20,6 +20,11 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-going.ts` for the order what goes is packed in and which
+of it stays where the archive's bytes run out: the quest's
+temporary folder, `tmp`, goes last and stays first, and only for
+a machine whose word says it lays that folder (`scratchTmp` in
+`arrival-takes.ts`); for another it stays whole, named and needed,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
@@ -39,7 +44,10 @@ named; it takes a path out of «made again» alone, so a hidden name,
 a name for a secret, a link, a checkout and the harness's own names
 stay whatever it says; the bytes a walk read are the ones packed,
 first in the archive, and what it took out of a folder left goes
-last),
+last) and of what it leaves (`LEAVE`, beside it and read as it is;
+a path it names stays with all it holds whatever `KEEP` says, named
+with its bytes and not needed, and a list past its bounds or a line
+that is no path leaves nothing),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else,

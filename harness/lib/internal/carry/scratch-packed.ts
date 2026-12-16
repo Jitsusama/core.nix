@@ -55,6 +55,7 @@ import {
 	isKeptAs,
 	isMadeAgain,
 	isTmpCache,
+	isTmpLeaving,
 	type Stayed,
 	type StayedSaid,
 	saidOf,
@@ -62,12 +63,21 @@ import {
 	WHY,
 } from "./scratch-goes.ts";
 import {
+	type Apart,
+	type Going,
+	inOrder,
+	saidAt,
+	withinBytes,
+} from "./scratch-going.ts";
+import {
 	type Entry,
 	KEEP_NAME,
 	KEEPS_NONE,
 	type Keep,
 	keepIn,
 	keptAt,
+	LEAVE_NAME,
+	leftAs,
 	NOT_THERE,
 } from "./scratch-keep.ts";
 import {
@@ -121,6 +131,8 @@ export interface Packing {
 	readonly apart?: string;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
+	/** Whether the machine it goes to lays the quest's temporary folder. */
+	readonly tmpGoes?: boolean;
 }
 
 /** The name of the archive of `session`'s scratch, beside its done file. */
@@ -142,6 +154,8 @@ export function scratchArchiveOf(session: string): string {
  * a tree over, and whether its work went is the carry's to say. A
  * tree of `left` that is gone from the scratch counts for nothing
  * either way: a scratch holding no more than its name held nothing.
+ * The quest's temporary folder goes where `tmpGoes` says the machine
+ * it goes to lays it.
  */
 export async function packedBeside(
 	scratch: string | undefined,
@@ -149,14 +163,17 @@ export async function packedBeside(
 	session: string,
 	taken: readonly string[],
 	left: readonly string[] = [],
-	bounds: Bounds = BOUNDS,
+	{
+		bounds = BOUNDS,
+		tmpGoes = false,
+	}: Pick<Packing, "bounds" | "tmpGoes"> = {},
 ): Promise<
 	| { readonly said: ScratchPacked; readonly placed: readonly string[] }
 	| undefined
 > {
 	if (scratch === undefined) return undefined;
 	const name = scratchArchiveOf(session);
-	const packing = { scratch, into, name, taken, left, bounds };
+	const packing = { scratch, into, name, taken, left, bounds, tmpGoes };
 	const said = await packScratch(packing);
 	if (said === undefined) {
 		const within = join(scratch, sep);
@@ -179,34 +196,6 @@ export function wentThenLeft(
 			.filter((one) => (one.kind === "carried") === went)
 			.map((one) => one.path);
 	return [pathsOf(true), pathsOf(false)];
-}
-
-/** One entry that goes, and where it lies on the disk. */
-export interface Going {
-	readonly path: string;
-	readonly at: string;
-	readonly folder: boolean;
-	readonly size: number;
-	readonly modified: number;
-	/** The quest's folder apart, where it was walked there. */
-	readonly apart?: Apart;
-	/** The session's list, as the walk read it: packed as it was read. */
-	readonly list?: Buffer;
-	/** Whether its session's list took it out of a folder left. */
-	readonly kept?: boolean;
-}
-
-/** The quest's folder apart from its scratch, with entries to walk. */
-interface Apart {
-	/** The folder, as the disk names it through no link. */
-	readonly root: string;
-	/** The folder as a record names it, which what stays is named under. */
-	readonly named: string;
-}
-
-/** `one` as a record names it where it stays. */
-export function saidAt(one: Going): string {
-	return one.apart ? `${one.apart.named}/${one.path}` : one.path;
 }
 
 /** The quest's temporary folder, and the cache the harness keeps in it. */
@@ -262,9 +251,10 @@ export async function packScratch(
 export async function staysOf(
 	scratch: string,
 	taken: readonly string[],
+	tmpGoes = false,
 ): Promise<readonly Stayed[] | undefined> {
-	const plan = await planned({ scratch, taken, into: "", name: "" }, BOUNDS);
-	return plan?.stayed;
+	const packing = { scratch, taken, into: "", name: "", tmpGoes };
+	return (await planned(packing, BOUNDS))?.stayed;
 }
 
 /**
@@ -272,7 +262,9 @@ export async function staysOf(
  * the bounds, and what stays; nothing where the scratch isn't there
  * and that folder holds nothing. A scratch that is there and is no
  * folder stays whole. Given `weigh`, each folder left as build output
- * or as a cache says its bytes, as far as that has entries left.
+ * or as a cache says its bytes, as far as that has entries left. The
+ * quest's temporary folder is walked after all else, so it takes no
+ * entry another needs.
  */
 export async function planned(
 	packing: Packing,
@@ -287,31 +279,31 @@ export async function planned(
 	const stayed: Stayed[] =
 		typeof top === "string" ? [{ path: "./", why: top }] : [];
 	const going: Going[] = [];
-	const own = typeof top === "object" ? top : [];
+	const all = typeof top === "object" ? top : [];
 	// A list is the plain file of that very name, in whatever case a disk folds.
-	const list = (entry: Dirent) => entry.name === KEEP_NAME && entry.isFile();
-	const keep = own.some(list) ? await keepIn(packing.scratch) : KEEPS_NONE;
+	const list = (entry: Dirent) =>
+		[KEEP_NAME, LEAVE_NAME].includes(entry.name) && entry.isFile();
+	const keep = all.some(list) ? await keepIn(packing.scratch) : KEEPS_NONE;
 	stayed.push(...keep.amiss);
 	if (keep.read) going.push(listGoing(packing.scratch, keep.read));
 	const plan = { going, stayed, bounds, weigh, keep };
+	const last = (entry: Dirent) =>
+		packing.tmpGoes === true && entry.name.toLowerCase() === TMP;
+	const own = all.filter((entry) => !last(entry));
 	await gathered(packing, own, plan);
 	const apart = await apartOf(packing);
 	if (Array.isArray(apart)) {
 		stayed.push(...apart);
 	} else {
-		const held = new Set(own.map((entry) => entry.name.toLowerCase()));
+		const held = new Set(all.map((entry) => entry.name.toLowerCase()));
 		await gathered(packing, apart.entries, plan, { ...apart, held });
 	}
+	await gathered(packing, all.filter(last), plan);
 	stayed.push(...(await leftIn(packing)));
 	if (top === undefined && going.length === 0 && stayed.length === 0) {
 		return undefined;
 	}
-	const within = withinBytes(going, stayed, bounds);
-	// What a list took out of a folder left goes last, so a harness
-	// from before the list, which ends at the first such path, lays
-	// all the rest.
-	const last = within.filter((one) => one.kept);
-	return { within: [...within.filter((one) => !one.kept), ...last], stayed };
+	return { within: inOrder(withinBytes(going, stayed, bounds)), stayed };
 }
 
 /**
@@ -410,7 +402,8 @@ async function gathered(
 		}
 		if (await isIdleTmp(from.scratch, entry)) continue;
 		const twice = apart?.held.has(entry.name.toLowerCase()) === true;
-		if (twice && staysByName(entry.name, true) === undefined) {
+		const lays = packing.tmpGoes === true;
+		if (twice && staysByName(entry.name, true, false, lays) === undefined) {
 			stayed.push({ path: whole, why: WHY.twice });
 			continue;
 		}
@@ -531,27 +524,36 @@ async function walked(
 	const at = join(packing.scratch, ...path.split("/"));
 	if (packing.taken.includes(at) || packing.left?.includes(at)) return true;
 	if (isTmpCache(path)) return true;
+	if (walk.keep.leaves(path)) {
+		walk.stayed.push(await leftAs(entry, { at, path }, walk.weigh));
+		return true;
+	}
 	const kept = walk.keep.holds(path);
 	const why =
-		staysByName(entry.name, under === "", kept) ??
+		staysByName(entry.name, under === "", kept, packing.tmpGoes === true) ??
 		(await staysAs(entry, { at, path, kept }, bounds));
 	if (typeof why === "string") {
 		const made = isMadeAgain(
 			why,
 			entry.isDirectory() || entry.isSymbolicLink(),
 		);
-		// The temporary folder is counted for its session by its entries.
-		const weighed = made && entry.isDirectory() && why !== WHY.tmp;
+		const weighed = made && entry.isDirectory();
 		const bytes =
 			weighed && walk.weigh ? await bytesUnder(at, walk.weigh) : undefined;
+		// A list keeps of the temporary folder left whole what it names.
 		const took =
-			made && entry.isDirectory()
+			(made || why === WHY.tmp) && entry.isDirectory()
 				? await keptUnder(packing, path, walk, bounds)
 				: 0;
+		const name = named(path, entry);
+		const needed = !made && !isTmpLeaving(path, why);
+		// What a kept path already named as needed is counted once.
+		const said = (was: Stayed) => was.path === name && was.needed !== false;
+		if (needed && walk.stayed.some(said)) return true;
 		walk.stayed.push({
-			path: named(path, entry),
+			path: name,
 			why,
-			needed: !made,
+			needed,
 			...(bytes === undefined ? {} : { bytes: Math.max(0, bytes - took) }),
 		});
 		return true;
@@ -653,34 +655,6 @@ async function staysAs(
 /** Why a file or folder that couldn't be read stays. */
 export function unread(error: unknown): string {
 	return `it couldn't be read (${errnoOf(error) ?? messageOf(error)})`;
-}
-
-/** The bytes `going` takes of an archive: its header, and a file's blocks. */
-export function blocksOf(going: Going): number {
-	return BLOCK + going.size + paddingAfter(going.size);
-}
-
-/**
- * `going` less its largest files, the largest first, until what is
- * left fits the archive's bytes; each left out is named in `stayed`.
- */
-function withinBytes(
-	going: readonly Going[],
-	stayed: Stayed[],
-	bounds: Bounds,
-): Going[] {
-	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
-	const largest = going
-		.filter((one) => !one.folder && one.list === undefined)
-		.sort((a, b) => b.size - a.size);
-	const out = new Set<Going>();
-	for (const one of largest) {
-		if (total <= bounds.archiveBytes) break;
-		out.add(one);
-		total -= blocksOf(one);
-		stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
-	}
-	return going.filter((one) => !out.has(one));
 }
 
 /**

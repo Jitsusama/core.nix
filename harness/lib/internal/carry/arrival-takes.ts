@@ -26,7 +26,12 @@
  * machine a session leaves packs parts only where its node says of
  * its own road that it reaches here as well
  * ({@link scratchPartsSaid}, scratch-parts-packed.ts). A pi-carry
- * older than the key says none, and lays one archive. Whatever else the
+ * older than the key says none, and lays one archive. And
+ * `scratchTmp`, that an arrival here lays what an archive holds of
+ * the quest's temporary folder: a pi-carry older than the key ends
+ * its laying at the first such path, so a machine a session leaves
+ * packs that folder only for one that says so
+ * ({@link scratchTmpSaid}). Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another number,
  * one that is no such line, and one longer than any pi-carry prints
@@ -68,6 +73,7 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 		roomTrees: roomShared(disk) !== undefined,
 		wants: true,
 		scratchParts: true,
+		scratchTmp: true,
 	});
 }
 
@@ -107,10 +113,22 @@ export function roomTreesSaid(said: string): RoomTreesSaid {
  * one unread and a line from before the key all say it doesn't.
  */
 export function scratchPartsSaid(said: string | undefined): boolean {
+	return saysSo(said, "scratchParts");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival lays the quest's temporary folder, read as
+ * {@link scratchPartsSaid} reads its own.
+ */
+export function scratchTmpSaid(said: string | undefined): boolean {
+	return saysSo(said, "scratchTmp");
+}
+
+/** Whether `said` is a line this reader reads that holds `key` as true. */
+function saysSo(said: string | undefined, key: string): boolean {
 	const line = said === undefined ? undefined : lineIn(said);
-	return (
-		line !== undefined && "scratchParts" in line && line.scratchParts === true
-	);
+	return line !== undefined && (line as Record<string, unknown>)[key] === true;
 }
 
 /** `said` as a line of the shape this reader knows, or nothing. */
