@@ -431,7 +431,9 @@ describe("the person's own words, written to an asking that has given way", () =
 		const { earlier, frame } = handedOn(one, receipt);
 		expect(earlier).toEqual(to);
 		expect(frame).toContain("then do what is asked.");
-		expect(frame).toContain("which you have said again since");
+		expect(frame).toContain(
+			"They wrote this to the ask you make now, as you said it earlier; you have said it again since.",
+		);
 		expect(one.talked, "as an answer taken lifts it").toEqual([
 			[ANSWERED, "joel"],
 		]);

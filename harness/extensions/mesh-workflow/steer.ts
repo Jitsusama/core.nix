@@ -318,7 +318,7 @@ export function steerText(
 	const again =
 		wrote === undefined
 			? ""
-			: " They wrote this to an earlier asking of the ask you make now, which you have said again since.";
+			: " They wrote this to the ask you make now, as you said it earlier; you have said it again since.";
 	return `[${who}: ${asked}${again}]\n\n${steer.text}`;
 }
 
