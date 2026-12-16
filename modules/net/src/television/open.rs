@@ -214,11 +214,11 @@ fn heard_ids(device: &Device, word: &str) -> Vec<String> {
             on_screen: false,
         })
         .collect();
-    let named = named(&apps, word);
-    let names: Vec<&str> = named.iter().filter_map(|app| listed_as(&app.id)).collect();
+    let chosen = named(&apps, word);
+    let listed: Vec<&str> = chosen.iter().filter_map(|app| listed_as(&app.id)).collect();
     let alike = known()
-        .filter(|id| plain_id(id) && listed_as(id).is_some_and(|name| names.contains(&name)));
-    let mut ids: Vec<String> = named.iter().map(|app| app.id.clone()).collect();
+        .filter(|id| plain_id(id) && listed_as(id).is_some_and(|name| listed.contains(&name)));
+    let mut ids: Vec<String> = chosen.iter().map(|app| app.id.clone()).collect();
     ids.extend(alike.map(str::to_owned));
     ids.sort();
     ids.dedup();

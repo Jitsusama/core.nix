@@ -157,7 +157,7 @@ fn an_app_is_named_by_its_id_or_by_its_name_in_any_case() {
 // turn about a second rather than a list's wait.
 #[test]
 fn an_act_asks_only_of_the_heard_apps_its_word_names_and_their_other_ids() {
-    let mut buggy = super::super::tests::device("Buggy", &["television"], &["10.0.0.21"]);
+    let mut buggy = crate::television::tests::device("Buggy", &["television"], &["10.0.0.21"]);
     let heard = |id: &str, name: &str| ScreenApp {
         id: id.to_owned(),
         name: name.to_owned(),
