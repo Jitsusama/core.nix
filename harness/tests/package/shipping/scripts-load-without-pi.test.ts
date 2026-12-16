@@ -66,6 +66,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
 	"scripts/idle-cells-cache.ts": () =>
 		import("../../../scripts/idle-cells-cache.ts"),
+	"scripts/idle-cells-day.ts": () =>
+		import("../../../scripts/idle-cells-day.ts"),
 	"scripts/idle-cells-log.ts": () =>
 		import("../../../scripts/idle-cells-log.ts"),
 	"scripts/idle-cells-realm.ts": () =>
