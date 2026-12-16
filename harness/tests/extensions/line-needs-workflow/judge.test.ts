@@ -127,13 +127,9 @@ describe("judging a line with two models", () => {
 
 	it("asks the session's own model where the light one gave no verdict", async () => {
 		const { complete } = backend({ "light-1": undefined, "deep-1": WITHIN });
+		const both = { light: LIGHT, own: OWN };
 
-		const judgement = await judgeLine(
-			JUDGED,
-			{ light: LIGHT, own: OWN },
-			registry,
-			complete,
-		);
+		const judgement = await judgeLine(JUDGED, both, registry, complete);
 
 		expect(judgement).toEqual({
 			judged: true,

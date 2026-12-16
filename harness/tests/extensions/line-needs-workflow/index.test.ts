@@ -114,18 +114,20 @@ function config(body: object): void {
 	);
 }
 
-/** A session on the workflow, on the mesh, with what it did. */
-function session(over: { hasUI?: boolean } = {}) {
+/** A session on the workflow, on the mesh unless `door` is false, with what it did. */
+function session(over: { hasUI?: boolean; door?: boolean } = {}) {
 	const pi = fakePi();
 	const counted: Held[] = [];
 	const put: { about: string; text: string }[] = [];
 	onLineCounted(pi.events, async (row) => {
 		counted.push(row);
 	});
-	announceNeedDoor(pi.events, () => async (need) => {
-		put.push(need);
-		return { sent: true, message: "9c41d2aa", reached: ["T3RN01"], said: "" };
-	});
+	if (over.door !== false) {
+		announceNeedDoor(pi.events, () => async (need) => {
+			put.push(need);
+			return { sent: true, message: "9c41d2aa", reached: ["T3RN01"], said: "" };
+		});
+	}
 	lineNeedsWorkflow(pi);
 	let idle = false;
 	const ctx = {
@@ -250,31 +252,11 @@ describe("a line typed to a session on the workflow", () => {
 			release = resolve;
 		});
 		answers["deep-1"] = BEYOND;
-		const pi = fakePi();
-		lineNeedsWorkflow(pi);
-		const ctx = {
-			cwd: "/srv/skiff",
-			hasUI: true,
-			model: { provider: "osprey", id: "deep-1" },
-			modelRegistry: { getAvailable: () => [] },
-			isIdle: () => true,
-			sessionManager: {
-				getSessionId: () => SESSION,
-				getSessionName: () => undefined,
-				getBranch: () => [],
-				getEntries: () => [],
-			},
-		};
-		const fire = async (event: string, payload: object) => {
-			for (const handler of pi.recorded.handlers.get(event) ?? []) {
-				await handler({ type: event, ...payload }, ctx);
-			}
-		};
+		const { pi, reads, ends, rests } = session({ door: false });
+		rests();
 
-		await fire("message_start", {
-			message: { role: "user", content: WORDS, timestamp: AT },
-		});
-		const ended = fire("session_shutdown", { reason: "quit" });
+		await reads(WORDS);
+		const ended = ends();
 		release();
 		await ended;
 

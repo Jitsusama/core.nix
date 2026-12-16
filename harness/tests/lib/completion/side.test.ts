@@ -256,16 +256,10 @@ describe("runSideCompletion against a fake completion backend", () => {
 		const asked: unknown[] = [];
 		const complete: CompleteSimple = async (_model, _context, options) => {
 			asked.push("reasoning" in options ? options.reasoning : "left out");
+			const { usage } = failed("");
 			return {
 				content: [{ type: "text", text: "ok" }],
-				usage: {
-					input: 0,
-					output: 0,
-					cacheRead: 0,
-					cacheWrite: 0,
-					totalTokens: 0,
-					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-				},
+				usage,
 				stopReason: "end",
 			};
 		};
