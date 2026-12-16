@@ -190,6 +190,8 @@ ShellRoot {
         // His answers kept for each session, as Agents' answeredTo has them, which only a
         // case sets: answerKept here keeps none.
         property var answeredTo: ({})
+        // What its daemon holds, of which a case sets a session's receipts alone.
+        property var rowsKind: null
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
@@ -8048,6 +8050,31 @@ ShellRoot {
             [last, theLauncher.ledOn.slice(-1), theLauncher.said],
             [[0, [["forYou", true]], [["answered Yes", ""]]], [["forYou", true]],
                 [["nothing more needs you", ""]]]);
+        Sessions.wanting = [wants("WANTG", "Receipts Filed by Trip", "2026-11-12T07:10:00Z",
+            "Which trip?"), wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Push it?")];
+        agents.answeredTo = his({ stage: "answered", talk: "answer-1-0" });
+        const put = [pile.things().length, pile.answered("WANTH"), pile.answered("WANTG")];
+        agents.rowsKind = { held: { "talks:agents:WANTH": { receipts: [
+            { id: "answer-1-0", stage: "taken", why: "" }] } } };
+        const heard = [pile.things().length, typeof pile.took["answer-1-0"]];
+        pile.took = { "answer-1-0": Date.now() - 60000 };
+        same("an ask whose answer its session has taken stays out of the pile for the hold "
+            + "after that's first heard, stamped as the receipt comes, and is his again "
+            + "past it where its session asks the same still: asked again as it was, it "
+            + "is never kept out by the answer it took",
+            [put, heard, pile.things().length, pile.answered("WANTH")],
+            [[1, true, false], [1, "number"], 2, false]);
+        agents.wants = Object.assign({}, agents.wants, { WANTG: Object.assign(
+            yes("question@1"), { writtenTo: "2026-11-12T07:21:00Z" }) });
+        const written = [pile.things().length, pile.answered("WANTG")];
+        agents.wants = Object.assign({}, agents.wants, { WANTG: yes("question@1") });
+        same("an ask whose want says he has written to it, as a line typed in its "
+            + "session's window with no answer kept here, is none of the pile while it "
+            + "says so, and is back as it says so no more",
+            [written, pile.things().length, pile.answered("WANTG")], [[1, true], 2, false]);
+        pile.holds.stop();
+        pile.took = {};
+        agents.rowsKind = null;
         [theLauncher.open, theLauncher.held, Sessions.wanting] = stood;
         theLauncher.said = [];
         theLauncher.ledOn = [];

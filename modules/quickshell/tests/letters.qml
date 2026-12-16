@@ -100,8 +100,9 @@ QtObject {
 
     // An ask leaves the pile once the node has put his answer to it, and never before.
     function answered(failures) {
-        const put = { want: "question@1", says: "asks this", stage: "answered" };
-        const by = (list, says) => Letters.answeredBy(list, "question@1", says);
+        const put = { want: "question@1", says: "asks this", stage: "answered", talk: "t1" };
+        const by = (list, says) => Letters.withSession({ list }, { want: "question@1", says },
+            50000);
         check(failures, "an ask is answered by an answer to it that the node has put, and by "
             + "none that's only sent, failed or unheard, that its session took nothing of, "
             + "that was to another ask or to what it asked before, nor by no answer at all",
@@ -115,9 +116,28 @@ QtObject {
         check(failures, "where the answer or the ask says nothing of what's asked, the id "
             + "alone tells; and an ask naming no want is answered by nothing",
             [by([{ want: "question@1", stage: "answered" }], "asks this"), by([put], undefined),
-                Letters.answeredBy([put], undefined, "asks this"),
-                Letters.answeredBy([Object.assign({}, put, { want: "" })], "", "asks this")],
+                Letters.withSession({ list: [put] }, { says: "asks this" }, 50000),
+                Letters.withSession({ list: [Object.assign({}, put, { want: "" })] },
+                    { want: "", says: "asks this" }, 50000)],
             [true, true, false, false]);
+        const taken = (at, list) => Letters.withSession({ list: list ?? [put],
+            took: { t1: 30000 } }, { want: "question@1", says: "asks this" }, at);
+        check(failures, "an answer its session has taken holds its ask for the hold after "
+            + "that was first heard and no longer, so an ask asked again as it was is "
+            + "his again; one taken is told by its own talk, a later answer to the same "
+            + "ask holding it anew",
+            [taken(30000), taken(30000 + Letters.takenHolds() - 1),
+                taken(30000 + Letters.takenHolds()), taken(90000),
+                taken(90000, [Object.assign({}, put, { talk: "t2" }), put])],
+            [true, true, false, false, true]);
+        const written = fields => Letters.withSession({ list: [], took: {} },
+            Object.assign({ want: "question@1", says: "asks this" }, fields), 50000);
+        check(failures, "an ask that says he has written to it waits on its session with "
+            + "no answer kept, as for a line typed in its window, and only while it "
+            + "says so as a time",
+            [written({ writtenTo: "2026-12-16T16:20:00Z" }), written({ writtenTo: "" }),
+                written({ writtenTo: null }), written({})],
+            [true, false, false, false]);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");

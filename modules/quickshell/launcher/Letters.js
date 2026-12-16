@@ -83,22 +83,46 @@ function pile(things) {
         Order.smaller(thing => thing.since)));
 }
 
-// Whether he has answered the ask `want` names, which says `says` (TalkAnswers.js's
-// asksOf) where it says: one of the answers the shell keeps for its session (`list`,
-// Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's sameAsk tells it,
-// stands answered, which it does once the node has put it in the session's inbox, and
-// isn't one its session said it took nothing of. So the ask leaves the pile at the
-// node's word and never at his Return (E6N55C, 2026-12-16: "at the node's word that
-// his answer is in the session's inbox, not at his Return; a failed send leaves the
-// card with why on the foot"), whichever row or place gave the answer, and is back
-// where its session took nothing of it, asks something else or asks again. For You's
-// count reads the same test, so the two can't part (Y2YBTS and 0AC8C136, the same
-// day).
-function answeredBy(list, want, says) {
-    const toIt = one => one?.want === want
-        && (says === undefined || one.says === undefined || one.says === says);
-    return typeof want === "string" && want !== "" && (list ?? []).some(one => toIt(one)
-        && one.stage === "answered" && one.untaken !== true);
+// How long an ask stays its session's after that session is first heard to have taken
+// his answer. Its want says it's written to (`writtenTo`) before its receipt is written,
+// but the two reach the shell by two roads, the want by the node and a link's pace, ten
+// seconds where it moves alone, the receipt by its inbox, and nothing orders them
+// (LNDDM0, 2026-12-16: "keep a taken answer out a few seconds more"). Without it the
+// letter came back between the two and left again, the blink E6N55C ruled out the same
+// day; a reply that ends inside it has its letter back that much late, nothing worse.
+const TAKEN_HOLDS_MS = 20_000;
+
+function takenHolds() {
+    return TAKEN_HOLDS_MS;
+}
+
+// Whether what a session asks (`asked`: its want's id, what it `says` as TalkAnswers.js's
+// asksOf has it, and its `writtenTo`) waits on that session and on him no more, at
+// `nowMs`. It does while the want says he has written to it, in the card, a Talk or its
+// own window, which its session says until its reply settles the ask (LNDDM0 and VV0WMB,
+// 2026-12-16). And while one of the answers the shell keeps for the session
+// (`heard.list`, Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's
+// sameAsk tells it, stands answered, which it does once the node has put it in the
+// session's inbox, isn't one its session took nothing of, and is yet to be taken or was
+// first heard taken (`heard.took`, when, by the talk it named) inside TAKEN_HOLDS_MS. So the ask leaves the pile at the node's word and never at his
+// Return (E6N55C, 2026-12-16: "at the node's word that his answer is in the session's
+// inbox, not at his Return; a failed send leaves the card with why on the foot"),
+// whichever row or place gave the answer, and is back where its session took nothing
+// of it, asks something else, or took it and asks the same again: its count of
+// raisings doesn't move then, so only the answer's being taken and the want's saying
+// written to no more tell that from the ask he answered. For You's count reads the
+// same test, so the two can't part (Y2YBTS and 0AC8C136, the same day).
+function withSession(heard, asked, nowMs) {
+    if (typeof asked?.writtenTo === "string" && asked.writtenTo !== "") {
+        return true;
+    }
+    const toIt = one => one?.want === asked.want
+        && (asked.says === undefined || one.says === undefined || one.says === asked.says);
+    const since = one => heard.took?.[one.talk];
+    const his = one => since(one) === undefined || nowMs - since(one) < TAKEN_HOLDS_MS;
+    return typeof asked?.want === "string" && asked.want !== ""
+        && (heard.list ?? []).some(one => toIt(one) && one.stage === "answered"
+            && one.untaken !== true && his(one));
 }
 
 // The names of the pile as it's held while the launcher is open: those it
