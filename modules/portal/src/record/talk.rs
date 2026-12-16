@@ -13,10 +13,10 @@
 //! tool it called, so an entry is its parts. What a tool printed
 //! and the summary the model was given are held as far as the
 //! line says them: a node says another machine's entries lean,
-//! and those come short of both. Of what a tool printed an entry
-//! says which it holds (`Printed`), so whoever draws a call never
-//! shows one a node said lean as one that printed nothing. What
-//! the model thought is held
+//! and those come short of both. An entry says which it came as
+//! (`Came`), so whoever draws a call never shows one a node said
+//! lean as one that printed nothing, and knows which entry gains
+//! by being asked for whole. What the model thought is held
 //! whole from a log here, and from a node as far as the far
 //! machine's harness keeps it in a lean entry, which one from
 //! before 2026-12-14 doesn't. A picture is held as that it was
@@ -45,6 +45,8 @@ pub struct Entry {
     /// When it was written, in milliseconds since 1970 began, where
     /// the log kept that.
     pub at: Option<i64>,
+    /// How much of what its log holds of it this is.
+    pub came: Came,
     /// What it holds, in the order it does: none for most, which
     /// are the harness's own notes of a session.
     pub parts: Vec<Part>,
@@ -99,15 +101,29 @@ pub enum Part {
     Halted { failed: bool, said: String },
 }
 
+/// How much of what its log holds of it an entry came with: the
+/// one place that says an entry is short, whichever part of it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    /// All a record holds of an entry.
+    Whole,
+    /// As a node says another machine's entries: short of
+    /// whatever the far machine's harness leaves out of a lean
+    /// one, which is what a tool printed (none of a call that
+    /// passed, and of one that failed its start), all but the
+    /// start of each long thing a call was given, and a
+    /// summary's words. The log on the session's machine holds
+    /// the rest, and the entry asked for whole comes with it.
+    Lean,
+}
+
 /// What a tool printed for a call, as far as an entry holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Printed {
-    /// All of it, which is nothing where the tool printed none.
+    /// All the entry's line says of it, which is nothing where
+    /// the tool printed none: of an entry that came lean, as
+    /// little as such a line says.
     Whole(String),
-    /// What a node's lean entry says of it: none of a call that
-    /// passed, and of one that failed its start. The log on the
-    /// session's machine holds the rest.
-    Lean(String),
     /// Its start, where an entry asked for whole printed more
     /// than one is held to ([`PRINT`]): `more` bytes of it follow
     /// in the log on the session's machine.
@@ -123,7 +139,7 @@ pub const PRINT: usize = 256 * 1024;
 impl Printed {
     /// What is held of it.
     pub fn held(&self) -> &str {
-        let (Self::Whole(held) | Self::Lean(held) | Self::Cut { held, .. }) = self;
+        let (Self::Whole(held) | Self::Cut { held, .. }) = self;
         held
     }
 }
@@ -149,14 +165,9 @@ impl Entry {
         self
     }
 
-    /// This entry as one a node said lean: what a tool printed in
-    /// it is held as far as such an entry says it.
+    /// This entry as one a node said lean.
     pub(in crate::record) fn lean(mut self) -> Self {
-        for part in &mut self.parts {
-            if let Part::Result { printed, .. } = part {
-                *printed = Printed::Lean(printed.held().to_owned());
-            }
-        }
+        self.came = Came::Lean;
         self
     }
 
@@ -179,6 +190,7 @@ impl Entry {
             id: id.to_owned(),
             follows: follows.map(str::to_owned),
             at: stamps.into_iter().find_map(moment),
+            came: Came::Whole,
             parts: held(&entry),
         })
     }
@@ -396,6 +408,7 @@ mod tests {
             id: "e2".to_owned(),
             follows: Some("e1".to_owned()),
             at: Some(1_796_938_819_568),
+            came: Came::Whole,
             parts: vec![
                 Part::Thought("He wants the gate run.".to_owned()),
                 Part::Model("I run it.\n\nThen I read it.".to_owned()),
@@ -506,19 +519,21 @@ mod tests {
             }]
         };
         let whole = |held: &str| Printed::Whole(held.to_owned());
-        let short = |held: &str| Printed::Lean(held.to_owned());
         let said = json!([{"type": "text", "text": "one"}, {"type": "text", "text": "two"}]);
         let failed = printed(json!(true), said);
         assert_eq!(parts(failed.clone()), result(true, whole("one\ntwo")));
-        let lean = |line: Value| entry(&line).lean().parts;
-        assert_eq!(lean(failed), result(true, short("one\ntwo")), "its start");
         let passed = printed(Value::Null, Value::Null);
         let none = result(false, whole(""));
         assert_eq!(parts(passed.clone()), none, "one that printed nothing");
-        let unsaid = result(false, short(""));
-        assert_eq!(lean(passed), unsaid, "one a node said short");
-        let typed = entry(&typed("e1", "Run the gate"));
-        assert_eq!(typed.clone().lean(), typed, "no other part is short");
+        // One a node said lean holds what its line says, and
+        // says of itself that the line was short.
+        let read = entry(&passed);
+        assert_eq!(read.came, Came::Whole, "a log's own line");
+        let lean = Entry {
+            came: Came::Lean,
+            ..read.clone()
+        };
+        assert_eq!(read.lean(), lean, "one a node said short");
         let summed = |tokens: Value, summary: Value| {
             json!({"type": "compaction", "id": "e1", "tokensBefore": tokens,
                 "summary": summary})

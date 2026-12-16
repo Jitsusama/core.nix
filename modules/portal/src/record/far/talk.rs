@@ -325,7 +325,7 @@ mod tests {
     use super::*;
     use crate::record::far::newest::tests::{answer, caught};
     use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
-    use crate::record::talk::{Part, Printed, Said, Talk, Why};
+    use crate::record::talk::{Came, Part, Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
 
     /// A stretch as the ids it holds and what is before it.
@@ -574,23 +574,13 @@ mod tests {
     }
 
     #[test]
-    fn what_a_tool_printed_is_held_lean_where_the_reader_says_lean_entries_and_else_whole() {
+    fn an_entry_came_lean_where_the_reader_says_lean_entries_and_else_whole() {
         let printed = |id: &str, follows: Option<&str>| {
             entry(&json!({"type": "message", "id": id, "parentId": follows,
                 "message": {"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
                     "isError": true, "content": [{"type": "text", "text": "exit 2"}]}}))
         };
-        let result = |printed: Printed| {
-            let (tool, call) = ("bash".to_owned(), "c1".to_owned());
-            let failed = true;
-            [Part::Result {
-                tool,
-                call,
-                failed,
-                printed,
-            }]
-        };
-        let lean = result(Printed::Lean("exit 2".to_owned()));
+        let lean = Came::Lean;
         let (one, two) = (printed("e1", None), printed("e2", Some("e1")));
         let three = printed("e3", Some("e2"));
         let answers = vec![
@@ -600,22 +590,21 @@ mod tests {
         ];
         let node = Node::of("talk-afar-printed", answers);
         let (mut afar, newest) = read(&node).expect("a far talk");
-        assert_eq!(newest.entries[0].parts, lean, "its newest");
+        assert_eq!(newest.entries[0].came, lean, "its newest");
         let gained = loop {
             match afar.gained().expect("what the talk gains") {
                 Some(Gained::Entries(entries)) if !entries.is_empty() => break entries,
                 _ => {}
             }
         };
-        assert_eq!(gained[0].parts, lean, "what it gains");
+        assert_eq!(gained[0].came, lean, "what it gains");
         let before = afar.earlier().expect("the talk before");
-        assert_eq!(before.entries[0].parts, lean, "the talk before");
+        assert_eq!(before.entries[0].came, lean, "the talk before");
         // A reader from before the words says each entry whole.
         let all = vec![vec![entering(), out(&one), ENDED.to_owned()]];
         let node = Node::of("talk-afar-printed-whole", all);
         let (_, all) = read(&node).expect("a log said whole");
-        let whole = result(Printed::Whole("exit 2".to_owned()));
-        assert_eq!(all.entries[0].parts, whole, "all of it");
+        assert_eq!(all.entries[0].came, Came::Whole, "all of it");
     }
 
     /// The entries of these numbers, typed, as a reader says them
