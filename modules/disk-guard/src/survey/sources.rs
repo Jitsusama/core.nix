@@ -414,7 +414,7 @@ fn dated_old_enough(path: PathBuf, shortest: f64, world: &World) -> Option<(scra
 /// read once, as there can be tens of thousands of entries to ask of.
 /// A quest a live session works on, as `worked` says, or every quest when
 /// that can't be told, keeps all it left beside `tmp/`, and in `tmp/` what
-/// was written within `scratch::LIVE_QUEST_UNWRITTEN` anywhere in it or
+/// was written within `keeps.live` anywhere in it or
 /// holds work, as `scratch::live_reading` reads it; what goes is read
 /// again just before it does. One a carry took a session of from this
 /// machine, as `here` names it, to another (`carried::holds`) keeps all
@@ -429,6 +429,7 @@ pub(super) fn offer_workspaces(
     path: &Path,
     quests: &Path,
     (worked, here): (&Worked, &Here),
+    keeps: scratch::TempKeeps,
     ledgers: &[PathBuf],
     world: &World,
     offers: &mut Vec<Offer>,
@@ -456,12 +457,9 @@ pub(super) fn offer_workspaces(
         };
         // A quest a live session works on keeps what it wrote lately, what
         // may be found nowhere else, its build roots and all beside tmp/:
-        // only what it left two days unwritten in tmp/ goes.
-        let unwritten = if live {
-            scratch::LIVE_QUEST_UNWRITTEN
-        } else {
-            scratch::QUEST_UNWRITTEN
-        };
+        // only what it left unwritten in tmp/ as long as its source
+        // keeps one for a live session goes, two days unless it says.
+        let unwritten = keeps.unwritten(live);
         let a_profile = |path: &Path| profiles.iter().any(|profile| profile.path == path);
         for (path, link) in scratch::listed_links(&tmp) {
             // A link is dated by itself, which reads next to nothing, and
@@ -469,7 +467,7 @@ pub(super) fn offer_workspaces(
             let kind = if link {
                 Class::QuestRoot
             } else {
-                Class::QuestTemp
+                Class::QuestTemp { keeps: keeps.left }
             };
             let window = dated_after(unwritten, kind, device, world);
             let Some((mut entry, kept)) = old_enough(path, (unwritten, window), world) else {
@@ -488,9 +486,10 @@ pub(super) fn offer_workspaces(
                 continue;
             }
             let size = || sized(&entry.path, entry.written, world);
-            let candidate = scratch::quest_candidate((&entry, link), size, world.awake, world.now);
+            let found = (&entry, link, keeps.left);
+            let candidate = scratch::quest_candidate(found, size, world.awake, world.now);
             if let Some(candidate) =
-                candidate.filter(|found| !live || found.class == Class::QuestTemp)
+                candidate.filter(|found| !live || matches!(found.class, Class::QuestTemp { .. }))
             {
                 let root = resolved(&tmp);
                 // One offered as an earlier survey found it is read

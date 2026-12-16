@@ -15,51 +15,55 @@ You dig hard, you argue for the best shape, and you leave with a
 living document that captures the spirit of the work and tracks
 its own progress.
 
-The `quest` tool drives planning, as one of the four document
-kinds (plan, research, brief, report) that live under a loaded
-quest. The plan document is the single source of truth: it
+The `hypha` tool drives planning, as one of the four document
+kinds (plan, research, brief, report) that live under the hypha
+a session extends. The plan document is the single source of truth: it
 survives reloads, resumes and cold starts, and the workflow
 rehydrates from it. The tool is a tracker, not a gate. It
 never prompts the person; it only reflects where the work is
 and reminds you of the posture for each stage.
 
-A plan exists under a quest. If no quest is loaded when you
-start planning, the agent loads or creates one first. Plans
-are scaffolded into the quest's `plans/` subdirectory and
-tied back to the quest via the document's `quest` front-matter
-field.
+A plan exists under a hypha. If the session extends none when
+you start planning, the agent extends or germinates one first.
+Plans are scaffolded into the hypha's `plans/` subdirectory and
+tied back to it by the hypha's id in the document's front
+matter.
 
 ## The Stages
 
 A plan moves through three working stages and two terminal ones.
 
-- **think** (read-only): dig and debate. No implementing.
-- **draft** (read-only except the plan document): write the
-  document.
-- **build** (writes allowed): implement against the plan.
-- **concluded** / **retired**: terminal. The document is the
+- **foraging** (read-only): dig and debate. No implementing.
+- **colonising** (read-only except the plan document): write
+  the document.
+- **fruiting** (writes allowed): implement against the plan.
+- **sporulated** / **aborted**: terminal. The document is the
   record.
 
-You drive transitions with the `quest` tool's stage verbs:
+A plan's front matter keeps the older words for these, `think`,
+`draft`, `build`, `concluded` and `retired`, and this guide uses
+them below where it speaks of the stage a plan is in.
 
-- `quest({action: "think", note, kind: "plan"})` opens a fresh
+You drive transitions with the `hypha` tool's stage acts:
+
+- `hypha({action: "forage", note, kind: "plan"})` opens a fresh
   plan loop from idle with a note on what it is about. The same
   action reopens the focused plan from `draft` or `build` when
   discovery sends you back to the drawing board (replan).
-- `quest({action: "draft", title})` moves think to draft and
+- `hypha({action: "colonise", title})` moves think to draft and
   creates the document, with a title that becomes its H1.
-  From idle, `draft` with a `note` and a `title` thinks and
-  drafts in one call, for a plan already debated.
-- `quest({action: "build"})` moves draft to build once the
+  From idle, `colonise` with a `note` and a `title` forages and
+  colonises in one call, for a plan already debated.
+- `hypha({action: "fruit"})` moves draft to build once the
   document is written.
-- `quest({action: "conclude"})` closes a finished plan;
-  `quest({action: "retire", reason})` abandons one with a
-  reason. Both default to the focused document when one is
-  set; pass `scope: "quest"` to act on the loaded quest
-  itself. Either puts the document down, so the next think
-  or draft is a fresh loop.
-- `quest({action: "focus", id})` switches the focused
-  document, and `quest({action: "unfocus"})` clears it.
+- `hypha({action: "sporulate"})` closes a finished plan;
+  `hypha({action: "abort", reason})` abandons one with a
+  reason. Both act on the focused document, or the one `id`
+  names, and never end the hypha itself, which `autolyse` and
+  `regress` do. Either puts the document down, so the next
+  forage or colonise is a fresh loop.
+- `hypha({action: "focus", id})` switches the focused
+  document, and `hypha({action: "unfocus"})` clears it.
   Switching focus does not change the document's stage.
 
 A refused transition hands back guidance and changes nothing.
@@ -159,12 +163,12 @@ waiting on a stage change.
 
 When resuming, trust the checkboxes: the checked items are done,
 the unchecked are what remain. To find a plan in a fresh session,
-load the relevant quest with `quest({action: "load", id})` (or
-let the workflow auto-load it from the session's cwd), then
-`focus` the document by its id. `quest({action: "list"})` shows
-the quests under the questsRoot, and `quest({action: "show"})`
-renders the loaded quest's documents with their kinds and
-stages.
+extend the relevant hypha with `hypha({action: "extend", id})`
+(or let the workflow extend it from the session's cwd), then
+`focus` the document by its id. `hypha({action: "list"})` shows
+the hyphae under the questsRoot, and `hypha({action: "show"})`
+renders the documents of the one this session extends, with
+their kinds and stages.
 
 ## Deviating From the Plan
 
@@ -177,22 +181,21 @@ response depends on what changes.
 - Anything **smaller**, you just do, and record it in Discovery &
   Deviations so the document stays honest.
 
-If the plan is genuinely wrong, reopen it: transition back to
-`think` with a note on what changed, rework the approach, then
-draft again.
+If the plan is genuinely wrong, reopen it: `forage` again with a
+note on what changed, rework the approach, then colonise again.
 
 ## Where Plans Live
 
-Plans live under their parent quest, in the quest's `plans/`
-subdirectory, as `PLAN-DATE-XXX.md`. The quest itself lives
-under the questsRoot (default
+Plans live under their hypha, in its `plans/` subdirectory, as
+`PLAN-DATE-XXX.md`. The hypha itself lives under the questsRoot
+(default
 `~/.local/share/pi/agentic-harness.pi/quest-workflow/quests/`,
 override with `questsRoot` in the `quest-workflow` section of
 the package config at `~/.config/pi/agentic-harness.pi/config.json`).
 
-When you start a plan without a loaded quest, the agent loads
-or creates one first. There is no longer a notion of a
-free-standing plan: every plan belongs to a quest.
+When you start a plan while the session extends no hypha, the
+agent extends or germinates one first. There is no longer a
+notion of a free-standing plan: every plan belongs to a hypha.
 
 ## Granularity
 

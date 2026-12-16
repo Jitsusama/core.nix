@@ -22,9 +22,24 @@ would miss what another binds over it.
   the private keys it empties, and where it keeps pi's own file tools
   from.
 - **`fence-command.ts`**: the shell text that runs a command in the
-  fence, with every variable exported but those naming the desktop,
-  its doors to Nix, SSH's agent and GitHub, and the fence's own
-  `wl-copy` and `wl-paste` ahead on the path.
+  fence, with every variable exported but those naming the desktop
+  and those holding the model gateway's key, bubblewrap itself
+  started in a shell that has dropped that key, its doors to Nix,
+  SSH's agent and GitHub, and the fence's own `wl-copy` and
+  `wl-paste` ahead on the path.
+- **`fence-gateway-key.ts`**: the variables the model gateway's key
+  goes under, which no command in the agent fence is handed on Linux
+  or a Mac: the harness's own two, those `keyVariables` in the
+  config's `host` section tells of a launcher (told by the one
+  reading of the machine's config that tells its hidden rows, and
+  kept once told while the process runs), and those a budget laid
+  whose name says a credential, read from `PI_BUDGET_KEYS` by the
+  shell as the command starts; a budget's region or address stays.
+  A run through `pi-fence --kind strict` on a Mac is handed what it
+  was. A `pi` typed in a fenced shell finds no key, so where no
+  model relay on loopback holds it, the subagent tool is how a fenced
+  session has another pi answer. The sentence a fenced session is
+  told of its environment is kept here too.
 - **`fence-args-file.ts`**: bubblewrap's arguments in a file it
   reads through `--args`, and the git folders the after-check guards
   in another, among the fence's copies in the runtime folder, so a
@@ -200,6 +215,15 @@ would miss what another binds over it.
   a sandbox-exec profile, rule for rule, mach services allowed only
   by name, its own processes, the sockets and ports it is given, and
   the Mac's own secrets hidden.
+- **`fence-node-folders.ts`**: the folders a Mac's node serves its
+  sockets in, the node's own in the account's cache folder and in its
+  temporary one, named as the system names them for the Mac's fence,
+  which makes them first and keeps them from a command's writes, and
+  for the work sweep's rule, which lets a node's word free a tree only
+  asked at a socket there. A run whose fence can't keep them is
+  refused: getconf named no folder, an account folder's own name is a
+  link, or a node folder's name holds no folder or one spelled
+  otherwise on the disk.
 - **`fence-builders.ts`**: the builders' runtime folders inside the
   fence, read-only and without the cloud token nix-offload's lenders
   hold, since Nix finds its builders elsewhere and `nix-offload there`

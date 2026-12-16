@@ -201,7 +201,7 @@ lib/internal/session/own-lines-count-text.ts 1
 lib/internal/shell/shell-habits.ts 2
 lib/internal/void-owner.ts 8
 lib/mesh/attention.ts 1
-lib/mesh/end.ts 4
+lib/mesh/end.ts 2
 lib/mesh/hub-from-use.ts 5
 lib/mesh/hyphae.ts 1
 lib/mesh/led-areas.ts 1
@@ -231,11 +231,10 @@ scripts/pi-sweep.ts 2
 scripts/purpose-count.ts 2
 scripts/stamp-quest-realms.ts 2
 skills/github-pr-format/SKILL.md 1
-skills/planning-guide/SKILL.md 24
-skills/quest-convention/SKILL.md 138
-skills/quest-format/SKILL.md 89
+skills/hypha-convention/SKILL.md 3
+skills/hypha-format/SKILL.md 9
+skills/planning-guide/SKILL.md 2
 skills/result-query-guide/SKILL.md 1
 skills/review-guide/SKILL.md 1
 skills/session-log-guide/SKILL.md 1
 skills/subagent-fleet-guide/SKILL.md 2
-skills/work-guide/SKILL.md 11

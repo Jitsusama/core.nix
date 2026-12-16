@@ -4,6 +4,7 @@
 //! stands, its slices, and what it leaves to other machines.
 
 use crate::link::messages::sent::held_back::HELD_FOR;
+use crate::link::messages::sent::leaves::Leaves;
 use crate::link::tally::Counted;
 use crate::link::{
     End, heard_over_a_link, millis, names, now, said_by_a_node, said_by_the_node_of,
@@ -486,6 +487,9 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
+                // One that waits on the judge of what leaves is no
+                // line to read back: its mark's landing sends it.
+                Some(body) if self.line_leaves(&id, &body) != Leaves::Goes => {}
                 Some(body) if said_by_a_node(&body) && !said_by_the_node_of(&body, &self.here) => {}
                 Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),

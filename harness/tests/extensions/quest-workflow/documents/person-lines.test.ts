@@ -4,50 +4,30 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
+import { describe, expect, it } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
 	keepLine,
 	readLines,
 } from "../../../../lib/internal/quest/documents/person-lines.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard, journeyOf, refused, succeeded } from "../_helpers.ts";
-
-let tmpRoot: string;
-const envGuard = createEnvGuard();
+import { fakeCtx, journeyOf, refused, succeeded } from "../_helpers.ts";
+import { buildState, fixture } from "../support/verbs.ts";
 
 const WORDS = "the rudder still sticks at full lock.\nwhere did this get lost?";
 const SUM = createHash("sha256").update(WORDS, "utf8").digest("hex");
 
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: {
-			getSessionId: () => undefined,
-			isPersisted: () => false,
-			getEntries: () => [],
-		},
-	} as unknown as Parameters<typeof handle>[2];
+/** A session over the test's own quests root, and the verbs it runs. */
+function session() {
+	const state = buildState();
+	const run = (params: Parameters<typeof handle>[3]) =>
+		handle(state, fakePi(), fakeCtx(fixture.root), params);
+	return { state, run };
 }
-
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "lines-"));
-});
-afterEach(() => {
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
 
 /** A session with a quest loaded that holds one line of the person's. */
 async function questWithLine() {
-	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
-	const run = (params: Parameters<typeof handle>[3]) =>
-		handle(state, fakePi(), fakeCtx(), params);
+	const { state, run } = session();
 	succeeded(await run({ action: "create", title: "Mend the Skiff's Rudder" }));
 	const dir = state.questDir ?? "";
 	keepLine(
@@ -94,9 +74,7 @@ describe("reading a quest's lines", () => {
 	});
 
 	it("says a quest that holds none holds none", async () => {
-		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
-		const run = (params: Parameters<typeof handle>[3]) =>
-			handle(state, fakePi(), fakeCtx(), params);
+		const { state, run } = session();
 		succeeded(await run({ action: "create", title: "An Empty Quest" }));
 
 		const { message } = succeeded(await run({ action: "lines" }));

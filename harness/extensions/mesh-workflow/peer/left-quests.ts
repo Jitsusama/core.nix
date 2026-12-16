@@ -19,6 +19,7 @@ import {
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { keepLanding, landingKept } from "../../../lib/mesh/landing-history.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
+import { cameBy } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepLeftAsked,
 	keptOfLeft,
@@ -31,7 +32,7 @@ import {
 	takeLeftTurn,
 } from "../../../lib/mesh/looks/left-quests.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
+import { changesKeptHere } from "../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
 	keepJudged,
@@ -89,7 +90,7 @@ interface There {
 }
 
 /** A quest's id, as a presence's list of what it owns holds one. */
-const QUEST = /^QEST-\d{8}-[A-Z0-9]+$/;
+const QUEST = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
 
 /**
  * The quests a session is on: the one its presence names, any it
@@ -145,6 +146,7 @@ async function judgeLeft(
 		{
 			said: await landingKept(turn.history, change.url, refOf(change, label)),
 			byFault: wentByFault(change.file),
+			...cameBy(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
@@ -230,7 +232,7 @@ export async function takeLeftQuests(
 			if (still.quests.has(one.quest)) continue;
 			try {
 				const changes = asked.includes(one.quest)
-					? ownChanges(turn.dir, one.quest)
+					? changesKeptHere(turn.dir, one.quest)
 					: one.changes;
 				answered ||= changes.some((change) => change.stands?.readAt === now);
 				for (const change of toJudge(changes, now)) {

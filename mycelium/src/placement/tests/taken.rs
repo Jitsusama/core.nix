@@ -1,9 +1,12 @@
 //! What is taken of the cores of a machine that costs money: what it
 //! measures busy, and none free past its line.
 
-use super::{Because, Machine, Starts, because, cores, cores_taken, machine, now, with_runs};
+use super::{
+    Because, Machine, Starts, because, cores, cores_free, cores_taken, machine, now, with_runs,
+};
 
 mod asked;
+mod placed;
 
 /// Kestrel, of eight cores and costing money, whose one run in hand
 /// said `said` cores and whose run waiting, where one does, `waiting`,
@@ -12,6 +15,21 @@ fn paid(said: u32, waiting: Option<u32>, busy: Option<f64>) -> Machine {
     let mut kestrel = with_runs(machine("kestrel", "linux", 60, &[]), said, waiting, busy);
     kestrel.declared.as_mut().expect("declared").costs_money = true;
     kestrel
+}
+
+/// `machine` lent whole to a bench, so its queue takes no run beside.
+fn lent_whole(mut machine: Machine) -> Machine {
+    machine.room.as_mut().expect("a room").lent = Some(crate::room::Lent {
+        to: "bench".to_owned(),
+        until: "2026-10-29T07:00:00Z".to_owned(),
+    });
+    machine
+}
+
+/// `machine` last heard at `at`.
+pub(crate) fn heard_at(mut machine: Machine, at: jiff::Timestamp) -> Machine {
+    machine.room.as_mut().expect("a room").said_at = at.to_string();
+    machine
 }
 
 /// `machine` with no run in hand, running or waiting.
@@ -185,13 +203,19 @@ fn a_paid_machine_counts_its_runs_waiting_and_one_core_for_a_run_in_hand() {
         short(1),
         "and that one only for what the cores busy and those waiting leave"
     );
+    // F40 of council 000009 of #12755: six taken, three of them busy.
+    assert_eq!(
+        lacks(&paid(0, Some(3), Some(0.4)), 1),
+        FITS,
+        "its line is on the cores busy, three, and not on the six taken: its own is six"
+    );
     let mut only_waiting = paid(0, Some(0), Some(0.0));
     let room = only_waiting.room.as_mut().expect("a room");
     room.in_hand.as_mut().expect("its runs in hand").running = 0;
     assert_eq!(
         cores_taken(&only_waiting, now()),
         Some((8, 1.0)),
-        "a run that waits and said no cores is in hand, and takes one"
+        "a room whose counts part, a run waiting and no cores for it, still holds a run"
     );
 
     let asleep = paid(8, None, Some(0.0));

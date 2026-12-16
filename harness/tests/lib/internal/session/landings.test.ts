@@ -170,6 +170,29 @@ describe("a landing said on the bus", () => {
 		});
 		expect(heard[1]).not.toHaveProperty("url");
 	});
+
+	// A line that only says there is nothing to read is one more to
+	// read (WCJQSG, 16 December), so the one word that says so is kept
+	// as no line at all.
+	it("keeps no line for the person where theirs is the one word nothing", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{ ref: "core.nix#2140", what: "x", person: " Nothing. " },
+			noon,
+		);
+		sayLanded(
+			events,
+			{ ref: "core.nix#2141", what: "x", person: "Nothing rings twice." },
+			noon,
+		);
+
+		expect(heard[0]).not.toHaveProperty("person");
+		expect(heard[1]).toMatchObject({ person: "Nothing rings twice." });
+	});
 });
 
 describe("the landings standing", () => {
@@ -459,6 +482,19 @@ describe("a landing nobody who merged it said", () => {
 		expect(isLanding({ ...untold, byFault: "yes" }), "a word for it").toBe(
 			false,
 		);
+	});
+
+	// A keeper's loop merged it and found no line of its writer's: the
+	// road's silence, counted apart from a session's.
+	it("says a loop merged it only where it is untold", () => {
+		const merge = { ref: "core.nix#1", what: "x", byLoop: true } as const;
+
+		const untold = sayLanded(bus(), { ...merge, untold: true }, noon);
+
+		expect(untold).toMatchObject({ untold: true, byLoop: true });
+		expect(isLanding(untold), "a landing still").toBe(true);
+		expect(sayLanded(bus(), merge, noon)).not.toHaveProperty("byLoop");
+		expect(isLanding({ ...untold, byLoop: 1 }), "a number for it").toBe(false);
 	});
 });
 

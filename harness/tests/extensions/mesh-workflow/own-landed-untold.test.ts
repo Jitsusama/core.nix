@@ -31,6 +31,7 @@ import { keepLanding, kept } from "../../../lib/mesh/landing-history.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
+	saidElsewhereBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -65,9 +66,9 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** The quest's change, found merged onto trunk as `stands` says. */
-function merged(stands: Partial<Stands> = {}): void {
-	keepProposed(dir, QUEST, [PULL]);
+/** The quest's change, kept in `into`, found merged onto trunk as `stands` says. */
+function merged(stands: Partial<Stands> = {}, into = dir): void {
+	keepProposed(into, QUEST, [PULL]);
 	const [change] = ownChanges(dir, QUEST);
 	if (change === undefined) throw new Error("the change is not kept");
 	keepStands(change, {
@@ -154,6 +155,21 @@ describe("a change found on trunk that nobody said landed", () => {
 
 		expect(second.landings).toEqual([]);
 		expect(second.told).toEqual([]);
+	});
+
+	// Its own machine says it landed; said from every machine that reads
+	// its file, one landing would be told as many times as it has readers.
+	it("is never said from here where another machine said it proposed the change", async () => {
+		merged({}, saidElsewhereBeside(dir));
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect([
+			ownChanges(dir, QUEST).map((one) => [one.url, one.stands?.onTrunk]),
+			landings,
+			told,
+		]).toEqual([[[PULL, true]], [], []]);
 	});
 
 	it("is left unsaid until ten minutes have passed since it merged", async () => {
@@ -286,5 +302,44 @@ describe("a queued change whose landing a session kept a line for", () => {
 		expect(later.landings.map((one) => one.person)).toEqual([
 			"Try the count on the home page.",
 		]);
+	});
+});
+
+describe("a change a keeper's loop merged for its writer", () => {
+	// No note of this machine's is in hand: the line came with the
+	// merge commit, so a session of the quest on any machine says it.
+	it("is said with the line the loop copied, and its session is told nothing", async () => {
+		merged({
+			byLoop: { person: "The writer's own line.", noticeKind: "interest" },
+		});
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			expect.objectContaining({
+				person: "The writer's own line.",
+				noticeKind: "interest",
+				undo: `git revert -m 1 ${COMMIT}`,
+			}),
+		]);
+		expect(landings[0]).not.toHaveProperty("untold");
+		expect(told, "nothing is left for its reply to say").toEqual([]);
+	});
+
+	it("is said untold as the loop's where no line came with it, and its session told", async () => {
+		merged({ byLoop: {} });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			expect.objectContaining({
+				person: UNTOLD_LINE,
+				untold: true,
+				byLoop: true,
+			}),
+		]);
+		expect(told, "its reply says what the line would have").toHaveLength(1);
 	});
 });

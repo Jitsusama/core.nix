@@ -32,16 +32,29 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
 ```
 
-With `--beside N` each worker's node also keeps a way of its own to
-the `N` workers named next after it, the last going round to the
-first, as machines made beside each other link. With one fewer than
-there are machines every worker dials every other, and each pair is
-dialled from both ends, as cloud machines given each other's lines
-are. With none the realm is a star: a worker links the person's node
-alone. Two workers that dial each other take each other's link over
-again and again, and a link that began again counts what it sent
-anew, so the workers' bytes read low there. The table counts those
-takeovers from the workers' logs, all summed; a star has none.
+With `--beside N` each worker's node also dials the `N` workers
+named next after it, the last going round to the first, as machines
+made beside each other link. With one fewer than there are machines
+every worker dials every other, and each pair is dialled from both
+ends, as cloud machines given each other's lines are. With none the
+realm is a star: a worker links the person's node alone.
+
+A worker is given those workers as a fleet's are given each other:
+as lines of a file of SSH links (`--ssh-file`), with a stand-in for
+`ssh` first on its search path that runs the far worker's
+`mycelium link` as a login there would. Neither then holds the other
+as a worker of its own, and the later-named of a pair rests on the
+other's dial once one link took the other over. No key is pinned to
+a name here: the stand-in reaches a machine by its name alone.
+
+With `--beside-by program` each is given the others as a maker is
+given the machines it made (`--via`), which no machine of a fleet is
+given another. Each then holds the other as a worker of its own, no
+pair rests, and the two take each other's link over again and again;
+a link that began again counts what it sent anew, so the workers'
+bytes read low there. It is kept to read that case, and its figures
+are of no fleet. The table counts takeovers from the workers' logs,
+all summed; a star has none.
 
 ```sh
 nix develop -c cargo bench --bench grown -- \
@@ -77,15 +90,19 @@ may write, since a node refuses a mesh that one may.
 - `main.rs`: what is asked, and one size run from the home laid to the
   node stopped.
 - `home.rs`: the home a node runs over, the node as a process, and what
-  it holds read from `/proc`.
+  it holds read from `/proc`, with what the machine's processors and
+  this bench's own process took beside it.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
 - `crossed.rs`: what crossed the links of a spread realm while it
   was held, as each node counts what it sent (`mycelium health`):
   the bytes a second the person's own line would carry were the
-  workers elsewhere, and how much of what the person's node sent was
-  one worker's words passed on to another.
+  workers elsewhere and linked to it alone, and how much of what the
+  person's node sent was one worker's words passed on to another.
+  Each node says its links' bytes by machine, so what the workers
+  sent the person's node is said apart from what they sent each
+  other.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `passing.rs`: cells that come and go beside a spread realm's
@@ -98,17 +115,20 @@ may write, since a node refuses a mesh that one may.
   message took to reach the cells it was for, and how much the node
   sent. With `--hosted` a cell on a person's machine keeps a feed
   of sessions beside its watch, as a conversation a host holds does,
-  counted apart. With `--watches messages` a cell on a person's
-  machine asks its watch for messages alone, as a session by itself
-  asks once its harness says the word; with none it asks for every
-  session too, so one build measures both.
+  counted apart. A cell on a person's machine asks its watch for
+  messages alone, as a session by itself asks; with
+  `--watches sessions` it asks for every session too, as a harness
+  older than that word did, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
   launcher and the terminal make, asked each minute and timed. The
   swarm's health is followed meanwhile as its service does, a count
   each minute kept for the person's node to serve, and both the count
   afresh and the one kept are held to two seconds.
 - `bounds.rs`: a measure, its bound and where the bound is from, the
-  table, the count and the result file.
+  table, the count and the result file. Every node of a run is on
+  one machine, so a row is also held to that machine having
+  processors to spare: where it had none the count says so, since
+  what is past its bound there may be the machine's.
 
 ## What It Leaves Out
 

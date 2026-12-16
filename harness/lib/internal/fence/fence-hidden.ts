@@ -58,7 +58,12 @@
  * row to). The other kind of sealed cookie opens with a password
  * built into Chrome, so only the profile's hide keeps those. pi reads
  * both in its own process, outside the fence (`extract.ts` beside
- * it), and the browser a tool drives has a profile of its own. What
+ * it), and the browser a tool drives has a profile of its own, in a
+ * folder of pi's state hidden whole beside the copy of Chrome's
+ * cookie file pi queries (`../../core/web/sealed.ts`, which says why
+ * each lies there and what stays open): both lay in the temporary
+ * folder, a loaded hypha's scratch, where every fenced command reads
+ * and writes. What
  * an honest fenced command loses: a program run there to read a
  * profile finds the folder empty and sealed, with no word why; and a
  * Chrome started there, with whatever profile, dies as it starts
@@ -83,11 +88,7 @@
  * environment, a copy of a profile kept beside it under another name
  * (as a machine moving the folder to a volume of its own keeps one
  * for some days), or a browser's cache, which holds pages fetched
- * while signed in. The profile of the browser a tool drives lies in
- * pi's temporary folder with the person's cookies for each address
- * it opened, and pi's reader copies Chrome's cookie file there for
- * the length of one query: both read by a fenced command until they
- * move under a hidden folder. A session whose own commands run
+ * while signed in. A session whose own commands run
  * strict lays no hide, so one reads no profile but learns each
  * file's name and size. What Firefox keeps beside its profiles
  * stays to read.
@@ -207,6 +208,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import { keyVariablesTold } from "./fence-gateway-key.ts";
 import { broadRow, fencesOwn, type OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
@@ -282,9 +284,17 @@ export const FENCE_HIDDEN = readFenceHidden(
  * the one caller that judges by them all the same
  * (`../sandbox/session-file-fence.ts`); a link's refusal carries
  * none, since rows read through such a link may be a command's own.
+ * The same reading tells `keyVariables`, the variables its `host`
+ * section says the model gateway's key goes under, the config home
+ * named elsewhere telling its own beside them, so a fence that hands
+ * on none of them (`fence-gateway-key.ts`) reads no config again.
  */
 export type MachineHidden =
-	| { readonly places: readonly HiddenPlace[]; readonly from: string }
+	| {
+			readonly places: readonly HiddenPlace[];
+			readonly from: string;
+			readonly keyVariables?: readonly string[];
+	  }
 	| { readonly refused: string; readonly read?: readonly HiddenPlace[] };
 
 /** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
@@ -423,8 +433,9 @@ export function machineHidden(
 		};
 	}
 	const elsewhere = otherConfig(home, ask.env ?? process.env);
-	if (elsewhere !== undefined) {
-		const other = settledHidden(load(elsewhere));
+	const beside = elsewhere === undefined ? undefined : load(elsewhere);
+	if (elsewhere !== undefined && beside !== undefined) {
+		const other = settledHidden(beside);
 		const names =
 			other.unread === undefined
 				? other.places.length > 0
@@ -478,7 +489,16 @@ export function machineHidden(
 			read: settled.places,
 		};
 	}
-	return { places: settled.places, from: loaded.path };
+	const keyVariables = [
+		...keyVariablesTold(loaded),
+		...(beside === undefined ? [] : keyVariablesTold(beside)),
+	];
+	return {
+		places: settled.places,
+		from: loaded.path,
+		// Said only where a config tells one, as most tell none.
+		...(keyVariables.length > 0 ? { keyVariables } : {}),
+	};
 }
 
 /**

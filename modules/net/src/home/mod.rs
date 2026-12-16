@@ -3,7 +3,7 @@
 //! network's views are (../views). The network keeps what is about the
 //! network: links, addresses and traffic. Home keeps what a device is for:
 //! a thermostat's mode and set points, a TV's power, keys and apps, whether
-//! a game console is here or away. Each place
+//! a game console is here or away, a printer's ink and pages. Each place
 //! names its device's id, its entry on the network, so the two link both
 //! ways.
 //!
@@ -17,11 +17,11 @@
 //! home devices NAME mode WORD      set a thermostat's mode (homekit/)
 //! home devices NAME heat|cool °C   set a thermostat's set point (homekit/)
 //! home devices NAME read           ask a thermostat now (homekit/)
-//! home devices NAME pair|forget    pair a HomeKit accessory, or unpair it
-//! home devices NAME press KEY      press a key on a TV's remote (television/)
-//! home devices NAME apps ...       a TV's apps, or open or close one
+//! home devices NAME pair|forget    pair a HomeKit accessory or Apple TV; unpair an accessory
+//! home devices NAME press KEY      press a key on a TV's or Apple TV's remote
+//! home devices NAME apps ...       a TV's apps, or open or close one; an Apple TV's, or open one
 //! home devices NAME wake           wake a TV from standby
-//! home devices NAME power WORD     set a TV on or to standby
+//! home devices NAME power WORD     set a TV or Apple TV on or to standby
 //! ```
 //!
 //! The same commands answer as `net home`, so the network's help leads
@@ -45,9 +45,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use terminal_kit::failure::shell_word;
 
+use crate::companion;
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
-use crate::model::{Device, Network, Offline, Role, ScreenApp};
+use crate::model::{Device, Ink, Network, Offline, Role, ScreenApp};
 use crate::views::answered;
 
 /// How far a set point moves at a step, in °C: half a degree, as a
@@ -64,6 +65,10 @@ pub enum Kind {
     /// with no control yet: a Switch or a Steam Deck says only whether
     /// it's here.
     GameConsole,
+    /// A printer, with no control yet: it says what it's doing, its ink
+    /// and the pages it has printed, read from its own pages (hp).
+    /// Printing or changing a setting waits on Joel's yes.
+    Printer,
 }
 
 impl Kind {
@@ -74,6 +79,7 @@ impl Kind {
             Self::Thermostat => "thermostat",
             Self::Television => "TV",
             Self::GameConsole => "game console",
+            Self::Printer => "printer",
         }
     }
 }
@@ -129,6 +135,27 @@ const TELEVISION_KEYS: [(&str, &[&str]); 3] = [
     ("input", &["source"]),
 ];
 
+/// An Apple TV's keys, by the control each is in, as its `press` names
+/// them (src/companion/remote.rs's `KEYS`): its remote has no mute and no
+/// source, and its power is set rather than pressed, as a TV's is.
+const APPLE_TV_KEYS: [(&str, &[&str]); 2] = [
+    ("volume", &["volume-down", "volume-up"]),
+    (
+        "remote",
+        &[
+            "up", "down", "left", "right", "ok", "back", "home", "play", "pause",
+        ],
+    ),
+];
+
+/// Its keys as the controls that press them.
+fn keys(declared: &[(&'static str, &[&'static str])]) -> impl Iterator<Item = Control> {
+    declared.iter().map(|&(name, keys)| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    })
+}
+
 /// A device in the house, as Home shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Place<'a> {
@@ -150,9 +177,9 @@ pub struct Place<'a> {
     pub last_on: Option<u64>,
 }
 
-/// The device as a place in the house, a thermostat, a TV or a game
-/// console, or none for one that is only on the network, as an eero or a
-/// laptop is.
+/// The device as a place in the house, a thermostat, a TV or an Apple
+/// TV, a game console or a printer, or none for one that is only on the network, as
+/// an eero or a laptop is.
 #[must_use]
 pub fn place(device: &Device) -> Option<Place<'_>> {
     let (kind, answering, read_at, controls) = if let Some(thermostat) = &device.thermostat {
@@ -198,18 +225,30 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
                 .filter(|_| television.answering)
                 .map(|app| app.id.clone()),
         });
-        controls.extend(TELEVISION_KEYS.iter().map(|&(name, keys)| Control::Keys {
-            name,
-            keys: keys.to_vec(),
-        }));
+        controls.extend(keys(&TELEVISION_KEYS));
         (
             Kind::Television,
             television.answering,
             device.read_at,
             controls,
         )
+    } else if companion::is_apple_tv(device) {
+        // It answered AirPlay this minute, or it wouldn't be one. Its power
+        // is asked only as it's set, so none stands now; its apps are asked
+        // only as they're listed, so its rows hold none.
+        let mut controls = vec![Control::Choice {
+            name: "power",
+            choices: POWER.to_vec(),
+            now: None,
+        }];
+        controls.extend(keys(&APPLE_TV_KEYS));
+        (Kind::Television, true, device.read_at, controls)
     } else if device.roles.contains(&Role::GameConsole) {
         (Kind::GameConsole, true, device.read_at, Vec::new())
+    } else if device.roles.contains(&Role::Printer) {
+        // A printer's block is there only where it answered this minute.
+        let answering = device.printer.is_some();
+        (Kind::Printer, answering, device.read_at, Vec::new())
     } else {
         return None;
     };
@@ -237,17 +276,15 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 
 /// Every game console away from the network, in the record's order, each
 /// with when it was last on, so one put away reads as away rather than
-/// gone (src/model/offline.rs). One a device on the network is
-/// (`Offline::is`) is on, whatever eero's list of those off still says.
-/// The holder needn't be a place, so on a doubt a console is hidden
-/// rather than listed twice. One listed twice is away once, the first,
-/// which the record puts last on first: each place is one row of one key
-/// in the launcher, which would keep only the last of two. eero's fold
-/// drops both where the record is made, so every reader of it agrees;
-/// these hold for a record an older net wrote.
+/// gone (src/model/offline.rs). One a device on the network holds
+/// (`Offline::held_by`) is on, whatever eero's list of those off still
+/// says. eero's fold drops one an eero device holds, and one listed
+/// twice, where the record is made; this also hides one held by a device
+/// another source names, which the fold never sees. The holder needn't
+/// be a place, so on a doubt a console is hidden rather than listed
+/// twice.
 #[must_use]
 pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
-    let mut listed: Vec<&str> = Vec::new();
     network
         .offline
         .iter()
@@ -256,12 +293,7 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
             !network
                 .devices
                 .iter()
-                .any(|device| off.is(&device.id, &device.macs))
-        })
-        .filter(|off| {
-            let first = !listed.iter().any(|id| id.eq_ignore_ascii_case(&off.id));
-            listed.push(&off.id);
-            first
+                .any(|device| off.held_by(&device.id, &device.macs))
         })
         .map(|off| {
             let place = Place {
@@ -308,17 +340,29 @@ fn said(network: &Network, place: &Place, device: &Device) -> Value {
     let mut answer = json!(place);
     let figures = match place.kind {
         Kind::Thermostat => json!(device.thermostat),
-        Kind::Television => json!(device.television),
-        Kind::GameConsole => console_figures(device.vendor.as_deref(), device.model.as_deref()),
+        Kind::Television => device.television.as_ref().map_or_else(
+            || made(device.vendor.as_deref(), device.model.as_deref()),
+            |television| json!(television),
+        ),
+        Kind::GameConsole => made(device.vendor.as_deref(), device.model.as_deref()),
+        Kind::Printer => json!(device.printer),
     };
     answer["figures"] = figures;
     answer["network"] = json!(entry(network, device));
     answer
 }
 
-/// A game console's figures: who made it and what model it is, which is
-/// all the network says of one.
-fn console_figures(vendor: Option<&str>, model: Option<&str>) -> Value {
+/// Whether a printer judges a cartridge low, as it says low or very low,
+/// the one thing of a printer's both the rows and the views say to act on.
+fn ink_low(ink: &Ink) -> bool {
+    ink.state
+        .as_deref()
+        .is_some_and(|state| state.ends_with("low"))
+}
+
+/// A game console's or an Apple TV's figures: who made it and what model
+/// it is, which is all the network says of one.
+fn made(vendor: Option<&str>, model: Option<&str>) -> Value {
     json!({"vendor": vendor, "model": model})
 }
 
@@ -326,7 +370,7 @@ fn console_figures(vendor: Option<&str>, model: Option<&str>) -> Value {
 /// line to its entry, since the network holds none for it while it's away.
 fn said_away(place: &Place, off: &Offline) -> Value {
     let mut answer = json!(place);
-    answer["figures"] = console_figures(off.vendor.as_deref(), off.model.as_deref());
+    answer["figures"] = made(off.vendor.as_deref(), off.model.as_deref());
     answer["network"] = Value::Null;
     answer
 }

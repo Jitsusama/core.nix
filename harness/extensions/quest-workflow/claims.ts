@@ -36,7 +36,7 @@ import {
 import { oneLine } from "../../lib/core/work/stranded.ts";
 import { checkoutNamedBy } from "../../lib/core/work/sweep-branches.ts";
 import { everyRealmsDir, whyRealmsUnlisted } from "../../lib/internal/paths.ts";
-import { isId, prefixOf } from "../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
 	type DiscoveryResult,
 	discoverQuests,
@@ -223,7 +223,7 @@ function doubted(claims: {
  * earlier walk's lists, or a store that stands can't be listed, since it
  * may hold any quest.
  */
-function anyLeftOut(
+export function anyLeftOut(
 	stores: readonly string[],
 	walks: readonly DiscoveryResult[],
 	held?: ReadonlyMap<string, unknown>,
@@ -314,7 +314,7 @@ function whyQuestLeftOut(
 		[...walk.index.quests.values()].map((quest) => quest.dir),
 	);
 	for (const name of names) {
-		if (!isId(name) || prefixOf(name) !== "QEST") continue;
+		if (!isHyphaId(name)) continue;
 		const dir = join(store, name);
 		if (walked.has(dir) || held?.has(dir) || beingMade(dir)) continue;
 		return `the quest at ${dir} can't be read for its claims: ${whyLeftOut(dir, walk)}`;
@@ -780,7 +780,7 @@ async function signed(store: string): Promise<DiscoveryResult | undefined> {
  * Every realm's quest store. Trees are the machine's, so a sweep in
  * one realm would otherwise take another's as nobody's.
  */
-function storesOf(questsRoot: string): string[] {
+export function storesOf(questsRoot: string): string[] {
 	const realms = everyRealmsDir("data", "quest-workflow").map((dir) =>
 		join(dir, "quests"),
 	);
@@ -788,7 +788,7 @@ function storesOf(questsRoot: string): string[] {
 }
 
 /** Every unsealed quest in `walks`. */
-function* liveQuests(walks: readonly DiscoveryResult[]) {
+export function* liveQuests(walks: readonly DiscoveryResult[]) {
 	for (const { index } of walks) {
 		for (const entry of index.quests.values()) {
 			if (!isSealedStatus(entry.doc.frontMatter.status)) yield entry;

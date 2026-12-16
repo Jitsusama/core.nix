@@ -258,7 +258,9 @@ impl<S: Store> End<S> {
     /// a name, and keeps it as it said it where a name another session
     /// holds was taken off it, to judge again as the sessions here move
     /// ([`Self::names_back`]). What it said its node holds the session
-    /// stuck on is let go first, as an end keeps nothing of one.
+    /// stuck on is taken off the word kept here: the end keeps the one
+    /// last said apart, and puts every keeping of the session with
+    /// that ([`Self::keep_presence`]).
     pub(in crate::link) fn keep_renamed(&mut self, mut frame: Frame, why: &str) {
         said!(
             "{}",

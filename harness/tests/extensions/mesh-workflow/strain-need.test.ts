@@ -26,6 +26,7 @@ import {
 import {
 	HOUR_READ_FROM,
 	keepStrain,
+	MOST_FROM_ONE,
 	OVERLOADED_FROM,
 	overloadedKey,
 	type StrainLine,
@@ -52,8 +53,11 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/** A cell that works on a word of what the fixture's session does. */
-const NEAR = { key: "cell:5HJZ8Z", title: "A Funnel Watched" };
+/** A cell that works on two words of what the fixture's session does. */
+const NEAR = { key: "cell:5HJZ8Z", title: "A Funnel Made a Web" };
+
+/** A cell that shares one word of it alone. */
+const THIN = { key: "cell:5HJZ8Z", title: "A Funnel Watched" };
 
 /** A need that names nothing, where a message carries none. */
 const NO_NEED: NeedPut = { id: "", about: [], by: [], passed: [] };
@@ -98,6 +102,15 @@ function keptStrains(): Record<string, unknown>[] {
 
 /** As many senders as a funnel's, none of them the fixture's session. */
 const FIVE = ["WCJQSG", "5HJZ8Z", "K205V7", "HARBOR", "TERN01"];
+
+/**
+ * A PATH that holds no program. A session at a node's own socket asks
+ * its node's program for a cell, so a case that starts none names
+ * this, or it would run whichever program its machine holds.
+ */
+function noProgram(): string {
+	return join(fixture.root, "no-programs");
+}
 
 /** The two live cells beside the fixture's session and the one near it. */
 function beside(): void {
@@ -198,7 +211,7 @@ describe("a session put more by address in an hour than a cell can take", () => 
 				need: {
 					schema: NEED_SCHEMA,
 					id: expect.stringMatching(/^7M6JKG\//),
-					by: ["funnel"],
+					by: expect.arrayContaining(["funnel", "web"]),
 					passed: ["7M6JKG"],
 				},
 			},
@@ -255,6 +268,30 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		await started();
 
 		await putTo(OVERLOADED_FROM - 1);
+		await quietFor(60);
+
+		expect(ownSent()).toEqual([]);
+		expect(keptStrains()).toEqual([]);
+	}, 30_000);
+
+	it("puts none where one sender alone put it past the bar", async () => {
+		await started();
+
+		await putTo(OVERLOADED_FROM + 10, ["HARBOR"]);
+		await quietFor(60);
+
+		expect(ownSent()).toEqual([]);
+		expect(keptStrains()).toEqual([]);
+	}, 30_000);
+
+	it("puts none where one of five senders put most of it", async () => {
+		await started();
+
+		// Twenty in each twenty-four from one sender, as a program saying
+		// the ends of runs the cell laid itself, and one from each other.
+		const loud = Array.from({ length: 20 }, () => "HARBOR");
+		const others = FIVE.filter((sender) => sender !== "HARBOR");
+		await putTo(OVERLOADED_FROM * 2, [...loud, ...others]);
 		await quietFor(60);
 
 		expect(ownSent()).toEqual([]);
@@ -381,9 +418,9 @@ describe("a session that stood overloaded before it started again", () => {
 	it.each([
 		{ how: "put less than the floor though not yet eased", count: 40 },
 		{
-			how: "put the floor by one sender alone",
+			how: "put the floor by one sender too few",
 			count: OVERLOADED_FROM,
-			senders: ["WCJQSG"],
+			senders: FIVE.slice(0, 4),
 		},
 	])(
 		"puts no need while it is $how",
@@ -417,6 +454,21 @@ describe("a session that stood overloaded before it started again", () => {
 		expect(ownSent()).toEqual([]);
 	}, 30_000);
 
+	it("says it eased once one sender alone puts it the floor", async () => {
+		await seeded(2 * HOUR, "stands", { heard: 70, median: 2 });
+		await started();
+
+		await putTo(OVERLOADED_FROM, ["WCJQSG"]);
+
+		await until("it is said to have eased", () => puts().includes("eased"));
+		expect(keptStrains().at(-1)).toMatchObject({
+			moved: "eased",
+			heard: OVERLOADED_FROM,
+			spread: MOST_FROM_ONE,
+		});
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
 	it("sends no need where the line saying one is being put can't be kept", async () => {
 		await seeded(0, "stands", { heard: 70, median: 2 });
 		chmodSync(strainFile(fixture.paths.mesh, Date.now()), 0o444);
@@ -427,6 +479,98 @@ describe("a session that stood overloaded before it started again", () => {
 
 		expect(ownSent(), "a need no line counts is never sent").toEqual([]);
 		expect(keptStrains()).toHaveLength(1);
+	}, 30_000);
+});
+
+describe("an overloaded session whose work a cell shares by one word alone", () => {
+	it("sends it nothing, and keeps why, where no cell is started for it", async () => {
+		onItsQuest();
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, THIN, FAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		await startSession({ ...env, PATH: noProgram() });
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("its record is kept", () => keptStrains().length === 3);
+		expect(keptStrains()).toMatchObject([
+			{ moved: "stands" },
+			{ moved: "putting" },
+			{
+				moved: "unneeded",
+				why: "5HJZ8Z shares one word alone of this cell's work (funnel), too little to offer its load by, and no cell was started for it (mycelium isn't installed here, so nothing can be sprouted)",
+			},
+		]);
+		expect(keptStrains()[2]?.held, "a try, not a hold").toBeUndefined();
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("starts a cell beside it on a worker machine, and sends the one found nothing", async () => {
+		onItsQuest();
+		const standIn = standInNode();
+		peer("session-c", ["5HJZ8Z"], []);
+		beside();
+		await atADoor([asker, THIN, FAR], [tiedTo("5HJZ8Z")], {
+			PATH: standIn.path,
+		});
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("its record is kept", () => keptStrains().length === 3);
+		expect(keptStrains()).toMatchObject([
+			{ moved: "stands" },
+			{ moved: "putting" },
+			{ moved: "needed", started: "221afaaf@skiff" },
+		]);
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("starts a cell beside it at a node's own socket, naming itself as the asker", async () => {
+		onItsQuest();
+		const standIn = standInNode();
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, THIN, FAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		await startSession({ ...env, PATH: standIn.path });
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("its record is kept", () => keptStrains().length === 3);
+		expect(keptStrains()).toMatchObject([
+			{ moved: "stands" },
+			{ moved: "putting" },
+			{ moved: "needed", started: "221afaaf@skiff" },
+		]);
+		expect(readFileSync(standIn.asked, "utf8").split("\n")).toContain(
+			"--asker=7M6JKG",
+		);
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+});
+
+describe("an overloaded session whose work only a cell as loud as half the bar shares", () => {
+	it("offers its load to no such cell, and keeps why", async () => {
+		onItsQuest();
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, NEAR, FAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		await startSession({ ...env, PATH: noProgram() });
+		for (let at = 2; at < OVERLOADED_FROM / 2; at++) {
+			fromElsewhere({ to: ["@5HJZ8Z"], text: `loud ${at}` });
+		}
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("its record is kept", () => keptStrains().length === 3);
+		expect(keptStrains()).toMatchObject([
+			{ moved: "stands" },
+			{ moved: "putting" },
+			{
+				moved: "unneeded",
+				why: `5HJZ8Z was itself sent ${OVERLOADED_FROM / 2} messages by address in the last hour, too many to offer more to, and no cell was started for it (mycelium isn't installed here, so nothing can be sprouted)`,
+			},
+		]);
+		expect(ownSent()).toEqual([]);
 	}, 30_000);
 });
 

@@ -29,6 +29,14 @@ It drops the session's earlier entry and any holder whose process has
 gone, and keeps every other holder. A tree that lists the session only
 as the runner of the subagent that cut it is left to that subagent.
 
+A holder in a fence is seen only from the machine's own pid
+namespace, so `endRowsSeenGone` (`rows-ended.ts`), run there alone,
+writes on each row whose process it sees gone that it ended, and
+the row stays. A reader in a fence takes that word only of a
+process it can't see (`standingOf` in
+`lib/internal/process-ticks.ts`). `tree-record-file.ts` names the
+file a tree's record is kept in, for both.
+
 ## The Work Section
 
 The package config's `work` section keys three things by a checkout's
@@ -77,3 +85,6 @@ says why each exists and shows the section written out.
   `git.ts` is the general case, a git worktree of a checkout on
   disk, so the broker works before anything else registers; a
   downstream provider that knows a repo is more specific and wins.
+- `set-aside/`: what a sweep counts of the trees set aside whole,
+  the read with no git by which it takes one back, and the folders
+  in the work state folder that the harness never wrote.

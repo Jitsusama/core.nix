@@ -119,7 +119,7 @@ fn unasked(f: &Faults) -> Reading {
     let latest = said.iter().max_by_key(|s| s.last).map(|s| {
         let what = s.example.strip_prefix(UNASKED).unwrap_or(&s.example);
         format!(
-            "latest {}; ZINAWZ's until the opener's quest is named",
+            "latest {}; ZINAWZ's until the opener's hypha is named",
             cut(what)
         )
     });
@@ -312,7 +312,7 @@ mod tests {
             opened.detail.as_deref(),
             Some(
                 "latest mpv \"clip\", from run-r1.scope in /tmp; ZINAWZ's until the opener's \
-                 quest is named"
+                 hypha is named"
             )
         );
         assert_eq!(

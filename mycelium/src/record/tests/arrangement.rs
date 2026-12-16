@@ -362,6 +362,36 @@ fn a_host_an_author_and_a_repository_are_ascii_letters_that_show() {
     );
 }
 
+// A host, an author, a repository and how one was made are handed
+// to tools by whatever reads an arrangement, and one begun by `-`
+// reads there as other than a name. How it was made is shown too,
+// so it holds no letter that doesn't show and no blank at an end.
+#[test]
+fn a_name_or_a_by_begun_by_a_dash_is_none_and_a_by_is_letters_that_show() {
+    for key in ["host", "author", "repository", "by"] {
+        assert_eq!(
+            refused(&arranging(key, json!("-wren"))),
+            format!("`{key}` begins with `-`, which a tool handed it reads as other than a name"),
+            "why a {key} begun by a dash is none"
+        );
+        assert!(
+            taken(&arranging(key, json!("w-ren"))).is_some(),
+            "a {key} that holds a dash past its start is not read"
+        );
+    }
+    for (said, wrong) in [
+        ("pre\u{200b}ss", "`by` holds a letter that doesn't show"),
+        ("press\n", "`by` holds a letter that doesn't show"),
+        (" press", "`by` begins or ends with a blank"),
+    ] {
+        assert_eq!(
+            refused(&arranging("by", json!(said))),
+            wrong,
+            "why a by said as {said:?} is none"
+        );
+    }
+}
+
 #[test]
 fn a_path_is_whole_steps_none_empty_a_dot_or_begun_by_a_dash_or_a_colon() {
     for inside in [
@@ -498,4 +528,44 @@ fn an_arrangement_posts_only_where_it_stands_and_bids_a_post() {
         let one = with(&[("mode", json!(mode)), ("state", json!(state))]);
         assert_eq!(one.posts(), posts, "of one that says {mode}, {state}");
     }
+}
+
+// A node keeps one a link brought with the machine that told it, in
+// its file and as it serves it, so a reader can tell whose clock
+// stamped it. One made at the node says no machine, and what is said
+// under the name is a machine's name or the whole is no arrangement.
+#[test]
+fn an_arrangement_a_link_brought_says_the_machine_it_came_from_and_one_made_here_none() {
+    let brought = arranging("from", json!("tern"));
+    let read = taken(&brought).expect("one that says the machine it came from reads");
+    assert_eq!(
+        serde_json::to_value(&read).expect("an arrangement writes"),
+        brought,
+        "one a link brought is written again as it was said, its machine with it"
+    );
+    let here = taken(&arranged()).expect("one made here reads");
+    assert_eq!(
+        serde_json::to_value(&here).expect("an arrangement writes"),
+        arranged(),
+        "one made here is written with no machine"
+    );
+    let long = "o".repeat(256);
+    for from in [
+        json!(""),
+        json!(long),
+        json!("../tern"),
+        json!(7),
+        json!(null),
+    ] {
+        assert_eq!(
+            taken(&arranging("from", from.clone())),
+            None,
+            "one whose `from` is {from} read as an arrangement"
+        );
+    }
+    let longest = arranging("from", json!("o".repeat(255)));
+    assert!(
+        taken(&longest).is_some(),
+        "a name of 255 letters is no machine's"
+    );
 }

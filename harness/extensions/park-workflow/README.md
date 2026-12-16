@@ -241,14 +241,22 @@ holds it there than holds its person's Park, which asks none of
 this. Its awake note says which:
 
 - **A wake that would not come back as itself**
-  ([`worker-clock.ts`](worker-clock.ts)), read each look from the
-  machine alone: a flag it was started with that a wake drops, a
+  ([`worker-clock.ts`](../../lib/internal/session/worker-clock.ts)), read each look from the
+  machine alone: a flag its starter named that a wake drops, a
   folder gone, a sprout's tree moved off the branch its worker
   machine cut, and a wake nothing says begins in the folder its
   conversation was made in (`PI_ROOM_BEGINS_WHERE_HELD`, a carry's
   own launcher or its sprout's tree). Its holder starts a wake as
   it starts one made again, and pi stops at a question nobody
   answers where it finds the conversation among another folder's.
+  A wake names the session with its model flags alone, and the
+  machine's launcher adds its own words again as at its start
+  (`--no-extensions`, `--no-approve`, `--session-dir`, each `-e`,
+  `--skill` and one `--tools`), so those are not lost: read as
+  lost, they kept all 50 idle sessions of the first machine
+  switched on awake, on 16 December. A flag beyond them, such as
+  `--no-tools` or a second `--tools`, is its starter's, and holds
+  the park.
 - **A sense it holds,** which the mesh refuses: its node wakes a
   parked session each time what it senses moves, and that wake is a
   turn, where the same word reaching it awake starts none. It holds
@@ -497,3 +505,18 @@ over the mesh notes no turn has read yet, so a key that woke it is
 not left waiting for the person to type something (on 2026-11-07
 Joel had to type "." into three woken orchestrators). A first prompt
 to come, a run under way or a turn already asked reads them instead.
+
+A marker written before the machine booted is no park: its holder
+went with that boot, so nothing would start its session on a wake.
+Each session's start clears every such marker
+([`outlived.ts`](outlived.ts)). A marker's going is not undone, and
+the first start after a boot takes them all, so the line naming the
+boot it judged by and each session whose marker went is kept in
+`cleared.log` beside the markers, whichever session cleared them. It
+is written to standard error too where that is a log, a host's or a
+session's with no screen, and a session with a screen is told the
+count and the file in its window, never under it. Each session still
+resumes from its log, and its park keeps no tree from the sweep. A Mac says when it booted through `sysctl -n kern.boottime`
+(`lib/internal/machine/booted.ts`). Until 16 December 2026 it said
+nothing, a marker there read as this boot's for good, and one Mac
+held 48 of them, 43 of earlier boots.

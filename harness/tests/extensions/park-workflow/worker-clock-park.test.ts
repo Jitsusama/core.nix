@@ -19,7 +19,6 @@ import {
 	type Parkable,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
-import { WAKE_BEGINS_UNTOLD } from "../../../extensions/park-workflow/worker-clock.ts";
 import {
 	NAMED_PARK_AFTER_MS,
 	OLD_PARK_AFTER_MS,
@@ -30,6 +29,7 @@ import {
 	type ParkAsk,
 	parkSwitch,
 } from "../../../lib/internal/session/park.ts";
+import { WAKE_BEGINS_UNTOLD } from "../../../lib/internal/session/worker-clock.ts";
 import type { keepOwnHold } from "../../../lib/mesh/own-hold.ts";
 import { WINDOW_JOINED } from "../../../lib/mesh/own-joined.ts";
 import { quietFor, until } from "../../support/until.ts";
@@ -68,6 +68,7 @@ beforeEach(() => {
 	exits = [];
 	said = [];
 	kept = 0;
+	named = undefined;
 	node = async () => "its hold here is marked parked and named";
 	unwoken = undefined;
 	wakesAsked = 0;
@@ -94,8 +95,12 @@ const session = (): Parkable => ({
 	} as unknown as Parkable["sessionManager"],
 });
 
-const keepOwn: typeof keepOwnHold = async () => {
+/** What its node was last asked to start a wake with. */
+let named: readonly string[] | undefined;
+
+const keepOwn: typeof keepOwnHold = async (keeping) => {
 	kept += 1;
+	named = keeping.command;
 	return node();
 };
 
@@ -235,11 +240,45 @@ describe("a worker machine's session, idle", () => {
 		expect(kept).toBe(0);
 	});
 
-	it("is not parked where it was started with a flag its wake would drop", () => {
-		const { clock, watched } = clocked(WORKER, { args: ["-e", "./x.ts"] });
+	it("is parked though its launcher started it with flags of its own, its wake named by its id and model alone", async () => {
+		// What every session of one worker machine ran with on 16
+		// December, when the clock read them as lost and parked none.
+		const { clock, watched } = clocked(WORKER, {
+			args: [
+				"--no-extensions",
+				"--no-approve",
+				"--session-dir",
+				"/sessions",
+				"-e",
+				"/harness/extensions/mesh-workflow",
+				"--skill",
+				"/harness/skills",
+				"--tools",
+				"+codemode,+tool_search",
+				"--session",
+				SESSION,
+				"--model",
+				"a/b",
+			],
+		});
 		clock.at += PARK_AFTER_MS;
 
-		expect(watched.look()).toBe("its wake would drop -e");
+		expect(watched.look(), "nothing holds it").toBeUndefined();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(kept, "its node was asked to keep its hold").toBe(1);
+		expect(
+			named,
+			"the launcher's words are its to give again, so the wake names none",
+		).toEqual(["pi", "--session", SESSION, "--model", "a/b"]);
+	});
+
+	it("is not parked where its starter named a flag its wake would drop", () => {
+		const { clock, watched } = clocked(WORKER, {
+			args: ["--no-extensions", "--tools", "+codemode", "--no-tools"],
+		});
+		clock.at += PARK_AFTER_MS;
+
+		expect(watched.look()).toBe("its wake would drop --no-tools");
 		expect(kept).toBe(0);
 	});
 

@@ -1555,13 +1555,13 @@ pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String>
     asked_of_its_node(socket, (quest, to), None)
 }
 
-/// Asks the node at `socket` to have the one seat of `quest` carried
-/// to the room `to` by the room it runs on, for the reason `why`, as
-/// a program on the machine that made both rooms asks it over the
-/// daemon interface ([`crate::daemon`]): [`asked_back`]'s ask said
-/// with `why`. The node asks that room once and answers what its
-/// node answered; the carry is that room's node's once its seat is
-/// told, so ending this wait doesn't stop it.
+/// Asks the node at `socket` to have `quest`'s sessions carried to
+/// the machine `to` from the one they run on, for the reason `why`,
+/// over the daemon interface ([`crate::daemon`]): [`asked_back`]'s
+/// ask said with `why`, as a program asks it. The node judges who
+/// asks: it carries them itself where they stand on its machine, and
+/// else asks their machine once and answers what its node answered.
+/// Ending this wait stops no carry a node began.
 ///
 /// # Errors
 ///
@@ -1674,7 +1674,7 @@ pub fn for_a_link(
 /// answering the carry's last line or why it went no further.
 fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
     let mut last = None;
-    let asked = super::Asked::Person;
+    let asked = super::Asked::Person(false);
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
         last = Some(line.clone());
     });

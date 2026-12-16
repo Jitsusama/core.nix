@@ -56,6 +56,8 @@ another in a circle.
   carry's records couldn't be read, and where they lie.
 - `carry-tells.ts`: how what a carry says reaches the session, as
   a note in its own conversation before that is carried.
+- `refusal-kept.ts`: how a session keeps an ordered carry it
+  refused, in its log at once and, idle, in its conversation.
 - `carry-stops.ts`: which background jobs an ordered carry's close
   stops for good, the end it leaves of each, and which its note
   names.
@@ -68,7 +70,9 @@ another in a circle.
   any road is heard: at each tick of the looks clock, a change found
   on trunk ten minutes or more that nobody said landed is said
   landed by the session that found it, once. It is said with the
-  line a session that ended kept of queueing it, or else as
+  line a session that ended kept of queueing it, with the line a
+  keeper's loop copied into the merge commit from its writer
+  (`lib/internal/session/handed-landing.ts`), or else as
   `untold`, with what undoes it and no word of what changes for the
   person, and the session is told with its next turn so its reply
   can say what the merger didn't. Nothing is said of a merge a
@@ -76,6 +80,15 @@ another in a circle.
   landed (`landing-heard.ts`), of one whose merge commit
   `review_offer merge` made, or of one more than a day old
   (`lib/mesh/looks/untold.ts`).
+  As an ask ends the quest's changes are shared with its other
+  machines (`lib/mesh/looks/changes-shared.ts`): this machine's
+  written beside the quest's record as
+  `attachments/changes-from-<machine>.json`, theirs read from it
+  into a record apart from this machine's own, every five minutes a
+  quest, at once when a change is proposed or lands, and once a UTC
+  day for every quest the machine keeps changes for. What another
+  machine said is asked of and counted with this machine's own, and
+  its landing is never said from here.
 - `left-quests.ts`: the same read and the same judging for a quest
   no session is left on, which would otherwise be read by nobody.
   One session takes the machine's turn each ten minutes from its

@@ -34,6 +34,14 @@ pub struct Config {
     pub mounts: BTreeMap<String, PathBuf>,
     /// The daemons a page may read, by the name in `/feed/<name>`.
     pub feeds: BTreeMap<String, Feed>,
+    /// The folder the server keeps its word in, which a fence hides from
+    /// every command it runs (proof.rs). Where one is named, only a page
+    /// in a browser proven by that word may act; where none is, an act is
+    /// as open as the acting name.
+    pub proof: Option<PathBuf>,
+    /// The program `local-sites prove` opens an address in his browser
+    /// with, the address its one word.
+    pub opener: Option<PathBuf>,
 }
 
 /// One daemon a page may read, and how much of it.
@@ -147,8 +155,22 @@ impl Config {
             documents,
             mounts,
             feeds,
+            proof: whole_path(&said, "proof")?,
+            opener: whole_path(&said, "opener")?,
         })
     }
+}
+
+/// The path `said` names as `field`, where it names one: a whole path,
+/// since the server is run from no folder its config knows.
+fn whole_path(said: &Value, field: &str) -> Result<Option<PathBuf>, String> {
+    let Some(named) = said.get(field).filter(|named| !named.is_null()) else {
+        return Ok(None);
+    };
+    let path = named.as_str().map(PathBuf::from);
+    let path = path.filter(|path| path.is_absolute());
+    path.map(Some)
+        .ok_or_else(|| format!("{field} isn't a whole path"))
 }
 
 fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, String> {

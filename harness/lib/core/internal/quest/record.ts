@@ -18,7 +18,7 @@
  */
 
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { isId, prefixOf } from "../../../internal/quest/creation/id.ts";
+import { isHyphaId, isId } from "../../../internal/quest/creation/id.ts";
 
 /** The folders a quest's documents live in, one per kind. */
 export const DOCUMENT_FOLDERS = [
@@ -59,6 +59,17 @@ export const SHARED_RUNS_ATTACHMENT =
  */
 export const SEAT_SESSIONS_ATTACHMENT =
 	/^attachments\/sessions-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
+
+/**
+ * What a machine keeps of the changes a quest's sessions proposed on
+ * it and how each stands, for the others the quest is shared with, by
+ * its quest-relative path (`lib/internal/carry/shared-changes.ts`).
+ * The harness writes one for each machine the quest's sessions ran
+ * on, and no document need cite it: it is the quest's own account of
+ * what it put up there.
+ */
+export const SHARED_CHANGES_ATTACHMENT =
+	/^attachments\/changes-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
 
 /**
  * The whole file of a look, by its quest-relative path
@@ -158,7 +169,7 @@ export function questRecordPath(
 		return undefined;
 	}
 	const [quest, ...rest] = fromRoot.split(sep);
-	if (quest === undefined || prefixOf(quest) !== "QEST") return undefined;
+	if (quest === undefined || !isHyphaId(quest)) return undefined;
 	const rel = rest.join("/");
 	return {
 		quest,
@@ -364,7 +375,7 @@ const LINK_TARGET =
 /** A character that ends a path-like run of text. */
 const PATH_END = /[\s`'"()<>[\]|,;]/;
 
-const QUEST_ID = /QEST-\d{8}-[0-9A-Z]{6}/g;
+const QUEST_ID = /(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}/g;
 
 /**
  * Which of a quest's documents cite each of its attachments.
@@ -498,5 +509,5 @@ function typeOf(rel: string): string | undefined {
 function isDocumentName(name: string): boolean {
 	if (!name.endsWith(".md")) return false;
 	const id = name.slice(0, -3);
-	return isId(id) && prefixOf(id) !== "QEST";
+	return isId(id) && !isHyphaId(id);
 }

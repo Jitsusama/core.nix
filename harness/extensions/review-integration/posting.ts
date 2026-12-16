@@ -50,7 +50,11 @@ import {
 	postingOn,
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
-import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
+import {
+	dropWanted,
+	leftOnItsRow,
+	noteWanted,
+} from "../../lib/guardian/wanted.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
@@ -158,15 +162,24 @@ const YES_SAYS: Record<Act, string> = {
 	say: "Comment on",
 };
 
+/**
+ * Where a yes shared by the acts that land and post nothing stops. A
+ * merge and a close each take a yes of their own. What is said on a
+ * change takes none: a comment, and a thread resolved or reopened,
+ * which says in the person's name that a remark is settled or is
+ * not, go by the posting rule ({@link postingFor}), whatever was
+ * answered here.
+ */
+const SHORT_OF =
+	"short of a merge, a close, a comment, or resolving or reopening a thread";
+
 /** What a row's yes covers besides, for an act that lands and posts nothing. */
-const ROW_COVERS =
-	"It covers anything else done to the change short of a merge, a close or a comment.";
+const ROW_COVERS = `It covers anything else done to the change ${SHORT_OF}.`;
 
 /** What a row's yes is their word for, as a refusal says it to the session. */
 const ROW_YES = {
 	own: "their yes is their word for this one act",
-	shared:
-		"their yes is their word for it, and for anything else done to the change short of a merge, a close or a comment",
+	shared: `their yes is their word for it, and for anything else done to the change ${SHORT_OF}`,
 };
 
 /** What a refusal adds where the act is on a row beside the window's telling. */
@@ -181,9 +194,13 @@ const rowDoes = (yes: string) =>
 const LEFT =
 	"The person left it undone on its row, so it stays undone: don't try it again or ask them another way, and carry on with what doesn't wait on it. It is theirs to ask for, in a line of their own.";
 
-/** What a refusal adds once the person's yes, typed here, does the act. */
+/**
+ * What a refusal adds once the person's yes, typed here, does the
+ * act. A merge and a close are the acts to try first, each held for a
+ * yes of its own; no comment is, so none is named.
+ */
 const YES_DOES =
-	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge, close or comment you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
+	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge or close you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
 
 /**
  * Keep `act` on `change` as held for the person's word (wanted.ts),
@@ -212,9 +229,7 @@ function heldForYes(
 		...(own ? {} : { more: ROW_COVERS }),
 	});
 	if (fresh && window) {
-		const more = own
-			? ""
-			: ", and anything else done to it short of a merge, a close or a comment";
+		const more = own ? "" : `, and anything else done to it ${SHORT_OF}`;
 		session.ui.notify(
 			`Held for your word: ${what}. A yes as your next line here does it${more}.`,
 			"info",
@@ -351,6 +366,66 @@ async function byTheList(
 	};
 }
 
+/** Whose a change is: the person's own, or who wrote it or why that can't be told. */
+export type WhoseChange =
+	| { readonly own: true }
+	| {
+			readonly own: false;
+			/** Who wrote it, where its host said. */
+			readonly author?: string;
+			/** Why it can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+			/**
+			 * What the config says of the person's list of their own
+			 * accounts where it didn't read, which is why one of theirs
+			 * reads as another's.
+			 */
+			readonly unread: readonly string[];
+	  };
+
+/**
+ * Whose the change `bound` names is, by who wrote it, who is signed
+ * in to its host and the accounts the person calls their own: what a
+ * post from outside the tools is held to (shell-posts.ts), where no
+ * list of authors and no word of the person's widens it.
+ */
+export async function whoseChange(bound: BoundTarget): Promise<WhoseChange> {
+	const proposal = await bound.proposal();
+	if (!proposal) {
+		return {
+			own: false,
+			untold:
+				"This change couldn't be read, so who wrote it can't be told from the person's own",
+			unread: [],
+		};
+	}
+	const [who, loaded] = await Promise.all([
+		signedInTo(bound),
+		loadReviewConfig(),
+	]);
+	// No list is read for it, so only whose the change is answers.
+	const posting = await postingOn(
+		{
+			author: proposal.author.id,
+			signedIn: who.id,
+			...(who.unsaid === undefined ? {} : { unsaid: who.unsaid }),
+			...ownOf(loaded),
+			repo: bound.repo.key,
+			paths: async () => [],
+		},
+		[],
+	);
+	if (posting.may) return { own: true };
+	return {
+		own: false,
+		author: proposal.author.id,
+		...(posting.untold === undefined ? {} : { untold: posting.untold }),
+		unread: loaded.problems.filter((problem) =>
+			problem.startsWith("review.posting.own"),
+		),
+	};
+}
+
 /**
  * What the config says of the person's list of their own accounts
  * where it didn't read: why a change one of them wrote reads as
@@ -406,8 +481,36 @@ export async function actingFor(
 	return actingAs(change, proposal, { session, act, who, loaded });
 }
 
-/** {@link actingFor}'s answer for a change as read. */
+/**
+ * {@link actingFor}'s answer for a change as read. An act let through
+ * takes down the row that held it: on 16 December an edit held for
+ * the person's word went through an hour later as their own, and its
+ * row stood on, asking their yes for an act done. The row goes as the
+ * rule lets the act through, whether or not the act then lands: their
+ * word is no longer what holds it. Only the row of that very act
+ * goes: the acts that share a yes share a key, and the row under it
+ * asks for the one first refused, which a line that lets another
+ * through does not ask for. An act they left on its row stays left.
+ */
 function actingAs(
+	change: ChangeRef,
+	proposal: Change | null | undefined,
+	asked: ActAsked,
+): Acting {
+	const acting = heldOrLet(change, proposal, asked);
+	if (acting.may && proposal) {
+		const { label, url } = spelled(change, proposal);
+		dropWanted(
+			asked.session,
+			yesKey(asked.act, url ?? label),
+			`${HELD[asked.act]} ${label}`,
+		);
+	}
+	return acting;
+}
+
+/** Whether the act asked may be done to the change as read, held for their yes where not. */
+function heldOrLet(
 	change: ChangeRef,
 	proposal: Change | null | undefined,
 	{ session, act, who, loaded }: ActAsked,

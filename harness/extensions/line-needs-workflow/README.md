@@ -82,6 +82,16 @@ realm, so a machine says which realms' lines travel:
 - A session whose quest's record can't be read has none of its lines
   read either: it may be a quest kept home.
 
+That is the harness's own test, and a harness is not what guards a
+machine's edge. So the message a line goes in says it bears one,
+`bears: "typed-line"` (`lib/mesh/message.ts`), set by this road alone
+and never by a model's send, and kept when a need is sent on past a
+cell. A node that reads the word asks its own judge of what leaves a
+machine before it carries the message over a link, and refuses where
+the session isn't shown to be work; the line then stays with its
+session as any need the mesh refused. A node from before the word
+carries the message as any other.
+
 A line that holds what reads as a secret, by the scrub every tool's
 answer passes (`lib/internal/secrets/secrets.ts`), is carried
 nowhere and kept in no quest's record, typed here or carried in: a
@@ -110,6 +120,10 @@ the person's words and the quest:
   it, read back from the need's own text with its sum checked. A
   cell started for a need reads the line before it has a quest, so
   the line waits, eight at the most, until the session has one.
+  Beside it goes the mesh's own word of who sent the message that
+  brought it, and that message's id, read from what the delivery
+  carries and never from the text; `quest lines` says the sender
+  after the session the line names.
 
 Each is an entry in this machine's file for the day beside the
 Journey's, `attachments/journey/lines-DAY-from-MACHINE.md`: its
@@ -154,7 +168,12 @@ and whom it reached.
   where work stands rather than for work. A missed line stays with
   its session, as every line did before.
 - The need proves nothing of who typed. Any session can send the same
-  frame; a reader weighs it by the session it names.
+  frame, and the quest it reaches keeps it among the person's lines;
+  a reader weighs it by who the mesh says sent it, kept beside the
+  session it names. The two differ for a true line too where its
+  session signs with its quest's address, since the line names the
+  one a session always has, and a need passed on shows who passed
+  it. A line a cell was started with has no sender to keep.
 - A need nobody works on is refused by the mesh unless the machine
   can start a cell for it, and the session is then told the line is
   its own to pass on.

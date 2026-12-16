@@ -98,7 +98,7 @@ then reads as another's. Three roads still put words under
 another's change: the comment a close they typed for carries
 (`review_offer close`); a review on a host that takes none,
 which is published as the one message such a host has; and a
-shell command that posts, which none of this reads (below).
+shell command that posts by a road not read here (below).
 Marking another's change ready says its size and asks no why
 for it, since that why is its writer's and would be such a
 comment.
@@ -223,8 +223,9 @@ says how each is written again, and says the road these tools
 give a merge. The command is read wider than the queue is known
 to read it: in any case of letter, and past a NUL byte. The
 queue's parser is not in this repository, so what it takes
-beyond that is not held here. A shell command that posts on a
-change is read by none of this, as said below.
+beyond that is not held here. A comment typed in the shell is
+read apart, as said below, and one that is the merge's command
+alone is left as it stands.
 
 `review_offer` acts in the person's name beyond a change's
 conversation: its `edit`, `ready`, `unready`, `close`, `reopen`,
@@ -335,9 +336,15 @@ none, nor is one with a condition beside it); it answers only
 what waits as it is typed; and it stands for half an hour, as
 often as the act takes, through a line typed into the run it
 began, until a line of theirs begins other work or says no. A
-merge, a close and a comment are each held by themselves; a yes
-to any other act is a yes to every act on that change that lands
-and posts nothing, as a line naming the change is. A refusal on
+merge and a close are each held by themselves; a yes to any
+other act is a yes to every act on that change that lands and
+posts nothing, as a line naming the change is. It is a yes to
+nothing said on the change. A comment under another's change
+is refused and goes as a review. A thread resolved or reopened
+says in their name that a remark is settled or is not, and
+goes where they are behind the session, as an answer in it
+does. Neither is held for a yes, so what the person is told a
+yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
@@ -369,8 +376,35 @@ fine if you merge it" until they say "merge it"; and an ask
 typed in one session does not travel to another it hands the
 work to.
 
-Not asked either question yet: a shell command that posts or
-merges. And the rule holds a session to the lists as they are
+A comment or a review typed in the shell is asked the first
+question alone (`shell-posts.ts`). A `gh pr comment` or a `gh pr
+review` a bash line is made of is read before it runs, and the
+change it names is resolved as a tool's is: by its page, by its
+number and `--repo`, by its number in the folder the line runs
+in, or, where it names a branch or none, by asking the host which
+change that branch has. On the person's own change it runs as it
+always did. On another's it is refused, on a list or off it and
+whoever is behind the session: a comment is sent to a review, as
+a tool's loose comment is, and a review to `review_draft`, which
+asks who is behind the session and writes the post down, as one
+typed in the shell does not. Where whose change it is can't be
+told (the host didn't say who is signed in, the branch has no
+change, the folder can't be read from the line) it is refused
+too, and so is one inside another command's words, as a shell's
+`-c` line, where the change can't be read. No mode lets one by
+and none is held for a yes. Three are not held: a comment that
+is the merge's command alone, which says nothing under the
+change; a command that names a host other than github.com for
+itself, which the review tools don't reach through `gh` and so
+can't be named as the way; and a line that only speaks of such a
+command, as a search for it does. In the seven days before this
+was written no session on the machine it was written on had
+typed one, in 140 logs and 122,746 bash calls.
+
+Not asked either question yet: a raw `gh api` call that posts a
+comment or a review, any other program that reaches a host, and
+a merge typed in the shell beyond what is said under What a
+Merge Tells the Person. And the rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
@@ -1018,8 +1052,28 @@ A session merges a change it can undo without asking, and tells the
 person after. So that the telling doesn't rest on the session
 remembering it, every `review_offer merge` is refused, before
 anything merges, unless `person` says in one sentence what changes
-for them; that there is nothing for them to see or try is such a
-sentence. So nothing reaches their important unexplained either.
+for them. So nothing reaches their important unexplained either.
+
+The line is held to one rule (`lib/internal/session/landing-line.ts`),
+since the person reads it in a list of what landed. It opens with
+the act they do or the thing they see, as "Type /harness to read
+which code a session runs" does: one that opens with "Merged",
+"Landed" or "Nothing" is refused, and the refusal names the line that
+passes. Of the 110 lines sessions wrote in the three days to 16
+December 2026, 88 opened with such a word. A change that alters
+nothing the person meets says the one word `nothing`, and its landing
+is kept with no line for them, rather than a line saying there is
+nothing to read.
+
+Whether their machine runs the change yet is the merge's to say, not
+the line's. Once a change has merged, the answer names each machine
+of theirs built from its repository, which the merge has not reached
+and which runs it after its next update
+(`lib/mesh/looks/runs-yet.ts`); the session tells them so beside
+anything they could type or press. Where no node answers, no machine
+is built from the repository, or its host is never asked, the answer
+says it is not known. The node is waited on three seconds and the
+host five for each machine's build, once a build.
 
 What undoes the merge is kept with the landing as `undo`, and
 answered to the session for its closing reply, which says it as
@@ -1047,6 +1101,32 @@ A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
 quest proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
+
+A change another merges, as a keeper's loop does the second a
+head's gate passes, never reaches its writer's merge, so its line
+would never be given. Its writer calls `review_offer merge` with
+`handed` (`tools/offer-handed.ts`): nothing merges and no merge
+gate runs, and it is refused without `person` as a merge is, and
+of a change already merged or closed. The line, its kind and any
+words for the undoing are written as a quoted block under the
+description's TL;DR, in place of one an earlier handing left, with
+any credential taken out, and noted for the session as a queued
+change's are; a merge the writer then makes itself forgets the
+note. A description that holds more than its four sections is not
+written anew: it keeps every line and takes the block at its end.
+An edit that gives all four sections, or a whole body, writes the
+description without the block, so the change is handed again after
+one. A loop copies the block's lines into the merge commit, their
+quote marks off, directly above the line its message ends on,
+`Merged-By-Loop: KEEPER for WRITER`
+(`lib/internal/session/handed-landing.ts`), so whichever machine
+finds the change merged says the landing with the writer's line
+(`lib/mesh/looks/untold.ts`). The line is taken from a merge commit
+only of a change the account signed in to its host wrote, in a
+repository that account owns, where only the person's sessions and
+their keeper's loop merge; elsewhere, and where the loop found no
+line, the landing is said untold with `byLoop`, counted apart from
+a session that merged and said nothing.
 
 Where the merge fails as its host is asked for it, a fault and not
 a refusal, the session is not left with a finished change and no

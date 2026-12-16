@@ -20,6 +20,7 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
+import { saysNothing } from "./landing-line.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
@@ -76,6 +77,14 @@ export interface Landing {
 	 * apart from a session taking a road that tells nothing.
 	 */
 	readonly byFault?: true;
+	/**
+	 * That an untold landing was merged by a keeper's loop, with no
+	 * line of its writer's this machine may show (handed-landing.ts):
+	 * the merge was taken out of the writer's hands, so it is counted
+	 * apart from a session that had a merge in its hands and said
+	 * nothing.
+	 */
+	readonly byLoop?: true;
 	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
@@ -220,6 +229,7 @@ export function isLanding(data: unknown): data is Landing {
 		undo,
 		untold,
 		byFault,
+		byLoop,
 		url,
 		commit,
 		onto,
@@ -240,6 +250,7 @@ export function isLanding(data: unknown): data is Landing {
 		(undo === undefined || typeof undo === "string") &&
 		(untold === undefined || untold === true) &&
 		(byFault === undefined || byFault === true) &&
+		(byLoop === undefined || byLoop === true) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -261,6 +272,7 @@ export interface LandingSaid {
 	undo?: string | undefined;
 	untold?: true;
 	byFault?: true;
+	byLoop?: true;
 	url?: string;
 	commit?: string;
 	onto?: string;
@@ -272,13 +284,17 @@ export interface LandingSaid {
 /**
  * The landing `landed` says, at `now`, said on no bus: what the
  * machine keeps of a landing no session is left to say
- * (lib/mesh/looks/left-quests.ts).
+ * (lib/mesh/looks/left-quests.ts). A line that is the one word saying
+ * its change alters nothing the person meets (landing-line.ts) is
+ * kept as no line, by whichever road it came: a merge, a queue's
+ * note or a keeper's loop.
  */
 export function landingFrom(
 	landed: LandingSaid,
 	now: number = Date.now(),
 ): Landing {
-	const person = landed.person ? oneLine(landed.person) : "";
+	const person =
+		landed.person && !saysNothing(landed.person) ? oneLine(landed.person) : "";
 	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
@@ -295,6 +311,7 @@ export function landingFrom(
 		...(undo ? { undo } : {}),
 		...(landed.untold ? { untold: true } : {}),
 		...(landed.untold && landed.byFault ? { byFault: true } : {}),
+		...(landed.untold && landed.byLoop ? { byLoop: true } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),

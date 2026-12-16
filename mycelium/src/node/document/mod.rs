@@ -42,7 +42,10 @@
 //! attachments, listed and read by name, in [`attached`]. Whether a
 //! session's own words may leave this machine goes by its quest's
 //! mark too, and the realm its README names, in [`leaves`], and
-//! what that judge answered is kept by its day in [`judged`].
+//! what that judge answered is kept by its day in [`judged`]. Which
+//! quests say an ask's words is answered in [`chemosense`], on the
+//! terms a read is, and how often one asker is answered that is
+//! counted in [`paced`].
 
 use std::collections::VecDeque;
 use std::fs;
@@ -62,14 +65,17 @@ use crate::{daemon, forage};
 mod asks;
 mod attached;
 pub(super) mod cells;
+mod chemosense;
 mod folders;
 mod front;
 mod judged;
 mod leaves;
 mod marked;
 mod open;
+mod paced;
 mod pieces;
 mod shapes;
+mod words;
 
 pub(in crate::node) use attached::names_attached;
 use folders::{file_in, folder_below, folder_in, root_at};
@@ -140,6 +146,12 @@ pub(super) struct Documents {
     /// How long an ask waits for its turn, and again for its read
     /// ([`TURN_WAIT`]).
     patience: Duration,
+    /// Which words each document says, for a chemosense, and the one
+    /// turn its asks are answered in.
+    words: Mutex<chemosense::Map>,
+    matching: Arc<Semaphore>,
+    /// How often each asker was answered one.
+    paces: Mutex<paced::Paces>,
     /// The lines the log said within the last [`TOLD_AGAIN`].
     said: Mutex<VecDeque<(String, Instant)>>,
     /// Of each line the log said within the last [`TOLD_AGAIN`] with
@@ -156,6 +168,9 @@ impl Documents {
             hyphae,
             reading: Arc::new(Semaphore::new(READING_AT_ONCE)),
             patience: TURN_WAIT,
+            words: Mutex::default(),
+            matching: Arc::new(Semaphore::new(1)),
+            paces: Mutex::default(),
             said: Mutex::default(),
             named: Mutex::default(),
         }

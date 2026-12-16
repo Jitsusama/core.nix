@@ -30,7 +30,6 @@ import { registerBuiltinPersonResolvers } from "../../lib/people/resolve.ts";
 import { registerStandingContext } from "../../lib/prompt/standing.ts";
 import { registerBuiltinRefTypes } from "../../lib/refs/register.ts";
 import { registerBuiltinTerminalDrivers } from "../../lib/terminal/register.ts";
-import { registerBatchingTrial } from "./batching-trial.ts";
 import { budgetEntryView, keepQuestBudget } from "./budget.ts";
 import { answerTreeClaims, forgetSweptTrees } from "./claims.ts";
 import { budgetWhenCappedSetting, questWorkflowNow } from "./config.ts";
@@ -42,6 +41,7 @@ import {
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { questCommandEnvironment } from "./scratch.ts";
+import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
 import { createQuestState } from "./state.ts";
 import { watchToolCalls } from "./wiring/calls.ts";
 import { registerQuestCommands } from "./wiring/commands.ts";
@@ -87,6 +87,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// So the working layer does not reclaim a tree a quest is holding,
 	// and a quest stops listing one an unattended sweep took.
 	answerTreeClaims(pi, questsRoot);
+	answerSessionlessClaims(pi, questsRoot);
 	forgetSweptTrees(pi, questsRoot);
 
 	// The model calls draw on the budget the loaded quest names, and what
@@ -132,9 +133,10 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// the cached conversation.
 	registerStandingContext(pi, QUEST_CONTEXT, () => renderQuestContext(state));
 
-	// The rules the orchestrator above this quest sets for every quest
-	// below it, so a session starts with them rather than reading that
-	// quest's whole README.
+	// The Context of the quest this one names as the one it works to,
+	// or of an orchestrator above it while that road stands, so a
+	// session starts with it rather than reading that quest's whole
+	// README.
 	const rulesFor = standingRules(() => state.questsRoot, defaultWorkspaceRoot);
 	registerStandingContext(pi, STANDING_RULES, () => rulesFor(state.questId));
 
@@ -148,11 +150,4 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 
 	// What Joel put on top, said to every session as it next works.
 	registerOnTop(pi);
-
-	// Half of WCJQSG's builders try sending independent looks together.
-	registerBatchingTrial(
-		pi,
-		() => state.questsRoot,
-		() => state.questId,
-	);
 }

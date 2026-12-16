@@ -2,7 +2,7 @@ import { lstatSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_SOCKET_PATH_BYTES } from "../../../../host/service/address.ts";
+import { MAX_SOCKET_PATH_BYTES } from "../../../../lib/internal/socket-name.ts";
 import { TRANSPILED_ROOT } from "../../../setup/temp-root.ts";
 import {
 	hostSocket,

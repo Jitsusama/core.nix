@@ -5,3 +5,8 @@ What `../pack.rs` keeps in files of their own:
 - `tests/`: cases of the pack kept apart from the long file's own.
 - `emptiest_first.rs`: which of the machines weighed could go, the
   emptiest first, and how many of them together.
+- `held.rs`: what a watch holds of the verdict, as every line a
+  follower keeps says it.
+- `unplaced.rs`: the runs machines say they hold for placing on
+  others, summed; when they stop one fewer; and how many machines
+  more the cores are short by.

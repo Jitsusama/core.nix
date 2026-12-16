@@ -10,8 +10,9 @@ use crate::flow::{Code, Refusal};
 use crate::wire::Sprout;
 
 /// What a session is told where its sprout names the `quest` it
-/// works, in place of the words that have it make one: to load that
-/// quest and make none, and, where the load is refused, to say so to
+/// works, in place of the words that have it make one: to extend that
+/// hypha, as its tool says loading it, and make none, and, where that
+/// is refused, to say so to
 /// `asker`, the cell that asked, or in its own session where no cell
 /// did, and stop. `what` is the work as the sentence before named it.
 /// Both sockets' sprouts say it by this one sentence. No node shares a
@@ -24,8 +25,8 @@ pub fn works_in(what: &str, quest: &str, asker: Option<&str>) -> String {
         None => "say so in this session, in the refusal's own words,".to_owned(),
     };
     format!(
-        "Work {what} in quest {quest}: load it now, with quest load {quest}, and make none. \
-         If that load is refused, {said} and do nothing more."
+        "Work {what} in hypha {quest}: extend it now, with hypha extend {quest}, and make none. \
+         If that is refused, {said} and do nothing more."
     )
 }
 

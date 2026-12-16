@@ -4,7 +4,13 @@
 # waiting on a meeting senses `calendar/WORD/events/ID`, or the calendar
 # whole as `calendar/WORD/events`, and is told when it starts, moves, is
 # cancelled or gains a person, in times, counts and fixed words alone
-# (src/sense.rs). One waiting on mail senses `mail/WORD/inbox`, the mail
+# (src/sense.rs). One that may be told only whether a meeting is near,
+# as a cell on a machine the person's own made, senses
+# `calendar/WORD-near`: yes or no and since when, or unknown where the
+# calendar can't be read, no count, id or other
+# time. Its second part is a word of its own because a table keeps
+# units at home by that part and no finer, so this one can leave where
+# `calendar/WORD` stays. One waiting on mail senses `mail/WORD/inbox`, the mail
 # that wants Joel, or a conversation as `mail/WORD/threads/ID`, and is
 # told when a piece comes, in a time, a count, fixed words and Gmail's
 # own id of a conversation alone (src/sense/mail.rs). It then reads the
@@ -28,6 +34,13 @@
 # personal account signed in here is never told to the work realm's
 # cells. A reader says nothing of itself as its source's receptor, which
 # is the daemon's to say, with what it counts for Joel (src/receptor.rs).
+#
+# Both stay on the machine that reads them: the account's word is said
+# to stay of each (mycelium's `stays`), so its node tells a meeting or
+# a piece of mail to its own cells and to no machine it made, whatever
+# that machine asks (the person's steward, WCJQSG 9c40a9ad, 16 Dec
+# 2026). A unit that may leave takes a first word of its own, said
+# beside the account's and left out of those that stay.
 #
 # Saying a source opens nothing. Which units cells may sense is the
 # machine's to say (mycelium's `senses`), since each is a reading of the
@@ -79,11 +92,17 @@ let
   opened = lib.optionals joined (table.open ++ table.fenced ++ table.unfenced);
   # The units opened of `source`.
   of = source: lib.filter (lib.hasPrefix "${source}/") opened;
-  # Whether `unit` is the account's own of `source` or beneath it.
+  # The words a unit of `source` read here opens with: the account's,
+  # and the account's with each word the grammar sets apart after it.
+  words = source: [ senseAccount ] ++ map (word: "${senseAccount}-${word}") (apart source);
+  apart = source: sources.${source}.said.apart or [ ];
+  # Whether `unit` is one of those words of `source` or beneath one.
   read =
     source: unit:
     senseAccount != null
-    && (unit == "${source}/${senseAccount}" || lib.hasPrefix "${source}/${senseAccount}/" unit);
+    && lib.any (word: unit == "${source}/${word}" || lib.hasPrefix "${source}/${word}/" unit) (
+      words source
+    );
   # Whether a unit of `source` read here is opened.
   sensed = source: lib.any (read source) (of source);
   strays = source: lib.filter (unit: !read source unit) (of source);
@@ -107,15 +126,18 @@ let
         exec ${lib.getExe' google "google-senses"} "$1"${verb} ${lib.escapeShellArg senseAccount} \
           daemons/google.sock
       '';
+      # A host for each word its units open with, the one program
+      # reading for each: the reader hands a program the units of one
+      # host at a time.
       told = pkgs.writeText "sense-reader-${source}.json" (
         builtins.toJSON {
-          hosts.${senseAccount} = {
+          hosts = lib.genAttrs (words source) (_: {
             programs = [ (toString program) ];
             credential = null;
             # Half a round short of a minute, so a round that comes a
             # moment sooner than the one before isn't passed by.
             every = 30;
-          };
+          });
         }
       );
     in
@@ -196,11 +218,14 @@ in
     # The table's source, said wherever the machine reads for cells.
     (lib.optionalAttrs joined {
       jitsusama.mycelium.senses.sources = lib.mkIf senses (
-        lib.mapAttrs (_: source: {
-          units = map (shape: [ [ senseAccount ] ] ++ shape) source.said.units;
+        lib.mapAttrs (name: source: {
+          units =
+            map (shape: [ [ senseAccount ] ] ++ shape) source.said.units
+            ++ map (word: [ [ word ] ]) (lib.tail (words name));
           inherit (source.said) fields;
         }) sources
       );
+      jitsusama.mycelium.stays = lib.mkIf senses (lib.mapAttrs (_: _: [ senseAccount ]) sources);
     })
     # Each reader, where a cell may sense a unit of its source read here.
     (lib.mkIf (senses && sensed "calendar") { systemd.user = units "calendar"; })

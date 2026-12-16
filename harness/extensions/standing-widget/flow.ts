@@ -31,6 +31,11 @@
  * the cell its record names as asker ended, a twin live on its own
  * hypha. The first two cut its stretch to an hour; all are said.
  *
+ * A session the reading leaves alone because it names a wait may
+ * have rested on that wait for hours with nothing out to wake it: the
+ * same look, under the same rest, grace and pace, then gives it the
+ * turn still.ts judges, and only where the reading says nothing.
+ *
  * Not knowing leans toward saying nothing: a session on no quest, one
  * whose quest can't be read, and one whose pi began within the half
  * hour, as a window the person has just reopened did, are told
@@ -43,7 +48,9 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { startedItself } from "../../lib/internal/reload/started-again.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
+import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	type FlowLine,
 	type FlowSigns,
@@ -71,6 +78,7 @@ import { starterOf } from "../../lib/mesh/started-by.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import type { ReadingPlaces } from "./reading.ts";
+import { type StillPlaces, stillLook, stillPlaces } from "./still.ts";
 
 /** How often a session at rest looks at its flow. */
 export const LOOK_EVERY_MS = 5 * 60_000;
@@ -170,7 +178,13 @@ export async function flowAtRest(
 		readonly now: number;
 	},
 ): Promise<FlowTold | undefined> {
-	const log = flowInLog(at.entries);
+	const quest = await places.questOf(at.session);
+	// Only a word put to an address of its own is flow (own-flow.ts).
+	const own = [
+		sessionAddress(at.session),
+		...(quest === undefined ? [] : [questAddress(quest)]),
+	];
+	const log = flowInLog(at.entries, own);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
 	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
@@ -195,7 +209,6 @@ export async function flowAtRest(
 		}
 	}
 	if (at.waitingOn) return undefined;
-	const quest = await places.questOf(at.session);
 	const record = {
 		quests: quest === undefined ? "" : await places.questsOf(quest),
 		ownChanges: places.ownChanges,
@@ -276,6 +289,7 @@ export function flowWatch(
 	waitingOn: () => boolean,
 	everyMs: number = LOOK_EVERY_MS,
 	flow: string = flowFolder(),
+	still: StillPlaces = stillPlaces(pi, flow),
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let looking = false;
@@ -299,6 +313,7 @@ export function flowWatch(
 			});
 			// Looked at again, since the reading took a while to count.
 			if (told !== undefined && atRest(ctx)) pi.sendUserMessage(told.said);
+			if (told === undefined) await stillLook(still, pi, ctx, atRest);
 		} finally {
 			looking = false;
 		}
@@ -306,7 +321,10 @@ export function flowWatch(
 	pi.on("session_start", (_event, ctx) => {
 		stop();
 		if (!ctx.hasUI && !hosted()) return;
-		began = Date.now();
+		// A start the session made itself, to take a harness laid for it,
+		// reopened nothing, so it waits out no half hour.
+		const branch = ctx.sessionManager.getBranch();
+		began = startedItself(branch, Date.now()) ? 0 : Date.now();
 		timer = setInterval(() => {
 			look(ctx).catch(() => {
 				// A context gone stale or a record that can't be read says
