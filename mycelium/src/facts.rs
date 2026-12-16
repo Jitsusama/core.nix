@@ -41,6 +41,7 @@ mod sys_class;
 mod takes;
 mod talked;
 mod unplaced;
+mod waited;
 mod work_disk;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
@@ -57,6 +58,7 @@ pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, ac
 pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
 pub use unplaced::Unplaced;
+pub use waited::Waited;
 pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -564,6 +566,14 @@ pub struct Machine {
         deserialize_with = "RunsBeside::heard"
     )]
     pub beside: Option<RunsBeside>,
+    /// The runs its node turned away for want of cores or memory that
+    /// wait still ([`Waited`]): none where none waits, and the node sets it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "waited::heard"
+    )]
+    pub waited: Option<Box<Waited>>,
     /// Which machine made it, as its node reads for itself from the
     /// record laid as the machine was made: unknown where that node
     /// shares nothing, keeps no such record, can't read it, or kept it
@@ -1167,8 +1177,9 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // As this build says, whichever of its programs measures.
         keeps_unattended: KeepsUnattended::Kept,
         holds: None,
-        // Only a node says it, of the runs it took.
+        // Only a node says them, of the runs it took and turned away.
         beside: None,
+        waited: None,
         // Only a node says it, of the record it reads for itself.
         made_by: None,
         talked: None,
@@ -1969,8 +1980,10 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
-    // The runs its placer holds, sent to no door yet.
+    // The runs its placer holds, sent to no door yet, and those its
+    // node turned away.
     mod says_what_it_holds_unplaced;
+    mod says_what_waited;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
