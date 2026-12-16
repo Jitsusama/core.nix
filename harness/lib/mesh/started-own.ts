@@ -20,10 +20,12 @@
  * answer at all.
  *
  * A node that proved which of the person's own programs asked says
- * that too (`surface`), and it is read by name: "launcher", or
- * "portal" for a portal's ask for new work, and no other, since a
- * word a node says of a program they don't drive by hand is no ask
- * of theirs until it is named here. A start the
+ * that too (`surface`), and it is read by name: "launcher",
+ * "portal" for a portal's ask for new work, or "command" for
+ * `mycelium sprout` asked as the person and by no session, typed or
+ * run by a unit of theirs, and no other, since a word a node says of
+ * a program that isn't theirs to ask by is no ask of theirs until it
+ * is named here. A start the
  * answering node counted itself was relayed by no machine, so its
  * `asked` names none: with a surface it is read as this machine's
  * own word, and without one it stays nobody's; where the answer says
@@ -180,7 +182,7 @@ const HASH = /^[0-9a-f]{64}$/u;
  * word a node says of each: read by name, so a new word reads as
  * theirs only once it is written here.
  */
-const SURFACES: readonly string[] = ["launcher", "portal"];
+const SURFACES: readonly string[] = ["launcher", "portal", "command"];
 
 /** A machine's name, which is said back to the session: a name's shape alone. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
