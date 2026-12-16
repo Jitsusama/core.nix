@@ -1,7 +1,7 @@
 //! The starts that began a hold, as a node's daemon interface holds
-//! them in the `start` kind: named by `hello` with its one field that
-//! moves, read from the node's book of starts, and told as the book
-//! is.
+//! them in the `start` kind: named by `hello` with its two fields
+//! that move, read from the node's book of starts, and told as the
+//! book is.
 
 use super::*;
 
@@ -20,18 +20,19 @@ fn starts_listed(skiff: &Shared<Memory>) -> Option<BTreeMap<String, Value>> {
 }
 
 // A reader learns the kinds a node holds from `hello`, and which
-// fields of a record move: the kind is named there with `ended`, and
-// is the node's own, which no served file may take.
+// fields of a record move: the kind is named there with `ended` and
+// `first_session`, and is the node's own, which no served file may
+// take.
 #[tokio::test]
-async fn hello_names_the_start_kind_with_ended_as_the_field_that_moves() {
+async fn hello_names_the_start_kind_with_the_two_fields_that_move() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _store) = skiff_that_started(dir.path());
 
     let kinds = daemon::Holds::kinds(&skiff);
     assert_eq!(
         kinds.get("start"),
-        Some(&vec!["ended"]),
-        "hello names the kind and its one field that moves"
+        Some(&vec!["ended", "first_session"]),
+        "hello names the kind and its two fields that move"
     );
     assert!(
         crate::node::HOLDS.contains(&"start"),

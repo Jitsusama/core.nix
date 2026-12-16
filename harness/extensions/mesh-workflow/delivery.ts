@@ -105,6 +105,13 @@ const TOLD_FROM_A_ROOM =
 	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 /**
+ * Whose it is to tell the person what a message holds for them in its
+ * sender's work: the sender's, never the session that heard it.
+ */
+const THE_SENDERS =
+	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.";
+
+/**
  * What the model is told of every delivery in full, said once as
  * standing context ({@link MESH_ADVISORY}) rather than after each one.
  * Said after each, it was about 985 characters a delivery, 47% of all
@@ -122,11 +129,14 @@ const TOLD_FROM_A_ROOM =
  * `need`, and work shared with a peer is settled between the two. Said
  * nowhere, models took the one address the note did name, the
  * orchestrator's, as where every question went, and work fell into a
- * hub and its spokes. Where an orchestrator or hub is above, it is
- * asked only who owns a question neither route found an owner for,
- * since a need nothing within reach works on is refused, and a
- * question left unsent shows nowhere; with nobody above, the person is
- * asked in the reply. The owner is the peer whose quest holds the work,
+ * hub and its spokes. From 23 November a session with an orchestrator
+ * or a hub above it was still told to ask that cell who owns a
+ * question neither route found an owner for, and on 16 December the
+ * person found the hub and spoke still there: one steward heard six
+ * such questions in eleven hours. So no session is told to ask a cell
+ * above it. One with a steward or anything above finds the owner in
+ * mesh_groups and asks it by address; one with neither asks the person
+ * in the reply. The owner is the peer whose quest holds the work,
  * since a yes from whoever a model happened to address would let any
  * cell that says it owns something grant it; mesh_groups names each
  * peer's own quest on its line, apart from groups it merely joined, so
@@ -137,17 +147,16 @@ const TOLD_FROM_A_ROOM =
  * carries questions up but passes on no yes.
  *
  * `above` is who `orchestrator` reaches: the mark's orchestrator, or
- * the hub from use of a quest with no mark (tools/above.ts). The hub is
- * named by what it is rather than its address, since the one kept can
- * be minutes old and the send finds it afresh: an address here could
- * name a cell the send no longer reaches. A send the node leaves
- * unfinished still reaches the hub this session keeps (tools/send.ts).
+ * the hub from use of a quest with no mark (tools/above.ts). The note
+ * names neither as someone to ask: it reads `above` only for whether
+ * a `Needs you:` line lists the session, and for the mark that still
+ * passes on the person's yes.
  * `person` is the person's path when a steward sets it. Below a live
  * steward, whoever orders the work, the steward passes on the person's
  * yes as the mark's orchestrator does, since it too is set in a
  * quest's own field rather than grown by talk. Who owns a work
- * question is asked of whoever is above, or found in mesh_groups,
- * never of the steward. On the steward's own quest the path ends in
+ * question is found in mesh_groups, never asked of the steward or of
+ * a cell above. On the steward's own quest the path ends in
  * the reply, so neither its orchestrator nor another steward passes
  * on a yes.
  *
@@ -160,6 +169,23 @@ const TOLD_FROM_A_ROOM =
  * steward or an orchestrator it did not (lib/mesh/want.ts), and
  * mesh_wait lists it while a run goes on. A send to `person` still
  * reaches the steward, for what a cell would rather hand over.
+ *
+ * It tells them only what is its own work's ({@link THE_SENDERS}).
+ * Until 16 December the note had it tell them whatever a message
+ * held for them, "saying who it came from", so the session that
+ * heard a cell said that cell's ask for it, and the person asked the
+ * one they heard most why it was the one asking (5, 10 and 12
+ * December). What is the sender's work is the sender's to tell, by
+ * the roads its own note gives it, and the hearer asks it to, as a
+ * question, which starts the sender's turn and stands among the
+ * unanswered until it answers, so nothing for the person is dropped
+ * between the two. A look or a to-do the mesh says a cell laid
+ * (tools/ask.ts) has reached them and asks nothing. Only a sender
+ * that can't has its word told by the hearer: one that is no session,
+ * one that has ended, and one whose ask was refused it, as an ask to
+ * end a machine's sessions is while others are live there
+ * (session-ending-interceptor), which it sends to `person`. Sent back
+ * to its sender, that ask would reach nobody.
  *
  * `onARoom` is whether the machine is one no launcher reads, where
  * mesh_wait lists nothing and a session away is listed by no line:
@@ -180,18 +206,10 @@ export function advisory(
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
-	const asked =
-		above === undefined
-			? undefined
-			: above.by === "use"
-				? "your hub from use (mesh_send to: orchestrator)"
-				: above.address;
 	const work =
-		asked !== undefined
-			? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask ${asked} who owns it.`
-			: steward
-				? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, find the owner in mesh_groups and ask it by address.`
-				: `Ask the person in your reply about work that is theirs. A question about other work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask the person in your reply who owns it.`;
+		above !== undefined || steward || self
+			? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, find the owner in mesh_groups and ask it by address.`
+			: `Ask the person in your reply about work that is theirs. A question about other work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask the person in your reply who owns it.`;
 	const passer = steward
 		? person.steward
 		: !self && above?.by === "mark"
@@ -201,7 +219,7 @@ export function advisory(
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes), tell them at once: in your reply if you are talking with them, and ${otherwise}, saying who it came from, what happened, why it matters to them and the one thing to do. ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**
@@ -257,7 +275,7 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 	// question does, an fyi or finding to an idle one doesn't (PUR3W9
 	// [670de779] saw the claim under an answer that started one).
 	fyi: "An fyi: context only. No reply and no action.",
-	pivot: `A pivot: your orchestrator changes what you are doing. Put down what it names and take up what it says. Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you. Only when you can't take it up, ask your orchestrator with mesh_send (to: orchestrator, intent: question, re set to its id), saying why and what you need. Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to ${NEED_CALL}.`,
+	pivot: `A pivot: your orchestrator changes what you are doing. Put down what it names and take up what it says. Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you. Only when you can't take it up, ask its sender by address with mesh_send (intent: question, re set to its id), saying why and what you need. Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to ${NEED_CALL}.`,
 };
 
 /**
@@ -279,6 +297,12 @@ export interface Delivered {
 	readonly forThisPeer?: boolean;
 	/** Why each message got the attention it did, for the screen. */
 	readonly why?: readonly string[];
+	/**
+	 * The ids of the messages handed over in full though nothing shows
+	 * they bear on what this peer holds (attention.ts), for the measure
+	 * of what the mesh hands over that it need not (lib/mesh/load.ts).
+	 */
+	readonly beside?: readonly string[];
 	/**
 	 * The session this peer said it left its quest's address to, so a
 	 * reload does not say it again (see address.ts).

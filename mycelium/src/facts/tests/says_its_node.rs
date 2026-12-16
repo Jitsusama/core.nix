@@ -16,6 +16,12 @@ fn bar() -> Value {
     json!({"processor": 0.05, "read": 10_000_000, "written": 1_000_000})
 }
 
+/// The bar of a node whose machine had sessions busy: a share of one
+/// core and bytes written a minute, each raised by those sessions.
+fn raised(processor: f64, written: u64) -> Value {
+    json!({"processor": processor, "read": 10_000_000, "written": written})
+}
+
 /// What a machine of the realm `work` says of its node where that
 /// node keeps `counted` beside its socket, under `home`; null where
 /// it says nothing.
@@ -55,9 +61,9 @@ fn now() -> i64 {
 // calls it made a minute and the bytes they gave back, and the most
 // sessions busy at once; with them the memory it holds and the disk
 // its state takes as the node last read each, what its links sent
-// and received over the hour, and the bar it is held to. A count
-// older than ten minutes moves no rate, and one older than the hour
-// no byte of its links.
+// and received over the hour, and the bar it is held to, raised by
+// the three sessions busy at once. A count older than ten minutes
+// moves no rate, and one older than the hour no byte of its links.
 #[test]
 fn a_machine_says_what_its_node_took_over_the_ten_minutes_its_counts_span() {
     let home = tempfile::tempdir().expect("a folder");
@@ -100,7 +106,7 @@ fn a_machine_says_what_its_node_took_over_the_ten_minutes_its_counts_span() {
             "received": 9_000_000,
             "disk": 912_000_000,
             "busy_sessions": 3,
-            "bar": bar(),
+            "bar": raised(0.08, 1_750_000),
         }),
         "the rates of the last ten minutes, and the links' bytes of the hour"
     );
@@ -131,7 +137,7 @@ fn counts_that_span_under_a_minute_say_no_rate() {
         node(home.path(), &counts(59)),
         json!({
             "since": at - 59, "seconds": 59, "memory": 40_000_000, "sent": 500,
-            "busy_sessions": 1, "bar": bar(),
+            "busy_sessions": 1, "bar": raised(0.06, 1_250_000),
         }),
         "a second short of a minute, so no rate, and none said as nought"
     );
@@ -140,7 +146,7 @@ fn counts_that_span_under_a_minute_say_no_rate() {
         json!({
             "since": at - 60, "seconds": 60, "processor": 0.1, "read": 3_000, "written": 6_000,
             "read_calls": 60, "read_calls_bytes": 9_000, "memory": 40_000_000, "sent": 500,
-            "busy_sessions": 1, "bar": bar(),
+            "busy_sessions": 1, "bar": raised(0.06, 1_250_000),
         }),
         "a minute counted, so each rate of it"
     );
@@ -151,8 +157,66 @@ fn counts_that_span_under_a_minute_say_no_rate() {
     });
     assert_eq!(
         node(home.path(), &first.to_string()),
-        json!({"since": at, "seconds": 0, "memory": 40_000_000, "busy_sessions": 4, "bar": bar()}),
+        json!({
+            "since": at, "seconds": 0, "memory": 40_000_000, "busy_sessions": 4,
+            "bar": raised(0.09, 2_000_000),
+        }),
         "one count alone spans nothing: no rate and no byte of its links"
+    );
+}
+
+// A node is held to its bar whatever runs on its machine, and says
+// that bar already raised, so no reader works it out: 5% of one core
+// and 1 MB written a minute at rest, and 1% of a core and 0.25 MB
+// more for each session busy at once over the seconds counted, to
+// 15% and 5 MB at the most. What it may read stays 10 MB a minute. A
+// node that read no session's presence says the bar of one at rest,
+// and a count that read none takes nothing from one that did. So
+// many busy that their share would pass what a count holds say the
+// most, never a share begun again from nought.
+#[test]
+fn the_bar_a_node_says_is_raised_by_each_busy_session_and_no_further_than_ruled() {
+    let home = tempfile::tempdir().expect("a folder");
+    let at = now();
+    let bar_with = |busy: Option<u64>| {
+        let mut count = json!({"at": at, "processor": 5});
+        if let Some(busy) = busy {
+            count["busy_sessions"] = json!(busy);
+        }
+        let counted = json!({"since": at, "counts": [count]});
+        node(home.path(), &counted.to_string())["bar"].clone()
+    };
+    assert_eq!(bar_with(None), bar(), "no presence read: the bar at rest");
+    assert_eq!(bar_with(Some(0)), bar(), "none busy: the bar at rest");
+    for (busy, processor, written) in [
+        (1, 0.06, 1_250_000),
+        (4, 0.09, 2_000_000),
+        (10, 0.15, 3_500_000),
+        (11, 0.15, 3_750_000),
+        (16, 0.15, 5_000_000),
+        (17, 0.15, 5_000_000),
+        (429_496_730, 0.15, 5_000_000),
+        (4_000_000_000, 0.15, 5_000_000),
+    ] {
+        assert_eq!(
+            bar_with(Some(busy)),
+            raised(processor, written),
+            "with {busy} busy at once"
+        );
+    }
+    let counted = json!({
+        "since": at - 120,
+        "counts": [
+            {"at": at - 120, "processor": 0, "busy_sessions": 2},
+            {"at": at - 60, "processor": 1},
+            {"at": at, "processor": 2},
+        ],
+    });
+    let said = node(home.path(), &counted.to_string());
+    assert_eq!(
+        (&said["busy_sessions"], &said["bar"]),
+        (&json!(2), &raised(0.07, 1_500_000)),
+        "two counts that read no presence take nothing from the one that did"
     );
 }
 
@@ -202,7 +266,7 @@ fn counts_made_before_a_clock_was_set_back_move_no_rate() {
         node(home.path(), &counted.to_string()),
         json!({
             "since": at - 300, "seconds": 60, "processor": 0.1, "read": 600,
-            "busy_sessions": 2, "bar": bar(),
+            "busy_sessions": 2, "bar": raised(0.07, 1_500_000),
         }),
         "the minute counted since the clock was set, and nothing from before it"
     );
@@ -231,6 +295,47 @@ fn a_count_not_read_is_left_out_and_the_rest_are_said() {
             "bar": bar(),
         }),
         "no read without its older count, nothing written or sent backwards, no memory unread"
+    );
+}
+
+// A link whose end was built before it counted what it receives
+// says none, and a node leaves a count's received out while one
+// such link is up, since its sum would say too little. So a count
+// between the hour's ends that lacks it leaves what was received
+// unsaid, though both ends hold it; what was sent is said. A count
+// older than the hour that lacks it holds nothing back.
+#[test]
+fn a_count_between_that_lacks_what_was_received_leaves_it_unsaid() {
+    let home = tempfile::tempdir().expect("a folder");
+    let at = now();
+    let counted = json!({
+        "since": at - 120,
+        "counts": [
+            {"at": at - 120, "sent": 0, "received": 0},
+            {"at": at - 60, "sent": 100},
+            {"at": at, "sent": 300, "received": 500},
+        ],
+    });
+    assert_eq!(
+        node(home.path(), &counted.to_string()),
+        json!({"since": at - 120, "seconds": 120, "sent": 300, "bar": bar()}),
+        "what was sent, and nothing received across a count that lacks it"
+    );
+    let counted = json!({
+        "since": at - 4_000,
+        "counts": [
+            {"at": at - 4_000, "sent": 0},
+            {"at": at - 120, "sent": 50, "received": 200},
+            {"at": at, "sent": 300, "received": 500},
+        ],
+    });
+    assert_eq!(
+        node(home.path(), &counted.to_string()),
+        json!({
+            "since": at - 4_000, "seconds": 120, "sent": 250, "received": 300,
+            "bar": bar(),
+        }),
+        "what was received in the hour, whatever a count before it lacks"
     );
 }
 

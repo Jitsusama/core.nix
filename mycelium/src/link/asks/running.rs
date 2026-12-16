@@ -11,6 +11,7 @@ use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::{Asking, Starting};
 use crate::link::tally::Counted;
 use crate::link::{End, Frame, Refused, entries, runs, send, starts};
+use crate::placement::Need;
 use crate::share::exchange::{Exchange, Places};
 use crate::store::Store;
 use crate::wire::{Entered, Ran, Run};
@@ -320,6 +321,85 @@ impl<S: Store> End<S> {
         self.runs_on(node, ask, Run { made, ..run });
     }
 
+    /// Answers a run a worker this machine dialled asks
+    /// ([`Self::lent`]): handed to this machine's node as a strictly
+    /// fenced agent's whatever it said of who asks, asked by no
+    /// person and declaring no fence. One that names a machine goes
+    /// on unpinned, so the node places it as it places one asked
+    /// here, on this machine or another it reaches; one that names
+    /// none is pinned here, as any run asked over a link is. Either
+    /// needs a machine that says it runs Linux
+    /// ([`crate::run::A_WORKERS_SYSTEM`]), whatever the node keeps
+    /// of this worker, but an act ([`Run::act`]), which runs none
+    /// of its asker's words and is held to no system. One fed its
+    /// asker's input, or naming a folder, is refused in words that
+    /// say what works, and the log says either way.
+    pub(in crate::link) fn run_for_its_worker(&mut self, ask: u64, run: Run) {
+        let run = arrived(run, &self.other);
+        let (machine, here) = (self.other.clone(), self.here.clone());
+        let refused = if run.fed.is_some() {
+            Some((
+                "it is fed its asker's input",
+                format!(
+                    "{here} feeds no run that a worker it dialled asks yet, so nothing was \
+                     started: ask it again with no input, its command reading what it needs \
+                     itself"
+                ),
+            ))
+        } else if run.folder.is_some() {
+            Some((
+                "it names a folder to run in",
+                format!(
+                    "{here} runs what a worker it dialled asks only where its own node puts \
+                     it, and this names a folder: ask it again naming none, and it begins in \
+                     a scratch {here} keeps for its quest or for {machine}"
+                ),
+            ))
+        } else {
+            None
+        };
+        let node = match (refused, self.node.clone()) {
+            (None, Some(node)) => node,
+            (refused, _) => {
+                let (why, told) = refused.unwrap_or_else(|| {
+                    let told = format!("{here} runs nothing over this link");
+                    ("its link reaches no node here", told)
+                });
+                said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
+                // The link outlives this call, so its loop is there to send it.
+                let _ = self.runs.saying.send(RunSaid::Ran(ask, Ran::Failed(told)));
+                return;
+            }
+        };
+        let (does, what) = match run.act.as_deref() {
+            Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
+            None => ("run", begins(&run.command)),
+        };
+        said!(
+            "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \
+             agent's: {what}"
+        );
+        let mut run = Run {
+            by: Some(crate::wire::By::Agent(crate::declared::Kind::Strict)),
+            asked_by: None,
+            work: crate::placement::Work {
+                fence: None,
+                ..run.work
+            },
+            ..run
+        };
+        let linux = Need::System(crate::run::A_WORKERS_SYSTEM.to_owned());
+        if run.act.is_none() && !run.work.needs.contains(&linux) {
+            run.work.needs.push(linux);
+        }
+        let named = |need: &Need| matches!(need, Need::Machine(_));
+        if run.work.needs.iter().any(named) {
+            self.runs_placed(node, ask, run);
+        } else {
+            self.runs_on(node, ask, run);
+        }
+    }
+
     /// Whether what the other end asks is weighed as a sibling room's:
     /// each end said its machine declares itself a worker, the other
     /// end didn't say it made this one, and it is no worker of this
@@ -429,7 +509,6 @@ impl<S: Store> End<S> {
     /// was given the quest and this machine doesn't share it itself
     /// ([`Self::given_or_made_alike`]).
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
-        use crate::placement::Need;
         let (machine, here) = (&self.other, &self.here);
         // A run that says who asked it is the person's own, which
         // the node they typed it at sent as an agent's: the person
@@ -616,11 +695,18 @@ impl<S: Store> End<S> {
     }
 
     /// Runs `run`, numbered `ask`, through this machine's node at
-    /// `node`, sending the other end what it says until it ends, the
-    /// other end lets go of it or the link drops. One that is fed
-    /// takes its input from the other end a piece at a time
-    /// ([`Self::fed_here`]).
-    fn runs_on(&mut self, node: PathBuf, ask: u64, run: Run) {
+    /// `node`, pinned to this machine ([`Self::runs_placed`]).
+    fn runs_on(&mut self, node: PathBuf, ask: u64, mut run: Run) {
+        run.work.needs.push(Need::Machine(self.here.clone()));
+        self.runs_placed(node, ask, run);
+    }
+
+    /// Runs `run`, numbered `ask`, through this machine's node at
+    /// `node`, wherever that node places it, sending the other end
+    /// what it says until it ends, the other end lets go of it or
+    /// the link drops. One that is fed takes its input from the
+    /// other end a piece at a time ([`Self::fed_here`]).
+    fn runs_placed(&mut self, node: PathBuf, ask: u64, run: Run) {
         let window = Arc::new(tokio::sync::Semaphore::new(runs::RUN_WINDOW));
         let (stop, stopped) = oneshot::channel();
         let (fed, feeds) = run.fed.as_ref().map(|_| runs::Fed::new()).unzip();

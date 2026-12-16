@@ -20,7 +20,9 @@ What `../entries.rs` keeps apart from itself, each a module of it:
   whose words may leave this machine, one its record shows on a
   quest of its realm whose documents it sends
   (`../document/leaves.rs`), and
-  any other that says the word is refused in one fixed line.
+  any other that says the word is refused in one fixed line. What
+  that judge answered, and why where the words stayed, is kept by
+  its day on this machine (`../document/judged.rs`).
 - `asking.rs`: a session's entries asked at this node's own socket
   by a session. The node proves which session asks, by the process
   that asks, and answers it by the fence it judges that session to

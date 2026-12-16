@@ -13,7 +13,11 @@
  *
  * Only a machine that says so is listed: a machine made to run
  * sessions says the commit its sessions start under instead, which is
- * no machine the person works at, and most say neither. It is the
+ * no machine the person works at, and most say neither. One that a
+ * provider made is left out though it says a build, since «reached»
+ * is held against the machines the person works at (FZ9MFJ, 16
+ * December): how far the made machines are behind is another count,
+ * and no cell can act on it. It is the
  * system's commit and no more: a tool an account installs for itself
  * may be a build of another commit.
  */
@@ -58,6 +62,7 @@ export function builtFromIn(line: string): BuiltFrom[] {
 	if (!Array.isArray(machines)) return [];
 	return machines.flatMap((machine: unknown) => {
 		if (!isRecord(machine) || !isMachineName(machine.name)) return [];
+		if (machine.made_by !== undefined && machine.made_by !== null) return [];
 		const built = machine.built_from;
 		if (!isRecord(built)) return [];
 		const { commit, since } = built;

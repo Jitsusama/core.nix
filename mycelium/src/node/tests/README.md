@@ -30,7 +30,9 @@ areas sharing one would hide one from a reader:
   handed on until it ends, and an older node's refusal is heard as
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
-  `acted/refused.rs` holds the older node's refusal and the line
+  `acted/dialled.rs` holds an act a worker this machine dialled
+  asks, handed on to the machine it names and counted,
+  `acted/refused.rs` the older node's refusal and the line
   each refusal leaves, and `acted/held_apart.rs` an act whose
   machine declares how far apart its runs are held, refused when
   asked sooner.
@@ -657,6 +659,14 @@ areas sharing one would hide one from a reader:
   the node reads its own maker for itself, never marked as given too,
   begun in a scratch kept for the asking room alone and nowhere else,
   for no quest, and counted with those let as given, in the same eight.
+- `runs_dialled.rs`: a run a worker asks of the machine that dialled
+  it. It is strictly fenced whatever it says of who asks, asked by no
+  person, begun in the scratch of its quest where that quest counts
+  here and else in a scratch kept for the worker alone, and counted
+  four at once for one worker and eight for all, the refusal saying
+  the count. An agent's run from any other machine that names no
+  folder and no quest that counts here begins in a scratch kept for
+  the machine that asked, and one naming a folder begins in it.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -1389,7 +1399,9 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, and the `start` kind of the daemon interface.
+  began ended, the first session that names a hold and the cell
+  told of it, the `start` kind of the daemon interface, and how the
+  holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine

@@ -74,7 +74,7 @@ import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { treeBroker, treeDir } from "../broker.ts";
 import { GLYPH } from "../render.ts";
-import { useSigns } from "../sweep.ts";
+import { useSigns } from "../use-signs.ts";
 import { type HeavySaid, heavyByNameOnly } from "./heavy-trees.ts";
 import { resolved } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";

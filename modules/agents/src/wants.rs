@@ -39,6 +39,7 @@ use crate::session::{Lives, Session};
 
 mod bid;
 pub mod kept;
+mod parts;
 mod summed;
 
 /// The kind of a session's want record.
@@ -896,8 +897,9 @@ fn first_since(wants: &Value) -> Option<&str> {
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
 /// when, and since when it was first asked where that is earlier
-/// (`firstSince`, there only then); the answers it offers; whether it
-/// rings; who it is; and a sum of all it says (`summed::summed`), by
+/// (`firstSince`, there only then); the answers it offers; the parts
+/// it says apart, what led to it among them (`parts`, there only
+/// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
 /// from one that isn't.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
@@ -924,6 +926,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     });
     if let Some(first) = first_since(wants) {
         record["firstSince"] = json!(first);
+    }
+    if let Some(parts) = parts::parts(wants) {
+        record["parts"] = parts;
     }
     record
 }

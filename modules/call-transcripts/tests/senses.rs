@@ -3,7 +3,7 @@
 //! unit as times, a count, fixed words and stamps, with no word of a
 //! call. A stand-in answers as the daemon on a socket made here.
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -103,7 +103,13 @@ fn started(args: &[&str], wanted: &[&str], runtime: Option<&Path>, within: &Path
     let mut child = command.spawn().expect("calls-senses starts");
     let mut input = child.stdin.take().expect("its input");
     for unit in wanted {
-        writeln!(input, "{}", json!({"unit": unit, "fields": {}})).expect("a unit is wanted");
+        // calls-senses refuses a wrong word or socket before it reads, so
+        // on a busy machine it may have ended by now. A closed pipe is no
+        // fault of the rig: each case asserts how the run ended.
+        match writeln!(input, "{}", json!({"unit": unit, "fields": {}})) {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => break,
+            wrote => wrote.expect("a unit is wanted"),
+        }
     }
     drop(input);
     child.wait_with_output().expect("calls-senses ends")

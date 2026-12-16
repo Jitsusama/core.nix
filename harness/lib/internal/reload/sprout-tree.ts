@@ -34,8 +34,9 @@
  * and it asks only where its room says where a start made again
  * begins (begins-held.ts). A seat a carry
  * brought into a folder under a sprout's name is judged by that tree
- * though its hold enters another. And a seat that parks asks nothing
- * of its tree, though its wake is cut the same way.
+ * though its hold enters another. A seat the idle clock parks asks
+ * the same of its tree, since its wake is cut the same way
+ * (park-workflow's worker-clock.ts); one its person parks asks nothing.
  */
 
 import {

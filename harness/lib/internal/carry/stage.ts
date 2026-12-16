@@ -56,6 +56,7 @@ import { CARRY_STAGING } from "../sandbox/quest-folders.ts";
 import { doneFileOf } from "./handover.ts";
 import { SHARE_TAKES } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import { namesIn } from "./record-reads.ts";
 
 /** The folder beside the quest scratches that carries stage in. */
 const STAGING_ROOT = CARRY_STAGING;
@@ -416,6 +417,44 @@ function sweep(tmp: string, into: string): void {
 			// What fails here waits for the next carry; this one goes on.
 		}
 	}
+}
+
+/** A carry staged beside the quest scratches: begun, or left unfinished. */
+export interface StagedCarry {
+	/** The quest whose handover it stages for. */
+	readonly quest: string;
+	/**
+	 * The session or quest whose done file it writes, or nothing where
+	 * its record isn't written yet, or can't be read.
+	 */
+	readonly owner: string | undefined;
+	/**
+	 * Whether it may still be running ({@link running}); one whose
+	 * record doesn't read may have just begun, and counts as running.
+	 */
+	readonly runs: boolean;
+}
+
+/**
+ * Each carry staged beside the scratch folders in `workspaces`, for an
+ * asker that says whose it is (left.ts). Throws where the staging root,
+ * or a quest's folder in it, is there and can't be listed.
+ */
+export function stagedIn(workspaces: string): StagedCarry[] {
+	const root = join(workspaces, STAGING_ROOT);
+	return namesIn(root, true).flatMap((quest) =>
+		namesIn(join(root, quest), true)
+			.filter((name) => name.startsWith(STAGING))
+			.map((name) => {
+				const folder = join(root, quest, name);
+				const record = readRecord(folder);
+				return {
+					quest,
+					owner: record?.owner,
+					runs: record === undefined || running(record, folder),
+				};
+			}),
+	);
 }
 
 /** A staging folder's record, if it holds one in shape. */
