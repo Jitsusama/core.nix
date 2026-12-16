@@ -372,14 +372,29 @@ run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
 over the folder git makes of the two, its `out` named by
 `HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of
 `harness/` both, every path of the folder git makes is as one of them left
-it, and the run's `merged-HEAD8.log` names the head, a main whose `harness`
-is main's still, that folder, and main's copy of the rules
+it, apart from the paths main's own list gives to the rules alone (the
+file both-moved-by-rules.txt among the harness's scripts, which the gate's
+desk lays: one pattern a line, a path under `harness/` read by git's glob;
+`ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
+head, a main whose `harness` is main's still, that folder, and main's copy of the rules
 (`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
 held to a base that main holds, since which main has moved none of the
 paths its list names. With no such run it is
 refused before any pass is read and told to be made again on main. What
 neither run weighs, the tests one side's change reaches through a file the
-other moved, the net runs after the merge. A head that owes both gates
+other moved, the net runs after the merge. A head main has moved past
+need not be made again by its writer for a join git makes with no
+conflict: a kept run told `MAIN_SHA` gates what git makes of that main and
+the head, a commit made by a recipe that names it the same anywhere, and
+leaves `join.txt` beside its pass. `ready` holds that file to git (the
+head asked about, a main on origin's main's line that doesn't hold it, the
+tree git makes of the two, and the same tree landing either way), makes
+the commit again and reads the pass, whose log names that main as its
+base, and any merged run, which is told `MERGED=1` and that main as
+`MAIN_SHA`, as that commit's in the head's place; a refusal there is
+worded for the head and names no command at the commit, which is on no
+branch; all else it asks stays at the head
+(`tools/merge-net/src/ready/harness/join.rs`). A head that owes both gates
 hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry
 at the top named as the folder is but for case and a `node_modules` at the

@@ -36,17 +36,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::forage;
 use crate::record::{Session, State};
-use crate::wire::By;
+use crate::wire::{ArrivalKept, By};
 
 mod asked;
 mod lives;
 mod named;
 mod new_pi;
+mod told;
 
-pub use lives::{Began, Ended, KIND, LIVE};
+pub(super) use lives::Stood;
+pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
 pub use new_pi::opens_a_new_pi;
+pub use told::tells_what_it_opens;
 
 #[cfg(test)]
 pub(super) use lives::PAST_MOST;
@@ -219,43 +222,37 @@ pub struct Kept {
     /// within [`RESUMED_AN_HOUR`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carried: Option<String>,
-    /// The cell the book of the machine it left names the starter
-    /// of the session this start carries in, on the start of a
-    /// carry's arrival, and what the line of a carry that failed
-    /// kept of the session this node brings back by its own resume.
-    /// Of an arrival asked of this node it is the
-    /// starter this node's own book named of the hold that session
-    /// ran in here as its carry was kept, read off that carry's
-    /// line. Of one relayed here it is what the relaying node said
-    /// of its own book ([`crate::wire::Start::starter`]), kept only
-    /// of that machine's carry's arrival, relayed over a link a key
-    /// proved by the end holding this node's claim on that machine,
-    /// or, with no such proof, where this node's own newest carry
-    /// of that session to that machine kept the same cell.
-    /// A carry moves a session and starts none, so the book names
-    /// this cell the starter of the start that brings it in
-    /// ([`Starts::starters`]), in place of the cell that asked it.
+    /// The cell the book of the machine it left names the starter of the
+    /// session this start carries in, on the start of a carry's arrival, and
+    /// what the line of a carry that failed kept of the session this node
+    /// brings back by its own resume. Of an arrival asked of this node it is
+    /// the starter this node's own book named of the hold that session ran in
+    /// here as its carry was kept, read off that carry's line. Of one relayed
+    /// here it is what the relaying node said of its own book
+    /// ([`crate::wire::Start::starter`]), kept only of that machine's carry's
+    /// arrival, relayed over a link a key proved by the end holding this node's
+    /// claim on that machine, or, with no such proof, where this node's own
+    /// newest carry of that session to that machine kept the same cell. A carry
+    /// moves a session and starts none, so the book names this cell the starter
+    /// of the start that brings it in ([`Starts::starters`]), in place of the
+    /// cell that asked it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_started_by: Option<String>,
-    /// The session this start brings in or back, where the node
-    /// read no starter of it off the line of the carry it left by,
-    /// as of a session the person started: of the arrival of a
-    /// carry this node kept, whoever asks it, and of this node's
-    /// own resume of a session whose carry failed. The node says
-    /// it from its own carry's line alone, never on an asker's
-    /// word or of a start relayed here. The start still counts
-    /// toward whichever cell asked it ([`Kept::started_by`]), as
-    /// the cell that ordered the carry, which started no hold by
-    /// it, so
-    /// the book names no starter of a line that says this
-    /// ([`Starts::starters`]), no quest as its starter's
+    /// The session this start brings in or back, where the node read no starter
+    /// of it off the line of the carry it left by, as of a session the person
+    /// started: of the arrival of a carry this node kept, whoever asks it, and
+    /// of this node's own resume of a session whose carry failed. The node says
+    /// it from its own carry's line alone, never on an asker's word or of a
+    /// start relayed here. The start still counts toward whichever cell asked
+    /// it ([`Kept::started_by`]), as the cell that ordered the carry, which
+    /// started no hold by it, so the book names no starter of a line that says
+    /// this ([`Starts::starters`]), no quest as its starter's
     /// ([`Starts::named`]) and nobody as asking for its cell
-    /// ([`Kept::asked_by`]): that cell can't end the hold as its
-    /// starter, and hears nothing of the hold as one. The word
-    /// takes a name away and gives none. It is written only where
-    /// it is so, on a line refused or failed too, which lands as no
-    /// hold and so names no starter either way. A line without it,
-    /// as every line an older node wrote or wrote again, reads as
+    /// ([`Kept::asked_by`]): that cell can't end the hold as its starter, and
+    /// hears nothing of the hold as one. The word takes a name away and gives
+    /// none. It is written only where it is so, on a line refused or failed
+    /// too, which lands as no hold and so names no starter either way. A line
+    /// without it, as every line an older node wrote or wrote again, reads as
     /// it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left_with_no_starter: Option<String>,
@@ -332,18 +329,23 @@ pub struct Kept {
     /// own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
-    /// Whether a link's key proved that relay and the link's own end
-    /// asked it, one holding the node's claim on that machine, as the
-    /// node that wrote this line read both. Only then is the start
-    /// counted beside its machine's relays alone ([`Kept::relay`]):
-    /// any other asker chose the machine its relay names, and a name
-    /// must buy no hour. Said or not, it counts with every start no
-    /// cell is charged for toward the [`RELAYED_AN_HOUR`]. An
-    /// agent's start alone says it: the
-    /// person's relay, booked only over a link a key proved, counts
-    /// toward no number and leaves it unsaid.
+    /// Whether a link's key proved that relay and the link's own end asked it,
+    /// one holding the node's claim on that machine, as the node that wrote
+    /// this line read both. Only then is the start counted beside its
+    /// machine's relays alone ([`Kept::relay`]): any other asker chose the
+    /// machine its relay names, and a name must buy no hour. Said or not, it
+    /// counts with every start no cell is charged for toward the
+    /// [`RELAYED_AN_HOUR`]. An agent's start alone says it: the person's
+    /// relay, booked only over a link a key proved, counts toward no number
+    /// and leaves it unsaid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub relay_proven: bool,
+    /// Whether the node that relayed it said this start is the arrival of a
+    /// carry it kept ([`crate::wire::Start::arrival_kept`]): kept only of that
+    /// machine's arrival, word for word, over a link a key proved by its end.
+    #[serde(default, rename = "arrival_kept")]
+    #[serde(skip_serializing_if = "ArrivalKept::unsaid")]
+    pub arrival: ArrivalKept,
     /// What its cell is called on the map in place of its window's name,
     /// as the start named it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -417,6 +419,11 @@ pub struct Kept {
     /// nothing. Written only where there is one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub session: Vec<String>,
+    /// The first session that named the hold it landed as, with the
+    /// address it goes by and when the book was told
+    /// ([`FirstSession`]). Written only where the book kept one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_session: Option<FirstSession>,
     /// How the hold it began ended, where that hold ended and no
     /// session had named it ([`Ended`]). Written only where it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -636,53 +643,6 @@ pub fn reopens(command: &[String]) -> Option<&str> {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
     (persons_pi(program) && flag == "--session" && bare(session) && id && model)
         .then_some(session.as_str())
-}
-
-/// The flags a told new session may be given, each with its value: they
-/// choose its model, and nothing pi loads, reads or opens.
-const TOLD_FLAGS: [&str; 3] = ["--model", "--provider", "--thinking"];
-
-/// Whether the session `command` opens is told: it runs the person's pi
-/// by its path in [`PIS_FOLDERS`], reopening a session as [`reopens`]
-/// reads it, which is raised to the strictest it ran in, or opening a new
-/// one given only first words and [`TOLD_FLAGS`]. First words are plain
-/// words to it: none begins, past any space, `@`, which pi reads as a
-/// file, `/`, which it may read as a command, or `!`, which it may run,
-/// and none is only spaces. Anything else isn't, so its start keeps no
-/// looser fence than strict: a bare `pi`, which the login finds on a
-/// path a session there may write, a shell, `env` or another program,
-/// which may run pi itself, a program named pi elsewhere, which an agent
-/// may have written, or pi given any other flag, which may load an
-/// extension or open a session of its choosing.
-/// It tells only the session pi itself opens: one a session's own
-/// commands open runs within that session's fence, as all its commands
-/// do.
-#[must_use]
-pub fn tells_what_it_opens(command: &[String]) -> bool {
-    let Some((program, mut words)) = command.split_first() else {
-        return false;
-    };
-    if !persons_pi(program) || program == PI {
-        return false;
-    }
-    if reopens(command).is_some() {
-        return true;
-    }
-    while let Some((word, rest)) = words.split_first() {
-        words = if TOLD_FLAGS.contains(&word.as_str()) {
-            match rest.split_first() {
-                Some((value, after)) if !value.starts_with('-') => after,
-                _ => return false,
-            }
-        } else if word.trim_start().is_empty()
-            || word.trim_start().starts_with(['-', '@', '/', '!'])
-        {
-            return false;
-        } else {
-            rest
-        };
-    }
-    true
 }
 
 /// A start let go ahead, held as counted till it is kept.
@@ -1876,6 +1836,7 @@ mod tests {
             left_started_by: None,
             left_with_no_starter: None,
             arrival_matched_no_carry: None,
+            arrival: false.into(),
             arrives: false,
             machine: None,
             held: None,
@@ -1896,6 +1857,7 @@ mod tests {
             unattended: crate::wire::Unattended::Unsaid,
             session: Vec::new(),
             ended: None,
+            first_session: None,
         }
     }
 

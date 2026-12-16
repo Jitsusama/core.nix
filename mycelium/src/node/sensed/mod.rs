@@ -116,6 +116,10 @@ struct Kept {
     /// Whether a lane alone said its last move, which no word of the
     /// node's own has found since ([`found::Sayer::Lanes`]).
     lanes_alone: bool,
+    /// When a reading made on this machine last said it ([`here`]), in
+    /// milliseconds since the epoch: none where only the machine that
+    /// made this one has since the node began.
+    here: Option<i64>,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
@@ -202,6 +206,9 @@ pub(super) struct Tray {
     /// a saying for a place that began to sense last ended, in
     /// milliseconds since the epoch.
     kept_said: tokio::sync::Mutex<Option<i64>>,
+    /// The machines whose moves named them since those were last
+    /// said.
+    named: Mutex<kept_said::Named>,
 }
 
 impl Tray {
@@ -226,6 +233,7 @@ impl Tray {
             refusals: machines::Refusals::default(),
             said_held: Mutex::default(),
             kept_said: tokio::sync::Mutex::default(),
+            named: Mutex::default(),
         };
         (tray, why)
     }
@@ -584,6 +592,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         self.tie_fed(&receptor, &found.fed, now);
+        self.keep_fed().await;
         if let Some(line) = unrested {
             said!("{line}");
         }
@@ -716,6 +725,7 @@ mod answer;
 mod aside;
 mod asked;
 mod found;
+mod here;
 mod kept_said;
 mod lanes;
 mod machines;

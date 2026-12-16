@@ -53,6 +53,14 @@ export interface KeptLanding extends Landing {
 	readonly repo?: string;
 	/** The machine it landed on, by its short name. */
 	readonly machine?: string;
+	/**
+	 * That no session of the quest that proposed it was left on any
+	 * machine to say it, so the machine that read its host kept it, under
+	 * no session's name (looks/left-quests.ts). Apart from `untold`,
+	 * which counts a session that merged and told nothing: a quest with
+	 * no session left failed to tell nothing.
+	 */
+	readonly noSession?: true;
 }
 
 /** The quest that proposed the change at a web page, where one is known. */

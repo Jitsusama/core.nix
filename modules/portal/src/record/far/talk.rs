@@ -1,18 +1,17 @@
 //! A far session's talk as entries, read from the realm's node as
 //! a log on this machine is read: its newest stretch first, the
-//! talk before it a stretch at a time only as each is asked for,
-//! and what it gains as the node says it. The window holds a
+//! talk before it only once it is asked for, and what it gains
+//! as the node says it. The window holds a
 //! session as a buffer of its own drawing, and a session on a
 //! cloud machine is to read there as one here does, so whoever
 //! shows a talk is given the same stretches from either.
 //!
 //! The node is asked for the record's newest entries, lean, and
-//! for a block of those before the earliest read at each ask for
-//! more. The branch the newest entry ends is walked back through
-//! what comes, as it is through a log here (`talk::branch`), so
-//! a block may hold none of it: the one before is then asked for
-//! at once, until an entry of the branch comes or the log's first
-//! is read.
+//! at the ask for more for the log from its first entry, of which
+//! all before the earliest read is the talk before, in one
+//! stretch (`whole`). The branch the newest entry ends is walked
+//! back through what comes, as it is through a log here
+//! (`talk::branch`).
 //!
 //! What the record gains is heard on a follow where the node
 //! gives one, and asked for every other second where it doesn't.
@@ -48,7 +47,7 @@ use super::follows::Follows;
 use super::newest::{NEWEST, Wants};
 use super::whole::{ROOM, Whole};
 use super::wire::{FIRST, QUIET, Wire};
-use crate::record::talk::{Before, Branch, Entry, Gained, Stretch};
+use crate::record::talk::{Before, Branch, Entry, Gained, Reads, Stretch};
 use crate::wrote;
 
 /// How often a node that follows nothing is asked what the record
@@ -61,16 +60,14 @@ const MOST: Duration = Duration::from_secs(60);
 
 /// One session's talk as the realm's node says it.
 pub struct Afar {
-    wire: Wire,
+    pub(super) wire: Wire,
     branch: Branch,
-    /// The entry the earliest block read began at, while the log
-    /// holds any before it: the next block is asked for before it.
+    /// The entry the newest stretch began at, while the log holds
+    /// any before it that isn't read: the talk before is what the
+    /// log holds before it.
     first: Option<String>,
-    /// The entry each block began at. A log that holds an entry
-    /// twice is read before its newer holder, so a block may begin
-    /// where one did already, and walking on from it would go
-    /// round for ever.
-    walked: Vec<String>,
+    /// The most bytes kept of what the node says of the log.
+    room: usize,
     /// Whether the log says it rolled over from one, which the
     /// node's reader doesn't say.
     later: bool,
@@ -115,37 +112,29 @@ impl Afar {
     }
 
     /// As `within`, keeping no more of what the node says of the
-    /// record's newest than `room` bytes.
-    fn roomed(
+    /// record's newest, or of the talk before it, than `room`
+    /// bytes.
+    pub(super) fn roomed(
         socket: &Path,
         session: &str,
         waits: (Duration, Duration),
         every: Duration,
         room: usize,
     ) -> io::Result<(Self, Stretch)> {
-        let mut wire = Wire {
-            socket: socket.to_owned(),
-            session: session.to_owned(),
-            last: None,
-            waits,
-            lean: false,
-        };
+        let mut wire = Wire::to(socket, session, waits);
         let mut answer = wire.asks(Wants::Newest)?;
         let mut lines = Whole::within(room);
         let asked = loop {
             let had = lines.came;
-            while let Some(entry) = wire.hears(&mut answer)? {
-                lines.takes(entry);
-            }
-            let asked = answer.asked;
-            if let Some(failed) = asked.failed {
-                return Err(io::Error::other(failed));
-            }
+            let from = wire.last.clone();
+            let asked = lines.hears(&mut wire, answer)?;
             // More than was asked for is a whole log, said by a
             // reader that knows no word for less: one cut short is
             // asked on after the last entry read whole, for as long
-            // as each answer brings any.
-            let on = !asked.whole && lines.came > NEWEST.max(had);
+            // as each answer brings any and ends on a later entry
+            // than it was asked on after, since a node that says
+            // the same again would be asked for ever.
+            let on = !asked.whole && lines.came > NEWEST.max(had) && wire.last != from;
             if !on {
                 break asked;
             }
@@ -162,8 +151,8 @@ impl Afar {
         let mut afar = Self {
             wire,
             branch: Branch::default(),
-            walked: first.iter().cloned().collect(),
             first,
+            room,
             later: false,
             short: lines.short,
             last: None,
@@ -184,29 +173,16 @@ impl Afar {
     ///
     /// # Errors
     ///
-    /// As an ask's, and where the node said no entry before those
-    /// read, or a block that begins where one did already: the
-    /// same is asked again.
+    /// As an ask's, and where the node stopped before the log's
+    /// end or said a log that doesn't hold the earliest entry
+    /// read: the same is asked again.
     pub fn earlier(&mut self) -> io::Result<Stretch> {
         let mut entries = Vec::new();
-        while entries.is_empty() {
-            let (Before::More, Some(before)) = (self.before(), self.first.clone()) else {
-                break;
-            };
-            let mut answer = self.wire.asks(Wants::Before(before))?;
-            while self.wire.hears(&mut answer)?.is_some() {}
-            let asked = answer.asked;
-            if let Some(failed) = asked.failed {
-                return Err(io::Error::other(failed));
-            }
-            let further = |first: &String| asked.whole && !self.walked.contains(first);
-            let Some(first) = asked.first.filter(further) else {
-                let none = "the node said none of the entries before those read";
-                return Err(io::Error::other(none));
-            };
-            entries = self.walk(&asked.block).1;
-            self.walked.push(first.clone());
-            self.first = asked.earlier.then_some(first);
+        if let (Before::More, Some(first)) = (self.before(), self.first.clone()) {
+            let (rest, short) = Whole::before(&mut self.wire, self.room, &first)?;
+            entries = self.walk(&rest).1;
+            self.short |= short;
+            self.first = None;
         }
         let before = self.before();
         Ok(Stretch { entries, before })
@@ -291,9 +267,9 @@ impl Afar {
     /// anything; one that doesn't carry on from the last read
     /// leaves the talk to be read anew.
     fn takes(&mut self, lines: &[String]) -> Vec<Entry> {
-        let mut entries = Vec::new();
+        let (mut entries, read) = (Vec::new(), self.reads());
         for line in lines {
-            let Some(entry) = Entry::of(line, self.last.as_deref()) else {
+            let Some(entry) = read(line, self.last.as_deref()) else {
                 continue;
             };
             self.stale |= entry.follows != self.last;
@@ -305,6 +281,17 @@ impl Afar {
         entries
     }
 
+    /// How a line the node says is read: as a lean one, where its
+    /// reader answers an ask for lean ones, and as a log's own of
+    /// one from before the words.
+    fn reads(&self) -> Reads {
+        if self.wire.lean {
+            Entry::lean
+        } else {
+            Entry::of
+        }
+    }
+
     /// Walks the branch back through `lines`, entries the node
     /// said that end where the last walked began, and gives the
     /// newest of them and those of the branch that hold anything.
@@ -312,7 +299,7 @@ impl Afar {
         let rolled = |line: &String| wrote::rolled_from(line).is_some();
         self.later |= lines.iter().any(rolled);
         let lines = lines.iter().map(|line| Cow::Borrowed(line.as_str()));
-        self.branch.walk(lines)
+        self.branch.walk(lines, self.reads())
     }
 
     /// What there is of the talk before the oldest entry given.
@@ -336,10 +323,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::record::far::newest::BLOCK;
     use crate::record::far::newest::tests::{answer, caught};
     use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
-    use crate::record::talk::{Part, Said, Talk, Why};
+    use crate::record::talk::{Came, Part, Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
 
     /// A stretch as the ids it holds and what is before it.
@@ -384,37 +370,31 @@ mod tests {
         // same, which the next carries on from.
         let kept = entry(&json!({"type": "custom", "id": "c1", "parentId": "e5"}));
         let six = entry(&after(Some("c1"), "e6"));
+        let newest = [three.clone(), four.clone(), caught("e3", true)];
         let answers = vec![
-            answer(&[three, four, caught("e3", true)]),
+            answer(&newest),
             // A follow, which the node ends having said an entry.
             vec![entering(), out(&five), ENDED.to_owned()],
             // Asked from then on what the record gained.
-            answer(&[kept, six]),
-            answer(&[two, caught("e2", true)]),
-            answer(&[one, caught("e1", false)]),
+            answer(&[kept.clone(), six.clone()]),
+            // The log from its first, which holds all read too.
+            answer(&[one, two, three, four, five, kept, six]),
         ];
         let node = Node::of("talk-afar", answers);
         let (mut afar, newest) = read(&node).expect("the node says the talk");
         assert_eq!(held(&newest), ("e3 e4".to_owned(), Before::More), "newest");
         assert_eq!(gains(&mut afar).ok().as_deref(), Some("e5"), "on a follow");
         assert_eq!(gains(&mut afar).ok().as_deref(), Some("e6"), "on an ask");
-        let before = afar.earlier().expect("the block before");
-        assert_eq!(held(&before), ("e2".to_owned(), Before::More), "as asked");
-        let first = afar.earlier().expect("the block before that");
-        assert_eq!(
-            held(&first),
-            ("e1".to_owned(), Before::Nothing),
-            "its first"
-        );
+        let before = afar.earlier().expect("the talk before");
+        let all = ("e1 e2".to_owned(), Before::Nothing);
+        assert_eq!(held(&before), all, "all of it, as asked");
         let spent = afar.earlier().expect("no ask of the node");
         assert_eq!(held(&spent), (String::new(), Before::Nothing), "no more");
-        let before = |entry: &str| json!({"lean": true, "last": BLOCK, "before": entry});
         let asked = [
             json!({"lean": true, "last": NEWEST}),
             json!({"lean": true, "after": "e4", "follow": true}),
             json!({"lean": true, "after": "e5"}),
-            before("e3"),
-            before("e2"),
+            json!({"lean": true}),
         ];
         assert_eq!(node.asked(), asked, "what each ask was for");
     }
@@ -422,7 +402,7 @@ mod tests {
     #[test]
     fn a_far_talk_is_the_branch_its_newest_ends_and_is_read_anew_where_he_went_back() {
         // He went back to its first entry and carried on from
-        // there, and a block may hold none of the branch.
+        // there, and the log holds what he left between.
         let first = entry(&after(None, "a1"));
         let left = [
             entry(&after(Some("a1"), "a2")),
@@ -440,8 +420,7 @@ mod tests {
         let answers = vec![
             answer(&[went, on, caught("b2", true)]),
             unfollowed(),
-            answer(&[left[1].clone(), caught("a3", true)]),
-            answer(&[first, left[0].clone(), caught("a1", false)]),
+            answer(&whole[..5]),
             answer(&[back]),
             answer(&whole),
             unfollowed(),
@@ -450,9 +429,9 @@ mod tests {
         let (mut afar, newest) = read(&node).expect("the node says the talk");
         assert_eq!(held(&newest), ("b2 b3".to_owned(), Before::More), "newest");
         assert_eq!(afar.gained().ok(), Some(Some(Gained::Entries(Vec::new()))));
-        let before = afar.earlier().expect("the blocks before");
+        let before = afar.earlier().expect("the talk before");
         let began = ("a1".to_owned(), Before::Nothing);
-        assert_eq!(held(&before), began, "past a block of another branch");
+        assert_eq!(held(&before), began, "past what he left");
         let anew = gains(&mut afar).ok();
         assert_eq!(
             anew.as_deref(),
@@ -462,10 +441,10 @@ mod tests {
         // Read anew, it is the talk that is asked on from.
         assert_eq!(afar.gained().ok(), Some(Some(Gained::Entries(Vec::new()))));
         let asked = node.asked();
-        assert_eq!(asked.len(), 7, "each ask answered");
-        assert_eq!(asked[5], json!({"lean": true, "last": NEWEST}), "read anew");
+        assert_eq!(asked.len(), 6, "each ask answered");
+        assert_eq!(asked[4], json!({"lean": true, "last": NEWEST}), "read anew");
         let follow = json!({"lean": true, "after": "c2", "follow": true});
-        assert_eq!(asked[6], follow, "and followed from its newest");
+        assert_eq!(asked[5], follow, "and followed from its newest");
     }
 
     #[test]
@@ -477,18 +456,18 @@ mod tests {
             json!({"Failed": "the link dropped"}).to_string(),
         ];
         let answers = vec![
-            answer(&[two, caught("e2", true)]),
+            answer(&[two.clone(), caught("e2", true)]),
             unfollowed(),
             dropped.clone(),
             // An answer that stops partway gives what came whole.
             vec![entering(), out(&three), json!({"Out": "*"}).to_string()],
             dropped,
-            // A block that begins where one did already is none,
-            // and one the node didn't say the end of.
-            answer(&[one.clone(), caught("e2", true)]),
-            vec![entering(), out(&[one.clone(), caught("e1", true)].concat())],
-            answer(&[one.clone(), caught("e1", true)]),
-            answer(&[one, caught("e1", true)]),
+            // A log that doesn't hold the earliest entry read is
+            // none, and one the node didn't say the end of is asked
+            // on after the last that came.
+            answer(std::slice::from_ref(&one)),
+            vec![entering(), out(&[one, two].concat())],
+            answer(&[]),
             answer(&[four]),
         ];
         let node = Node::of("talk-afar-kept", answers);
@@ -502,29 +481,26 @@ mod tests {
             "what came whole"
         );
         let why = afar.earlier().err().map(|why| why.to_string());
-        assert_eq!(
-            why.as_deref(),
-            Some("the link dropped"),
-            "a block not given"
-        );
-        assert!(afar.earlier().is_err(), "a block that goes no further back");
-        assert!(afar.earlier().is_err(), "a block with no end said");
-        let first = afar.earlier().expect("the same block, asked again");
-        assert_eq!(held(&first), ("e1".to_owned(), Before::More), "kept");
-        assert!(afar.earlier().is_err(), "a block walked already");
+        assert_eq!(why.as_deref(), Some("the link dropped"), "not given");
+        let why = afar.earlier().err().map(|why| why.to_string());
+        let unheld = "the node said none of the entries before those read";
+        assert_eq!(why.as_deref(), Some(unheld), "a log without them");
+        let first = afar.earlier().expect("the same, asked again");
+        assert_eq!(held(&first), ("e1".to_owned(), Before::Nothing), "kept");
         assert_eq!(gains(&mut afar).ok().as_deref(), Some("e4"), "asked on");
-        // Its newest and each block before name none to be after.
+        // Its newest and the log from its first name none to be
+        // after, and what the record gains is asked for after the
+        // newest read, whatever the talk before was asked on after.
         let (read, came) = (Some("e2".to_owned()), Some("e3".to_owned()));
         let asked = [
             None,
             read.clone(),
             read.clone(),
+            read.clone(),
+            None,
+            None,
+            None,
             read,
-            None,
-            None,
-            None,
-            None,
-            None,
             came,
         ];
         assert_eq!(node.after(), asked, "after the last that came whole");
@@ -597,6 +573,48 @@ mod tests {
         assert_eq!(newest.entries[1].parts, its, "what it thought and wrote");
     }
 
+    #[test]
+    fn an_entry_came_lean_where_the_reader_says_lean_entries_and_else_whole() {
+        let printed = |id: &str, follows: Option<&str>| {
+            entry(&json!({"type": "message", "id": id, "parentId": follows,
+                "message": {"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+                    "isError": true, "content": [{"type": "text", "text": "exit 2"}]}}))
+        };
+        let lean = Came::Lean;
+        let (one, two) = (printed("e1", None), printed("e2", Some("e1")));
+        let three = printed("e3", Some("e2"));
+        // One the far reader left nothing out of says so.
+        let mut whole = typed("e3", "Three");
+        (whole["parentId"], whole["leanWhole"]) = (json!("e2"), json!(true));
+        let kept = vec![answer(&[two.clone(), entry(&whole), caught("e2", true)])];
+        let node = Node::of("talk-afar-printed-kept", kept);
+        let (_, newest) = read(&node).expect("a far talk");
+        let came: Vec<Came> = newest.entries.iter().map(|entry| entry.came).collect();
+        assert_eq!(came, [lean, Came::Whole], "one cut, and one left whole");
+        let answers = vec![
+            answer(&[two.clone(), caught("e2", true)]),
+            vec![entering(), out(&three), ENDED.to_owned()],
+            answer(&[one.clone(), two, three]),
+        ];
+        let node = Node::of("talk-afar-printed", answers);
+        let (mut afar, newest) = read(&node).expect("a far talk");
+        assert_eq!(newest.entries[0].came, lean, "its newest");
+        let gained = loop {
+            match afar.gained().expect("what the talk gains") {
+                Some(Gained::Entries(entries)) if !entries.is_empty() => break entries,
+                _ => {}
+            }
+        };
+        assert_eq!(gained[0].came, lean, "what it gains");
+        let before = afar.earlier().expect("the talk before");
+        assert_eq!(before.entries[0].came, lean, "the talk before");
+        // A reader from before the words says each entry whole.
+        let all = vec![vec![entering(), out(&one), ENDED.to_owned()]];
+        let node = Node::of("talk-afar-printed-whole", all);
+        let (_, all) = read(&node).expect("a log said whole");
+        assert_eq!(all.entries[0].came, Came::Whole, "all of it");
+    }
+
     /// The entries of these numbers, typed, as a reader says them
     /// in one piece.
     fn said(ids: std::ops::Range<usize>) -> String {
@@ -630,6 +648,20 @@ mod tests {
         let stopped = stopped.unwrap_or_default();
         assert!(stopped.contains("stopped before the end"), "{stopped}");
         assert_eq!(node.asked().len(), 2, "asked on the once");
+    }
+
+    #[test]
+    fn a_node_that_says_a_log_again_where_asked_on_after_a_cut_is_asked_no_further() {
+        let last = NEWEST + 1;
+        let cut = json!({"Cut": {"after": format!("e{last}"), "why": "32 MiB an answer"}});
+        let again = vec![entering(), said(0..last + 1), cut.to_string()];
+        // The last is what a third ask would be answered.
+        let rest = vec![entering(), said(last + 1..last + 3), ENDED.to_owned()];
+        let node = Node::of("talk-afar-whole-again", vec![again.clone(), again, rest]);
+        let stopped = read(&node).err().map(|why| why.to_string());
+        let stopped = stopped.unwrap_or_default();
+        assert!(stopped.contains("stopped before the end"), "{stopped}");
+        assert_eq!(node.asked().len(), 2, "asked on the once and no further");
     }
 
     #[test]
@@ -714,8 +746,8 @@ mod tests {
         let record = entry(&record);
         let newest = entry(&after(Some("e1"), "e2"));
         let answers = vec![
-            answer(&[newest, caught("e2", true)]),
-            answer(&[carried, record, caught("e1", false)]),
+            answer(&[newest.clone(), caught("e2", true)]),
+            answer(&[carried, record, newest]),
         ];
         let node = Node::of("talk-afar-rolled", answers);
         let (mut afar, newest) = read(&node).expect("the node says the talk");

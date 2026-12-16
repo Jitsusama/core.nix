@@ -126,6 +126,7 @@ import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
 import { seedOwnHomes } from "../fence/fence-seed.ts";
 import { fenceSshConfig } from "../fence/fence-ssh.ts";
 import { askedSandbox, inFirstStageAsStarted } from "../fence/fence-stage.ts";
+import { type SudoRoad, sudoOutside } from "../fence/fence-sudo.ts";
 import { plantedCache, setAsidePlanted } from "../fence/fence-temp-caches.ts";
 import {
 	fencedWorkerSocket,
@@ -532,6 +533,12 @@ export type Sandbox =
 			readonly delta?: DeltaTokenSource;
 			/** The disk a room's gcloud door is judged on, unless the real one. */
 			readonly gcloudDoors?: Disk;
+			/**
+			 * The road a lone sudo call takes out of the fence where the
+			 * machine's image allows it (`fence-sudo.ts`), which only a
+			 * session's own bash is handed.
+			 */
+			readonly sudo?: SudoRoad;
 			/** Said once in the session, when the fence wasn't what it asked. */
 			readonly note?: string;
 			/** Drawn for a language server, with nothing that acts as the person. */
@@ -888,9 +895,10 @@ function offLinux(
  * Makes each folder the fence keeps within a home entry, where that
  * entry is there: the deeper read-only paths, the hidden folders
  * within them and the caches within read-only entries, which nothing
- * inside could make. A machine's own folder row a command could
- * write at is made too, where each folder above it stands and none
- * is a link (`rowsMadeFirst`, `plainAbove`). `hidden` is the fence's
+ * inside could make. A folder row a command could write at, a
+ * machine's own or the package's few named for it, is made too,
+ * where each folder above it stands and none is a link
+ * (`rowsMadeFirst`, `plainAbove`). `hidden` is the fence's
  * list, read from the machine's config where it isn't handed.
  */
 export function makeFoldersFirst(
@@ -917,8 +925,9 @@ export function makeFoldersFirst(
 			mkdirSync(path, { mode: 0o700 });
 		} catch {
 			// There already, as a folder mostly, or not to be made: what
-			// stands at a row's place is judged each time its rows are
-			// read, the next time where they were read before this.
+			// stands at a machine's row's place is judged each time its
+			// rows are read, the next time where they were read before
+			// this. At the package's row nothing judges it (`fence-home.ts`).
 		}
 	}
 }
@@ -1122,6 +1131,14 @@ export function wrapFor(
 					? `The fence would hand bubblewrap at least ${counted} arguments, past the ${BWRAP_MOST_ARGS} it takes; they grow with the trees this session holds, so release the ones it is done with.`
 					: undefined;
 			return (command) => {
+				// A session's lone sudo call, where the machine's image lets it
+				// out; a language server runs no one's ask, so takes no road.
+				const sudo = served
+					? undefined
+					: sudoOutside(command, sandbox.sudo, { home, env: place.env });
+				if (sudo !== undefined) {
+					return "text" in sudo ? sudo.text : refused(sudo.refused);
+				}
 				const out = offloadedOutside(command, sandbox.offload, {
 					home,
 					env: place.env,

@@ -210,6 +210,10 @@ mod uses_kept;
 mod variants;
 mod vouch;
 mod waiting;
+mod walked;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod walked_here;
+mod walked_twice;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]

@@ -7,10 +7,11 @@
 //! same from either (`talk`).
 //!
 //! How the node is asked, and what it says, is read by itself
-//! (`wire`). The record is asked for from its newest, and the talk
-//! before that a block at a time (`newest`). The node is asked to
+//! (`wire`). The record is asked for from its newest (`newest`), and
+//! the talk before that as the log whole (`whole`). The node is asked to
 //! follow it, and says each entry as the log gains it (`follows`);
-//! one that follows nothing is asked every other second.
+//! one that follows nothing is asked every other second. An entry
+//! a node said lean is asked for again by itself, whole (`one`).
 //!
 //! A page had a reader of its own here, which took a node's lines
 //! as they came and made the page of them. It read a whole log
@@ -20,6 +21,7 @@
 
 mod follows;
 mod newest;
+mod one;
 mod talk;
 mod whole;
 mod wire;

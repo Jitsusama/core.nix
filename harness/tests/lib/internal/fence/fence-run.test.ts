@@ -53,6 +53,8 @@ import type { GrantPlace } from "../../../../lib/internal/sandbox/machine-grants
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
+import { fromItsFolder } from "./support/socket-from-its-folder.ts";
 
 describe("reading how pi-fence was asked", () => {
 	it("takes the working directory when no folder is named", () => {
@@ -358,6 +360,41 @@ describe("refusing to run where the fence can't hold", () => {
 		}
 	});
 
+	// The Mac's profile is read from the same mounts, so what Linux
+	// keeps read-only deeper in the home's state it keeps too, by a
+	// path's rule where Linux has a mount: the path itself from writes,
+	// and each folder above it from being moved with it.
+	it("keeps what programs outside every fence act on in the home's state from writes on a Mac too, and the folders above from being moved", () => {
+		const state = join(home, ".local/state");
+		const kept = [
+			"pain-points",
+			"sense-reader",
+			"cadence/core.git",
+			"to-do",
+		].map((entry) => join(state, entry));
+		for (const path of kept) mkdirSync(path, { recursive: true });
+		const made = fenceRunText(asking(join(base, "plain")), {
+			env: {},
+			home,
+			platform: "darwin",
+			sandboxExec: "/usr/bin/sandbox-exec",
+			treesRoot: join(base, "trees"),
+		});
+		if (!("text" in made)) throw new Error(JSON.stringify(made));
+		const lines = made.text.split("\n");
+
+		for (const path of kept) {
+			expect(lines, `${path} is kept from writes`).toContain(
+				`(deny file-write* (subpath "${path}"))`,
+			);
+		}
+		for (const above of [state, join(state, "cadence")]) {
+			expect(lines, `${above} can't be moved away`).toContain(
+				`(deny file-write-unlink (literal "${above}"))`,
+			);
+		}
+	});
+
 	const onEither = (folder: string, platform: "linux" | "darwin") =>
 		fenceRunText(
 			{ kind: "fence", folder, words: ["true"] },
@@ -424,6 +461,22 @@ describe("refusing to run where the fence can't hold", () => {
 			".local/state/portal",
 			["linux", "darwin"],
 		],
+		[
+			"what the pains' listener keeps",
+			".local/state/pain-points",
+			["linux", "darwin"],
+		],
+		[
+			"the marks the readers of outside sources keep",
+			".local/state/sense-reader",
+			["linux", "darwin"],
+		],
+		[
+			"the clone of core the delivery watch keeps",
+			".local/state/cadence/core.git",
+			["linux", "darwin"],
+		],
+		["the to-do daemon's folder", ".local/state/to-do", ["linux", "darwin"]],
 	] as const) {
 		for (const platform of platforms) {
 			it(`refuses a folder inside ${what}, on ${platform}`, () => {
@@ -689,6 +742,12 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			join(home, ".docker", "config.json"),
 			JSON.stringify({ auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } }),
 		);
+		const profile = join(home, ".config/google-chrome");
+		const key = join(home, ".config/agentic-harness/chrome-cookie-key");
+		mkdirSync(join(profile, "Default"), { recursive: true });
+		mkdirSync(dirname(key));
+		writeFileSync(join(profile, "Default/Cookies"), "sealed\n");
+		writeFileSync(key, "sealed\n");
 		try {
 			const made = fenceRunText(
 				{ kind: "strict", folder: work, words: ["true"] },
@@ -696,6 +755,11 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			);
 			if (!("text" in made)) throw new Error(JSON.stringify(made));
 			const copy = join(runtime, "pi-fence", "npmrc");
+
+			// The package's hidden list is laid for strict as for the fence,
+			// so a strict command lists neither a browser's profile nor the key.
+			expect(rootIn(made.text)).toContain(`'--tmpfs' '${profile}'`);
+			expect(rootIn(made.text)).toContain(`'--ro-bind' '/dev/null' '${key}'`);
 
 			expect(rootIn(made.text)).toContain(
 				`'--ro-bind' '${copy}' '${join(home, ".npmrc")}'`,
@@ -902,7 +966,7 @@ function serve(path: string): Promise<Server> {
 			socket.once("data", () => socket.end("HTTP/1.0 204 No Content\r\n\r\n"));
 		});
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 
@@ -944,7 +1008,15 @@ describe.skipIf(curl === undefined || !fenceLaid())(
 						path.slice(1),
 						"http://x/",
 					]
-				: [curl ?? "curl", "-sS", "--unix-socket", path, "http://x/"];
+				: // From inside the socket's folder, by its name: curl takes no
+					// path past what a Unix address holds, and a session's temp
+					// folder puts these past it.
+					fromItsFolder(
+						path,
+						curl ?? "curl",
+						["-sS", "--unix-socket", "{}", "http://x/"],
+						COULDNT_CONNECT,
+					);
 
 		beforeAll(async () => {
 			// Not resolved further: a Unix socket's path may be at most 107

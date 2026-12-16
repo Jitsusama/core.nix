@@ -11,6 +11,12 @@
 //! no ending said, is asked on after the last entry read whole: what
 //! came after the last line break is no line then, and is dropped.
 //!
+//! A reader has no word for one entry by its id, and has one for
+//! the entries written before an entry. So each entry heard is
+//! kept by the one written before it, whatever it holds and
+//! whichever branch it is of, and one of them is asked for again
+//! as the one written before the next (`one`).
+//!
 //! A node's refusal is the error, in the node's words and nothing
 //! added, so who shows it says what the node said. A session on
 //! another machine is asked of that machine by the node, over a link
@@ -27,10 +33,10 @@
 //! as a terminal went on being resized, or a byte came now and
 //! then.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -78,6 +84,11 @@ pub(super) struct Wire {
     pub(super) waits: (Duration, Duration),
     /// Whether the reader answers an ask for lean entries.
     pub(super) lean: bool,
+    /// The entry written after each one heard, by the id of each:
+    /// kept as long as the talk is, some ninety bytes an entry,
+    /// which is under four megabytes for a log of 45,708 lines
+    /// (that many pairs of eight-letter ids, counted 2026-12-16).
+    pub(super) next: HashMap<String, String>,
 }
 
 /// How one ask ended.
@@ -91,8 +102,9 @@ pub(super) struct Asked {
     /// whether the log holds any before it.
     pub(super) first: Option<String>,
     pub(super) earlier: bool,
-    /// The entries said, where they are ones before those read.
-    pub(super) block: Vec<String>,
+    /// The last entry said whole, which an answer that was cut is
+    /// asked on after.
+    pub(super) last: Option<String>,
 }
 
 /// An ask the node is answering.
@@ -110,6 +122,19 @@ pub(super) struct Answer {
 }
 
 impl Wire {
+    /// The record of `session` as the node at `socket` says it,
+    /// none of it read yet, waited on for as long as `waits` says.
+    pub(super) fn to(socket: &Path, session: &str, waits: (Duration, Duration)) -> Self {
+        Self {
+            socket: socket.to_owned(),
+            session: session.to_owned(),
+            last: None,
+            waits,
+            lean: false,
+            next: HashMap::new(),
+        }
+    }
+
     /// Asks the node once for `wants`, and gives its answer once
     /// the node has said that it is reading.
     ///
@@ -190,10 +215,10 @@ impl Wire {
             } else if entered == "Ended" {
                 (answer.asked.whole, answer.over) = (true, true);
             } else if let Some(after) = entered["Cut"]["after"].as_str() {
-                // A block of the talk before is cut at an entry older
-                // than every one read: what the record gains is still
+                // The talk before is cut at an entry older than
+                // every one read: what the record gains is still
                 // asked for after its newest.
-                if !matches!(answer.wants, Wants::Before(_)) {
+                if answer.wants.carries() {
                     self.last = Some(after.to_owned());
                 }
                 answer.over = true;
@@ -207,10 +232,9 @@ impl Wire {
 
     /// Takes each whole line of the reader's that `held` holds, and
     /// leaves what follows the last line break to be added to. The
-    /// entries they tell the record gained are given in their
-    /// order; entries before those read are told as none gained,
-    /// and kept in `asked` as they are, as is where the reader
-    /// says it is caught up to.
+    /// entries they tell are given in their order, and only those
+    /// the record gained are read on after. Where the reader says
+    /// it is caught up to is kept in `asked`.
     pub(super) fn takes(
         &mut self,
         held: &mut Vec<u8>,
@@ -237,12 +261,22 @@ impl Wire {
             let Some(id) = entry["id"].as_str() else {
                 continue;
             };
-            if matches!(wants, Wants::Before(_)) {
-                asked.block.push(entry.to_string());
-            } else {
-                self.last = Some(id.to_owned());
-                told.push_back(entry.to_string());
+            // Each is kept by the one written before it: the
+            // last this answer said, or the one it was asked on
+            // after. One said again was kept as it first came.
+            let before = match wants {
+                Wants::One(_) => None,
+                Wants::Rest(after) => asked.last.as_ref().or(after.as_ref()),
+                Wants::Newest | Wants::Gained => self.last.as_ref(),
+            };
+            if let Some(before) = before {
+                self.next.insert(before.clone(), id.to_owned());
             }
+            if wants.carries() {
+                self.last = Some(id.to_owned());
+            }
+            asked.last = Some(id.to_owned());
+            told.push_back(entry.to_string());
         }
         told
     }

@@ -318,7 +318,14 @@ tests_of() {
 # between them (more attributes, each over as many lines as it takes)
 # skipped. A test attribute reaching an unchanged line, another test
 # attribute or the end before any function is printed as `?`, as no test
-# can be named. And the first function under a test attribute that
+# can be named: but for an unchanged function's line that BASE held a
+# test attribute straight over too, cut where the head's is added. That
+# is a test that stood, its attribute written anew, and no test added:
+# `stood_by` in red-first.sh reads it as one that stood, changed. It is
+# `?` all the same under an `#[ignore` or a `#[cfg` other than
+# `#[cfg(test)]` among its own attributes, or a `#[should_panic` added
+# among them: each turns what a pass means, and none mends a clock. And
+# the first function under a test attribute that
 # stands unchanged, where that function's line is added and the file's
 # patch cuts no function of its name: git lays a new test's lines over
 # those of one cut beside it, so the attribute reads as unchanged and
@@ -433,12 +440,14 @@ names_by() {
   }
   adds ~ /^[+ ]/ {
     bars = guard
+    turned = turns
     if (within > 0 || adds ~ /^.[[:space:]]*#/) {
       line = adds
       gsub(/#\[cfg\(test\)\]/, "", line)
       if (line ~ /#!?\[[[:space:]]*(ignore|cfg)/) guard = 1
+      if (line ~ /^\+.*#!?\[[[:space:]]*should_panic/) turns = 1
       within += spans(adds_lean)
-    } else if (!quiet(adds)) guard = 0
+    } else if (!quiet(adds)) guard = turns = 0
   }
   adds ~ /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
     if (armed && only == "") print file "\t?"
@@ -453,6 +462,9 @@ names_by() {
     armed = 0
     next
   }
+  armed && stood && adds ~ /^ [[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
+    if (!bars && !turned) armed = 0
+  }
   armed && adds ~ /^\+/ { next }
   armed {
     if (only == "") print file "\t?"
@@ -465,7 +477,7 @@ names_by() {
     sub(/^diff --git .* b\//, "", file)
     held = 0
     stood = 0
-    guard = 0
+    guard = turns = 0
     within = 0
   }
   stood && cuts ~ /^-[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {

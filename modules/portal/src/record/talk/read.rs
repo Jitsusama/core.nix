@@ -121,6 +121,9 @@ trait Source {
     /// The stretch before the oldest given.
     fn earlier(&mut self) -> Result<Stretch, Why>;
 
+    /// The entry `id`, with all a tool printed in it.
+    fn whole(&mut self, id: &str) -> Result<Entry, Why>;
+
     /// What the talk gained since it was last read: none where it
     /// wasn't looked at, which is no answer.
     fn gained(&mut self) -> Result<Option<Gained>, Why>;
@@ -140,6 +143,10 @@ impl Source for Here {
         Here::earlier(self).map_err(Why::from)
     }
 
+    fn whole(&mut self, id: &str) -> Result<Entry, Why> {
+        Here::whole(self, id).map_err(Why::from)
+    }
+
     fn gained(&mut self) -> Result<Option<Gained>, Why> {
         Here::gained(self).map(Some).map_err(Why::from)
     }
@@ -150,6 +157,10 @@ impl Source for Afar {
 
     fn earlier(&mut self) -> Result<Stretch, Why> {
         Afar::earlier(self).map_err(|why| Why::said(&why))
+    }
+
+    fn whole(&mut self, id: &str) -> Result<Entry, Why> {
+        Afar::whole(self, id).map_err(|why| Why::said(&why))
     }
 
     fn gained(&mut self) -> Result<Option<Gained>, Why> {
@@ -193,6 +204,18 @@ pub enum Said {
     /// follow ended, that is said here in its own turn, and
     /// whoever shows it goes by what was last said.
     Followed(bool),
+    /// An entry said before, whole now, as was asked for: what a
+    /// tool printed in it is cut where it is past `PRINT`.
+    Whole(Entry),
+    /// The entry of this id, asked for whole, isn't given so: it
+    /// stands as it was said, and isn't tried again unasked.
+    Withheld { id: String, why: Why },
+}
+
+/// What a talk's read is asked for.
+enum Ask {
+    Earlier,
+    Whole(String),
 }
 
 /// Why a talk couldn't be read.
@@ -226,7 +249,7 @@ impl From<io::Error> for Why {
 
 /// One session's talk as it is being read. Dropped, its read
 /// stops.
-pub struct Talk(Sender<()>);
+pub struct Talk(Sender<Ask>);
 
 impl Talk {
     /// Starts reading the talk of `session` from its log under
@@ -261,7 +284,12 @@ impl Talk {
     pub fn earlier(&self) {
         // A read still held has ended only where `heard` panicked,
         // and an ask of one that has is no ask.
-        let _ = self.0.send(());
+        let _ = self.0.send(Ask::Earlier);
+    }
+
+    /// Asks once for the entry `id` with what a tool printed.
+    pub fn whole(&self, id: &str) {
+        let _ = self.0.send(Ask::Whole(id.to_owned()));
     }
 
     /// Whether `session` has a log under `folder`, found as a
@@ -279,7 +307,7 @@ impl Talk {
 /// each thing read to `heard`.
 fn read<S: Source>(
     mut open: impl FnMut() -> Result<(S, Stretch), Why>,
-    asked: &Receiver<()>,
+    asked: &Receiver<Ask>,
     heard: &impl Fn(Said),
     pace: Pace,
 ) {
@@ -313,11 +341,15 @@ fn read<S: Source>(
             Ok(_) => pace.beat,
             Err(lacked) => pace.left(lacked.tries),
         };
+        let why = |lacked: &mut Lacked| lacked.why.clone().unwrap_or(Why::Absent);
         match (asked.recv_timeout(wait), &mut talk) {
             (Err(RecvTimeoutError::Disconnected), _) => return,
-            (Ok(()), Ok(source)) => owed = earlier(source, &owed, heard, pace),
-            (Ok(()), Err(lacked)) => {
-                heard(Said::Lacked(lacked.why.clone().unwrap_or(Why::Absent)));
+            (Ok(Ask::Earlier), Ok(source)) => owed = earlier(source, &owed, heard, pace),
+            (Ok(Ask::Earlier), Err(lacked)) => heard(Said::Lacked(why(lacked))),
+            (Ok(Ask::Whole(id)), talk) => {
+                let whole = talk.as_mut().map_err(why);
+                let whole = whole.and_then(|talk| talk.whole(&id)).map(Entry::bounded);
+                heard(whole.map_or_else(|why| Said::Withheld { id, why }, Said::Whole));
             }
             (Err(RecvTimeoutError::Timeout), Ok(source)) => {
                 if owed.due() {
@@ -443,6 +475,10 @@ mod tests {
             Err(Why::Unread("no link".to_owned()))
         }
 
+        fn whole(&mut self, _: &str) -> Result<Entry, Why> {
+            Err(Why::Absent)
+        }
+
         fn gained(&mut self) -> Result<Option<Gained>, Why> {
             let gained = self.0.pop_front().unwrap_or(Ok(None));
             if matches!(gained, Ok(Some(Gained::Anew(_)))) {
@@ -476,6 +512,7 @@ mod tests {
             Said::Stopped(why) => ("stopped", format!("{why:?}"), None),
             Said::Resumed => ("resumed", String::new(), None),
             Said::Followed(now) => ("followed", now.to_string(), None),
+            Said::Whole(_) | Said::Withheld { .. } => ("whole", String::new(), None),
         }
     }
 
@@ -636,6 +673,10 @@ mod tests {
         fn earlier(&mut self) -> Result<Stretch, Why> {
             self.asked = true;
             Err(Why::Unread("no link".to_owned()))
+        }
+
+        fn whole(&mut self, _: &str) -> Result<Entry, Why> {
+            Err(Why::Absent)
         }
 
         fn gained(&mut self) -> Result<Option<Gained>, Why> {

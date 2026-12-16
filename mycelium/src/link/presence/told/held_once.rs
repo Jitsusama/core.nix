@@ -7,7 +7,10 @@
 //! whenever presence is, which is at every change to it and at least once
 //! every minute, as its verdicts on each process age: a session takes or
 //! lets go of a hold as it writes its presence, and a link says what holds
-//! a session only as it says that session's presence anyway.
+//! a session only as it says that session's presence anyway. What is
+//! read is the folder's listing as its keeper has it
+//! ([`hold::kept`]), so a reading that finds nothing in the folder
+//! moved opens no record.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -32,7 +35,7 @@ pub fn held(dir: &Path, reading: &Reading) -> Arc<Vec<Held>> {
     {
         return Arc::clone(held);
     }
-    let held = Arc::new(hold::held(dir));
+    let held = hold::kept::held(dir);
     read.insert(dir.to_owned(), (reading.id, Arc::clone(&held)));
     held
 }

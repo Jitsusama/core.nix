@@ -726,6 +726,7 @@ gather {
     ./modules/nix-daemon/checks.nix
     ./modules/nix-offload/checks.nix
     ./modules/nixpkgs/checks.nix
+    ./modules/node-keys/checks.nix
     ./modules/noise-cancelled/checks.nix
     ./modules/notices/checks.nix
     ./modules/omni/checks.nix
@@ -759,6 +760,7 @@ gather {
     ./modules/prompt/checks.nix
     ./modules/qt/checks.nix
     ./modules/quarantine-list/checks.nix
+    ./modules/quest-backup/checks.nix
     ./modules/quests/checks.nix
     ./modules/quickshell/checks.nix
     ./modules/reader/checks.nix

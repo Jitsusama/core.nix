@@ -38,6 +38,7 @@ import {
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
 import type { ResultStore } from "../../lib/core/result/store.ts";
+import { opensAsHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
 	type Fact,
 	type MemoryStore,
@@ -445,7 +446,7 @@ function concludedQuestIds(
 		return id
 			.split(",")
 			.map((part) => part.trim())
-			.filter((part) => part.startsWith("QEST-"));
+			.filter(opensAsHyphaId);
 	}
 	const scope = resolveScope(ctx);
 	return scope.kind === "quest" ? [scope.id] : [];

@@ -7,9 +7,9 @@ commands, a watch over the child
 processes this process starts and whether each held the loop, a stand-in
 pi-spawner that reads pi's requests and answers with
 frames, a stand-in landrun that keeps only the variables it is told
-to, a fake pi for handing to an extension, a turn's end as pi says it
+to, a fake pi for handing to an extension and a tool as a test calls the one an extension registered, the wants a session says heard on a bus of a test's own, a turn's end as pi says it
 to an extension, a throwaway git repository per test, a stub
-review provider, a carry held as carried whose session's mark says it never left, the machine's disk read as a room's or as no room's, a runtime of its own for job-workflow, a sense watcher, job host and
+review provider, a carry held as carried whose session's mark says it never left, the machine's disk read as a room's or as no room's, a runtime of its own for job-workflow, jobs as a job host hands them out that are stopped when their case ends, a sense watcher, job host and
 clock a case of a watch for word drives by hand, a stand-in for a
 node's worker socket with a link opened to it, a scratch folder a test
 and the lines of the firings file kept in one, and a two-session host for

@@ -16,6 +16,17 @@ The tests of what a machine says of itself past those in
   can't be read at all among them, which costs a record read from
   text only itself. A boot is kept through each reader that holds
   the record whole before it reads it.
+- `says_what_it_holds_unplaced.rs`: what a machine says it holds
+  unplaced. A measure says the runs its placer has sent to no door
+  yet, their cores and the longest wait, with when the placer said
+  it, from the file the placer keeps beside the queue's record, and
+  passes over whatever else that file holds. A placer holding
+  nothing says none waiting, which is another word than none said:
+  a machine with no such file says nothing. A file past reading, in
+  another shape, an hour old or dated ahead of two clocks' drift
+  says nothing. A record keeps a word heard in that shape, however
+  old, and reads any other as none said, one whose time is no
+  instant among them, which costs the record only itself.
 - `says_its_node.rs`: what a machine says its node of the realm
   itself takes of it. A measure for a realm makes the rates of the
   last ten minutes of the counts that node keeps beside its socket,
@@ -25,8 +36,9 @@ The tests of what a machine says of itself past those in
   ahead of the clock, or none, say nothing. A count made a moment
   late is still of the ten minutes, a share of a core is never
   rounded up, and counts made before a clock was set back move no
-  rate. What its links received is unsaid across a count of the
-  hour that lacks it. A record keeps a word heard in that shape, passes over
+  rate. The bar it says is raised by each session busy at once, and
+  no further than ruled. What its links received is unsaid across a
+  count of the hour that lacks it. A record keeps a word heard in that shape, passes over
   a key it doesn't know, and reads any other as none said, which
   costs the record only itself.
 - `says_what_it_was_built_from.rs`: what a machine says its system
@@ -96,7 +108,8 @@ The tests of what a machine says of itself past those in
   its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from; how long a measure waits
-  for its reading of the link is in the folder beside it
+  for its reading of the link, and that a build's file is read
+  where its look found it, are in the folder beside it
   (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
@@ -108,7 +121,9 @@ The tests of what a machine says of itself past those in
   nothing. A file is read only where its way ends at a file in its
   build: one that ends outside it, or at a link to nowhere, says
   nothing and the log is told which, with where it ends or which
-  link. A file that names no commit whole is no
+  link. A build under a home reached by a link, its profile a link
+  through another named from where it stands, is read as any, by a
+  case of its own. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured, and eight such lines an hour at the most, on a list of
   the build's file's own: the eight spend no line a fault of the

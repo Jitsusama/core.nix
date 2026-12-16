@@ -75,11 +75,11 @@
       system = macWorkstation.config.jitsusama.disk-guard.settings;
       user = (account macWorkstation).jitsusama.disk-guard.settings;
       # A Mac whose Nix the installer manages rather than nix-darwin.
-      installers =
-        (account (bareDarwin [
-          self.darwinModules.workstation
-          { nix.enable = false; }
-        ])).jitsusama.disk-guard.settings;
+      installer = bareDarwin [
+        self.darwinModules.workstation
+        { nix.enable = false; }
+      ];
+      installers = (account installer).jitsusama.disk-guard.settings;
       # Homebrew comes with the graphical role.
       brewing =
         (account (bareDarwin [
@@ -107,6 +107,13 @@
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.sources.tmp.path == "/private/tmp"
+        &&
+          system.sources.nix-builds == {
+            kind = "nix-builds";
+            path = "/nix/var/nix/builds";
+          }
+        && !(user.sources ? nix-builds)
+        && installer.config.jitsusama.disk-guard.settings.sources.nix-builds.path == "/nix/var/nix/builds"
         && system.sources.time-machine.leaves_files
         && user.sources.trash.path == "/Users/someone/.Trash"
         && user.sources.derived-data.kind == "cache"

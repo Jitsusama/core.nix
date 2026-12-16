@@ -72,6 +72,8 @@
 //! - [`from_before`]: what a session is told where the node behind its
 //!   worker socket was started before what it asked there
 //! - [`health`]: how a realm's network stands, for a daily read
+//! - [`vita`]: the swarm's health as one count of a node's records
+//! - [`kept`]: what a follower keeps of each reading it takes
 //! - [`timings`]: how long each carry, resume and fork took, step by
 //!   step
 //! - [`place`]: where a node keeps things on its machine
@@ -131,6 +133,7 @@ pub mod hyphae;
 pub mod idle_bounds;
 pub mod install;
 pub mod itself;
+pub mod kept;
 pub mod lend;
 pub mod lines;
 pub mod link;
@@ -175,8 +178,10 @@ pub mod take;
 pub mod timings;
 pub mod unanswered;
 pub mod unlike;
+pub mod unlisted;
 pub mod update;
 pub mod viewed;
+pub mod vita;
 pub(crate) mod wake;
 pub mod watching;
 pub mod web;

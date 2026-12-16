@@ -385,6 +385,24 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  # The same machine asking two providers, whose programs its unit asks
+  # each hour which machines they rent, and the words that unit starts
+  # with.
+  asking = linux (
+    both
+    // {
+      tellsPaid = [
+        "peer.kelp01"
+        "quest.reef"
+      ];
+      tellsPaidAs = "FLEET";
+      providers = [
+        "/bin/cell"
+        "/bin/tank"
+      ];
+    }
+  );
+  askingUnlisted = toString asking.systemd.user.services.tells-unlisted-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
   # names.
   refsReading = linux (
@@ -392,6 +410,15 @@ let
     // {
       senses.open = [ "refs/library" ];
       readers.refs.repositories.library = "https://git.example/someone/library.git";
+    }
+  );
+  # A machine whose cells in no fence may sense that the person typed a
+  # line to a session of it, under the word it gives itself.
+  typedReading = linux (
+    both
+    // {
+      senses.unfenced = [ "typed/kestrel" ];
+      readers.typed.word = "kestrel";
     }
   );
   bothLinux = bothOn.systemd.user.services;
@@ -1047,6 +1074,18 @@ onLinux {
         touch "$out"
       '';
 
+  # Each provider's program is handed to one read, what it found is
+  # printed, and a machine two hours on no list is sent as a finding to
+  # each group once, and again only once it left that list and came back
+  # (tells/unlisted.sh). The script the unit runs is held to each case in
+  # tests/tells-unlisted.sh, with a stand-in mycelium.
+  mycelium-tells-unlisted-reads-then-tells =
+    pkgs.runCommandLocal "mycelium-tells-unlisted-reads-then-tells" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-unlisted.sh} ${lib.head (lib.splitString " " askingUnlisted)}
+        touch "$out"
+      '';
+
   # Each wanted branch is read with one ls-remote of its repository and
   # said with its head, a branch the repository doesn't hold is left
   # unsaid, and a read that fails says nothing and waits twice its last
@@ -1082,6 +1121,111 @@ onLinux {
         bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
+
+  # A line the person typed to a wanted session is said once, with when,
+  # how many characters, the sum of its words, how it came and its
+  # quest, and never a word of it; a line that came another way, one
+  # carried back, one typed too long ago or to a session nobody wanted is
+  # passed by; and of two lines to one session the second waits for the
+  # next round (readers/typed-lines.sh). The script is held to each case
+  # in tests/typed-lines.sh over a record made there, which also holds
+  # the marks it knows a carried line by to the harness's own. Then the
+  # program a machine's reader is told for its word is held to reading
+  # the home realm's record under that word, and to the same cases as the
+  # machine packages it (tests/typed-reads-the-record.sh).
+  mycelium-typed-reader-hands-on-what-was-typed =
+    pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
+      {
+        nativeBuildInputs = [ pkgs.jq ];
+        reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
+      }
+      ''
+        bash ${./tests/typed-lines.sh} ${./readers/typed-lines.sh} \
+          ${../../harness/lib/mesh/line-need.ts}
+        bash ${./tests/typed-reads-the-record.sh} "$reader" kestrel \
+          /home/someone/.local/state/pi/agentic-harness.pi/own-lines \
+          ${./tests/typed-lines.sh} ${../../harness/lib/mesh/line-need.ts}
+        touch "$out"
+      '';
+
+  # The table a machine that senses the lines typed gives its node,
+  # handed to the node of the mycelium locked here, started on it, with
+  # a line as typed-lines hands one, typed and from outside, on a quest
+  # and on none, and a line of the one shape with every field, plain and
+  # at the longest address, quest and sum and the largest count. This
+  # is where the grammar meets the mycelium a machine runs: a table the
+  # locked node won't start on, or a field or a word it refuses, fails
+  # here and not on a machine, where a node refusing its table shuts
+  # every unit. Nothing but a time, a count, a sum, an address or a word
+  # of the table's leaves for a cell by the node's own hand too: a line
+  # of a field the table doesn't say, of words where the sum, the quest
+  # or how it came belongs, of a quest's whole id, of another machine's
+  # word or of a session named by no address must be refused, and the
+  # node still take a sound line after
+  # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
+  # what the build's sandbox must allow).
+  mycelium-says-what-was-typed-as-the-locked-node-takes-it =
+    let
+      plain = {
+        id = "3022594A";
+        count = 1;
+        time = "2026-12-16T12:00:00Z";
+        hex = "b1e99324505bd32da0e1f85dcf5e19a09db0481e8a15f62c41eb320304a8e927";
+      };
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "typed"
+            "kestrel"
+          ];
+          grammar = {
+            units = [ [ "id" ] ];
+            inherit (typedReading.jitsusama.mycelium.senses.sources.typed) fields;
+          };
+          inherit plain;
+          longest = {
+            id = lib.concatStrings (lib.replicate 32 "Z");
+            hex = lib.concatStrings (lib.replicate 64 "f");
+          };
+        })
+        said
+        whole
+        ;
+      line = how: quest: {
+        at = plain.time;
+        chars = 12;
+        sha = plain.hex;
+        inherit how quest;
+      };
+      one = said "3022594A";
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-what-was-typed-as-the-locked-node-takes-it";
+      inherit (typedReading.systemd.user) services;
+      source = "typed";
+      reads = "the lines typed";
+      sound = [
+        (one (line "typed" "GVLPL9"))
+        (said "ZJW0VK" (line "outside" "NONE"))
+      ]
+      ++ whole;
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (one { words = "planted-words"; })
+        (one { sha = "planted words"; })
+        (one { how = "start"; })
+        (one { how = "planted words"; })
+        (one { quest = "QEST-20261216-GVLPL9"; })
+        (one { quest = "planted words"; })
+        (one { chars = "many"; })
+        (said "3022594a" (line "typed" "NONE"))
+        (said "3022594A/more" (line "typed" "NONE"))
+        (builtins.toJSON {
+          unit = "typed/osprey/3022594A";
+          fields = line "typed" "NONE";
+        })
+      ];
+    };
 
   # The link a Linux node is given its kit by leads where the system lays
   # it: the links a home adds to its packages, gathered by the paths the
@@ -1570,6 +1714,33 @@ onLinux {
         && !(apart.systemd.user.services ? mycelium-balance)
       );
 
+  # A machine in a realm counts each minute its home realm's health, for
+  # its node to serve as one record every surface reads, on Linux in the
+  # agents' slice, on a Mac as an agent; only the home realm is counted,
+  # and a machine in none counts nothing.
+  mycelium-counts-its-vita =
+    holds "mycelium-counts-its-vita"
+      "A machine in a realm doesn't count its home realm's health each minute, counts it outside the agents' slice on Linux, counts a further realm's, or one in no realm counts one."
+      (
+        let
+          linuxVita = bothLinux.mycelium-vita.Service;
+          macVita = (mac both).launchd.agents.mycelium-vita;
+        in
+        lib.hasSuffix "/bin/mycelium --realm home vita --follow" (toString linuxVita.ExecStart)
+        && linuxVita.Slice == "agents.slice"
+        && linuxVita.Restart == "always"
+        && macVita.enable
+        &&
+          lib.drop 1 macVita.config.ProgramArguments == [
+            "--realm"
+            "home"
+            "vita"
+            "--follow"
+          ]
+        && !(bothLinux ? mycelium-other-vita)
+        && !(apart.systemd.user.services ? mycelium-vita)
+      );
+
   # A machine naming groups to tell says, each hour, what its home realm's
   # machines that cost money carried over it, from the name it gives, in
   # the agents' slice; one naming none, or in no realm, has no such unit
@@ -1634,6 +1805,58 @@ onLinux {
         && !((linux named).systemd.user.services ? tells-paid-machines)
         && refused (linux named)
         && refused (mac (both // named))
+      );
+
+  # A machine that asks providers asks each, five minutes before each
+  # hour and only on its charger, which machines it rents, and tells the
+  # groups it names of one on no list, in the agents' slice; it asks with
+  # no group named too, since what it finds is kept for the balance to
+  # say, and one that asks no provider, or is in no realm, has no such
+  # unit or timer.
+  mycelium-asks-its-providers-what-they-rent =
+    holds "mycelium-asks-its-providers-what-they-rent"
+      "A machine that asks providers doesn't ask each of them, five minutes before each hour, on its charger alone and in the agents' slice, which machines it rents, doesn't hand its unit the realm, the sender, each group and, after `--`, each program, doesn't ask where it names no group, or one that asks no provider or is in no realm has a unit or a timer that asks."
+      (
+        let
+          unit = asking.systemd.user.services.tells-unlisted-machines;
+          timer = asking.systemd.user.timers.tells-unlisted-machines;
+          words = lib.splitString " " askingUnlisted;
+          ungrouped = linux (both // { providers = [ "/bin/cell" ]; });
+          unrealmed = linux { providers = [ "/bin/cell" ]; };
+        in
+        lib.hasSuffix "/bin/mycelium-tells-unlisted" (lib.head words)
+        && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 1)
+        &&
+          lib.drop 2 words == [
+            "home"
+            "FLEET"
+            "peer.kelp01"
+            "quest.reef"
+            "--"
+            "/bin/cell"
+            "/bin/tank"
+          ]
+        && unit.Unit.ConditionACPower
+        && unit.Service.Type == "oneshot"
+        && unit.Service.Slice == "agents.slice"
+        && unit.Service.TimeoutStartSec == "2min"
+        && timer.Timer.OnCalendar == "*:55"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        &&
+          lib.drop 2 (
+            lib.splitString " " (
+              toString ungrouped.systemd.user.services.tells-unlisted-machines.Service.ExecStart
+            )
+          ) == [
+            "home"
+            "BALANCE"
+            "--"
+            "/bin/cell"
+          ]
+        && !(telling.systemd.user.services ? tells-unlisted-machines)
+        && !(telling.systemd.user.timers ? tells-unlisted-machines)
+        && !(unrealmed.systemd.user.services ? tells-unlisted-machines)
       );
 
   # The pack loop's option went with the loop. A machine still naming
@@ -3456,7 +3679,7 @@ onLinux {
     # Kept in Nix because its flags and node come from this evaluation,
     # and a script of its own would only be handed them back as words.
     pkgs.runCommandLocal "mycelium-node-takes-its-flags" { } ''
-      ${mycelium} node --help > help
+      { ${mycelium} node --help && ${mycelium} --help; } > help # the root's lists what every command takes
       for flag in ${lib.escapeShellArgs flags}; do
         # The whole flag, so one dropped beside a longer one, as --ssh
         # beside --ssh-option, isn't taken as there.
@@ -4034,7 +4257,7 @@ onLinux {
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings, needs and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers, the balance's latest reading and the vita's latest count aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -4065,6 +4288,11 @@ onLinux {
             file = "${state}/pi/agentic-harness.pi/mesh-workflow/landings.json";
             records = "landings";
             key = "key";
+          };
+          need = {
+            file = "${state}/pi/agentic-harness.pi/mesh-workflow/needs.json";
+            records = "needs";
+            key = "need";
           };
           talk.talks = "${state}/pi/agentic-harness.pi/steer";
           waiting = {
@@ -4097,6 +4325,10 @@ onLinux {
             file = "${state}/mycelium/balance/now.json";
             whole = true;
           };
+          vita = {
+            file = "${state}/mycelium/vita/now.json";
+            whole = true;
+          };
         }
         &&
           serves "other" == {
@@ -4124,6 +4356,11 @@ onLinux {
               file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/landings.json";
               records = "landings";
               key = "key";
+            };
+            need = {
+              file = "${state}/pi/agentic-harness.pi/realms/other/mesh-workflow/needs.json";
+              records = "needs";
+              key = "need";
             };
             talk.talks = "${state}/pi/agentic-harness.pi/realms/other/steer";
           }
@@ -6232,9 +6469,10 @@ onLinux {
   # stands while the reader does and, stopped, says the reader off to
   # every realm's node in the rounds' own words, so a reader taken away
   # isn't read as failing for as long as the login lasts. The rounds and
-  # their timer are part of that unit and ordered after it, so systemd
-  # ends a round in flight before the off is said, and a switch that only
-  # changes the unit keeps it standing, so a reader that stays is never
+  # their timer are part of that unit and the rounds ordered after it
+  # and needing it, so systemd ends a round in flight before the off is
+  # said and starts none after, and a switch that only changes the unit
+  # keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
   # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
@@ -6244,7 +6482,7 @@ onLinux {
   # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds aren't stopped before that unit is or start without it, their timer isn't stopped with it or is ordered after anything, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -6419,20 +6657,15 @@ onLinux {
         && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
-        # A round in flight and the timer that would start another stop
-        # before the off is said, whatever begins the stop, and a switch
-        # that only changes the unit leaves it standing.
-        &&
-          lib.all
-            (
-              unit:
-              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
-              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
-            )
-            [
-              services.sense-reader-changes
-              timers.sense-reader-changes
-            ]
+        # A round in flight stops before the off is said, whatever begins
+        # the stop, and none starts after; the timer stops with it, after
+        # nothing (../readers/ordered.sh); a switch that only changes the
+        # unit leaves it standing.
+        && services.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.After == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.Requisite == [ "sense-reader-changes-stands.service" ]
+        && timers.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && !(timers.sense-reader-changes.Unit ? After)
         && stays stands.Unit
         && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
         && !stays (stands.Unit // { X-SwitchMethod = "restart"; })
@@ -6574,6 +6807,142 @@ onLinux {
         && !refusesWord "library-2"
         && typeRefuses { every = 59; }
       );
+
+  # A machine giving itself a word says the `typed` source to its node,
+  # a unit for each session's address beneath the word with the five
+  # fields a line is said by, none of a kind that holds a sentence, and
+  # reads it with the changes reader's rounds while a cell may sense it:
+  # for the home realm's node alone, since the record read is the home
+  # realm's, a round half a minute after the last ended, so a line is
+  # told inside the minute it was typed in. One giving no word says and
+  # reads nothing, so no machine's units change until it gives one, and
+  # a unit opened beneath another word is warned of, since nothing
+  # reads it. A machine that names another's word says it in the source
+  # beside its own and is not warned of a row opened for it, which holds
+  # what that machine's node asks open, where one unnamed would be
+  # answered shut.
+  mycelium-typed-reader-reads-where-the-machine-says =
+    let
+      named = settings: linux (both // settings);
+      worded.readers.typed.word = "kestrel";
+      strayed = named (
+        worded
+        // {
+          senses.unfenced = [
+            "typed/kestrel/3022594A"
+            "typed/osprey"
+            "typed/kestrels"
+          ];
+        }
+      );
+      # A machine that made another, whose node asks it of `typed/osprey`.
+      making = named {
+        readers.typed = {
+          word = "kestrel";
+          elsewhere = [
+            "osprey"
+            "kestrel"
+            "osprey"
+          ];
+        };
+        senses.unfenced = [
+          "typed/kestrel"
+          "typed/osprey"
+          "typed/tern"
+        ];
+      };
+      wordless = named { senses.unfenced = [ "typed/kestrel" ]; };
+      realmless = linux (worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      onMac = mac (both // worded // { senses.unfenced = [ "typed/kestrel" ]; });
+      warned = at: lib.filter (lib.hasInfix "the lines typed are read for cells only") at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.typed or null;
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-typed
+        || home.systemd.user.services ? sense-reader-typed-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-typed;
+      typeRefuses =
+        word:
+        let
+          read = (named { readers.typed.word = word; }).jitsusama.mycelium.readers.typed;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      inherit (typedReading.systemd.user) services timers;
+      round = services.sense-reader-typed;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
+      said = {
+        units = [
+          [
+            [ "kestrel" ]
+            "id"
+          ]
+        ];
+        # Each field's kind, the one a word list last.
+        fields = {
+          at = "time";
+          chars = "count";
+          quest = "id";
+          sha = "hex";
+          how = [
+            "typed"
+            "outside"
+          ];
+        };
+      };
+      held = {
+        "a machine that gives itself a word doesn't say the lines typed as the reader hands them" =
+          source typedReading == said && source (named worded) == said && source strayed == said;
+        "one that senses has no reader of the lines typed with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader typed --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-typed.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && round.Service.StateDirectory == "sense-reader/typed"
+          && round.Service.StateDirectoryMode == "0700";
+        "its reader asks another realm's node than the home realm's, whose record it reads" =
+          lib.count (word: word == "--realm") started == 1 && after "--realm" == "home";
+        "its reader isn't said the source's receptor, or has no unit to say it off" =
+          after "--every" == "30" && services ? sense-reader-typed-stands;
+        "its rounds don't come half a minute after the last ended" =
+          timers.sense-reader-typed.Timer.OnUnitInactiveSec == "30s"
+          && lib.elem "timers.target" timers.sense-reader-typed.Install.WantedBy;
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) typedReading.assertions && warned typedReading == [ ];
+        "one giving no word says the source or has a reader" =
+          source bothOn == null && !hasReader bothOn && source wordless == null && !hasReader wordless;
+        "one opening no unit of its word, or with no node, or a Mac, has a reader" =
+          !hasReader (named worded) && !hasReader realmless && !(onMac.launchd.agents ? sense-reader-typed);
+        "one opening a session of its word alone has no reader" = hasReader strayed;
+        "one opening units of the lines typed outside its word isn't warned of exactly those" =
+          map (lib.hasInfix "opens typed/osprey, typed/kestrels, which nothing on") (warned strayed) == [
+            true
+          ]
+          && map (lib.hasInfix "opens typed/kestrel, which nothing on") (warned wordless) == [ true ];
+        "one naming another machine's word doesn't say it once beside its own, is warned of its row" =
+          (source making).units == [
+            [
+              [
+                "kestrel"
+                "osprey"
+              ]
+              "id"
+            ]
+          ]
+          && map (lib.hasInfix "opens typed/tern, which nothing on") (warned making) == [ true ];
+        "one naming another machine's word, with none of its own, says a source" =
+          source (named {
+            readers.typed.elsewhere = [ "osprey" ];
+          }) == null;
+        "a word no table takes isn't refused, or one a table takes is" =
+          typeRefuses "Kestrel"
+          && typeRefuses "kes.trel"
+          && typeRefuses "v2s-machine-name-of-thirty-five-bytes"
+          && !typeRefuses "kestrel-2";
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-typed-reader-reads-where-the-machine-says"
+      "Of what a machine says of sensing the lines typed: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
 
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
@@ -13354,6 +13723,12 @@ onLinux {
     toString refsReading.systemd.user.services.sense-reader-refs.Service.ExecStart
   );
 
+  # The typed reader asks in the same words of its own source, for the
+  # home realm's node alone.
+  mycelium-takes-the-typed-reader-s-words = readersWordsTaken "typed" (
+    toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart
+  );
+
   # What a link key reaches here is what core names below: each ask a
   # linked machine may make, each kind of frame its link may carry and each
   # kind of word of a quest shared over it, as the locked mycelium's
@@ -16144,10 +16519,10 @@ onLinux {
         # runs went, answered as this machine's node says it. Whoever
         # judges a build good for every room reads each room's own word,
         # from a room beside it as readily as from its maker: so this
-        # machine's end of a link asks its node on either of two grounds,
+        # machine's end of a link asks its node on any of three grounds,
         # whatever the other machine is to this one, and refuses the ask
-        # where neither holds. One is the key the link came in by, which
-        # proves the other machine's name. The other is this node's own
+        # where none holds. One is the key the link came in by, which
+        # proves the other machine's name. Another is this node's own
         # dial, where that dial pins the name of the machine it reaches,
         # goes over no way a provider's program keeps and reaches no
         # machine the node can give back. One dial is so, a line of a
@@ -16155,15 +16530,20 @@ onLinux {
         # and behind that name is no key's proof but the word of the
         # line's writer, with a host key only as far as the options the
         # node dials with hold the far end to one, which it neither sets
-        # nor checks. No module of core passes `--ssh-file`. The dials
-        # core does make are not so. That of an `--ssh` word, one for
-        # each machine `links` names, pins no name. That through a
+        # nor checks. No module of core passes `--ssh-file`. The third
+        # is its dial of an `--ssh` word, one for each machine `links`
+        # names, where the far end says that word as its name: it pins
+        # no name, and behind it is the word of whoever wrote the word,
+        # with a host key only as far as the options the node dials with
+        # hold the far end to one. That through a
         # provider's program does pin a name: of a machine the node made,
         # the one its provider said as it made it, or else, as of a
         # machine a line of the `--vias-file` names, the one its link
         # first says. But it goes over a way the program keeps, to a
-        # machine the node can give back. So on a machine core builds the
-        # ask is answered only over a link that came in by a key, and
+        # machine the node can give back, so it is no ground. So on a
+        # machine core builds the ask is answered over a link that came
+        # in by a key, and over the dial of an `--ssh` word that its far
+        # end says as its name. Otherwise
         # over a link this node dialled it is refused. Whether a room's
         # end so answers its maker rests on how the provider's program
         # brings the link in there, which this list doesn't read. An
@@ -16519,6 +16899,23 @@ onLinux {
         # followed, so who is answered was not
         # read again. The search was not made
         # again.
+        # With the change that brings in the third
+        # ground said above: `stood` of
+        # src/link/stood.rs, by which an end
+        # answers, is the same line for line, and
+        # `proved` of src/link/mod.rs, which it
+        # asks, takes one dial more, a word of the
+        # node's start that its far end says as
+        # its name (`Dialled::Word` of
+        # src/link/dialled.rs, where what a dial
+        # says of its far end now stands). So who
+        # is answered is as it was but for that
+        # dial. `takes_no_word_because` of
+        # src/link/stood.rs changes in one line: this
+        # end asks no such end how its take went,
+        # since the word holds it to no name
+        # before it says one. The search was not
+        # made again.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -17767,6 +18164,38 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Bidding"
+        # A linked end telling an arrangement its machine's node keeps,
+        # what the person arranged with an author for a repository of
+        # a host, under which that author's requests for their review
+        # are answered in their name, for this machine's node to keep
+        # beside its own. It goes as a bidding does and is taken from
+        # the same machines: an end its node keeps tells each made at
+        # its node, an ended one as any, once as it stands, to an end
+        # whose hello says `arrangements` that it tells its carries
+        # with or that it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/arrangements.rs); one that hears it reads none of
+        # it and gives it to its node only where a bidding would be
+        # given (`takes_a_say` of src/link/asks/biddings.rs,
+        # `take_arrangement` of src/link/asks/arrangements.rs), none
+        # longer than 49152 bytes (`LONGEST` there), 64 waiting at the
+        # most. The node reads it as an arrangement and refuses another
+        # person's, one more than 300 s ahead, and one that finds as
+        # many kept as it keeps with none ended (`arranged_asked` of
+        # src/node/arrangements/heard.rs, `arranged` of
+        # src/node/arrangements/kept.rs), and keeps it with the machine
+        # that told it only where it takes the place of the one held.
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for an author and a repository it
+        # names, the person's standing word on whether reviews post in
+        # their name, or end the one kept, where that word is newer
+        # than the one kept. It crosses no link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs), and a
+        # body that can't be read is let go, said once a link
+        # (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Arrangement"
         "share Shares"
         "share Holds"
         "share Want"

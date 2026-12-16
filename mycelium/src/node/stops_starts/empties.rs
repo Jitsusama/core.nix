@@ -1,0 +1,662 @@
+//! How an armed node empties a machine its watch would empty, so that
+//! it may then stop it: it keeps new work off the machine, has the
+//! program that moves a machine's sessions carry those at rest onto
+//! another, and judges the machine left as any it would stop.
+//!
+//! A look says to empty a machine once one fewer has been held of it
+//! for twenty quiet minutes and it holds a session
+//! ([`crate::balance::Would`]). An armed node that is the one to act
+//! then begins an emptying where the file root laid names the machine
+//! ([`super::armed`]) and a second file of root's, at [`EMPTIES_AT`],
+//! says the program that empties ([`Emptying`]): no such file, and
+//! the node empties nothing, whatever it may stop. Nor does a node
+//! that shares no quests, which has no folder an arrival is read
+//! back from. One emptying is under way at a time, and no
+//! machine is emptied again inside twenty minutes of its last
+//! emptying's end.
+//!
+//! The emptying is not the node's own carry. It keeps work off the
+//! machine, by a cordon in its own memory
+//! ([`super::super::demand::Demand::cordon`]), and runs the program
+//! with the machine left, one machine to land on ([`landings`]) and
+//! every session: the program asks each session's carry of this
+//! node, passes over one in a turn or one the person is at, and
+//! reads each arrival back. The node cuts no session and judges no
+//! carry.
+//!
+//! A program that ends well moved or passed over each session, and
+//! the machine is then judged at each look as any the node would
+//! stop, and stopped once nothing is there ([`Emptied`]): a session
+//! passed over, or a path the program says stayed there and may be
+//! needed ([`stayed`]), leaves it up and lifts the cordon, and so
+//! does a program that ends any other way. Any doubt leaves the
+//! machine up.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io::{self, Read as _};
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde::Serialize;
+use tokio::time::Instant;
+
+use super::super::Shared;
+use super::acts::{self, Acting, Ended};
+use super::armed::{self, ARMED, May, Outside};
+use super::starts::{self, Starting};
+use super::{Line, keep_as};
+use crate::balance::{Act, Reading, moves};
+use crate::store::Store;
+
+/// Where the file that says how a node empties a machine lies.
+pub(super) const EMPTIES_AT: &str = "/etc/mycelium/empties";
+
+/// The word its first line reads.
+pub(super) const EMPTIES: &str = "empties";
+
+/// How many bytes a path it names holds at most.
+const PATH_LONGEST: usize = 1024;
+
+/// How long the program has to empty a machine: two hours. It goes
+/// round its sessions for thirty minutes at the most and waits an
+/// hour for an arrival under way, so this is past its own longest.
+pub(super) const EMPTIED_WITHIN: Duration = Duration::from_secs(2 * 60 * 60);
+
+/// How long a machine the program emptied is judged again, look
+/// after look, before the node gives it up and lifts its cordon: an
+/// hour and a half, since a carry the node handed on keeps both its
+/// machines for an hour.
+pub(super) const STOPPED_WITHIN: Duration = Duration::from_secs(90 * 60);
+
+/// How long after its emptying ended a machine is first asked
+/// stopped: two minutes, so the record it says itself by each
+/// minute is one said since its sessions left, and a record that
+/// still counts them doesn't have the machine given work again.
+pub(super) const SETTLED_AFTER: Duration = Duration::from_secs(120);
+
+/// How many bytes of the program's last words a kept line holds.
+const SAID_MOST: usize = 1000;
+
+/// How many bytes of the file of what stayed are read at most.
+const STAYED_HOLDS: u64 = 1 << 22;
+
+/// The file, in the program's state folder, of the paths that stayed
+/// on a machine it emptied and may be needed.
+const STAYED: &str = "stayed-needed.tsv";
+
+/// The folder, in the folder a node's looks are kept in, that the
+/// program keeps its state in: the same at every run, and this
+/// node's alone to run it with.
+const STATE: &str = "empties";
+
+/// What a path that stayed is named among what keeps a machine up.
+pub(super) const STAYED_KEEPS: &str = "stayed";
+
+/// Why the node keeps work off a machine it empties, as the cordon
+/// and each carry say it.
+const WHY: &str = "its maker's node empties it to stop it";
+
+/// How much of its processors a machine may spend and still be
+/// landed on: half, past which the program lands nothing there.
+const BUSY_MOST: f64 = 0.5;
+
+/// What keeps a machine up for a while and then passes of itself: a
+/// carry on its way, one handed on inside the hour, a machine the
+/// node doesn't hear, and a record the machine said too long ago.
+const PASSES: [&str; 4] = ["carries", "handed", "unheard", "old"];
+
+/// How a node empties a machine: by what root's file says and
+/// where the node itself keeps what is shared.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct With {
+    /// The program that moves a machine's sessions, as root's file
+    /// names it.
+    pub(super) program: PathBuf,
+    /// The folder each quest's scratch is kept in on this machine,
+    /// the node's own, whose arrival files say a session came whole.
+    pub(super) arrivals: PathBuf,
+}
+
+/// What the file at [`EMPTIES_AT`] says.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Emptying {
+    /// No file: the node empties nothing.
+    Off,
+    /// A file that isn't taken, and why: the node empties nothing.
+    Untaken(String),
+    /// The program that empties.
+    On(PathBuf),
+}
+
+/// What the file at `file` says, taken only as root's.
+pub(super) fn emptying(file: &Path) -> Emptying {
+    emptying_as(file, armed::ROOT)
+}
+
+/// What the file at `file` says, taken only where the user `owner`
+/// owns it and its folder, as the file that arms a node is
+/// ([`armed::text_of`]).
+pub(super) fn emptying_as(file: &Path, owner: u32) -> Emptying {
+    match armed::text_of(file, owner) {
+        Ok(None) => Emptying::Off,
+        Ok(Some(text)) => program_of(&text).map_or_else(Emptying::Untaken, Emptying::On),
+        Err(why) => Emptying::Untaken(why),
+    }
+}
+
+/// The program `text` names, or why it isn't taken: [`EMPTIES`] on
+/// its first line, then the program on the next, a whole path from
+/// the root, and no line more, the last line ended or not.
+fn program_of(text: &str) -> Result<PathBuf, String> {
+    let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
+    if lines.next() != Some(EMPTIES) {
+        return Err(format!("its first line reads another word than {EMPTIES}"));
+    }
+    let (Some(program), None) = (lines.next(), lines.next()) else {
+        return Err("it says other than the word and then a program, a line each".to_owned());
+    };
+    let whole = program.starts_with('/')
+        && program.len() <= PATH_LONGEST
+        && !program.chars().any(char::is_control);
+    if !whole {
+        return Err("its program is no whole path from the root".to_owned());
+    }
+    Ok(PathBuf::from(program))
+}
+
+/// The machines of `reading` a session could land on, the best
+/// first: each weighed in the pack that a session could go to as
+/// its row stands ([`moves::takes_a_session`]), is over nothing,
+/// is kept off by no cordon and says it spends half its processors
+/// or less. Those the watch would itself
+/// let go come last, and among the rest the least loaded first.
+pub(super) fn landings(reading: &Reading) -> Vec<String> {
+    let Some(pack) = &reading.pack else {
+        return Vec::new();
+    };
+    let going: BTreeSet<&str> = (pack.emptiest_first.iter())
+        .take(pack.fewer.unwrap_or(0).max(1))
+        .map(String::as_str)
+        .collect();
+    let mut fit: Vec<(bool, f64, &str)> = (reading.machines.iter())
+        .filter(|one| pack.weighed.contains(&one.machine))
+        .filter(|one| moves::takes_a_session(one) && !one.over && one.cordoned.is_none())
+        .filter_map(|one| {
+            let spent = one.processor.filter(|spent| *spent <= BUSY_MOST)?;
+            let name = one.machine.as_str();
+            Some((going.contains(name), one.load.unwrap_or(spent), name))
+        })
+        .collect();
+    fit.sort_by(|one, other| {
+        (one.0.cmp(&other.0))
+            .then(one.1.total_cmp(&other.1))
+            .then(one.2.cmp(other.2))
+    });
+    fit.into_iter()
+        .map(|(_, _, name)| name.to_owned())
+        .collect()
+}
+
+/// How many paths the program's file of what stayed, in `folder`'s
+/// state, says stayed on `machine` and may be needed, with no later
+/// row that ends each: a row of the same machine, session and path
+/// whose why opens `laid:` or `not needed:`. No file says none.
+///
+/// # Errors
+///
+/// When the file can't be read whole or holds a row that doesn't
+/// read, since a row not read may be one that stayed.
+pub(super) fn stayed(folder: &Path, machine: &str) -> io::Result<usize> {
+    let file = match fs::File::open(folder.join(STATE).join(STAYED)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+    let mut text = String::new();
+    file.take(STAYED_HOLDS.saturating_add(1))
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > STAYED_HOLDS {
+        return Err(io::Error::other("it holds more than is read of it"));
+    }
+    let mut stands = BTreeSet::new();
+    for row in text.lines() {
+        let parts: Vec<&str> = row.splitn(6, '\t').collect();
+        let [_, from, address, _, path, why] = parts[..] else {
+            return Err(io::Error::other("a row of it doesn't read"));
+        };
+        if from != machine {
+            continue;
+        }
+        if why.starts_with("laid:") || why.starts_with("not needed:") {
+            stands.remove(&(address, path));
+        } else {
+            stands.insert((address, path));
+        }
+    }
+    Ok(stands.len())
+}
+
+/// The machines the program emptied that the node has yet to stop,
+/// each with what the arming file said of it and when it was
+/// emptied, in memory alone: a node that starts again has forgotten
+/// them with their cordons, and its watch names each anew.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Emptied(Arc<Mutex<BTreeMap<String, Instant>>>);
+
+impl Emptied {
+    /// Keeps `machine` as emptied at `now`.
+    pub(super) fn add(&self, machine: &str, now: Instant) {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).insert(machine.to_owned(), now);
+    }
+
+    /// Keeps `machine` no longer, answering whether it did.
+    pub(super) fn forget(&self, machine: &str) -> bool {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner))
+            .remove(machine)
+            .is_some()
+    }
+
+    /// The machines kept that the node may stop still, by `may`, and
+    /// that were emptied [`SETTLED_AFTER`] before `now` or longer,
+    /// in the order of their names.
+    pub(super) fn waiting(&self, may: &May, now: Instant) -> Vec<String> {
+        let kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        (kept.iter())
+            .filter(|(one, _)| may.contains_key(*one))
+            .filter(|(_, emptied)| now.saturating_duration_since(**emptied) >= SETTLED_AFTER)
+            .map(|(one, _)| one.clone())
+            .collect()
+    }
+
+    /// Lets go, as of `now`, each machine kept that the node may stop
+    /// no more, every one where it `may` stop none, and each emptied
+    /// [`STOPPED_WITHIN`] ago or longer, answering their names: the
+    /// machines whose cordon is to be lifted.
+    pub(super) fn lapsed(&self, may: Option<&May>, now: Instant) -> Vec<String> {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let lapses = |machine: &String, emptied: &Instant| {
+            !may.is_some_and(|may| may.contains_key(machine))
+                || now.saturating_duration_since(*emptied) >= STOPPED_WITHIN
+        };
+        let gone: Vec<String> = (kept.iter())
+            .filter(|(machine, emptied)| lapses(machine, emptied))
+            .map(|(machine, _)| machine.clone())
+            .collect();
+        kept.retain(|machine, _| !gone.contains(machine));
+        gone
+    }
+}
+
+/// How an emptying ended, as its kept line says it.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Moved {
+    /// The program moved or passed over each session and said each:
+    /// the machine is judged from here as any the node would stop.
+    Emptied,
+    /// It is no machine of this node's to stop, and why, so nothing
+    /// was moved off it.
+    NotOurs(String),
+    /// No machine a session could land on was in the look's
+    /// reading.
+    NoLanding,
+    /// The program ended otherwise, or not at all: the code it ended
+    /// with, none where it was ended, and its last words.
+    Unemptied {
+        /// The code it ended with.
+        code: Option<i32>,
+        /// Its last words.
+        said: String,
+    },
+}
+
+impl Moved {
+    /// What the node's log is told of `machine`'s emptying.
+    fn said(&self, machine: &str) -> String {
+        match self {
+            Self::Emptied => format!(
+                "emptied {machine} by its look: the program moved or passed over each \
+                 session there, and the machine is stopped once nothing is there"
+            ),
+            Self::NotOurs(why) => format!(
+                "left {machine} as it is, which its look would empty: it isn't this node's \
+                 to stop, since {why}"
+            ),
+            Self::NoLanding => format!(
+                "left {machine} as it is, which its look would empty: its reading holds no \
+                 machine a session could land on"
+            ),
+            Self::Unemptied { code, said } => format!(
+                "left {machine} up, which its look would empty: the program that empties \
+                 ended {}: {}",
+                code.map_or_else(|| "at no code".to_owned(), |code| code.to_string()),
+                said.escape_debug()
+            ),
+        }
+    }
+}
+
+/// The last [`SAID_MOST`] bytes of `said`, from a character's start.
+fn last_words(said: &str) -> String {
+    let said = said.trim_end();
+    let mut from = said.len().saturating_sub(SAID_MOST);
+    while !said.is_char_boundary(from) {
+        from += 1;
+    }
+    said[from..].to_owned()
+}
+
+/// Runs the program of `with` over `from`'s sessions, each to land
+/// on `to`, for the node of `realm`, its state kept under `folder`:
+/// the program asks the first `mycelium` on its path, so the folder
+/// of this node's own program leads the path it is given.
+async fn run(
+    with: &With,
+    realm: &str,
+    (from, to): (&str, &str),
+    folder: &Path,
+) -> Result<(), (Option<i32>, String)> {
+    let mut command = tokio::process::Command::new(&with.program);
+    command
+        .args(["--from", from, "--to", to, "--all"])
+        .args(["--realm", realm, "--why", WHY])
+        .arg("--arrivals")
+        .arg(&with.arrivals)
+        .arg("--state")
+        .arg(folder.join(STATE))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let own = std::env::current_exe().ok();
+    if let Some(beside) = own.as_deref().and_then(Path::parent) {
+        let mut path = std::ffi::OsString::from(beside);
+        if let Some(rest) = std::env::var_os("PATH") {
+            path.push(":");
+            path.push(rest);
+        }
+        command.env("PATH", path);
+    }
+    let ran = tokio::time::timeout(EMPTIED_WITHIN, command.output())
+        .await
+        .map_err(|_| {
+            let within = EMPTIED_WITHIN.as_secs();
+            (None, format!("it said nothing within {within}s"))
+        })?
+        .map_err(|error| (None, format!("it couldn't run: {error}")))?;
+    if ran.status.success() {
+        return Ok(());
+    }
+    let mut said = String::from_utf8_lossy(&ran.stdout).into_owned();
+    said.push_str(&String::from_utf8_lossy(&ran.stderr));
+    Err((ran.status.code(), last_words(&said)))
+}
+
+/// A line of the day's file in `folder`, said `at`, kept as a look's
+/// is, and the node's log told where it isn't.
+async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
+    let kept = tokio::task::spawn_blocking(move || keep_as(&folder, &at, &line))
+        .await
+        .map_err(|error| error.to_string())
+        .and_then(|kept| kept.map_err(|error| error.to_string()));
+    match kept {
+        Ok(true) => {}
+        Ok(false) => said!("a line of an emptying isn't kept: its day's file is full"),
+        Err(error) => said!("a line of an emptying isn't kept: {error}"),
+    }
+}
+
+/// What an armed node keeps of its acts between its looks, in memory
+/// alone.
+#[derive(Debug, Default)]
+pub(super) struct Hands {
+    /// Its askings to stop a machine.
+    pub(super) stopping: Acting,
+    /// Its emptyings, one at a time as its askings are and beside
+    /// them, so a machine nothing is on is stopped while another is
+    /// emptied.
+    pub(super) emptying: Acting,
+    /// The machines emptied that it has yet to stop.
+    pub(super) emptied: Emptied,
+    /// Its starts of the machines it stopped.
+    pub(super) starting: Starting,
+    /// Why it empties nothing though root's file stands, as its log
+    /// was last told, so it is told once as that changes.
+    untaken: Option<String>,
+}
+
+impl Hands {
+    /// How a node empties a machine by what `read` says of root's
+    /// file and by `scratch`, the folder it keeps each quest's
+    /// scratch in, none where it empties nothing, and what its log
+    /// is told where it empties nothing for another reason than at
+    /// the look before.
+    pub(super) fn with(
+        &mut self,
+        read: Emptying,
+        scratch: Option<&Path>,
+    ) -> (Option<With>, Option<String>) {
+        let (with, why) = match (read, scratch) {
+            (Emptying::Off, _) => (None, None),
+            (Emptying::Untaken(why), _) => {
+                let why = format!("the file at {EMPTIES_AT} isn't taken: {why}");
+                (None, Some(why))
+            }
+            (Emptying::On(_), None) => {
+                let why = "it shares no quests, so it has no folder an arrival is read back from";
+                (None, Some(why.to_owned()))
+            }
+            (Emptying::On(program), Some(scratch)) => {
+                let arrivals = scratch.to_owned();
+                (Some(With { program, arrivals }), None)
+            }
+        };
+        let said = why
+            .as_ref()
+            .filter(|why| self.untaken.as_ref() != Some(*why));
+        let said = said.map(|why| format!("empties nothing by its looks: {why}"));
+        self.untaken = why;
+        (with, said)
+    }
+}
+
+/// What one emptying is asked of: the machine, what the arming file
+/// says of one outside the book, how root's file says to empty, and
+/// the machine its sessions land on, none where the look's reading
+/// held none.
+pub(super) struct Asked {
+    pub(super) machine: String,
+    pub(super) outside: Option<Outside>,
+    pub(super) with: With,
+    pub(super) to: Option<String>,
+}
+
+impl<S: Store> Shared<S> {
+    /// What a node that is armed no more lets go of: each machine it
+    /// emptied and has yet to stop takes work again.
+    pub(super) fn acts_no_more(&self, hands: &Hands) {
+        for machine in hands.emptied.lapsed(None, Instant::now()) {
+            self.demand.uncordon(&machine);
+            said!("keeps work off {machine} no longer: it emptied it and is armed no more");
+        }
+    }
+
+    /// The acts of one look of an armed node, by its `line`, on the
+    /// machines it `may` stop: a machine it emptied is asked stopped
+    /// before one its watch would stop, one asking at a time; and a
+    /// machine its watch would empty is emptied onto the first of
+    /// `lands` that is another, where root's file says how, one
+    /// emptying at a time. Each is begun here and ends by itself,
+    /// its line kept in `folder`.
+    pub(super) async fn acts_by(
+        &self,
+        line: &Line,
+        may: &May,
+        lands: &[String],
+        hands: &mut Hands,
+        folder: &Path,
+    ) {
+        let now = Instant::now();
+        for machine in hands.emptied.lapsed(Some(may), now) {
+            self.demand.uncordon(&machine);
+            said!("keeps work off {machine} no longer: it emptied it and didn't come to stop it");
+        }
+        if !line.acts {
+            return;
+        }
+        let outside = |machine: &str| may.get(machine).cloned().flatten();
+        let waiting = (hands.emptied.waiting(may, now).into_iter())
+            .find(|one| hands.stopping.begin(one, now));
+        if let Some(machine) = waiting {
+            let asked = (machine.clone(), outside(&machine));
+            let held = (hands.stopping.clone(), hands.emptied.clone());
+            tokio::spawn((self.clone()).stops_emptied(asked, held, folder.to_owned()));
+        } else if let Some(machine) =
+            acts::due(line, may).filter(|one| hands.stopping.begin(one, now))
+        {
+            said!("asks to stop {machine}, which its look would stop and root armed it for");
+            let asked = (machine.to_owned(), outside(machine));
+            let stopping = hands.stopping.clone();
+            tokio::spawn((self.clone()).asks_stop(asked, stopping, folder.to_owned()));
+        }
+        let Some(machine) = acts::due_to(line, may, Act::Empty) else {
+            return;
+        };
+        let read = tokio::task::spawn_blocking(|| emptying(Path::new(EMPTIES_AT)))
+            .await
+            .unwrap_or_else(|error| Emptying::Untaken(error.to_string()));
+        let (with, said) = hands.with(read, self.scratch.as_deref());
+        if let Some(said) = said {
+            said!("{said}");
+        }
+        let Some(with) = with.filter(|_| hands.emptying.begin(machine, now)) else {
+            return;
+        };
+        said!("empties {machine}, which its look would empty and root armed it for");
+        let asked = Asked {
+            machine: machine.to_owned(),
+            outside: outside(machine),
+            with,
+            to: lands.iter().find(|one| *one != machine).cloned(),
+        };
+        let held = (hands.emptying.clone(), hands.emptied.clone());
+        tokio::spawn((self.clone()).asks_empty(asked, held, folder.to_owned()));
+    }
+
+    /// Asks `machine`'s provider to stop it as any machine is
+    /// ([`Self::stop_held_nothing`]), but for one the program that
+    /// empties says a path stayed on that may be needed, by its file
+    /// under `folder`, which is kept by that ([`STAYED_KEEPS`]), as
+    /// is one whose file can't be read.
+    pub(super) async fn stop_left_nothing(
+        &self,
+        machine: &str,
+        outside: Option<&Outside>,
+        folder: &Path,
+    ) -> Ended {
+        let (within, of) = (folder.to_owned(), machine.to_owned());
+        let stays = tokio::task::spawn_blocking(move || stayed(&within, &of)).await;
+        if !matches!(stays, Ok(Ok(0))) {
+            return Ended::Kept(vec![STAYED_KEEPS.to_owned()]);
+        }
+        self.stop_held_nothing(machine, outside).await
+    }
+
+    /// Empties the machine `asked` names: judged this node's to
+    /// stop, cordoned, and its sessions moved by the program, whose
+    /// state is kept under `folder`. As the program is begun a line
+    /// of the day's file there says so, since it may run for hours
+    /// and its end is kept only as it ends.
+    async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
+        let machine = asked.machine.as_str();
+        if let Err(why) = self.how_to_stop(machine, asked.outside.as_ref()).await {
+            return Moved::NotOurs(why);
+        }
+        let Some(to) = asked.to.as_deref() else {
+            return Moved::NoLanding;
+        };
+        self.demand.cordon(machine, WHY);
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "empty": machine,
+            "to": to,
+            "began": true,
+        });
+        kept(folder.to_owned(), at, line).await;
+        match run(&asked.with, &self.realm, (machine, to), folder).await {
+            Ok(()) => Moved::Emptied,
+            Err((code, said)) => Moved::Unemptied { code, said },
+        }
+    }
+
+    /// One emptying, begun by a look: made, its end told the node's
+    /// log and kept as a line of the day's file in `folder`, the
+    /// machine kept in `emptied` where the program ended well and
+    /// its cordon lifted where it didn't, and its end laid in
+    /// `emptying` so the next may begin.
+    pub(super) async fn asks_empty(
+        self,
+        asked: Asked,
+        (emptying, emptied): (Acting, Emptied),
+        folder: PathBuf,
+    ) {
+        let ended = self.empties(&asked, &folder).await;
+        emptying.end(&asked.machine, Instant::now());
+        if ended == Moved::Emptied {
+            emptied.add(&asked.machine, Instant::now());
+        } else {
+            self.demand.uncordon(&asked.machine);
+        }
+        said!("{}", ended.said(&asked.machine));
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "empty": asked.machine,
+            "to": asked.to,
+            "ended": ended,
+        });
+        kept(folder, at, line).await;
+    }
+
+    /// One asking to stop `machine`, which the program emptied:
+    /// made as any asking is, its end told and kept as one's is, and
+    /// the machine let go of `emptied`, its cordon lifted, unless
+    /// all that keeps it up passes of itself ([`PASSES`]).
+    pub(super) async fn stops_emptied(
+        self,
+        (machine, outside): (String, Option<Outside>),
+        (acting, emptied): (Acting, Emptied),
+        folder: PathBuf,
+    ) {
+        let ended = (self.stop_left_nothing(&machine, outside.as_ref(), &folder)).await;
+        acting.end(&machine, Instant::now());
+        if ended == Ended::Stopped {
+            starts::stopped_now(&folder, &machine).await;
+        }
+        let waits = matches!(&ended, Ended::Kept(keeps)
+            if keeps.iter().all(|one| PASSES.contains(&one.as_str())));
+        if !waits {
+            emptied.forget(&machine);
+            self.demand.uncordon(&machine);
+        }
+        said!("{}", ended.said(&machine));
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "stop": machine,
+            "ended": ended,
+        });
+        kept(folder, at, line).await;
+    }
+}

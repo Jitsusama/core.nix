@@ -350,6 +350,13 @@ let
       ;
     inherit (readers) rounds;
   };
+  # That the person typed a line to a session here, and the reader that
+  # reads it from the harness's record for the home realm's cells
+  # (readers/typed.nix).
+  typed = import ./readers/typed.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./reaches.nix { inherit lib; };
@@ -472,7 +479,8 @@ let
     # machine.
     ++ here.args;
   # The harness's files a realm's node serves, and on the home realm's the
-  # machine's own and the balance's latest reading (serves.nix).
+  # machine's own, the balance's latest reading and the vita's latest
+  # count (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
   # Where a realm's node reads the machines it reaches through a provider's
@@ -635,6 +643,20 @@ let
     "--realm"
     cfg.realm
     "balance"
+    "--follow"
+  ];
+  # Each machine counts, each minute, the home realm's health from its
+  # node's own records (cells and how they stand, ends, questions, talk,
+  # receptors, what waits on the person) and keeps the latest count where
+  # its node serves it and each a line of its day beside it. A surface
+  # then reads one small record at any number of cells, and the day's
+  # lines say whether it was read each minute and how long it took, with
+  # no cell keeping that count (`mycelium vita --day`).
+  vita = [
+    (lib.getExe package)
+    "--realm"
+    cfg.realm
+    "vita"
     "--follow"
   ];
 in
@@ -1109,9 +1131,9 @@ in
     };
   }
   // senses.options
-  # Both readers' options are under `readers`, so they are merged
-  # beneath it rather than one taking the other's place.
-  // lib.recursiveUpdate readers.options refs.options
+  # Each reader's options are under `readers`, so they are merged
+  # beneath it rather than one taking another's place.
+  // lib.recursiveUpdate (lib.recursiveUpdate readers.options refs.options) typed.options
   // eases.options
   // agentsSocket.options
   // gates.options
@@ -1141,6 +1163,8 @@ in
     { inherit (readers) assertions warnings; }
     { inherit (refs) assertions; }
     { jitsusama.mycelium.senses.sources = refs.source; }
+    { inherit (typed) warnings; }
+    { jitsusama.mycelium.senses.sources = typed.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1151,6 +1175,9 @@ in
     })
     (lib.mkIf (isLinux && serving && refs.sensed) {
       systemd.user = refs.units;
+    })
+    (lib.mkIf (isLinux && serving && typed.sensed) {
+      systemd.user = typed.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such
@@ -1309,6 +1336,10 @@ in
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }
         {
+          assertion = !(cfg.alsoJoins ? vita);
+          message = "jitsusama.mycelium.alsoJoins names a realm vita, whose node's unit would be the one that counts the home realm's health.";
+        }
+        {
           assertion = lib.all (lib.types.strMatching "[a-z0-9-]+").check (lib.attrNames cfg.alsoJoins);
           message = "jitsusama.mycelium.alsoJoins names a realm in other than lowercase letters, digits and dashes.";
         }
@@ -1391,6 +1422,19 @@ in
           };
           Install.WantedBy = [ "default.target" ];
         };
+        mycelium-vita = {
+          # Unordered against the node, and begun again, as the balance's
+          # reader is and for its reasons.
+          Unit.Description = "Counts the ${cfg.realm} realm's health each minute, for its node to serve";
+          Service = {
+            ExecStart = lib.escapeShellArgs vita;
+            StandardOutput = "null";
+            Restart = "always";
+            RestartSec = "30s";
+            Slice = "agents.slice";
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
       }
       # Every session's socket goes through the machine's own node, so it
       # keeps a hard floor among the sessions it serves, which agents.slice
@@ -1451,6 +1495,33 @@ in
         Install.WantedBy = [ "timers.target" ];
       };
     })
+    # Five minutes before each hour, a machine that asks providers asks
+    # each which machines it rents, once, and mycelium lays them against
+    # its node's book (tells/unlisted.sh), so the hour's line, on the
+    # hour, ends with what that found. A provider answers within a
+    # minute or is given up on, so a run held past two is stopped. It
+    # rests while the machine is off its charger, as timed work that
+    # isn't the person's does: what it kept grows old then, and the
+    # hour's line says it as old rather than as now.
+    (lib.mkIf (isLinux && tells.unlisted.start != null) {
+      systemd.user.services.${tells.unlisted.unit} = {
+        Unit = {
+          Description = "Says the machines the ${cfg.realm} realm's providers rent on no list of its node";
+          ConditionACPower = true;
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.escapeShellArgs tells.unlisted.start;
+          TimeoutStartSec = "2min";
+          Slice = "agents.slice";
+        };
+      };
+      systemd.user.timers.${tells.unlisted.unit} = {
+        Unit.Description = "Says the machines the ${cfg.realm} realm's providers rent on no list, each hour";
+        Timer.OnCalendar = "*:55";
+        Install.WantedBy = [ "timers.target" ];
+      };
+    })
     (lib.mkIf (isDarwin && serving) {
       launchd.agents = {
         mycelium = macNode node "mycelium" cfg.realm;
@@ -1462,6 +1533,16 @@ in
             KeepAlive = true;
             ThrottleInterval = 30;
             StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-balance.log";
+          };
+        };
+        mycelium-vita = {
+          enable = true;
+          config = {
+            ProgramArguments = vita;
+            RunAtLoad = true;
+            KeepAlive = true;
+            ThrottleInterval = 30;
+            StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/mycelium-vita.log";
           };
         };
       }

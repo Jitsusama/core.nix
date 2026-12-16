@@ -464,8 +464,14 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
+        mycelium-tells-unlisted =
+          script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
+            { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
+            { };
+        mycelium-typed-lines =
+          script "mycelium-typed-lines" ../../modules/mycelium/readers/typed-lines.sh
             { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
@@ -611,6 +617,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         network-revive = pkgs.callPackage ../../modules/network-revive/package.nix { };
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
+        node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
@@ -642,6 +649,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;
         quarantine-holds = quarantineList;
+        quest-backup = pkgs.callPackage ../../modules/quest-backup/package.nix { };
+        quest-backup-notice = script "quest-backup-notice" ../../modules/quest-backup/notice.sh { };
         quests = pkgs.callPackage ../../modules/quests/package.nix { };
         quickshell-hands-over = import ../../modules/quickshell/hands-over.nix { inherit pkgs; };
         reader = pkgs.callPackage ../../modules/reader/package.nix { };

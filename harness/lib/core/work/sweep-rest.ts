@@ -10,6 +10,7 @@ import {
 	closeSync,
 	constants,
 	fstatSync,
+	lstatSync,
 	mkdirSync,
 	openSync,
 	readSync,
@@ -159,6 +160,20 @@ export function sweeperHereSince(
 	return ago === undefined
 		? undefined
 		: `the sweeper outside the hosts started ${Math.round(ago / 1000)} s ago`;
+}
+
+/**
+ * Whether anything stands where a sweeper's word goes that was written
+ * within {@link SWEEPER_HERE_STANDS_MS} of `now` or is dated ahead of
+ * it, whether or not it reads: for a host's own sweep, which takes on
+ * the sweeper's work only where none says it starts, and must not for
+ * a word half written or one a clock put a moment ahead.
+ */
+export function sweeperWordThere(lockPath: string, now: number): boolean {
+	const written = lstatSync(sweeperWord(lockPath), {
+		throwIfNoEntry: false,
+	})?.mtimeMs;
+	return written !== undefined && now - written < SWEEPER_HERE_STANDS_MS;
 }
 
 /**

@@ -5,9 +5,11 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Census } from "../../lib/mesh/liveness.ts";
 import {
 	formatPurposeCount,
 	purposeCount,
+	sessionsGone,
 } from "../../scripts/purpose-count.ts";
 
 const NOW = Date.parse("2026-12-16T06:07:00.000Z");
@@ -109,6 +111,36 @@ describe("the count of what cells are for", () => {
 		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
 	});
 
+	it("leaves out a session judged gone, and says how many it left out", () => {
+		const gone = presence({ quest: "QEST-20261201-AAAAA1" });
+		const counted = purposeCount(
+			[gone, presence({ quest: "QEST-20261201-AAAAA1" })],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+			0,
+			new Set([String(gone.session)]),
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
+		expect(counted.left).toBe(1);
+	});
+
+	it("counts a parked cell apart from the live, sharing no quest with them", () => {
+		const counted = purposeCount(
+			[
+				presence({ state: "parked", quest: "QEST-20261201-AAAAA1" }),
+				presence({ quest: "QEST-20261201-AAAAA1" }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
+		expect(counted.parked).toBe(1);
+	});
+
 	it("counts apart a cell known only through another machine's link", () => {
 		const counted = purposeCount(
 			[
@@ -200,6 +232,65 @@ describe("the count of what cells are for", () => {
 	});
 });
 
+describe("the sessions a count leaves out as gone", () => {
+	/** A census that takes as gone each presence answering to GONE01. */
+	const judge = async (everyone: Census["present"]): Promise<Census> => {
+		const left = (one: Census["present"][number]) =>
+			one.addresses.includes("GONE01");
+		return {
+			present: everyone.filter((one) => !left(one)),
+			gone: everyone.filter(left),
+			resuming: [],
+		};
+	};
+	const noNode = async () => undefined;
+
+	it("names a session whose presence is judged gone, and no other", async () => {
+		const gone = presence({ addresses: ["GONE01"] });
+
+		const sessions = await sessionsGone([gone, presence()], noNode, judge);
+
+		expect([...sessions]).toEqual([gone.session]);
+	});
+
+	it("keeps a session that another of its presences says is there", async () => {
+		const gone = presence({ addresses: ["GONE01"] });
+
+		const sessions = await sessionsGone(
+			[gone, { ...gone, addresses: ["CELL09"] }],
+			noNode,
+			judge,
+		);
+
+		expect([...sessions]).toEqual([]);
+	});
+
+	it("judges no presence that says it ended, which the count leaves out itself", async () => {
+		const judged: string[] = [];
+		const there = presence();
+
+		await sessionsGone(
+			[presence({ ended: "2026-12-15T18:00:00.000Z" }), there],
+			noNode,
+			async (everyone) => {
+				judged.push(...everyone.map((one) => one.session));
+				return { present: everyone, gone: [], resuming: [] };
+			},
+		);
+
+		expect(judged).toEqual([there.session]);
+	});
+
+	it("takes the machine's own answer: gone where its process is, there where it names none", async () => {
+		// No process here both bears this pid and started when this says.
+		const dead = presence({ owner: { pid: 4_194_303, startedAt: 1 } });
+
+		const sessions = await sessionsGone([dead, presence()], noNode);
+
+		expect([...sessions]).toEqual([dead.session]);
+	});
+});
+
 describe("the measure's section on what cells are for", () => {
 	it("says the totals, the lines typed and a row a machine", () => {
 		const section = formatPurposeCount(
@@ -251,6 +342,41 @@ describe("the measure's section on what cells are for", () => {
 			"This machine's mesh holds no live cell it can read.",
 		);
 		expect(section).not.toContain("| Machine |");
+	});
+
+	it("says how many presences of sessions that are gone it left out", () => {
+		const gone = presence();
+		const section = formatPurposeCount(
+			purposeCount(
+				[gone, presence()],
+				"kestrel",
+				NONE_ASKED,
+				NOW,
+				0,
+				new Set([String(gone.session)]),
+			),
+		);
+
+		expect(section).toContain("Of 1 live cell on 1 machine");
+		expect(section).toContain(
+			"1 presence of a session that is gone is left out.",
+		);
+	});
+
+	it("says how many cells are parked and counted apart", () => {
+		const section = formatPurposeCount(
+			purposeCount(
+				[presence({ state: "parked" }), presence()],
+				"kestrel",
+				NONE_ASKED,
+				NOW,
+			),
+		);
+
+		expect(section).toContain("Of 1 live cell on 1 machine");
+		expect(section).toContain(
+			"1 more cell is parked, put down to be woken, and counted apart.",
+		);
 	});
 
 	it("says what it could not read as that, never as none", () => {

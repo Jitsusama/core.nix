@@ -26,7 +26,7 @@ use crate::store::memory::Memory;
 
 /// A look's line by skiff's node, the one to act or not, whose watch
 /// would do `act` with `machine`.
-fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
+pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
     Line {
         at: "2026-12-16T09:00:00Z".to_owned(),
         machine: "skiff".to_owned(),
@@ -46,7 +46,7 @@ fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
 }
 
 /// The machines `names` as an arming file names them.
-fn may(names: &[&str]) -> May {
+pub(super) fn may(names: &[&str]) -> May {
     names.iter().map(|&one| (one.to_owned(), None)).collect()
 }
 
@@ -120,7 +120,7 @@ fn one_machine_is_asked_at_a_time_and_none_again_inside_twenty_minutes() {
 /// Osprey as it says itself `ago` seconds before now: in reach, its
 /// node holding `holds` programs running, its harness with `running`
 /// heavy runs in hand.
-fn osprey(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
+pub(super) fn osprey(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
     let mut machine = facts::measure("osprey", &facts::Sources::nowhere());
     machine.state = Readiness::Ready;
     machine.holds = holds;
@@ -132,7 +132,11 @@ fn osprey(holds: Option<u32>, running: u32, ago: i64) -> facts::Machine {
 /// osprey, a worker of its own that says itself as `said`; its
 /// provider is a stand-in under `dir` that keeps what it was asked
 /// in `asked` and ends as `ends` says.
-fn skiff_that_made_osprey(dir: &Path, said: &facts::Machine, ends: &str) -> Shared<Memory> {
+pub(super) fn skiff_that_made_osprey(
+    dir: &Path,
+    said: &facts::Machine,
+    ends: &str,
+) -> Shared<Memory> {
     let skiff = skiff_beside_osprey(dir, said, ends);
     let until = Timestamp::now() + SignedDuration::from_hours(1);
     let mut made = made_by(&skiff.providers[0], "osprey", until);
@@ -145,7 +149,7 @@ fn skiff_that_made_osprey(dir: &Path, said: &facts::Machine, ends: &str) -> Shar
 /// its own that says itself as `said`; the one provider it asks is
 /// a stand-in under `dir` that keeps what it was asked in `asked`
 /// and ends as `ends` says.
-fn skiff_beside_osprey(dir: &Path, said: &facts::Machine, ends: &str) -> Shared<Memory> {
+pub(super) fn skiff_beside_osprey(dir: &Path, said: &facts::Machine, ends: &str) -> Shared<Memory> {
     let processes = Processes::Folder("/nowhere/proc".into());
     let mut skiff = holding_skiff(dir, Memory::default(), None, processes);
     skiff.store.put_machine(said).expect("osprey is kept");
@@ -165,7 +169,7 @@ fn skiff_beside_osprey(dir: &Path, said: &facts::Machine, ends: &str) -> Shared<
 
 /// What an arming file says of osprey where the book doesn't hold
 /// it.
-fn outside() -> Outside {
+pub(super) fn outside() -> Outside {
     Outside {
         place: "osprey-vm".to_owned(),
         asker: "TERN02".to_owned(),
@@ -173,7 +177,7 @@ fn outside() -> Outside {
 }
 
 /// What skiff's provider was asked, none where it was asked nothing.
-fn asked(dir: &Path) -> Option<String> {
+pub(super) fn asked(dir: &Path) -> Option<String> {
     fs::read_to_string(dir.join("asked")).ok()
 }
 

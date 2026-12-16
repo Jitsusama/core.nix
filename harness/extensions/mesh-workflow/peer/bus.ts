@@ -20,6 +20,7 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
+import { onOutgrownTold } from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
@@ -69,14 +70,17 @@ import {
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import {
 	askedUnanswered,
+	askerEnded,
 	questGroupIn,
 	thereToRead,
+	twinsOf,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
+import { takenBy } from "../../../lib/mesh/remains.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import {
 	aliasesIn,
@@ -291,6 +295,18 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// Its last telling that its work has outgrown one cell, held in its
+	// presence for the harness of a cell it starts to read. A session is
+	// told in the answer to a tool call, so its peer is made by then, and
+	// a peer made again carries what its presence held.
+	if (m.pi.events) {
+		onOutgrownTold(m.pi.events, (told) => {
+			if (told.session === m.peer?.session) {
+				m.peer.setOutgrown(told.toldAt, told.signs);
+			}
+		});
+	}
+
 	// What the person said in it of themselves, held in its presence so
 	// their own machine reads it from there; kept as the strip is.
 	if (m.pi.events) {
@@ -440,6 +456,18 @@ export function onBus(m: MeshState, f: Handing) {
 		if (data.check !== true && f.hearingNow()) {
 			data.refusals.push(STILL_HEARING);
 		}
+		// A worker machine's node wakes a parked session each time what it
+		// senses moves (shown there on 16 December, 40 seconds after the
+		// move), and that wake is a turn, where the same word reaching it
+		// awake starts none. Until a day's count says what those turns
+		// cost, the clock parks none that holds a sense. Its person's Park
+		// is theirs.
+		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
+		if (sensed !== undefined) {
+			data.refusals.push(
+				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
+			);
+		}
 		// An orchestrator with sessions at work under it has their findings
 		// coming, and passing them on is its work.
 		const working = ledAtWork(m.peer);
@@ -497,8 +525,9 @@ export function onBus(m: MeshState, f: Handing) {
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live
-	// on its mission, there to read what is put to them, and what holds
-	// it on the mesh.
+	// on its mission, there to read what is put to them, what its web
+	// says of its end, who answered remains it put, and what holds it on
+	// the mesh.
 	m.pi.events?.on(OWN_FLOW_ASK, (data: unknown) => {
 		if (!isOwnFlowAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -519,6 +548,12 @@ export function onBus(m: MeshState, f: Handing) {
 			},
 			others,
 		);
+		data.twins = twinsOf(questGroupIn(one.scopes), others);
+		data.askerEnded = askerEnded(m.presences.all(), data.asker);
+		if (data.remains !== undefined) {
+			const taker = takenBy(own.messages, data.remains, own.aliases);
+			if (taker !== undefined) data.taken = taker;
+		}
 		data.questions = putHereUnanswered(
 			own.messages,
 			own.aliases,

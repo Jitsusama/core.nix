@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::holding::Told;
-use super::{carry, hyphae, lend, own, run, sensed, share, sprout};
+use super::{carry, hyphae, lend, own, receptor_said, run, sensed, share, sprout, unlike};
 use crate::group::Pattern;
 use crate::node::typed_said;
 use crate::wire::Started;
@@ -19,12 +19,14 @@ pub(super) enum Asked {
     /// connection that holds it, and again whenever it changes.
     Presence {
         /// The presence.
+        #[serde(deserialize_with = "written")]
         presence: Value,
     },
     /// A message, as the harness writes its file, on the connection that
     /// holds its sender's presence.
     Send {
         /// The message.
+        #[serde(deserialize_with = "written")]
         message: Value,
     },
     /// The leases its session holds, the whole of them, as the harness
@@ -34,7 +36,7 @@ pub(super) enum Asked {
         /// Each lease, as the mesh writes one: a list, which the node
         /// asks for itself, so that one that is none is refused in
         /// words a node from before the ask never says.
-        #[serde(default)]
+        #[serde(default, deserialize_with = "written")]
         leases: Value,
     },
     /// What of the mesh's folder this node tidies, as its store says
@@ -43,6 +45,7 @@ pub(super) enum Asked {
     /// answer is of the node's own folder, whatever an ask names.
     ///
     /// [`Store::tidies`]: crate::store::Store::tidies
+    #[serde(deserialize_with = "named")]
     Tidies(serde_json::Map<String, Value>),
     /// An end of the hold `held`, on the connection that holds its
     /// presence, when the session asking runs in it.
@@ -76,6 +79,7 @@ pub(super) enum Asked {
     /// The lanes its book says the asker's cell sprouted from the hold
     /// it runs in ([`sprout::tell_own`]), naming nothing: what it
     /// names is kept, so one that names anything is refused.
+    #[serde(deserialize_with = "named")]
     SproutedOwn(serde_json::Map<String, Value>),
     /// The record its holder keeps of the asker's hold ([`own::held`]).
     HeldOwn {},
@@ -105,11 +109,16 @@ pub(super) enum Asked {
     /// outside sources, as the first and only ask of a connection of
     /// its own, answered only by a node started to say it. It names
     /// nothing, so nothing said narrows or widens what is answered.
+    #[serde(deserialize_with = "named")]
     Wanted(serde_json::Map<String, Value>),
     /// What a room's reader found of a source, on a connection of its
     /// own that more of the same may follow, taken only by a node
     /// started to ([`sensed`]).
     Found(sensed::Found),
+    /// How a room's reader stands as a source's receptor, as the first
+    /// and only ask of a connection of its own, taken only by a node
+    /// started to take what it found ([`receptor_said`]).
+    ReceptorSays(receptor_said::Says),
     /// What the cell at an address was told of what it senses, as the first
     /// and only ask of a connection of its own, for the hold that runs it.
     Sensed(sensed::Read),
@@ -130,12 +139,17 @@ pub(super) enum Asked {
     /// for a process the node holds in a hold here, as the first and only
     /// ask of a connection of its own. It names nothing, so a read can't
     /// reach past this machine (ISXEG8, 2 December).
+    #[serde(deserialize_with = "named")]
     Cells(serde_json::Map<String, Value>),
     /// The quests this node's store holds, for a process in a hold that
     /// reads the realm, as the first and only ask of a connection of its
     /// own: a page of their index, one's record, or one document of one
     /// ([`hyphae`]).
     Hyphae(hyphae::Asking),
+    /// Which of this node's quests say a need's words, for a process
+    /// in a hold that reads the realm, as the first and only ask of a
+    /// connection of its own ([`hyphae::chemosense`]).
+    Chemosense(crate::wire::Chemosense),
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
@@ -143,6 +157,10 @@ pub(super) enum Asked {
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
     Glimpse(crate::node::glimpse::Asked),
+    /// A refusal its own harness made because its machine is a
+    /// worker's, by its kind's name, on the connection that holds its
+    /// presence ([`unlike::Saying`]).
+    Unlike(unlike::Saying),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -160,6 +178,48 @@ pub(super) enum Asked {
         #[serde(default)]
         recent: Option<usize>,
     },
+}
+
+/// What an ask's reading fails with where a word of it was written
+/// and can't be read at all.
+const PAST: &str = "a word of a worker's ask can't be read";
+
+/// A word of an ask, as it was written. A map of the name the
+/// library keeps for a word's text is that map, never the text under
+/// it read again, so a session, a message's words or a list of
+/// leases is never taken from text a map hid. A word that can't be
+/// read at all, a number past any counted or one nested deeper than
+/// is read, fails its ask's whole reading: read as a word that says
+/// nothing it would be judged as one left out, and an ask is held to
+/// less by a word it leaves out than by one it says.
+fn written<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error> {
+    let (word, past) = crate::heard::word_or_past(said)?;
+    if past {
+        return Err(serde::de::Error::custom(PAST));
+    }
+    Ok(word)
+}
+
+/// What an ask that may name nothing names, each word of it read as
+/// [`written`] reads one: a map, so an ask that names anything is
+/// told from one that names nothing by what it wrote. What is no map
+/// is refused by its kind and never in its words: a refusal is
+/// written wherever its asker logs an answer, and has no bound
+/// where it says back what it was sent.
+fn named<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<serde_json::Map<String, Value>, D::Error> {
+    let kind = match written(said)? {
+        Value::Object(named) => return Ok(named),
+        Value::Null => "a word that says nothing",
+        Value::Bool(_) => "a yes or no",
+        Value::Number(_) => "a number",
+        Value::String(_) => "text",
+        Value::Array(_) => "a list",
+    };
+    Err(serde::de::Error::custom(format_args!(
+        "what an ask names is a map, which {kind} isn't"
+    )))
 }
 
 /// What the node answers a worker's ask with, when it is done.
@@ -243,12 +303,23 @@ pub(super) enum Said {
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
     Hypha(hyphae::One),
+    /// Which quests say the words asked, each machine with what its
+    /// node said, as the node's own socket says it.
+    Chemosense(crate::wire::Chemosensed),
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
+    /// The refusal its harness said is counted, under its kind's name.
+    Counted { kind: &'static str },
+    /// The refusal its harness said is dropped: its hold has had that
+    /// kind counted `most` times this UTC day, the most one hold may.
+    Uncounted { kind: &'static str, most: u64 },
+    /// The receptor's record is written as its reader said it stands.
+    #[serde(rename = "ReceptorSaid")]
+    Receptor,
 }
 
 /// A worker socket, as a line of the node's log names it.

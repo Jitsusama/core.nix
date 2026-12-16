@@ -16,6 +16,10 @@ use crate::facts::{Heard, Machine, Sources, measure};
 mod acts;
 // And the file that arms it.
 mod armed;
+// And how it empties a machine before it stops it.
+mod empties;
+// And how it starts a machine it stopped.
+mod starts;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {

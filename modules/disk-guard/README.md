@@ -35,6 +35,7 @@ parts live; it does not name every file.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
+| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
@@ -2088,7 +2089,8 @@ parts live; it does not name every file.
   machine's guard counts a Btrfs disk from its own trees
   (`BTRFS_IOC_TREE_SEARCH_V2`, which asks for root): every subvolume's
   files' runs, each placed in the class whose root lies nearest above the
-  file and tallied once. A run only one place names is its own, what
+  file and tallied once. A disk that keeps no such trees, as a Mac's, is
+  counted as «A Disk Counted by Walking» says. A run only one place names is its own, what
   deleting it gives back; one another names too is shared. What two
   classes share is counted once as shared between classes, so the
   classes' own, that and what isn't counted sum to the data stored. Data
@@ -2414,8 +2416,8 @@ parts live; it does not name every file.
   next night. `sudo disk-guard account --count` counts at once: a count
   holds its disk's `lock`, so one asked for while another runs ends 75,
   as does one the disk is moved before or under, and a disk that
-  isn't Btrfs ends 69 with nothing made, which no other failure of
-  a count does. The result is
+  isn't Btrfs is counted by walking, as «A Disk Counted by Walking»
+  says. The result is
   `account.json` in the machine's state folder, kept through a start of
   the guard and read by any account, as its status file is: it names
   every class and every thing straight in an `each` root with its bytes,
@@ -3897,6 +3899,16 @@ parts live; it does not name every file.
   file there without Apple's entitlement, so no older build is dated or
   offered; nothing freezes a writer yet; there's no scope for a linking run;
   and Time Machine's local snapshots are thinned once nearly full.
+  The machine's guard takes the build folders a Nix build that died
+  left, as on Linux: a build user owns their files, so no account can.
+  A folder is named by the process that made it, and a Mac hands a
+  number out again within the day, so one stays only while the process
+  of that number is one of Nix's and began before the folder did.
+  Where an installer manages Nix, nix-darwin's settings aren't that
+  Nix's, so the folder is taken as Nix's default: a machine that moved
+  it names a `nix-builds` source of its own. A build folder the journal
+  says stayed since a process works in it is one the number called dead
+  and the look before the taking caught.
   macOS keeps no stall averages, so room is the kernel's own word on
   memory: a listing that can wait needs 35% free, as `memory_pressure`
   prints it, at the normal level; dedupe waits out a warning; critical
@@ -4009,5 +4021,83 @@ where the charger has just gone, and the guard acts on a charger plugged in one 
 later than it reads. A reading that alternates at every look stays as it was first taken.
 `src/moments.rs` holds what a look takes of the power, `src/linux.rs` the reading, and
 `src/serve.rs` the loop that keeps it.
+
+## A Disk Counted by Walking
+
+A Btrfs disk is counted by its trees, which say what every subvolume holds alone and what it
+shares. A Mac's disk keeps no trees a count could read, and neither does a Linux machine's
+disk of another kind, as ext4. There `sudo disk-guard account --count` walks each class's roots
+a folder at a time and lays every file's bytes to the class whose root is nearest above it.
+`src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
+through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
+`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Such a disk is counted
+only when asked: no guard counts one by night. A walk holds no lock, so two asked at once both
+run and the later is kept; and where the night counts a Btrfs disk beside it, a walked count is
+let go thirty days on, as any disk's not counted since is.
+
+- **What a file takes.** One call to macOS answers for many entries of a folder: what each file
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
+  says. No file is opened or read, and no folder is opened through a link.
+- **On Linux.** A folder's names are listed and each asked of by name through the folder held
+  open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
+  files share bytes, so a file of several names is counted once and nothing else is: where the
+  filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
+  count's first note says so. A name gone since its folder listed it holds nothing and isn't
+  said. Such a disk is known by its device's number, which a restart may give another disk:
+  count it again after one. A Btrfs disk whose trees can't be reached, as where
+  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
+  clones is a Mac's alone.
+- **A folder once.** A folder is known by its filesystem and its number there, never by its
+  name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
+  data disk, gives every folder in it two names: the walk goes into each once, where it first
+  meets it, and a note says how many it didn't walk again and the first. What a mount covers
+  under the name met first is so walked under neither, and stays in what no class counted.
+  A root, a folder or a file, is known the same way: the walk stops at another class's root
+  by whichever name it comes to it, and a root that is another root by another name is said
+  and counted at the one declared last, as the trees' count of a Btrfs disk lays it; one a
+  class declares twice is said and counted once. Each root is opened once, before any is
+  walked, so the folder a walk stops at is the one walked, whatever is put at its path since.
+  Knowing the folders costs some twenty to forty bytes of memory a folder walked. A number
+  names a folder only while the folder stands: a filesystem that gives two folders one
+  number, as an overlay of several may, or gives a folder made during the walk the number of
+  one removed since it was walked, has the second left out, and the note counts it without
+  telling it from a second mount; one numbered as a root is passed by unsaid. A swap file the
+  kernel lists is known by its number too and laid to no class, beneath a root by any name
+  or declared as one, since the account says swap files as a class of their own.
+- **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
+  whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
+  their names' order and a folder's entries in theirs, so it is the same copy every time. A
+  clone is known by its filesystem and its number, as a file of several names is, which is
+  counted at the first.
+- **A copy written to.** macOS makes a copy that is written to a clone of its own, and it and
+  the file it was copied from then each say they hold less alone than they take, with nothing
+  to say they share the rest with each other. Laid to each, that rest would be counted twice,
+  so it is laid to no class and stays in what no class counted; a note says how much of each
+  class it is at most.
+- **What the figures mean.** A class holds what the walk met, once. Bytes a file shares with a
+  clone under no root are counted too, and what deleting a class would give back isn't said: the
+  count's first note says so every time, and a Linux count's says its own. Nothing is said as
+  shared, within a class or between classes.
+- **What can't be read.** A root the walk can't open or can't list, one that is a link or
+  reached through one, one that is neither a folder nor a file, and one its folder lists under
+  another spelling than the one declared, is named in a note with why, and a class none of
+  whose roots was read is left out, so its bytes stay in what no class counted and never read
+  as nothing. What can't be read beneath a root is counted and the first named: its class
+  holds more than is said. A file that doesn't say what it takes is such a one, and an answer
+  that ends before what it says it holds fails its whole folder. A root that doesn't open as a
+  folder, a link, a file or one that isn't there, lies on the disk of the nearest folder above
+  it that opens, and is said or counted on no other; one that isn't there holds nothing.
+- **Which disk.** A root's disk is asked of the folder the walk holds open, never of its path,
+  so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
+  every root is on another disk is that disk's to count and isn't said here; a disk no class
+  has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
+  still names every declared class, one rooted on another disk at nothing.
+- **Where it stops.** At another class's root, which is walked for its own class; at another
+  disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
+  with the word to declare it as a root; and 128 folders down, each folder on the way being
+  held open.
+
+For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
+given and the roots read.
 
 [1]: ../disk-account/AGENTS.md

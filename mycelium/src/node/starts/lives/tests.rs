@@ -8,6 +8,7 @@ use crate::wire::{By, Maker};
 mod began;
 mod bounded;
 mod ended;
+mod first_session;
 mod listed;
 mod names;
 mod slept;
@@ -278,7 +279,7 @@ fn the_newest_start_of_a_hold_is_the_one_kept() {
     started(&starts, called("Nets Cut", NOW), LIVE.0, LIVE.1);
     started(&starts, ospreys(NOW + 1), LIVE.0, LIVE.1);
     crowds(&starts, 0..KEPT_MOST - 1, LATER);
-    assert_eq!(holds(&starts), KEPT_MOST, "the older went for room");
+    assert_eq!(holds(&starts), KEPT_MOST, "the book holds its most");
     assert!(past(&starts).is_empty(), "and isn't held: it isn't newest");
     crowds(&starts, KEPT_MOST - 1..KEPT_MOST, LATER);
     assert_eq!(said_of(&starts, LIVE.0, LIVE.1), ospreys_words());
@@ -364,7 +365,7 @@ fn a_start_held_past_the_bound_gives_way_to_no_older_one_of_its_hold() {
     );
     let agents = starts.newest(KEPT_MOST).into_iter();
     let agents = agents.filter(|one| one.started_by.is_some());
-    assert_eq!(agents.count(), 0, "the agent's older start went for room");
+    assert_eq!(agents.count(), 0, "the book holds no start of the agent's");
     assert_eq!(
         said_of(&starts, LIVE.0, LIVE.1),
         persons_words,

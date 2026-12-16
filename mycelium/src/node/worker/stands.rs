@@ -19,7 +19,8 @@
 //! one whose connection closed until the program its hold wakes
 //! takes it over or the hold ends ([`Present::keeps`]). The node
 //! marks which it kept beside the hold, so a node started after it
-//! takes the presence up again ([`Holdings::take_up_kept`]).
+//! takes the presence up again ([`Holdings::take_up_kept`]), as it
+//! does one left in a hold that presents nothing ([`Holdings::take_up_left`]).
 //!
 //! A program below a hold decides how often it connects, presents and
 //! hangs up, so what the log says of a presence that stands, and of
@@ -38,6 +39,7 @@ use super::super::Shared;
 use super::unsaid::{Became, Closed};
 use super::watch::Leaving;
 use super::{Holdings, Present, Processes};
+use crate::hold::Held;
 use crate::store::{Reading, Store};
 
 /// The wake files of the holds kept in `held` whose holders run and
@@ -48,9 +50,14 @@ use crate::store::{Reading, Store};
 /// One reading serves a whole look, however many presences stand,
 /// since a room may hold as many parked sessions as it has holds.
 pub(super) fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
+    wakes_among(held, &crate::hold::held(held))
+}
+
+/// What [`wakes`] gives of `held`, by `holds`, a listing of it.
+pub(super) fn wakes_among(held: &Path, holds: &[Held]) -> (HashSet<String>, HashSet<String>) {
     let (mut living, mut parked) = (HashSet::new(), HashSet::new());
-    for one in crate::hold::held(held) {
-        if ending(held, &one) {
+    for one in holds {
+        if ending(held, one) {
             continue;
         }
         let Some(wake) = crate::hold::wake(held, &one.id).to_str().map(str::to_owned) else {
@@ -71,43 +78,6 @@ pub(super) fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
 /// kept, so one that starts after it takes up that one and no other.
 pub(super) fn kept_for(wake: &str) -> PathBuf {
     Path::new(wake).with_extension("kept")
-}
-
-/// The ids of the sessions parked on this machine, as the node says
-/// how each stands ([`crate::node::standing::standing`]): those the
-/// harness marked in `parked`, the node's account's folder of them,
-/// that a holder may still wake ([`super::unheld::marked`]), and
-/// those whose presence this node keeps for a hold in `held`
-/// that is parked now, by the mark it made beside that hold. A seat
-/// parked through its node marks its park in its own account, where
-/// the node's doesn't read, so a room's node stood each closed, as
-/// one that quit; what the node kept is its own word of the same
-/// park ([`kept_parks`]).
-pub(in crate::node) fn parked_here(parked: &Path, held: &Path) -> HashSet<String> {
-    let mut ids = super::unheld::marked(parked, held);
-    ids.extend(kept_parks(held).into_iter().map(|(id, _)| id));
-    ids
-}
-
-/// Each session whose presence this node keeps for a hold in `held`
-/// that is parked now, by the mark it made beside that hold, with
-/// that hold's wake file ([`parked_here`]). The holds are read only
-/// where a mark stands among them, so a machine with no such session
-/// pays one listing of the folder.
-pub(in crate::node) fn kept_parks(held: &Path) -> Vec<(String, PathBuf)> {
-    let marked = fs::read_dir(held).is_ok_and(|entries| {
-        (entries.filter_map(Result::ok))
-            .any(|entry| entry.path().extension().is_some_and(|ext| ext == "kept"))
-    });
-    if !marked {
-        return Vec::new();
-    }
-    (wakes(held).1.into_iter())
-        .filter_map(|wake| {
-            let id = crate::hold::read_small(&kept_for(&wake))?.trim().to_owned();
-            (!id.is_empty()).then(|| (id, PathBuf::from(wake)))
-        })
-        .collect()
 }
 
 /// Whether the presence `body` is one to keep for the parked hold
@@ -176,7 +146,7 @@ fn parked(body: &Value) -> bool {
 /// program, so the mark of an end asked of it names none and is
 /// empty, as its holder reads it; one naming a run there was left
 /// from before the park.
-pub(super) fn ending(held: &Path, one: &crate::hold::Held) -> bool {
+pub(super) fn ending(held: &Path, one: &Held) -> bool {
     crate::hold::read_small(&crate::hold::ending(held, &one.id)).is_some_and(|said| {
         let said = said.trim();
         if one.parked {
@@ -343,6 +313,8 @@ impl Holdings {
         let looking = self.looking();
         let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
         self.take_up_kept(shared, None);
+        self.reads_work(shared);
+        self.take_up_left(shared);
         self.tell_held_back(shared);
         self.settle_ends(shared);
         self.sees_unnamed(shared);
@@ -489,12 +461,14 @@ impl Holdings {
                 connection.holding = Some(holding);
                 connection.wake = Some(wake);
                 connection.stands = true;
+                connection.closed = Some(Closed::unseen(None));
             }
             said!(
                 "a worker's presence of {session}, kept while the hold it ran in is parked, \
                  stands again as this node starts"
             );
         }
+        shared.parks.moved();
     }
 }
 
@@ -635,7 +609,7 @@ impl<S: Store> Present<'_, S> {
             );
             // How it stands moves with the mark, and no session changes
             // as it is made, so those watching are told here.
-            self.shared.said.sessions_moved();
+            self.shared.parks_moved();
             // A seat that parked with a line owed it is woken now.
             self.shared.rouse_parked(&session, marked);
         }

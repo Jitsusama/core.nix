@@ -1,6 +1,6 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Five modules of `../tests.rs`, kept apart so that file stays short.
+Six modules of `../tests.rs`, kept apart so that file stays short.
 
 `began.rs` holds the tests of whether one session asked the start
 that began another: yes of the session a start's line says asked
@@ -32,8 +32,8 @@ hold a session named says no end, nor does a start refused, landed
 or told of before; an end is said once and the first stands; the
 file says each on a line of its own, counted toward what the file
 grew by, and reads it back onto the newest start of its hold above
-it, a signal as a code and the first read standing, passing over
-one with no such start; a file written whole says it on its start;
+it, an end by a signal as one by a code and the first read
+standing, passing over one with no such start; a file written whole says it on its start;
 a hold started again says no end of the start before it; an end
 told before its start lands is said on that start's line as it is
 first written, one told while no start is landing is kept nowhere,
@@ -48,6 +48,20 @@ another machine's are asked of nothing; a hold started twice is
 judged by its newest start; a second look asks nothing; and an end
 read of an outcome alone counts from when its hold began, and is
 none where its times don't read or run backwards.
+
+`first_session.rs` holds the tests of the first session that named
+a start's hold: it is kept on the start with the address it goes by
+and when the book was told, and told with when the start was
+asked, which cell asked it and what it was called; a hold keeps
+one, whoever names it after and however often it is asked kept; a
+start the person asked keeps its first and names no cell to tell,
+and so does one relayed here, which the node that relayed it
+tells of; a session whose address could be none, or that the node holds none
+of, is kept as no first; a start that keeps a session already, as
+one an older node wrote, gains none; it is read back from its line
+and from the start's row of a file written whole, which holds no
+such line; and the kind's watchers are told as one is kept and not
+before.
 
 `listed.rs` holds the tests of the starts that began a hold as the
 daemon interface's `start` kind lists them: one is a record keyed

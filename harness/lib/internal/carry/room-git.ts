@@ -81,6 +81,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
+import { countUnlike } from "../../mesh/worker-unlike.ts";
 import { isRoom } from "../away/room.ts";
 import {
 	gitlinksOf,
@@ -158,6 +159,15 @@ const notRun = (code: number, why: string): ExecResult => ({
 	stdout: "",
 	stderr: why,
 });
+
+/**
+ * What a git refused for the room's sake answers, saying `why`: only
+ * a room refuses it, so its node is told to count it.
+ */
+const refusedOnRoom = (why: string): ExecResult => {
+	countUnlike("harness:carry-git");
+	return notRun(GIT_REFUSED, why);
+};
 
 /**
  * Why the git that answered `said` wasn't run for its tree's
@@ -382,8 +392,7 @@ export function ownSettingsAsideOnRoom(
 		const at = gitWordsAt(command, args);
 		if (at === undefined) return exec(command, args);
 		if (at === "unknown") {
-			return notRun(
-				GIT_REFUSED,
+			return refusedOnRoom(
 				"On a cloud room a carry's git runs with the tree's own settings put aside, and where they go isn't known for an env given options, so it wasn't run.",
 			);
 		}
@@ -422,9 +431,9 @@ export function ownSettingsAsideOnRoom(
 		if (gaveUp !== undefined) return notRun(GIT_GAVE_UP, gaveUp);
 		const unset = "refused" in aside;
 		if (unset && !asksWhereItStands(words)) {
-			return notRun(GIT_REFUSED, aside.refused);
+			return refusedOnRoom(aside.refused);
 		}
-		if ("refused" in inner) return notRun(GIT_REFUSED, inner.refused);
+		if ("refused" in inner) return refusedOnRoom(inner.refused);
 		return exec(command, [
 			...args.slice(0, at),
 			...(unset ? [] : aside.args),

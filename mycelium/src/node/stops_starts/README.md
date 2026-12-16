@@ -13,7 +13,18 @@ What `../stops_starts.rs` keeps in files of their own:
   machine the file says the place and asker of that says this
   node made it, on which the machine's own record and the node
   say nothing is there.
-- `tests/`: the cases of those two.
+- `empties.rs`: how an armed node empties a machine its watch
+  would empty: the second file of root's that says which program
+  moves a machine's sessions, where they land, the cordon it keeps
+  on the machine meanwhile, and how a machine emptied is stopped
+  at a later look, or left up and given work again.
+- `starts.rs`: how an armed node starts a machine where its
+  watch would start one: the file of the machines it stopped by
+  a look, which of them a look starts and how seldom, which
+  machine another stopped it starts where it has none of its
+  own to ask, and the asking itself, by the book's make or the
+  arming file's line.
+- `tests/`: the cases of those four.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

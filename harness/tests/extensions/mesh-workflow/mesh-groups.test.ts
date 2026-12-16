@@ -17,6 +17,7 @@ import {
 import { rosterDir, rosterPath } from "../../../lib/core/session/roster.ts";
 import { tickedOwnerNow } from "../../../lib/internal/process-ticks.ts";
 import { writeRefusedWake } from "../../../lib/internal/session/refused-wake.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { MOST_GROUP_CHARS } from "../../../lib/mesh/group.ts";
 import { clock } from "../../../lib/mesh/message.ts";
 import { createPresences, MOST_GROUPS } from "../../../lib/mesh/presence.ts";
@@ -504,7 +505,7 @@ describe("groups", () => {
 			"Q1IDLE is idle, and a finding starts no turn",
 		);
 		expect(await send(tools, "Q3LEDX", "fyi", "Go on.")).toContain(
-			"Send a question or a pivot if it should act on it now.",
+			"Q3LEDX is idle, and an fyi starts no turn, so it reads this only when something else starts its next. Send a question if it should act on it now.",
 		);
 		expect(await send(tools, "Q1IDLE", "question", "Which?")).not.toContain(
 			"starts no turn",
@@ -899,7 +900,7 @@ describe("groups", () => {
 			});
 		});
 		await new Promise<void>((listening) =>
-			node.listen(join(run, "mycelium", "test.sock"), listening),
+			node.listen(socketName(join(run, "mycelium", "test.sock")), listening),
 		);
 		try {
 			const { tools } = await startSession({

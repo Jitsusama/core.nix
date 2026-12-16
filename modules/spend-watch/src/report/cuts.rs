@@ -287,8 +287,8 @@ pub(super) fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
     match cut {
         Cut::Quest => match &piece.quest {
             Some(quest) => title(picture.root(quest)),
-            None if piece.tool != "pi" => format!("{} (no quest)", piece.tool),
-            None => "no quest".into(),
+            None if piece.tool != "pi" => format!("{} (no hypha)", piece.tool),
+            None => "no hypha".into(),
         },
         Cut::Model => {
             if piece.model.is_empty() {
@@ -552,7 +552,7 @@ mod tests {
         };
         assert_eq!(
             rows(Cut::Quest),
-            [("QEST-A".to_owned(), 2.0), ("no quest".to_owned(), 1.0)],
+            [("QEST-A".to_owned(), 2.0), ("no hypha".to_owned(), 1.0)],
             "a quest's pieces weren't one row, or no quest's joined it"
         );
         assert_eq!(
