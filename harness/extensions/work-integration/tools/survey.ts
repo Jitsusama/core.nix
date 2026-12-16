@@ -645,10 +645,10 @@ async function surveyRepo(
 	}
 	const freed = sizes.size > 0 ? sum([...sizes.values()]) : undefined;
 	for (const tree of orphans.retained) {
-		// The tree asked from is left out. It is retained for a
-		// reason nobody needs telling, and saying it every time
-		// trains people to skip the list that also holds the one
-		// line they must read.
+		// The tree asked from is left out: whoever asks knows they
+		// stand in it, and a line that tells nobody anything trains
+		// people to skip the list. The main checkout is said from a
+		// tree beside it, where which tree that is may not be known.
 		if (tree.path === resolved(target.path)) continue;
 		records.push({
 			what: displayPath(tree.path),

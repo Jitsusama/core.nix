@@ -121,8 +121,19 @@ export interface WorktreeOnDisk {
 	leftUnpushed?: boolean;
 }
 
-/** What is known when asking which trees were left behind. */
-export interface OrphanAsk {
+/**
+ * What is known when asking which trees were left behind, with at least
+ * one tree its caller knows to stay: no plan rests on git's mark alone,
+ * which the trees of a bare repository never carry.
+ */
+export type OrphanAsk = OrphanFacts &
+	(
+		| Required<Pick<OrphanFacts, "mainPath">>
+		| Required<Pick<OrphanFacts, "askedFrom">>
+	);
+
+/** What a caller may know when asking which trees were left behind. */
+interface OrphanFacts {
 	/**
 	 * The checkout the worktrees hang off, which is never an orphan,
 	 * where the caller read it from git. A tree git marked `main` is

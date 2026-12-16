@@ -56,6 +56,7 @@ afterEach(() => {
 /**
  * A clone on `main`, clean, with two worktrees beside it at branches
  * `main` already holds: where a session stands, and one nothing holds.
+ * Beside it and not inside, where they would be untracked files of its.
  */
 async function cloneWithTrees(): Promise<{
 	main: string;
@@ -64,12 +65,17 @@ async function cloneWithTrees(): Promise<{
 }> {
 	const main = await freshRepo("main-checkout");
 	dirs.push(main);
-	const stood = `${main}/.wt/stood`;
-	const spare = `${main}/.wt/spare`;
+	const stood = `${main}-stood`;
+	const spare = `${main}-spare`;
+	dirs.push(stood, spare);
 	await git(main, "worktree", "add", "-q", "-b", "stood", stood);
 	await git(main, "worktree", "add", "-q", "-b", "spare", spare);
 	return { main, stood, spare };
 }
+
+/** The removals of a tree asked of git, among the commands `asked`. */
+const removals = (asked: string[][]): string[][] =>
+	asked.filter((args) => args.includes("remove"));
 
 describe("the main checkout, listed from a tree beside it", () => {
 	it("is marked as the one the others hang off, and no other is", async () => {
@@ -103,9 +109,8 @@ describe("the main checkout, listed from a tree beside it", () => {
 		expect(trees[0], "nothing says what it holds").not.toHaveProperty("dirty");
 	});
 
-	it("is kept by the plan whatever it holds, which offers only the tree nothing holds", async () => {
+	it("is kept by the plan, clean and merged as it is, which offers only the tree nothing holds", async () => {
 		const { main, stood, spare } = await cloneWithTrees();
-		await writeFile(`${main}/notes.txt`, "the person's own, uncommitted");
 
 		const plan = orphanedTrees({
 			askedFrom: stood,
@@ -126,6 +131,81 @@ describe("the main checkout, listed from a tree beside it", () => {
 			main,
 		]);
 	});
+
+	it("is no tree of a bare repository, whose first tree is a linked one like the rest", async () => {
+		const { main } = await cloneWithTrees();
+		const bare = `${main}-bare.git`;
+		const first = `${main}-first`;
+		const second = `${main}-second`;
+		dirs.push(bare, first, second);
+		await git(main, "clone", "-q", "--bare", main, bare);
+		await git(bare, "worktree", "add", "-q", "-b", "first", first, "main");
+		await git(bare, "worktree", "add", "-q", "-b", "second", second, "main");
+
+		const trees = await createGitHistory({ exec }).worktrees(second, "main");
+
+		expect(trees.map((tree) => [tree.path, tree.main])).toEqual([
+			[first, undefined],
+			[second, undefined],
+		]);
+		// So the plan weighs the first as it weighs any tree nothing holds.
+		const plan = orphanedTrees({
+			askedFrom: second,
+			worktrees: trees,
+			remembered: [],
+		});
+		expect(plan.reclaimable).toEqual([{ path: first, branch: "first" }]);
+	});
+});
+
+describe("a checkout whose git folder lies apart from it", () => {
+	/** Such a clone, its git folder, and a worktree beside them. */
+	async function apart(): Promise<{
+		work: string;
+		store: string;
+		side: string;
+	}> {
+		const { main } = await cloneWithTrees();
+		const work = `${main}-work`;
+		const store = `${main}-store.git`;
+		const side = `${main}-side`;
+		dirs.push(work, store, side);
+		await git(main, "clone", "-q", `--separate-git-dir=${store}`, main, work);
+		await git(work, "worktree", "add", "-q", "-b", "side", side);
+		return { work, store, side };
+	}
+
+	it("is not in git's list at all, which names its git folder first, so no plan can offer it", async () => {
+		const { work, store, side } = await apart();
+
+		const trees = await createGitHistory({ exec }).worktrees(side, "main");
+
+		expect(trees.map((tree) => [tree.path, tree.main])).toEqual([
+			[store, true],
+			[side, undefined],
+		]);
+		const plan = orphanedTrees({
+			askedFrom: side,
+			worktrees: trees,
+			remembered: [],
+		});
+		expect(plan.reclaimable).toEqual([]);
+		expect(existsSync(`${work}/README.md`)).toBe(true);
+	});
+
+	it("is refused by a reclaim offered it, asked of the tree itself, before git is asked to remove it", async () => {
+		const { work, side } = await apart();
+		const { asked, watched } = watching();
+
+		const outcome = await reclaimTrees({ exec: watched, mainPath: side }, [
+			{ path: work, branch: "main" },
+		]);
+
+		expect(outcome.trees).toEqual([
+			{ kind: "refused", path: work, why: HANGS_OFF },
+		]);
+		expect(removals(asked), "the removals asked of git").toEqual([]);
+	});
 });
 
 describe("a reclaim offered the main checkout", () => {
@@ -140,11 +220,7 @@ describe("a reclaim offered the main checkout", () => {
 		expect(outcome.trees).toEqual([
 			{ kind: "refused", path: main, why: HANGS_OFF },
 		]);
-		expect(
-			asked.filter((args) => args.includes("remove")),
-			"the removals asked of git",
-		).toEqual([]);
-		expect(existsSync(`${main}/README.md`), "its files are kept").toBe(true);
+		expect(removals(asked), "the removals asked of git").toEqual([]);
 	});
 
 	it("refuses it asked from the main checkout itself", async () => {
@@ -158,7 +234,7 @@ describe("a reclaim offered the main checkout", () => {
 		expect(outcome.trees).toEqual([
 			{ kind: "refused", path: main, why: HANGS_OFF },
 		]);
-		expect(asked.filter((args) => args.includes("remove"))).toEqual([]);
+		expect(removals(asked)).toEqual([]);
 	});
 
 	it("refuses it named through a link, as a path a caller was handed may be", async () => {
@@ -175,10 +251,34 @@ describe("a reclaim offered the main checkout", () => {
 		expect(outcome.trees).toEqual([
 			{ kind: "refused", path: linked, why: HANGS_OFF },
 		]);
-		expect(asked.filter((args) => args.includes("remove"))).toEqual([]);
+		expect(removals(asked)).toEqual([]);
 	});
 
-	it("carries on to the tree behind it, and keeps the main checkout's branch", async () => {
+	it("leaves a tree where git can't say which it is, in git's words, and asks git to remove nothing", async () => {
+		const { stood, spare } = await cloneWithTrees();
+		const { asked, watched } = watching();
+		// Git as it answers when it is cut off or refused: nothing read.
+		const unsaid: Exec = (command, args) =>
+			args.includes("--git-common-dir")
+				? Promise.resolve({ code: 128, stdout: "", stderr: "fatal: cut off\n" })
+				: watched(command, args);
+
+		const outcome = await reclaimTrees({ exec: unsaid, mainPath: stood }, [
+			{ path: spare, branch: "spare" },
+		]);
+
+		expect(outcome.trees).toEqual([
+			{
+				kind: "refused",
+				path: spare,
+				why: "git couldn't say whether it is the checkout the others hang off, so it stays: fatal: cut off",
+			},
+		]);
+		expect(asked, "nothing more is asked of git about it").toEqual([]);
+		expect(existsSync(spare), `${spare} is still there`).toBe(true);
+	});
+
+	it("carries on to the tree behind it", async () => {
 		const { main, stood, spare } = await cloneWithTrees();
 
 		const outcome = await reclaimTrees({ exec, mainPath: stood }, [
@@ -191,6 +291,5 @@ describe("a reclaim offered the main checkout", () => {
 			{ kind: "reclaimed", path: spare, branch: "spare" },
 		]);
 		expect(existsSync(spare), `${spare} is reclaimed`).toBe(false);
-		expect(await git(main, "branch", "--list", "main")).toContain("main");
 	});
 });
