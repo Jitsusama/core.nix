@@ -12,6 +12,7 @@ import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	keepFaultRoad,
+	LEFT_FOR_MS,
 	sayUntold,
 	type UntoldPass,
 } from "../../../extensions/mesh-workflow/peer/own-landed.ts";
@@ -268,13 +269,19 @@ describe("a queued change whose landing a session kept a line for", () => {
 		expect(queuedIn(queuedFile(QUEUER))).toEqual([NOTE]);
 	});
 
-	it("is said by a later pass once that session has ended", async () => {
+	// Each judging reads the machine's landings and every session's
+	// notes, so a change left to a session that still runs isn't read
+	// again each tick: that session settles its note every five minutes.
+	it("is said by a later pass once that session has ended, five minutes on", async () => {
 		merged();
 		keepQueuedIn(queuedFile(QUEUER), [NOTE]);
 		await sayUntold(passing([READER, QUEUER]).pass);
+		const soon = passing([READER]);
 		const later = passing([READER]);
 
-		await sayUntold(later.pass);
+		await sayUntold({ ...soon.pass, now: NOON + LEFT_FOR_MS - 1 });
+		expect(soon.landings, "not read again so soon").toEqual([]);
+		await sayUntold({ ...later.pass, now: NOON + LEFT_FOR_MS });
 
 		expect(later.landings.map((one) => one.person)).toEqual([
 			"Try the count on the home page.",

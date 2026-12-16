@@ -266,6 +266,17 @@ function hostedLabelOf(url: string): string | undefined {
 }
 
 /**
+ * How long a change left to a running session's note is passed over
+ * before it is judged again. That session settles its note every
+ * five minutes, and each judging reads the machine's landings and
+ * every session's notes, so a change so left isn't read each tick.
+ */
+export const LEFT_FOR_MS = 5 * 60_000;
+
+/** When each change so left is next judged, by the file that keeps it. */
+const LEFT_UNTIL = new Map<string, number>();
+
+/**
  * Judge one change found on trunk, and say its landing where nobody
  * did: with the line a session that ended kept of it, whose note then
  * goes, or as untold, of which this session is told with its next
@@ -289,7 +300,11 @@ async function judgeLanded(
 		},
 		now,
 	);
-	if ("leave" in verdict) return;
+	if ("leave" in verdict) {
+		LEFT_UNTIL.set(change.file, now + LEFT_FOR_MS);
+		return;
+	}
+	LEFT_UNTIL.delete(change.file);
 	// Kept before anything is said, and by one session alone, so a
 	// landing is never said twice; one lost between the two is not said.
 	if (!keepJudged(change.file, verdict.judged, now)) return;
@@ -317,7 +332,9 @@ async function judgeLanded(
 export async function sayUntold(pass: UntoldPass): Promise<void> {
 	const now = pass.now ?? Date.now();
 	try {
-		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now);
+		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now).filter(
+			(change) => (LEFT_UNTIL.get(change.file) ?? 0) <= now,
+		);
 		if (waiting.length === 0) return;
 		const live = await pass.live();
 		for (const change of waiting) await judgeLanded(pass, change, live, now);
