@@ -669,6 +669,9 @@ areas sharing one would hide one from a reader:
   the count. An agent's run from any other machine that names no
   folder and no quest that counts here begins in a scratch kept for
   the machine that asked, and one naming a folder begins in it.
+- `runs_dialled/`: what else a worker asks of the machine that
+  dialled it, each a module of that file: the lanes it sprouts
+  there, held to four at once for each worker.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -1143,7 +1146,11 @@ areas sharing one would hide one from a reader:
   plain word, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
-  same.
+  same. One that says the person typed its words bears that word as
+  the node lays it, where the node saw the person's own login ask;
+  said by an asker it didn't see so, of a steer that does an act or
+  names another writer, or as anything but `true`, it is refused
+  whole, in words that end on the way round, and nothing written.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and
@@ -1943,3 +1950,18 @@ areas sharing one would hide one from a reader:
   its session said it, and every other record is the one it was. A
   word the networks read beside it, and a word of a session that
   shares its address, make the model as they always did.
+- `no_further.rs`: a line a client says that would go no further
+  than the machine it is said on. On a worker, one said under a name
+  only another machine's session holds, or under a name no session
+  holds by an asker in no hold, is refused whole where no session
+  standing here hears it, and kept saying why where one does, when
+  it stays on its machine; a session's own line, one said on a
+  machine that declares no worker or that made one still standing,
+  one to the whole machine and one said while the presences read
+  short each go as any line does.
+- `held_shared.rs`: what reading the sessions costs the node. The
+  kinds a session's word wakes (its own, the teams, the events, the
+  cells, the networks, the networks of ties and the carries), the
+  cells' forages, the book's word of who started a hold, whether
+  this machine holds work and where each session runs are each read
+  of the sessions the node holds, with no session copied.

@@ -14,5 +14,8 @@
   more than three lines, has all of what led to it, its question and every row on the glass,
   its card taller for the fourth and still as the cursor goes down it, while one that serves
   no answers says the 600 letters of options it lists under what led to it as far as the card
-  holds them
+  holds them; and one that lists no answer, takes his own words and says the one it would
+  choose has Go With Its Choice first under its question, on the glass however long its
+  options, one Return on it sending its session his yes with that choice as his own words
+  and nothing else of his, its letter gone once its session asks no more
 ''

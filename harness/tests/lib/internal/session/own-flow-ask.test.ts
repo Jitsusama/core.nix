@@ -23,6 +23,9 @@ describe("what the mesh holds of a session's flow, asked over the bus", () => {
 		const bus = busThat((ask) => {
 			ask.cell = "SKIFF1";
 			ask.web = ["HARBOR", "KESTRL"];
+			ask.twins = ["OSPREY"];
+			ask.askerEnded = true;
+			ask.taken = "HARBOR";
 			ask.questions = 1;
 			ask.asked = 2;
 			ask.waits = 3;
@@ -32,6 +35,9 @@ describe("what the mesh holds of a session's flow, asked over the bus", () => {
 		expect(askOwnFlow(bus, "the-session")).toEqual({
 			cell: "SKIFF1",
 			web: ["HARBOR", "KESTRL"],
+			twins: ["OSPREY"],
+			askerEnded: true,
+			taken: "HARBOR",
 			questions: 1,
 			asked: 2,
 			waits: 3,
@@ -51,6 +57,20 @@ describe("what the mesh holds of a session's flow, asked over the bus", () => {
 		expect(asked).toEqual([["the-session", "KESTRL"]]);
 	});
 
+	it("names the remains it put, where it asks who answered them", () => {
+		const asked: unknown[] = [];
+		const put = { id: "1797400000000-abcd1234", to: ["HARBOR"] };
+
+		askOwnFlow(
+			busThat((ask) => asked.push(ask.remains)),
+			"the-session",
+			undefined,
+			put,
+		);
+
+		expect(asked).toEqual([put]);
+	});
+
 	it("is nothing where nobody answered with the address it signs with", () => {
 		expect([
 			askOwnFlow({ emit() {} }, "the-session"),
@@ -68,11 +88,16 @@ describe("what the mesh holds of a session's flow, asked over the bus", () => {
 			ask.cell = "SKIFF1";
 			Reflect.set(ask, "web", ["HARBOR", 7]);
 			Reflect.set(ask, "waits", "many");
+			Reflect.set(ask, "twins", "OSPREY");
+			Reflect.set(ask, "askerEnded", "yes");
+			Reflect.set(ask, "taken", 7);
 		});
 
 		expect(askOwnFlow(bus, "the-session")).toEqual({
 			cell: "SKIFF1",
 			web: ["HARBOR"],
+			twins: [],
+			askerEnded: false,
 			questions: 0,
 			asked: 0,
 			waits: 0,

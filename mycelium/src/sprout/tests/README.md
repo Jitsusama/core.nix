@@ -3,6 +3,15 @@
 The tests of `../../sprout.rs` kept out of that file, one file to an
 area, each a module of its `tests` that shares its helpers:
 
+- `asker.rs`: a sprout whose asker says a cell asks it, not the
+  person. Its session is told that cell sprouted it, word for word
+  as a worker socket's lane is, and its seed names the cell; one
+  that names another cell as where the work comes from answers
+  both; one that names a quest says a refused load to its asker. An
+  asker that is no address is refused and never said back, as is
+  one beside a word of the person or with a link alone, each in one
+  line that ends on a way. A sprout naming no asker says no such
+  key and tells its session what the person's is.
 - `quest.rs`: a sprout that names the quest its session works, and
   one that names none. One that names none has its session make a
   quest, word for word as it ever was, from a seed of the first

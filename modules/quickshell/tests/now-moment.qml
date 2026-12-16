@@ -4845,6 +4845,7 @@ ShellRoot {
         const mergeIt = { value: "yes", label: "Merge It" };
         const trayBare = ForYouHolds.count;
         const needsBare = inTray.value;
+        const asksBare = ForYouHolds.asks;
         const roomA = [{ address: "ROOMA1", title: "Room A", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R2",
             asked: "Open: https://example.com/r2",
@@ -4852,11 +4853,37 @@ ShellRoot {
         Sessions.wanting = roomA;
         const wantLook = now.looks.waiting.find(one => one.want !== undefined) ?? null;
         const trayAsked = ForYouHolds.count;
-        // It stops no session, so it's a look that waits, and the margin's
-        // tray is lit by none of those (WCJQSG, 2026-12-08).
-        expect("a room's look, which stops no session, lights nothing in the tray",
-            wantLook !== null && inTray.value === needsBare,
-            JSON.stringify([needsBare, inTray.value]));
+        // It offers him two choices, so it is his to answer: it stands among what needs
+        // him now, the margin's tray counts it, the puppy stands for it and its letter is
+        // one to answer, though it stops no session. One with two choices rang and stood
+        // under Might Interest You, counted nowhere (K205V7's read at home, 2026-12-16),
+        // which this case said was right until then.
+        const bandsOf = id => ["now", "due", "look", "read"]
+            .filter(band => now.forYouBands[band].some(item => item.look === id));
+        const askedStands = [inTray.value - needsBare, ForYouHolds.asks - asksBare,
+            bandsOf(wantLook?.id),
+            now.letters.things().find(thing => thing.item?.look === wantLook?.id)?.kind
+                ?? null];
+        expect("a room's look that offers choices stands among what needs him now, counted"
+            + " in the tray and by the puppy, its letter one to answer",
+            JSON.stringify(askedStands) === JSON.stringify([1, 1, ["now"], "answer"]),
+            JSON.stringify(askedStands));
+        // One that only shows him something offers the lone choice that he saw it: it is
+        // to read, and lights nothing.
+        Sessions.wanting = [{ address: "ROOMS1", title: "Room S", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R3",
+            asked: "Open: https://example.com/r3",
+            ask: { choices: [{ value: "seen", label: "Seen" }], raised: 1 } } } }];
+        const shownIs = "want:ROOMS1:"
+            + (now.looks.reading.find(one => one.want !== undefined)?.want.asks ?? "");
+        const shownStands = [inTray.value - needsBare + ForYouHolds.asks - asksBare,
+            bandsOf(shownIs),
+            now.forYouBands.read.find(item => item.look === shownIs)?.thing?.asks ?? null];
+        expect("a room's look that only shows him something is to read, asks him nothing"
+            + " and lights nothing",
+            JSON.stringify(shownStands) === JSON.stringify([0, ["read"], false]),
+            JSON.stringify(shownStands));
+        Sessions.wanting = roomA;
         const answeredFrom = agents.answered.length;
         let refusedKept = null;
         let refusedSaid = null;
@@ -4936,6 +4963,43 @@ ShellRoot {
                 Sessions.putOffAsked.slice(putOffBefore)]));
         Sessions.putOffAsked = Sessions.putOffAsked.slice(0, putOffBefore);
         Sessions.knowns = {};
+        // A choice of a room's ask that bids of a post in his name is on its row in the
+        // launcher's words, the change at its side, whatever its session calls it, and
+        // his pick of it says back the bid the row showed (the daemon's wants/bid.rs
+        // holds the pick to it).
+        const bidLookOn = "https://example.test/pull/11";
+        Sessions.wanting = [{ address: "ROOMD4", title: "Room D", presence: { wants: {
+            kind: "approval", since: "2026-11-08T13:35:00.000Z", said: "Look: Bid Row",
+            asked: "It ran.\nOpen: 01a2-its-session",
+            ask: { look: { kind: "terminal", title: "Bid Row", target: "01a2-its-session" },
+                choices: [{ value: "go", label: "Skip It", description: "nothing happens",
+                    bid: { change: bidLookOn, mode: "post" } },
+                { value: "no", label: "Not Yet" }] } } } }];
+        const bidLook = now.looks.waiting.find(one => one.want?.address === "ROOMD4") ?? null;
+        const bidLookRow = bidLook === null ? null : now.lookRow(bidLook, Date.now());
+        const bidLookActs = bidLookRow?.verbs() ?? [];
+        const bidLookFacts = (bidLookRow?.drawer().facts ?? [])
+            .filter(one => one.value.includes(bidLookOn) || one.label === "Not Yet")
+            .map(one => [one.label, one.value]);
+        const bidLookFrom = agents.answered.length;
+        const bidLookKept = now.lookAnswers;
+        const bidLookFoot = theLauncher.said;
+        bidLookActs[0]?.run();
+        const bidLookSaid = JSON.stringify([
+            bidLookActs.slice(0, 2).map(act => [act.name, act.side ?? ""]), bidLookFacts,
+            agents.answered.slice(bidLookFrom)
+                .map(one => [one.address, one.fields.value, one.fields.bid])]);
+        expect("a room's ask names a choice that bids in the launcher's words, on its row with"
+            + " the change at its side and in its drawer, and his pick of it says back the bid"
+            + " its row showed",
+            bidLookSaid === JSON.stringify([
+                [["Post It in Your Name", bidLookOn], ["Not Yet", ""]],
+                [["Post It in Your Name", `posts in your name on ${bidLookOn}`],
+                    ["Not Yet", "it doesn't say what follows"]],
+                [["ROOMD4", "go", { change: bidLookOn, mode: "post" }]]]), bidLookSaid);
+        // The cases after read the answers and the foot as they stood before this look.
+        now.lookAnswers = bidLookKept;
+        theLauncher.said = bidLookFoot;
         // One that only shows him something is a thing to read, gone as he opens it, so its
         // row ends with no Put It Off.
         Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
@@ -5790,6 +5854,46 @@ ShellRoot {
                     === "the blue key kept \u00b7 it's given once its session is heard again",
             JSON.stringify([Sessions.unheardAnswered, theLauncher.said]));
         Sessions.unheardAnswered = [];
+        // A choice whose pick bids of a post in his name on a change is said in the
+        // launcher's words alone, the change at its side, and his answer says back the
+        // bid its row showed, which the daemon holds his pick to (wants/bid.rs). Before,
+        // its session's label and description stood on the row, so a row could read as
+        // a no and bid a post.
+        const bidOn = "https://example.test/pull/7";
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: {
+            want: `question@${goneAt}`, own: false, choices: [
+                { value: "a", label: "Leave It", description: "nothing is posted",
+                    bid: { change: bidOn, mode: "post" } },
+                { value: "b", label: "Approve", description: "it is approved",
+                    bid: { change: bidOn, mode: "decline" } },
+                { value: "c", label: "Odd", bid: { change: bidOn, mode: "show" } }] } })];
+        const bidGone = goneRow();
+        const bidActs = bidGone?.verbs() ?? [];
+        const bidRows = bidActs.slice(0, 3).map(act => [act.name, act.side, act.drawer().body]);
+        expect("a choice that bids is named and described in the launcher's words, its "
+            + "change at its side, and one whose bid is unread keeps its session's label",
+            JSON.stringify(bidRows) === JSON.stringify([
+                ["Post It in Your Name", bidOn, `posts in your name on ${bidOn}`],
+                ["Post Nothing", bidOn, `posts nothing in your name on ${bidOn}`],
+                ["Odd", "", "Which way?"]]),
+            JSON.stringify(bidRows));
+        const bidFacts = (bidGone?.drawer().facts ?? []).map(one => one.value)
+            .filter(value => value.includes(bidOn));
+        expect("its row's drawer lists each choice that bids in the launcher's words too",
+            JSON.stringify(bidFacts) === JSON.stringify([
+                `Post It in Your Name \u00b7 posts in your name on ${bidOn}`,
+                `Post Nothing \u00b7 posts nothing in your name on ${bidOn}`]),
+            JSON.stringify(bidGone?.drawer().facts));
+        bidActs[0]?.run();
+        bidActs[2]?.run();
+        expect("his pick of a choice that bids says back the bid its row showed, and of one "
+            + "whose bid is unread says none, which the daemon refuses",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([
+                ["GONEA", { want: `question@${goneAt}`, value: "a",
+                    bid: { change: bidOn, mode: "post" } }],
+                ["GONEA", { want: `question@${goneAt}`, value: "c" }]]),
+            JSON.stringify(Sessions.unheardAnswered));
+        Sessions.unheardAnswered = [];
         Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
@@ -6002,6 +6106,29 @@ ShellRoot {
                 [["WANTB", { want: "want-push", raised: 7, value: "yes" }, "want-push",
                     "{\"raised\":7}", "Push it?"]],
                 ["WANTB WANTB approval@2"], "Push it?\n\nTo main."]);
+        agents.answered = agents.answered.slice(0, answersFrom);
+        theLauncher.said = answersFoot;
+        // A choice of it that bids of a post in his name is said in the launcher's words
+        // there too, whatever its session calls it, and his answer to a session that is
+        // heard says back the bid its row showed (wants/bid.rs holds his pick to it).
+        const bidHeard = "https://example.test/pull/9";
+        Sessions.beside = { WANTB: [Object.assign({}, pushIt, { whole: "Bid it?", answers: {
+            want: "want-push", raised: 7, own: false, choices: [{ value: "yes", label: "Hold",
+                description: "nothing goes", bid: { change: bidHeard, mode: "post" } }] } })] };
+        const bidsRow = forYou().find(row => row.key === besideKey);
+        const bidsAct = bidsRow?.verbs().find(act =>
+            act.key.startsWith("verb:on:waiting:answer:0:"));
+        bidsAct?.run();
+        root.same("a heard session's choice that bids is said in the launcher's words, in its "
+            + "row and its drawer, and his answer says back the bid its row showed",
+            [bidsAct?.name, bidsAct?.side,
+                (bidsRow?.drawer().facts ?? []).map(one => one.value)
+                    .filter(value => value.includes(bidHeard)),
+                agents.answered.slice(answersFrom).map(one => one.fields)],
+            ["Post It in Your Name", bidHeard,
+                [`Post It in Your Name \u00b7 posts in your name on ${bidHeard}`],
+                [{ want: "want-push", raised: 7, value: "yes",
+                    bid: { change: bidHeard, mode: "post" } }]]);
         agents.answered = agents.answered.slice(0, answersFrom);
         theLauncher.said = answersFoot;
         // One he reaches by its answers alone, its machine with no window here, has that
@@ -7659,6 +7786,34 @@ ShellRoot {
             [served, place.letter().led],
             ["Eleven name two trips.", "Eleven name two trips.\nI'd choose: the first trip.\n"
                 + "Options:\nThe first trip\nBoth trips"]);
+        // One that lists no answer, takes his own words and says the one it would
+        // choose has that choice to agree to, first under what it is.
+        agents.wants = { WANTG: { parts: listed,
+            answers: { want: "question@1", choices: [], own: true } } };
+        const agreeing = place.verbs();
+        const sent = agents.answered.length;
+        theLauncher.said = [];
+        agreeing[1].run();
+        same("an ask that lists no answer, takes his words and says the one it would choose "
+            + "has that to agree to, first under what it is, the choice said after its "
+            + "name and so not over the options too; Return on it sends his yes with that "
+            + "choice as his own words, and the foot says so; its other acts may go below "
+            + "the fold, and For You's row says it takes his words, never a count of none",
+            [place.letter().led, agreeing.map(row => [row.name, row.below === true]),
+                [agreeing[1].note, agreeing[1].noteStands, agreeing[1].side ?? ""],
+                agents.answered.slice(sent).map(one => [one.address, one.fields, one.label]),
+                theLauncher.said, pile.own(pile.current()).side],
+            ["Eleven name two trips.\nOptions:\nThe first trip\nBoth trips",
+                [["Which trip does one count in?", false], ["Go With Its Choice", false],
+                ["Deal With It", true], ["In Your Own Words", true], ["Put It Off", true]],
+                ["the first trip", true, ""],
+                [["WANTG", { want: "question@1",
+                    other: "Yes, go with your choice: the first trip." },
+                    "Go With Its Choice"]],
+                [["answered Go With Its Choice", ""]],
+                "needs your answer \u00b7 in your own words"]);
+        agents.answered = agents.answered.slice(0, sent);
+        theLauncher.said = [];
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",

@@ -412,10 +412,13 @@
         "toTry": "{count} to try",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
+        "answerOwn": "needs your answer \u00b7 in your own words",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
+        "bidPosts": "posts in your name on {change}",
+        "bidDeclines": "posts nothing in your name on {change}",
         "nobody": "nobody's watching this",
         "boot": "after the next boot",
         "switch": "after the next switch",
@@ -611,6 +614,16 @@
       "name": "Recommended"
     },
     {
+      "id": "on:waiting:bidPost",
+      "in": "on:waiting",
+      "name": "Post It in Your Name"
+    },
+    {
+      "id": "on:waiting:bidDecline",
+      "in": "on:waiting",
+      "name": "Post Nothing"
+    },
+    {
       "id": "on:waiting:answers",
       "in": "on:waiting",
       "name": "Answers"
@@ -780,6 +793,14 @@
         "chooses": "I'd choose: {part}."
       },
       "empty": "Nothing needs you."
+    },
+    {
+      "id": "on:waiting:goWith",
+      "in": "on:waiting",
+      "name": "Go With Its Choice",
+      "tells": {
+        "yes": "Yes, go with your choice: {part}."
+      }
     },
     {
       "id": "for-you:source:passwords",
