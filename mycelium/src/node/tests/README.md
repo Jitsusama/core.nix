@@ -243,6 +243,8 @@ areas sharing one would hide one from a reader:
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
   lane elsewhere held as an id a hold here bears is told by no id.
+  `told_idle/minute.rs` holds the minute's work to ask for the
+  telling and a running node's loop to run it at its next minute.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
@@ -1935,4 +1937,9 @@ areas sharing one would hide one from a reader:
   another machine too, the hold found of it kept. Any other word
   moved, and a session come or ended, judges whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once.
+  A judgement lists what is held once. A word only a session's own
+  cell reads (its step, its footer, what it has used), said or taken
+  back, makes no model again: that cell alone says it, heard when
+  its session said it, and every other record is the one it was. A
+  word the networks read beside it, and a word of a session that
+  shares its address, make the model as they always did.
