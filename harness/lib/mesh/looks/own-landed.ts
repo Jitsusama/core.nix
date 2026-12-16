@@ -571,7 +571,7 @@ interface Landing {
 }
 
 /** The repository a change is in, as far as its URL says. */
-function repositoryOf(url: string): string {
+export function repositoryOf(url: string): string {
 	const pull = pullOf(url);
 	if (pull) return `github.com/${pull.owner}/${pull.repo}`;
 	return url.trim().replace(/\/[^/]*\/?$/, "");
@@ -624,6 +624,28 @@ function byBranchOf(
 		byBranch.set(branchKey(one.url, one.stands.head), one);
 	}
 	return byBranch;
+}
+
+/** One of a quest's changes that reached trunk, and when. */
+export interface OnTrunk {
+	readonly change: OwnChange;
+	/** When it reached trunk, in milliseconds. */
+	readonly at: number;
+	/** That the time is when it was read as merged, its host saying none. */
+	readonly seen: boolean;
+}
+
+/**
+ * Each of `changes` kept as on trunk, as {@link tallyOf} counts them,
+ * with when it reached it: one merged beneath another reached trunk
+ * when the one it merged into did.
+ */
+export function landingsOf(changes: readonly OwnChange[]): OnTrunk[] {
+	const byBranch = byBranchOf(changes);
+	return changes.flatMap((change) => {
+		const landing = landingOf(change, byBranch);
+		return landing === undefined ? [] : [{ change, ...landing }];
+	});
 }
 
 /**
