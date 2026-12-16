@@ -188,7 +188,7 @@ describe("keeping a quest's bar", () => {
 	it("reads back what was kept, a line or one taken back", () => {
 		const kept = { bar: 200, said: "said", at: NOON };
 
-		expect(keepBar(dir, QUEST, kept)).toBe(true);
+		expect(keepBar(dir, QUEST, kept), "the bar was not kept").toBe(true);
 		expect(barKeptIn(dir, QUEST)).toEqual(kept);
 
 		keepBar(dir, QUEST, { ...kept, said: null });

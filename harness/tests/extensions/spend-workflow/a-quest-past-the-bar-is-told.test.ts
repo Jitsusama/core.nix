@@ -32,11 +32,10 @@ import {
 	type PastBar,
 	SESSION_PAST_BAR,
 } from "../../../lib/internal/session/past-bar.ts";
-import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
-import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
 import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import { barKeptIn } from "../../../lib/mesh/past-the-bar.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
+import { keepStanding } from "../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const SESSION = "session-one";
@@ -119,12 +118,7 @@ async function places(dollars: number, heldAt = NOON): Promise<BarPlaces> {
 
 /** Keep a change of the quest's as merged onto main at `mergedAt`. */
 function merged(mergedAt: number): void {
-	keepProposed(join(dir, "looks"), QUEST, [PULL]);
-	const change = ownChanges(join(dir, "looks"), QUEST).find(
-		(one) => one.url === PULL,
-	);
-	if (change === undefined) throw new Error("the change is not kept");
-	keepStands(change, {
+	keepStanding(join(dir, "looks"), QUEST, PULL, {
 		state: "merged",
 		mergedAt,
 		onTrunk: true,
