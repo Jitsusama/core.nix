@@ -201,6 +201,55 @@ async fn a_session_connected_as_the_node_before_ended_is_judged_where_it_never_c
     }
 }
 
+// A node begins again under every session of its machine, and each
+// comes back to it within seconds. Until one does the node that
+// started writes nothing of it, so it reads as it did, ended, and
+// the lines it is owed wait on it as they did. Where its session
+// presents inside the wait, or another does in its hold, before
+// this node's first look or after, nothing is taken up or judged
+// and nobody is told.
+#[tokio::test(start_paused = true)]
+async fn what_presents_in_a_hold_inside_the_wait_draws_nothing() {
+    for way in ["its own after", "another before", "another after"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
+        booked(&shared);
+        connected_before(&shared);
+        let after = Holdings::default();
+        let said = says("left by the node before this one, stands again");
+        let presents = |session: &str, address: &str| {
+            let answer = connects(&shared, &after, Some(500)).be(presence(session, address));
+            assert!(answer.is_ok(), "{session} presents, {way}: {answer:?}");
+        };
+        if way == "another before" {
+            presents("06a7", "4WRKR6");
+        }
+        after.let_go_ended(&shared);
+        assert!(!lives(&shared, "05f6"), "nothing is written of it, {way}");
+        passes(10).await;
+        match way {
+            "its own after" => presents("05f6", "3WRKR5"),
+            "another after" => presents("06a7", "4WRKR6"),
+            _ => {}
+        }
+        passes(600).await;
+        after.let_go_ended(&shared);
+        assert_eq!(told(&shared), Vec::<String>::new(), "nobody is told, {way}");
+        assert_eq!(
+            stuck(&shared, "05f6"),
+            Value::Null,
+            "nothing is said, {way}"
+        );
+        let own = way == "its own after";
+        assert_eq!(lives(&shared, "05f6"), own, "it is as it presented, {way}");
+        assert_eq!(
+            says("left by the node before this one, stands again"),
+            said,
+            "and none is taken up, {way}"
+        );
+    }
+}
+
 // The word is taken back as it is for a close the node saw: at once
 // as the session presents in its hold, or another does, with no
 // look, and at the look made as that hold parks or ends. The node
