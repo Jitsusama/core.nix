@@ -177,17 +177,20 @@ fail() {
 # source, not a line written, since nothing here builds that crate:
 # a name serde is told for one variant or one field alone would pass
 # the first two, so none may be told, in any of the ways serde takes
-# one: the only lines of serde's that rename are the two its lists
-# here stand under, each whole, so a rename added to either is
-# counted as one anywhere else is.
+# one: the only lines of the file that say rename or alias at all,
+# on serde's own line or one an attribute is wrapped onto, are the
+# two its lists here stand under, each whole. That fails an edit to
+# either line that renames nothing, which is said apart from a switch
+# no longer written, with the lines it found.
 allowed='#\[serde\((tag = "step", rename_all = "kebab-case", deny_unknown_fields|'
 allowed+='rename_all = "kebab-case")\)\]'
-renames=$(grep -E 'serde\(.*(rename|alias)' "${lines}" | grep -cvxE "${allowed}") || true
+renames=$(grep -nE 'rename|alias' "${lines}" | grep -vE "^[0-9]+:(${allowed})\$") || true
 if ! grep -qF '#[serde(tag = "step", rename_all = "kebab-case"' "${lines}" ||
-  ! grep -qE '^ +Switching \{ commit: String \},$' "${lines}" ||
-  [ "${renames}" != 0 ]; then
+  ! grep -qE '^ +Switching \{ commit: String \},$' "${lines}"; then
   fail "${lines} no longer writes a switch as {\"step\":\"switching\",\"commit\":...}"
 fi
+[ -z "${renames}" ] ||
+  fail "${lines} says rename or alias on a line that isn't one of serde's two whole: ${renames}"
 # What is told of an ask given up is the why of its ending, which is
 # a field of that name on each of the two endings.
 if ! grep -qE '^ +Refused \{ commit: Option<String>, why: String \},$' "${lines}" ||
@@ -224,8 +227,11 @@ fresh() {
 }
 
 # The pace a look is given, which a case names for one look alone;
-# set here so none is taken from whoever runs this.
+# set here so none is taken from whoever runs this. Nor is git's word
+# against fetching by itself, which the look must set and git's
+# stand-in holds it to.
 pace_is=21600
+unset GIT_NO_LAZY_FETCH
 
 # One look, held to how it ended and to a line it said holding `says`,
 # or to saying nothing where `says` is empty.
@@ -630,7 +636,7 @@ look "the newer green inside the pace of that move" 0 "builds again once in 2160
 moved_ago "${one}" 21600
 look "the newer green past it" 0 "asked for node-core at ${two}"
 calls "is built" "nix build" 2
-# What passed is never asked for once the green is behind it, which is
+# What passed is asked for no more once the green is behind it, which is
 # the ref taken back from under it: the pass is given up, kept once,
 # and the green is weighed as any other, inside the pace of that pass.
 fresh "${one}"
@@ -662,6 +668,18 @@ calls "what was given up is asked for no more" "update-to-main ask" 0
 passed_ago none 21600
 look "the green, once that pace is over" 0 "asked for node-core at ${two}"
 calls "is built" "github:example/core/${two}#" 1
+# And one asked for once, whose switch went back, is given up the same
+# way, which is why it isn't told as never asked for.
+fresh "${one}"
+echo 1 >"${world}/asks"
+look "a pass whose ask failed once" 0 "and is asked once more" "${bin}/tell"
+names "${two}"
+echo "${one} ${two} 1" >"${world}/behind"
+look "then a green set back behind it" 0 "so that pass is given up and asked for no more" \
+  "${bin}/tell"
+[[ $(<"${world}/told") == *"asked for no more, and the green is weighed here as any other" ]] ||
+  fail "a pass asked for once and given up wasn't told so: $(<"${world}/told")"
+calls "what failed once is asked for no more under it" "update-to-main ask" 1
 # Asked whether the green holds what passed, not the other way round.
 fresh "${one}"
 echo 119 >"${world}/idle"
@@ -741,11 +759,16 @@ put_off_for "a refusal before the last" 900
 # A sixth of a pace is rounded up, so a pace under six seconds counts
 # its refusals too: at five, a refusal long after the last adds one,
 # where a sixth rounded down would add nothing at every refusal and
-# the commit would never be given up.
-put_off_ago "${one}" 0 999
-pace_is=5
-look "refused at a pace under six seconds" 0 "1 s of the 5 that give it up" "${bin}/tell"
-put_off_for "a refusal at a pace of five seconds" 1
+# the commit would never be given up. At seven it adds two, where a
+# sixth rounded to the nearest adds one, and at twelve two, where one
+# more than a sixth rounded down adds three.
+for rounds in "5 1" "7 2" "12 2"; do
+  put_off_ago "${one}" 0 999
+  pace_is=${rounds% *}
+  look "refused at a pace of ${rounds% *} s" 0 \
+    "${rounds#* } s of the ${rounds% *} that give it up" "${bin}/tell"
+  put_off_for "a refusal at a pace of ${rounds% *} s" "${rounds#* }"
+done
 # Nor is one whose counts can't be read, either of them, taken as put
 # off since 1970, nor one with a time where its count is, as an
 # earlier build of this kept it.
@@ -761,7 +784,7 @@ put_off_ago "${one}" 18060 3540
 echo 69 >"${world}/asks"
 printf '%s\n' "the daemon didn't answer" "" >"${world}/says"
 look "a daemon that answers nothing for a whole pace" 0 \
-  "ended 69 with no switch begun, and its asks that began none have counted 21600 s" "${bin}/tell"
+  "ended 69 with no switch begun, and its asks put off so far have counted 21600 s" "${bin}/tell"
 recorded "is given up and kept" "\"input\":\"node-core\",\"rc\":69,\"switch_began\":false}" 1
 [[ $(<"${world}/told") == *"the last of them: the daemon didn't answer" ]] ||
   fail "an ask given up wasn't told with the last line it wrote: $(<"${world}/told")"
@@ -777,7 +800,7 @@ printf -v long '%0400d' 0
 why='{"step":"refused","commit":null,"why":"a hold'
 printf '%s\033[2J %s"}\n%s\n' "${why}" "${long}" "the update was refused" >"${world}/says"
 why="${why}?[2J ${long}"
-given_up="update-to-main ended 77 with no switch begun, and its asks that began none have counted"
+given_up="update-to-main ended 77 with no switch begun, and its asks put off so far have counted"
 given_up+=" 21600 s, the time from one to the next for 3600 s at most, asked"
 look "an ask put off for a whole pace" 0 "${given_up} for node-core at ${one}" "${bin}/tell"
 recorded "is given up and kept" "\"input\":\"node-core\",\"rc\":77,\"switch_began\":false}" 1
@@ -802,7 +825,7 @@ fresh "${one}"
 echo 77 >"${world}/asks"
 look "an ask refused, to be taken back" 0 "update-to-main ended 77 ${no_switch}" "${bin}/tell"
 put_off_ago "${one}" 18060 3540
-look "is given up" 0 "its asks that began none have counted 21600 s" "${bin}/tell"
+look "is given up" 0 "its asks put off so far have counted 21600 s" "${bin}/tell"
 look "and left" 0 "" "${bin}/tell"
 rm "${state}/refused" "${world}/told"
 echo 0 >"${world}/asks"

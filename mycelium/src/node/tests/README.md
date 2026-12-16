@@ -111,6 +111,16 @@ areas sharing one would hide one from a reader:
   it, and a room named as no plain word stands there as `MACHINE`.
 - `built.rs`: the build a node says it runs. Its machine's facts say
   the revision that build says of itself.
+- `chemosense.rs`: which of a node's quests say an ask's words,
+  asked at its socket. It names the quest whose record says them
+  with the document and a passage on one line, how many quests it
+  read and how many say each word. A quest that keeps its documents
+  home is matched for nobody and counted alike whatever is asked, as
+  is a document shaped like a token. A word of joined parts is said
+  joined or a blank apart, without case. A journey's day is read,
+  and what is no document never. The passage is where the most of
+  the words stand together. Rows are one a quest and the rest are
+  counted. An ask past a bound is refused whole, naming the bound.
 - `carried.rs`: what a node hands the link another machine dialled,
   by what that link said it carries as it connected.
 - `cordoned.rs`: a node that holds a machine cordoned, by its own

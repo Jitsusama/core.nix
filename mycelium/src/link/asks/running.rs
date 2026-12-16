@@ -289,16 +289,15 @@ impl<S: Store> End<S> {
     }
 
     /// Hands a run the other end asks of this machine to its node, only
-    /// where the link proved the other end ([`Self::proved`]): by the
-    /// key it came in by, or by this node's own dial of a line of its
-    /// SSH file. Of two machines only one dials, so the key alone had
-    /// the one that dialled run nothing for the other, which ran for
-    /// it: a hub by which end dialled (KP0L6A 7d8a55e4, 16 December
-    /// 2026). The node judges the run by who asks, as it does one a
-    /// key proved. It is said `made` where that machine is the one
-    /// kept as having made this one ([`Self::vouches_for_its_maker`]):
-    /// the word by which a node that runs nothing asked from another
-    /// machine may tell its maker's run from any other's.
+    /// where the link proved the other end ([`Self::proved`]): the key
+    /// alone had the machine that dialled run nothing for the other,
+    /// which ran for it, a hub by which end dialled. The node judges
+    /// the run by who asks, as it does one a key proved. It is said
+    /// `made` where that machine is the one kept as having made this
+    /// one ([`Self::vouches_for_its_maker`]): the word by which a node
+    /// that runs nothing asked from another machine may tell its
+    /// maker's run from any other's. One over the name dialled alone
+    /// is taken as [`Self::taken_by_its_dial`] says.
     pub(in crate::link) fn run_here(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let node = if self.proved() {
@@ -318,7 +317,8 @@ impl<S: Store> End<S> {
             }
         };
         let made = self.vouches_for_its_maker();
-        self.runs_on(node, ask, Run { made, ..run });
+        let run = self.taken_by_its_dial(ask, Run { made, ..run });
+        self.runs_on(node, ask, run);
     }
 
     /// Answers a run a worker this machine dialled asks

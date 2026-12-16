@@ -310,8 +310,8 @@ class Walk {
    * matched by its value, as a row's id is, so one no selector could hold is found too.
    */
   way(key: string): void {
-    const ways = ".deepest > [role=group] > .ways a[data-way]";
-    [...this.#outline.querySelectorAll<HTMLAnchorElement>(ways)]
+    const ways = ".deepest > [role=group] > .ways [data-way]";
+    [...this.#outline.querySelectorAll<HTMLElement>(ways)]
       .find((each) => each.dataset["way"] === key)
       ?.click();
   }
