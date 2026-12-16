@@ -228,16 +228,22 @@ export function dropKeptRowsOf(
 }
 
 /**
- * Whether a session's file says the person left the act `key` undone
- * on its row: their answer, kept past the end of the session that
- * was told it.
+ * How the row of the act `key` is kept by the sessions of this
+ * machine, past the end of the one that held it: `left` where a
+ * file says the person left it undone on its row, `stands` where one
+ * holds it unanswered, and nothing where none holds it.
  */
-export function leftKeptRowOf(key: string, dir = keptRowsDir()): boolean {
-	return sessionsKept(dir).some((session) =>
-		readKeptRows(session, dir).some(
-			(row) => row.key === key && row.left === true,
-		),
-	);
+export function keptRowOf(
+	key: string,
+	dir = keptRowsDir(),
+): "left" | "stands" | undefined {
+	let stands = false;
+	for (const session of sessionsKept(dir)) {
+		const row = readKeptRows(session, dir).find((one) => one.key === key);
+		if (row?.left === true) return "left";
+		stands ||= row !== undefined;
+	}
+	return stands ? "stands" : undefined;
 }
 
 /**

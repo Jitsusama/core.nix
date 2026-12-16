@@ -20,6 +20,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { keptPriority } from "../../lib/core/quest/said.ts";
+import { keptRowOf } from "../../lib/guardian/kept-rows.ts";
 import { leftOnItsRow } from "../../lib/guardian/wanted.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import {
@@ -43,6 +44,7 @@ import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
+	forgetLeftAtSeal,
 	keepAwaitedAtSeal,
 	keepLeftAtSeal,
 	sealActKey,
@@ -583,10 +585,8 @@ async function dispatch(
 				signal,
 			);
 			// Their "Keep It Open" is kept before the seal may ask them anew.
-			keepLeftAtSeal(
-				state,
-				leftOnItsRow(ctx, sealActKey("conclude", state.questId ?? "")),
-			);
+			const row = sealActKey("conclude", state.questId ?? "");
+			keepLeftAtSeal(state, leftOnItsRow(ctx, row) ? "left" : keptRowOf(row));
 			const held = sealHeld(
 				state,
 				ctx,
@@ -596,20 +596,24 @@ async function dispatch(
 				askedAt,
 			);
 			// A conclude held by the merge alone is kept, so delivery gives it.
-			keepAwaitedAtSeal(state, params.action, held, undelivered);
-			return (
-				held ??
-				saidWithSeal(
-					await concludeOrRetire(
-						state,
-						params.action,
-						params,
-						signal,
-						rewordedAtSeal(state, ctx, params.action, params),
-					),
-					undelivered,
-				)
+			keepAwaitedAtSeal(
+				state,
+				params.action,
+				held,
+				undelivered,
+				(params.reason?.trim() ?? "") !== "",
 			);
+			if (held) return held;
+			const sealed = await concludeOrRetire(
+				state,
+				params.action,
+				params,
+				signal,
+				rewordedAtSeal(state, ctx, params.action, params),
+			);
+			// Sealed by its session: what they were asked before holds nothing after.
+			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
+			return saidWithSeal(sealed, undelivered);
 		}
 		case "reopen":
 			return reopenQuest(state, params);

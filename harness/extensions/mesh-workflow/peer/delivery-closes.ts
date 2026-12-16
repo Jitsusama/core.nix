@@ -47,7 +47,10 @@
  * answered, and kept beside the hypha's record from then on and
  * from each conclude asked after their answer, so a conclude asked
  * anew and not answered, and a swept file, lift nothing. A hypha
- * sealed by another road has it forgotten.
+ * for whose conclude a row was raised is concluded only while that
+ * row stands unanswered: a row gone from every session's kept rows
+ * was answered, by a pick or a line they typed, and is read as
+ * left. A hypha sealed by another road has both forgotten.
  *
  * One hypha whose record can't be read or written holds up no
  * other: it is passed over, and held again at a later turn.
@@ -61,10 +64,7 @@ import {
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { createQuestState } from "../../../lib/core/quest/state.ts";
 import { bulkConcludeOrRetire } from "../../../lib/core/quest/verbs/structural.ts";
-import {
-	dropKeptRowsOf,
-	leftKeptRowOf,
-} from "../../../lib/guardian/kept-rows.ts";
+import { dropKeptRowsOf, keptRowOf } from "../../../lib/guardian/kept-rows.ts";
 import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
@@ -77,6 +77,7 @@ import { FROM_PERSON, isAddress } from "../../../lib/mesh/address.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
 import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
 import {
+	askedOfThem,
 	buildsSaid,
 	concludeAwaits,
 	type Delivery,
@@ -214,13 +215,18 @@ function depthOf(index: QuestIndex, quest: string): number {
 }
 
 /**
- * Whether the person left the conclude of `quest` undone on its row,
- * as its record in `dir` or a session's kept row says: kept beside
- * the record once read, so it holds past the file that said it.
+ * Whether the person left the conclude of `quest` undone, as its
+ * record in `dir` or the sessions' kept rows say: a row of it says
+ * they left it, or one was raised for it and none stands. Kept
+ * beside the record once read, so it holds past the file that said
+ * it. A row that stands unanswered, and a hypha no row was raised
+ * for, are not left.
  */
 function leftOpenByThem(dir: string, quest: string): boolean {
 	if (leftOpen(dir, quest)) return true;
-	if (!leftKeptRowOf(sealActKey("conclude", quest))) return false;
+	const row = keptRowOf(sealActKey("conclude", quest));
+	if (row === "stands") return false;
+	if (row === undefined && !askedOfThem(dir, quest)) return false;
 	keepLeftOpen(dir, quest);
 	return true;
 }
@@ -245,7 +251,9 @@ function awaitingOne(
 	if (entry === undefined || someoneOn(heard, index, quest)) return undefined;
 	if (isSealedStatus(entry.doc.frontMatter.status)) {
 		// Sealed by another road: a word from before it holds nothing after.
-		if (leftOpen(dir, quest)) forgetLeftOpen(dir, quest);
+		if (leftOpen(dir, quest) || askedOfThem(dir, quest)) {
+			forgetLeftOpen(dir, quest);
+		}
 		return undefined;
 	}
 	if (now - writtenAt(ownerFolder(dir, quest)) > LEFT_ASKED_FOR_MS) {

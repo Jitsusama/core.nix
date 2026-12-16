@@ -39,8 +39,11 @@
  * A hypha whose conclude the person left undone on its row ("Keep
  * It Open") is kept as left open, and delivery passes it over: only
  * a word of theirs is newer than theirs, so a conclude its session
- * asks anew does not lift it. It is forgotten once the hypha is
- * sealed by another road.
+ * asks anew does not lift it. That a row was raised for its
+ * conclude is kept too: a line they type lowers a row and what it
+ * held, so a row once raised that stands no more is read as
+ * answered, and the hypha as left open. Both are forgotten once the
+ * hypha is sealed by another road.
  *
  * What it can't tell: a revert that names no commit, as one made by
  * hand, and a revert of a revert, which still reads as undone. A
@@ -82,6 +85,12 @@ const AWAITS = ".conclude-awaits-delivery";
  * conclude undone on the row that held it for their word.
  */
 const LEFT_OPEN = ".left-open-by-them";
+
+/**
+ * The file, in a hypha's record, that says a row was raised to the
+ * person for its conclude: one that stands no more was answered.
+ */
+const ASKED = ".conclude-asked-of-them";
 
 /** The file, in a hypha's record, of what it was last held against. */
 const HELD = ".delivery-held";
@@ -203,13 +212,31 @@ export function leftOpen(dir: string, quest: string): boolean {
 }
 
 /**
- * Forget that the person left the conclude of `quest` undone, as a
- * hypha sealed by another road has it forgotten: one opened again
- * after is not held open by a word that came before its sealing.
+ * Keep that a row was raised to the person for the conclude of
+ * `quest`: from then on delivery concludes it only while that row
+ * stands unanswered ({@link askedOfThem}).
+ */
+export function keepAskedOfThem(dir: string, quest: string): void {
+	const folder = ownerFolder(dir, quest);
+	keptUnstamped(folder, () => writeWhole(join(folder, ASKED), "asked\n"));
+}
+
+/** Whether a row was raised to the person for the conclude of `quest`. */
+export function askedOfThem(dir: string, quest: string): boolean {
+	return existsSync(join(ownerFolder(dir, quest), ASKED));
+}
+
+/**
+ * Forget that the person was asked for the conclude of `quest` and
+ * that they left it undone, as a hypha sealed by another road has
+ * it forgotten: one opened again after is not held open by a word
+ * that came before its sealing.
  */
 export function forgetLeftOpen(dir: string, quest: string): void {
+	const folder = ownerFolder(dir, quest);
 	try {
-		rmSync(join(ownerFolder(dir, quest), LEFT_OPEN), { force: true });
+		rmSync(join(folder, LEFT_OPEN), { force: true });
+		rmSync(join(folder, ASKED), { force: true });
 	} catch {
 		// Forgotten at a later turn.
 	}

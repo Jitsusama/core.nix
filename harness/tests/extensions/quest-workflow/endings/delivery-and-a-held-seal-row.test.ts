@@ -29,7 +29,11 @@ import {
 import { waitingFolder } from "../../../../lib/mesh/waiting.ts";
 import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
-import { aHomeEachCase, processEnds } from "../../support/held-rows.ts";
+import {
+	aHomeEachCase,
+	processEnds,
+	rowsHeard,
+} from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
@@ -206,18 +210,44 @@ describe("a hypha of theirs whose conclude was held on a row for their word", ()
 		]);
 	});
 
+	it("is passed over where the row raised for their word stands in no session's kept rows, as after a line they typed", async () => {
+		const { state, picks, open } = await heldForTheirWord();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		rmSync(keptRowsDir(), { recursive: true, force: true });
+		processEnds();
+
+		const concluded = await deliveryComes(state.questsRoot);
+
+		expect(concluded).toEqual([]);
+		expect(open(), "it was concluded against their word").toBe(true);
+	});
+
+	it("stays passed over where its conclude is asked anew once their answer went with its row", async () => {
+		const { state, picks, concludes, open } = await heldForTheirWord();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		rmSync(keptRowsDir(), { recursive: true, force: true });
+		processEnds();
+		const { row } = rowsHeard(true);
+		expect(await concludes()).toMatchObject({ ok: false });
+		expect(row(), "with their answer gone, it is asked anew").toBeDefined();
+		processEnds();
+
+		const concluded = await deliveryComes(state.questsRoot);
+
+		expect(concluded).toEqual([]);
+		expect(open(), "it was concluded against their word").toBe(true);
+	});
+
 	it("forgets their answer once the hypha is concluded on their yes", async () => {
-		const { state, id, picks, concludes } = await heldForTheirWord();
+		const { id, picks, concludes } = await heldForTheirWord();
 		const changes = ownChangesBeside(stateDir("looks"));
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		await concludes();
 		const left = leftOpen(changes, id);
 		expect(picks("Conclude It"), "the pick was taken").toBe(true);
-		expect(await concludes()).toMatchObject({ ok: true });
-		processEnds();
 
-		await deliveryComes(state.questsRoot);
+		expect(await concludes()).toMatchObject({ ok: true });
 
 		expect(left, "their answer was not kept past the asking anew").toBe(true);
 		expect(

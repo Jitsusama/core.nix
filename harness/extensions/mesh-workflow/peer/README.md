@@ -142,7 +142,8 @@ another in a circle.
   rows, so no start raises one over a closed hypha. A hypha whose
   held conclude the person answered "Keep It Open" is passed
   over, whatever its session asked since: only a word of theirs
-  is newer than theirs. Still wrong: a machine of theirs that says no build
+  is newer than theirs. One for whose conclude a row was raised
+  is concluded only while that row stands unanswered. Still wrong: a machine of theirs that says no build
   is not held against; a machine that is ended before
   the update lands takes the record with it, so its hyphae stay
   open; a revert that names no commit is not read; and a revert

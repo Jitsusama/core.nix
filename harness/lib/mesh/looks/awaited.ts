@@ -29,14 +29,21 @@
  * kept too, as each conclude is asked: the seal asks anew once
  * their answer has waited half a day, and the row it then raises
  * says nothing of the answer before it. Kept beside the record, it
- * has delivery pass the hypha over whatever was asked since.
+ * has delivery pass the hypha over whatever was asked since. A line
+ * they type lowers a row and forgets what it held, so that a row
+ * was raised is kept as well: one raised that stands no more as the
+ * next conclude is asked was answered, and is kept as left. Both
+ * are forgotten once a conclude or a retire of the hypha goes on.
  */
 
 import { stateDir } from "../../internal/paths.ts";
 import { openCount, openOnQuest, questsListed } from "../open-on-quest.ts";
 import { waitingFolder } from "../waiting.ts";
 import {
+	askedOfThem,
 	forgetConcludeAwaits,
+	forgetLeftOpen,
+	keepAskedOfThem,
 	keepConcludeAwaits,
 	keepLeftOpen,
 } from "./delivered.ts";
@@ -65,13 +72,29 @@ export function sealActKey(
 
 /**
  * Keep that the person left the conclude of the hypha `state` has
- * loaded undone on its row, where `left` says they had as this
- * conclude or retire was asked: read before the seal is asked, which
- * may ask them anew and so forget it.
+ * loaded undone, where the `row` of that conclude says so as this
+ * conclude or retire is asked: it is `left`, or a row was raised
+ * for it and none stands. Read before the seal is asked, which may
+ * ask them anew and so forget it.
  */
-export function keepLeftAtSeal(state: Loaded, left: boolean): void {
-	if (!left || !state.questId) return;
-	keepLeftOpen(ownChangesBeside(stateDir("looks")), state.questId);
+export function keepLeftAtSeal(
+	state: Loaded,
+	row: "left" | "stands" | undefined,
+): void {
+	const quest = state.questId;
+	if (!quest || row === "stands") return;
+	const dir = ownChangesBeside(stateDir("looks"));
+	if (row === "left" || askedOfThem(dir, quest)) keepLeftOpen(dir, quest);
+}
+
+/**
+ * Forget what the person was asked and answered of the conclude of
+ * the hypha `state` has loaded, where its conclude or retire went
+ * on: `sealed` says it did.
+ */
+export function forgetLeftAtSeal(state: Loaded, sealed: boolean): void {
+	if (!sealed || !state.questId) return;
+	forgetLeftOpen(ownChangesBeside(stateDir("looks")), state.questId);
 }
 
 /** Whether nothing is open on the hypha `state` has loaded, as the seal counts. */
@@ -94,12 +117,15 @@ function nothingBeside(state: Loaded, quest: string, dir: string): boolean {
  * the changes its record holds now. A retire, a conclude that went
  * on, one held with anything else open and one with every merge
  * delivered keep nothing, and forget what an earlier refusal kept.
+ * A conclude held that `asked` for the person's word, as one that
+ * says why does, is kept as asked of them.
  */
 export function keepAwaitedAtSeal(
 	state: Loaded,
 	action: "conclude" | "retire",
 	held: { readonly ok: boolean } | undefined,
 	undelivered: Undelivered | undefined,
+	asked: boolean,
 ): void {
 	const quest = state.questId;
 	if (!quest) return;
@@ -107,6 +133,7 @@ export function keepAwaitedAtSeal(
 	const refused = action === "conclude" && held !== undefined && !held.ok;
 	const merged = (undelivered?.notOn.length ?? 0) > 0;
 	try {
+		if (refused && asked) keepAskedOfThem(dir, quest);
 		if (refused && merged && nothingBeside(state, quest, dir)) {
 			const changes = ownChanges(dir, quest).map(({ url }) => url);
 			keepConcludeAwaits(dir, quest, changes);

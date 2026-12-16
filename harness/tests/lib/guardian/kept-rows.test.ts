@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	dropKeptRowsOf,
 	type KeptRow,
-	leftKeptRowOf,
+	keptRowOf,
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
@@ -232,19 +232,16 @@ describe("an act done by another road than its session", () => {
 		);
 	});
 
-	it("is known as left by the person where any session's file says so of it", () => {
+	it("is known as left where any session's file says so of it, as standing where one holds it, and as neither where none does", () => {
+		const none = keptRowOf(CLOSE.key, dir);
 		writeKeptRows("s-1", [CLOSE, { ...MERGE, left: true }], dir);
-		const before = leftKeptRowOf(CLOSE.key, dir);
+		const stands = keptRowOf(CLOSE.key, dir);
 		writeKeptRows("s-2", [{ ...CLOSE, left: true }], dir);
 
-		expect(before, "another act's answer was read as this one's").toBe(false);
-		expect(leftKeptRowOf(CLOSE.key, dir), "their answer was not read").toBe(
-			true,
-		);
-		expect(
-			leftKeptRowOf(CLOSE.key, join(dir, "none")),
-			"a folder that is not there said they left it",
-		).toBe(false);
+		expect(none).toBeUndefined();
+		expect(stands).toBe("stands");
+		expect(keptRowOf(CLOSE.key, dir)).toBe("left");
+		expect(keptRowOf(CLOSE.key, join(dir, "none"))).toBeUndefined();
 	});
 
 	it("does nothing where no session kept a row", () => {
