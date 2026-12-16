@@ -1,0 +1,7 @@
+{
+	"name": "REFUSED_AGAIN_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 300,
+	"unit": "s",
+	"why": "How long after a mycelium node refused a tender's word the tender says it again. A refusal is the node's judgement of the hold, which changes only when the hold or the node's code does, so asking sooner buys nothing; asking this often lets a node updated since take the word without the hold starting again."
+}

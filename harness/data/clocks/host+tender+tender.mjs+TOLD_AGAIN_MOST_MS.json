@@ -1,0 +1,7 @@
+{
+	"name": "TOLD_AGAIN_MOST_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 30,
+	"unit": "s",
+	"why": "The longest a tender waits between two tellings of a mycelium node that isn't there. It tells for as long as its hold lives, so this is what each session with no screen costs a machine whose node is down: one connect every thirty seconds."
+}

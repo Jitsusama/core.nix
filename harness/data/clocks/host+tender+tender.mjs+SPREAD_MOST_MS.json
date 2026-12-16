@@ -1,0 +1,7 @@
+{
+	"name": "SPREAD_MOST_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 1,
+	"unit": "s",
+	"why": "The bound under which each tender draws, once as it starts, how long it puts off every telling of its node. A node that starts again closes every tender's word at once, so without it every hold with no screen on a machine would dial the new node in the same instant."
+}

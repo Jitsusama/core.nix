@@ -1,0 +1,7 @@
+{
+	"name": "ASKS_AGAIN_FIRST_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 200,
+	"unit": "ms",
+	"why": "The first wait before a tender whose host closed its connection, or didn't answer, asks again. A host restarting is back in seconds, so the first ask comes soon, and each wait after it is twice the last up to ASKS_AGAIN_MOST_MS."
+}

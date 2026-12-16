@@ -1,0 +1,7 @@
+{
+	"name": "ASKS_AGAIN_MOST_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 5,
+	"unit": "s",
+	"why": "The longest a tender waits between two asks of a host that doesn't answer. It asks for as long as its hold lives, since a host's stop ends no session, so this is what each session with no screen costs a machine whose host is down: one connect every five seconds."
+}

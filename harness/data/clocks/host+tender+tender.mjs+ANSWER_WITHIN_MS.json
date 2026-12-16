@@ -1,0 +1,7 @@
+{
+	"name": "ANSWER_WITHIN_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 10,
+	"unit": "s",
+	"why": "How long a stopped hold's tender waits on one answer from its host, a list or a close, before it gives that ask up and asks again. A host answers a list at once and a close once the session's turn lets it, so past this the host is taken as not answering."
+}
