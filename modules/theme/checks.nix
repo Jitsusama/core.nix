@@ -203,8 +203,6 @@ let
     "puppyBoltingB"
     "puppyBoltingC"
     "puppyBoltingD"
-    "puppyBowing"
-    "puppyCarrying"
     "puppyCarryingA"
     "puppyCarryingAOn"
     "puppyCarryingB"
@@ -472,16 +470,16 @@ in
     meant = "the margin's puppy, in one of its own poses";
     named = "puppy";
     also = [
-      "puppyBowing"
       "puppyPlayBowing"
     ];
     inherit (catShape) legs fore tail;
     whole = true;
     # Its sitting faces him, where its trot is the same puppy in profile
-    # with a letter's room under its chin, a fifth more lit, and the two
-    # drawings the ledge still bows and carries in are a quarter less,
-    # 24 square until the ledge takes up the carry drawn at its size.
-    within = 40;
+    # with a letter's room under its chin, a sixth more lit, and lying
+    # down it's a sixth less; the most is a third more, as it takes its
+    # bag up by the strap, the bag's body drawn with it
+    # (puppyShoulderingA).
+    within = 34;
   };
 
   # The pose rules refuse what they're for: the cat's own strides out of

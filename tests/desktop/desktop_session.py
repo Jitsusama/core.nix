@@ -237,14 +237,14 @@ def margin_forgets(mark: str) -> Callable[[str], bool]:
     return forgets
 
 
-def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
-    """Test the cat's report says this many letters lie whole beside her, and the puppy so.
+def ledge_holds(letters: int, *, offers: bool | None) -> Callable[[str], bool]:
+    """Test the cat's report says this many letters are his to see beside her, and the puppy so.
 
-    As many as the margin asks for, so a row gone down as she changes windows, which the
+    As many as the margin asks for, so a pile packed as she changes windows, which the
     margin still counts, is never taken for one that went because nothing is for him. The
-    puppy is the theme's name for the drawing it stands in, or None for no puppy. Read
-    from what follows "sits cat ": the screen's name, what the cat says of itself, then the
-    column it's over.
+    puppy offers him one, sits by them holding none out, or with None isn't there, and is
+    at rest, no gesture under way, so a shot taken next isn't of him mid-nudge. Read from
+    what follows "sits cat ": the screen's name, what the cat says of itself, then its column.
     """
 
     def holds(rest: str) -> bool:
@@ -253,8 +253,8 @@ def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
         if not at.startswith("{"):
             return False
         ledge = json.loads(at)["ledge"]
-        lies = ledge["asked"] == letters and ledge["letters"] == letters
-        return lies and (ledge["puppy"] or {}).get("pose") == puppy
+        lies = ledge["asked"] == letters and ledge["letters"] == letters and not ledge["beat"]
+        return lies and (ledge["puppy"] or {}).get("offers") == offers
 
     return holds
 

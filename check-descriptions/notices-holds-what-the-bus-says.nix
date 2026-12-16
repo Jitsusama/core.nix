@@ -15,5 +15,10 @@
   conversation's next notice stands for one for him it took the place of unread, from when that
   one came, as it does for one whose answer came after; and each says which of Joel's four kinds
   it is, by how it stands to him or by what its sender says of the machine, held or not, the
-  heaviest of those a conversation's notice took the place of unread
+  heaviest of those a conversation's notice took the place of unread; and his names and the
+  channels that tell him every message are what the program's daemon read that he set there,
+  beside what the machine gives, a refusal, an answer with no name or silence being no reading
+  of them and leaving the last to stand, a group's direct message being to him whatever he set,
+  and the journal told what was read by its counts alone; and a post the program's daemon says
+  names him is to him in a channel he hears every message of too
 ''

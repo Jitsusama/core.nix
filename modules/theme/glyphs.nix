@@ -1566,25 +1566,6 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyTurning;
   };
-  # The bow the ledge's puppy sets a letter down in and takes its leave
-  # in: head low, forelegs flat, rump and tail high. Still drawn 24 square
-  # in the middle of its square, as the ledge counts on
-  # (modules/margin-cat/MarginCatLetters.js's BESIDE), until the ledge
-  # takes up the carry drawn at the cat's size.
-  puppyBowing = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyBowing;
-  };
-  # The ledge's puppy bringing him something: standing, a letter held in
-  # its mouth, light against its coat. Still 24 square, as its bow is.
-  puppyCarrying = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyCarrying;
-  };
   # Waiting beside a letter while somebody waits on his answer, sat at ease as a dog sits
   # and waits (Joel, 2026-12-14, of the paws-up pose: "it looks weird. i want something
   # cuter and less awkward looking"): the first of it drawn at the cat's size and in her

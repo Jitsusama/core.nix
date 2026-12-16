@@ -192,8 +192,8 @@ function restsFor(play, chance) {
 
 // What's left of each play's rest at `now`, from `until`, when each ends
 // by the clock, as a scene is drawn with them (scene's `more.restsIn`).
-// The puppy's visit rests on while the puppy is `onDuty` beside the cat,
-// a letter under its paws (MarginCatLetters.js), since there is one puppy.
+// The puppy's visit rests on while the puppy is `onDuty` beside the cat
+// with the mail (MarginCatPosts.js), since there is one puppy.
 function restsLeft(until, now, onDuty) {
     const left = {};
     for (const play of Object.keys(until)) {

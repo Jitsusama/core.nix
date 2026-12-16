@@ -681,12 +681,7 @@ impl<Out: Write> Window<Out> {
         } else {
             self.shows.gone()
         };
-        // And the journal says each change, so a bell rung for a cell
-        // can be judged by what the shell had been told by then.
-        if changed {
-            let (looks, keys) = (self.shows.looked(), self.focus.has);
-            self.journal.looked(&self.cell, looks, keys);
-        }
+        self.journals_his_look(changed);
         if matches!(ended, Ok(Some(Ended::Went { .. }))) {
             self.where_he_was.forget(&self.cell.address);
         } else {

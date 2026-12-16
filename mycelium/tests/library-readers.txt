@@ -37,7 +37,6 @@ src/room.rs 5 KP0L6A
 src/sense/open.rs 3 J181AW
 src/sense/sources/mod.rs 2 J181AW
 src/starts_of.rs 4 KP0L6A
-src/store/folders.rs 1 G2E0EI
 src/wire.rs 11 Q6MSGA
 src/wire/bid.rs 1 Q6MSGA
 src/wire/entries.rs 1 Q6MSGA
