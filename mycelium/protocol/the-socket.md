@@ -7522,22 +7522,26 @@ whose last part a cell already answers to, is the asker's fault,
 and the session's harness is held to find it: it makes no quest
 under such an id, has its session work under no quest that stands,
 and says so in the session.
-Named beside `quest` it is refused `not_a_cell`, `a sprout names a
-quest that stands, for its session to work, or the id one is made
-under for it, and this one names both, so nothing was started:
-leave one of the two out`; written otherwise it is refused
-`not_a_cell` too, ``"ID" is no id to make a quest under, so nothing
-was started: the key quest_as takes one to 40 letters, digits and
-dashes, no dash first: name one so written, or leave it out and the
-session mints its own``, `ID` no more than the first 32 letters of
-what was said. Where the seed is left out, for words past what one
+Named beside `quest` it is refused `not_a_cell`, ``MACHINE takes
+`quest` or `quest_as` on a sprout, never both, so nothing was
+started: leave one out``; written otherwise it is refused
+`not_a_cell` too, ``MACHINE makes no quest under "ID", so nothing
+was started: `quest_as` is one to 40 letters, digits and dashes, no
+dash first. Name one so written, or leave it out and the session
+mints its own``, `MACHINE` the node's own and `"ID"` the first
+letters of what was said, a backtick among them as its code point,
+in no more than 24 characters, its quotes among them, so the
+refusal is under 240 where its machine is named in 34. Where the
+seed is left out, for words past what one
 holds or for what the session was told after, the id goes with it,
 the session makes its quest under an id of its own, and the node's
 log says so by the sprout's id. A node from before `quest_as`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
-key and learns the id once the session is up. A worker's sprout
-(The Worker Socket) refuses the key as one it doesn't know.
+key and learns the id once the session is up. A worker's session's
+sprout takes no `quest_as` in this build: the worker socket (The
+Worker Socket) refuses the key as one it doesn't know, so a cell on
+a worker machine asks without it.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start

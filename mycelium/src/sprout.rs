@@ -1325,7 +1325,7 @@ pub fn starting(
         .map(origin_cell)
         .transpose()
         .map_err(|why| Refusal::new(Code::NotACell, why))?;
-    let (quest, under) = quest::named(asked)?;
+    let (quest, under) = quest::named(asked, here)?;
     // Naming this machine is asking here, so its folder is judged here;
     // one placed by its needs may go elsewhere, so it's judged as there.
     let on_here = asked.on.as_deref().is_none_or(|on| on == here) && asked.needs.is_empty();

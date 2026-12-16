@@ -2058,7 +2058,10 @@ takes` and the call with no realm, its asker's own being the one it
 typed in.
 A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
-nothing. A sprout at the node's own socket names its quest on these
+nothing. The id a quest is made under, `quest_as`, which a sprout
+at the node's own socket may name (`"Sprout"`), is such a key
+here: a worker's session's sprout takes no `quest_as` in this
+build. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
 whichever socket it asks. It names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
