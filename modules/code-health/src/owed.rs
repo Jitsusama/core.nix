@@ -8,7 +8,10 @@
 //! judges a module again. A list is a folder named for its rule, a file
 //! an entry (tests/rules/waiting.nix), found wherever the repository
 //! keeps it; a repository keeping none has no figure, rather than a
-//! nought that would say it owes nothing.
+//! nought that would say it owes nothing. An entry's path is said from
+//! the top of the tree its rule judged, which nothing here is told, so
+//! it is taken for the folder its list lies in, or the nearest above
+//! it, that holds the path, and named from the top of what was read.
 
 use std::collections::BTreeMap;
 
@@ -23,8 +26,8 @@ pub const MODULES_WAITING: &str = "every-module-says-whose-it-is-waiting";
 pub const PATHS_WAITING: &str = "core-is-read-by-its-outputs-waiting";
 
 /// What a repository's waiting modules come to, each named as its
-/// folder with a slash after it, so the hour lays it to the owner of
-/// the folder it is (hour.rs).
+/// folder from the top of what was read, with a slash after it, so the
+/// hour lays it to the owner of the folder it is (hour.rs).
 #[derive(Debug, Default, PartialEq)]
 pub struct Modules {
     /// Each module that waits, with the points it waits on.
@@ -41,13 +44,16 @@ pub fn modules(files: &[File]) -> Option<Modules> {
     let entries = entries(files, MODULES_WAITING)?;
     let mut waiting = Vec::new();
     let mut weighed: Vec<(usize, String)> = Vec::new();
-    for (top, text) in &entries {
-        let Some((module, points)) = entry(text) else {
-            continue;
-        };
+    for (module, points) in placed(files, &entries) {
         let said: Vec<&str> = points.split('"').skip(1).step_by(2).collect();
         waiting.push(format!("{module}/: {}", said.join(", ")));
-        weighed.push((lines_under(files, top, &module), module));
+        let under = format!("{module}/");
+        let lines = files
+            .iter()
+            .filter(|file| file.path.starts_with(&under))
+            .map(|file| file.text.lines().count())
+            .sum();
+        weighed.push((lines, module));
     }
     waiting.sort_unstable();
     weighed.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
@@ -67,9 +73,8 @@ pub fn modules(files: &[File]) -> Option<Modules> {
 /// line, since the rule lets none wait with fewer.
 pub fn paths(files: &[File]) -> Option<(Vec<String>, usize)> {
     let entries = entries(files, PATHS_WAITING)?;
-    let mut counted: Vec<(String, usize)> = entries
-        .iter()
-        .filter_map(|(_, text)| entry(text))
+    let mut counted: Vec<(String, usize)> = placed(files, &entries)
+        .into_iter()
         .map(|(file, count)| {
             let digits: String = count.chars().filter(char::is_ascii_digit).collect();
             (file, digits.parse().unwrap_or(1))
@@ -108,8 +113,37 @@ fn entries<'a>(files: &'a [File], folder: &str) -> Option<Vec<(&'a str, &'a str)
     kept.then_some(entries)
 }
 
+/// Each entry read, as the path it names, said from the top of what was
+/// read, and what it holds for it. A path nothing above its list holds,
+/// as a module that's gone, is said from where another entry of its
+/// list was found, or from the top where none was.
+fn placed(files: &[File], entries: &[(&str, &str)]) -> Vec<(String, String)> {
+    let read: Vec<(&str, String, String)> = entries
+        .iter()
+        .filter_map(|(top, text)| entry(text).map(|(name, held)| (*top, name, held)))
+        .collect();
+    let found: Vec<Option<&str>> = read
+        .iter()
+        .map(|(top, name, _)| said_from(files, top, name))
+        .collect();
+    read.iter()
+        .zip(&found)
+        .map(|((top, name, held), from)| {
+            let beside = || {
+                let others = read.iter().zip(&found);
+                others
+                    .filter(|((other, _, _), _)| other == top)
+                    .find_map(|(_, from)| *from)
+            };
+            let from = from.or_else(beside).unwrap_or("");
+            (format!("{from}{name}"), held.clone())
+        })
+        .collect()
+}
+
 /// What an entry's file names and what it holds for it, as `{ "name" =
-/// held; }` gives them, the lines that are comments passed over.
+/// held; }` gives them, the lines that are comments passed over and
+/// nothing read past the semicolon, where a note may follow.
 fn entry(text: &str) -> Option<(String, String)> {
     let said: Vec<&str> = text
         .lines()
@@ -119,24 +153,26 @@ fn entry(text: &str) -> Option<(String, String)> {
     let said = said.join(" ");
     let (name, held) = said.split_once('=')?;
     let name = name.trim().trim_start_matches('{').trim().trim_matches('"');
+    let held = held.split(';').next().unwrap_or(held);
     (!name.is_empty()).then(|| (name.to_owned(), held.to_owned()))
 }
 
-/// The lines of the files read under `module`, a path from the top of
-/// the repository the list at `top` judges: the folder the list lies
-/// in, or the nearest above it that holds the module, since a list lies
-/// some folders down from the top its paths are said from.
-fn lines_under(files: &[File], top: &str, module: &str) -> usize {
+/// The folder `path` is said from, with a slash after it unless it's
+/// the top: the folder a list lies in, `top`, or the nearest above it
+/// under which `path` is a file read or holds one, since a list lies
+/// some folders down from the top its paths are said from; none where
+/// no folder above the list holds it.
+fn said_from<'a>(files: &[File], top: &'a str, path: &str) -> Option<&'a str> {
     let mut top = top;
     loop {
-        let under = format!("{top}{module}/");
-        let lines: Vec<usize> = files
-            .iter()
-            .filter(|file| file.path.starts_with(&under))
-            .map(|file| file.text.lines().count())
-            .collect();
-        if !lines.is_empty() || top.is_empty() {
-            return lines.into_iter().sum();
+        let whole = format!("{top}{path}");
+        let under = format!("{whole}/");
+        let held = |file: &File| file.path == whole || file.path.starts_with(&under);
+        if files.iter().any(held) {
+            return Some(top);
+        }
+        if top.is_empty() {
+            return None;
         }
         // The folder above, its slash kept, or the top.
         top = top[..top.len() - 1].rfind('/').map_or("", |at| &top[..=at]);
@@ -205,12 +241,12 @@ mod tests {
             modules(&files),
             Some(Modules {
                 waiting: vec![
-                    "modules/backup/: holds, says".to_owned(),
-                    "modules/prompt/: says".to_owned(),
+                    "home/zone/modules/backup/: holds, says".to_owned(),
+                    "home/zone/modules/prompt/: says".to_owned(),
                 ],
                 lines: vec![
-                    "modules/backup/: 3 lines".to_owned(),
-                    "modules/prompt/: 3 lines".to_owned(),
+                    "home/zone/modules/backup/: 3 lines".to_owned(),
+                    "home/zone/modules/prompt/: 3 lines".to_owned(),
                 ],
                 total: 6,
             }),
@@ -244,8 +280,8 @@ mod tests {
         )]);
         let weighed = modules(&files).expect("the list wasn't read");
         assert_eq!(
-            (weighed.waiting.len(), weighed.total),
-            (1, 0),
+            (weighed.waiting, weighed.total),
+            (vec!["modules/gone/: says".to_owned()], 0),
             "a module with no files was dropped from the count or given lines"
         );
     }
@@ -257,21 +293,22 @@ mod tests {
                 "core-is-read-by-its-outputs-waiting/README.md",
                 "{ \"a\" = 9; }\n",
             ),
+            // A file that's gone is said from where its list's other was.
             (
                 "core-is-read-by-its-outputs-waiting/zone.nix.nix",
-                "{ \"zone.nix\" = 3; }\n",
+                "{ \"zone.nix\" = 3; } # It held 12.\n",
             ),
             (
-                "core-is-read-by-its-outputs-waiting/modules+a+checks.nix.nix",
-                "# Its qmllint reads core's shell.\n{ \"modules/a/checks.nix\" = 10; }\n",
+                "core-is-read-by-its-outputs-waiting/modules+prompt+home.nix.nix",
+                "# Its lint reads core's shell.\n{ \"modules/prompt/home.nix\" = 10; }\n",
             ),
         ]);
         assert_eq!(
             paths(&files),
             Some((
                 vec![
-                    "modules/a/checks.nix: 10".to_owned(),
-                    "zone.nix: 3".to_owned()
+                    "home/zone/modules/prompt/home.nix: 10".to_owned(),
+                    "home/zone/zone.nix: 3".to_owned()
                 ],
                 13
             )),

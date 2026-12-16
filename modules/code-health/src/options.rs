@@ -398,7 +398,9 @@ mod tests {
             text: "{}".to_owned(),
         };
         let health = measure::measure(&[], &[quarantine], &[]);
-        for measure in health.figures.keys() {
+        // The measures a tree is read for only where it keeps what they
+        // count, which this one doesn't, are each held to as well.
+        for measure in health.figures.keys().chain(&measure::COUNTED) {
             assert!(MEASURES.contains(measure), "{measure} isn't in MEASURES");
         }
     }
