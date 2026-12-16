@@ -702,6 +702,59 @@ describe("hostBackend", () => {
 		expect(roster.entries().map((held) => held.sessionId)).toEqual([stopped]);
 	});
 
+	it("takes what a closed conversation's tools kept once its hold is dropped, never at a release or a stop", async () => {
+		const { fake } = engine();
+		const said: string[] = [];
+		const asked: { id: string; held: boolean }[] = [];
+		const backend = backendWith(fake, undefined, {
+			say: besideStarts(said),
+			leftovers: async (id) => {
+				const held = roster.entries().some((entry) => entry.sessionId === id);
+				asked.push({ id, held });
+				return `${id}: what its tools kept went with its close`;
+			},
+		});
+		const ids: string[] = [];
+		for (let i = 0; i < 4; i++)
+			ids.push(parseOpenResult(await backend.execute(anOpen())).sessionId);
+		const [closed, parked, released, stopped] = ids as [
+			string,
+			string,
+			string,
+			string,
+		];
+		await host.stop(parked);
+
+		await backend.execute({ v: 1, id: "c", op: "close", sessionId: closed });
+		await backend.execute({ v: 1, id: "p", op: "close", sessionId: parked });
+		await backend.execute({
+			v: 1,
+			id: "r",
+			op: "release",
+			sessionId: released,
+		});
+		await host.stop(stopped);
+
+		await until(
+			"the journal's line of each close for good",
+			() => said.filter((line) => line.includes("tools kept")).length === 2,
+		);
+		expect(
+			asked,
+			"each close for good, running or not, and only once no roster holds it",
+		).toEqual([
+			{ id: closed, held: false },
+			{ id: parked, held: false },
+		]);
+		expect(
+			said.filter((line) => line.includes("tools kept")),
+			"the journal says what went",
+		).toEqual([
+			`${closed}: what its tools kept went with its close`,
+			`${parked}: what its tools kept went with its close`,
+		]);
+	});
+
 	it("closes with the caller a request names, and journals a close of one held but not running", async () => {
 		const { fake } = engine();
 		const said: string[] = [];
