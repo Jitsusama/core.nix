@@ -561,6 +561,7 @@ mod record_tests;
 mod tests {
     mod kit_followed;
     mod listed_anew;
+    mod listed_once;
     mod start_ends;
 
     use super::*;

@@ -17,6 +17,8 @@ area, each a module of its `tests`:
   and one that read as none, and a folder made since. A folder
   written this moment, and one whose hold says no count of its
   joins, is listed at every ask.
+- `listed_once.rs`: what is held in a folder long unmoved is listed
+  once however often it is asked of, and once more for a change.
 - `start_ends.rs`: a hold's end as whoever started it is told. A
   start is told its hold's end once, by the hold's id, how its
   holder ended, a signal among the ways, and how long after it held,
