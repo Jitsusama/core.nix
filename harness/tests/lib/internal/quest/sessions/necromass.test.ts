@@ -307,5 +307,4 @@ describe("a session's own words", () => {
 			"context alone brings no work",
 		).toBe(true);
 	});
-
 });
