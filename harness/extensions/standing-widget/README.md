@@ -183,8 +183,8 @@ left Landed naming the change before.
   cloud machine said 166 waits on a cell or machine for a merge and
   stood 118 hours in them, one strip saying «the merge is the
   orchestrator's to give» five times, for eighteen hours in all.
-  - It is read from the line's words by the patterns that count such
-    waits each morning, and words can't tell whose change a merge is
+  - It is read from the line's words by the patterns that sort such
+    waits for a count, and words can't tell whose change a merge is
     of. So it quotes the words it read, says when the merge is the
     session's rather than that it is, and ends by leaving the line as
     said where the wait is on another cell's change, a hold or the

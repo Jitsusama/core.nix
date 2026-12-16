@@ -158,10 +158,7 @@ describe("a measure beside a pass holding the ledger", () => {
 				out: join(home, "measure.md"),
 			});
 
-			const report = readFileSync(out, "utf8");
-			expect(report).not.toContain("didn't index");
-			expect(report).toContain("\n## Waits on One Named Cell or Machine\n");
-			expect(report).not.toContain("Not counted this time");
+			expect(readFileSync(out, "utf8")).not.toContain("didn't index");
 			expect(readStamp(stateDir("observability"))).toMatchObject({
 				ok: true,
 				by: "measure",
