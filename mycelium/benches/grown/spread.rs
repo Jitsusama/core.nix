@@ -8,6 +8,11 @@
 //! What it does hold to is the shape: a worker's sessions speak to its
 //! node on its worker socket, every word between two workers crosses
 //! the person's node, and that node holds every session of the realm.
+//!
+//! Asked for workers linked beside each other too, each worker's node
+//! keeps a way of its own to the workers named next after it, as
+//! machines made beside each other link, and what two so linked say
+//! to each other no longer has to cross the person's node.
 
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -47,10 +52,15 @@ pub struct Spread {
 impl Spread {
     /// Starts `machines` workers' nodes, each in a home of its own
     /// beneath `within`, then the person's node with a way to each.
+    /// Each worker's node is given a way of its own to the `beside`
+    /// workers named next after it, the last going round to the
+    /// first, so with one fewer than there are machines every worker
+    /// links every other.
     pub fn started(
         within: Option<&Path>,
         mycelium: &Path,
         machines: usize,
+        beside: usize,
     ) -> io::Result<(Self, Vec<Measure>)> {
         let begun = Instant::now();
         let home = Home::laid(within)?;
@@ -58,32 +68,42 @@ impl Spread {
         fs::create_dir(&ways)?;
         let installed = installed_as(&ways, mycelium)?;
         let account = rustix::process::geteuid().as_raw().to_string();
-        let mut workers = Vec::with_capacity(machines);
-        let mut vias = Vec::with_capacity(machines * 2);
+        let mut homes = Vec::with_capacity(machines);
+        let mut vias = Vec::with_capacity(machines);
         for machine in 0..machines {
             let name = format!("tern-{machine:04}");
             let far = Home::laid(within)?;
             declared_a_worker(&far)?;
-            let words = [
+            let way = ways.join(&name);
+            fs::write(&way, way_to(&far, mycelium, &installed, &name))?;
+            fs::set_permissions(&way, fs::Permissions::from_mode(0o700))?;
+            vias.push(format!("{}:{name}", way.display()));
+            homes.push((far, name));
+        }
+        let mut workers = Vec::with_capacity(machines);
+        for (machine, (far, name)) in homes.into_iter().enumerate() {
+            let mut words = vec![
                 "--unattended".to_owned(),
                 "--worker-socket".to_owned(),
                 far.worker_socket().display().to_string(),
                 "--worker-uid".to_owned(),
                 account.clone(),
             ];
+            let next = (1..=beside.min(machines.saturating_sub(1)))
+                .filter_map(|step| vias.get((machine + step) % machines));
+            words.extend(next.flat_map(|via| ["--via".to_owned(), via.clone()]));
             let node = Node::started(&far, mycelium, &name, &words, 0)?;
-            let way = ways.join(&name);
-            fs::write(&way, way_to(&far, mycelium, &installed, &name))?;
-            fs::set_permissions(&way, fs::Permissions::from_mode(0o700))?;
-            vias.push("--via".to_owned());
-            vias.push(format!("{}:{name}", way.display()));
             workers.push((far, node));
         }
         let started = begun.elapsed();
+        let vias: Vec<String> = (vias.into_iter())
+            .flat_map(|via| ["--via".to_owned(), via])
+            .collect();
         let person = Node::started(&home, mycelium, MACHINE, &vias, 0)?;
         let measures = vec![
-            Measure::said("rig", "workers' nodes started", started.as_secs_f64(), "s")
-                .noted(format!("{machines} machines")),
+            Measure::said("rig", "workers' nodes started", started.as_secs_f64(), "s").noted(
+                format!("{machines} machines, each with a way to the {beside} named next"),
+            ),
             person.took_to_answer(),
         ];
         Ok((
@@ -192,6 +212,33 @@ impl Spread {
         ))
     }
 
+    /// How many times the workers' nodes say a newer link with a
+    /// machine took over the link they held with it, all summed. Two
+    /// workers that dial each other each arrive at the other as a
+    /// newer link, so each takes the other's over and is dialled
+    /// again (`src/link/takeover.rs`). It has no bound: the code
+    /// names none.
+    pub fn took_over(&self) -> Measure {
+        let taken: usize = (self.workers.iter())
+            .map(|(home, _)| {
+                // A worker's node that wrote no log said none taken.
+                let log = fs::read_to_string(home.log()).unwrap_or_default();
+                log.lines().filter(|line| taken_over(line)).count()
+            })
+            .sum();
+        Measure::said(
+            "workers",
+            "links a newer link with the same machine took over, all summed",
+            home::to_f64(taken),
+            "",
+        )
+        .noted(format!(
+            "in {:.0} s since the nodes started, by {} workers' logs",
+            self.begun.elapsed().as_secs_f64(),
+            self.workers.len()
+        ))
+    }
+
     /// How many links the person's node says ended, and what its log
     /// said just before the first: a link that ends takes its
     /// machine's cells out of reach until another is dialled.
@@ -295,6 +342,12 @@ impl Spread {
 /// Whether `line` of a node's log says a link ended or failed.
 fn link_gone(line: &str) -> bool {
     line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
+}
+
+/// Whether `line` of a node's log says a newer link with a machine
+/// took over the one it held with it.
+fn taken_over(line: &str) -> bool {
+    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
 }
 
 /// Which worker `line` names, by the number its machine is named

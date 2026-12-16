@@ -16,6 +16,7 @@ import {
 	type WorkerLink,
 } from "../../lib/mesh/worker-link.ts";
 import { SOCKET_ROOT } from "../setup/temp-root.ts";
+import { until } from "./until.ts";
 
 /** The test's own folder, made afresh for each. */
 export let dir: string;
@@ -206,6 +207,20 @@ export function linked(
 			: {}),
 	});
 	return session;
+}
+
+/**
+ * Waits until the link has read every answer its node gave so far:
+ * a send goes after them, and a link reads its node's answers in the
+ * order it asked.
+ */
+export async function answersRead(session: Session): Promise<void> {
+	const before = session.went.length;
+	link?.relay(message(stamped(0, "W0RK3R"), "said after them"));
+	await until(
+		"a send after them is answered for",
+		() => session.went.length > before,
+	);
 }
 
 /** Makes each test's folder, and ends its node and link after it. */

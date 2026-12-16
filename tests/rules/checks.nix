@@ -467,6 +467,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
             { };
+        mycelium-typed-lines =
+          script "mycelium-typed-lines" ../../modules/mycelium/readers/typed-lines.sh
+            { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
           python = pkgs.python3.withPackages (python: [ python.mypy ]);
