@@ -6,8 +6,13 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { steerText } from "../../../../extensions/mesh-workflow/steer.ts";
+import {
+	lateAnswerText,
+	lookAnswerText,
+	steerText,
+} from "../../../../extensions/mesh-workflow/steer.ts";
 import { keptCarry } from "../../../../host/engine/kept-carry.ts";
+import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	APPROVED_ENTRY,
 	DISMISSED,
@@ -20,12 +25,18 @@ import {
 	personSpokeAfter,
 	personSpokeIn,
 	personsNewestLine,
+	personWroteIn,
 	SPOKE_CARRY,
+	WROTE_CARRY,
 } from "../../../../lib/internal/session/person-behind.ts";
 import type { Entry } from "../../../../lib/internal/session/rollover.ts";
+import type { Look } from "../../../../lib/mesh/looks/looks.ts";
 import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
 import { type Steer, steerFrom } from "../../../../lib/mesh/steer.ts";
-import { steerJudged, type Vouching } from "../../../../lib/mesh/steer-vouch.ts";
+import {
+	steerJudged,
+	type Vouching,
+} from "../../../../lib/mesh/steer-vouch.ts";
 
 const AT = 1_797_442_000_000;
 
@@ -72,6 +83,16 @@ const kept = (customType: string, data: unknown) => {
 	};
 };
 
+/** What a start that handed the session nothing wrote to its log. */
+const START = kept("session-start-handed", { files: false, later: [] });
+
+/** A look the person answered by a pick, as its record says it. */
+const PICKED = {
+	title: "The reply to Sam",
+	choices: [{ value: "Posted", label: "Posted" }],
+	answer: "Posted",
+} as unknown as Look;
+
 /** The record a rolled log opens with, carrying `carried` across. */
 const rolled = (carried: Record<string, unknown>) => ({
 	type: "custom",
@@ -116,10 +137,21 @@ describe("a line the person's page said, in a session's log", () => {
 		expect(personSpokeAfter(log, 0, [], false)).toBe(false);
 	});
 
+	// The log keeps its start, so its first line is read and not
+	// doubted as a start's words.
 	it("leaves nobody behind a session whose node says nothing of its start", async () => {
 		expect(
 			await personBehind(session(), {
-				branch: [said(FROM_PAGE)],
+				branch: [START, said(WORDS)],
+				env: NODE,
+				args: [],
+				ask: async () => undefined,
+			}),
+			"a typed line there is theirs",
+		).toEqual({ by: "line" });
+		expect(
+			await personBehind(session(), {
+				branch: [START, said(FROM_PAGE)],
 				env: NODE,
 				args: [],
 				ask: async () => undefined,
@@ -136,6 +168,20 @@ describe("a line the person's page said, in a session's log", () => {
 				ask: async () => ASKED,
 			}),
 		).toEqual({ by: "start", from: "home" });
+	});
+
+	it("is none either where a page answered a look, on their list or after it left", () => {
+		const answers = [lookAnswerText, lateAnswerText];
+
+		expect(
+			answers.map((text) =>
+				personSpokeIn([said(text(PICKED, "joel", true))], []),
+			),
+		).toEqual([false, false]);
+		expect(
+			answers.map((text) => personSpokeIn([said(text(PICKED, "joel"))], [])),
+			"an answer from their launcher is theirs, as before",
+		).toEqual([true, true]);
 	});
 
 	it("frees no approval they took back", () => {
@@ -205,9 +251,46 @@ describe("what a roll or a held log carries of a line a page said", () => {
 		const page = [said(FROM_PAGE)] as unknown as Entry[];
 		const typed = [said(FROM_PAGE), said(WORDS)] as unknown as Entry[];
 
+		expect([page, typed].map((log) => keptCarry(log, [])[SPOKE_CARRY])).toEqual(
+			[false, true],
+		);
+	});
+
+	// A seal held for their word, and a hypha kept at a quit, read
+	// their writing to hold something back, so a page's line still
+	// counts there: it may be theirs.
+	it("still counts where their writing holds something back for their word", () => {
+		const turn = automatedText("background work is reporting", "Done.");
+
 		expect(
-			[page, typed].map((log) => keptCarry(log, [])[SPOKE_CARRY]),
-		).toEqual([false, true]);
+			[[said(FROM_PAGE)], [said(WORDS)], [said(turn)], []].map((log) =>
+				personWroteIn(log, [], false),
+			),
+		).toEqual([true, true, false, false]);
+	});
+
+	it("is carried so across a roll, and across a second one", () => {
+		const page = [said(FROM_PAGE)] as unknown as Entry[];
+		const carried = keptCarry(page, []);
+		const fresh = [rolled(carried)];
+		const again = [rolled(keptCarry(fresh as unknown as Entry[], []))];
+
+		expect(carried).toMatchObject({
+			[SPOKE_CARRY]: false,
+			[WROTE_CARRY]: true,
+		});
+		expect([fresh, again].map((log) => personWroteIn(log, [], false))).toEqual([
+			true,
+			true,
+		]);
+		expect([fresh, again].map((log) => personSpokeIn(log, []))).toEqual([
+			false,
+			false,
+		]);
+		expect(
+			keptCarry([said(WORDS)] as unknown as Entry[], []),
+			"a log they typed in carries one word, as before",
+		).not.toHaveProperty(WROTE_CARRY);
 	});
 
 	it("is read by the fresh log as the roll said it", () => {

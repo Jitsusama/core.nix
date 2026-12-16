@@ -130,7 +130,7 @@ import {
 	askerSaid,
 } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { builtFromAt } from "../../../lib/mesh/built-from.ts";
@@ -244,7 +244,7 @@ export async function askerAtBirth(
 	session: ExtensionContext,
 	loaded: string | null | undefined,
 ): Promise<Readonly<Record<string, string>>> {
-	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
+	if (personWroteIn(logOf(session))) return { [ASKER]: FROM_PERSON };
 	if (loaded) return { [ASKER]: questAddress(loaded) };
 	const cell = (await cellAskedAtBirth()) ?? cellSeededAtBirth(session);
 	return cell === undefined ? {} : { [ASKER]: cell };
@@ -642,7 +642,7 @@ export function sealHeld(
 	// while its record named the person: but not one whose start they
 	// may have asked, or whose session they wrote in, since work they
 	// asked for or took up is not closed without them.
-	const spoke = personSpokeIn(logOf(session));
+	const spoke = personWroteIn(logOf(session));
 	// One that names nobody is theirs only by a line of theirs here:
 	// its node was asked, and didn't say they asked its start.
 	const nobodys = start === "nobodys" && !spoke;
