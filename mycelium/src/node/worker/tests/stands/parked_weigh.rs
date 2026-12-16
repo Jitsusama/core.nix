@@ -387,3 +387,22 @@ async fn the_weight_stands_while_a_helper_that_woke_hangs_on_the_session() {
         "and goes once it has ended: {said}"
     );
 }
+
+// A lead the idle clock parked is not stalled: its hold runs no
+// program to present, so the judge counts nothing of it, whatever
+// parked sessions it started or leads, and none of them is told.
+#[tokio::test(start_paused = true)]
+async fn a_lead_that_is_itself_parked_is_judged_nothing_whatever_parked_helpers_it_has() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    super::kept::parks(&shared, &holdings, &hold);
+    parks_far(&shared, "PARK01", &json!({"orchestratedBy": "3WRKR5"}));
+    parks_far(&shared, "PARK02", &json!({"orchestratedBy": "3WRKR5"}));
+    passes(600).await;
+    holdings.let_go_ended(&shared);
+
+    assert_eq!(stuck(&shared), Value::Null, "its record says nothing");
+    assert!(told(&shared).is_empty(), "and nobody is told");
+}
