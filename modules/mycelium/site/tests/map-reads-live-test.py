@@ -4375,43 +4375,43 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # The files are the page, its six sheets, its icon and its 56 modules, the three faces, the theme's
 # two sheets, and the kit's two sheets and ten modules, two of them the rows and the walk every
 # outline shares, which cost this page 8.3 KB over what its own walk of its rows weighed. The
-# kilobytes are those files' bodies, 332 of them the faces. The elements are the list of keys
-# and its switch, the document's head, the page's head, the map's eight marks and their names, the
-# view's scale, the foot and what stands round them. The list's own sheet cost a
-# file, 4.4 KB and an element (outline.css). Going closer and the names that keep off the web cost 3
-# files, 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
-# (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more in the
-# names' and the lines' own modules and the page itself, and two keys and a word. The view that
-# follows the keys cost 2 files and 4.3 KB: where it is moved to (follow.ts, 2.1 KB), what the
-# pointers held down come to (presses.ts, 2.1 KB, which gestures.ts is 0.7 KB the lighter for), and
-# 0.8 KB in the modules that cut a name, say the keys and set the foot. Keeping a hair short and
-# across nothing said cost a file, 3.9 KB and 4 elements: what a hair may cross (hairs.ts), the
-# placing that tries near before long, and two parts of the foot's line. Marks first, words few and
-# light, cost 0.6 KB and gave an element back, the note a name at rest no longer says. An opened
-# cell that leads with its name, what it asks and its ways out, the rest said aside, cost 4.0 KB and
-# no file: 2.0 KB in the two sheets that set them and 2.0 KB in the two modules that say them. Its
-# mends cost 1.4 KB and no file. Names that rest where a reader looks cost 3.6 KB and no file: 1.3
-# KB in the modules that choose and place them, 0.9 KB in those that move the view, so a step is one
-# glide, and 1.4 KB in the module and the sheet that write an opened cell and a row. The list of
-# keys as a sheet cost the kit 3.2 KB;
-# the names a closer view keeps, its scale and the foot's count 5 files, 17.4 KB and 10 elements
-# (clear.ts, own.ts, alike.ts, scale.ts, scale.css). A cell let go, the names hidden at a key, the
-# balance drawn and a receptor's lines and words cost 4 files, 9.8 KB and an element (held.ts,
-# bare.ts, loads.ts, loads.css): two lines in the list of keys and a sheet's link, less the eight
-# elements of the keys' own name and ring, which a page at rest no longer draws. The outline read as
-# the map is cost a file, 13.9 KB and 3 elements: a group's marks fitted to its line, named and
-# walked (strip.ts, 5.4 KB), 3.9 KB in the sheets, 4.4 KB in the modules that write a row and pick a
-# cell, and three keys in the list of keys; the kit's own files were 0.3 KB heavier by then. A
-# change that grows the map says in its commit what it cost and why; one past the line sets it again
-# to its measured cost plus the room, writing that cost here. Every run's summary says the cost.
-# A cell out of reach cost a file, 1.6 KB and an element: the marks' own sheet (marks.css) and its
-# link. The map opened on one network cost 2 files and 6.1 KB: what it reads of one (network.ts, 1.5
-# KB), the keys in a module of their own, the page's having no line to spare (keymap.ts, 2.0 KB),
-# the view fitted (follow.ts, 1.0 KB) and 1.6 KB in what lands, says and lists it. What he can do
-# to an open cell cost 3 files, 7.6 KB and 10 elements: the acts and their keys (acts.ts), what is
-# asked of the node and said back (acting.ts), the kit's one sender (act.ts), the acts drawn and
-# keyed in the modules and the sheet that open a cell, and two rows in the list of keys.
-BUDGET = Budget(files=85, kilobytes=670, elements=261)
+# kilobytes are those files' bodies, 332 of them the faces. The elements are the list of keys and
+# its switch, the document's head, the page's head, the map's eight marks and their names, the
+# view's scale, the foot and what stands round them. The list's own sheet cost a file, 4.4 KB and an
+# element (outline.css). Going closer and the names that keep off the web cost 3 files, 23.2 KB and
+# 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it (gestures.ts), the
+# spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more in the names' and the
+# lines' own modules and the page itself, and two keys and a word. The view that follows the keys
+# cost 2 files and 4.3 KB: where it is moved to (follow.ts, 2.1 KB), what the pointers held down
+# come to (presses.ts, 2.1 KB, which gestures.ts is 0.7 KB the lighter for), and 0.8 KB in the
+# modules that cut a name, say the keys and set the foot. Keeping a hair short and across nothing
+# said cost a file, 3.9 KB and 4 elements: what a hair may cross (hairs.ts), the placing that tries
+# near before long, and two parts of the foot's line. Marks first, words few and light, cost 0.6 KB
+# and gave an element back, the note a name at rest no longer says. An opened cell that leads with
+# its name, what it asks and its ways out, the rest said aside, cost 4.0 KB and no file: 2.0 KB in
+# the two sheets that set them and 2.0 KB in the two modules that say them. Its mends cost 1.4 KB
+# and no file. Names that rest where a reader looks cost 3.6 KB and no file: 1.3 KB in the modules
+# that choose and place them, 0.9 KB in those that move the view, so a step is one glide, and 1.4 KB
+# in the module and the sheet that write an opened cell and a row. The list of keys as a sheet cost
+# the kit 3.2 KB; the names a closer view keeps, its scale and the foot's count 5 files, 17.4 KB and
+# 10 elements (clear.ts, own.ts, alike.ts, scale.ts, scale.css). A cell let go, the names hidden at
+# a key, the balance drawn and a receptor's lines and words cost 4 files, 9.8 KB and an element
+# (held.ts, bare.ts, loads.ts, loads.css): two lines in the list of keys and a sheet's link, less
+# the eight elements of the keys' own name and ring, which a page at rest no longer draws. The
+# outline read as the map is cost a file, 13.9 KB and 3 elements: a group's marks fitted to its
+# line, named and walked (strip.ts, 5.4 KB), 3.9 KB in the sheets, 4.4 KB in the modules that write
+# a row and pick a cell, and three keys in the list of keys; the kit's own files were 0.3 KB heavier
+# by then. A change that grows the map says in its commit what it cost and why; one past the line
+# sets it again to its measured cost plus the room, writing that cost here. Every run's summary says
+# the cost. A cell out of reach cost a file, 1.6 KB and an element: the marks' own sheet (marks.css)
+# and its link. The map opened on one network cost 2 files and 6.1 KB: what it reads of one
+# (network.ts, 1.5 KB), the keys in a module of their own, the page's having no line to spare
+# (keymap.ts, 2.0 KB), the view fitted (follow.ts, 1.0 KB) and 1.6 KB in what lands, says and lists
+# it. What he can do to an open cell cost 3 files, 7.6 KB and 10 elements: the acts and their keys
+# (acts.ts), what is asked of the node and said back (acting.ts), the kit's one sender (act.ts), the
+# acts drawn and keyed in the modules and the sheet that open a cell, and two rows in the list of
+# keys. Talk's line and his words shown back took it to 84 files, 670.4 KB and 255 elements.
+BUDGET = Budget(files=87, kilobytes=675, elements=265)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

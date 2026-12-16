@@ -251,6 +251,47 @@ fn a_server_told_to_keep_no_word_proves_no_browser_and_asks_for_none() {
 }
 
 #[test]
+fn the_launchers_daemons_feed_is_read_by_none_but_a_page_that_may_act() {
+    let (served, mut proven) = proven("talks-read", "agents");
+    assert_eq!(
+        hello(&mut proven)["kinds"],
+        json!(["session"]),
+        "a page that may act wasn't told the kind the launcher's daemon's feed names"
+    );
+    let unproven = live_page(&served, "agents");
+    let plain = super::own_page(&served, "agents");
+    let unproving = super::served("talks-unread");
+    let unasked = live_page(&unproving, "agents");
+    let barred = [
+        (
+            unproven,
+            "a page of the acting name in a browser not proven",
+        ),
+        (
+            plain,
+            "a page of a plain name, where a session's document is served",
+        ),
+        (unasked, "a page of a server that proves no browser"),
+    ];
+    for (mut page, which) in barred {
+        assert_eq!(
+            hello(&mut page)["kinds"],
+            json!([]),
+            "{which} was told a kind of the launcher's daemon's feed"
+        );
+        super::ask(
+            &mut page,
+            &json!({"id": 2, "ask": "watch", "kind": "session"}),
+        );
+        assert_eq!(
+            super::told(&mut page)["error"]["message"],
+            json!("this feed shows no session"),
+            "{which} read what he said to a session"
+        );
+    }
+}
+
+#[test]
 fn a_server_that_keeps_no_word_takes_no_act_that_speaks_as_the_person() {
     let served = super::served("unspoken");
     let mut page = live_page(&served, "acts");

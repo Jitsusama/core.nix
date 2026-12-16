@@ -10,7 +10,8 @@ it again. `withhold` keeps a kind's first answer back until `answer`, as a
 node slow to read one kind is, and `cut` closes one kind's watches alone, as a
 node dropping them does. `asked` holds what each kind's latest watch asked, so
 a test reads what a feed asks its daemon for. It takes a steer, as the node
-does, and an answer, as the launcher's daemon does, and keeps each in `steers`.
+does, and a talk and an answer, as the launcher's daemon does, and keeps each in
+`steers`.
 docs/daemons.md says what each answer holds.
 """
 
@@ -159,7 +160,7 @@ class StandIn:
             self._send(conn, {"id": ask_id, **hello})
         elif verb == "health":
             self._send(conn, {"id": ask_id, "state": "answering"})
-        elif verb in {"steer", "answer"}:
+        elif verb in {"steer", "talk", "answer"}:
             with self.lock:
                 self.steers.append({key: said for key, said in ask.items() if key != "id"})
                 refuses = self.refuses

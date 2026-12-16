@@ -194,7 +194,7 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         "documents": documents,
         "mounts": {"kit": kit},
         "feeds": {
-            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {}},
+            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {"session": {"fields": ["title"]}}},
             "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "latest": 20}}},
             "prompt": {"socket": socket, "kinds": {"session": {}}, "silent": LATER},
             "away": {"socket": nobody, "kinds": machine},

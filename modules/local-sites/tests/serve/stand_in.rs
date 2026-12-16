@@ -357,6 +357,12 @@ fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
                     json!({"id": id, "steered": {"machine": MACHINE}})
                 }
             },
+            Some("talk") => match asked["address"].as_str() {
+                Some(NOBODY_BY) => {
+                    json!({"id": id, "error": {"code": "unsteered", "message": NOBODY}})
+                }
+                _ => json!({"id": id, "steered": {"machine": MACHINE, "surface": "page"}}),
+            },
             Some("answer") => match asked["address"].as_str() {
                 Some(UNHEARD) => json!({"id": id, "kept": UNHEARD}),
                 Some(BIDS_BY) => {
