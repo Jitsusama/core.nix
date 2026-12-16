@@ -177,7 +177,7 @@ fn a_ledger_is_read_with_the_parts_in_the_file_it_names() {
     let held = ledgers.hold(QUEST).expect("held");
     let joined = Ledger {
         journey: Some("# Journey\n".to_owned()),
-        forgotten: BTreeMap::from([(OLD.to_owned(), deleted)]),
+        forgotten: BTreeMap::from([(OLD.to_owned(), deleted)]).into(),
         ..whole
     };
     assert_eq!(held.ledger, joined, "whole, and naming no file by then");
