@@ -223,7 +223,7 @@ impl<S: Store> End<S> {
     /// ([`Self::takes_no_word_because`]).
     fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
         match asked {
-            Asked::Hypha { .. } => {
+            Asked::Hypha { .. } | Asked::Chemosense(_) => {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
@@ -352,6 +352,7 @@ impl<S: Store> End<S> {
                 after,
                 fences,
             }),
+            Asked::Chemosense(sought) => Frame::Chemosense { ask: id, sought },
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
             Asked::Entries(..) => unreachable!("entries are asked above"),

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-	lending,
-	tokenRules,
-} from "../../../extensions/web-search-integration/tokens.ts";
-import type { ConfigLoadResult } from "../../../lib/internal/config/loader.ts";
+import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { lending, tokenRules } from "../../../../lib/internal/web/tokens.ts";
 
 /** A config whose `web` section is `web`, as its loader answers it. */
 const holding = (web: unknown) => async (): Promise<ConfigLoadResult> => ({

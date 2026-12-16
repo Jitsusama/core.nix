@@ -58,9 +58,10 @@
 # with the commit's words, and a telling that fails is said and fails
 # nothing.
 #
-# An ask that went through started the node again, and so did one
-# whose switch began and failed, twice; what is told goes through that
-# node, so one that didn't start would be told by nobody. Where a
+# An ask that went through started the node again, and one that
+# failed having said it was switching may have, twice; what is told
+# goes through that node, so one that didn't start would be told by
+# nobody. Where a
 # command follows a word `--` after the telling's, it is run once such
 # an ask ends, to read whether the node answers, and again while it
 # doesn't, seven times in all; what it found is kept in the record
@@ -203,11 +204,13 @@ reads_every=20
 # the socket, three minutes and twenty seconds where each hangs, as
 # with a node that takes the question and never answers, and three
 # minutes and fifty-five where each has to be killed. A node answers
-# within seconds of its start.
+# within seconds of its start. A telling is left as long past its own
+# limit, since it goes through the node a read may just have found
+# hung.
 answers_every=10
 answers_most=7
 answers_given=20
-answers_killed=5
+killed_on=5
 # How many days a build's and an ask's words are kept.
 words_kept=30
 
@@ -295,7 +298,10 @@ waits() {
 tell() {
   local answer=${state}/logs/$1.${3:+$3.}tell.log ended=0
   [ "${#tells[@]}" -gt 0 ] || return 0
-  timeout "${look_within}" "${tells[@]}" <<<"$2" >"${answer}" 2>&1 || ended=$?
+  # Killed where it doesn't end when told to: it asks the node, and
+  # one told of a node that hangs would else hang with it.
+  timeout -k "${killed_on}" "${look_within}" "${tells[@]}" <<<"$2" >"${answer}" 2>&1 ||
+    ended=$?
   [ "${ended}" -eq 0 ] ||
     say "the telling ended ${ended}, so it is told nowhere but here; its answer is in ${answer}"
 }
@@ -414,7 +420,7 @@ answers() {
     ended=0
     # Killed where it doesn't end when told to, or one read that takes
     # no telling would hold this look and every look after it.
-    timeout -k "${answers_killed}" "${answers_given}" "${reads[@]}" >"${words}" 2>&1 ||
+    timeout -k "${killed_on}" "${answers_given}" "${reads[@]}" >"${words}" 2>&1 ||
       ended=$?
     made=$((made + 1))
     if [ "${ended}" -eq 0 ] || [ "${made}" -ge "${answers_most}" ]; then
@@ -434,18 +440,21 @@ answers() {
   fi
   # A command that couldn't be run read nothing, which the shell says
   # by its two endings, so the node is said unread and not silent. And
-  # one stopped at its limit, which timeout says by its two, is a node
-  # that hangs, said apart from one that refuses.
+  # one stopped at its limit ends by timeout's two, as a node that
+  # hangs has it end, so that is said apart from one that refuses: as
+  # a likeness, since a command may end by either number by itself.
+  # One commit's reads write one file, so the words are the last
+  # read's until its next.
   case "${ended}" in
   126 | 127) said="the node is unread after $2: the command that reads it couldn't be run," ;;
   124 | 137)
-    said="the node doesn't answer after $2: the command that reads it was stopped at its"
-    said+=" ${answers_given} s,"
+    said="the node doesn't answer after $2: the command that reads it, as one stopped at"
+    said+=" its ${answers_given} s does,"
     ;;
   *) said="the node doesn't answer after $2: the command that reads it" ;;
   esac
   said+=" ended ${ended} at the last of ${made} reads, ${answers_every} s apart; its words are"
-  said+=" kept in ${words}"
+  said+=" kept in ${words} until this commit's next read"
   say "${said}"
   tell "$1" "${said}" read
 }
@@ -464,14 +473,15 @@ answers() {
 # and ask as if for the first time.
 switched() {
   [ "$1" = true ] || return 0
-  answers "$2" "update-to-main said it was switching to $2 and its ask ended $3" switching
+  answers "$2" "update-to-main said it was switching and its ask for $2 ended $3" switching
 }
 
 # Asks update-to-main for the node at the commit named, which passed
 # here, once the Mac can spare the system's build and nobody is at it,
 # and keeps how that ended.
 ask() {
-  local at bad=0 began=false counted=0 ending="" gap heard how last="" most put=0 rc=0 row said
+  local at bad=0 began=false begun counted=0 ending="" gap heard how last="" most put=0 rc=0 row
+  local said
   local since target=$1 why words
   local until=$((EPOCHSECONDS + waits_for))
   subject=${target}
@@ -508,6 +518,12 @@ ask() {
   fi
   # A switch that began is read from update-to-main's own line of one.
   ! grep -qF '"step":"switching"' "${words}" 2>/dev/null || began=true
+  # What is said of an ask put off goes by that line too: one put off
+  # that had said it was switching, which update-to-main doesn't
+  # write, isn't said to have begun no switch beside a read of the
+  # node that says it had.
+  begun="with no switch begun"
+  [ "${began}" = false ] || begun="having said it was switching"
   # An ask put off began no switch: update-to-main refused it (77), as
   # during a call or while another update runs, which it does before it
   # switches; or its daemon didn't answer (69) and said no switch
@@ -543,7 +559,7 @@ ask() {
     if [ "${counted}" -lt "${pace}" ]; then
       echo "${target} ${counted} ${EPOCHSECONDS}" >"${state}/put-off"
       switched "${began}" "${target}" "${rc}"
-      why="update-to-main ended ${rc} asked for ${input} at what passed here, with no switch begun"
+      why="update-to-main ended ${rc} asked for ${input} at what passed here, ${begun}"
       # The look says how far the count has come, since a pace of
       # refusals may take days and nothing else shows it move.
       said="${why}, so it is asked again at the next look, ${counted} s of the ${pace} that"
@@ -554,7 +570,7 @@ ask() {
     # The count is of every ask put off, refused or unanswered, and
     # of no other: one that failed with no switch begun is a failure.
     # So it is said of those and not of this one's ending.
-    how="ended ${rc} with no switch begun, and its asks put off so far have counted ${pace} s,"
+    how="ended ${rc} ${begun}, and its asks put off so far have counted ${pace} s,"
     how+=" the time from one to the next for ${most} s at most, asked for ${input} at ${target}"
   else
     # A switch that fails goes back to the system it left, and each of
@@ -578,7 +594,6 @@ ask() {
   printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s,%s}' \
     "${at}" "${target}" "${input}" "${rc}" "\"switch_began\":${began}"
   line "${row}"
-  switched "${began}" "${target}" "${rc}"
   # update-to-main's ending says why, as a hold of a person's or a
   # commit it won't take, which this can't tell apart: a line of JSON
   # with its why, after which its own last line says only that the
@@ -598,6 +613,10 @@ ask() {
   said+=", the last of them: ${last:-none}"
   say "${said}"
   tell "${target}" "${said}"
+  # Read last, with the giving up kept and told: the read may take
+  # minutes, and a look stopped in it would else have given the commit
+  # up and told nobody, which no later look would mend.
+  switched "${began}" "${target}" "${rc}"
   exit 0
 }
 

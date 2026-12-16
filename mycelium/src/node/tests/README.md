@@ -215,6 +215,11 @@ areas sharing one would hide one from a reader:
   a pi host that is none of the realm's, or as a conversation that
   is no plain word, is given no words either, and the log says
   which, once.
+- `fold_hears.rs`: the fold of the day's messages as one more
+  comes. The fold kept hears a message come after the last it
+  folded, read many at once or one alone, and says what a fold of
+  the day whole says; a receptor's feeding has no message read
+  again.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock
@@ -2054,3 +2059,9 @@ areas sharing one would hide one from a reader:
   and read in the bytes it always was, one with a key the node
   doesn't read answered as one without it, and one that can't be
   read refused in the words it was.
+- `others_copied.rs`: what reading the other machines costs a node
+  whose store keeps a row for each. The node's own row and the row
+  of a machine that left, by its own word or by the node's, are
+  copied for nobody; one the node said left that declares nothing
+  is copied still and reads out of reach, and one whose leaving
+  the node let go of is copied again, each as its row says it.

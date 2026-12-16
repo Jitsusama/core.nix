@@ -31,6 +31,16 @@ module:
   hour, as any line is.
   It goes to no worker whose lane only shares that address with the
   session that gave it, which lives here.
+- `chemosense.rs`: a chemosense asked over a link. An end says in
+  its hello that it answers one; a worker's ask that names a hold
+  its node's book reads as here is handed to the node and answered
+  its node's own letters under this machine's name; one from a
+  machine that is no worker of this one, one naming no hold, one
+  whose word of a hold is taken for nothing and one past a bound are
+  refused before the node hears of them; a link that holds no places
+  of its quests answers one through its node; a link hands its node
+  thirty a minute; and an end that never said the word is answered
+  nothing.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
@@ -175,6 +185,12 @@ module:
   `name_told.rs`, the name a node is told that machine says, held by
   the store: a link by any way but that machine's own dial whose far
   end says the name is refused, with nothing kept or moved under it.
+- `leaves.rs`: a line that waits on the judge of what leaves a
+  machine, at each place an end sends a line of its own machine
+  from. It crosses only once its node marked it to leave, at a
+  catch-up and as its change is told; one owed again behind its
+  sayer's presence is judged as it is said again; and a machine
+  reads back none that waits.
 - `left_behind.rs`: a session a worker machine holds as the word of
   a machine it has left. The stub the machine that made this one
   tells of it, naming the machine it lives on now, takes that word's
