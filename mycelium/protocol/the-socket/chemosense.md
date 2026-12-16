@@ -1,18 +1,22 @@
 ### Chemosense
 
 A cell that lacks context asks which quest's record holds it, without
-a file of that quest (Joel, 7 December 2026: "a clean mechanism to
-grab these without having direct file access and instead some sort of
-distributed querying mechanism"). A chemosense asks the swarm's own
-quest records which of them say a need's words, and watches nothing:
-it is no sense of a source outside ([Receptors](receptors.md#receptors)).
+a file of that quest. A chemosense asks the swarm's own quest records
+which of them say a need's words, and watches nothing: it is no sense
+of a source outside
+([Receptors](receptors.md#receptors)).
 Each node answers of its own machine's records, and a worker
 machine's node asks the machine that made it besides, which passes
-the ask to no other. No document crosses a machine to be searched:
-what is said
-is a few rows, each a quest, a document's name and a short passage
-(Joel, 16 November 2026: "we need mycellium to be able to map this out
-so it is simple to find and expose").
+the ask to no other. No document crosses a machine to be searched,
+since a store sent whole is more than a network carries: what is
+said is a few rows, each a quest, a document's name and a short
+passage.
+
+An ask reaches two machines at the most, of however many hold
+records: the asker's own, and the machine that made it where it is a
+worker. One asked on a person's own machine reaches that machine
+alone, so of a person's two machines and three workers an ask at a
+worker reads two of the five and an ask at home one.
 
 On the node's own socket
 `{"Chemosense": {"words": ["night", "repack", "pr-42"], "most": 5}}`
@@ -32,9 +36,12 @@ ask that keeps it:
 A key this ask doesn't know refuses it whole, naming the key, and a
 node from before the ask answers `not a request: …`.
 
-The answer is `{"Ok": {"Chemosense": {"machines": [one, …]}}}`, one for
-each machine asked, the asking node's own first. Each is
-`{"machine", "said"}` or `{"machine", "silent"}`, never both:
+The answer is `{"Ok": {"Chemosense": {"machines": [one, …]}}}`, one
+for each machine asked, the asking node's own first. Each is
+`{"machine", "said"}` or `{"machine", "silent"}`, never both. A
+reader takes the rows of one that says `said` alone: one that says
+both, or neither, is no answer of that machine, and no row of it is
+read.
 
 - `machine`: the machine, by the asking node's own name or the name
   the link that answered knows it by. It is the asking node's word.
@@ -151,7 +158,8 @@ refusal still refuses the whole.
 What the other machine says is held to these bounds before a session
 reads any of it, and one answer past any of them is said as
 `MACHINE answered a chemosense past its bounds, so none of it is
-said`: one machine and no more; no more rows than `most`; each
+said`: one machine and no more, which says `said` and no `silent`
+beside it; no more rows than `most`; each
 `quest` shaped as a quest's id; a `title` of 200 characters at the
 most; a `document` of 1 to 255 bytes; a `passage` of 360 characters
 at the most; none of those holding a letter that doesn't show; no
@@ -165,7 +173,8 @@ A node asked on its own socket asks no other machine.
 
 Known wrong: only the machine that made a worker is asked. A machine
 answers no chemosense for the machine that made it, for a machine
-beside it, or for the person's other machines, so his two own machines don't
-answer each other, and a session at home is told nothing of a record
-only a worker holds. A worker made by a worker asks its own maker and
+beside it, or for the person's other machines, so a person's two own
+machines don't answer each other, two workers tell each other
+nothing, and a session at home is told nothing of a record only a
+worker holds. A worker made by a worker asks its own maker and
 no further.

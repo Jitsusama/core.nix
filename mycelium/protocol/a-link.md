@@ -4048,8 +4048,12 @@ The lines are:
     The answering end's log says `OTHER asked HERE a chemosense of N
     words, for BY,` and how it went, the same line once a minute, 30
     lines a minute of the asks its node heard and 10 of those
-    refused ahead of it. It never says a word asked or anything
-    answered, and BY is cut to 64 letters.
+    refused ahead of it. One its node answered ends `, naming ID,
+    ID`, the quests the answer's rows name by their ids, five at the
+    most, or `, naming no quest`, so which of this machine's quests
+    another machine's session was told of is read here afterwards.
+    It never says a word asked, a title or a passage, and BY is cut
+    to 64 letters.
 
     The asking node asks only the machine it hangs from, once, and
     holds what comes back to an answer's bounds before a session
