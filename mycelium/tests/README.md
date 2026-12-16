@@ -13,8 +13,11 @@ reader.
 - `acted.rs`: `mycelium act NAME --on MACHINE` asking its node once
   for the act by its name and its machine alone, writing what the act
   writes and ending as it ended; a refusal said in the node's words
-  and ending 255, never asked again; and a node from before named
-  acts said as that, with nothing run
+  and ending 255, never asked again; a node from before named
+  acts said as that, with nothing run; and, as a worker's process
+  with no node's socket, the act asked of the worker socket by its
+  machine and name alone, a refusal there said once and an older
+  node's as who to tell
 - `another_accounts_node.rs`: the command told a worker socket that
   another account holds, with no node's socket where its realm's
   goes, as a session is where the node on its machine runs as
