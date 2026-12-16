@@ -452,6 +452,10 @@ rollover, and a session with none for today counts its own
 log from midnight. Usage is told with the next write, never
 one of its own, and at the pace of the words: about half a
 minute old while a run goes on, and current once it ends.
+`load` is what the mesh took
+of its UTC hour under way, of the day's hours before it and of
+the day before, as [Damping](damping.md) counts a load; it is said with
+the next write too, and at once when the hour passes a bar.
 `waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running

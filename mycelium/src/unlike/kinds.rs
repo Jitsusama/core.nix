@@ -4,6 +4,11 @@
 //! counted by. Nothing is counted that isn't on this list, and a
 //! refusal that goes takes its line out with it, so the list is
 //! whole: whoever reads it can say which differences he keeps.
+//!
+//! Most are refused by this crate and counted as they are. The last
+//! few are refused by a session's own harness, where no node stands,
+//! so the harness says each to its node by name ([`Kind::said`]) and
+//! the node counts it as any other.
 
 /// A thing a session on a worker machine is refused that a session on
 /// a machine made for the person is given. Each says what is refused,
@@ -126,11 +131,36 @@ pub enum Kind {
     /// call, or that the machine has nothing handed it to lend. A
     /// machine made for the person is beside nothing.
     LendBeside,
+    /// A session its harness would start on a cloud machine at the
+    /// strict fence, or with any command but pi named bare with plain
+    /// words: nothing is started. A session on a machine made for the
+    /// person starts either there. The cloud machine would end the
+    /// first as it began, or hold the second and never start it,
+    /// each after answering that it started.
+    HarnessSpawn,
+    /// A git its harness runs for it outside the sandbox: a push
+    /// where the repository's hooks would be off, any git where the
+    /// repository's own settings name a program or can't be read, and
+    /// one queued whose settings moved since. A session on a machine
+    /// made for the person has each run. On a cloud machine a
+    /// sandboxed command can write those settings and hooks, and git
+    /// would run what they name outside the sandbox.
+    HarnessGit,
+    /// A git of a carry in a tree where a repository's own settings
+    /// can't be put aside. A session on a machine made for the person
+    /// has it run. It guards the same as [`Self::HarnessGit`].
+    HarnessCarryGit,
+    /// A reload of its harness onto a tree, where pi's settings name
+    /// no package for the harness: nothing is swapped. A session on a
+    /// machine made for the person, whose pi takes the harness as a
+    /// package, reloads onto any tree. A cloud machine hands pi the
+    /// harness as a folder, which a reload has no way to swap.
+    HarnessReload,
 }
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 32] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
@@ -159,12 +189,25 @@ impl Kind {
         Self::LendDay,
         Self::LendSpendWatch,
         Self::LendBeside,
+        Self::HarnessSpawn,
+        Self::HarnessGit,
+        Self::HarnessCarryGit,
+        Self::HarnessReload,
     ];
 
+    /// The kind a session's harness says by `name`, where it is one
+    /// the harness itself refuses: no other is taken on a session's
+    /// word, since each of those is counted where this crate refuses
+    /// it.
+    pub fn said(name: &str) -> Option<Self> {
+        let harnesses = |kind: &Self| kind.name().starts_with("harness:");
+        (Self::ALL.into_iter().filter(harnesses)).find(|kind| kind.name() == name)
+    }
+
     /// The name the kind is counted by: where it is refused, the
-    /// worker socket, a link's end or the lend, then what, in lower case letters,
-    /// digits and `:._-` alone and 64 bytes at the most, since a need
-    /// is keyed by it.
+    /// worker socket, a link's end, the lend or a session's harness,
+    /// then what, in lower case letters, digits and `:._-` alone and
+    /// 64 bytes at the most, since a need is keyed by it.
     pub const fn name(self) -> &'static str {
         match self {
             Self::SayIntent => "socket:say-intent",
@@ -195,6 +238,10 @@ impl Kind {
             Self::LendDay => "lend:day",
             Self::LendSpendWatch => "lend:spend-watch",
             Self::LendBeside => "lend:beside",
+            Self::HarnessSpawn => "harness:spawn",
+            Self::HarnessGit => "harness:git",
+            Self::HarnessCarryGit => "harness:carry-git",
+            Self::HarnessReload => "harness:reload",
         }
     }
 
@@ -230,6 +277,10 @@ impl Kind {
             Self::LendDay => &["lend", "day", "cap", "spend"],
             Self::LendSpendWatch => &["lend", "spend", "watch", "budget"],
             Self::LendBeside => &["lend", "worker", "beside", "handed"],
+            Self::HarnessSpawn => &["harness", "spawn", "session", "fence"],
+            Self::HarnessGit => &["harness", "git", "sandbox", "settings"],
+            Self::HarnessCarryGit => &["harness", "carry", "git", "tree"],
+            Self::HarnessReload => &["harness", "reload", "package", "tree"],
         }
     }
 }

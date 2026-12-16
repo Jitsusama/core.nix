@@ -14,6 +14,8 @@ use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with}
 
 // How long a measure waits for its reading of a harness's link.
 mod in_time;
+// A build's file read where its look found it.
+mod read_where_looked;
 
 /// A commit, whole.
 const COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";

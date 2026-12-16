@@ -34,7 +34,7 @@ import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
-import { delivered, type MeshState } from "./mesh.ts";
+import { countLoad, delivered, handedMark, type MeshState } from "./mesh.ts";
 import { ownWindowNow } from "./own-window.ts";
 import type { SensingLoad } from "./sensing.ts";
 import { CARRY_NAME } from "./start.ts";
@@ -97,6 +97,14 @@ export function onRuns(
 		const carried = m.glances.take();
 		f.handedOver(messages);
 		m.damper.handed(messages);
+		countLoad(
+			m,
+			handedMark(
+				waiting.map(({ heed }) => heed),
+				carried.length,
+				false,
+			),
+		);
 		return {
 			message: {
 				customType: NOTED,
@@ -161,6 +169,11 @@ export function onRuns(
 	// Whether a peer is mid-run is part of what others see of it.
 	m.pi.on("agent_start", async () => {
 		runStarted();
+		// A run a note of the mesh asked is another cell's; any other is
+		// counted as this one's own, its person's among them.
+		m.runBy = m.runAsked ? "others" : "own";
+		m.runAsked = false;
+		countLoad(m, { kind: "ran", at: Date.now(), by: m.runBy });
 		// It reads what a waiting reload had put off, so no turn is owed.
 		f.runBegan();
 		m.peer?.setBusy(true);
@@ -183,6 +196,7 @@ export function onRuns(
 	// Each model call: thinking until it answers, and timed for usage.
 	m.pi.on("turn_start", async () => {
 		m.call = { startedAt: Date.now() };
+		countLoad(m, { kind: "called", at: Date.now(), by: m.runBy });
 		m.peer?.setThinking();
 	});
 	m.pi.on("message_update", async (event) => {

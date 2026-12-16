@@ -78,6 +78,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Entries { .. }
         | Action::Messages { .. }
         | Action::Unanswered(_)
+        | Action::Vita(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
             ReceptorAct::Wants(_) | ReceptorAct::Found(_) => Taken::Read,
