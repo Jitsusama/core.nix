@@ -1091,7 +1091,8 @@ while it waits its turn leaves without running.
   the close again with `answered: true`: that goes on where a
   line of theirs stands in its log since the row rose, and is
   refused where none does. Only that a line is there is read,
-  not what it says, so the answer names what was taken
+  not what it says, so the answer and the quest's Journey quote
+  the line taken and say when it was written
   (`endings/answered-in-log.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make

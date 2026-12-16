@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { forgetNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
-import { succeeded } from "../_helpers.ts";
+import { journeyOf, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
 /** What a verb answered, as a refusal says it: nothing where it went. */
@@ -61,7 +61,8 @@ const quest = async () => {
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
-	const readme = join(state.questDir ?? "", "README.md");
+	const dir = state.questDir ?? "";
+	const readme = join(dir, "README.md");
 	await act({ action: "think", kind: "plan", note: "scope" });
 	await act({ action: "draft", title: "The plan" });
 	writeFileSync(
@@ -86,7 +87,18 @@ const quest = async () => {
 			timestamp: Date.now(),
 		});
 	};
-	return { act, id, status, concludes, theyWrite, row, picks, startsAgain };
+	const journey = () => journeyOf(dir);
+	return {
+		act,
+		id,
+		status,
+		journey,
+		concludes,
+		theyWrite,
+		row,
+		picks,
+		startsAgain,
+	};
 };
 
 describe("a close held on a row, in a session with no window", () => {
@@ -122,14 +134,51 @@ describe("a close held on a row, in a session with no window", () => {
 
 		expect(went).toMatchObject({ ok: true });
 		expect(went.ok ? went.message : "").toContain(
-			"Taken as the person's answer to its row: the line of theirs in this session's log since the row rose.",
+			"Taken as the person's answer to its row: the line of theirs in this session's log since the row rose, written ",
 		);
+		expect(went.ok ? went.message : "").toContain(': "yes, conclude it". ');
 		expect(status()).toBe("concluded");
 		expect(row(), "the row stood on over a quest concluded").toBeUndefined();
 		expect(
 			startsAgain().row(),
 			"the row came back at the next start",
 		).toBeUndefined();
+	});
+
+	it("says which line it took and when, to the session and in the Journey", async () => {
+		const { concludes, theyWrite, journey } = await quest();
+		await concludes();
+		theyWrite(`yes,\nconclude it ${"and then some ".repeat(12)}`);
+
+		const went = await concludes(true);
+
+		const taken =
+			/written \d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z: "yes, conclude it (and then some )+and t\.\.\."/u;
+		expect(went.ok ? went.message : "").toMatch(taken);
+		expect(journey()).toMatch(
+			/The person's line to session \S+, written \S+Z, was taken as their answer to the row that held its conclude: "yes, conclude it /u,
+		);
+	});
+
+	it("takes the newest line of theirs, not one from before the row rose", async () => {
+		const { concludes, theyWrite, journey } = await quest();
+		await concludes();
+		theyWrite("hold on");
+		theyWrite("yes, conclude it");
+
+		const went = await concludes(true);
+
+		expect(went.ok ? went.message : "").toContain('"yes, conclude it"');
+		expect(journey()).not.toContain("make it so");
+	});
+
+	it("writes nothing in the Journey where it is refused", async () => {
+		const { concludes, journey } = await quest();
+		await concludes();
+
+		await concludes(true);
+
+		expect(journey()).not.toContain("was taken as their answer");
 	});
 
 	it("is refused where no line of theirs stands since the row rose", async () => {
@@ -170,7 +219,7 @@ describe("a close held on a row, in a session with no window", () => {
 	});
 
 	it("takes a close by id the same way, from a session that put the quest down", async () => {
-		const { act, concludes, theyWrite, status, row } = await quest();
+		const { act, concludes, theyWrite, status, row, journey } = await quest();
 		succeeded(await act({ action: "unload" }));
 		await concludes();
 		expect(row(), "no row was raised").toBeDefined();
@@ -178,6 +227,9 @@ describe("a close held on a row, in a session with no window", () => {
 
 		expect(await concludes(true)).toMatchObject({ ok: true });
 
+		expect(journey()).toContain(
+			'was taken as their answer to the row that held its conclude: "yes, conclude it".',
+		);
 		expect(status()).toBe("concluded");
 		expect(row(), "the row stood on over a quest concluded").toBeUndefined();
 	});

@@ -187,6 +187,21 @@ function personsLines(
 	args: readonly string[],
 	doubted: boolean,
 ): string[] {
+	return personsOwn(branch, args, doubted).map(({ text }) => text);
+}
+
+/** A line of the person's own, and the log entry that holds it. */
+interface TheirLine {
+	readonly text: string;
+	readonly entry: unknown;
+}
+
+/** The person's own lines as {@link personsLines} reads them, each with its entry. */
+function personsOwn(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): TheirLine[] {
 	const kept = handedIn(branch);
 	const starts = [startWords(args), ...kept];
 	let unread = doubted && kept.length === 0;
@@ -200,8 +215,26 @@ function personsLines(
 				takeStartWords({ ...start, later: [...start.later] }, text),
 			)
 			? []
-			: [text];
+			: [{ text, entry }];
 	});
+}
+
+/**
+ * The newest line of the person's own that the log `branch` holds
+ * after its first `place` entries, with the entry that holds it, read
+ * as {@link personSpokeIn} reads the whole of it: nothing where they
+ * wrote none there.
+ */
+export function personsNewestAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): TheirLine | undefined {
+	const before = new Set(branch.slice(0, place));
+	return personsOwn(branch, args, doubted)
+		.filter(({ entry }) => !before.has(entry))
+		.at(-1);
 }
 
 /**

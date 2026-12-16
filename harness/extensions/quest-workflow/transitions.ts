@@ -572,7 +572,7 @@ async function dispatch(
 		case "retire": {
 			const { action } = params;
 			// A line of theirs, where the session says it answers the row.
-			const taken = takenInLog(ctx, action, params);
+			const taken = takenInLog(state, ctx, action, params);
 			if (typeof taken === "object") return taken;
 			const said = (result: QuestResult) =>
 				saidOfTheirLine(result, ctx, action, params, taken);

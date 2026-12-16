@@ -14,10 +14,12 @@
  *
  * What is read is that a line of theirs is there, not what it says:
  * the session says it answers the row, as a window's reader says a
- * typed line is a yes. So the answer names what was taken, and with
- * no such line the call is refused and the row stands. A row they
- * answered by keeping the quest open is their answer, and no line
- * after it is taken for another.
+ * typed line is a yes. So nothing of theirs ends on a word that is
+ * not on the record: the answer and the quest's Journey quote the
+ * line taken and say when it was written, which shows a wrong taking
+ * and gives a reopen its why. With no such line the call is refused
+ * and the row stands. A row they answered by keeping the quest open
+ * is their answer, and no line after it is taken for another.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -27,36 +29,46 @@ import {
 	leftOnItsRow,
 	rowRoseAt,
 } from "../../../lib/guardian/wanted.ts";
-import {
-	personSpokeAfter,
-	personsNewestLine,
-} from "../../../lib/internal/session/person-behind.ts";
+import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { personsNewestAfter } from "../../../lib/internal/session/person-behind.ts";
 import { writtenAt } from "../../../lib/internal/session/word-came-in.ts";
 import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
+import { cutWhole, oneLine } from "../../../lib/mesh/one-line.ts";
 import { logOf } from "../lifecycle.ts";
+import type { QuestState } from "../state.ts";
 import {
+	currentSessionId,
 	type QuestResult,
 	type QuestToolParams,
 	refuse,
 } from "../verbs/shared.ts";
 
-/** What a close that went on a line of theirs says first. */
-const TAKEN =
-	"Taken as the person's answer to its row: the line of theirs in this session's log since the row rose.";
+/** The most of a line of theirs that is quoted, in characters. */
+const MOST_QUOTED = 120;
 
 /** What a held close says last, on a session with no window. */
 const HOW =
 	"Where they answer in a line to this session rather than on the row, say the call again with `answered: true`.";
+
+/** The quests `params` names to conclude or retire by id. */
+function named(params: QuestToolParams): string[] {
+	const ids = (params.id ?? "").split(",").map((id) => id.trim());
+	return [...new Set(ids)].filter((id) => id.length > 0);
+}
 
 /** The acts `params` names to conclude or retire by id, as their rows are kept. */
 function actsOf(
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 ): string[] {
-	const ids = (params.id ?? "").split(",").map((id) => id.trim());
-	return [...new Set(ids)]
-		.filter((id) => id.length > 0)
-		.map((id) => sealActKey(action, id));
+	return named(params).map((id) => sealActKey(action, id));
+}
+
+/** Where the quest `id` is kept: the loaded one's folder, or the one found by its id. */
+function folderOf(state: QuestState, id: string): string | undefined {
+	if (id === state.questId) return state.questDir ?? undefined;
+	return discoverQuests(state.questsRoot).index.quests.get(id)?.dir;
 }
 
 /**
@@ -67,18 +79,21 @@ function actsOf(
  * the seal answers for. Answers the refusal where no row of the
  * session's holds the close, or where no line of theirs stands in
  * its log since a row rose, and what the close says first where the
- * line was taken.
+ * line was taken: the line and when it was written, which each
+ * quest's Journey is told as well.
  */
 export function takenInLog(
+	state: QuestState,
 	session: ExtensionContext,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 ): QuestResult | string | undefined {
 	if (params.answered !== true) return undefined;
 	const acts = actsOf(action, params);
-	const rose = acts.flatMap((key) => {
+	const rose = named(params).flatMap((id) => {
+		const key = sealActKey(action, id);
 		const at = rowRoseAt(session, key);
-		return at === undefined ? [] : [{ key, at }];
+		return at === undefined ? [] : [{ id, key, at }];
 	});
 	if (rose.length === 0) {
 		return acts.some((key) => leftOnItsRow(session, key))
@@ -88,16 +103,27 @@ export function takenInLog(
 				);
 	}
 	const log = logOf(session);
-	const line = personsNewestLine(log);
 	const since = Math.max(...rose.map(({ at }) => at));
 	const place = log.findIndex((entry) => (writtenAt(entry) ?? 0) >= since);
-	if (line === undefined || place < 0 || !personSpokeAfter(log, place)) {
+	const line = place < 0 ? undefined : personsNewestAfter(log, place);
+	if (line === undefined) {
 		return refuse(
 			"No line of the person's stands in this session's log since the row rose, so their answer is read from the row alone: leave it there.",
 		);
 	}
-	for (const { key } of rose) answeredInLine(session, key, line, Date.now());
-	return TAKEN;
+	const written = `${new Date(writtenAt(line.entry) ?? since).toISOString().slice(0, "2026-12-16T22:14".length)}Z`;
+	const quoted = `"${cutWhole(oneLine(line.text), MOST_QUOTED)}"`;
+	const to = currentSessionId(session, undefined) ?? "unknown";
+	for (const { id, key } of rose) {
+		if (!answeredInLine(session, key, line.text, Date.now())) continue;
+		const folder = folderOf(state, id);
+		if (folder === undefined) continue;
+		appendJourneyByPath(
+			folder,
+			`The person's line to session ${to}, written ${written}, was taken as their answer to the row that held its ${action}: ${quoted}.`,
+		);
+	}
+	return `Taken as the person's answer to its row: the line of theirs in this session's log since the row rose, written ${written}: ${quoted}.`;
 }
 
 /**
