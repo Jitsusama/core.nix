@@ -1,0 +1,7 @@
+{
+	"name": "HOST_PATIENCE_MS",
+	"where": "extensions/spend-workflow/bar.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long one ask of the changes' host may take as a run ends, when the bar's reading asks which trunk a machine's build holds. It is the patience a conclude gives the same host: past it the landing reads as not known and no line is said, which costs a telling and never a wrong one."
+}
