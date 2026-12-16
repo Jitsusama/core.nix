@@ -655,13 +655,14 @@ offers `power standby` again, never the bare key or a wake.
   listed again only while some id went unasked or failed for a
   reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
   one refused or answered otherwise at every id. Still silent, it fails as
-  its page said: on, offering `apps` again; another hardware address, as
-  maybe not the TV (a cabled TV gives its Wi-Fi one); else `wake`. One
-  that says some lists them, and says how many ids net didn't learn
-  either way of, refused, cut short or not reached in time. Away from
-  home nothing is asked. They're said with
-  the app on screen first, then those running, then the rest by name.
-  An app not in the list isn't found.
+  its page said: on, offering `apps` again, or refused if each app was,
+  for good; another hardware address (a cabled TV's Wi-Fi one) or
+  standby, `wake`; no power, its look; this machine's network down,
+  said so. One that says some lists them, and says how many ids net
+  didn't learn either way of, refused, cut short or not reached in time.
+  Away from home nothing is asked. They're said with the app on screen
+  first, then those running, then the rest by name. An app not in the
+  list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
   closes it on a DELETE. Away from home, by the record, nothing is

@@ -305,7 +305,10 @@ fn apps() -> Help {
         Exit::NotFound,
         "no device goes by that name or address, or the TV has no such app",
     )
-    .exit(Exit::Refused, "the TV refused to open or close it")
+    .exit(
+        Exit::Refused,
+        "the TV refused to open or close it, or to say any app",
+    )
     .exit(
         Exit::Unavailable,
         "the TV is asleep, off or not saying it's on, isn't what answers, there's no record of \
@@ -313,8 +316,8 @@ fn apps() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "the app didn't stand as asked within 10 s, or net didn't learn either way of an id it \
-         may be",
+        "the app didn't stand as asked within 10 s, net didn't learn either way of an id it may \
+         be, or a TV on said none of its apps",
     )
     .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
