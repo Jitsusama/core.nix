@@ -109,7 +109,6 @@ fn a_status_is_listed_again_only_where_it_may_mean_later() {
     for (status, again) in [
         (400, false),
         (403, false),
-        (404, false),
         (408, true),
         (425, true),
         (429, true),

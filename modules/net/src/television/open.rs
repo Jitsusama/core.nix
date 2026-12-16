@@ -10,6 +10,9 @@
 //! has, so no other id reaches the TV. Its page is then read until it
 //! stands as asked: on screen once opened, no longer running or on screen
 //! once closed.
+//!
+//! Long because naming, proving, sending and settling are one act whose
+//! steps share its types and failures, read in the order they run.
 
 use std::io::ErrorKind;
 use std::net::IpAddr;
@@ -25,7 +28,8 @@ use super::super::{
     allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, found, known,
+    listed, plain_id, url,
 };
 use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
@@ -189,6 +193,36 @@ fn named<'a>(apps: &'a [App], word: &str) -> Vec<&'a App> {
     apps.iter()
         .filter(|app| app.name.to_lowercase() == lower)
         .collect()
+}
+
+/// The ids to ask the TV of for `word`, where the apps the house says
+/// `device` has name it: those, and every id `apps.txt` lists under the
+/// same name, as one of them may be the app running. A row's act, whose
+/// app a look heard, so asks a few apps in about a second, rather than
+/// listing every app for up to `WARMS` under the TV's turn long after the
+/// launcher stopped waiting. None where the house names no such app, as
+/// before a look heard the apps, and the act lists them as before.
+fn heard_ids(device: &Device, word: &str) -> Vec<String> {
+    let apps: Vec<App> = device
+        .television
+        .iter()
+        .flat_map(|said| &said.apps)
+        .map(|app| App {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            running: false,
+            on_screen: false,
+        })
+        .collect();
+    let named = named(&apps, word);
+    let names: Vec<&str> = named.iter().filter_map(|app| listed_as(&app.id)).collect();
+    let alike = known()
+        .filter(|id| plain_id(id) && listed_as(id).is_some_and(|name| names.contains(&name)));
+    let mut ids: Vec<String> = named.iter().map(|app| app.id.clone()).collect();
+    ids.extend(alike.map(str::to_owned));
+    ids.sort();
+    ids.dedup();
+    ids
 }
 
 /// The name `apps.txt` lists the app `id` under, where it lists it.
@@ -498,8 +532,10 @@ fn settled(
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
 /// home, or away before the record says so, the box at the TV's address
-/// is sent nothing unless it gives the TV's own hardware address. It
-/// answers the app it acted on, so a caller needn't match the word again.
+/// is sent nothing unless it gives the TV's own hardware address. Only
+/// the apps a look heard that the word names are asked after, where the
+/// record lists any (`heard_ids`). It answers the app it acted on, so a
+/// caller needn't match the word again.
 pub fn act(
     context: &Context,
     network: &Network,
@@ -522,10 +558,19 @@ pub fn act(
     };
     let (agent, paging, at) = (agent(), paging(PAGED), samsung::url(&address.to_string()));
     let mut waiting = None;
+    let heard = heard_ids(device, word);
     let acted = acted(
         &asking,
         || page(&paging, &at),
-        || listed(context, device, &agent, address, WARMS),
+        || {
+            if heard.is_empty() {
+                return listed(context, device, &agent, address, WARMS);
+            }
+            let ids: Vec<&str> = heard.iter().map(String::as_str).collect();
+            found(&ids, Instant::now() + LISTED, |id| {
+                asked(&agent, address, id)
+            })
+        },
         |app, sending_act| {
             let doing = match sending_act {
                 Act::Open => "opening",
