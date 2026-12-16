@@ -111,9 +111,18 @@ fn rent_of(read: &Value) -> Option<&Map<String, Value>> {
 /// told fixed for good where the agents daemon's reader, which takes
 /// it, only draws a figure that recovers.
 ///
-/// Still wrong: until a run's first pass that works has written, the
-/// last run's collection stands, so a run whose config newly rents and
-/// whose passes fail leaves the measure unmade under its own beat.
+/// Still wrong: the heartbeat vouches for a watch, not for this file.
+/// Until a run's first pass that works has written, the last run's
+/// collection stands under the last run's heartbeat, which is taken
+/// for a quarter hour: a run whose config newly rents leaves the
+/// measure unmade that long, whether its first pass fails or only
+/// waits its turn at the history. The cure is spend-watch's, taking
+/// the last run's files away as a run starts (round 000585, F13).
+/// And a pass whose hours couldn't be summed, written by a watch built
+/// before unread rent was written at all, holds no `rent` either and
+/// reads here as renting nothing. Nothing in that collection tells the
+/// two apart, and no build since writes it, so it is out of reach
+/// except where such a watch runs beside this cadence.
 fn rentless(read: &Value) -> bool {
     let hold = read.get("hold");
     let pass = hold.is_none_or(|hold| hold.as_bool() == Some(false));
@@ -430,16 +439,18 @@ mod tests {
     }
 
     // A collection that didn't read says nothing of whether the config
-    // rents, and neither does a hold that writes no rent and doesn't say
-    // `rents` false, as a watch built before unread rent writes one
+    // rents, and neither does a hold that writes no rent, whatever it
+    // says of `rents`, as a watch built before unread rent writes one
     // (spend-watch's guide; the agents daemon's reader says rent unread
     // there). Taken as renting nothing, the hour made no measure: a miss
     // whose check names the key was then told fixed, and an ask with a
     // fix named closed a day on, the list never seen fresh. They make
     // the measure, unjudged (round 000541, F1, F6, F14, F15, F16, F20,
-    // F21).
+    // F21). Each hold lists its findings as spend-watch's own writing
+    // does, so it is the hold that keeps it from a pass's word and not
+    // the want of a list (round 000585, F9).
     #[test]
-    fn a_collection_unread_or_a_hold_that_says_not_whether_it_rents_is_unjudged() {
+    fn a_collection_unread_and_a_hold_that_holds_no_rent_are_unjudged() {
         let beating = beat();
         for collection in [
             None,
@@ -447,8 +458,10 @@ mod tests {
             Some("[]"),
             Some(r#"{"findings": [{"key": "held"}]}"#),
             Some(r#"{"hold": true}"#),
-            Some(r#"{"hold": true, "rents": true}"#),
-            Some(r#"{"hold": true, "rents": "no"}"#),
+            Some(r#"{"findings": [], "hold": true}"#),
+            Some(r#"{"findings": [], "hold": true, "rents": true}"#),
+            Some(r#"{"findings": [], "hold": true, "rents": "no"}"#),
+            Some(r#"{"findings": [], "hold": true, "rents": false}"#),
         ] {
             let m = listed(collection, Some(&beating), NOW, "WCJQSG");
             let m = m.map(|m| (m.key, m.target, m.behind.len(), m.says));
@@ -465,8 +478,9 @@ mod tests {
     // A pass's collection that holds no rent, under a watch that beats,
     // is a config that rents nothing: no list can go stale there, and no
     // measure is made, where one unjudged each hour would leave the
-    // hour's fall measure unjudged for a week. A pass says `hold` false
-    // or, built before that key, leaves it out.
+    // hour's fall measure unjudged for a week. A pass leaves `hold`
+    // out, since spend-watch writes the key only where it is true; one
+    // that says it false is taken the same.
     #[test]
     fn a_pass_that_holds_no_rent_under_a_beat_makes_no_measure() {
         let beating = beat();
@@ -479,6 +493,34 @@ mod tests {
                 m.map(|m| m.key),
                 None,
                 "{collection:?} made the measure of a list it holds no rent from"
+            );
+        }
+    }
+
+    // The heartbeat vouches to the quarter hour either side of the
+    // clock and no further, whether it is written with a fraction or as
+    // whole seconds. At the bound a pass that holds no rent unmakes the
+    // measure; a second past it, behind or ahead, the measure is made,
+    // unjudged (round 000585, F3, F11).
+    #[test]
+    fn a_beat_vouches_for_a_pass_to_the_quarter_hour_and_not_a_second_past() {
+        let quarter = 15 * 60;
+        for (beat, vouched) in [
+            (NOW.to_string(), true),
+            ((NOW - quarter).to_string(), true),
+            (format!("{}.0", NOW - quarter), true),
+            ((NOW - quarter - 1).to_string(), false),
+            ((NOW + quarter).to_string(), true),
+            ((NOW + quarter + 1).to_string(), false),
+            ((NOW + 16 * 60).to_string(), false),
+        ] {
+            let status = format!(r#"{{"v": 1, "heartbeat": {beat}}}"#);
+            let m = listed(Some(r#"{"findings": []}"#), Some(&status), NOW, "WCJQSG");
+            assert_eq!(
+                m.map(|m| (m.key, m.target)),
+                (!vouched).then(|| (KEY.to_owned(), None)),
+                "a heartbeat of {beat}, read at {NOW}, vouched for a pass past the quarter \
+                 hour, or didn't within it"
             );
         }
     }

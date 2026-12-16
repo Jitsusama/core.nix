@@ -60,7 +60,7 @@ describe("detectInlineBody", () => {
 // told after by the landing review_offer merge says. A merge typed in
 // the shell says none, so he would never hear of it: the one failure
 // that would make him take the rule back. A fenced command is already
-// refused this by the door it reaches GitHub through.
+// refused this where it reaches GitHub.
 describe("a merge typed in the shell", () => {
 	const noHost = {};
 
@@ -86,7 +86,7 @@ describe("a merge typed in the shell", () => {
 	);
 
 	// review_offer reaches github.com alone through gh, so a merge on
-	// another host has no other door and stays open.
+	// another host has no other way to land and stays open.
 	it.each([
 		["GH_HOST=git.example.com gh pr merge 12 --merge", noHost],
 		["gh pr merge 12 --merge --repo git.example.com/o/r", noHost],
@@ -109,6 +109,19 @@ describe("a merge typed in the shell", () => {
 		["gh pr merge 12 --merge --repo o/r", noHost],
 		["gh pr merge https://github.com/o/r/pull/12 --merge", noHost],
 		["gh pr merge 12 --merge", { GH_HOST: "github.com" }],
+		// What the command's words name wins over GH_HOST, as it does to gh.
+		[
+			"GH_HOST=git.example.com gh pr merge https://github.com/o/r/pull/12 --merge",
+			noHost,
+		],
+		[
+			"gh pr merge 12 --merge --repo github.com/o/r",
+			{ GH_HOST: "git.example.com" },
+		],
+		[
+			"gh api --hostname github.com -X PUT repos/o/r/pulls/12/merge",
+			{ GH_HOST: "git.example.com" },
+		],
 	] as const)(
 		"is still refused where the host named is GitHub's own: %s",
 		(command, env) => {

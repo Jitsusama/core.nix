@@ -10,7 +10,8 @@ Piece {
 
     readonly property string ends: Quiet.kept && Quiet.until > 0
         ? Qt.formatDateTime(new Date(Quiet.until), "HH:mm") : ""
-    // The chord that opens the notices, beside the action that does.
+    // The chord that opens the notices, beside the action that does: none
+    // where Super+N opens what needs him next instead (`notices.opens`).
     readonly property var opening: Shortcuts.actions
         .find(action => action.opens === "notices") ?? { chord: [] }
     readonly property int held: Quiet.held.length

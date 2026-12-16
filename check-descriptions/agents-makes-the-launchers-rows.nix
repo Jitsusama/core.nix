@@ -173,9 +173,11 @@
   unread or it holds no hour, Rent said there as unread
   over those notes, or over none where a watch on hold writes no rent and doesn't
   say whether it rents, and nothing of it where spend-watch holds none on a pass
-  or on a hold that says it rents nothing, or the screen is shared, nine checks
+  or on a hold that says it rents nothing, or the screen is shared, ten checks
   in one order each judged as its own source judges, the machines as `system status`
-  does, the node's receptors by the state it says of each, the budgets as
+  does, the links by the node's own word of each, ill only where a machine out of
+  reach has refused it, with what dropped in the day said there and on a machine's
+  page, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
   headlines say, watched only while Health or Agents' top is on screen, Spec saying
   how many readings nothing counts yet under no tick with cadence's phrase in its

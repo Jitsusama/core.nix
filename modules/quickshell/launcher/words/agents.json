@@ -867,7 +867,12 @@
       "in": "agents:health",
       "name": "Links",
       "term": "Agents/link",
-      "said": { "good": "all up", "down": "{count} down" }
+      "said": {
+        "good": "all up",
+        "down": "{count} down",
+        "refused": "{count} refused",
+        "dropped": "{count} dropped today"
+      }
     },
     { "id": "agents:health:queue", "in": "agents:health", "name": "Queue", "term": "Machine/queue" },
     {

@@ -25,9 +25,9 @@ use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
-    BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
-    UNTESTED, WORLD_HERE, apps, causes, childless_of, heavy, held_for_good, held_unseen, rounds,
-    ruled, site, spared, to_see, uncarried, wear, worst,
+    BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, SAID_AGAIN, UNRUN, UNSEEN,
+    UNTAKEN, UNTESTED, WORLD_HERE, apps, causes, childless_of, heavy, held_for_good, held_unseen,
+    rounds, ruled, site, spared, to_see, uncarried, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late, as the queues say it,
@@ -1691,6 +1691,15 @@ fn unheld(key: &str, measures: &[Measure]) -> bool {
         || (key == rounds::KEY && measures.iter().any(rounds::too_few))
 }
 
+/// The measures the hour still judges and asks no one of now, though it
+/// once filed an ask of each: the pains he had to say again, which led
+/// the drag until 16 December (see `drag`). The hour files no ask of
+/// that row again, so one filed before was held to a fix nobody is asked
+/// for: it closed only a week after the row came back in, and a day
+/// with one said again inside that week opened it anew, red and owed,
+/// to go late beside its owner for good (round 000591, F1, F20).
+const UNASKED: [&str; 1] = [SAID_AGAIN];
+
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
 /// keyed `measure`, whose lines' owner follows it.
 fn of_measure(key: &str, measure: &str) -> bool {
@@ -1722,7 +1731,8 @@ fn runs_counted(entry: &Entry, measures: &[Measure]) -> bool {
 
 /// Closes each ask of the hour's in `ledger` that is answered at `now`. A
 /// line asked of no one closes whatever holds it, and an ask of a measure
-/// cadence retired, or still shows and holds to nothing, closes too. An
+/// cadence retired, or still shows and holds to nothing or asks no one
+/// of, closes too. An
 /// ask of heavy runs closes once they're counted (`runs_counted`). A line
 /// whose subject is gone closes with
 /// nothing to show, but one held to a fix shown whose fix was named
@@ -1750,6 +1760,13 @@ fn close_the_answered(
                 eprintln!(
                     "cadence: {} asks of a measure the hour holds to nothing now, so it is \
                      closed",
+                    one_line(&e.key)
+                );
+                e.open = false;
+            }
+            Some(key) if UNASKED.contains(&key) => {
+                eprintln!(
+                    "cadence: {} asks of a measure the hour asks no one of now, so it is closed",
                     one_line(&e.key)
                 );
                 e.open = false;
@@ -2158,6 +2175,20 @@ mod tests {
         assert!(
             !asked_whole(&unowned),
             "a measure owned by no one may be laid"
+        );
+        // A clean measure whose every line ends at the mark names no
+        // one and files no ask, so no owner line may lay it either
+        // (round 000591, F7).
+        let mut ownerless = measure(
+            "clean:core.nix:suppressions",
+            Class::Clean,
+            12.0,
+            Some(10.0),
+        );
+        ownerless.behind = vec!["a.rs · ".to_owned()];
+        assert!(
+            !asked_whole(&ownerless) && filed(&ownerless, None, None).is_empty(),
+            "a clean measure whose lines name no one, which files no ask, may be laid"
         );
         for key in [causes::KEY, FINDINGS, UNTESTED, ruled::KEY] {
             assert!(
@@ -3955,6 +3986,36 @@ mod tests {
         );
     }
 
+    /// The pains he had to say again led the drag until 16 December, so
+    /// a ledger may hold an ask of them open. The hour files none of that
+    /// row now and still judges it, so nothing else closed the ask but a
+    /// week back in, and a day with one said again opened it anew. The
+    /// hour closes it whatever the row reads, and keeps the open pains'
+    /// ask beside it (round 000591, F1, F20).
+    #[test]
+    fn an_ask_of_the_pains_said_again_filed_while_they_led_is_closed() {
+        let open_pains = measure("pains-open", Class::Pains, 3.0, Some(0.0));
+        let again = measure(SAID_AGAIN, Class::Pains, 2.0, Some(0.0));
+        let hour = [open_pains, again];
+        let mut ledger = Vec::new();
+        file(&mut ledger, &hour, "2026-12-15", 1000);
+        let mut before = ledger[0].clone();
+        before.key = format!("hour:{SAID_AGAIN}");
+        ledger.push(before);
+        file(&mut ledger, &hour, "2026-12-15", 4600);
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.key.as_str())
+            .collect();
+        assert_eq!(
+            open,
+            ["hour:pains-open"],
+            "an ask of the pains said again, which the hour asks no one of now, stayed \
+             open while the row was past its target, or the open pains' ask closed"
+        );
+    }
+
     /// On 6 December the median of the two merges of 213 with a record
     /// asked the orchestrator about rounds no change had taken. Unjudged
     /// for want of records, the measure is still made, so that ask could
@@ -4394,12 +4455,27 @@ mod tests {
             Some(10.0),
         );
         plain.behind = vec!["x.rs".to_owned()];
+        // The other median of changes, said with no owner, waits for
+        // its figure as the first does (round 000591, F8).
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            90.0,
+            Some(60.0),
+        );
+        slow.behind = vec!["aaa1111 Idle tells: 95 min".to_owned()];
         let mut ledger = Vec::new();
-        file(&mut ledger, &[plain], "2026-12-06", 1000);
+        file(&mut ledger, &[plain, slow], "2026-12-06", 1000);
+        let mut due: Vec<(&str, i64)> = ledger.iter().map(|e| (e.key.as_str(), e.due)).collect();
+        due.sort_unstable();
         assert_eq!(
-            ledger.iter().map(|e| e.due).collect::<Vec<_>>(),
-            [1000 + DAY],
-            "a whole ask of a clean measure that is no median of changes isn't due in a day"
+            due,
+            [
+                ("hour:clean:core.nix:edit-to-merge", 1000 + RULED_DUE),
+                ("hour:clean:core.nix:suppressions", 1000 + DAY),
+            ],
+            "a whole ask of a clean measure that is no median of changes isn't due in a day, \
+             or the whole ask of the median of minutes isn't due in a week"
         );
     }
 

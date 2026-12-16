@@ -13,6 +13,8 @@
   "launcher/ForYouFilter.js"
   "launcher/ForYouGone.js"
   "launcher/ForYouKeys.js"
+  "launcher/LetterPile.qml"
+  "launcher/Letters.js"
   "launcher/LookCopies.js"
   "launcher/LookForm.js"
   "launcher/LookStands.js"

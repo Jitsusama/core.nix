@@ -23,23 +23,22 @@
  * one thing. A change no node tells of is looked at as before.
  */
 
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type {
 	BoundTarget,
 	Change,
 	ChangeRef,
 } from "../../lib/core/review/index.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
 import { areasOf } from "../../lib/internal/session/changed-areas.ts";
 import { undoOf } from "../../lib/internal/session/landing-undo.ts";
 import { sayClosed, sayLanded } from "../../lib/internal/session/landings.ts";
+import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
 import {
-	isSaidNoticeKind,
-	type SaidNoticeKind,
-} from "../../lib/internal/session/notice-kind.ts";
-import { writeWhole } from "../../lib/internal/write-whole.ts";
+	keepQueuedIn,
+	type Queued,
+	queuedFile,
+	queuedIn,
+} from "../../lib/internal/session/queued-notes.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
 import { changeSense, changeStillOpen } from "../../lib/mesh/sensed-change.ts";
 import { changedPaths } from "./changed-paths.ts";
@@ -90,19 +89,6 @@ export const QUEUED_SENSED_MS = 30 * 60_000;
 /** How long a change may sit queued before it is let go. */
 export const QUEUED_FOR_MS = 7 * 24 * 60 * 60_000;
 
-/** A change sent to a queue, and the line its merge carries. */
-export interface Queued {
-	readonly change: ChangeRef;
-	/** When it was sent, as an ISO time. */
-	readonly since: string;
-	/** What it means to the session's person, when the merge said. */
-	readonly person?: string;
-	/** Which of their kinds of notice its landing is, when the merge said. */
-	readonly noticeKind?: SaidNoticeKind;
-	/** What undoes it, where the merge said a revert is not the whole of it. */
-	readonly undo?: string;
-}
-
 /**
  * What a look at a queued change finds of it, with the files its diff
  * touched once it has merged, when that could be read.
@@ -114,38 +100,16 @@ export type Seen =
 			})
 	| null;
 
-/** Where this session keeps what it queued. */
-function queuedFile(session = sessionKey()): string {
-	const name = session.replace(/[^A-Za-z0-9-]/g, "_");
-	return join(stateDir("review"), "queued", `${name}.json`);
-}
-
-function isQueued(value: unknown): value is Queued {
-	if (typeof value !== "object" || value === null) return false;
-	const { change, since } = value as Record<string, unknown>;
-	return (
-		typeof since === "string" &&
-		typeof change === "object" &&
-		change !== null &&
-		typeof (change as Record<string, unknown>).label === "string"
-	);
-}
-
-/** What this session has queued and not yet seen land. */
+/**
+ * What this session has queued and not yet seen land, read from its
+ * own file among every session's (lib/internal/session/queued-notes.ts).
+ */
 export function queuedHere(): Queued[] {
-	try {
-		const read: unknown = JSON.parse(readFileSync(queuedFile(), "utf8"));
-		return Array.isArray(read) ? read.filter(isQueued) : [];
-	} catch {
-		// Nothing queued yet, or a file a crash cut short: nothing to watch.
-		return [];
-	}
+	return queuedIn(queuedFile(sessionKey()));
 }
 
 function keep(list: readonly Queued[]): void {
-	const file = queuedFile();
-	if (list.length === 0) rmSync(file, { force: true });
-	else writeWhole(file, JSON.stringify(list));
+	keepQueuedIn(queuedFile(sessionKey()), list);
 }
 
 /** Note a change sent to a queue, so it is said landed once it merges. */

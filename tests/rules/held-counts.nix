@@ -458,15 +458,34 @@
 # for either end would not show, as none showed that a branch's door in
 # Code stands behind rows the launcher never lists: VM tests' lines rose
 # by 52, and what is held by as many, to 49776.
-# A branch's Its Cell in Code is pressed once Switch Branch lists its
-# branches: the rows are git's and the programs daemon's, served only
-# while the shell asks them ahead, which the Qt case, making a branch's
-# row by hand, never showed: VM tests' lines rose by 50, and what is
-# held by as many, to 49826.
+# Super+N opening what needs Joel next is his default, and that the real
+# chord with the option unset opens a session's ask, a meeting begun and
+# a battery about to go, each by itself, shows only with niri's bind, a
+# node holding a session, the calendar and a battery together: the one
+# case of it rose VM tests' lines by 138, and what is held by as many, to
+# 49914. Twelve of them say how far into the meeting's five minutes each
+# wait is and count what of Joel's reached the session, so a slow builder
+# and a late answer each read as what they are. Which letter opens, what
+# it says and what each key does are held under it, in Qt's engine and
+# the offscreen shell.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
 # asserts another: repeated lines fell to the 37726 counted with it.
+# On 16 December VM tests' lines are held a block of 1500 above the 49914
+# counted, at 51414, by the velocity cell's ruling: ten changes in a day
+# each raised the one figure, any two of them clashed in git, and the
+# later ran every VM test it names again. Until the figure is counted
+# from the tree against a typed ceiling, a change that adds or removes VM
+# tests' lines and stays under it edits nothing here, neither the figure,
+# its day nor this comment, and says in its pull request's words why only
+# a VM shows the thing; the check's line saying to lower the figure is
+# left unheeded for this count meanwhile. One that would pass the figure
+# says so to the figure's reviewer, who raises it. Its day is 18
+# December, when the figure comes back to the count, so no day's record
+# before then lowers code-health's target under the block. Undoing the
+# block sets the figure to the day's count rather than reverting this,
+# which would leave main over it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -483,11 +502,11 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49826;
+    vm-test-lines = 51414;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-16";
+    vm-test-lines = "2026-12-18";
   };
 }
