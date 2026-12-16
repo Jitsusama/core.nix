@@ -350,6 +350,11 @@ function namesOf(names: readonly string[]): string {
 /** What `timed` says first of a command it stopped. */
 const STOPPED = "git was stopped after ";
 
+/** Whether `result` is of a command `timed` stopped. */
+export function wasStopped(result: ExecResult): boolean {
+	return result.stderr.startsWith(STOPPED);
+}
+
 /**
  * What git said of why it failed, for an arrival line: that it was
  * stopped, what its transport said first, such as ssh's "Could not
