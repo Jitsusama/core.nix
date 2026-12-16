@@ -2000,7 +2000,16 @@ one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `booted` is when it booted
+can't be read is `null`, never a guess. On Linux a node reads its
+power supplies and its accelerators' drivers once in half a minute
+each, by the kernel's clock that goes on through sleep, and says
+what it read last to each measure made between, so `power` and
+`accelerators` may be half a minute old and the length of their
+reading. Only a whole listing is kept: one that couldn't be made,
+that had an entry, a card's driver or a file past reading, a
+peripheral's own battery's aside, or that found no accelerator is
+said as it was found and read again at the next measure. Its
+`booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came
 and went since over each interface a default route of its leaves by,

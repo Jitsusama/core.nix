@@ -27,7 +27,9 @@ static DRIVEN: KeptFor<Vec<Accelerator>> = KeptFor::new(KEPT);
 /// How long this machine has been up, its sleep counted, as the
 /// kernel's clock of it says.
 fn up() -> Duration {
-    todo!("the clock a measure reads by: its case comes first")
+    let up = rustix::time::clock_gettime(rustix::time::ClockId::Boottime);
+    let seconds = u64::try_from(up.tv_sec).unwrap_or_default();
+    Duration::new(seconds, u32::try_from(up.tv_nsec).unwrap_or_default())
 }
 
 /// Each power supply the kernel lists, or none where it can't list
@@ -53,8 +55,16 @@ fn supplies_by(
     folder: &Path,
     clock: impl Fn() -> Duration,
 ) -> Option<Vec<linux::Supply>> {
-    let _ = (kept, folder, clock);
-    todo!("the supplies kept for their span: their cases come first")
+    let mut torn = None;
+    let whole = kept.or_read(clock, || {
+        let (supplies, whole) = listed(folder)?;
+        if whole {
+            return Some(supplies);
+        }
+        torn = Some(supplies);
+        None
+    });
+    whole.or(torn)
 }
 
 /// [`accelerators`], the graphics processors listed under `drm` and
@@ -72,8 +82,18 @@ fn accelerators_by(
     accel: &Path,
     clock: impl Fn() -> Duration,
 ) -> Vec<Accelerator> {
-    let _ = (kept, drm, accel, clock);
-    todo!("the drivers kept for their span: their cases come first")
+    let mut unkept = Vec::new();
+    let whole = kept.or_read(clock, || {
+        let (mut found, graphics) = drivers(drm, "card", AcceleratorKind::Gpu);
+        let (neural, rest) = drivers(accel, "accel", AcceleratorKind::Npu);
+        found.extend(neural);
+        if graphics && rest && !found.is_empty() {
+            return Some(found);
+        }
+        unkept = found;
+        None
+    });
+    whole.unwrap_or(unkept)
 }
 
 /// Each power supply the kernel lists under `folder` now, and whether
