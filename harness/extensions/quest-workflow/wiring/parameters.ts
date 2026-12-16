@@ -183,7 +183,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	field: Type.Optional(
 		Type.String({
 			description:
-				"find: the date since/until read: started, updated (default), due or eta.",
+				"find: the date since/until read: started, updated (default), due or eta (each a date the person passed in, never a session's own).",
 		}),
 	),
 	refType: Type.Optional(
