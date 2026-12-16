@@ -71,6 +71,9 @@ says no `held`. A pi host ends no session because its tender's
 connection to the node closed: only the tender's connection to the
 host says whether the session is tended.
 
-The word is said at the node's own socket alone. KNOWN WRONG: the
-worker socket takes no `Tends`, so on a machine whose sessions run
-as another account than its node a tended session says no `held`.
+The word is said at the node's own socket or, on a machine whose
+sessions run as another account than its node, at its worker socket
+(The Worker Socket), in the same words and into the one table: a
+session tended through either is refused a second tender through
+the other. No link carries the tie, so only this machine's node
+says the session `held`.

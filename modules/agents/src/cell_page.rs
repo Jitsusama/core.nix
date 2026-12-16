@@ -39,8 +39,8 @@ use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_row, cells_place, clock, delivered, drawer, figures, last_spoke, mission, page,
-    ready, surveyed,
+    answered, cell_ask, cell_row, cells_place, clock, delivered, drawer, figures, last_spoke,
+    mission, page, ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -249,6 +249,9 @@ impl<'a> Page<'_, 'a> {
         let full = figures::fullness(usage);
         let mut part = self.part(PART, PART, side);
         part["glyph"] = json!(words.part_glyphs.word("cells"));
+        if let Some(note) = cell_ask::note(self.realm, self.cell) {
+            part["note"] = json!(note);
+        }
         if full > 0.0 {
             // A bar draws a share, and warns of what it draws: a context
             // four-fifths full, whatever its cell's standing wears.
@@ -1051,6 +1054,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     {
         facts.push(json!({"name": waits, "said": held}));
     }
+    cell_ask::laid(&mut drawn, cell.session, &words.names);
     if let Some(at) = last_spoke::at(cell.session, realm.now_ms) {
         last_spoke::laid(&mut drawn, &words.names, at);
     }

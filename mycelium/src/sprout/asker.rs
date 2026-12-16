@@ -27,6 +27,13 @@ const OF_A_LINK: &str = "a sprout that says a cell asks it is of words, and this
                          link alone, so nothing was started: say what the work is in words, \
                          the link among them, or leave the asker out";
 
+/// Why a sprout is refused that names its asker and asks for a
+/// session with no screen of pi's: nothing yet draws a cell's
+/// session that pi doesn't.
+const WITH_NO_SCREEN: &str = "a sprout that says a cell asks it starts a session pi draws, and \
+                              this one asks for no screen of pi's, so nothing was started: \
+                              leave `screen` out, or leave the asker out where the person asks";
+
 /// The cell `sprout` says asks it, where it says one. The node's own
 /// socket proves no asker, so this is its asker's word alone: it only
 /// lowers what the words may ask, from the person's to a peer's, and
@@ -36,8 +43,8 @@ const OF_A_LINK: &str = "a sprout that says a cell asks it is of words, and this
 ///
 /// When the asker is no address ([`crate::forage::is_address`]), is
 /// said with what the person typed or that they are behind the
-/// sprout, or the sprout is of a link alone (`seed`): each in one
-/// line that ends on a way.
+/// sprout, or with no screen of pi's, or the sprout is of a link
+/// alone (`seed`): each in one line that ends on a way.
 pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str>, Refusal> {
     let Some(cell) = sprout.asker.as_deref() else {
         return Ok(None);
@@ -46,6 +53,8 @@ pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str
         NO_ADDRESS
     } else if sprout.behind || sprout.typed.is_some() {
         WITH_THE_PERSONS
+    } else if sprout.screen.is_absent() {
+        WITH_NO_SCREEN
     } else if matches!(seed, Seed::Link(_)) {
         OF_A_LINK
     } else {

@@ -40,6 +40,26 @@ were built and checked on a main that was gone. A fetch that
 fails leaves the start as it was and, for `branch` and `rebase`,
 says why.
 
+Git keeps one checkout per branch, so a `tree` asked at a branch
+another checkout of the repository has checked out, as the main
+checkout has `main`, is cut on a new branch of the session's own
+made from it, and the answer's first line says so: which checkout
+holds the branch, the new branch's name and what it was made from.
+The new branch is named by the purpose (`fix-410` for "Fix 410"),
+and starts from the remote's branch where the checkout's own is only
+behind it, else from the checkout's branch, whose commits the remote
+lacks. `from` names the start outright, with `branch` the new name,
+which is how a session gives the branch the name its convention
+asks, an owner before a slash: the purpose's words carry none.
+The cut is refused, before git is asked, where the purpose makes no
+name or one past 40 characters, or the name is a branch the clone
+or origin already has, unless it is the tree this ask cut before,
+which is handed over. Each refusal gives both words to ask again
+with, `from` naming the remote's branch where that is the start. On 16 December seven such asks on one cloud
+machine went to git and came back «'main' is already used by
+worktree at ...», with a remedy naming a parameter `tree` did not
+take (`lib/core/work/beside-held.ts`).
+
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
 forward, when every commit on it is in that start. Staged and unstaged
@@ -812,7 +832,8 @@ holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that
 run, out of the idle rules below too, since those can take a tree
-the ended rules keep. The node's word only ever keeps: a reader that
+the ended rules keep. Of a tree whose sessions all read as ended
+here the node's word only ever keeps: a reader that
 is missing, too old to know the ask, refuses, runs past twenty
 seconds or answers what isn't read here changes nothing, an answer
 is taken whole or not at all, and the trees are judged as before.
@@ -821,6 +842,57 @@ The log line's `node` counts the trees kept, as `runs`, `parked`,
 `unknownAsBefore`, and in `unread` why a reader wasn't read, down to
 the line and word of an answer. `tidy` and `reclaim` keep by the
 same word and say nothing of an unread node.
+
+The other way, a session this machine's records alone still count
+stops counting once the node says it ended. A record left open by a
+crash, one lost within the day and one parked before a boot each
+named a session live, and its folder a session's, whatever the node
+knew. Such a session now counts by the mesh or a host's roster
+alone: a session either shows is never passed over, and the node is
+not asked on its account. The word is held to what frees a claimed
+tree below: every node answered whole, at the socket and by the
+reader such a word is asked through, the owner's switch is on, no
+answer holds a record that names no tree, and the session is named
+by a record the node says `free`, each of its ends watched leaving.
+Any other line takes it back that says it runs, is parked or was
+carried, that notes its end by fewer rules, or that names it ended
+and is kept by nothing but that end, as a node keeps a record
+through its own wait: another realm's node may have seen it end
+again since. A process standing in the tree, an open file and a
+live session's folder keep a tree as before, and the tree then goes
+by the rules for any ended tree, so work is put aside, never
+removed.
+
+No node, a node that says nothing, a reader that fails or the
+switch off frees nothing, and neither does a Mac: on a machine that
+lays no worker socket a word frees only on Linux, since nothing
+shows another system's fence keeps a command from serving a socket
+in a node's place (`node-word-frees.ts`). On 16 December a Mac held 44 work
+trees, 8,978 MiB, for sessions its node said had ended, and they
+stay until a Mac can be asked so. The day a lost session keeps its
+trees is then the node's, counted from the end it saw, where the
+record's ran from when the loss was noticed. The branches the sweep
+keeps noted for such a session are let go with it, as for any
+session no longer live. One thing is not ruled out: a realm whose
+node has no socket standing is not asked, so a session recorded
+there and ended under another realm's node is passed over on that
+node's word alone.
+
+The word is heard once a run and kept for it. Each sign may start
+the hearing only at its own first asking, which a run makes before
+any record's lock; a later asking, and every asking for a tree
+about to go, answers from what was heard, so no reader runs under a
+lock, and a run that heard nothing passes over nothing. The word
+knows nothing later than its asking: a record written since, as a
+running session writes its own each minute and a restore or a wake
+at once, counts whatever the word says. The log line's `nodeEnded`
+says how many `sessions` stopped counting so and the `first` five
+by id, those a tree taken that run was cut for before the rest;
+where a record alone counted a session and the word couldn't be
+used, it says why in `unfreed`. `tidy` and `reclaim` read the same
+signs and say no such line; a release and the look at trees git
+can't read ask of a tree about to go only, and so never ask the
+node.
 A tree a live quest claims until spent stayed for as long as the
 quest lived where its branch was on no remote, though every session
 it was cut for had ended. The node's reader says a record `free`

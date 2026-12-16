@@ -5,15 +5,18 @@
 //! or a session began in.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::{Admitted, Kept, Starts};
 use crate::declared::Kind;
 use crate::wire::By;
 
 /// Who started each session a node's book of starts names, as
-/// [`super::Starts::starters`] read it.
+/// [`super::Starts::starters`] read it: the book's own reading,
+/// shared with whoever else asked since a line last changed, and
+/// copied only where a hold is taken from it ([`Self::but_shared`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Starters(pub(super) BTreeMap<(String, String), String>);
+pub struct Starters(pub(super) Arc<BTreeMap<(String, String), String>>);
 
 impl Starters {
     /// The cell that started the session held as `held` on `machine`, if
@@ -32,6 +35,14 @@ impl Starters {
         (self.0.iter())
             .filter(move |(_, by)| by.eq_ignore_ascii_case(starter))
             .map(|((machine, held), _)| (machine.as_str(), held.as_str()))
+    }
+
+    /// Whether these are the very reading `other` is, and no copy of
+    /// it: so whoever made something of a reading knows, reading no
+    /// start, that it is still what the book says.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
 
     /// These starters but for each hold that more than one of `claims`,
@@ -139,9 +150,9 @@ impl Admitted {
 }
 
 /// What each session a node's book of starts names, as
-/// [`super::Starts::named`] read it.
+/// [`super::Starts::named`] read it, shared as [`Starters`] are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Named(pub(super) BTreeMap<(String, String), Naming>);
+pub struct Named(pub(super) Arc<BTreeMap<(String, String), Naming>>);
 
 impl Named {
     /// What the start of the session held as `held` on `machine` named of
@@ -162,20 +173,29 @@ impl Named {
 }
 
 /// `booked` but for each hold that more than one of `claims`, each a
-/// living session's machine and hold, names.
-fn unshared<'a, V>(
-    booked: &mut BTreeMap<(String, String), V>,
+/// living session's machine and hold, names. The reading is the
+/// book's own, which others hold too, so it is copied, and only
+/// then, where it names such a hold: none is taken from the book's.
+fn unshared<'a, V: Clone>(
+    booked: &mut Arc<BTreeMap<(String, String), V>>,
     claims: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) {
     let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for claim in claims {
         *claimed.entry(claim).or_default() += 1;
     }
-    booked.retain(|(machine, held), _| {
-        claimed
-            .get(&(machine.as_str(), held.as_str()))
-            .is_none_or(|claimants| *claimants < 2)
-    });
+    let shared: Vec<(String, String)> = (claimed.into_iter())
+        .filter(|(_, claimants)| *claimants > 1)
+        .map(|((machine, held), _)| (machine.to_owned(), held.to_owned()))
+        .filter(|hold| booked.contains_key(hold))
+        .collect();
+    if shared.is_empty() {
+        return;
+    }
+    let booked = Arc::make_mut(booked);
+    for hold in &shared {
+        booked.remove(hold);
+    }
 }
 
 impl Kept {
