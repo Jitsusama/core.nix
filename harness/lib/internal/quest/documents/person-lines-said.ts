@@ -20,12 +20,15 @@ import { appendJourneyByPath } from "./append-journey.ts";
 import {
 	cameSaidOf,
 	countLines,
+	countMarks,
 	type Dropped,
 	type KeepInto,
 	type KeptLine,
 	type LinesCount,
 	type Live,
 	linesSaid,
+	marksSaid,
+	nodeSaidOf,
 	readLines,
 	setLineState,
 	stateSaid,
@@ -69,13 +72,16 @@ export type LinesAnswer =
 const given = (said: string | undefined) =>
 	said === undefined || said.trim() === "" ? undefined : said.trim();
 
-/** A line as a listing says it: its sum, how it came, what stands, the words. */
+/**
+ * A line as a listing says it: its sum, how it came, what stands, what
+ * a machine's node said of it, the words.
+ */
 function listed(line: KeptLine, state: string): string {
 	const words = line.words
 		.split("\n")
 		.map((row) => `    ${row}`)
 		.join("\n");
-	return `${line.sha.slice(0, SUM_SHOWN)} · ${line.at} · ${cameSaidOf(line)} · ${state}\n${words}`;
+	return `${line.sha.slice(0, SUM_SHOWN)} · ${line.at} · ${cameSaidOf(line)} · ${state} · ${nodeSaidOf(line)}\n${words}`;
 }
 
 /** Read the lines the quest at `questDir` holds. */
@@ -101,7 +107,7 @@ function read(quest: string, questDir: string, limit: number): LinesAnswer {
 		.map((line) => listed(line, stateSaid(held.states.get(line.sha))))
 		.join("\n\n");
 	return {
-		said: `${quest}. ${sentence} Each as he typed it, those with nothing live first:\n\n${each}${more}\n\n${HOW}`,
+		said: `${quest}. ${sentence} ${marksSaid(countMarks(held))} Each as he typed it, those with nothing live first:\n\n${each}${more}\n\n${HOW}`,
 		count,
 	};
 }

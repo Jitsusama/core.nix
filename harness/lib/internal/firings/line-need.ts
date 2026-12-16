@@ -12,6 +12,14 @@
  * (`lib/internal/session/own-lines.ts`) against the lines judged and
  * carried needs no session's log and keeps no word of his here.
  *
+ * A third count is the node's word of a line: whether the machine's
+ * node, asked, holds its mark as typed at a pi's own terminal
+ * (`lib/mesh/typed-mark.ts`). Its condition holds at every line the
+ * road asks the node of, and it fires where the node holds the line's
+ * own mark; where it doesn't, the row says why. No notice is worded
+ * for its silence: a machine whose node is from before marks would
+ * raise one on every day until its node is replaced.
+ *
  * What judged a line says what came of it on the session's bus, and
  * the firings workflow keeps it: neither imports the other.
  */
@@ -25,6 +33,12 @@ export const LINE_JUDGE = "line-judge";
 
 /** The need's name in the machine's file. */
 export const LINE_NEED = "line-need";
+
+/** The node's word's name in the machine's file. */
+export const LINE_MARK = "line-mark";
+
+/** The mechanisms whose holdings are said here. */
+const COUNTED: readonly string[] = [LINE_JUDGE, LINE_NEED, LINE_MARK];
 
 /** The channel a line's counts are said on. */
 const LINE_COUNTED = "agentic-harness.pi/firings/line-counted";
@@ -61,7 +75,7 @@ export function onLineCounted(
 	return bus.on(LINE_COUNTED, (data) => {
 		if (!isRecord(data)) return;
 		const { at, mechanism, fired, session, why, ref, kept } = data;
-		if (mechanism !== LINE_JUDGE && mechanism !== LINE_NEED) return;
+		if (typeof mechanism !== "string" || !COUNTED.includes(mechanism)) return;
 		if (typeof at !== "string" || typeof session !== "string") return;
 		if (typeof fired !== "number") return;
 		const done = listener({

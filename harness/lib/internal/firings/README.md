@@ -24,7 +24,8 @@ says why, which mechanisms are counted and the file's format.
   firing, read from the record the selection leaves on a compaction's
   entry: whether it was asked what to quote, and whether it had a
   classifier to choose with.
-- **`line-need.ts`**: the two counts of a line the person typed,
-  whether it was judged and whether one that asks beyond its session
-  went as a need, and the channel `line-needs-workflow` says each on
+- **`line-need.ts`**: the three counts of a line the person typed,
+  whether the machine's node holds its mark, whether it was judged
+  and whether one that asks beyond its session went as a need, and
+  the channel `line-needs-workflow` says each on
   for `firings-workflow` to keep.
