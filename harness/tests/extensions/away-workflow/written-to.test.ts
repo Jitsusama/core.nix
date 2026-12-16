@@ -104,6 +104,8 @@ function session() {
 		ends: (text: string) => here.settled(ctx as never, text),
 		/** Their line arrives, written now or `minutes` ago. */
 		writes: (minutes = 0) => here.wrote(Date.now() - minutes * MINUTE),
+		/** The line `text` asks on, where that is an ask said for the first time. */
+		anew: (text: string) => here.asksAnew(text),
 		/** A run ends that is not judged here: one stopped. */
 		stops: () => here.passed(),
 		/** A run their absence judges rests blocked on `text`. */
@@ -342,6 +344,20 @@ describe("the reply to a line written to an ask", () => {
 		expect(after.since).toBe(new Date(T0 + 2 * MINUTE).toISOString());
 		expect(after.firstSince).toBe(new Date(T0).toISOString());
 		expect(after.writtenTo).toBeUndefined();
+	});
+
+	// A first ask is sent back once before it reaches them, and one
+	// that stands is not (settle-first.ts).
+	it("is no first ask where it ends on the ask they wrote to, and is one on another", () => {
+		const { later, ends, writes, anew } = session();
+		ends(WHOLE);
+		const other = "Done that.\n\nNeeds you: which room carries the release?";
+		expect(anew(other), "while it stands unwritten").toBeUndefined();
+		later(1);
+		writes();
+
+		expect(anew(`Here is where we are.\n\n${WHOLE}`)).toBeUndefined();
+		expect(anew(other)).toBe("which room carries the release?");
 	});
 
 	it("carries no mark onto an ask said over the one they wrote to", () => {

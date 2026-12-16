@@ -539,7 +539,9 @@ than before. Every first ask is sent back, whatever it asks for,
 since reading the line for what kind of decision it is would guess.
 
 A reply that says again an ask already standing is left alone, in
-whatever words, and so are a `Blocked:` line, a run you stopped, a
+whatever words; one you have written to stands only on its own
+line, so the reply to you that asks on another is a first ask. Left
+alone too are a `Blocked:` line, a run you stopped, a
 session nobody is at, one a move waits for, and every run while you
 are away. Anything you type withdraws a send-back not yet said. Each
 send-back leaves an `away-settle-first` entry in the session's log,

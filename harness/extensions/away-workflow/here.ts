@@ -145,6 +145,8 @@ export interface HereWants {
 	 * once before it is said (settle-first.ts). Nothing while one
 	 * stands, whatever its line, since a run a peer woke says it again
 	 * in other words; an answer listed as unseen is no such question.
+	 * A question their line was written to stands only on its own
+	 * line: the reply to them that asks on another asks anew.
 	 */
 	asksAnew(text: string): string | undefined;
 	/**
@@ -428,9 +430,15 @@ export function hereWants(
 		},
 		asksAnew(text) {
 			const standing = wanting.standing("question");
-			if (standing !== undefined && standing.answered !== true)
-				return undefined;
-			return askIn(text);
+			const asked = askIn(text);
+			// One their line was written to stands only for the reply to
+			// settle: another ask than it is said for the first time.
+			const other =
+				standing?.writtenTo !== undefined &&
+				asked !== undefined &&
+				!wanting.says("question", asked, standing);
+			const stands = standing !== undefined && standing.answered !== true;
+			return stands && !other ? undefined : asked;
 		},
 		restedBlocked(text, answers) {
 			// The reply to their line rests blocked and asks no more: the
