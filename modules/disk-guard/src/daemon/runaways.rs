@@ -601,10 +601,11 @@ impl Guard {
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
         // A spent tree whose builds a session that lives keeps
-        // (`Trees::spends`) isn't among the spent until that session
+        // (`Spending::spends`) isn't among the spent until that session
         // ends: counted spent now, it had a pass that took nothing,
         // and was owed none once the session left.
-        let spent = trees.spent.iter().filter(|tree| trees.spends(tree));
+        let spending = trees.spending();
+        let spent = trees.spent.iter().filter(|tree| spending.spends(tree));
         let mut spent: BTreeSet<PathBuf> = spent.filter(|tree| tree.exists()).cloned().collect();
         let (unread, lived) = (trees.unread, trees.lived);
         self.said.quests.finished(trees.over);
